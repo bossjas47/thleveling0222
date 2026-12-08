@@ -82,8 +82,9 @@ function spawn(a) {
   const kinds = HABITAT[a.sim.world.tile[(y | 0) * a.sim.world.n + (x | 0)]];
   if (!kinds) return;
   const kind = kinds[Math.floor(a.rand() * kinds.length)], def = MONSTERS[kind], lvl = 1 + Math.floor((cd - WILD) / 22);
-  const hp = Math.round(def.hp * (1 + 0.35 * (lvl - 1)));
-  a.monsters.push({ id: a.nextId++, kind, lvl, x, y, hp, max: hp, dmg: def.dmg * (1 + 0.25 * (lvl - 1)), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
+  const elite = a.rand() < 0.12;                    // จ่าฝูง: ถึกและแรงกว่า ให้ของมากกว่า
+  const hp = Math.round(def.hp * (1 + 0.35 * (lvl - 1)) * (elite ? 2.2 : 1));
+  a.monsters.push({ id: a.nextId++, kind, lvl, x, y, hp, max: hp, elite, dmg: def.dmg * 1.2 * (1 + 0.3 * (lvl - 1)) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
 }
 
 function hit(a, m, dmg, kx, ky) {
@@ -98,16 +99,17 @@ function hit(a, m, dmg, kx, ky) {
     a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx) });
     return;
   }
-  m.hp -= dmg; m.flash = 0.14; m.kx = kx * 5; m.ky = ky * 5;
+  m.hp -= dmg; m.flash = 0.14; m.kx = kx * (m.elite ? 2 : 5); m.ky = ky * (m.elite ? 2 : 5);
+  for (const o of a.monsters) if (o !== m && !o.pvp && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) < 7) o.alert = 6;     // ตีตัวหนึ่ง ทั้งฝูงรู้ตัว
   say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), crit ? "#ffd24a" : "#ffffff");
   a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx) });
   if (m.hp > 0) return;
-  const def = MONSTERS[m.kind], gold = Math.round(def.gold * m.lvl * (0.7 + a.rand() * 0.6) * (PATHS[a.hero.nation].hunt || 1));
+  const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, gold = Math.round(def.gold * ek * m.lvl * (0.7 + a.rand() * 0.6) * (PATHS[a.hero.nation].hunt || 1));
   a.events.push({ type: "poof", x: m.x, y: m.y });
   a.corpses.push({ x: m.x, y: m.y, kind: m.kind, lvl: m.lvl, max: m.max, dmg: m.dmg, t: 30 });
   if (m.parasite) for (let i = 0; i < 2; i++) addAlly(a, "slime", "แมลงปรสิต", m.x + i * 0.5, m.y, 30 + p.lvl * 6, 5 + p.lvl * 2, 3.6, 30, "#9be04a");
-  a.bag.gold += gold; p.xp += def.xp * m.lvl;
-  say(a, m.x, m.y - 1.3, `+${def.xp * m.lvl} ประสบการณ์ · +${gold} ทอง`, "#9fe08a");
+  a.bag.gold += gold; p.xp += def.xp * m.lvl * ek;
+  say(a, m.x, m.y - 1.3, `+${def.xp * m.lvl * ek} ประสบการณ์ · +${gold} ทอง`, "#9fe08a");
   const r = a.rand();
   if (r < 0.12) { a.bag.potions++; say(a, p.x, p.y - 1.6, "ได้ยาฟื้นพลัง", "#ff9ab0"); }
   else if (r < 0.16 && a.bag.weapon < 9) { a.bag.weapon++; say(a, p.x, p.y - 1.6, `ได้อาวุธดีขึ้น (+${a.bag.weapon})`, "#ffd24a"); }
@@ -368,7 +370,7 @@ export function update(a, dt, input) {
     a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: b.x, y: b.y, hp: b.hp, max: b.max, dmg: b.dmg, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });
   }
   a.spawnIn -= dt;
-  if (a.spawnIn <= 0) { a.spawnIn = 0.4; if (a.monsters.length < 8) spawn(a); }
+  if (a.spawnIn <= 0) { a.spawnIn = 0.4; if (a.monsters.length < 10) spawn(a); }
   for (let i = a.monsters.length - 1; i >= 0; i--) {
     const m = a.monsters[i], def = MONSTERS[m.kind];
     if (m.pvp) { m.flash -= dt; continue; }           // ร่างของผู้เล่นอื่น: เครื่องเขาเป็นคนขยับ
@@ -387,15 +389,15 @@ export function update(a, dt, input) {
     m.flash -= dt; m.cd -= dt;
     if (m.kx || m.ky) { moveBy(a, m, m.kx * dt, m.ky * dt); m.kx *= 0.8; m.ky *= 0.8; if (Math.abs(m.kx) + Math.abs(m.ky) < 0.2) m.kx = m.ky = 0; }
     if (m.frozen > 0) { m.frozen -= dt; continue; }
-    const spd = def.speed * (m.slow > 0 ? 0.5 : 1); if (m.slow > 0) m.slow -= dt;
+    const spd = def.speed * (m.elite ? 1.15 : 1) * (m.slow > 0 ? 0.5 : 1); if (m.alert > 0) m.alert -= dt; if (m.slow > 0) m.slow -= dt;
     if (m.fear > 0) { m.fear -= dt; moveBy(a, m, -dx / d * spd * dt, -dy / d * spd * dt, !b); m.dirX = dx < 0 ? 1 : -1; continue; }
     const tame = m.kind === "wolf" && !b && PATHS[p.nation].id === "beast" && m.hp === m.max;   // หมาป่าไม่ทำร้ายสายสัตว์ป่า เว้นแต่โดนตีก่อน
     if (m.wind > 0) {                                   // ง้างก่อนตี หลบออกนอกระยะทัน
       m.wind -= dt;
       if (m.wind <= 0 && d < 1.5) { if (tu) hurtAlly(a, tu, m); else { hurtHero(a, m); if (!a.hero) return; } }
     } else if (tame) { /* เดินเล่นเฉยๆ */ }
-    else if (d < 1.05) { if (m.cd <= 0) { m.wind = 0.4; m.cd = 1.3; } }
-    else if (d < SIGHT + (b ? 3 : 0)) { moveBy(a, m, dx / d * spd * dt, dy / d * spd * dt, !b); m.dirX = dx < 0 ? -1 : 1; }
+    else if (d < 1.05) { if (m.cd <= 0) { m.wind = 0.32; m.cd = 1.05; } }
+    else if (d < SIGHT + (b ? 3 : 0) + (m.alert > 0 ? 6 : 0)) { moveBy(a, m, dx / d * spd * dt, dy / d * spd * dt, !b); m.dirX = dx < 0 ? -1 : 1; }
     else {
       m.wt -= dt;
       if (m.wt <= 0) { m.wt = 1.5 + a.rand() * 3; const an = a.rand() * 6.283, go = a.rand() < 0.6 ? 1 : 0; m.wx = Math.cos(an) * go; m.wy = Math.sin(an) * go; }

@@ -15,7 +15,12 @@ const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู�
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
 const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "release", "curse", "attack", "slay", "beast",
-  "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak"]);
+  "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw"]);
+const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+async function pinHash(name, pin) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`seven-realms\n${name}\n${pin}`));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
 
 export default {
   async fetch(req, env) {
@@ -95,15 +100,60 @@ export class World extends DurableObject {
     this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), save: c.name && this.players[c.name] ? this.players[c.name].save || null : null });
   }
 
-  onMessage(ws, m) {
-    const c = this.conns.get(ws); if (!c) return;
-    switch (m.type) {
-      case "hello": {
+  // ค่าที่เครื่องผู้เล่นรายงานเกี่ยวกับร่างที่สิง: รับเฉพาะตัวเลข อยู่ในช่วงที่เป็นไปได้ เลเวลขึ้นได้ทีละขั้น ตำแหน่งกระโดดไกลไม่ได้
+  cleanHero(h, p, c) {
+    const o = {}, now = Date.now();
+    if (num(h.x) && num(h.y)) {                      // กระโดดไกลเกินจริงถูกทิ้ง (ยอมตามเมื่อค้างเกิน 2 วินาที กันร่างค้างหลังเน็ตสะดุด)
+      if (Math.abs(h.x - p.x) + Math.abs(h.y - p.y) < 14 || (c.miss = (c.miss || 0) + 1) > 10) { o.x = h.x; o.y = h.y; c.miss = 0; }
+    }
+    if (num(h.max)) o.max = clamp(Math.round(h.max), 1, 6000);
+    if (num(h.hp)) o.hp = clamp(Math.round(h.hp), 0, o.max || 6000);
+    if (num(h.lvl) && h.lvl > (p.lvl || 1) && now - (c.lvlAt || 0) > 1500) { o.lvl = (p.lvl || 1) + 1; c.lvlAt = now; }
+    if (num(h.xp)) o.xp = clamp(h.xp, 0, 1e6);
+    for (const k of ["fx", "fy"]) if (num(h[k])) o[k] = clamp(h[k], -1, 1);
+    o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0;
+    return o;
+  }
+  heroOf(nation) { return this.sim.people.find(q => q.nation === nation && q.controlled && q.alive); }
+  // ตรวจและปรับคำสั่งที่อาศัยค่าจากเครื่องผู้เล่น ก่อนใช้กับโลกจริง คืน false ถ้าต้องทิ้ง
+  vet(cmd, c) {
+    const hero = this.heroOf(c.nation), lvl = hero ? hero.lvl || 1 : 1, pl = this.players[c.name];
+    if (cmd.type === "release" && cmd.h) cmd.h = hero ? this.cleanHero(cmd.h, hero, c) : undefined;
+    if (cmd.type === "deposit" && pl) {              // ฝากทองได้จำกัดต่อวันในเกม ตามเลเวลสูงสุดของนักสู้ในประเทศ
+      const day = Math.floor(this.sim.t / CFG.DAY), top = this.sim.people.reduce((a, q) => (q.nation === c.nation && q.alive && q.lvl > a ? q.lvl : a), 1);
+      if (!pl.dep || pl.dep.day !== day) pl.dep = { day, amt: 0 };
+      const amt = clamp(Math.floor(Number(cmd.amt) || 0), 0, 300 + 200 * top - pl.dep.amt);
+      cmd.amt = amt; pl.dep.amt += amt;
+    }
+    if (cmd.type === "beast") {                      // ความเสียหายต่อผู้บุกรุกต่อครั้งมีเพดานตามเลเวล
+      if (!hero) return false;
+      const b = this.sim.beasts.find(q => q.id === cmd.id), cap = 150 + 80 * lvl;
+      if (b) { if (cmd.gone && b.hp > cap) { delete cmd.gone; cmd.hp = b.hp - cap; } else if (num(cmd.hp)) cmd.hp = Math.max(cmd.hp, b.hp - cap); }
+    }
+    if (cmd.type === "slay" && !hero) return false;
+    return true;
+  }
+  async hello(ws, c, m) {
         const name = String(m.name || "").trim().slice(0, 16);
         if (!name) return this.send(ws, { type: "error", text: "ต้องใส่ชื่อ" });
-        const pin = String(m.pin || "").slice(0, 24), known = this.players[name];
-        if (known && known.pin && known.pin !== pin) { this.send(ws, { type: "denied", text: "รหัสลับของชื่อนี้ไม่ถูกต้อง" }); return; }
-        c.pin = pin;
+        const pin = String(m.pin || "").slice(0, 24), known = this.players[name], ph = pin ? await pinHash(name, pin) : "";
+        if (!this.conns.has(ws)) return;
+        // รหัสลับเก็บเป็นค่าแฮช · บันทึกเก่าที่เก็บตัวรหัสตรง ๆ ถูกแปลงตอนเข้าครั้งแรก
+        if (known && (known.ph ? known.ph !== ph : known.pin && known.pin !== pin)) { this.send(ws, { type: "denied", text: "รหัสลับของชื่อนี้ไม่ถูกต้อง" }); return; }
+        if (known && known.pin !== undefined) { if (known.pin) known.ph = ph; delete known.pin; }
+        c.ph = ph;
+        this.helloDone(ws, c, m, name);
+  }
+  onMessage(ws, m) {
+    const c = this.conns.get(ws); if (!c) return;
+    const now = Date.now(); c.tok = Math.min(40, (c.tok === undefined ? 40 : c.tok) + (now - (c.tokAt || now)) / 1000 * 20); c.tokAt = now;
+    if (c.tok < 1) return; c.tok -= 1;                // กันส่งข้อความรัว
+    if (m.type === "hello") return void this.hello(ws, c, m).catch(err => this.send(ws, { type: "error", text: String(err && err.message || err) }));
+    this.onMessage2(ws, c, m);
+  }
+  helloDone(ws, c, m, name) {
+    {
+      {
         for (const [o, oc] of this.conns) if (o !== ws && oc.name === name) { this.send(o, { type: "kicked", text: "มีการเข้าเล่นด้วยชื่อนี้จากอีกเครื่อง" }); this.conns.delete(o); try { o.close(4000, "replaced"); } catch { /* ปิดไปแล้ว */ } }
         c.name = name; c.nation = this.players[name] ? this.players[name].nation : -1;
         this.lastSeen = Date.now();
@@ -112,11 +162,15 @@ export class World extends DurableObject {
         if (c.nation >= 0) this.apply({ type: "join", nation: c.nation, online: true }, c.nation);
         return;
       }
+    }
+  }
+  onMessage2(ws, c, m) {
+    switch (m.type) {
       case "claim": {                                // ผู้เล่นใหม่เลือกประเทศ (สาย) ห้ามซ้ำกับคนอื่น
         if (!c.name || c.nation >= 0) return;
         const id = m.nation | 0;
         if (!NATIONS[id] || this.taken().some(p => p.nation === id)) return this.send(ws, { type: "claimed", ok: false, players: this.taken() });
-        this.players[c.name] = { nation: id, save: null, pin: c.pin || "" }; c.nation = id;
+        this.players[c.name] = { nation: id, save: null, ph: c.ph || "" }; c.nation = id;
         this.apply({ type: "join", nation: id, online: true }, id);
         this.send(ws, { type: "claimed", ok: true, nation: id });
         this.cast({ type: "players", players: this.taken() });
@@ -125,22 +179,24 @@ export class World extends DurableObject {
       }
       case "cmd": {
         if (c.nation < 0 || !m.cmd || !ALLOWED.has(m.cmd.type)) return;
-        this.apply({ ...m.cmd, nation: c.nation }, c.nation, m.seq);
+        const cmd = { ...m.cmd, nation: c.nation };
+        if (this.vet(cmd, c)) this.apply(cmd, c.nation, m.seq);
         return;
       }
       case "hero": {                                 // ตำแหน่งและสถานะของร่างที่สิงอยู่ ส่งต่อให้คนอื่นเห็น
         if (c.nation < 0 || !m.h) return;
         const p = this.sim.people.find(q => q.nation === c.nation && q.controlled && q.alive);
         if (!p) return;
-        applyHero(this.sim, p, m.h);
-        this.cast({ type: "hero", id: p.id, h: m.h }, ws);
+        const h = this.cleanHero(m.h, p, c);
+        applyHero(this.sim, p, h);
+        this.cast({ type: "hero", id: p.id, h }, ws);
         return;
       }
       case "pvp": {                                  // ผู้เล่นโจมตีร่างของผู้เล่นอีกคน: ส่งต่อให้เครื่องของผู้ถูกตีตัดสิน
-        if (c.nation < 0 || !this.sim.people.some(q => q.nation === c.nation && q.controlled && q.alive)) return;
+        const me = c.nation >= 0 && this.heroOf(c.nation); if (!me) return;
         const p = this.sim.people.find(q => q.id === m.to && q.controlled && q.alive);
         if (!p || p.nation === c.nation || allied(this.sim, c.nation, p.nation)) return;
-        const dmg = Math.max(1, Math.min(400, Number(m.dmg) || 0));
+        const dmg = clamp(Number(m.dmg) || 0, 1, 60 + 30 * (me.lvl || 1));
         for (const [o, oc] of this.conns) if (oc.nation === p.nation) this.send(o, { type: "pvp", dmg, by: c.name });
         return;
       }

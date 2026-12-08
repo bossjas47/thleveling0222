@@ -165,42 +165,99 @@ function gableRoof(p, x0, x1, top, base, Rf, thatch) {
   p.line(cx, top, x0, base, thatch ? THATCH[4] : Rf[5]); p.line(x0 - 1, base, x1 + 1, base, Rf[0]);
 }
 
-export const HOUSE = { w: 30, h: 32, win: [[19, 21, 4, 4]] };
+// ---------- อาคารยุคกลางมุมเฉียง: เห็นผนังหน้า ผนังจั่วด้านขวา และหลังคาลาดมุงเป็นแถว ----------
+const SLATE = ramp(["#1c2230", "#2b3446", "#3d485c", "#536074", "#6e7c90", "#8e9cae"]);
+const SHINGLE = ramp(["#2a1a10", "#44291a", "#5e3b24", "#7a5030", "#96683e", "#b48652"]);
+const CLAY = ramp(["#4a160e", "#742416", "#9c3a20", "#bc5430", "#d47648", "#e89a68"]);
+const STRAW = ramp(["#4e3c1a", "#74602c", "#988040", "#b89e54", "#d4bc6c", "#ecd88c"]);
+const DIRT = ramp(["#4a3a26", "#62492e", "#7c5e3a", "#977648", "#b08e5c"]);
+const WALLS = {
+  timber: { lit: PLASTER[3], mid: PLASTER[2], dark: PLASTER[1], beam: TIMBER[1] },
+  stone: { lit: STONE[4], mid: STONE[3], dark: STONE[2], beam: STONE[1] },
+  plank: { lit: RAMP.wood[4], mid: RAMP.wood[3], dark: RAMP.wood[2], beam: RAMP.wood[1] },
+};
+function cottage(p, o) {
+  const { x, base, w, wh, dx = 8, dy = 5, rh = 11, wall = "timber", roof = SLATE, seed = 1 } = o;
+  const W = WALLS[wall], R = rnd(seed), top = base - wh, ridge = base - dy / 2 - wh - rh;
+  const B = [x + w, base], C = [x + w + dx, base - dy], C1 = [x + w + dx, base - dy - wh], R1 = [x + w + dx / 2, ridge], R0 = [x + dx / 2, ridge];
+  // ผนังจั่วด้านขวา (ด้านเงา)
+  p.poly([[B[0], B[1] + 1], [C[0] + 1, C[1] + 1], [C1[0] + 1, C1[1]], [R1[0], R1[1] - 1], [B[0], top]], STONE[0]);
+  p.poly([B, C, C1, R1, [B[0], top]], (px, py) => {
+    if (wall === "stone") { const row = Math.floor((py + (px - B[0]) * 0.6) / 3); return (Math.floor(px + row * 2) % 4 === 0 || Math.floor(py + (px - B[0]) * 0.6) % 3 === 0) ? STONE[1] : row % 3 ? W.dark : STONE[2]; }
+    if (wall === "plank") return Math.floor(px) % 3 === 0 ? W.beam : W.dark;
+    return W.dark;
+  });
+  if (wall === "timber") {
+    p.line(B[0], top, C1[0], C1[1], W.beam); p.line(B[0] + dx / 2, base - dy / 2 - 1, R1[0], ridge + 2, W.beam);
+    p.line(B[0], top, R1[0], ridge + 3, TIMBER[0], 0.6); p.line(C1[0], C1[1], R1[0], ridge + 3, TIMBER[0], 0.6); p.line(C[0], C[1], C1[0], C1[1], W.beam);
+  }
+  if (o.sideWin !== false) { const sx = B[0] + dx / 2 - 1, sy = base - dy / 2 - wh * 0.62; p.rect(sx, sy, 2, 3, GLASS); p.px(sx, sy, hex("#7fa8d8")); }
+  // ผนังหน้า
+  if (wall === "stone") bricks(p, x, top, w, wh, STONE, seed, 5, 3);
+  else if (wall === "plank") { p.rect(x, top, w, wh, W.mid); for (let i = 0; i < w; i += 3) p.rect(x + i, top, 1, wh, W.dark); p.rect(x, top, 1, wh, W.lit); }
+  else {
+    p.rect(x, top, w, wh, W.lit); bricks(p, x, base - 2, w, 2, STONE, seed, 5, 2);
+    const n = Math.max(2, Math.round(w / 7));
+    for (let i = 0; i <= n; i++) p.rect(Math.round(x + (w - 1) * i / n), top, 1, wh - 2, W.beam);
+    p.rect(x, top + Math.floor(wh / 2) - 1, w, 1, W.beam);
+    for (let i = 0; i < n; i++) if (i % 2 === 0) p.line(x + (w - 1) * i / n + 1, base - 3, x + (w - 1) * (i + 1) / n - 1, top + wh / 2, TIMBER[2]);
+  }
+  p.rect(x, top, w, 2, STONE[0], 0.45);                       // เงาชายคา
+  for (const [wx, wy, ww = 3, wwh = 3] of o.wins || []) { p.rect(x + wx - 1, top + wy - 1, ww + 2, wwh + 2, TIMBER[0]); p.rect(x + wx, top + wy, ww, wwh, GLASS); p.px(x + wx, top + wy, hex("#7fa8d8")); p.rect(x + wx - 1, top + wy + wwh, ww + 2, 1, TIMBER[2]); }
+  if (o.door !== undefined) {
+    const dw = o.doorW || 4, dh = Math.min(wh - 1, o.doorH || 7), d0 = x + o.door;
+    p.rect(d0 - 1, base - dh - 1, dw + 2, dh + 1, TIMBER[0]); p.rect(d0, base - dh, dw, dh, o.doorC || TIMBER[2]); p.rect(d0 + dw - 1, base - dh, 1, dh, TIMBER[1]);
+    if (dw >= 7) p.rect(d0 + Math.floor(dw / 2), base - dh, 1, dh, TIMBER[0]); else p.px(d0 + dw - 2, base - dh / 2, hex("#e8c060"));
+  }
+  // ปล่องไฟ (อยู่หลังสันหลังคา)
+  if (o.chimney !== undefined) { const cx = x + o.chimney, cy = ridge - 4; p.rect(cx, cy, 4, 9, STONE[3]); p.rect(cx + 3, cy, 1, 9, STONE[1]); p.rect(cx - 1, cy - 1, 6, 2, STONE[5]); p.rect(cx - 1, cy, 6, 1, STONE[2]); }
+  // หลังคาด้านหน้า: มุงเป็นแถว แถวล่างเข้ม สันสว่าง
+  const e0 = [x - 2, top + 1], e1 = [x + w + 1, top + 1];
+  p.poly([[e0[0] - 1, e0[1] + 1], [e1[0] + 1, e1[1] + 1], [R1[0] + 1, ridge - 1], [R0[0] - 1, ridge - 1]], roof[0]);
+  p.poly([e0, e1, [R1[0], ridge], [R0[0], ridge]], (px, py) => {
+    const t = py - ridge, row = Math.floor(t / 2), k = Math.floor(px + row * 3 + (o.thatch ? R() * 2 : 0));
+    if (o.thatch) return t < 1 ? roof[5] : row % 2 ? (k % 3 ? roof[3] : roof[2]) : k % 4 ? roof[4] : roof[3];
+    if (t < 1) return roof[5];
+    if (Math.floor(t) % 2 === 1) return roof[1];
+    return k % 4 === 0 ? roof[1] : (row + Math.floor(k / 4)) % 5 === 0 ? roof[4] : roof[3];
+  });
+  p.line(e0[0], e0[1], e1[0], e1[1], roof[0]); p.line(e0[0], e0[1] - 1, e1[0], e1[1] - 1, roof[2]);
+  p.line(e1[0], e1[1], R1[0], ridge, roof[4]); p.line(e1[0] + 1, e1[1], R1[0] + 1, ridge, roof[0]);        // ปั้นลมด้านจั่ว
+  p.line(R1[0] + 1, ridge, C1[0] + 1, C1[1] - 1, roof[1]); p.line(R1[0] + 1, ridge + 1, C1[0] + 1, C1[1], roof[0]);   // ชายหลังคาด้านหลัง
+  p.line(R0[0], ridge, R1[0], ridge, roof[5]);
+}
+const barrel = (p, x, y) => { p.rect(x, y, 4, 5, RAMP.wood[3]); p.rect(x, y, 1, 5, RAMP.wood[5]); p.rect(x + 3, y, 1, 5, RAMP.wood[1]); p.rect(x, y + 1, 4, 1, STONE[2]); p.rect(x, y + 3, 4, 1, STONE[2]); };
+const crate = (p, x, y, sz = 5) => { p.rect(x, y, sz, sz, RAMP.wood[4]); p.rect(x, y, sz, 1, RAMP.wood[5]); p.rect(x, y + sz - 1, sz, 1, RAMP.wood[1]); p.rect(x + sz - 1, y, 1, sz, RAMP.wood[2]); p.line(x, y, x + sz - 1, y + sz - 1, RAMP.wood[2]); };
+const fence = (p, x, y, len) => { for (let i = 0; i < len; i += 4) { p.rect(x + i, y - 3, 1, 4, RAMP.wood[4]); p.px(x + i, y - 3, RAMP.wood[5]); } p.rect(x, y - 2, len - 2, 1, RAMP.wood[3]); };
+const yard = (p, cx, y, rx, ry) => { p.ellipse(cx, y, rx, ry, DIRT[1]); p.ellipse(cx, y - 0.5, rx - 1.5, ry - 0.8, (d, a) => ((Math.floor(a * 9 + d * 7) % 4) ? DIRT[2] : DIRT[3])); };
+const banner = (p, x, y, B) => { p.rect(x, y, 3, 5, B[3]); p.rect(x + 2, y, 1, 5, B[1]); p.px(x + 1, y + 5, B[3]); p.rect(x, y, 3, 1, hex("#e8c060")); };
+
+export const HOUSE = { w: 40, h: 38, win: [[8, 26, 3, 3]], n: 4 };
+const HOUSES = [
+  { wall: "timber", roof: SLATE, wins: [[3, 3]], door: 12, chimney: 14 },
+  { wall: "stone", roof: SHINGLE, wins: [[3, 3], [17, 3]], door: 10, chimney: 5 },
+  { wall: "stone", roof: STRAW, thatch: true, wins: [[3, 3]], door: 13 },
+  { wall: "timber", roof: CLAY, wins: [[3, 3], [17, 3]], door: 10, chimney: 16 },
+];
 function house(color, variant) {
-  const Rf = roofRamp(color);
+  const H = HOUSES[variant], B = roofRamp(color);
   return paint(HOUSE.w, HOUSE.h, p => {
-    groundShadow(p, 16, 30, 13, 2.2);
-    p.rect(21, 4, 4, 10, STONE[3]); p.rect(24, 4, 1, 10, STONE[1]); p.rect(20, 3, 6, 2, STONE[4]); p.rect(20, 4, 6, 1, STONE[2]);   // ปล่องไฟ
-    p.rect(4, 17, 22, 11, PLASTER[3]); p.rect(19, 17, 7, 11, PLASTER[2]); p.rect(4, 17, 22, 2, PLASTER[1]);
-    bricks(p, 3, 27, 24, 3, STONE, 5 + variant, 5, 3);                                           // ฐานหิน
-    for (const x of [4, 11, 18, 25]) p.rect(x, 17, 1, 10, TIMBER[1]);                            // โครงไม้
-    p.rect(4, 17, 22, 1, TIMBER[0]); p.rect(4, 22, 22, 1, TIMBER[1]);
-    p.line(5, 26, 10, 23, TIMBER[2]); p.line(24, 26, 19, 23, TIMBER[2]); p.line(5, 18, 10, 21, TIMBER[2]);
-    p.rect(13, 20, 5, 7, TIMBER[2]); p.rect(13, 19, 5, 1, TIMBER[0]); p.rect(14, 19, 3, 1, TIMBER[2]);   // ประตู
-    p.rect(15, 20, 1, 7, TIMBER[0]); p.px(16, 23, hex("#e8c060"));
-    p.rect(19, 21, 4, 4, GLASS); p.rect(20.5, 21, 1, 4, TIMBER[0]); p.rect(19, 22.5, 4, 1, TIMBER[0]);
-    p.px(19, 21, hex("#7fa8d8"));
-    if (variant) { p.rect(6, 23, 3, 3, GLASS); p.rect(7, 23, 1, 3, TIMBER[0]); }
-    gableRoof(p, 1, 29, 3, 17, Rf, variant === 2);
-    p.rect(1, 17, 28, 1, Rf[0], 0.7);
+    yard(p, 19, 35, 18, 3); groundShadow(p, 22, 35, 16, 2);
+    cottage(p, { x: 5, base: 35, w: 23, wh: 10, dx: 8, dy: 5, rh: 12, seed: 5 + variant * 7, ...H });
+    banner(p, 5 + H.door + 5, 27, B);
+    if (variant === 1) barrel(p, 1, 31); if (variant === 2) fence(p, 0, 36, 7); if (variant === 3) crate(p, 0, 31, 4);
+    if (variant === 0) { p.rect(1, 33, 3, 3, hex("#3a7a3a")); p.px(2, 32, hex("#ff8ab0")); p.px(1, 33, hex("#ffd84a")); }
   });
 }
 
-export const STORE = { w: 34, h: 30 };
+export const STORE = { w: 46, h: 42 };
 function store(color) {
-  const Rf = roofRamp("#6a6478"), PL = RAMP.wood, B = roofRamp(color);
+  const B = roofRamp(color);
   return paint(STORE.w, STORE.h, p => {
-    groundShadow(p, 17, 28, 15, 2.2);
-    p.rect(4, 14, 26, 13, PL[4]);
-    for (let x = 4; x < 30; x += 3) p.rect(x, 14, 1, 13, PL[2]);
-    p.rect(24, 14, 6, 13, PL[2], 0.5); p.rect(4, 14, 26, 2, PL[2]);
-    bricks(p, 3, 26, 28, 2, STONE, 9, 5, 2);
-    p.rect(11, 17, 12, 10, PL[1]); p.rect(11, 16, 12, 1, PL[0]); p.rect(16.5, 17, 1, 10, PL[0]);
-    p.line(11, 17, 16, 26, PL[3]); p.line(22, 17, 17, 26, PL[3]); p.rect(11, 17, 12, 2, B[3]); p.rect(11, 18, 12, 1, B[1]);
-    gableRoof(p, 1, 33, 2, 14, Rf, false);
-    // ถังไม้และลัง
-    p.rect(26, 21, 5, 6, PL[3]); p.rect(26, 22, 5, 1, STONE[2]); p.rect(26, 25, 5, 1, STONE[2]); p.rect(30, 21, 1, 6, PL[1]);
-    p.rect(1, 21, 6, 6, PL[5]); p.rect(1, 21, 6, 1, PL[3]); p.rect(1, 26, 6, 1, PL[2]); p.line(1, 21, 6, 26, PL[3]);
+    yard(p, 22, 39, 21, 3); groundShadow(p, 25, 39, 19, 2.2);
+    cottage(p, { x: 5, base: 39, w: 28, wh: 12, dx: 9, dy: 5, rh: 14, wall: "plank", roof: SHINGLE, door: 9, doorW: 9, doorH: 9, doorC: RAMP.wood[2], seed: 31, sideWin: false });
+    p.rect(14, 28, 9, 1, B[3]); p.rect(14, 29, 9, 1, B[1]);
+    barrel(p, 0, 34); barrel(p, 26, 34); crate(p, 30, 35, 5); crate(p, 1, 30, 4); p.rect(34, 37, 6, 3, STRAW[3]); p.rect(34, 37, 6, 1, STRAW[5]);
   });
 }
 
@@ -254,46 +311,64 @@ function camp(color, kind) {
   });
 }
 
-// สิ่งก่อสร้างเศรษฐกิจ: เหมืองหิน เหมืองเหล็ก ตลาด โรงตีเหล็ก กระท่อมหมอ กำแพง
-export const ECO = { w: 34, h: 34 };
+// สิ่งก่อสร้างเศรษฐกิจ: เหมืองหิน เหมืองเหล็ก ตลาด โรงตีเหล็ก กระท่อมหมอ บ่อน้ำ กำแพง
+export const ECO = { w: 44, h: 42 };
 function eco(color, kind) {
-  const B = roofRamp(color), PL = RAMP.wood;
+  const B = roofRamp(color), PL = RAMP.wood, CREAM = [hex("#f2ead6"), hex("#cfc6ae")];
   return paint(ECO.w, ECO.h, p => {
-    groundShadow(p, 17, 32, 15, 2.2);
+    const stall = (x, y, w, c0, c1) => {               // แผงขายของ: เสาไม้ โต๊ะ และผ้าใบลายทาง
+      p.rect(x, y + 7, 1, 9, PL[2]); p.rect(x + w - 1, y + 7, 1, 9, PL[2]);
+      p.rect(x, y + 11, w, 5, PL[3]); p.rect(x, y + 11, w, 1, PL[5]); p.rect(x, y + 15, w, 1, PL[1]);
+      for (let i = 0; i < w + 2; i++) { const st = Math.floor(i / 2) % 2; p.rect(x - 1 + i, y, 1, 7, st ? c0[0] : c1[0]); p.rect(x - 1 + i, y + 5, 1, 2, st ? c0[1] : c1[1]); if (i % 4 < 2) p.px(x - 1 + i, y + 7, st ? c0[1] : c1[1]); }
+      p.rect(x - 1, y, w + 2, 1, hex("#ffffff"), 0.35);
+    };
     if (kind === "quarry") {
-      p.ellipse(17, 26, 15, 6, STONE[1]); p.ellipse(17, 25, 12, 4.5, STONE[2]);
-      for (const [x, y, w, h, c] of [[5, 18, 8, 8, 4], [12, 14, 9, 11, 5], [20, 19, 8, 7, 3], [25, 23, 6, 5, 4]]) { p.rect(x, y, w, h, STONE[c]); p.rect(x, y, w, 1, STONE[6]); p.rect(x + w - 1, y, 1, h, STONE[1]); }
-      p.line(6, 30, 13, 22, PL[3]); p.rect(12, 20, 4, 2, STONE[5]);
+      yard(p, 22, 37, 20, 4); p.ellipse(22, 33, 17, 7, STONE[1]); p.ellipse(22, 32, 14, 5, STONE[2]); p.ellipse(20, 31, 9, 3, STONE[3]);
+      for (const [x, y, w, h, c] of [[6, 22, 9, 8, 4], [14, 17, 10, 12, 5], [24, 23, 9, 8, 3], [31, 28, 7, 6, 4], [3, 30, 6, 5, 3]]) { p.rect(x, y, w, h, STONE[c]); p.rect(x, y, w, 1, STONE[6]); p.rect(x, y, 1, h, STONE[5]); p.rect(x + w - 1, y, 1, h, STONE[1]); p.rect(x, y + h - 1, w, 1, STONE[1]); p.px(x + 2, y + 3, STONE[2]); }
+      p.rect(36, 8, 2, 29, PL[3]); p.rect(37, 8, 1, 29, PL[1]); p.line(37, 9, 22, 13, PL[4]); p.line(37, 20, 28, 12, PL[2]); p.rect(22, 13, 1, 6, STONE[1]); p.rect(20, 19, 5, 4, STONE[5]); p.rect(20, 22, 5, 1, STONE[2]);   // ปั้นจั่นไม้
+      p.line(3, 38, 9, 33, PL[4]); p.rect(8, 32, 3, 2, STONE[5]);
     } else if (kind === "mine") {
-      p.tri(17, 6, 2, 31, 32, 31, STONE[2]); p.tri(17, 9, 7, 31, 17, 31, STONE[4]);
-      p.rect(11, 19, 12, 12, hex("#0a0a10")); p.rect(10, 18, 2, 13, PL[3]); p.rect(22, 18, 2, 13, PL[3]); p.rect(9, 17, 16, 2, PL[4]);
-      p.rect(13, 28, 8, 3, PL[2]); p.rect(14, 26, 6, 2, hex("#8a5a3c")); p.px(15, 26, hex("#d0906a")); p.px(18, 26, hex("#d0906a"));
+      yard(p, 22, 38, 20, 3);
+      p.poly([[2, 38], [10, 14], [20, 6], [31, 12], [42, 38]], STONE[0]); p.poly([[3, 38], [11, 15], [20, 8], [30, 13], [41, 38]], (x, y) => (x < 20 - (y - 8) * 0.15 ? ((x * 3 + y * 5 | 0) % 9 < 2 ? STONE[5] : STONE[4]) : (x * 3 + y * 5 | 0) % 9 < 2 ? STONE[1] : STONE[2]));
+      p.rect(14, 22, 14, 16, hex("#08080c")); p.ellipse(21, 23, 7, 4, hex("#08080c"));
+      p.rect(12, 20, 3, 18, PL[3]); p.rect(27, 20, 3, 18, PL[3]); p.rect(14, 20, 1, 18, PL[1]); p.rect(29, 20, 1, 18, PL[1]); p.rect(11, 18, 20, 3, PL[4]); p.rect(11, 20, 20, 1, PL[1]);
+      p.rect(16, 37, 12, 1, STONE[1]); p.rect(15, 39, 14, 1, STONE[1]);
+      p.rect(31, 32, 9, 5, PL[2]); p.rect(31, 32, 9, 1, PL[4]); p.rect(32, 30, 7, 2, hex("#8a5a3c")); p.px(33, 30, hex("#d0906a")); p.px(36, 30, hex("#d0906a")); p.rect(32, 37, 2, 2, STONE[0]); p.rect(37, 37, 2, 2, STONE[0]);   // รถเข็นแร่
+      p.px(21, 27, LIT); p.rect(20, 28, 3, 1, hex("#b47a20"));
     } else if (kind === "market") {
-      for (const x of [3, 30]) p.rect(x, 12, 1, 20, PL[2]);
-      p.rect(3, 22, 28, 9, PL[4]); p.rect(3, 22, 28, 1, PL[5]); p.rect(3, 30, 28, 1, PL[1]);
-      for (let i = 0; i < 7; i++) p.rect(2 + i * 4.3, 8, 4.3, 7, i % 2 ? B[3] : hex("#e8e0cc"));
-      for (let i = 0; i < 7; i++) p.tri(4.1 + i * 4.3, 17.5, 2 + i * 4.3, 15, 6.3 + i * 4.3, 15, i % 2 ? B[2] : hex("#c8c0aa"));
-      for (const [x, c] of [[6, hex("#d04a3a")], [11, hex("#e8b43c")], [16, hex("#5aa84a")], [21, hex("#d04a3a")], [26, hex("#e8b43c")]]) p.circle(x, 21, 1.6, c);
+      yard(p, 22, 37, 21, 4);
+      stall(3, 12, 17, [B[3], B[1]], CREAM); stall(24, 18, 17, [hex("#3f8a4a"), hex("#2a6234")], CREAM);
+      for (const [x, y, c] of [[6, 22, "#d04a3a"], [10, 22, "#e8b43c"], [14, 22, "#5aa84a"], [27, 28, "#e8b43c"], [31, 28, "#d04a3a"], [35, 28, "#c98a3a"]]) { p.rect(x, y - 1, 3, 2, hex(c)); p.px(x, y - 1, hex("#ffffff"), 0.4); }
+      barrel(p, 20, 30); crate(p, 1, 33, 5); crate(p, 7, 35, 4); p.rect(36, 36, 6, 3, STRAW[3]); p.rect(36, 36, 6, 1, STRAW[5]);
     } else if (kind === "smith") {
-      bricks(p, 4, 16, 26, 16, STONE, 11);
-      gableRoof(p, 2, 32, 7, 17, roofRamp("#4a4650"), false);
-      p.rect(23, 2, 5, 9, STONE[2]); p.rect(22, 1, 7, 2, STONE[4]); p.px(25, 0, hex("#ff9a3a"));
-      p.rect(8, 21, 9, 11, hex("#1a0c08")); p.rect(9, 26, 7, 5, hex("#e0541c")); p.rect(10, 28, 5, 3, hex("#ffc04a"));
-      p.rect(20, 26, 7, 2, STONE[1]); p.rect(22, 28, 3, 4, STONE[2]); p.rect(19, 25, 9, 1, STONE[5]);
+      yard(p, 22, 39, 21, 3); groundShadow(p, 25, 39, 18, 2);
+      cottage(p, { x: 5, base: 39, w: 25, wh: 11, dx: 8, dy: 5, rh: 12, wall: "stone", roof: SLATE, chimney: 17, seed: 41, sideWin: false });
+      p.rect(8, 30, 11, 9, hex("#140a08")); p.rect(7, 29, 13, 1, STONE[1]); p.rect(10, 34, 7, 5, hex("#c8401a")); p.rect(11, 36, 5, 3, hex("#ffb23a")); p.rect(12, 37, 3, 1, hex("#fff2b0"));
+      p.rect(23, 5, 2, 2, hex("#ff7a2a")); p.px(24, 3, hex("#ffd76a"));
+      p.rect(22, 34, 7, 2, STONE[1]); p.rect(24, 36, 3, 3, STONE[2]); p.rect(21, 33, 9, 1, STONE[5]);     // ทั่ง
+      p.rect(33, 35, 5, 4, PL[2]); p.rect(33, 35, 5, 1, hex("#2a5a9a")); barrel(p, 0, 34);
     } else if (kind === "healer") {
-      p.rect(7, 17, 20, 15, hex("#d8ccb0")); p.rect(7, 17, 20, 1, PL[2]); p.rect(7, 17, 1, 15, PL[2]); p.rect(26, 17, 1, 15, PL[2]);
-      gableRoof(p, 4, 30, 7, 18, roofRamp("#4a8a5a"), true);
-      p.rect(14, 23, 6, 9, PL[1]); p.rect(15, 12, 4, 1, hex("#e83a3a")); p.rect(16.5, 10.5, 1, 4, hex("#e83a3a"));
-      p.rect(22, 21, 3, 3, hex("#7fa8d8")); p.rect(2, 27, 4, 5, hex("#3a7a3a")); p.px(3, 26, hex("#b4ff5a")); p.px(5, 27, hex("#ff8ab0"));
+      yard(p, 22, 38, 20, 3); groundShadow(p, 24, 38, 16, 2);
+      cottage(p, { x: 7, base: 38, w: 21, wh: 10, dx: 8, dy: 5, rh: 12, wall: "timber", roof: STRAW, thatch: true, door: 9, wins: [[3, 3]], seed: 51 });
+      p.rect(15, 21, 5, 5, hex("#f2ead6")); p.rect(17, 22, 1, 3, hex("#3f8a4a")); p.rect(16, 23, 3, 1, hex("#3f8a4a"));       // ป้ายหมอ
+      for (let i = 0; i < 4; i++) { p.rect(1 + i * 2, 34 + (i % 2), 2, 3, hex(i % 2 ? "#3a7a3a" : "#4f9a4a")); p.px(1 + i * 2, 33 + (i % 2), hex(["#b4ff5a", "#ff8ab0", "#ffd84a", "#b48cff"][i])); }
+      fence(p, 30, 40, 10);
     } else if (kind === "well") {
-      p.ellipse(17, 27, 9, 4, STONE[1]); bricks(p, 9, 20, 16, 8, STONE, 17, 4, 3); p.ellipse(17, 20, 8, 3, STONE[4]); p.ellipse(17, 20, 6, 2, hex("#2a5a9a")); p.px(15, 20, hex("#9fd0ff"));
-      p.rect(9, 8, 1, 13, PL[2]); p.rect(24, 8, 1, 13, PL[2]); p.tri(17, 3, 6, 10, 28, 10, B[2]); p.tri(17, 4, 9, 10, 17, 10, B[4]); p.rect(16.5, 10, 1, 6, PL[4]); p.rect(15, 15, 4, 3, PL[3]);
-    } else {                                         // กำแพง
-      bricks(p, 2, 16, 30, 16, STONE, 13);
-      for (let x = 2; x < 32; x += 6) p.rect(x, 12, 4, 4, STONE[4]);
-      p.rect(2, 16, 30, 1, STONE[6]); p.rect(13, 22, 8, 10, hex("#2a1c10")); p.rect(13, 21, 8, 1, STONE[1]);
-      for (let x = 14; x < 21; x += 2) p.rect(x, 22, 1, 10, PL[3]);
-      p.rect(16, 3, 1, 9, STONE[1]); p.rect(17, 3, 6, 4, B[3]); p.rect(17, 6, 6, 1, B[1]);
+      yard(p, 22, 36, 14, 4); groundShadow(p, 23, 36, 11, 2);
+      bricks(p, 13, 27, 18, 9, STONE, 17, 4, 3); p.ellipse(22, 27, 9, 3, STONE[5]); p.ellipse(22, 27, 7, 2, hex("#1c3c6a")); p.rect(19, 27, 3, 1, hex("#6fa8e0"));
+      p.rect(13, 12, 2, 16, PL[3]); p.rect(29, 12, 2, 16, PL[3]); p.rect(14, 12, 1, 16, PL[1]); p.rect(30, 12, 1, 16, PL[1]);
+      p.poly([[9, 14], [35, 14], [30, 5], [14, 5]], SHINGLE[0]); p.poly([[10, 13], [34, 13], [29, 6], [15, 6]], (x, y) => (Math.floor(y) % 2 ? SHINGLE[1] : Math.floor(x + y) % 4 ? SHINGLE[3] : SHINGLE[2])); p.rect(15, 6, 14, 1, SHINGLE[5]);
+      p.rect(15, 17, 14, 1, PL[4]); p.rect(21.5, 18, 1, 5, PL[5]); p.rect(20, 22, 4, 3, PL[3]); p.rect(20, 22, 4, 1, STONE[2]);
+      p.rect(33, 33, 4, 4, PL[3]); p.rect(33, 33, 4, 1, hex("#6fa8e0"));
+    } else {                                         // กำแพง: ซุ้มประตูหินกับหอสองข้าง
+      groundShadow(p, 22, 39, 20, 2.4);
+      bricks(p, 2, 20, 40, 19, STONE, 13);
+      for (let x = 2; x < 42; x += 6) { p.rect(x, 16, 4, 4, STONE[4]); p.rect(x, 16, 4, 1, STONE[6]); p.rect(x + 3, 16, 1, 4, STONE[2]); }
+      p.rect(2, 20, 40, 1, STONE[6]);
+      for (const x of [2, 32]) { bricks(p, x, 10, 10, 29, STONE, 19 + x, 5, 3); for (let i = 0; i < 10; i += 4) p.rect(x + i, 7, 3, 3, STONE[4]); p.rect(x - 1, 10, 12, 2, STONE[5]); p.rect(x + 4, 18, 2, 5, hex("#0c1018")); }
+      p.ellipse(22, 29, 6, 6, TIMBER[0]); p.rect(16, 29, 12, 10, TIMBER[0]); p.ellipse(22, 29.5, 5, 5, TIMBER[2]); p.rect(17, 30, 10, 9, TIMBER[2]);
+      for (let x = 18; x < 27; x += 3) p.rect(x, 25, 1, 14, TIMBER[0]); p.rect(17, 33, 10, 1, STONE[2]);
+      p.rect(21, 1, 1, 9, TIMBER[0]); p.rect(22, 1, 7, 4, B[3]); p.rect(22, 4, 7, 1, B[1]);
     }
   });
 }
@@ -364,6 +439,17 @@ function siteSheet() {
   });
 }
 
+// ทางดิน: ก้อนดินขอบหยักใหญ่กว่าช่องเล็กน้อย วางซ้อนกันเป็นถนน
+function roadSheet() {
+  return paint(24 * 4, 24, p => {
+    for (let v = 0; v < 4; v++) {
+      const R = rnd(v + 77), cx = v * 24 + 12;
+      const edge = a => 0.8 + 0.12 * Math.sin(a * 3 + v * 1.7) + 0.08 * Math.sin(a * 7 + v);
+      p.ellipse(cx, 12, 11.5, 11.5, DIRT[1], (d, a) => (d < edge(a) ? 1 : 0)); p.ellipse(cx, 12, 11.5, 11.5, DIRT[2], (d, a) => (d < edge(a) - 0.12 ? 1 : 0));
+      for (let i = 0; i < 14; i++) { const x = cx - 7 + R() * 14, y = 5 + R() * 14; p.px(x, y, i % 3 ? DIRT[3] : DIRT[1]); if (i % 5 === 0) p.px(x + 1, y, STONE[4]); }
+    }
+  });
+}
 export function buildArt() {
   const trees = [0, 1, 2, 3].map(season => ({
     broad: [0, 1, 2].map(v => broadleaf(LEAF[season], 7 + v, false, 11 + v + season * 7)),
@@ -378,7 +464,7 @@ export function buildArt() {
     hill: [0, 1, 2].map(v => mountain(26 + v * 4, 22 + v * 3, 0.0, v + 61)), hillSnow: [0, 1, 2].map(v => mountain(26 + v * 4, 22 + v * 3, 0.55, v + 61)),
     peak: [0, 1, 2].map(v => mountain(38 + v * 5, 38 + v * 5, 0.42, v + 71)), peakSnow: [0, 1, 2].map(v => mountain(38 + v * 5, 38 + v * 5, 0.8, v + 71)),
     tuft: G.map((g, i) => [0, 1].map(v => tuft(g, i * 3 + v))), flowers: [0, 1, 2].map(v => flowers(v + 40)), reeds: reeds(), cactus: cactus(),
-    nations: NATIONS.map(n => ({ house: [0, 1, 2].map(v => house(n.color, v)), store: store(n.color), camp: camp(n.color, NATIONS.indexOf(n)), eco: Object.fromEntries(["quarry", "mine", "market", "smith", "healer", "well", "wall"].map(k => [k, eco(n.color, k)])), castle: castle(n.color) })),
-    farms: farmSheet(), site: siteSheet(),
+    nations: NATIONS.map(n => ({ house: [0, 1, 2, 3].map(v => house(n.color, v)), store: store(n.color), camp: camp(n.color, NATIONS.indexOf(n)), eco: Object.fromEntries(["quarry", "mine", "market", "smith", "healer", "well", "wall"].map(k => [k, eco(n.color, k)])), castle: castle(n.color) })),
+    farms: farmSheet(), site: siteSheet(), road: roadSheet(),
   };
 }

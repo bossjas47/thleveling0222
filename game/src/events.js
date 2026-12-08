@@ -2,7 +2,7 @@
 // ไม่แตะ DOM เรียกจาก sim.js ผ่าน api = { rand, kill, addPerson, logEvent, ageYears }
 import { CFG, MONSTERS, CLASSES, PATHS, counter } from "./config.js";
 import { loot, armsBonus } from "./economy.js";
-import { vetBonus } from "./society.js";
+import { vetBonus, gainVet, returnUnit, unitBonus, guardPower, guardXp, aidPower, moodAll, leagued } from "./society.js";
 import { passable } from "./world.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -102,13 +102,13 @@ const HANDLERS = {
   // การเมืองภายใน: เกิดตามความสุขและภาษี
   revolt(s, api, nat) {
     if (nat.happy >= 30) return false;
-    const g = Math.floor(nat.gold * 0.3), t = Math.min(nat.troops, 1 + Math.floor(nat.troops / 3)); nat.gold -= g; nat.troops -= t; nat.happy += 15;
+    const g = Math.floor(nat.gold * 0.3), t = Math.min(nat.troops, 1 + Math.floor(nat.troops / 3)); nat.gold -= g; nat.troops -= t; moodAll(s, nat, 15);
     for (const p of s.people) if (p.nation === nat.id && !p.controlled) p.wait = Math.max(p.wait, 480);
     news(s, nat, "revolt", `ราษฎรทนไม่ไหวลุกฮือ คลังถูกปล้น ${g} ทอง ${t ? `หน่วยพิเศษ ${t} หน่วยเข้ากับกบฏ ` : ""}ทั้งเมืองหยุดงาน 8 ชั่วโมง แก้ที่ต้นเหตุในแท็บ "ปกครอง"`);
   },
   nobles(s, api, nat) {
     if (nat.tax !== "high") return false;
-    nat.tax = "normal"; nat.happy = Math.max(0, nat.happy - 5);
+    nat.tax = "normal"; moodAll(s, nat, -5);
     news(s, nat, "nobles", "ขุนนางรวมตัวบีบให้ลดภาษีลงเป็นอัตราปกติ จะขึ้นภาษีอีกก็ได้แต่ราษฎรจะไม่พอใจ");
   },
   jubilee(s, api, nat) {
@@ -154,7 +154,7 @@ export function stepBeasts(s, api) {
     const b = s.beasts[i], nat = s.nations[b.target], def = MONSTERS[b.kind];
     const from = b.from !== undefined ? s.nations[b.from] : null;
     if (from && s.t > b.leave && !b.gone && b.hp > 0) {       // ครบเวลาแล้วถอยทัพกลับบ้าน
-      s.beasts.splice(i, 1); from.troops++;
+      s.beasts.splice(i, 1); returnUnit(from, b.vx || 0);
       if (!s.beasts.some(q => q.from === from.id)) { news(s, from, "war", `กองทัพที่ไปตี${nat.name}กลับถึงบ้านแล้ว`, from.cx, from.cy, "กองทัพกลับบ้าน", "good"); news(s, nat, "war", `กองทัพของ${from.name}ถอยกลับไปแล้ว`, nat.cx, nat.cy, "ศัตรูถอยทัพ", "good"); }
       continue;
     }
@@ -165,7 +165,7 @@ export function stepBeasts(s, api) {
     }
     if (b.gone || b.hp <= 0) {
       s.beasts.splice(i, 1);
-      if (nat.troops > 0) nat.vet += from ? 3 : 1;                         // ป้องกันเมืองสำเร็จ
+      gainVet(nat, from ? 3 : 1); guardXp(s, api, nat, Math.round((def.xp || 10) * b.lvl / 2));   // ป้องกันเมืองสำเร็จ หน่วยพิเศษและชาวบ้านได้ประสบการณ์
       if (from && nat.troops > 0 && api.rand(s) < 0.3) nat.troops--;        // หน่วยป้องกันล้มไปพร้อมกัน
       if (!s.beasts.some(q => q.target === nat.id)) news(s, nat, "raid", "ผู้บุกรุกถูกปราบหมดแล้ว เมืองกลับมาสงบ", nat.cx, nat.cy, "ขับไล่ผู้บุกรุกสำเร็จ", "good");
       continue;
@@ -181,10 +181,11 @@ export function stepBeasts(s, api) {
       const boss = b.kind === "boss";
       if (from) {                                    // กองทัพผู้เล่น: ปล้นอาหาร ไม้ ทอง ส่งกลับบ้าน (มีเพดานต่อวัน)
         const f = loot(s, nat, "food", 8), w = loot(s, nat, "wood", 5), g = loot(s, nat, "gold", 4);
-        from.food += f; from.wood += w; from.gold += g; from.today.loot += g; nat.today.loot -= g; from.vet += 0.5;     // ออกศึกได้ประสบการณ์
+        from.food += f; from.wood += w; from.gold += g; from.today.loot += g; nat.today.loot -= g; b.vx = (b.vx || 0) + 0.5;     // ออกศึกได้ประสบการณ์
       } else nat.food = Math.max(0, nat.food - (boss ? 8 : 2));
-      b.hp -= (5 + nat.adults * 0.4) * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1) + nat.troops * 7 * PATHS[nat.id].unit.power * armsBonus(nat) * vetBonus(nat) * (from ? counter(nat.id, from.id) : 1);  // ชาวบ้านช่วยกันสู้
-      if (nat.pop > 6 && api.rand(s) < (boss ? 0.12 : 0.03)) {
+      const g = guardPower(s, nat);                 // ชาวบ้านสู้ตามอาชีพและเลเวล หน่วยพิเศษ และกำลังเสริมจากพันธมิตร
+      b.hp -= g.power * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1) + nat.troops * 7 * PATHS[nat.id].unit.power * armsBonus(nat) * vetBonus(nat) * (from ? counter(nat.id, from.id) : 1) + aidPower(s, nat);
+      if (nat.pop > 6 && api.rand(s) < (boss ? 0.12 : 0.03) * g.safe) {
         const near = s.people.filter(p => p.alive && p.nation === nat.id && !p.controlled && p.state !== "sleep" && hyp(p.x - b.x, p.y - b.y) < 8);
         if (near.length) api.kill(s, near[Math.floor(api.rand(s) * near.length)], `ถูก${def.name}ฆ่า`);
       }
@@ -227,11 +228,12 @@ export function castCurse(s, api, from, to) {
 }
 
 // ยกทัพหน่วยพิเศษของ from ไปตี to: ความแกร่งคูณด้วยวงจรแพ้ชนะของสาย ปล้นได้ส่งกลับบ้าน ครบ 1 วันถอยกลับ
-export function sendTroops(s, api, from, to, count) {
-  const k = counter(from.id, to.id) * armsBonus(from) * vetBonus(from), kind = "troop" + from.id, def = MONSTERS[kind];
+export function sendTroops(s, api, from, to, count, xs = []) {
+  const k = counter(from.id, to.id) * armsBonus(from), kind = "troop" + from.id, def = MONSTERS[kind];
   const before = s.beasts.length, at = spawnBeasts(s, api, to, kind, count, 1);
   if (!at) return "หาทางเข้าเมืองเป้าหมายไม่ได้";
-  for (let i = before; i < s.beasts.length; i++) { const b = s.beasts[i]; b.from = from.id; b.leave = s.t + DAY; b.hp = b.max = Math.round(def.hp * k); b.dmg = def.dmg * k; }
+  for (let i = before; i < s.beasts.length; i++) { const b = s.beasts[i]; b.from = from.id; b.leave = s.t + DAY; b.vx = xs[i - before] || 0; const q = k * unitBonus(b.vx); b.hp = b.max = Math.round(def.hp * q); b.dmg = def.dmg * q; }
+  for (const o of s.nations) if (o.id !== to.id && o.id !== from.id && o.troops > 0 && leagued(s, o.id, to.id)) news(s, o, "war", `พันธมิตร${to.name}ถูก${from.name}ยกทัพมาตี หน่วยพิเศษของเราครึ่งหนึ่งไปช่วยป้องกัน`, to.cx, to.cy, "ส่งกำลังช่วยพันธมิตร", "good");
   const kt = k > 1 ? " ได้เปรียบสาย แกร่งขึ้น 50%" : k < 1 ? " เสียเปรียบสาย อ่อนลงหนึ่งในสาม" : "";
   news(s, to, "war", `${def.name} ${count} หน่วยของ${from.name}กำลังเดินทัพเข้ามา สิงร่างออกไปสู้ หรือให้ชาวบ้านและหน่วยพิเศษรับมือ`, at[0], at[1], `${from.name}ยกทัพมาตี`, "bad");
   news(s, from, "war", `ส่ง${def.name} ${count} หน่วยไปตี${to.name}แล้ว${kt} ของที่ปล้นได้จะส่งกลับมา`, at[0], at[1], "ยกทัพออกศึก", "good");

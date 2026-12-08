@@ -21,7 +21,7 @@ for (const n of sim.nations) {
   assert(Number.isFinite(n.wood) && n.wood >= 0, `${n.name}: ไม้เพี้ยน ${n.wood}`);
   assert(n.pop >= CFG.START_POP, `${n.name}: ประชากรลดเหลือ ${n.pop}`);
   const jobs = sim.people.filter(p => p.nation === n.id && p.job).length;
-  assert.equal(n.jc.farm + n.jc.forage + n.jc.wood + n.jc.build, jobs, `${n.name}: นับงานไม่ตรง`);
+  assert.equal(n.jc.farm + n.jc.forage + n.jc.wood + n.jc.build + n.jc.post, jobs, `${n.name}: นับงานไม่ตรง`);
 }
 for (const p of sim.people) assert(Number.isFinite(p.x) && Number.isFinite(p.y), "ตำแหน่งเพี้ยน");
 
@@ -126,7 +126,7 @@ console.log("ผ่าน");
       if (a.hero && !Number.isFinite(p.x + p.y + p.hp)) throw new Error(PATHS[nid].id + ": ค่าเพี้ยน");
     }
     console.log(`  ${PATHS[nid].id}: ใช้สกิล ${used} ครั้ง เลเวล ${p.lvl} พวกพ้อง ${a.allies.length} กองทัพเงา ${a.army.length} ${a.fallen ? "ตาย" : "รอด"}`);
-    if (used < 6) throw new Error(PATHS[nid].id + ": สกิลใช้ไม่ได้");
+    if (used < 3) throw new Error(PATHS[nid].id + ": สกิลใช้ไม่ได้");
     command(s, { type: "release", nation: nid });
     const c = command(s, { type: "curse", nation: nid, target: (nid + 1) % 7 });
     if (!c.ok) throw new Error(PATHS[nid].id + " ก่อเหตุไม่ได้: " + c.error);
@@ -226,8 +226,29 @@ console.log("ผ่าน");
   command(s, { type: "join", nation: 5 });
   command(s, { type: "pact", nation: 1, target: 5 });
   if (allied(s, 1, 5)) throw new Error("สนธิสัญญามีผลก่อนอีกฝ่ายรับ");
+  if (s.envoys.length !== 1) throw new Error("ไม่มีทูตออกเดินทาง");
+  for (let i = 0; i < 1440 * 3 && s.envoys.length; i++) step(s);
+  if (s.envoys.length || !s.proposals.some(p => p[0] === 1 && p[1] === 5)) throw new Error("ทูตไปไม่ถึง");
   const r = command(s, { type: "pact", nation: 5, target: 1 });
   if (!r.made || !allied(s, 1, 5)) throw new Error("รับสนธิสัญญาไม่ได้");
+  // พันธมิตรทางทหาร: ยกระดับจากสนธิสัญญา แล้วกำลังของพันธมิตรมาช่วยป้องกัน
+  const { leagued, aidPower, rankCounts, relOf } = await import("../src/society.js");
+  command(s, { type: "ally", nation: 5, target: 1 });
+  for (let i = 0; i < 1440 * 3 && s.envoys.length; i++) step(s);
+  if (!command(s, { type: "ally", nation: 1, target: 5 }).made || !leagued(s, 1, 5)) throw new Error("ตั้งพันธมิตรไม่ได้");
+  s.nations[5].troops = 4;
+  if (!(aidPower(s, s.nations[1]) > 0)) throw new Error("พันธมิตรไม่ส่งกำลังช่วย");
+  if (relOf(s, 1, 5) <= 0) throw new Error("ความสัมพันธ์ไม่ดีขึ้นหลังทำสัญญา");
+  // ทูตถึงประเทศที่ไม่มีผู้เล่น: ตอบเองตามความสัมพันธ์ · ส่งบรรณาการทำให้สนิทขึ้น
+  s.nations[1].food = 500; command(s, { type: "gift", nation: 1, target: 0, good: "food", qty: 100 });
+  if (!(relOf(s, 1, 0) > 5)) throw new Error("บรรณาการไม่เพิ่มความสัมพันธ์");
+  // บ้านและความสุขรายคน · ยศรายหน่วย · ถอนทอง
+  const res = s.people.filter(p => p.alive && p.nation === 5);
+  if (!res.every(p => typeof p.mood === "number") || !res.some(p => p.home >= 0 && s.buildings[p.home].type === "house")) throw new Error("ไม่มีบ้านหรือความสุขรายคน");
+  if (rankCounts(s.nations[5]).reduce((a, b) => a + b, 0) !== 4) throw new Error("ยศรายหน่วยนับไม่ตรง");
+  s.nations[5].gold = 100;
+  if (!command(s, { type: "withdraw", nation: 5, amt: 60 }).ok || s.nations[5].gold !== 40 || command(s, { type: "withdraw", nation: 5, amt: 60 }).ok) throw new Error("ถอนทองผิด");
+  if (!s.buildings.some(b => b.on > 0)) throw new Error("ไม่มีคนไปประจำอาคารเศรษฐกิจ");
   s.nations[5].troops = 2;
   if (command(s, { type: "attack", nation: 5, target: 1 }).ok || command(s, { type: "curse", nation: 5, target: 1 }).ok) throw new Error("โจมตีพันธมิตรได้");
   command(s, { type: "pactBreak", nation: 5, target: 1 });

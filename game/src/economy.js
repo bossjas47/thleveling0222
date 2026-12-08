@@ -2,6 +2,7 @@
 // ไม่แตะหน้าจอ และให้ผลซ้ำเดิมได้ (เป็นส่วนหนึ่งของตัวจำลอง)
 import { CFG, PATHS, BUILD } from "./config.js";
 import { T } from "./world.js";
+import { relate } from "./society.js";
 
 const DAY = CFG.DAY;
 export const SPEC = ["ผงกระดูก", "ผลึกเงา", "หนังสัตว์", "สมุนไพรพิษ", "ผลึกน้ำแข็ง", "ถ่านเพลิง", "เกล็ดมังกร"];
@@ -88,7 +89,7 @@ function stepCaravans(s, api) {
       api.news(s, to, "trade", `คาราวานจาก${s.nations[c.from].name}มาถึง ได้${GOODS[c.g] ? GOODS[c.g].name : "ทอง"} ${Math.floor(c.qty)}`, to.cx, to.cy, "คาราวานมาถึง", "good");
       continue;
     }
-    c.x += dx / d * CFG.WALK * 90; c.y += dy / d * CFG.WALK * 90;     // เรียกชั่วโมงละครั้ง เดินเร็วกว่าคนเดินเท้า 1.5 เท่า
+    c.x += dx / d * 9; c.y += dy / d * 9;     // เรียกชั่วโมงละครั้ง
     if (!c.raided) {                                                // กองทัพที่กำลังตีต้นทางหรือปลายทางยึดของไปครึ่งหนึ่ง
       const b = s.beasts.find(q => q.from !== undefined && q.from !== c.from && q.from !== c.to && (q.target === c.from || q.target === c.to) && !q.gone && q.hp > 0);
       if (b) {
@@ -106,11 +107,12 @@ export function stepEconomy(s, api) {
   const sea = season(s);
   for (const g of GOOD_IDS) s.market[g] += (target(s, g) - s.market[g]) * 0.02;
   for (const nat of s.nations) {
-    const P = PATHS[nat.id], cap = capacity(s, nat), staff = Math.min(1, nat.adults / Math.max(1, 2 * (count(s, nat, "quarry") + count(s, nat, "mine") + count(s, nat, "smith") + count(s, nat, "healer"))));
+    const P = PATHS[nat.id], cap = capacity(s, nat), staff = 2;      // อาคารผลิตเฉพาะชั่วโมงที่มีคนประจำ (ผลิตเร็วเป็นสองเท่าของแบบเดิมที่ผลิตทั้งวัน)
+    const count = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type && b.on > s.t - 60) k++; return k; };
     const put = (g, n) => { nat[g] = Math.max(nat[g], Math.min(cap, nat[g] + n)); };
     put("stone", count(s, nat, "quarry") * staff);
     put("iron", count(s, nat, "mine") * 0.5 * staff);
-    if (s.t % 360 === 0) put("s" + nat.id, count(s, nat, "camp"));
+    if (s.t % 360 === 0) put("s" + nat.id, s.buildings.reduce((k, b) => k + (b.nation === nat.id && b.type === "camp"), 0));
     // โรงตีเหล็ก: เครื่องมือ = เหล็ก 2 + ไม้ 1 · อาวุธ = เหล็ก 3 + ของประจำสายอื่น 1
     let work = count(s, nat, "smith") * 0.5 * staff * (P.smith || 1);
     nat.forge = (nat.forge || 0) + work;
@@ -204,7 +206,8 @@ export function econCommand(s, nat, cmd, api) {
       return { ok: true };
     }
     case "feast": if (s.t < (nat.feastAt || 0)) return fail(`ฉลองได้อีกครั้งใน ${Math.ceil((nat.feastAt - s.t) / 60)} ชั่วโมงในเกม`); return feast(s, nat) ? { ok: true } : fail(`ทองไม่พอ ต้องใช้ ${feastCost(nat)}`);
-    case "deposit": { const a = qtyOf(cmd.amt); if (a < 1 || a > 100000) return fail("จำนวนทองไม่ถูกต้อง"); nat.gold += a; return { ok: true, amt: a }; }
+    case "withdraw": { const a = qtyOf(cmd.amt); if (a < 1) return fail("จำนวนทองไม่ถูกต้อง"); if (nat.gold < a) return fail("ทองในคลังไม่พอ"); nat.gold -= a; return { ok: true, amt: a }; }
+    case "deposit": { const a = qtyOf(cmd.amt); if (a < 1 || a > 100000) return fail("ฝากไม่ได้ จำนวนไม่ถูกต้องหรือครบโควตาฝากของวันนี้แล้ว"); nat.gold += a; return { ok: true, amt: a }; }
     case "shop": {                                    // ร้านผู้กล้า: จ่ายจากคลังประเทศ lvl = ระดับของที่มีอยู่ตอนนี้
       const it = SHOP[cmd.item]; if (!it) return fail("ไม่มีของชิ้นนี้ขาย");
       if (!hasMarket(s, nat)) return fail("ต้องสร้างตลาดก่อน");
@@ -230,7 +233,7 @@ export function econCommand(s, nat, cmd, api) {
       const k = s.offers.findIndex(o => o.id === cmd.id), o = s.offers[k];
       if (!o || o.from === nat.id || (o.to !== -1 && o.to !== nat.id)) return fail("ไม่พบข้อเสนอนี้");
       if (nat[o.want.g] < o.want.qty) return fail("ของที่ต้องจ่ายมีไม่พอ");
-      nat[o.want.g] -= o.want.qty; s.offers.splice(k, 1);
+      nat[o.want.g] -= o.want.qty; s.offers.splice(k, 1); relate(s, nat.id, o.from, 3);
       const from = s.nations[o.from];
       caravan(s, from, nat, o.give.g, o.give.qty); caravan(s, nat, from, o.want.g, o.want.qty);
       api.news(s, from, "trade", `${nat.name}รับข้อเสนอแล้ว คาราวานกำลังเดินทาง`, nat.cx, nat.cy, "ตกลงแลกเปลี่ยน", "good");
@@ -244,7 +247,7 @@ export function econCommand(s, nat, cmd, api) {
       const to = s.nations[cmd.target], q = qtyOf(cmd.qty);
       if (!to || to.id === nat.id || !okGood(cmd.good, true) || q < 1) return fail("คำสั่งส่งของไม่ถูกต้อง");
       if (nat[cmd.good] < q) return fail("ของมีไม่พอ");
-      nat[cmd.good] -= q; caravan(s, nat, to, cmd.good, q);
+      nat[cmd.good] -= q; caravan(s, nat, to, cmd.good, q); relate(s, nat.id, to.id, Math.min(30, q * (cmd.good === "gold" ? 1 : GOODS[cmd.good].base) / 8));
       api.news(s, to, "trade", `${nat.name}ส่ง${nameOf({ g: cmd.good, qty: q })}มาให้ คาราวานกำลังเดินทาง`, nat.cx, nat.cy, "มีบรรณาการกำลังมา", "good");
       return { ok: true };
     }

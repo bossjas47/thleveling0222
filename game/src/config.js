@@ -5,7 +5,7 @@ export const CFG = {
   SEA: 0.45,
   DAY: 1440,              // นาทีในเกมต่อวัน (1 นาทีในเกม = 1 วินาทีจริงที่ความเร็ว 1×)
   DAYS_PER_SEASON: 2,     // 1 ปี = 8 วันในเกม
-  WALK: 0.1,              // ช่องต่อนาทีในเกม (6 ช่องต่อชั่วโมง)
+  WALK: 0.3,              // ช่องต่อนาทีในเกม (18 ช่องต่อชั่วโมง)
   START_POP: 8,
   START_FOOD: 80,
   START_WOOD: 30,
@@ -44,7 +44,7 @@ export const BUILD = {
   wall:   { name: "กำแพง", wood: 0, stone: 40, work: 480, desc: "ลดของที่ถูกปล้นลงครึ่งหนึ่ง" },
 };
 export const POLICIES = { balanced: "สมดุล", food: "เน้นอาหาร", wood: "เน้นไม้" };
-export const JOBS = { farm: "ทำไร่", forage: "หาอาหาร", wood: "ตัดไม้", build: "ก่อสร้าง" };
+export const JOBS = { farm: "ทำไร่", forage: "หาอาหาร", wood: "ตัดไม้", build: "ก่อสร้าง", post: "ประจำอาคาร" };
 
 export const SEASONS = [
   { name: "ใบไม้ผลิ", dt: 0,     farm: 1,   forage: 1,   grass: [112, 178, 84],  forest: [52, 128, 62] },
