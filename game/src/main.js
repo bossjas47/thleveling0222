@@ -749,7 +749,7 @@ function startNet(room, name) {
 }
 /* ---------- หน้าเข้าเกม ---------- */
 function login(online) {
-  const box = $("login"), saved = JSON.parse(localStorage.getItem("seven-login") || "{}");
+  const box = $("login"), saved = (() => { try { return JSON.parse(localStorage.getItem("seven-login") || "{}"); } catch { return {}; } })();   // บางหน้าห้ามใช้ที่เก็บในเครื่อง
   $("lname").value = saved.name || ""; $("lroom").value = new URLSearchParams(location.search).get("room") || saved.room || "";
   $("lnote").textContent = online ? "เพื่อนที่ใส่รหัสห้องเดียวกันจะอยู่โลกเดียวกัน ใช้ชื่อเดิมเพื่อกลับมาปกครองประเทศเดิม" : "หน้านี้ไม่ได้ต่อกับเซิร์ฟเวอร์ เล่นได้เฉพาะโหมดคนเดียว (ไม่บันทึก)";
   $("lgo").disabled = !online; box.style.display = "flex";
@@ -757,7 +757,7 @@ function login(online) {
     const name = $("lname").value.trim().slice(0, 16), room = $("lroom").value.trim().toLowerCase();
     if (!name) return ($("lnote").textContent = "ใส่ชื่อก่อน");
     if (!/^[a-z0-9ก-๙_-]{1,24}$/.test(room)) return ($("lnote").textContent = "รหัสห้องใช้ตัวอักษร ตัวเลข ขีด ได้ไม่เกิน 24 ตัว ห้ามเว้นวรรค");
-    localStorage.setItem("seven-login", JSON.stringify({ name, room }));
+    try { localStorage.setItem("seven-login", JSON.stringify({ name, room })); } catch { /* จำชื่อไม่ได้ก็เล่นต่อได้ */ }
     box.style.display = "none"; startNet(room, name);
   };
   $("lsolo").onclick = () => { box.style.display = "none"; startSolo(); };
