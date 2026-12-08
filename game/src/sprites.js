@@ -1,0 +1,246 @@
+// ภาพ pixel ทั้งหมดวาดด้วยโค้ด ไม่มีไฟล์รูป: ชุดพื้น 16×16 ตามฤดู สิ่งก่อสร้าง และตัวคน
+import { SEASONS, NATIONS } from "./config.js";
+
+export const TS = 16;
+export const K = { DEEP: 0, WATER: 1, BEACH: 2, GRASS: 3, FOREST: 4, DESERT: 5, SWAMP: 6, TUNDRA: 7, SNOW: 8, MOUNT: 9, PEAK: 10, ICE: 11, SNOWFOREST: 12, MOUNTSNOW: 13 };
+const NK = 14, VAR = 4, FR = 2;
+
+const css = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+const sh = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+function rng(seed) {
+  let a = seed | 0;
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+function P(g, x, y, c, w = 1, h = 1) { g.fillStyle = css(c); g.fillRect(x, y, w, h); }
+function speck(g, R, c, count) { for (let i = 0; i < count; i++) P(g, Math.floor(R() * TS), Math.floor(R() * TS), c); }
+
+function tree(g, cx, cy, r, leaf, snow) {
+  P(g, cx - 2, cy + r + 2, [20, 40, 24], 5, 1);                      // เงาใต้ต้น
+  P(g, cx - 1, cy + r - 1, [104, 72, 44], 2, 4); P(g, cx, cy + r - 1, [78, 52, 32], 1, 4);
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const d2 = dx * dx + dy * dy * 1.25;
+    if (d2 > r * r) continue;
+    const edge = d2 > (r - 1.2) * (r - 1.2);
+    let c = edge ? sh(leaf, 0.55) : dx + dy < -r * 0.5 ? sh(leaf, 1.28) : dx + dy > r * 0.55 ? sh(leaf, 0.76) : leaf;
+    if (snow && !edge && dy < -r * 0.15) c = dx + dy < -r * 0.5 ? [250, 252, 255] : [222, 232, 244];
+    P(g, cx + dx, cy + dy, c);
+  }
+}
+function peak(g, ax, top, rock, snowTo) {
+  for (let y = top; y <= 14; y++) {
+    const half = Math.ceil((y - top) * 0.55);
+    for (let x = ax - half; x <= ax + half; x++) {
+      if (x < 0 || x > 15) continue;
+      const left = x <= ax, snow = y < snowTo + (x % 2);
+      const c = snow ? (left ? [250, 252, 255] : [206, 218, 234]) : left ? sh(rock, 1.22) : sh(rock, 0.72);
+      P(g, x, y, x === ax - half || x === ax + half ? sh(rock, 0.5) : c);
+    }
+  }
+}
+
+function drawTile(g, kind, v, f, season, R) {
+  const S = SEASONS[season];
+  const fill = c => P(g, 0, 0, c, TS, TS);
+  switch (kind) {
+    case K.DEEP: case K.WATER: {
+      const b = kind === K.DEEP ? [28, 66, 134] : [50, 114, 184];
+      fill(b); speck(g, R, sh(b, 0.9), 8);
+      for (let i = 0; i < 3; i++) {
+        const x = (Math.floor(R() * 12) + f * 2) % 13, y = 2 + Math.floor(R() * 12);
+        P(g, x, y, sh(b, 1.3), 3, 1); P(g, x + 1, y + 1, sh(b, 0.82), 2, 1);
+      }
+      break;
+    }
+    case K.ICE: {
+      fill([196, 222, 236]); speck(g, R, [226, 240, 248], 10);
+      let x = Math.floor(R() * 10), y = Math.floor(R() * 6);
+      for (let i = 0; i < 7; i++) { P(g, x, y, [150, 190, 214]); x += R() < 0.6 ? 1 : 0; y += 1; }
+      break;
+    }
+    case K.BEACH:
+      fill([222, 205, 150]); speck(g, R, [200, 182, 128], 12); speck(g, R, [238, 226, 180], 8);
+      if (v === 1) { P(g, 5, 9, [246, 240, 232], 2, 1); P(g, 5, 10, [214, 170, 160]); }
+      break;
+    case K.GRASS: {
+      const b = S.grass; fill(b); speck(g, R, sh(b, 0.86), 12); speck(g, R, sh(b, 1.12), 8);
+      for (let i = 0; i < 2 + v % 2; i++) {
+        const x = 1 + Math.floor(R() * 13), y = 2 + Math.floor(R() * 12), c = sh(b, 0.7);
+        P(g, x, y, c); P(g, x + 1, y - 1, c); P(g, x + 2, y, c);
+      }
+      if (season === 0 && v < 2) { const x = 2 + Math.floor(R() * 12), y = 2 + Math.floor(R() * 12); P(g, x, y, v ? [250, 220, 90] : [240, 150, 190]); }
+      if (season === 3) speck(g, R, [226, 234, 240], 6);
+      break;
+    }
+    case K.FOREST: case K.SNOWFOREST: {
+      const snow = kind === K.SNOWFOREST, leaf = S.forest;
+      const ground = snow ? [226, 232, 240] : sh(S.grass, 0.78);
+      fill(ground); speck(g, R, sh(ground, 0.88), 10);
+      if (v < 2) tree(g, 7 + v, 6, 5, leaf, snow);
+      else { tree(g, 4, 4, 3, sh(leaf, 0.92), snow); tree(g, 11, 8, 4, leaf, snow); }
+      break;
+    }
+    case K.DESERT: {
+      const b = [218, 190, 118]; fill(b); speck(g, R, sh(b, 1.08), 10);
+      for (let i = 0; i < 2; i++) { const x = Math.floor(R() * 9), y = 3 + Math.floor(R() * 10); P(g, x, y, sh(b, 0.84), 5, 1); P(g, x + 5, y + 1, sh(b, 0.84), 2, 1); }
+      if (v === 3) { P(g, 8, 6, [74, 130, 70], 2, 6); P(g, 6, 8, [74, 130, 70], 2, 1); P(g, 6, 7, [74, 130, 70]); P(g, 10, 9, [74, 130, 70]); P(g, 9, 6, [50, 96, 52], 1, 6); }
+      break;
+    }
+    case K.SWAMP: {
+      const b = [70, 104, 78]; fill(b); speck(g, R, sh(b, 0.85), 12);
+      const x = 2 + Math.floor(R() * 6), y = 4 + Math.floor(R() * 6);
+      P(g, x, y, [44, 70, 76], 7, 3); P(g, x + 1, y - 1, [44, 70, 76], 5, 5); P(g, x + 2, y, [70, 100, 108], 3, 1);
+      P(g, x + 7, y - 3, [120, 140, 70], 1, 4); P(g, x + 7, y - 4, [96, 66, 40], 1, 2);
+      break;
+    }
+    case K.TUNDRA: {
+      const b = [152, 162, 142]; fill(b); speck(g, R, sh(b, 0.86), 12);
+      P(g, 2 + Math.floor(R() * 10), 3 + Math.floor(R() * 10), [120, 122, 124], 2, 1);
+      P(g, Math.floor(R() * 11), Math.floor(R() * 12), [226, 232, 238], 4, 2);
+      break;
+    }
+    case K.SNOW:
+      fill([234, 238, 244]); speck(g, R, [212, 222, 236], 10); speck(g, R, [255, 255, 255], 8);
+      break;
+    case K.MOUNT: case K.MOUNTSNOW: case K.PEAK: {
+      const rock = kind === K.MOUNT ? [122, 116, 110] : [150, 150, 158];
+      fill(sh(rock, kind === K.MOUNT ? 0.8 : 1.15)); speck(g, R, sh(rock, 0.62), 10);
+      const snowTo = kind === K.PEAK ? 9 : kind === K.MOUNTSNOW ? 7 : 0;
+      if (v % 2) { peak(g, 4, 6, rock, snowTo); peak(g, 10, 2, rock, snowTo); }
+      else peak(g, 7 + (v >> 1), 1, rock, snowTo);
+      break;
+    }
+  }
+}
+
+export function buildAtlases() {
+  return SEASONS.map((_, season) => {
+    const c = canvas(VAR * FR * TS, NK * TS), g = c.getContext("2d");
+    for (let k = 0; k < NK; k++) for (let v = 0; v < VAR; v++) for (let f = 0; f < FR; f++) {
+      g.save(); g.translate((f * VAR + v) * TS, k * TS);
+      g.beginPath(); g.rect(0, 0, TS, TS); g.clip();
+      drawTile(g, k, v, f, season, rng(k * 97 + v * 13 + 5));
+      g.restore();
+    }
+    return c;
+  });
+}
+export const tileSrcX = (v, f) => (f * VAR + v) * TS;
+
+/* ---------- สิ่งก่อสร้าง ---------- */
+const WALL = [214, 196, 160], STONE = [172, 172, 182], WOODC = [112, 78, 46], DOOR = [70, 46, 28], GLASS = [44, 62, 96];
+
+function house(color) {
+  const c = canvas(16, 16), g = c.getContext("2d");
+  P(g, 2, 14, [30, 40, 30], 12, 1);
+  P(g, 3, 8, WALL, 10, 6); P(g, 11, 8, sh(WALL, 0.8), 2, 6); P(g, 3, 13, sh(WALL, 0.7), 10, 1);
+  for (let r = 0; r < 6; r++) {
+    P(g, 6 - r, 3 + r, sh(color, 1.1 - r * 0.05), 4 + r * 2, 1);
+    P(g, 8, 3 + r, sh(color, 0.78), 2 + r, 1);
+    P(g, 6 - r, 3 + r, sh(color, 0.5)); P(g, 9 + r, 3 + r, sh(color, 0.5));
+  }
+  P(g, 1, 8, sh(color, 0.45), 14, 1);
+  P(g, 7, 10, DOOR, 2, 4); P(g, 4, 10, GLASS, 2, 2); P(g, 10, 10, GLASS, 2, 2);
+  return c;
+}
+export const HOUSE_WIN = [[4, 10, 2, 2], [10, 10, 2, 2]];
+
+function capital(color) {
+  const c = canvas(48, 48), g = c.getContext("2d"), R = rng(77);
+  P(g, 5, 44, [30, 40, 30], 38, 2);
+  const tower = (x, y, w, h) => {
+    P(g, x, y, STONE, w, h); P(g, x + w - 2, y, sh(STONE, 0.75), 2, h); P(g, x, y, sh(STONE, 1.15), 1, h);
+    for (let i = 0; i < w; i += 2) P(g, x + i, y - 2, STONE, 1, 2);
+    const mid = x + w / 2;
+    for (let r = 0; r < 7; r++) { P(g, mid - r * 0.6 - 1, y - 9 + r, sh(color, 1.1), r * 1.2 + 2, 1); P(g, mid, y - 9 + r, sh(color, 0.72), r * 0.6 + 1, 1); }
+    P(g, x + (w >> 1) - 1, y + 5, GLASS, 2, 3);
+  };
+  P(g, 9, 24, STONE, 30, 21); P(g, 9, 44, sh(STONE, 0.6), 30, 1);
+  for (let i = 0; i < 40; i++) P(g, 10 + Math.floor(R() * 28), 25 + Math.floor(R() * 18), sh(STONE, R() < 0.5 ? 0.86 : 1.1), 2, 1);
+  for (let i = 0; i < 30; i += 3) P(g, 9 + i, 22, STONE, 2, 2);
+  tower(4, 20, 8, 25); tower(36, 20, 8, 25); tower(18, 12, 12, 33);
+  P(g, 21, 34, DOOR, 6, 11); P(g, 22, 33, DOOR, 4, 1); P(g, 21, 34, sh(DOOR, 0.6), 1, 11); P(g, 24, 36, sh(DOOR, 1.5), 1, 9);
+  for (const x of [13, 32]) { P(g, x, 27, sh(color, 1.1), 3, 7); P(g, x + 2, 27, sh(color, 0.7), 1, 7); P(g, x + 1, 34, sh(color, 1.1)); }
+  P(g, 23, 0, [60, 50, 40], 1, 5); P(g, 24, 0, sh(color, 1.2), 4, 3);
+  return c;
+}
+export const CAPITAL_WIN = [[7, 25, 2, 3], [39, 25, 2, 3], [23, 17, 2, 3]];
+
+function farms() {
+  // ระยะ 0–3 ของพืช และแถวสุดท้ายคือไร่ในฤดูหนาว
+  const c = canvas(16 * 5, 16), R = rng(31);
+  const g = c.getContext("2d"), soil = [122, 86, 54];
+  for (let st = 0; st < 5; st++) {
+    g.save(); g.translate(st * 16, 0);
+    P(g, 0, 0, soil, 16, 16);
+    for (let y = 2; y < 16; y += 3) P(g, 0, y, sh(soil, 0.72), 16, 1);
+    for (let y = 1; y < 16; y += 3) for (let x = (y % 2); x < 16; x += 2) {
+      if (st === 1) P(g, x, y, [96, 170, 70]);
+      if (st === 2) { P(g, x, y, [70, 150, 60]); P(g, x, y - 1, [110, 190, 80]); }
+      if (st === 3) { P(g, x, y, [96, 150, 60]); P(g, x, y - 1, [232, 196, 72]); }
+    }
+    if (st === 4) for (let i = 0; i < 40; i++) P(g, Math.floor(R() * 16), Math.floor(R() * 16), [232, 238, 244]);
+    P(g, 0, 0, sh(soil, 0.55), 16, 1); P(g, 0, 15, sh(soil, 0.55), 16, 1); P(g, 0, 0, sh(soil, 0.55), 1, 16); P(g, 15, 0, sh(soil, 0.55), 1, 16);
+    g.restore();
+  }
+  return c;
+}
+function site() {
+  const c = canvas(16 * 3, 16), g = c.getContext("2d");
+  for (let st = 0; st < 3; st++) {
+    g.save(); g.translate(st * 16, 0);
+    P(g, 2, 13, [136, 104, 70], 12, 2);
+    for (const x of [3, 12]) P(g, x, 5, WOODC, 1, 9);
+    P(g, 3, 5, WOODC, 10, 1);
+    if (st > 0) P(g, 4, 10, WALL, 8, 3);
+    if (st > 1) { P(g, 4, 7, WALL, 8, 3); P(g, 3, 5, sh(WOODC, 1.3), 10, 1); }
+    g.restore();
+  }
+  return c;
+}
+
+/* ---------- ตัวคน 8×12 ---------- */
+const SKIN = [236, 188, 148], HAIRS = [[52, 38, 30], [150, 96, 48], [214, 180, 96]], PANTS = [58, 52, 70], SHOE = [34, 28, 28];
+
+function person(color, sex, frame, hair, child) {
+  const c = canvas(8, 12), g = c.getContext("2d"), H = HAIRS[hair];
+  const top = child ? 3 : 0;                                     // เด็กตัวเตี้ยกว่า
+  P(g, 2, top, H, 4, 1); P(g, 1, top + 1, H, 6, 1);
+  P(g, 1, top + 2, SKIN, 6, 3); P(g, 1, top + 2, H); P(g, 6, top + 2, H);
+  if (sex === "F") { P(g, 1, top + 3, H, 1, child ? 2 : 3); P(g, 6, top + 3, H, 1, child ? 2 : 3); }
+  P(g, 2, top + 3, [40, 30, 30]); P(g, 5, top + 3, [40, 30, 30]);
+  const by = top + 5, bh = child ? 2 : 4;
+  P(g, 1, by, color, 6, bh); P(g, 5, by, sh(color, 0.72), 2, bh);
+  P(g, 0, by, sh(color, 0.85), 1, 1); P(g, 7, by, sh(color, 0.6), 1, 1);
+  P(g, 0, by + 1, SKIN, 1, child ? 1 : 2); P(g, 7, by + 1, sh(SKIN, 0.85), 1, child ? 1 : 2);
+  if (!child) P(g, 1, by + 3, sh(color, 0.5), 6, 1);
+  const ly = by + bh, lh = 12 - ly;
+  if (frame === 0) { P(g, 2, ly, PANTS, 2, lh); P(g, 4, ly, sh(PANTS, 0.8), 2, lh); P(g, 2, 11, SHOE, 2, 1); P(g, 4, 11, SHOE, 2, 1); }
+  else { P(g, 1, ly, PANTS, 2, lh); P(g, 5, ly, sh(PANTS, 0.8), 2, lh - 1); P(g, 1, 11, SHOE, 2, 1); P(g, 5, 10, SHOE, 2, 1); }
+  return c;
+}
+
+function tools() {
+  // เครื่องมือ 5×8 ต่อชิ้น: ขวาน จอบ ค้อน ตะกร้า กระสอบ ท่อนไม้
+  const c = canvas(5 * 6, 8), g = c.getContext("2d"), IRON = [176, 182, 194], HANDLE = [128, 92, 56];
+  const at = (i, fn) => { g.save(); g.translate(i * 5, 0); fn(); g.restore(); };
+  at(0, () => { P(g, 2, 1, HANDLE, 1, 7); P(g, 3, 1, IRON, 2, 3); P(g, 4, 2, sh(IRON, 0.7)); });
+  at(1, () => { P(g, 2, 1, HANDLE, 1, 7); P(g, 0, 0, IRON, 3, 1); P(g, 0, 1, sh(IRON, 0.7)); });
+  at(2, () => { P(g, 2, 2, HANDLE, 1, 6); P(g, 1, 0, IRON, 3, 2); P(g, 3, 1, sh(IRON, 0.7)); });
+  at(3, () => { P(g, 0, 4, [178, 136, 78], 5, 3); P(g, 0, 7, [128, 92, 56], 5, 1); P(g, 1, 3, [200, 70, 70]); P(g, 3, 3, [120, 170, 70]); });
+  at(4, () => { P(g, 0, 3, [196, 168, 120], 4, 4); P(g, 1, 2, [150, 120, 80], 2, 1); P(g, 3, 4, [160, 134, 92], 1, 3); });
+  at(5, () => { P(g, 0, 4, [134, 94, 54], 5, 2); P(g, 0, 4, [196, 160, 110], 1, 2); P(g, 1, 6, [100, 68, 40], 4, 1); });
+  return c;
+}
+export const TOOL = { wood: 0, farm: 1, build: 2, forage: 3, food: 4, log: 5 };
+
+export function buildSprites() {
+  const nations = NATIONS.map(n => {
+    const col = hex(n.color), people = {};
+    for (const sex of ["M", "F"]) for (let f = 0; f < 2; f++) for (let h = 0; h < 3; h++) for (let ch = 0; ch < 2; ch++)
+      people[`${sex}${f}${h}${ch}`] = person(col, sex, f, h, !!ch);
+    return { house: house(col), capital: capital(col), people };
+  });
+  return { nations, farms: farms(), site: site(), tools: tools() };
+}
