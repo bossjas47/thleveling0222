@@ -2,6 +2,7 @@
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES } from "./config.js";
 import { T, passable, buildable } from "./world.js";
+import { rollEvents, stepBeasts } from "./events.js";
 
 const DAY = CFG.DAY;
 const NAME_A = ["กา", "ธี", "มา", "ศิ", "อร", "นา", "วี", "ภู", "ชา", "ริน", "เท", "สุ", "พิ", "ลา", "เม", "ไอ", "โซ", "เค"];
@@ -32,7 +33,7 @@ export function createSim(world) {
   const n = world.n;
   const s = {
     world, t: 6 * 60, rng: world.seed ^ 0x51f15e, nextId: 1,
-    people: [], buildings: [], nations: [], log: [], dirty: [], events: [],
+    people: [], buildings: [], nations: [], log: [], dirty: [], events: [], news: [], beasts: [],
     bgrid: new Int32Array(n * n).fill(-1),
     forestHp: new Uint8Array(n * n).fill(CFG.FOREST_HP),
     // พื้นที่ทำงานของ A*
@@ -46,6 +47,7 @@ export function createSim(world) {
       food: CFG.START_FOOD, wood: CFG.START_WOOD, popCap: CFG.CAPITAL_CAP,
       jc: { farm: 0, forage: 0, wood: 0, build: 0 }, pop: 0, adults: 0, foodDays: 9,
       births: 0, deaths: 0, capital: null, policy: "balanced", autoBuild: true,
+      plague: 0, drought: 0, festival: 0, player: false, online: false,
     };
     s.nations.push(nat);
     nat.capital = addBuilding(s, "capital", id, cx, cy);
@@ -289,7 +291,7 @@ function gather(s, p, job, radius, kind, rate) {
 function finishWork(s, p, season) {
   if (p.job === "farm") {
     const b = s.buildings[p.bld];
-    b.growth += 25 * SEASONS[season].farm;
+    b.growth += 25 * SEASONS[season].farm * (s.nations[p.nation].drought > s.t ? 0.5 : 1);
     if (b.growth >= 100) {
       b.growth = 0; p.carry = { kind: "food", amt: CFG.FARM_YIELD };
       b.worker = 0; p.bld = -1;
@@ -418,11 +420,12 @@ function daily(s) {
         const k = singlesM.findIndex(m => m.id !== w.father && m.father !== w.father || !w.father);
         if (k >= 0) { const m = singlesM.splice(k, 1)[0]; w.spouse = m.id; m.spouse = w.id; }
       }
-      if (w.spouse && !w.pregnantUntil && ageYears(s, w) < 40 && pop < nat.popCap && nat.foodDays > 3 && rand(s) < 0.12) {
+      if (w.spouse && !w.pregnantUntil && ageYears(s, w) < 40 && pop < nat.popCap && nat.foodDays > 3 && !(nat.plague > s.t) && rand(s) < (nat.festival > s.t - DAY ? 0.3 : 0.12)) {
         w.pregnantUntil = s.t + CFG.PREGNANCY_DAYS * DAY; pop++;
       }
     }
   }
+  rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
   for (let k = 0; k < 300; k++) {
@@ -435,12 +438,14 @@ function daily(s) {
 }
 
 // เดินโลกไปหนึ่งนาทีในเกม
+const API = { rand, kill, addPerson, logEvent, ageYears };
 export function step(s) {
   s.t++;
   const c = clock(s.t), night = isNight(c.hour);
   const people = s.people;
   for (let i = 0; i < people.length; i++) if (people[i].alive) stepPerson(s, people[i], c, night);
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
+  if (s.beasts.length) stepBeasts(s, API);
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -494,6 +499,9 @@ export function command(s, cmd) {
       if (p.state === "sleep") p.state = "idle";
       return { ok: true };
     }
+    case "join":                                     // ผู้เล่นเข้าปกครองประเทศ / ออนไลน์-ออฟไลน์
+      nat.player = true; nat.online = cmd.online !== false;
+      return { ok: true };
     case "possess": {
       const p = s.people.find(q => q.id === cmd.person);
       if (!p || !p.alive || p.nation !== nat.id) return fail("ไม่ใช่ประชากรของคุณ");

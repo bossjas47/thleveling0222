@@ -87,3 +87,17 @@ console.log("ผ่าน");
   if (a.fallen && p.alive) throw new Error("ตายแล้วแต่ร่างยังอยู่");
   console.log("สิงร่าง: ผ่าน");
 }
+
+// ---------- เหตุการณ์สุ่ม ----------
+{
+  const { generateWorld } = await import("../src/world.js");
+  const { createSim, step } = await import("../src/sim.js");
+  const s = createSim(generateWorld());
+  const seen = {}; let maxBeasts = 0;
+  for (let i = 0; i < 1440 * 120; i++) { step(s); maxBeasts = Math.max(maxBeasts, s.beasts.length); for (const e of s.events) if (e.type === "news") seen[e.item.key] = (seen[e.item.key] || 0) + 1; s.events.length = 0; }
+  console.log("เหตุการณ์ 120 วัน:", JSON.stringify(seen), "ฝูงมากสุด", maxBeasts, "ประชากร", s.nations.map(n => n.pop).join("/"));
+  if (Object.keys(seen).length < 8) throw new Error("เหตุการณ์เกิดน้อยชนิดเกินไป");
+  for (const n of s.nations) if (!Number.isFinite(n.food + n.wood) || n.food < 0 || n.pop < 4) throw new Error("ประเทศพังเพราะเหตุการณ์: " + n.name);
+  if (s.beasts.length > 30) throw new Error("ฝูงสัตว์ประหลาดค้างสะสม");
+  console.log("เหตุการณ์สุ่ม: ผ่าน");
+}

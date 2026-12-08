@@ -31,7 +31,7 @@ export function enter(a, person) {
   if (!(person.hp > 0)) person.hp = maxHp(a, person);
   a.atkCd = a.skillCd = a.guard = a.swing = 0;
 }
-export function leave(a) { a.hero = null; a.monsters.length = 0; a.shots.length = 0; }
+export function leave(a) { a.hero = null; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
 
 function walkable(a, x, y) {
   const n = a.sim.world.n;
@@ -187,19 +187,30 @@ export function update(a, dt, input) {
   }
 
   // สัตว์ประหลาด
+  // ฝูงที่บุกเมือง (มาจากตัวจำลอง) เข้ามาอยู่ในการต่อสู้เมื่ออยู่ใกล้
+  for (const b of a.sim.beasts) if (!b.wrapped && !b.gone && b.hp > 0 && Math.hypot(b.x - p.x, b.y - p.y) < 30) {
+    b.wrapped = true;
+    a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: b.x, y: b.y, hp: b.hp, max: b.max, dmg: b.dmg, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });
+  }
   a.spawnIn -= dt;
   if (a.spawnIn <= 0) { a.spawnIn = 0.4; if (a.monsters.length < 8) spawn(a); }
   for (let i = a.monsters.length - 1; i >= 0; i--) {
     const m = a.monsters[i], def = MONSTERS[m.kind];
     const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy);
-    if (m.hp <= 0 || d > 34) { a.monsters.splice(i, 1); continue; }
+    const b = m.beast;
+    if (b && (b.gone || b.hp <= 0) && m.hp > 0) m.hp = 0;                    // ชาวบ้านปราบไปแล้ว
+    if (m.hp <= 0 || d > 34) { if (b) { b.wrapped = false; if (m.hp <= 0) { b.hp = 0; b.gone = true; } } a.monsters.splice(i, 1); continue; }
+    if (b) {
+      if (d > SIGHT + 3) { m.x = b.x; m.y = b.y; m.hp = Math.min(m.hp, b.hp); continue; }   // ยังไกล ให้ตัวจำลองพาเดิน
+      b.hold = a.sim.t + 3; b.x = m.x; b.y = m.y; b.hp = m.hp;
+    }
     m.flash -= dt; m.cd -= dt;
     if (m.kx || m.ky) { moveBy(a, m, m.kx * dt, m.ky * dt); m.kx *= 0.8; m.ky *= 0.8; if (Math.abs(m.kx) + Math.abs(m.ky) < 0.2) m.kx = m.ky = 0; }
     if (m.wind > 0) {                                   // ง้างก่อนตี หลบออกนอกระยะทัน
       m.wind -= dt;
       if (m.wind <= 0 && d < 1.5) { hurtHero(a, m); if (!a.hero) return; }
     } else if (d < 1.05) { if (m.cd <= 0) { m.wind = 0.4; m.cd = 1.3; } }
-    else if (d < SIGHT) { moveBy(a, m, dx / d * def.speed * dt, dy / d * def.speed * dt, true); m.dirX = dx < 0 ? -1 : 1; }
+    else if (d < SIGHT + (b ? 3 : 0)) { moveBy(a, m, dx / d * def.speed * dt, dy / d * def.speed * dt, !b); m.dirX = dx < 0 ? -1 : 1; }
     else {
       m.wt -= dt;
       if (m.wt <= 0) { m.wt = 1.5 + a.rand() * 3; const an = a.rand() * 6.283, go = a.rand() < 0.6 ? 1 : 0; m.wx = Math.cos(an) * go; m.wy = Math.sin(an) * go; }
