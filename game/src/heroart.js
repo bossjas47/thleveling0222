@@ -74,7 +74,7 @@ function heroSheet(color, cls, race) {
         case "horns": p.rect(ox + 5, 2 + y, 10, 4, STEEL[1]); p.rect(ox + 5, 2 + y, 10, 1, STEEL[2]); p.rect(ox + 3, 1 + y, 2, 3, WHITE); p.px(ox + 3, 0 + y, WHITE); p.rect(ox + 15, 1 + y, 2, 3, WHITE); p.px(ox + 16, 0 + y, WHITE); p.rect(ox + 9, 5 + y, 1, 3, STEEL[1]); break;
         case "feather": p.rect(ox + 3, 4 + y, 14, 1, hex("#2a2230")); p.rect(ox + 5, 1 + y, 10, 3, hex("#3a3040")); p.rect(ox + 5, 3 + y, 10, 1, N); p.line(ox + 6, 2 + y, ox + 2, -1 + y, WHITE); p.px(ox + 3, 1 + y, N); break;
         case "band": p.rect(ox + 6, 2 + y, 8, 2, hex("#3a2414")); p.rect(ox + 5, 4 + y, 10, 1, N); p.rect(ox + 4, 5 + y, 1, 3, N); p.px(ox + 3, 7 + y, N2); break;
-        case "wizard": p.tri(ox + 11, -2 + y, ox + 4, 5 + y, ox + 16, 5 + y, L.body); p.tri(ox + 11, -1 + y, ox + 11, 5 + y, ox + 16, 5 + y, L.body2); p.rect(ox + 2, 4 + y, 16, 1, L.body2); p.rect(ox + 5, 3 + y, 10, 1, N); p.px(ox + 9, 3 + y, GOLD); p.rect(ox + 6, 9 + y, 8, 3, WHITE); p.rect(ox + 8, 12 + y, 4, 2, WHITE); break;
+        case "wizard": p.tri(ox + 11, -2 + y, ox + 4, 5 + y, ox + 16, 5 + y, L.body); p.tri(ox + 11, -1 + y, ox + 11, 5 + y, ox + 16, 5 + y, L.body2); p.rect(ox + 2, 4 + y, 16, 1, L.body2); p.rect(ox + 5, 3 + y, 10, 1, N); p.px(ox + 9, 3 + y, GOLD); break;
         case "hood": p.rect(ox + 5, 2 + y, 10, 3, L.hood); p.rect(ox + 5, 5 + y, 3, 6, L.hood); p.rect(ox + 5, 2 + y, 10, 1, mix(L.hood, WHITE, 0.3)); p.px(ox + 14, 5 + y, L.hood); p.rect(ox + 4, 10 + y, 12, 2, mix(L.hood, K, 0.25));
           if (L.mask) { p.rect(ox + 8, 8 + y, 6, 3, K); p.rect(ox + 6, 10 + y, 9, 2, N); } break;
       }

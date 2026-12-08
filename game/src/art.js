@@ -285,6 +285,9 @@ function eco(color, kind) {
       gableRoof(p, 4, 30, 7, 18, roofRamp("#4a8a5a"), true);
       p.rect(14, 23, 6, 9, PL[1]); p.rect(15, 12, 4, 1, hex("#e83a3a")); p.rect(16.5, 10.5, 1, 4, hex("#e83a3a"));
       p.rect(22, 21, 3, 3, hex("#7fa8d8")); p.rect(2, 27, 4, 5, hex("#3a7a3a")); p.px(3, 26, hex("#b4ff5a")); p.px(5, 27, hex("#ff8ab0"));
+    } else if (kind === "well") {
+      p.ellipse(17, 27, 9, 4, STONE[1]); bricks(p, 9, 20, 16, 8, STONE, 17, 4, 3); p.ellipse(17, 20, 8, 3, STONE[4]); p.ellipse(17, 20, 6, 2, hex("#2a5a9a")); p.px(15, 20, hex("#9fd0ff"));
+      p.rect(9, 8, 1, 13, PL[2]); p.rect(24, 8, 1, 13, PL[2]); p.tri(17, 3, 6, 10, 28, 10, B[2]); p.tri(17, 4, 9, 10, 17, 10, B[4]); p.rect(16.5, 10, 1, 6, PL[4]); p.rect(15, 15, 4, 3, PL[3]);
     } else {                                         // กำแพง
       bricks(p, 2, 16, 30, 16, STONE, 13);
       for (let x = 2; x < 32; x += 6) p.rect(x, 12, 4, 4, STONE[4]);
@@ -375,7 +378,7 @@ export function buildArt() {
     hill: [0, 1, 2].map(v => mountain(26 + v * 4, 22 + v * 3, 0.0, v + 61)), hillSnow: [0, 1, 2].map(v => mountain(26 + v * 4, 22 + v * 3, 0.55, v + 61)),
     peak: [0, 1, 2].map(v => mountain(38 + v * 5, 38 + v * 5, 0.42, v + 71)), peakSnow: [0, 1, 2].map(v => mountain(38 + v * 5, 38 + v * 5, 0.8, v + 71)),
     tuft: G.map((g, i) => [0, 1].map(v => tuft(g, i * 3 + v))), flowers: [0, 1, 2].map(v => flowers(v + 40)), reeds: reeds(), cactus: cactus(),
-    nations: NATIONS.map(n => ({ house: [0, 1, 2].map(v => house(n.color, v)), store: store(n.color), camp: camp(n.color, NATIONS.indexOf(n)), eco: Object.fromEntries(["quarry", "mine", "market", "smith", "healer", "wall"].map(k => [k, eco(n.color, k)])), castle: castle(n.color) })),
+    nations: NATIONS.map(n => ({ house: [0, 1, 2].map(v => house(n.color, v)), store: store(n.color), camp: camp(n.color, NATIONS.indexOf(n)), eco: Object.fromEntries(["quarry", "mine", "market", "smith", "healer", "well", "wall"].map(k => [k, eco(n.color, k)])), castle: castle(n.color) })),
     farms: farmSheet(), site: siteSheet(),
   };
 }

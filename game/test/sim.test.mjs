@@ -202,3 +202,38 @@ console.log("ผ่าน");
   console.log(`การค้า: ซื้อเหล็ก ${r1.qty} จ่าย ${-r1.gold} ขายคืนได้ ${r2.gold} · คาราวานส่งถึง · ความจุคลัง ${capacity(s, a)}`);
   console.log("เศรษฐกิจ: ผ่าน");
 }
+
+// ---------- สังคม: สายเงา สนธิสัญญา อาชีพ ----------
+{
+  const { generateWorld } = await import("../src/world.js");
+  const { createSim, step, command } = await import("../src/sim.js");
+  const { allied } = await import("../src/society.js");
+  const s = createSim(generateWorld());
+  command(s, { type: "join", nation: 1 });           // มีผู้เล่นคุมสายเงา: ไม่มีเงาเร่ร่อนมาเอง
+  for (let i = 0; i < 1440 * 40; i++) step(s);
+  const sh = s.nations[1];
+  if (sh.births !== 0) throw new Error("สายเงายังมีลูกได้: " + sh.births);
+  if (sh.pop < 6) throw new Error("สายเงาตายเกือบหมดทั้งที่ไม่ควรแก่ตาย: " + sh.pop);
+  if (command(s, { type: "raise", nation: 1 }).ok) throw new Error("ปลุกเงาได้ทั้งที่ไม่ได้สิงร่าง");
+  const body = s.people.find(p => p.alive && p.nation === 1 && p.cls);
+  if (!body) throw new Error("ชาวบ้านผู้ใหญ่ไม่ได้อาชีพ");
+  if (!command(s, { type: "possess", nation: 1, person: body.id }).ok) throw new Error("สิงร่างไม่ได้");
+  sh.popCap = sh.pop + 3; const p0 = sh.pop; let n = 0;
+  for (let i = 0; i < 6; i++) if (command(s, { type: "raise", nation: 1 }).ok) n++;
+  if (n !== 3 || sh.pop !== p0 + 3) throw new Error(`ปลุกเงาได้ ${n} ควรได้ 3 (ติดเพดานบ้าน)`);
+  if (command(s, { type: "raise", nation: 0 }).ok) throw new Error("สายอื่นปลุกเงาได้");
+  // สนธิสัญญา: ผู้เล่นสองคนเสนอและรับ แล้วโจมตีกันไม่ได้จนกว่าจะฉีก
+  command(s, { type: "join", nation: 5 });
+  command(s, { type: "pact", nation: 1, target: 5 });
+  if (allied(s, 1, 5)) throw new Error("สนธิสัญญามีผลก่อนอีกฝ่ายรับ");
+  const r = command(s, { type: "pact", nation: 5, target: 1 });
+  if (!r.made || !allied(s, 1, 5)) throw new Error("รับสนธิสัญญาไม่ได้");
+  s.nations[5].troops = 2;
+  if (command(s, { type: "attack", nation: 5, target: 1 }).ok || command(s, { type: "curse", nation: 5, target: 1 }).ok) throw new Error("โจมตีพันธมิตรได้");
+  command(s, { type: "pactBreak", nation: 5, target: 1 });
+  if (!command(s, { type: "attack", nation: 5, target: 1 }).ok) throw new Error("ฉีกแล้วยังโจมตีไม่ได้");
+  s.nations[1].gold = 50; const c0 = body.cls, c1 = c0 === "bow" ? "mage" : "bow";
+  if (!command(s, { type: "train", nation: 1, person: body.id, cls: c1 }).ok || body.cls !== c1 || s.nations[1].gold !== 30) throw new Error("เปลี่ยนอาชีพไม่ได้");
+  console.log(`สายเงา: 40 วันไม่มีเด็กเกิด ประชากร ${p0} → ปลุกเพิ่ม 3 · ความสุข ${s.nations.map(n => n.happy).join("/")}`);
+  console.log("สังคม: ผ่าน");
+}

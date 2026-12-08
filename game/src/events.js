@@ -2,6 +2,7 @@
 // ไม่แตะ DOM เรียกจาก sim.js ผ่าน api = { rand, kill, addPerson, logEvent, ageYears }
 import { CFG, MONSTERS, CLASSES, PATHS, counter } from "./config.js";
 import { loot, armsBonus } from "./economy.js";
+import { vetBonus } from "./society.js";
 import { passable } from "./world.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -21,6 +22,10 @@ export const EVENTS = {
   plague:   { w: 1.5, tone: "bad", big: true, title: "โรคระบาด" },
   raid:     { w: 3, tone: "bad", big: true, title: "ฝูงสัตว์ประหลาดบุก" },
   boss:     { w: 0.7, tone: "bad", big: true, title: "จอมอสูรปรากฏตัว" },
+  revolt:   { w: 2, tone: "bad", big: true, title: "กบฏในเมือง" },
+  nobles:   { w: 2, tone: "bad", title: "ขุนนางเรียกร้อง" },
+  jubilee:  { w: 2, tone: "good", title: "ราษฎรถวายพระพร" },
+  deserter: { w: 1, tone: "bad", title: "ทหารหนีทัพ" },
 };
 const KEYS = Object.keys(EVENTS);
 
@@ -94,6 +99,27 @@ const HANDLERS = {
     const at = spawnBeasts(s, api, nat, kind, count, lvl); if (!at) return false;
     news(s, nat, "raid", `${MONSTERS[kind].name} ${count} ตัว (เลเวล ${lvl}) กำลังมุ่งหน้าเข้าเมือง สิงร่างออกไปสู้ หรือปล่อยให้ชาวบ้านรับมือเอง`, at[0], at[1]);
   },
+  // การเมืองภายใน: เกิดตามความสุขและภาษี
+  revolt(s, api, nat) {
+    if (nat.happy >= 30) return false;
+    const g = Math.floor(nat.gold * 0.3), t = Math.min(nat.troops, 1 + Math.floor(nat.troops / 3)); nat.gold -= g; nat.troops -= t; nat.happy += 15;
+    for (const p of s.people) if (p.nation === nat.id && !p.controlled) p.wait = Math.max(p.wait, 480);
+    news(s, nat, "revolt", `ราษฎรทนไม่ไหวลุกฮือ คลังถูกปล้น ${g} ทอง ${t ? `หน่วยพิเศษ ${t} หน่วยเข้ากับกบฏ ` : ""}ทั้งเมืองหยุดงาน 8 ชั่วโมง แก้ที่ต้นเหตุในแท็บ "ปกครอง"`);
+  },
+  nobles(s, api, nat) {
+    if (nat.tax !== "high") return false;
+    nat.tax = "normal"; nat.happy = Math.max(0, nat.happy - 5);
+    news(s, nat, "nobles", "ขุนนางรวมตัวบีบให้ลดภาษีลงเป็นอัตราปกติ จะขึ้นภาษีอีกก็ได้แต่ราษฎรจะไม่พอใจ");
+  },
+  jubilee(s, api, nat) {
+    if (nat.happy < 75) return false;
+    const g = 20 + nat.pop * 2; nat.gold += g;
+    news(s, nat, "jubilee", `ราษฎรอยู่ดีมีสุข รวมเงินถวายเข้าคลัง ${g} ทอง`);
+  },
+  deserter(s, api, nat) {
+    if (nat.troops < 2 || nat.happy >= 45) return false;
+    nat.troops--; news(s, nat, "deserter", `${PATHS[nat.id].unit.name} 1 หน่วยหนีทัพเพราะขวัญกำลังใจตกต่ำ`);
+  },
   boss(s, api, nat, year) {
     if (year < 2) return false;
     const lvl = Math.min(6, Math.floor(year / 2)), at = spawnBeasts(s, api, nat, "boss", 1, lvl); if (!at) return false;
@@ -116,6 +142,7 @@ export function rollEvents(s, api, year) {
     for (const k of KEYS) { r -= EVENTS[k].w; if (r <= 0) { key = k; break; } }
     if (EVENTS[key].big && nat.player && !nat.online) continue;      // เหตุการณ์ใหญ่รอเจ้าของประเทศออนไลน์
     if (EVENTS[key].big && s.beasts.some(b => b.target === nat.id)) continue;
+    if (key === "migrants" && PATHS[nat.id].noBirth) continue;      // เงาไม่มีผู้อพยพ ต้องปลุกเอง
     HANDLERS[key](s, api, nat, year);
   }
 }
@@ -138,6 +165,7 @@ export function stepBeasts(s, api) {
     }
     if (b.gone || b.hp <= 0) {
       s.beasts.splice(i, 1);
+      if (nat.troops > 0) nat.vet += from ? 3 : 1;                         // ป้องกันเมืองสำเร็จ
       if (from && nat.troops > 0 && api.rand(s) < 0.3) nat.troops--;        // หน่วยป้องกันล้มไปพร้อมกัน
       if (!s.beasts.some(q => q.target === nat.id)) news(s, nat, "raid", "ผู้บุกรุกถูกปราบหมดแล้ว เมืองกลับมาสงบ", nat.cx, nat.cy, "ขับไล่ผู้บุกรุกสำเร็จ", "good");
       continue;
@@ -153,9 +181,9 @@ export function stepBeasts(s, api) {
       const boss = b.kind === "boss";
       if (from) {                                    // กองทัพผู้เล่น: ปล้นอาหาร ไม้ ทอง ส่งกลับบ้าน (มีเพดานต่อวัน)
         const f = loot(s, nat, "food", 8), w = loot(s, nat, "wood", 5), g = loot(s, nat, "gold", 4);
-        from.food += f; from.wood += w; from.gold += g; from.today.loot += g; nat.today.loot -= g;
+        from.food += f; from.wood += w; from.gold += g; from.today.loot += g; nat.today.loot -= g; from.vet += 0.5;     // ออกศึกได้ประสบการณ์
       } else nat.food = Math.max(0, nat.food - (boss ? 8 : 2));
-      b.hp -= (5 + nat.adults * 0.4) * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1) + nat.troops * 7 * PATHS[nat.id].unit.power * armsBonus(nat) * (from ? counter(nat.id, from.id) : 1);  // ชาวบ้านช่วยกันสู้
+      b.hp -= (5 + nat.adults * 0.4) * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1) + nat.troops * 7 * PATHS[nat.id].unit.power * armsBonus(nat) * vetBonus(nat) * (from ? counter(nat.id, from.id) : 1);  // ชาวบ้านช่วยกันสู้
       if (nat.pop > 6 && api.rand(s) < (boss ? 0.12 : 0.03)) {
         const near = s.people.filter(p => p.alive && p.nation === nat.id && !p.controlled && p.state !== "sleep" && hyp(p.x - b.x, p.y - b.y) < 8);
         if (near.length) api.kill(s, near[Math.floor(api.rand(s) * near.length)], `ถูก${def.name}ฆ่า`);
@@ -200,7 +228,7 @@ export function castCurse(s, api, from, to) {
 
 // ยกทัพหน่วยพิเศษของ from ไปตี to: ความแกร่งคูณด้วยวงจรแพ้ชนะของสาย ปล้นได้ส่งกลับบ้าน ครบ 1 วันถอยกลับ
 export function sendTroops(s, api, from, to, count) {
-  const k = counter(from.id, to.id) * armsBonus(from), kind = "troop" + from.id, def = MONSTERS[kind];
+  const k = counter(from.id, to.id) * armsBonus(from) * vetBonus(from), kind = "troop" + from.id, def = MONSTERS[kind];
   const before = s.beasts.length, at = spawnBeasts(s, api, to, kind, count, 1);
   if (!at) return "หาทางเข้าเมืองเป้าหมายไม่ได้";
   for (let i = before; i < s.beasts.length; i++) { const b = s.beasts[i]; b.from = from.id; b.leave = s.t + DAY; b.hp = b.max = Math.round(def.hp * k); b.dmg = def.dmg * k; }

@@ -108,6 +108,7 @@
   #pad #bAtk { grid-column:span 2; width:auto; min-width:131px; height:64px; font-size:17px; font-weight:700; background:linear-gradient(#b8402b,#7a2014); box-shadow:inset 1px 1px 0 #e88a72, inset -1px -1px 0 #4a120a; }
   #pad button small { display:block; font-size:10.5px; font-weight:400; color:var(--dim); }
   #leave { position:absolute; right:8px; top:8px; display:none; }
+  #bBag { position:absolute; right:8px; top:54px; display:none; }
   #hint { position:absolute; left:8px; bottom:12px; right:226px; font-size:11.5px; color:var(--dim); background:rgba(20,21,15,.8); padding:3px 9px; display:none; pointer-events:none; }
 </style>
 </head>
@@ -125,6 +126,7 @@
     <div id="feed"></div>
     <div id="hud"><div id="hudname"></div><div class="bar" id="hpbar"><div></div></div><div id="hudhp"></div><div class="bar" id="xpbar"><div></div></div><div id="hudbag"></div></div>
     <button id="leave">ออกจากร่าง</button>
+    <button id="bBag">กระเป๋า</button>
     <div id="hint">ลากนิ้วบนจอเพื่อเดิน · คีย์บอร์ด: WASD เดิน, Space โจมตี, 1 2 3 สกิลสาย, 4 สกิลอาชีพ, Q ยา</div>
     <div id="pad"><button id="bSk" class="sk cls"></button><button id="bS0" class="sk"></button><button id="bS1" class="sk"></button><button id="bS2" class="sk"></button><button id="bPot">ยา<small id="potn"></small></button><button id="bAtk">โจมตี</button></div>
     <div id="login"><div id="loginbox">

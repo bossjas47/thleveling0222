@@ -5,6 +5,7 @@ import { DurableObject } from "cloudflare:workers";
 import STATIC from "./static.gen.js";
 import { CFG, NATIONS } from "../src/config.js";
 import { generateWorld } from "../src/world.js";
+import { allied } from "../src/society.js";
 import { createSim, step, command, serializeSim, restoreSim, simHash, applyHero, hashTiles } from "../src/sim.js";
 
 const TICK_MS = 1000;            // 1 วินาทีจริง = 1 นาทีเกม
@@ -14,7 +15,7 @@ const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู�
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
 const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "release", "curse", "attack", "slay", "beast",
-  "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift"]);
+  "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak"]);
 
 export default {
   async fetch(req, env) {
@@ -100,10 +101,10 @@ export class World extends DurableObject {
       case "hello": {
         const name = String(m.name || "").trim().slice(0, 16);
         if (!name) return this.send(ws, { type: "error", text: "ต้องใส่ชื่อ" });
-        for (const [o, oc] of this.conns) if (o !== ws && oc.name === name) { this.send(o, { type: "kicked", text: "มีการเข้าเล่นด้วยชื่อนี้จากอีกเครื่อง" }); this.conns.delete(o); try { o.close(4000, "replaced"); } catch { /* ปิดไปแล้ว */ } }
         const pin = String(m.pin || "").slice(0, 24), known = this.players[name];
         if (known && known.pin && known.pin !== pin) { this.send(ws, { type: "denied", text: "รหัสลับของชื่อนี้ไม่ถูกต้อง" }); return; }
         c.pin = pin;
+        for (const [o, oc] of this.conns) if (o !== ws && oc.name === name) { this.send(o, { type: "kicked", text: "มีการเข้าเล่นด้วยชื่อนี้จากอีกเครื่อง" }); this.conns.delete(o); try { o.close(4000, "replaced"); } catch { /* ปิดไปแล้ว */ } }
         c.name = name; c.nation = this.players[name] ? this.players[name].nation : -1;
         this.lastSeen = Date.now();
         if (m.wh !== hashTiles(this.orig)) ws.send(this.orig);       // เครื่องนี้สร้างแผนที่ได้ไม่ตรงกัน ส่งแผนที่ตัวจริงไปให้
@@ -133,6 +134,14 @@ export class World extends DurableObject {
         if (!p) return;
         applyHero(this.sim, p, m.h);
         this.cast({ type: "hero", id: p.id, h: m.h }, ws);
+        return;
+      }
+      case "pvp": {                                  // ผู้เล่นโจมตีร่างของผู้เล่นอีกคน: ส่งต่อให้เครื่องของผู้ถูกตีตัดสิน
+        if (c.nation < 0 || !this.sim.people.some(q => q.nation === c.nation && q.controlled && q.alive)) return;
+        const p = this.sim.people.find(q => q.id === m.to && q.controlled && q.alive);
+        if (!p || p.nation === c.nation || allied(this.sim, c.nation, p.nation)) return;
+        const dmg = Math.max(1, Math.min(400, Number(m.dmg) || 0));
+        for (const [o, oc] of this.conns) if (oc.nation === p.nation) this.send(o, { type: "pvp", dmg, by: c.name });
         return;
       }
       case "save": {                                 // กระเป๋าและกองทัพของผู้เล่น เก็บไว้ให้ตอนกลับมา

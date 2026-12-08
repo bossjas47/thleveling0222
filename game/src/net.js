@@ -45,6 +45,7 @@ export function createNet(sim, on) {
       const r = command(sim, m.cmd);
       if (m.by === net.nation && m.seq && net.waiting.has(m.seq)) { const cb = net.waiting.get(m.seq); net.waiting.delete(m.seq); cb(r); }
       on.cmd(m.cmd, m.by, r);
+    } else if (m.type === "pvp") { on.pvp(m);
     } else if (m.type === "hero") {
       const p = sim.people.find(q => q.id === m.id);
       if (p) { applyHero(sim, p, m.h); p.rh = m.h; }
@@ -56,6 +57,7 @@ export function createNet(sim, on) {
   net.order = (cmd, cb) => { const seq = net.seq++; if (cb) net.waiting.set(seq, cb); send({ type: "cmd", cmd, seq }); };
   net.claim = nation => send({ type: "claim", nation });
   net.hero = h => send({ type: "hero", h });
+  net.pvp = (to, dmg) => send({ type: "pvp", to, dmg });
   net.save = data => send({ type: "save", data });
   return net;
 }
