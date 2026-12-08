@@ -34,6 +34,7 @@ export const BUILD = {
   house: { name: "บ้าน",   wood: 10, work: 240, desc: "รองรับประชากรเพิ่ม 4 คน" },
   farm:  { name: "ไร่",    wood: 5,  work: 60,  desc: "ปลูกพืชได้ทุกฤดูยกเว้นหน้าหนาว" },
   store: { name: "โกดัง",  wood: 20, work: 300, desc: "จุดส่งของใกล้แหล่งทรัพยากร และขยายเขตแดน" },
+  camp:  { name: "ค่ายประจำสาย", wood: 40, work: 480, desc: "ผลิตหน่วยพิเศษของสาย ใช้ป้องกันเมืองและยกทัพไปตีประเทศอื่น" },
 };
 export const POLICIES = { balanced: "สมดุล", food: "เน้นอาหาร", wood: "เน้นไม้" };
 export const JOBS = { farm: "ทำไร่", forage: "หาอาหาร", wood: "ตัดไม้", build: "ก่อสร้าง" };
@@ -140,3 +141,25 @@ export const PATHS = [
     curse: { name: "เงามังกรเหนือเมือง", desc: "ประชากรเป้าหมายหวาดกลัว หยุดงานครึ่งวัน ไม่มีเด็กเกิด 2 วัน" } },
 ];
 export const CURSE_COOLDOWN = 2 * 1440;   // ก่อเหตุใส่ประเทศอื่นได้ทุก 2 วันในเกม
+
+// หน่วยพิเศษของแต่ละสาย ผลิตจากค่ายประจำสาย: every = นาทีเกมต่อ 1 หน่วย, cap = จำนวนสูงสุดต่อค่าย, power = ความแกร่งเทียบหน่วยมาตรฐาน
+const UNITS = [
+  { building: "สุสานอัศวิน",   name: "อัศวินมรณะ",    every: 720,  cap: 3, power: 1.3, art: "skeleton", scale: 1.25 },
+  { building: "แท่นเงา",       name: "ทหารเงา",       every: 600,  cap: 4, power: 1.0, art: "wolf", tint: "shadow" },
+  { building: "คอกสัตว์ศึก",   name: "สัตว์ศึก",       every: 480,  cap: 4, power: 1.0, art: "wolf", scale: 1.2 },
+  { building: "รังแมลง",       name: "แมลงนักรบ",     every: 240,  cap: 6, power: 0.6, art: "slime" },
+  { building: "หอธนูน้ำแข็ง",  name: "พลธนูน้ำแข็ง",  every: 600,  cap: 3, power: 1.1, art: "golem", scale: 0.7 },
+  { building: "เตาหลอมอสูร",   name: "อสูรเพลิง",     every: 480,  cap: 4, power: 1.0, art: "goblin", scale: 1.15 },
+  { building: "รังไข่มังกร",   name: "มังกรรุ่นเยาว์", every: 2880, cap: 1, power: 4.0, art: "dragon", scale: 0.8 },
+];
+PATHS.forEach((p, i) => {
+  p.unit = UNITS[i];
+  MONSTERS["troop" + i] = { name: UNITS[i].name, hp: Math.round(70 * UNITS[i].power), dmg: Math.round(9 * UNITS[i].power), speed: 2.6, xp: Math.round(20 * UNITS[i].power), gold: Math.round(10 * UNITS[i].power), art: UNITS[i].art, scale: UNITS[i].scale, tint: UNITS[i].tint };
+});
+// วงจรแพ้ชนะ: สายซ้ายได้เปรียบสายในรายการขวา คืนตัวคูณ 1.5 (ได้เปรียบ) / 0.67 (เสียเปรียบ) / 1
+const BEATS = { fire: ["plague", "ice"], ice: ["beast", "dragon"], plague: ["beast", "dragon"], necro: ["plague"], shadow: ["necro"], beast: ["shadow"], dragon: ["fire", "shadow"] };
+export function counter(from, to) {
+  const a = PATHS[from].id, b = PATHS[to].id;
+  return BEATS[a].includes(b) ? 1.5 : BEATS[b].includes(a) ? 0.67 : 1;
+}
+export const beats = id => BEATS[PATHS[id].id].map(x => PATHS.findIndex(p => p.id === x));

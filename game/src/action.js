@@ -2,7 +2,6 @@
 // ไม่แตะ DOM เลย เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง ส่วนวาดภาพอ่านสถานะจากที่นี่อย่างเดียว
 import { CFG, CLASSES, MONSTERS, PATHS } from "./config.js";
 import { T, passable } from "./world.js";
-import { slay } from "./sim.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
 const HABITAT = {
@@ -18,7 +17,8 @@ export function createAction(sim) {
     allies: [], army: [], corpses: [], zones: [], pcd: [0, 0, 0], buff: {},   // พลังประจำสาย: พวกพ้อง ทหารเงาที่เก็บไว้ ศพ วงพลัง คูลดาวน์ บัฟ
     bag: { gold: 0, potions: 2, weapon: 0, armor: 0 },   // ของติดตัวผู้เล่น อยู่ครบแม้เปลี่ยนร่าง
     face: { x: 1, y: 0 }, moving: false, swing: 0, atkCd: 0, skillCd: 0, guard: 0, calm: 0, hurt: 0, spawnIn: 0,
-    fallen: null, nextId: 1, dealt: 0,
+    fallen: null, nextId: 1, dealt: 0, onSlay: null, onBeast: null,   // onBeast(b, m, dead): โหมดหลายคนรายงานผลการสู้กับผู้บุกรุกผ่านเซิร์ฟเวอร์แทนการแก้ตรง ๆ
+       // onSlay(id, cause): ผู้เรียกกำหนดว่าร่างตายแล้วแจ้งใคร (ตัวจำลองในเครื่อง หรือเซิร์ฟเวอร์)
     rand() { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), seed | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; },
   };
 }
@@ -245,7 +245,7 @@ function hurtHero(a, m) {
   if (p.hp > 0) return;
   a.fallen = { name: p.name, lvl: p.lvl, by: MONSTERS[m.kind].name };
   a.events.push({ type: "poof", x: p.x, y: p.y });
-  slay(a.sim, p.id, `ถูก${MONSTERS[m.kind].name}สังหาร`);
+  a.onSlay(p.id, `ถูก${MONSTERS[m.kind].name}สังหาร`);
   a.army.splice(0, Math.ceil(a.army.length / 2));                 // ร่างตาย ทหารเงาสลายครึ่งหนึ่ง
   leave(a);
 }
@@ -270,6 +270,7 @@ export function update(a, dt, input) {
     if (a.swing <= 0) { a.face.x = input.mx / len; a.face.y = input.my / len; }
   }
   if (input.attack && a.atkCd <= 0) attack(a);
+  if (input.skill && a.skillCd <= 0) skill(a);
   if (input.path >= 0 && a.pcd[input.path] <= 0 && pathSkill(a, input.path)) a.pcd[input.path] = PATHS[p.nation].skills[input.path].cd;
   if (input.potion && a.bag.potions > 0 && p.hp < maxHp(a, p)) { a.bag.potions--; const amt = Math.round(maxHp(a, p) * 0.5); p.hp = Math.min(maxHp(a, p), p.hp + amt); say(a, p.x, p.y - 1.2, `+${amt}`, "#7dff9a"); a.events.push({ type: "heal", x: p.x, y: p.y }); }
   if (a.calm > 5) p.hp = Math.min(maxHp(a, p), p.hp + maxHp(a, p) * 0.03 * dt);
@@ -313,7 +314,7 @@ export function update(a, dt, input) {
     if (u.lunge > 0) u.lunge -= dt;
   }
   // ฝูงที่บุกเมือง (มาจากตัวจำลอง) เข้ามาอยู่ในการต่อสู้เมื่ออยู่ใกล้
-  for (const b of a.sim.beasts) if (!b.wrapped && !b.gone && b.hp > 0 && Math.hypot(b.x - p.x, b.y - p.y) < 30) {
+  for (const b of a.sim.beasts) if (!b.wrapped && !b.dead && !b.gone && b.hp > 0 && Math.hypot(b.x - p.x, b.y - p.y) < 30) {
     b.wrapped = true;
     a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: b.x, y: b.y, hp: b.hp, max: b.max, dmg: b.dmg, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });
   }
@@ -328,10 +329,10 @@ export function update(a, dt, input) {
     let dx = tx - m.x, dy = ty - m.y; const d = Math.hypot(dx, dy) || 0.01;
     const b = m.beast;
     if (b && (b.gone || b.hp <= 0) && m.hp > 0) m.hp = 0;                    // ชาวบ้านปราบไปแล้ว
-    if (m.hp <= 0 || heroD > 34) { if (b) { b.wrapped = false; if (m.hp <= 0) { b.hp = 0; b.gone = true; } } a.monsters.splice(i, 1); continue; }
+    if (m.hp <= 0 || heroD > 34) { if (b) { b.wrapped = false; if (m.hp <= 0) { b.dead = true; if (a.onBeast) a.onBeast(b, m, true); else { b.hp = 0; b.gone = true; } } } a.monsters.splice(i, 1); continue; }
     if (b) {
       if (heroD > SIGHT + 3) { m.x = b.x; m.y = b.y; m.hp = Math.min(m.hp, b.hp); continue; }   // ยังไกล ให้ตัวจำลองพาเดิน
-      b.hold = a.sim.t + 3; b.x = m.x; b.y = m.y; b.hp = m.hp;
+      if (a.onBeast) a.onBeast(b, m, false); else { b.hold = a.sim.t + 3; b.x = m.x; b.y = m.y; b.hp = m.hp; }
     }
     m.flash -= dt; m.cd -= dt;
     if (m.kx || m.ky) { moveBy(a, m, m.kx * dt, m.ky * dt); m.kx *= 0.8; m.ky *= 0.8; if (Math.abs(m.kx) + Math.abs(m.ky) < 0.2) m.kx = m.ky = 0; }

@@ -1,8 +1,8 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
-import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN } from "./config.js";
+import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
-import { rollEvents, stepBeasts, castCurse } from "./events.js";
+import { rollEvents, stepBeasts, castCurse, sendTroops } from "./events.js";
 
 const DAY = CFG.DAY;
 const NAME_A = ["กา", "ธี", "มา", "ศิ", "อร", "นา", "วี", "ภู", "ชา", "ริน", "เท", "สุ", "พิ", "ลา", "เม", "ไอ", "โซ", "เค"];
@@ -29,6 +29,7 @@ function rand(s) {
 }
 const pick = (s, arr) => arr[Math.floor(rand(s) * arr.length)];
 
+const hyp = (x, y) => Math.sqrt(x * x + y * y);   // ไม่ใช้ Math.hypot เพราะแต่ละเบราว์เซอร์ปัดเศษไม่เท่ากัน โลกของผู้เล่นจะคลาดกัน
 export function createSim(world) {
   const n = world.n;
   const s = {
@@ -47,7 +48,7 @@ export function createSim(world) {
       food: CFG.START_FOOD, wood: CFG.START_WOOD, popCap: CFG.CAPITAL_CAP,
       jc: { farm: 0, forage: 0, wood: 0, build: 0 }, pop: 0, adults: 0, foodDays: 9,
       births: 0, deaths: 0, capital: null, policy: "balanced", autoBuild: true,
-      plague: 0, drought: 0, festival: 0, frost: 0, fear: 0, curseAt: 0, player: false, online: false,
+      plague: 0, drought: 0, festival: 0, frost: 0, fear: 0, curseAt: 0, troops: 0, player: false, online: false,
     };
     s.nations.push(nat);
     nat.capital = addBuilding(s, "capital", id, cx, cy);
@@ -183,7 +184,7 @@ function follow(s, p) {
   let sp = CFG.WALK * PATHS[p.nation].walk;
   while (sp > 0 && p.pi < p.path.length) {
     const i = p.path[p.pi], tx = i % n + 0.5, ty = ((i / n) | 0) + 0.5;
-    const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+    const dx = tx - p.x, dy = ty - p.y, d = hyp(dx, dy);
     if (d <= sp) { p.x = tx; p.y = ty; sp -= d; p.pi++; }
     else { p.x += dx / d * sp; p.y += dy / d * sp; sp = 0; }
   }
@@ -196,17 +197,17 @@ const liveSites = (s, nat) => s.buildings.filter(b => b.nation === nat.id && b.t
 // จุดส่งของที่ใกล้ที่สุด: เมืองหลวงหรือโกดัง
 function dropTile(s, p) {
   const nat = s.nations[p.nation], n = s.world.n;
-  let bx = nat.cx, by = nat.cy, bd = Math.hypot(p.x - nat.cx, p.y - nat.cy);
+  let bx = nat.cx, by = nat.cy, bd = hyp(p.x - nat.cx, p.y - nat.cy);
   for (const b of s.buildings) {
     if (b.nation !== nat.id || b.type !== "store") continue;
-    const d = Math.hypot(p.x - b.x, p.y - b.y);
+    const d = hyp(p.x - b.x, p.y - b.y);
     if (d < bd) { bd = d; bx = b.x; by = b.y; }
   }
   return by * n + bx;
 }
 export function inTerritory(s, nat, x, y) {
-  if (Math.hypot(x - nat.cx, y - nat.cy) <= CFG.TERRITORY) return true;
-  return s.buildings.some(b => b.nation === nat.id && b.type === "store" && Math.hypot(x - b.x, y - b.y) <= CFG.STORE_RADIUS);
+  if (hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY) return true;
+  return s.buildings.some(b => b.nation === nat.id && b.type === "store" && hyp(x - b.x, y - b.y) <= CFG.STORE_RADIUS);
 }
 
 function chooseJob(s, p, season) {
@@ -221,6 +222,11 @@ function chooseJob(s, p, season) {
     return;
   }
 
+  if (PATHS[nat.id].eat === 0) {                  // เผ่าที่ไม่กินอาหาร ไม่ต้องทำไร่หรือหาอาหาร
+    if (buildJob(s, p, nat, false)) return;
+    if (nat.wood < (60 + nat.pop * 4) * (nat.policy === "wood" ? 4 : 1)) return woodJob(s, p);
+    p.wait = 60; return;
+  }
   const adults = Math.max(1, nat.adults);
   let want = nat.foodDays < 2 ? 0.8 : nat.foodDays < 5 ? 0.55 : nat.foodDays < 10 ? 0.35 : 0.2;
   if (nat.policy === "food") want += 0.2;
@@ -238,6 +244,11 @@ function buildJob(s, p, nat, forced) {
     const i = ringSearch(s, nat.cx, nat.cy, 4, 16, (i, x, y) =>
       buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 2 === 0 && y % 2 === 0);
     if (i >= 0) { nat.wood -= BUILD.house.wood; sites = [startSite(s, nat, "house", i % n, (i / n) | 0)]; }
+  }
+  // ประเทศที่ไม่มีผู้เล่นคุม สร้างค่ายประจำสายเองเมื่อพร้อม
+  if (!sites.length && nat.autoBuild && !nat.player && nat.pop >= 10 && nat.wood >= BUILD.camp.wood + 20 && !s.buildings.some(b => b.nation === nat.id && (b.type === "camp" || b.kind === "camp") && !b.gone)) {
+    const i = ringSearch(s, nat.cx, nat.cy, 5, 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 2 === 0 && y % 2 === 0);
+    if (i >= 0) { nat.wood -= BUILD.camp.wood; sites = [startSite(s, nat, "camp", i % n, (i / n) | 0)]; }
   }
   if (!sites.length || (!forced && nat.jc.build >= sites.length * 2)) return false;
   const site = sites[nat.jc.build % sites.length];
@@ -453,6 +464,17 @@ function daily(s) {
 }
 
 // เดินโลกไปหนึ่งนาทีในเกม
+// ค่ายประจำสายผลิตหน่วยพิเศษตามเวลา
+function stepCamps(s) {
+  for (const b of s.buildings) {
+    if (b.type !== "camp") continue;
+    const nat = s.nations[b.nation], u = PATHS[nat.id].unit;
+    const camps = s.buildings.reduce((k, q) => k + (q.nation === nat.id && q.type === "camp"), 0);
+    if (nat.troops >= camps * u.cap) { b.progress = 0; continue; }
+    b.progress += 60;
+    if (b.progress >= u.every) { b.progress = 0; nat.troops++; logEvent(s, nat.id, `${u.building}ผลิต${u.name}เพิ่ม 1 (รวม ${nat.troops})`); }
+  }
+}
 const API = { rand, kill, addPerson, logEvent, ageYears };
 export function step(s) {
   s.t++;
@@ -461,6 +483,7 @@ export function step(s) {
   for (let i = 0; i < people.length; i++) if (people[i].alive) stepPerson(s, people[i], c, night);
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
+  if (s.t % 60 === 0) stepCamps(s);
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -489,6 +512,7 @@ export function command(s, cmd) {
       if (b.type === "capital") return fail("รื้อเมืองหลวงไม่ได้");
       for (const p of s.people) if (p.bld === b.id) { releaseWork(s, p); p.state = "idle"; }
       if (b.type === "house") nat.popCap -= CFG.HOUSE_CAP;
+      if (b.type === "camp") nat.troops = Math.min(nat.troops, (s.buildings.filter(q => q.nation === nat.id && q.type === "camp").length - 1) * PATHS[nat.id].unit.cap);
       nat.wood += Math.floor(BUILD[b.kind].wood / 2);
       b.type = "gone"; b.gone = true; s.bgrid[b.y * n + b.x] = -1;
       return { ok: true };
@@ -517,11 +541,20 @@ export function command(s, cmd) {
     case "join":                                     // ผู้เล่นเข้าปกครองประเทศ / ออนไลน์-ออฟไลน์
       nat.player = true; nat.online = cmd.online !== false;
       return { ok: true };
+    case "attack": {                                 // ยกทัพหน่วยพิเศษไปตีประเทศอื่น
+      const tgt = s.nations[cmd.target], count = Math.floor(cmd.count || nat.troops);
+      if (!tgt || tgt.id === nat.id) return fail("เลือกประเทศเป้าหมายไม่ถูกต้อง");
+      if (!(count >= 1) || count > nat.troops) return fail("ไม่มีหน่วยพิเศษพอ");
+      if (s.beasts.some(b => b.from === nat.id)) return fail("กองทัพชุดก่อนยังไม่กลับมา");
+      const r = sendTroops(s, API, nat, tgt, count);
+      if (r !== true) return fail(r);
+      nat.troops -= count;
+      return { ok: true };
+    }
     case "curse": {                                  // ก่อเหตุประจำสายใส่ประเทศอื่น
       const tgt = s.nations[cmd.target];
       if (!tgt || tgt.id === nat.id) return fail("เลือกประเทศเป้าหมายไม่ถูกต้อง");
       if (nat.curseAt > s.t) return fail(`ยังก่อเหตุไม่ได้ ต้องรออีก ${Math.ceil((nat.curseAt - s.t) / 60)} ชั่วโมงในเกม`);
-      if (tgt.player && !tgt.online) return fail("เจ้าของประเทศนั้นไม่ออนไลน์ เหตุการณ์ใหญ่ต้องรอ");
       const r = castCurse(s, API, nat, tgt);
       if (r !== true) return fail(r);
       nat.curseAt = s.t + CURSE_COOLDOWN;
@@ -539,11 +572,69 @@ export function command(s, cmd) {
       p.controlled = true; p.state = "idle"; p.path = null; p.order = -1; p.wait = 0;
       return { ok: true };
     }
-    case "release": {
-      for (const q of s.people) if (q.nation === nat.id && q.controlled) { q.controlled = false; q.state = "idle"; q.path = null; }
+    case "release": {                                // h = สถานะสุดท้ายของร่าง (ตำแหน่ง เลเวล) ที่เครื่องผู้เล่นรายงานมา
+      for (const q of s.people) if (q.nation === nat.id && q.controlled) { q.controlled = false; q.state = "idle"; q.path = null; if (cmd.h) applyHero(s, q, cmd.h); }
+      return { ok: true };
+    }
+    case "slay": {                                   // ร่างที่สิงอยู่ตายในการต่อสู้
+      const p = s.people.find(q => q.id === cmd.person);
+      if (!p || p.nation !== nat.id || !p.controlled) return fail("ไม่ใช่ร่างที่สิงอยู่");
+      kill(s, p, String(cmd.cause || "ตายในการต่อสู้").slice(0, 60));
+      return { ok: true };
+    }
+    case "beast": {                                  // ผู้เล่นที่กำลังสู้กับผู้บุกรุกรายงานผล
+      const b = s.beasts.find(q => q.id === cmd.id);
+      if (!b) return fail("ไม่พบเป้าหมาย");
+      if (cmd.gone) { b.hp = 0; b.gone = true; return { ok: true }; }
+      if (num(cmd.x) && num(cmd.y)) { b.x = Math.max(1, Math.min(n - 2, cmd.x)); b.y = Math.max(1, Math.min(n - 2, cmd.y)); }
+      if (num(cmd.hp)) b.hp = Math.max(1, Math.min(b.hp, cmd.hp));
+      b.hold = s.t + 3;
       return { ok: true };
     }
   }
   return fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
+
+const num = v => typeof v === "number" && Number.isFinite(v);
+// สถานะร่างที่ผู้เล่นสิงอยู่ (ไม่กระทบการจำลอง เพราะร่างที่ถูกสิงไม่ถูกตัวจำลองขยับ)
+export function applyHero(s, p, h) {
+  const n = s.world.n;
+  if (num(h.x) && num(h.y)) { p.x = Math.max(1, Math.min(n - 2, h.x)); p.y = Math.max(1, Math.min(n - 2, h.y)); }
+  if (num(h.hp)) p.hp = h.hp;
+  if (num(h.lvl)) p.lvl = Math.max(1, Math.min(99, Math.floor(h.lvl)));
+  if (num(h.xp)) p.xp = Math.max(0, h.xp);
+}
+// ลายนิ้วมือของสถานะ ใช้ตรวจว่าโลกบนเครื่องผู้เล่นยังตรงกับเซิร์ฟเวอร์
+export function simHash(s) {
+  let h = (s.t ^ s.rng ^ (s.people.length * 7919) ^ (s.buildings.length * 104729) ^ (s.beasts.length * 31)) | 0;
+  for (const nat of s.nations) h = (Math.imul(h, 31) + nat.pop * 13 + Math.round(nat.food * 10) + Math.round(nat.wood * 10) * 7 + nat.troops * 101) | 0;
+  return h;
+}
+/* ---------- บันทึกและโหลดสถานะ (ใช้บนเซิร์ฟเวอร์) ---------- */
+// orig = ชนิดพื้นตอนสร้างโลก ใช้หาว่าช่องไหนเปลี่ยนไปแล้ว
+export function serializeSim(s, orig) {
+  const tiles = [], tile = s.world.tile, fh = s.forestHp;
+  for (let i = 0; i < tile.length; i++) if (tile[i] !== orig[i] || fh[i] !== CFG.FOREST_HP) tiles.push(i, tile[i], fh[i]);
+  return {
+    t: s.t, rng: s.rng, nextId: s.nextId, people: s.people, buildings: s.buildings,
+    nations: s.nations.map(n => ({ ...n, capital: n.capital.id })), log: s.log.slice(-60), news: s.news,
+    beasts: s.beasts.map(b => ({ ...b, wrapped: false })), tiles,
+  };
+}
+export function restoreSim(world, d) { return restoreInto(createSim(world), d, null); }
+// โหลดทับตัวจำลองเดิม (เครื่องผู้เล่นใช้ตอนซิงก์ใหม่) base = ชนิดพื้นตอนสร้างโลก ถ้าพื้นเคยถูกแก้มาก่อน
+export function restoreInto(s, d, base) {
+  const world = s.world, n = world.n;
+  if (base) { for (let i = 0; i < base.length; i++) if (world.tile[i] !== base[i]) { world.tile[i] = base[i]; s.dirty.push(i); } s.forestHp.fill(CFG.FOREST_HP); }
+  for (let k = 0; k < d.tiles.length; k += 3) if (world.tile[d.tiles[k]] !== d.tiles[k + 1]) s.dirty.push(d.tiles[k]);
+  for (let k = 0; k < d.tiles.length; k += 3) { world.tile[d.tiles[k]] = d.tiles[k + 1]; s.forestHp[d.tiles[k]] = d.tiles[k + 2]; }
+  s.t = d.t; s.rng = d.rng; s.nextId = d.nextId; s.people = d.people; s.buildings = d.buildings; s.log = d.log; s.news = d.news; s.beasts = d.beasts;
+  s.bgrid.fill(-1);
+  for (const b of s.buildings) if (!b.gone && b.type !== "gone") s.bgrid[b.y * n + b.x] = b.id;
+  s.nations = d.nations.map(x => ({ ...x, capital: s.buildings[x.capital] }));
+  s.events.length = 0; if (!base) s.dirty.length = 0;
+  return s;
+}
+
+export function hashTiles(a) { let h = 2166136261; for (let i = 0; i < a.length; i++) h = Math.imul(h ^ a[i], 16777619); return h | 0; }

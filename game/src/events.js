@@ -1,8 +1,9 @@
 // เหตุการณ์สุ่ม: ภัยพิบัติ โรคระบาด สัตว์ประหลาดบุก การเมืองภายใน และเรื่องดี ความรุนแรงระดับกลาง
 // ไม่แตะ DOM เรียกจาก sim.js ผ่าน api = { rand, kill, addPerson, logEvent, ageYears }
-import { CFG, MONSTERS, CLASSES, PATHS } from "./config.js";
+import { CFG, MONSTERS, CLASSES, PATHS, counter } from "./config.js";
 import { passable } from "./world.js";
 
+const hyp = (x, y) => Math.sqrt(x * x + y * y);
 const DAY = CFG.DAY;
 // w = น้ำหนักการสุ่ม, big = เหตุการณ์ใหญ่ (ถ้าประเทศมีผู้เล่น จะเกิดเฉพาะตอนผู้เล่นออนไลน์)
 export const EVENTS = {
@@ -31,7 +32,7 @@ function news(s, nat, key, text, x = nat.cx, y = nat.cy, title = EVENTS[key].tit
 function spawnBeasts(s, api, nat, kind, count, lvl) {
   const n = s.world.n;
   for (let tries = 0; tries < 40; tries++) {
-    const ang = api.rand(s) * 6.283, d = CFG.TERRITORY + 8, x = nat.cx + Math.cos(ang) * d, y = nat.cy + Math.sin(ang) * d;
+    const ux = api.rand(s) * 2 - 1, uy = api.rand(s) * 2 - 1, ul = hyp(ux, uy) || 1, d = CFG.TERRITORY + 8, x = nat.cx + ux / ul * d, y = nat.cy + uy / ul * d;
     if (!(x > 1 && y > 1 && x < n - 1 && y < n - 1) || !passable(s.world.tile[(y | 0) * n + (x | 0)])) continue;
     const def = MONSTERS[kind];
     for (let i = 0; i < count; i++) {
@@ -123,23 +124,38 @@ export function stepBeasts(s, api) {
   const n = s.world.n;
   for (let i = s.beasts.length - 1; i >= 0; i--) {
     const b = s.beasts[i], nat = s.nations[b.target], def = MONSTERS[b.kind];
+    const from = b.from !== undefined ? s.nations[b.from] : null;
+    if (from && s.t > b.leave && !b.gone && b.hp > 0) {       // ครบเวลาแล้วถอยทัพกลับบ้าน
+      s.beasts.splice(i, 1); from.troops++;
+      if (!s.beasts.some(q => q.from === from.id)) { news(s, from, "war", `กองทัพที่ไปตี${nat.name}กลับถึงบ้านแล้ว`, from.cx, from.cy, "กองทัพกลับบ้าน", "good"); news(s, nat, "war", `กองทัพของ${from.name}ถอยกลับไปแล้ว`, nat.cx, nat.cy, "ศัตรูถอยทัพ", "good"); }
+      continue;
+    }
+    if (!from && b.until && s.t > b.until && s.t >= b.hold) {   // อาละวาดครบ 2 วันแล้วจากไปเอง เมืองเล็กจะได้ไม่ถูกล้างบาง
+      s.beasts.splice(i, 1);
+      if (!s.beasts.some(q => q.target === nat.id)) news(s, nat, "raid", "ผู้บุกรุกอาละวาดจนพอใจแล้วจากไป", nat.cx, nat.cy, "ผู้บุกรุกจากไป", "good");
+      continue;
+    }
     if (b.gone || b.hp <= 0) {
       s.beasts.splice(i, 1);
+      if (from && nat.troops > 0 && api.rand(s) < 0.3) nat.troops--;        // หน่วยป้องกันล้มไปพร้อมกัน
       if (!s.beasts.some(q => q.target === nat.id)) news(s, nat, "raid", "ผู้บุกรุกถูกปราบหมดแล้ว เมืองกลับมาสงบ", nat.cx, nat.cy, "ขับไล่ผู้บุกรุกสำเร็จ", "good");
       continue;
     }
     if (s.t < b.hold) continue;                       // ผู้เล่นกำลังสู้กับตัวนี้อยู่ ชั้นแอ็กชันเป็นคนขยับ
-    const dx = nat.cx + 0.5 - b.x, dy = nat.cy + 0.5 - b.y, d = Math.hypot(dx, dy);
+    const dx = nat.cx + 0.5 - b.x, dy = nat.cy + 0.5 - b.y, d = hyp(dx, dy);
     if (d > 4) {
       const sp = 0.1, nx = b.x + dx / d * sp, ny = b.y + dy / d * sp;
       if (passable(s.world.tile[(b.y | 0) * n + (nx | 0)])) b.x = nx;
       if (passable(s.world.tile[(ny | 0) * n + (b.x | 0)])) b.y = ny;
     } else if ((s.t + b.id * 7) % 60 === 0) {
+      if (!b.until) b.until = s.t + 2 * DAY;
       const boss = b.kind === "boss";
-      nat.food = Math.max(0, nat.food - (boss ? 8 : 2));
-      b.hp -= (5 + nat.adults * 0.4) * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1);  // ชาวบ้านช่วยกันสู้
-      if (api.rand(s) < (boss ? 0.12 : 0.03)) {
-        const near = s.people.filter(p => p.alive && p.nation === nat.id && !p.controlled && p.state !== "sleep" && Math.hypot(p.x - b.x, p.y - b.y) < 8);
+      const loot = Math.min(nat.food, boss ? 8 : from ? 5 : 2), lootW = from ? Math.min(nat.wood, 3) : 0;
+      nat.food -= loot; nat.wood -= lootW;
+      if (from) { from.food += loot; from.wood += lootW; }               // ของที่ปล้นได้ส่งกลับประเทศผู้บุก
+      b.hp -= (5 + nat.adults * 0.4) * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1) + nat.troops * 7 * PATHS[nat.id].unit.power * (from ? counter(nat.id, from.id) : 1);  // ชาวบ้านช่วยกันสู้
+      if (nat.pop > 6 && api.rand(s) < (boss ? 0.12 : 0.03)) {
+        const near = s.people.filter(p => p.alive && p.nation === nat.id && !p.controlled && p.state !== "sleep" && hyp(p.x - b.x, p.y - b.y) < 8);
         if (near.length) api.kill(s, near[Math.floor(api.rand(s) * near.length)], `ถูก${def.name}ฆ่า`);
       }
     }
@@ -148,32 +164,46 @@ export function stepBeasts(s, api) {
 
 // ก่อเหตุประจำสายของ from ใส่ to คืน true หรือข้อความว่าทำไมไม่ได้
 export function castCurse(s, api, from, to) {
+  const k = counter(from.id, to.id), kt = k > 1 ? " (ได้เปรียบสาย ผลแรงขึ้น)" : k < 1 ? " (เสียเปรียบสาย ผลอ่อนลง)" : "";
   const c = PATHS[from.id].curse, title = `${from.name}ก่อเหตุ: ${c.name}`, year = Math.floor(s.t / (DAY * CFG.DAYS_PER_SEASON * 4)) + 1;
-  const tell = (text, x = to.cx, y = to.cy) => { news(s, to, "curse", text, x, y, title, "bad"); news(s, from, "curse", `ก่อเหตุ "${c.name}" ใส่${to.name}สำเร็จ`, x, y, "ก่อเหตุสำเร็จ", "good"); return true; };
+  const tell = (text, x = to.cx, y = to.cy) => { news(s, to, "curse", text, x, y, title, "bad"); news(s, from, "curse", `ก่อเหตุ "${c.name}" ใส่${to.name}สำเร็จ${kt}`, x, y, "ก่อเหตุสำเร็จ", "good"); return true; };
   const lvl = Math.min(6, 1 + Math.floor(year / 2));
   switch (PATHS[from.id].id) {
-    case "necro": { const at = spawnBeasts(s, api, to, "skeleton", 5, lvl); return at ? tell("โครงกระดูก 5 ตนลุกจากดินนอกเมืองและกำลังเดินเข้ามา", at[0], at[1]) : "หาที่ปล่อยฝูงไม่ได้"; }
-    case "shadow": { const f = Math.floor(to.food * 0.15), w = Math.floor(to.wood * 0.15); to.food -= f; to.wood -= w; from.food += f; from.wood += w; return tell(`เงาลอบเข้าคลัง อาหาร ${f} และไม้ ${w} หายไป`); }
+    case "necro": { const cnt = Math.round(5 * k), at = spawnBeasts(s, api, to, "skeleton", cnt, lvl); return at ? tell(`โครงกระดูก ${cnt} ตนลุกจากดินนอกเมืองและกำลังเดินเข้ามา`, at[0], at[1]) : "หาที่ปล่อยฝูงไม่ได้"; }
+    case "shadow": { const f = Math.floor(to.food * 0.15 * k), w = Math.floor(to.wood * 0.15 * k); to.food -= f; to.wood -= w; from.food += f; from.wood += w; return tell(`เงาลอบเข้าคลัง อาหาร ${f} และไม้ ${w} หายไป`); }
     case "beast": {
-      const at = spawnBeasts(s, api, to, "wolf", 5, lvl); if (!at) return "หาที่ปล่อยฝูงไม่ได้";
+      const cnt = Math.round(5 * k), at = spawnBeasts(s, api, to, "wolf", cnt, lvl); if (!at) return "หาที่ปล่อยฝูงไม่ได้";
       for (const b of s.buildings) if (b.nation === to.id && b.type === "farm") b.growth = 0;
-      return tell("ฝูงหมาป่า 5 ตัวบุกเข้ามาและเหยียบไร่เสียหายทั้งหมด", at[0], at[1]);
+      return tell(`ฝูงหมาป่า ${cnt} ตัวบุกเข้ามาและเหยียบไร่เสียหายทั้งหมด`, at[0], at[1]);
     }
-    case "plague": if (to.id === 3) return "ชาวแมลงไม่ติดโรค"; if (to.plague > s.t) return "เมืองนั้นมีโรคระบาดอยู่แล้ว"; to.plague = s.t + 3 * DAY; return tell("โรคร้ายถูกปล่อยเข้าเมือง จะระบาด 3 วัน");
-    case "ice": to.frost = s.t + 2 * DAY; return tell("อากาศหนาวจัดผิดฤดู ไร่หยุดโต 2 วัน");
+    case "plague": if (to.id === 3) return "ชาวแมลงไม่ติดโรค"; if (to.plague > s.t) return "เมืองนั้นมีโรคระบาดอยู่แล้ว"; { const d = Math.max(1, Math.round(3 * k)); to.plague = s.t + d * DAY; return tell(`โรคร้ายถูกปล่อยเข้าเมือง จะระบาด ${d} วัน`); }
+    case "ice": { const d = Math.max(1, Math.round(2 * k)); to.frost = s.t + d * DAY; return tell(`อากาศหนาวจัดผิดฤดู ไร่หยุดโต ${d} วัน`); }
     case "fire": {
       if (to.id === 5) return "สิ่งก่อสร้างของสายไฟไม่ไหม้";
       const c2 = s.buildings.filter(b => b.nation === to.id && (b.type === "house" || b.type === "farm" || b.type === "store")); if (!c2.length) return "ไม่มีอะไรให้เผา";
       let at = null;
-      for (let k = 0; k < 2 && c2.length; k++) {
+      const burn = Math.max(1, Math.round(2 * k)); let burned = 0;
+      for (let q = 0; q < burn && c2.length; q++) {
         const b = c2.splice(Math.floor(api.rand(s) * c2.length), 1)[0];
         for (const p of s.people) if (p.bld === b.id) { p.bld = -1; p.state = "idle"; p.path = null; if (p.job) { to.jc[p.job]--; p.job = null; } }
         if (b.type === "house") to.popCap -= CFG.HOUSE_CAP;
-        b.type = "gone"; b.gone = true; s.bgrid[b.y * s.world.n + b.x] = -1; s.events.push({ type: "fire", x: b.x, y: b.y }); at = b;
+        b.type = "gone"; b.gone = true; s.bgrid[b.y * s.world.n + b.x] = -1; s.events.push({ type: "fire", x: b.x, y: b.y }); at = b; burned++;
       }
-      return tell("ไฟลุกไหม้สิ่งก่อสร้างวอดไป 2 หลัง", at.x, at.y);
+      return tell(`ไฟลุกไหม้สิ่งก่อสร้างวอดไป ${burned} หลัง`, at.x, at.y);
     }
-    case "dragon": to.fear = s.t + 2 * DAY; for (const p of s.people) if (p.nation === to.id && !p.controlled) p.wait = Math.max(p.wait, 720); return tell("เงามังกรบินวนเหนือเมือง ผู้คนหวาดกลัว หยุดงานครึ่งวันและไม่มีเด็กเกิด 2 วัน");
+    case "dragon": { const d = Math.max(1, Math.round(2 * k)); to.fear = s.t + d * DAY; for (const p of s.people) if (p.nation === to.id && !p.controlled) p.wait = Math.max(p.wait, Math.round(720 * k)); return tell(`เงามังกรบินวนเหนือเมือง ผู้คนหวาดกลัว หยุดงาน ${Math.round(12 * k)} ชั่วโมง และไม่มีเด็กเกิด ${d} วัน`); }
   }
   return "สายนี้ยังก่อเหตุไม่ได้";
+}
+
+// ยกทัพหน่วยพิเศษของ from ไปตี to: ความแกร่งคูณด้วยวงจรแพ้ชนะของสาย ปล้นได้ส่งกลับบ้าน ครบ 1 วันถอยกลับ
+export function sendTroops(s, api, from, to, count) {
+  const k = counter(from.id, to.id), kind = "troop" + from.id, def = MONSTERS[kind];
+  const before = s.beasts.length, at = spawnBeasts(s, api, to, kind, count, 1);
+  if (!at) return "หาทางเข้าเมืองเป้าหมายไม่ได้";
+  for (let i = before; i < s.beasts.length; i++) { const b = s.beasts[i]; b.from = from.id; b.leave = s.t + DAY; b.hp = b.max = Math.round(def.hp * k); b.dmg = def.dmg * k; }
+  const kt = k > 1 ? " ได้เปรียบสาย แกร่งขึ้น 50%" : k < 1 ? " เสียเปรียบสาย อ่อนลงหนึ่งในสาม" : "";
+  news(s, to, "war", `${def.name} ${count} หน่วยของ${from.name}กำลังเดินทัพเข้ามา สิงร่างออกไปสู้ หรือให้ชาวบ้านและหน่วยพิเศษรับมือ`, at[0], at[1], `${from.name}ยกทัพมาตี`, "bad");
+  news(s, from, "war", `ส่ง${def.name} ${count} หน่วยไปตี${to.name}แล้ว${kt} ของที่ปล้นได้จะส่งกลับมา`, at[0], at[1], "ยกทัพออกศึก", "good");
+  return true;
 }

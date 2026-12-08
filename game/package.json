@@ -2,5 +2,10 @@
   "name": "seven-realms",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node test/sim.test.mjs" }
+  "scripts": {
+    "test": "node test/sim.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.1"
+  }
 }

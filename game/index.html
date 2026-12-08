@@ -123,6 +123,17 @@
   #stage::after { content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.6) 100%); }
   #stage > :not(canvas) { z-index:1; } #pick { z-index:5; }
   #hint { right:230px; }
+  #login { position:fixed; z-index:6; inset:0; background:#060607; display:none; align-items:center; justify-content:center; padding:16px; }
+  #loginbox { background:#0e0e0f; border:1px solid var(--gold); border-radius:3px; padding:22px 18px 18px; max-width:360px; width:100%; display:grid; gap:12px; box-shadow:0 12px 40px #000; }
+  #loginbox h1 { font-size:24px; margin:0 0 4px; color:var(--gold); text-align:center; letter-spacing:.04em; }
+  #loginbox label { display:grid; gap:5px; font-size:13px; color:var(--dim); }
+  #loginbox input { font:inherit; font-size:16px; color:var(--text); background:#060607; border:1px solid #3c3c42; border-radius:2px; padding:10px 11px; min-height:44px; }
+  #loginbox input:focus { outline:2px solid var(--gold); outline-offset:1px; }
+  #loginbox p { font-size:12.5px; color:var(--dim); margin:0; min-height:2.6em; }
+  #loginbox button { min-height:46px; font-size:15.5px; text-align:center; }
+  #loginbox #lgo { border-color:var(--gold); color:var(--gold); font-weight:700; }
+  #picklist button:disabled { opacity:.4; }
+  #pad button.cls { border-style:dashed; }
 </style>
 </head>
 <body>
@@ -143,9 +154,17 @@
     <div id="feed"></div>
     <div id="hud"><div id="hudname"></div><div class="bar" id="hpbar"><div></div></div><div id="hudhp"></div><div class="bar" id="xpbar"><div></div></div><div id="hudbag"></div></div>
     <button id="leave">ออกจากร่าง</button>
-    <div id="hint">ลากนิ้วบนจอเพื่อเดิน · คีย์บอร์ด: WASD เดิน, Space โจมตี, 1 2 3 สกิล, Q ยา</div>
-    <div id="pad"><button id="bS0" class="sk"></button><button id="bS1" class="sk"></button><button id="bS2" class="sk"></button><button id="bPot">ยา<small id="potn"></small></button><button id="bAtk">โจมตี</button></div>
-    <div id="pick"><div id="pickbox">
+    <div id="hint">ลากนิ้วบนจอเพื่อเดิน · คีย์บอร์ด: WASD เดิน, Space โจมตี, 1 2 3 สกิลสาย, 4 สกิลอาชีพ, Q ยา</div>
+    <div id="pad"><button id="bSk" class="sk cls"></button><button id="bS0" class="sk"></button><button id="bS1" class="sk"></button><button id="bS2" class="sk"></button><button id="bPot">ยา<small id="potn"></small></button><button id="bAtk">โจมตี</button></div>
+    <div id="login"><div id="loginbox">
+      <h1>เจ็ดอาณาจักร</h1>
+      <label>ชื่อของคุณ<input id="lname" maxlength="16" autocomplete="nickname"></label>
+      <label>รหัสห้อง<input id="lroom" maxlength="24" autocapitalize="none" autocomplete="off" placeholder="เช่น friends7"></label>
+      <p id="lnote"></p>
+      <button id="lgo">เข้าห้องเล่นกับเพื่อน</button>
+      <button id="lsolo">เล่นคนเดียว</button>
+    </div></div>
+    <div id="pick" style="display:none"><div id="pickbox">
       <h1 id="picktitle">เจ็ดอาณาจักร</h1>
       <p id="pickdesc">เลือกประเทศที่คุณจะปกครอง</p>
       <div id="picklist"></div>

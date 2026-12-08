@@ -204,6 +204,56 @@ function store(color) {
   });
 }
 
+// ค่ายประจำสาย 7 แบบ: สุสาน แท่นเงา คอกสัตว์ รังแมลง หอธนูน้ำแข็ง เตาหลอม รังไข่มังกร
+export const CAMP = { w: 34, h: 36 };
+function camp(color, kind) {
+  const B = roofRamp(color), PL = RAMP.wood;
+  return paint(CAMP.w, CAMP.h, p => {
+    groundShadow(p, 17, 34, 15, 2.4);
+    const flag = (x, y) => { p.rect(x, y, 1, 9, STONE[1]); p.rect(x + 1, y, 5, 3, B[3]); p.rect(x + 1, y + 2, 5, 1, B[1]); };
+    if (kind === 0) {                                // สุสานอัศวิน: ห้องเก็บศพหินกับป้ายหลุม
+      bricks(p, 8, 16, 18, 17, STONE, 3);
+      p.tri(17, 7, 5, 17, 29, 17, STONE[1]); p.tri(17, 9, 8, 17, 26, 17, STONE[4]);
+      p.rect(14, 22, 6, 11, hex("#0c0a12")); p.rect(14, 21, 6, 1, STONE[1]); p.rect(16, 12, 2, 4, hex("#b48cff")); p.rect(15, 13, 4, 1, hex("#b48cff"));
+      for (const x of [2, 28]) { p.rect(x, 26, 4, 7, STONE[3]); p.rect(x, 25, 4, 1, STONE[5]); p.rect(x + 1, 28, 2, 1, STONE[1]); }
+    } else if (kind === 1) {                         // แท่นเงา: เสาหินดำกับเปลวเงา
+      p.rect(6, 29, 22, 4, hex("#1a1622")); p.rect(8, 26, 18, 3, hex("#241e30")); p.rect(6, 29, 22, 1, hex("#3a3050"));
+      p.tri(17, 2, 11, 26, 23, 26, hex("#0c0a12")); p.tri(17, 5, 14, 26, 17, 26, hex("#2c2440"));
+      p.circle(17, 14, 2.4, hex("#8a5cff")); p.circle(17, 14, 1.2, hex("#e0d0ff"));
+      for (const x of [9, 24]) { p.rect(x, 22, 1, 4, hex("#5a3cb0")); p.rect(x, 20, 1, 2, hex("#b48cff")); }
+    } else if (kind === 2) {                         // คอกสัตว์ศึก: รั้วไม้กับเพิง
+      p.rect(4, 18, 26, 15, hex("#5a4a30")); p.rect(4, 18, 26, 2, PL[2]);
+      gableRoof(p, 2, 32, 8, 19, roofRamp("#7a5a34"), false);
+      p.rect(12, 23, 10, 10, hex("#1c140c")); p.rect(12, 22, 10, 1, PL[1]);
+      for (let x = 1; x < 34; x += 4) { p.rect(x, 27, 2, 7, PL[4]); p.rect(x, 27, 2, 1, PL[5]); }
+      p.rect(0, 29, 34, 1, PL[3]); p.rect(15, 26, 2, 2, hex("#ffd76a")); p.rect(18, 26, 2, 2, hex("#ffd76a"));
+      flag(27, 2);
+    } else if (kind === 3) {                         // รังแมลง: เนินรังมีรู
+      p.ellipse(17, 26, 14, 9, hex("#5c5a22")); p.ellipse(17, 20, 10, 9, hex("#74722c")); p.ellipse(16, 14, 6, 7, hex("#8c8a38"));
+      p.ellipse(14, 12, 2, 3, hex("#a8a650"));
+      for (const [x, y, r] of [[12, 24, 2.2], [21, 21, 1.8], [17, 15, 1.6], [24, 28, 1.6], [8, 29, 1.4]]) { p.circle(x, y, r, hex("#14160a")); p.px(x, y - r, hex("#2c3010")); }
+      p.rect(27, 12, 2, 1, hex("#b4ff5a")); p.rect(5, 17, 2, 1, hex("#b4ff5a")); p.rect(22, 8, 1, 1, hex("#b4ff5a"));
+    } else if (kind === 4) {                         // หอธนูน้ำแข็ง: หอสูงหลังคาน้ำแข็ง
+      bricks(p, 11, 12, 12, 21, STONE, 5);
+      p.rect(9, 12, 16, 2, STONE[5]); for (let x = 9; x < 25; x += 4) p.rect(x, 9, 3, 3, STONE[4]);
+      p.tri(17, 0, 10, 10, 24, 10, hex("#bfe8ff")); p.tri(17, 2, 13, 10, 17, 10, hex("#ffffff")); p.tri(17, 0, 21, 10, 24, 10, hex("#7fc0e8"));
+      p.rect(16, 17, 2, 5, hex("#0c1018")); p.rect(15, 26, 4, 7, hex("#0c1018")); p.rect(15, 25, 4, 1, STONE[1]);
+      for (const x of [10, 14, 20]) p.tri(x + 1, 18, x, 14, x + 2, 14, hex("#dff4ff"));
+    } else if (kind === 5) {                         // เตาหลอมอสูร: เตาหินปากแดง
+      bricks(p, 5, 17, 24, 16, STONE, 7);
+      p.rect(3, 15, 28, 3, STONE[1]); p.rect(20, 4, 7, 12, STONE[2]); p.rect(19, 3, 9, 2, STONE[4]);
+      p.ellipse(15, 28, 6, 5, hex("#2a0c06")); p.ellipse(15, 29, 4.5, 3.5, hex("#d8421c")); p.ellipse(15, 30, 3, 2, hex("#ffb23a")); p.rect(14, 30, 2, 1, hex("#fff2b0"));
+      p.rect(22, 1, 2, 2, hex("#ff7a2a")); p.px(24, 0, hex("#ffd76a")); flag(5, 6);
+    } else {                                         // รังไข่มังกร: รังหินกับไข่ใบใหญ่
+      p.ellipse(17, 29, 15, 5, STONE[2]); p.ellipse(17, 28, 12, 3.5, hex("#3a2a1c"));
+      for (const [x, h] of [[3, 9], [8, 5], [26, 6], [30, 10]]) p.tri(x, 28 - h, x - 2, 30, x + 2, 30, STONE[4]);
+      p.ellipse(17, 20, 6.5, 9, hex("#b8862c")); p.ellipse(15.5, 18, 4, 6.5, hex("#e0b446")); p.ellipse(14.5, 15.5, 1.6, 2.6, hex("#fff0a8"));
+      for (const [x, y] of [[19, 14], [21, 21], [15, 25], [13, 21]]) p.rect(x, y, 2, 1, hex("#7a5410"));
+      p.line(17, 12, 18, 15, hex("#5a3c08")); p.line(18, 15, 16, 17, hex("#5a3c08"));
+    }
+  });
+}
+
 export const CASTLE = { w: 88, h: 96, win: [[14, 52, 3, 5], [71, 52, 3, 5], [42, 32, 4, 6], [42, 46, 4, 6], [29, 62, 3, 4], [56, 62, 3, 4]] };
 function castle(color) {
   const Rf = roofRamp(color);
@@ -284,7 +334,7 @@ export function buildArt() {
     hill: [0, 1, 2].map(v => mountain(26 + v * 4, 22 + v * 3, 0.0, v + 61)), hillSnow: [0, 1, 2].map(v => mountain(26 + v * 4, 22 + v * 3, 0.55, v + 61)),
     peak: [0, 1, 2].map(v => mountain(38 + v * 5, 38 + v * 5, 0.42, v + 71)), peakSnow: [0, 1, 2].map(v => mountain(38 + v * 5, 38 + v * 5, 0.8, v + 71)),
     tuft: G.map((g, i) => [0, 1].map(v => tuft(g, i * 3 + v))), flowers: [0, 1, 2].map(v => flowers(v + 40)), reeds: reeds(), cactus: cactus(),
-    nations: NATIONS.map(n => ({ house: [0, 1, 2].map(v => house(n.color, v)), store: store(n.color), castle: castle(n.color) })),
+    nations: NATIONS.map(n => ({ house: [0, 1, 2].map(v => house(n.color, v)), store: store(n.color), camp: camp(n.color, NATIONS.indexOf(n)), castle: castle(n.color) })),
     farms: farmSheet(), site: siteSheet(),
   };
 }

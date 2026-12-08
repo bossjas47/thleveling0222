@@ -58,7 +58,7 @@ console.log("ผ่าน");
 {
   const { createAction, enter, update, maxHp } = await import("../src/action.js");
   const { generateWorld } = await import("../src/world.js");
-  const { createSim, step, command } = await import("../src/sim.js");
+  const { createSim, step, command, slay } = await import("../src/sim.js");
   const s = createSim(generateWorld());
   for (let i = 0; i < 600; i++) step(s);
   const p = s.people.find(q => q.nation === 2 && q.alive && (s.t - q.born) / 1440 / 8 >= 14) || s.people.find(q => q.nation === 2);
@@ -66,7 +66,7 @@ console.log("ผ่าน");
   console.assert(!command(s, { type: "possess", nation: 2, person: p.id }).ok, "ต้องเลือกอาชีพก่อน");
   const r = command(s, { type: "possess", nation: 2, person: p.id, cls: "sword" });
   if (!r.ok) throw new Error("สิงร่างไม่ได้: " + r.error);
-  const a = createAction(s); enter(a, p);
+  const a = createAction(s); a.onSlay = (id, cause) => slay(s, id, cause); enter(a, p);
   if (p.hp !== maxHp(a, p)) throw new Error("พลังชีวิตเริ่มต้นผิด");
   const x0 = p.x; for (let i = 0; i < 30; i++) step(s);
   if (p.x !== x0 || !p.controlled) throw new Error("ร่างที่ถูกสิงต้องไม่เดินเอง");
@@ -106,7 +106,7 @@ console.log("ผ่าน");
 {
   const { createAction, enter, update } = await import("../src/action.js");
   const { generateWorld } = await import("../src/world.js");
-  const { createSim, step, command } = await import("../src/sim.js");
+  const { createSim, step, command, slay } = await import("../src/sim.js");
   const { PATHS } = await import("../src/config.js");
   const s = createSim(generateWorld());
   for (let i = 0; i < 1440 * 3; i++) step(s);
@@ -114,7 +114,7 @@ console.log("ผ่าน");
     const p = s.people.find(q => q.nation === nid && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16);
     const r = command(s, { type: "possess", nation: nid, person: p.id, cls: "sword" });
     if (!r.ok) throw new Error(PATHS[nid].id + ": " + r.error);
-    const a = createAction(s); enter(a, p);
+    const a = createAction(s); a.onSlay = (id, cause) => slay(s, id, cause); enter(a, p);
     const nat = s.nations[nid]; let used = 0;
     // ไปยืนนอกเขตแดนแล้วกดทุกสกิลวนไป
     for (let d = 34; d < 90 && Math.hypot(p.x - nat.cx, p.y - nat.cy) < 33; d++) for (let an = 0; an < 6.28; an += 0.3) { const x = nat.cx + Math.cos(an) * d, y = nat.cy + Math.sin(an) * d, t = s.world.tile[(y | 0) * s.world.n + (x | 0)]; if (t >= 2 && t <= 8) { p.x = x; p.y = y; break; } }
@@ -135,4 +135,30 @@ console.log("ผ่าน");
   for (let i = 0; i < 1440 * 4; i++) step(s);
   console.log("ประชากรหลังโดนก่อเหตุ:", s.nations.map(n => n.pop).join("/"), "โครงกระดูก", s.people.filter(q => q.undead).length);
   console.log("7 สาย: ผ่าน");
+}
+
+// ---------- หน่วยพิเศษ ยกทัพ และบันทึก/โหลด ----------
+{
+  const { generateWorld } = await import("../src/world.js");
+  const { createSim, step, command, serializeSim, restoreSim } = await import("../src/sim.js");
+  const { counter, PATHS } = await import("../src/config.js");
+  if (counter(5, 4) !== 1.5 || counter(4, 5) !== 0.67 || counter(0, 2) !== 1) throw new Error("วงจรแพ้ชนะผิด");
+  const w = generateWorld(), orig = w.tile.slice(), s = createSim(w);
+  for (let i = 0; i < 1440 * 60; i++) step(s);
+  console.log("หน่วยพิเศษหลัง 60 วัน:", s.nations.map(n => n.troops).join("/"), "ค่าย", s.buildings.filter(b => b.type === "camp").length, "อาหารสายเงา", Math.round(s.nations[1].food), "ไร่สายเงา", s.buildings.filter(b => b.nation === 1 && b.type === "farm").length);
+  const atk = s.nations.find(n => n.troops > 0);
+  if (!atk) throw new Error("ไม่มีประเทศไหนผลิตหน่วยพิเศษได้");
+  const tgt = (atk.id + 1) % 7, f0 = atk.food;
+  const r = command(s, { type: "attack", nation: atk.id, target: tgt });
+  if (!r.ok) throw new Error("ยกทัพไม่ได้: " + r.error);
+  if (!s.beasts.some(b => b.from === atk.id)) throw new Error("ไม่มีกองทัพออกเดิน");
+  // บันทึกกลางศึกแล้วโหลดกลับ ต้องเดินต่อได้ผลเหมือนกันทุกประการ
+  const snap = JSON.parse(JSON.stringify(serializeSim(s, orig)));
+  const w2 = generateWorld(), s2 = restoreSim(w2, snap);
+  for (let i = 0; i < 1440 * 3; i++) { step(s); step(s2); }
+  const sig = x => JSON.stringify([x.t, x.people.length, x.nations.map(n => [n.pop, Math.round(n.food), Math.round(n.wood), n.troops]), x.beasts.length]);
+  if (sig(s) !== sig(s2)) throw new Error("โหลดแล้วเดินต่อได้ผลไม่ตรงกัน\n" + sig(s) + "\n" + sig(s2));
+  if (s.beasts.some(b => b.from === atk.id)) throw new Error("กองทัพไม่กลับบ้าน");
+  console.log(`ยกทัพ: ${PATHS[atk.id].unit.name} ของ${atk.name} ตี${s.nations[tgt].name} อาหารเปลี่ยน ${Math.round(f0)} → ${Math.round(atk.food)} เหลือหน่วย ${atk.troops}`);
+  console.log("หน่วยพิเศษและบันทึก: ผ่าน");
 }
