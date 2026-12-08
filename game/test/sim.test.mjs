@@ -1,7 +1,7 @@
 // รันโลกแบบไม่มีหน้าจอ ตรวจว่าทุกประเทศอยู่รอดและตัวเลขไม่เพี้ยน
 import assert from "node:assert";
 import { generateWorld } from "../src/world.js";
-import { createSim, step, clock } from "../src/sim.js";
+import { createSim, step, clock, command } from "../src/sim.js";
 import { CFG } from "../src/config.js";
 
 const DAYS = Number(process.argv[2] || 48);
@@ -24,4 +24,32 @@ for (const n of sim.nations) {
   assert.equal(n.jc.farm + n.jc.forage + n.jc.wood + n.jc.build, jobs, `${n.name}: นับงานไม่ตรง`);
 }
 for (const p of sim.people) assert(Number.isFinite(p.x) && Number.isFinite(p.y), "ตำแหน่งเพี้ยน");
+
+// คำสั่งคุมประเทศ
+{
+  const g = createSim(generateWorld()), nat = g.nations[0], n = g.world.n;
+  const cmd = c => command(g, { nation: 0, ...c });
+  assert.equal(cmd({ type: "policy", autoBuild: false, policy: "wood" }).ok, true);
+  assert.equal(cmd({ type: "policy", policy: "xxx" }).ok, false);
+  const wood0 = nat.wood;
+  assert.equal(cmd({ type: "build", kind: "house", x: nat.cx + 2, y: nat.cy }).ok, true);
+  assert.equal(nat.wood, wood0 - 10);
+  assert.equal(cmd({ type: "build", kind: "house", x: nat.cx + 2, y: nat.cy }).ok, false, "สร้างทับไม่ได้");
+  assert.equal(cmd({ type: "build", kind: "house", x: nat.cx + 200, y: nat.cy }).ok, false, "นอกเขตแดน");
+  assert.equal(command(g, { nation: 1, type: "demolish", building: g.bgrid[nat.cy * n + nat.cx + 2] }).ok, false, "รื้อของประเทศอื่นไม่ได้");
+  const mine = g.people.find(p => p.nation === 0), other = g.people.find(p => p.nation === 1);
+  assert.equal(cmd({ type: "job", person: other.id, job: "wood" }).ok, false);
+  assert.equal(cmd({ type: "job", person: mine.id, job: "wood" }).ok, true);
+  assert.equal(cmd({ type: "move", person: mine.id, x: nat.cx + 3, y: nat.cy + 3 }).ok, true);
+  const cap0 = nat.popCap;
+  for (let m = 0; m < 1440 * 2; m++) step(g);
+  assert.equal(nat.popCap, cap0 + 4, "บ้านที่สั่งสร้างต้องเสร็จและเพิ่มที่อยู่");
+  const hid = g.bgrid[nat.cy * n + nat.cx + 2];
+  assert.equal(g.buildings[hid].type, "house");
+  assert.equal(g.buildings.filter(b => b.nation === 0 && b.type === "farm").length, 0, "ปิดสร้างอัตโนมัติแล้วต้องไม่มีไร่งอกเอง");
+  assert.equal(cmd({ type: "demolish", building: hid }).ok, true);
+  assert.equal(nat.popCap, cap0);
+  for (let m = 0; m < 1440; m++) step(g);
+  console.log("คำสั่งคุมประเทศ: ผ่าน");
+}
 console.log("ผ่าน");

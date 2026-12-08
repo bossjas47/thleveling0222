@@ -1,6 +1,6 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
-import { CFG, NATIONS, SEASONS, TRAITS } from "./config.js";
+import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 
 const DAY = CFG.DAY;
@@ -32,7 +32,7 @@ export function createSim(world) {
   const n = world.n;
   const s = {
     world, t: 6 * 60, rng: world.seed ^ 0x51f15e, nextId: 1,
-    people: [], buildings: [], nations: [], log: [], dirty: [],
+    people: [], buildings: [], nations: [], log: [], dirty: [], events: [],
     bgrid: new Int32Array(n * n).fill(-1),
     forestHp: new Uint8Array(n * n).fill(CFG.FOREST_HP),
     // พื้นที่ทำงานของ A*
@@ -45,7 +45,7 @@ export function createSim(world) {
       id, name: def.name, color: def.color, cx, cy,
       food: CFG.START_FOOD, wood: CFG.START_WOOD, popCap: CFG.CAPITAL_CAP,
       jc: { farm: 0, forage: 0, wood: 0, build: 0 }, pop: 0, adults: 0, foodDays: 9,
-      births: 0, deaths: 0, capital: null,
+      births: 0, deaths: 0, capital: null, policy: "balanced", autoBuild: true,
     };
     s.nations.push(nat);
     nat.capital = addBuilding(s, "capital", id, cx, cy);
@@ -59,7 +59,7 @@ export function createSim(world) {
 }
 
 function addBuilding(s, type, nation, x, y) {
-  const b = { id: s.buildings.length, type, nation, x, y, progress: 0, growth: 0, worker: 0, gone: false };
+  const b = { id: s.buildings.length, type, kind: type, nation, x, y, progress: 0, growth: 0, worker: 0, gone: false };
   s.buildings.push(b);
   s.bgrid[y * s.world.n + x] = b.id;
   return b;
@@ -69,7 +69,7 @@ function addPerson(s, nation, x, y, sex, born, mother, father) {
   const p = {
     id: s.nextId++, nation, name: pick(s, NAME_A) + pick(s, NAME_B), sex, born, x, y,
     state: "idle", job: null, path: null, pi: 0, target: -1, bld: -1, workLeft: 0, wait: 0,
-    carry: null, rate: 1, hunger: 0, trait: Math.floor(rand(s) * TRAITS.length),
+    carry: null, rate: 1, fixed: null, order: -1, hunger: 0, trait: Math.floor(rand(s) * TRAITS.length),
     mother, father, spouse: 0, pregnantUntil: 0, alive: true, cause: "",
   };
   s.people.push(p);
@@ -189,45 +189,82 @@ function follow(s, p) {
 }
 
 /* ---------- การเลือกงาน ---------- */
-function chooseJob(s, p, season) {
+const liveSites = (s, nat) => s.buildings.filter(b => b.nation === nat.id && b.type === "site");
+
+// จุดส่งของที่ใกล้ที่สุด: เมืองหลวงหรือโกดัง
+function dropTile(s, p) {
   const nat = s.nations[p.nation], n = s.world.n;
-  const capI = nat.cy * n + nat.cx;
-  if (p.carry) { if (!goTo(s, p, capI, "return")) p.wait = 30; return; }
+  let bx = nat.cx, by = nat.cy, bd = Math.hypot(p.x - nat.cx, p.y - nat.cy);
+  for (const b of s.buildings) {
+    if (b.nation !== nat.id || b.type !== "store") continue;
+    const d = Math.hypot(p.x - b.x, p.y - b.y);
+    if (d < bd) { bd = d; bx = b.x; by = b.y; }
+  }
+  return by * n + bx;
+}
+export function inTerritory(s, nat, x, y) {
+  if (Math.hypot(x - nat.cx, y - nat.cy) <= CFG.TERRITORY) return true;
+  return s.buildings.some(b => b.nation === nat.id && b.type === "store" && Math.hypot(x - b.x, y - b.y) <= CFG.STORE_RADIUS);
+}
 
-  const adults = Math.max(1, nat.adults);
-  const want = nat.foodDays < 2 ? 0.8 : nat.foodDays < 5 ? 0.55 : nat.foodDays < 10 ? 0.35 : 0.2;
-  const foodWorkers = nat.jc.farm + nat.jc.forage;
+function chooseJob(s, p, season) {
+  const nat = s.nations[p.nation];
+  if (p.carry) { if (!goTo(s, p, dropTile(s, p), "return")) p.wait = 30; return; }
 
-  if (foodWorkers / adults < want) return foodJob(s, p, nat, season);
-
-  if (nat.pop >= nat.popCap - 2 && nat.jc.build < 2) {
-    let site = s.buildings.find(b => b.nation === nat.id && b.type === "site" && !b.gone);
-    if (!site && nat.wood >= CFG.HOUSE_WOOD) {
-      const i = ringSearch(s, nat.cx, nat.cy, 2, 14, (i, x, y) =>
-        buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 2 === 0 && y % 2 === 0);
-      if (i >= 0) { nat.wood -= CFG.HOUSE_WOOD; site = addBuilding(s, "site", nat.id, i % n, (i / n) | 0); }
-    }
-    if (site && goTo(s, p, site.y * n + site.x, "go")) { setJob(s, p, "build"); p.bld = site.id; return; }
+  if (p.fixed) {                                  // งานที่ผู้เล่นกำหนดให้รายคน
+    if (p.fixed === "farm") { if (!farmJob(s, p, nat, season)) forageJob(s, p); }
+    else if (p.fixed === "forage") forageJob(s, p);
+    else if (p.fixed === "wood") woodJob(s, p);
+    else if (!buildJob(s, p, nat, true)) p.wait = 30;
+    return;
   }
 
-  if (nat.wood < 30 + nat.pop * 2) return woodJob(s, p);
-  if (nat.foodDays < 12) return foodJob(s, p, nat, season);
+  const adults = Math.max(1, nat.adults);
+  let want = nat.foodDays < 2 ? 0.8 : nat.foodDays < 5 ? 0.55 : nat.foodDays < 10 ? 0.35 : 0.2;
+  if (nat.policy === "food") want += 0.2;
+  if ((nat.jc.farm + nat.jc.forage) / adults < want) return foodJob(s, p, nat, season);
+  if (buildJob(s, p, nat, false)) return;
+  if (nat.wood < (30 + nat.pop * 2) * (nat.policy === "wood" ? 4 : 1)) return woodJob(s, p);
+  if (nat.foodDays < (nat.policy === "food" ? 25 : 12)) return foodJob(s, p, nat, season);
   p.wait = 60;                                   // ของพอแล้ว พักผ่อน
 }
 
-function foodJob(s, p, nat, season) {
+function buildJob(s, p, nat, forced) {
   const n = s.world.n;
-  if (SEASONS[season].farm > 0) {
-    let farm = s.buildings.find(b => b.nation === nat.id && b.type === "farm" && !b.worker);
-    if (!farm && nat.wood >= CFG.FARM_WOOD) {
-      const i = ringSearch(s, nat.cx, nat.cy, 3, 16, (i, x, y) =>
-        buildable(s.world.tile[i]) && s.bgrid[i] < 0 && (x % 2 === 1 || y % 2 === 1));
-      if (i >= 0) { nat.wood -= CFG.FARM_WOOD; farm = addBuilding(s, "farm", nat.id, i % n, (i / n) | 0); }
-    }
-    if (farm && goTo(s, p, farm.y * n + farm.x, "go")) {
-      setJob(s, p, "farm"); p.bld = farm.id; farm.worker = p.id; return;
-    }
+  let sites = liveSites(s, nat);
+  if (!sites.length && nat.autoBuild && nat.pop >= nat.popCap - 2 && nat.wood >= BUILD.house.wood) {
+    const i = ringSearch(s, nat.cx, nat.cy, 2, 14, (i, x, y) =>
+      buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 2 === 0 && y % 2 === 0);
+    if (i >= 0) { nat.wood -= BUILD.house.wood; sites = [startSite(s, nat, "house", i % n, (i / n) | 0)]; }
   }
+  if (!sites.length || (!forced && nat.jc.build >= sites.length * 2)) return false;
+  const site = sites[nat.jc.build % sites.length];
+  if (!goTo(s, p, site.y * n + site.x, "go")) return false;
+  setJob(s, p, "build"); p.bld = site.id;
+  return true;
+}
+function startSite(s, nat, kind, x, y) {
+  const b = addBuilding(s, "site", nat.id, x, y);
+  b.kind = kind;
+  return b;
+}
+
+function farmJob(s, p, nat, season) {
+  const n = s.world.n;
+  if (SEASONS[season].farm <= 0) return false;
+  let farm = s.buildings.find(b => b.nation === nat.id && b.type === "farm" && !b.worker);
+  if (!farm && nat.autoBuild && nat.wood >= BUILD.farm.wood) {
+    const i = ringSearch(s, nat.cx, nat.cy, 3, 16, (i, x, y) =>
+      buildable(s.world.tile[i]) && s.bgrid[i] < 0 && (x % 2 === 1 || y % 2 === 1));
+    if (i >= 0) { nat.wood -= BUILD.farm.wood; farm = addBuilding(s, "farm", nat.id, i % n, (i / n) | 0); }
+  }
+  if (!farm || !goTo(s, p, farm.y * n + farm.x, "go")) return false;
+  setJob(s, p, "farm"); p.bld = farm.id; farm.worker = p.id;
+  return true;
+}
+function foodJob(s, p, nat, season) { if (!farmJob(s, p, nat, season)) forageJob(s, p); }
+
+function forageJob(s, p) {
   // เก็บของป่า ถ้าไม่มีป่าให้จับปลาริมหาด ถ้าไม่มีอีกให้หาของกินตามทุ่ง
   if (gather(s, p, "forage", 40, T.FOREST, 1) || gather(s, p, "forage", 40, T.BEACH, 0.8)
     || gather(s, p, "forage", 8, T.GRASS, 0.4)) return;
@@ -250,7 +287,6 @@ function gather(s, p, job, radius, kind, rate) {
 
 /* ---------- ทำงานเสร็จหนึ่งรอบ ---------- */
 function finishWork(s, p, season) {
-  const nat = s.nations[p.nation], n = s.world.n, capI = nat.cy * n + nat.cx;
   if (p.job === "farm") {
     const b = s.buildings[p.bld];
     b.growth += 25 * SEASONS[season].farm;
@@ -268,7 +304,7 @@ function finishWork(s, p, season) {
     if (s.world.tile[i] === T.FOREST && --s.forestHp[i] === 0) { s.world.tile[i] = T.GRASS; s.dirty.push(i); }
   }
   setJob(s, p, null);
-  if (p.carry) { if (!goTo(s, p, capI, "return")) { p.state = "idle"; p.wait = 30; } }
+  if (p.carry) { if (!goTo(s, p, dropTile(s, p), "return")) { p.state = "idle"; p.wait = 30; } }
   else p.state = "idle";
 }
 
@@ -293,6 +329,12 @@ function stepPerson(s, p, c, night) {
     else { p.hunger += 12; if (p.hunger >= 100) return kill(s, p, "อดอาหาร"); }
   }
 
+  if (p.order >= 0) {                              // คำสั่งเดินจากผู้เล่น
+    releaseWork(s, p); p.wait = 0;
+    if (!goTo(s, p, p.order, "ordered")) p.state = "idle";
+    p.order = -1;
+  }
+  if (p.state === "ordered") { if (follow(s, p)) { p.state = "idle"; p.wait = 120; } return; }
   if (p.state === "sleep") { if (!night) p.state = "idle"; return; }
   if (night && p.state !== "gohome") {
     releaseWork(s, p);
@@ -322,9 +364,11 @@ function stepPerson(s, p, c, night) {
         const b = s.buildings[p.bld];
         if (b.type !== "site") { releaseWork(s, p); p.state = "idle"; break; }
         b.progress += TRAITS[p.trait].work;
-        if (b.progress >= CFG.HOUSE_WORK) {
-          b.type = "house"; nat.popCap += CFG.HOUSE_CAP;
-          logEvent(s, nat.id, `สร้างบ้านเสร็จ 1 หลัง (รองรับ ${nat.popCap} คน)`);
+        if (b.progress >= BUILD[b.kind].work) {
+          b.type = b.kind; b.progress = 0;
+          if (b.kind === "house") nat.popCap += CFG.HOUSE_CAP;
+          logEvent(s, nat.id, `สร้าง${BUILD[b.kind].name}เสร็จ`);
+          s.events.push({ type: "built", x: b.x, y: b.y });
           releaseWork(s, p); p.state = "idle";
         }
       } else {
@@ -396,3 +440,58 @@ export function step(s) {
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.t % DAY === 0) daily(s);
 }
+
+/* ---------- คำสั่งจากผู้เล่น ----------
+   ทุกคำสั่งระบุประเทศของผู้สั่งและถูกตรวจสิทธิ์ที่นี่ เพื่อให้เซิร์ฟเวอร์ใช้ฟังก์ชันเดียวกันได้ภายหลัง */
+export function command(s, cmd) {
+  const nat = s.nations[cmd.nation], n = s.world.n;
+  if (!nat) return fail("ไม่พบประเทศ");
+  switch (cmd.type) {
+    case "build": {
+      const def = BUILD[cmd.kind], { x, y } = cmd;
+      if (!def) return fail("ไม่รู้จักสิ่งก่อสร้างนี้");
+      if (!(x >= 0 && y >= 0 && x < n && y < n)) return fail("อยู่นอกแผนที่");
+      const i = y * n + x;
+      if (!buildable(s.world.tile[i])) return fail("พื้นตรงนี้สร้างไม่ได้");
+      if (s.bgrid[i] >= 0) return fail("มีสิ่งก่อสร้างอยู่แล้ว");
+      if (!inTerritory(s, nat, x, y)) return fail("อยู่นอกเขตแดน");
+      if (nat.wood < def.wood) return fail(`ไม้ไม่พอ ต้องใช้ ${def.wood}`);
+      nat.wood -= def.wood;
+      startSite(s, nat, cmd.kind, x, y);
+      return { ok: true };
+    }
+    case "demolish": {
+      const b = s.buildings[cmd.building];
+      if (!b || b.nation !== nat.id || b.type === "gone") return fail("ไม่พบสิ่งก่อสร้าง");
+      if (b.type === "capital") return fail("รื้อเมืองหลวงไม่ได้");
+      for (const p of s.people) if (p.bld === b.id) { releaseWork(s, p); p.state = "idle"; }
+      if (b.type === "house") nat.popCap -= CFG.HOUSE_CAP;
+      nat.wood += Math.floor(BUILD[b.kind].wood / 2);
+      b.type = "gone"; b.gone = true; s.bgrid[b.y * n + b.x] = -1;
+      return { ok: true };
+    }
+    case "policy":
+      if (cmd.policy !== undefined) { if (!POLICIES[cmd.policy]) return fail("ไม่รู้จักนโยบายนี้"); nat.policy = cmd.policy; }
+      if (cmd.autoBuild !== undefined) nat.autoBuild = !!cmd.autoBuild;
+      return { ok: true };
+    case "job": {
+      const p = s.people.find(q => q.id === cmd.person);
+      if (!p || p.nation !== nat.id) return fail("ไม่ใช่ประชากรของคุณ");
+      if (ageYears(s, p) < CFG.ADULT_AGE) return fail("เด็กยังทำงานไม่ได้");
+      if (cmd.job !== null && !JOBS[cmd.job]) return fail("ไม่รู้จักงานนี้");
+      p.fixed = cmd.job;
+      if (p.state !== "sleep" && p.state !== "gohome" && !p.carry) { releaseWork(s, p); p.state = "idle"; p.wait = 0; }
+      return { ok: true };
+    }
+    case "move": {
+      const p = s.people.find(q => q.id === cmd.person), { x, y } = cmd;
+      if (!p || p.nation !== nat.id) return fail("ไม่ใช่ประชากรของคุณ");
+      if (!(x >= 0 && y >= 0 && x < n && y < n) || !passable(s.world.tile[y * n + x])) return fail("เดินไปตรงนั้นไม่ได้");
+      p.order = y * n + x;
+      if (p.state === "sleep") p.state = "idle";
+      return { ok: true };
+    }
+  }
+  return fail("ไม่รู้จักคำสั่ง");
+}
+const fail = error => ({ ok: false, error });

@@ -131,20 +131,82 @@ export const tileSrcX = (v, f) => (f * VAR + v) * TS;
 /* ---------- สิ่งก่อสร้าง ---------- */
 const WALL = [214, 196, 160], STONE = [172, 172, 182], WOODC = [112, 78, 46], DOOR = [70, 46, 28], GLASS = [44, 62, 96];
 
+const PLASTER = [232, 222, 196], TIMBER = [84, 58, 36];
+
+// บ้านโครงไม้ปูนขาวแบบยุคกลาง หลังคาชันสีประจำประเทศ มีปล่องไฟหิน
 function house(color) {
   const c = canvas(16, 16), g = c.getContext("2d");
-  P(g, 2, 14, [30, 40, 30], 12, 1);
-  P(g, 3, 8, WALL, 10, 6); P(g, 11, 8, sh(WALL, 0.8), 2, 6); P(g, 3, 13, sh(WALL, 0.7), 10, 1);
-  for (let r = 0; r < 6; r++) {
-    P(g, 6 - r, 3 + r, sh(color, 1.1 - r * 0.05), 4 + r * 2, 1);
-    P(g, 8, 3 + r, sh(color, 0.78), 2 + r, 1);
-    P(g, 6 - r, 3 + r, sh(color, 0.5)); P(g, 9 + r, 3 + r, sh(color, 0.5));
+  P(g, 2, 15, [24, 34, 26], 12, 1);
+  P(g, 11, 2, STONE, 2, 4); P(g, 12, 2, sh(STONE, 0.7), 1, 4); P(g, 11, 1, sh(STONE, 0.55), 2, 1);
+  for (let r = 0; r < 7; r++) {
+    const x0 = 7 - r, w = 2 + r * 2, y = 2 + r;
+    P(g, x0, y, sh(color, r % 2 ? 0.82 : 1.02), w, 1);
+    P(g, 8, y, sh(color, r % 2 ? 0.62 : 0.76), r + 1, 1);
+    P(g, x0, y, sh(color, 0.42)); P(g, x0 + w - 1, y, sh(color, 0.42));
   }
-  P(g, 1, 8, sh(color, 0.45), 14, 1);
-  P(g, 7, 10, DOOR, 2, 4); P(g, 4, 10, GLASS, 2, 2); P(g, 10, 10, GLASS, 2, 2);
+  P(g, 1, 9, sh(color, 0.38), 14, 1);
+  P(g, 3, 10, PLASTER, 10, 5); P(g, 10, 10, sh(PLASTER, 0.86), 3, 5);
+  P(g, 3, 10, TIMBER, 1, 5); P(g, 12, 10, TIMBER, 1, 5); P(g, 3, 14, TIMBER, 10, 1); P(g, 6, 10, TIMBER, 1, 4);
+  P(g, 4, 10, TIMBER); P(g, 5, 11, TIMBER); P(g, 4, 13, TIMBER); P(g, 5, 12, TIMBER);
+  P(g, 7, 11, DOOR, 2, 4); P(g, 8, 13, [214, 176, 80]);
+  P(g, 10, 11, GLASS, 2, 2); P(g, 9, 11, TIMBER, 1, 2); P(g, 12, 11, TIMBER, 1, 2);
   return c;
 }
-export const HOUSE_WIN = [[4, 10, 2, 2], [10, 10, 2, 2]];
+export const HOUSE_WIN = [[10, 11, 2, 2]];
+
+// โกดังไม้ มีถังและลังวางข้าง
+function store(color) {
+  const c = canvas(16, 16), g = c.getContext("2d"), PLANK = [150, 108, 66], SLATE = [96, 92, 104];
+  P(g, 1, 15, [24, 34, 26], 14, 1);
+  for (let r = 0; r < 5; r++) { P(g, 6 - r, 3 + r, sh(SLATE, r % 2 ? 0.85 : 1.05), 4 + r * 2, 1); P(g, 8, 3 + r, sh(SLATE, 0.7), 2 + r, 1); }
+  P(g, 1, 8, sh(SLATE, 0.5), 14, 1);
+  P(g, 2, 9, PLANK, 12, 6);
+  for (let x = 2; x < 14; x += 2) P(g, x, 9, sh(PLANK, 0.78), 1, 6);
+  P(g, 5, 10, DOOR, 6, 5); P(g, 8, 10, sh(DOOR, 0.6), 1, 5); P(g, 5, 10, sh(color, 0.9), 6, 1);
+  P(g, 13, 12, [120, 84, 50], 3, 3); P(g, 13, 13, [60, 60, 66], 3, 1);
+  P(g, 0, 12, [176, 140, 86], 3, 3); P(g, 0, 12, sh([176, 140, 86], 0.7), 3, 1); P(g, 1, 13, sh([176, 140, 86], 0.7), 1, 2);
+  return c;
+}
+
+// ของประดับแฟนตาซีบนพื้น: แถวบนคือภาพกลางวัน แถวล่างคือส่วนที่เรืองแสงตอนกลางคืน
+export const DECOR = { STONE: 0, RUIN: 1, FLOWERS: 2, MUSHROOM: 3, CRYSTAL: 4, BONES: 5 };
+function decor() {
+  const c = canvas(16 * 6, 32), g = c.getContext("2d");
+  const at = (i, row, fn) => { g.save(); g.translate(i * 16, row * 16); fn(); g.restore(); };
+  const ROCK = [128, 130, 140], RUNE = [110, 240, 255], PALE = [222, 216, 200];
+  at(0, 0, () => {
+    P(g, 4, 14, [24, 34, 26], 8, 1);
+    P(g, 6, 3, ROCK, 4, 11); P(g, 7, 2, ROCK, 2, 1); P(g, 6, 3, sh(ROCK, 1.25), 1, 11); P(g, 9, 3, sh(ROCK, 0.65), 1, 11);
+    P(g, 7, 5, RUNE, 2, 1); P(g, 8, 6, RUNE, 1, 2); P(g, 7, 9, RUNE, 1, 2); P(g, 8, 11, RUNE);
+  });
+  at(0, 1, () => { P(g, 7, 5, RUNE, 2, 1); P(g, 8, 6, RUNE, 1, 2); P(g, 7, 9, RUNE, 1, 2); P(g, 8, 11, RUNE); });
+  at(1, 0, () => {
+    P(g, 3, 14, [24, 34, 26], 10, 1);
+    P(g, 4, 6, PALE, 3, 8); P(g, 6, 6, sh(PALE, 0.7), 1, 8); P(g, 3, 5, PALE, 5, 1); P(g, 3, 13, sh(PALE, 0.8), 5, 1);
+    P(g, 5, 4, PALE, 2, 1); P(g, 9, 11, PALE, 3, 3); P(g, 11, 11, sh(PALE, 0.7), 1, 3); P(g, 12, 13, sh(PALE, 0.8), 2, 1);
+    P(g, 5, 8, [96, 150, 80]); P(g, 4, 10, [96, 150, 80], 1, 2);
+  });
+  at(2, 0, () => {
+    P(g, 4, 9, [58, 122, 62], 8, 5); P(g, 5, 8, [58, 122, 62], 6, 1); P(g, 4, 13, [40, 92, 48], 8, 1);
+    for (const [x, y, col] of [[5, 9, [240, 120, 170]], [8, 8, [250, 220, 90]], [10, 10, [240, 120, 170]], [6, 11, [250, 250, 250]], [9, 12, [250, 220, 90]]]) P(g, x, y, col);
+  });
+  at(3, 0, () => {
+    P(g, 4, 14, [24, 34, 26], 8, 1);
+    P(g, 7, 8, [232, 224, 204], 2, 6); P(g, 8, 8, [196, 186, 166], 1, 6);
+    P(g, 4, 5, [196, 52, 60], 8, 3); P(g, 5, 4, [196, 52, 60], 6, 1); P(g, 6, 3, [220, 76, 80], 4, 1); P(g, 4, 7, [140, 34, 46], 8, 1);
+    P(g, 5, 5, [255, 240, 230]); P(g, 8, 4, [255, 240, 230]); P(g, 10, 6, [255, 240, 230]);
+  });
+  at(3, 1, () => { P(g, 5, 5, [255, 220, 200]); P(g, 8, 4, [255, 220, 200]); P(g, 10, 6, [255, 220, 200]); });
+  const shard = (x, y, h, col) => { P(g, x, y, col, 2, h); P(g, x, y, sh(col, 1.5), 1, h); P(g, x, y - 1, sh(col, 1.5)); P(g, x + 1, y + h - 1, sh(col, 0.6)); };
+  at(4, 0, () => { P(g, 3, 14, [24, 34, 26], 10, 1); shard(4, 8, 6, [120, 110, 230]); shard(7, 4, 10, [150, 130, 250]); shard(10, 9, 5, [100, 170, 240]); });
+  at(4, 1, () => { P(g, 4, 7, [200, 190, 255], 1, 6); P(g, 7, 3, [220, 210, 255], 1, 10); P(g, 10, 8, [190, 230, 255], 1, 5); });
+  at(5, 0, () => {
+    const B = [236, 232, 220];
+    P(g, 3, 12, B, 9, 1); for (let x = 4; x < 12; x += 2) P(g, x, 8, B, 1, 4); P(g, 4, 7, B, 7, 1);
+    P(g, 12, 10, B, 2, 2); P(g, 13, 11, [60, 50, 50]);
+  });
+  return c;
+}
 
 function capital(color) {
   const c = canvas(48, 48), g = c.getContext("2d"), R = rng(77);
@@ -240,7 +302,7 @@ export function buildSprites() {
     const col = hex(n.color), people = {};
     for (const sex of ["M", "F"]) for (let f = 0; f < 2; f++) for (let h = 0; h < 3; h++) for (let ch = 0; ch < 2; ch++)
       people[`${sex}${f}${h}${ch}`] = person(col, sex, f, h, !!ch);
-    return { house: house(col), capital: capital(col), people };
+    return { house: house(col), store: store(col), capital: capital(col), people };
   });
-  return { nations, farms: farms(), site: site(), tools: tools() };
+  return { nations, farms: farms(), site: site(), tools: tools(), decor: decor() };
 }

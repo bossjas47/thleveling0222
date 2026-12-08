@@ -4,50 +4,75 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>เจ็ดอาณาจักร</title>
-<meta name="claude:search" content="เกมจำลองโลกแฟนตาซียุคกลางแบบ pixel มองจากด้านบน มี 7 ประเทศที่ประชากรทำไร่ ตัดไม้ สร้างบ้าน เกิดและตายเอง ผู้เล่นเลื่อนและซูมแผนที่ เร่งเวลา แตะดูข้อมูลประชากรและประเทศ A top-down pixel fantasy world simulation, a god game or colony sim with seven nations whose villagers farm, build and live on their own.">
+<meta name="claude:search" content="เกมจำลองโลกแฟนตาซียุคกลางแบบ pixel มองจากด้านบน มี 7 ประเทศที่ประชากรทำไร่ ตัดไม้ สร้างบ้าน เกิดและตายเอง ผู้เล่นเลือกประเทศ สั่งสร้างบ้าน ไร่ โกดัง ตั้งนโยบาย และสั่งงานประชากรรายคน A top-down pixel medieval fantasy world simulation, a god game or colony sim with seven nations; pick a nation, place buildings, set policy and give orders to villagers.">
 <style>
-  :root { --bg:#12141a; --panel:#1c2029; --line:#2c3240; --text:#e8eaf0; --dim:#9aa3b5; --accent:#e0b04a; }
+  :root { --bg:#15100c; --panel:#2a1f16; --panel2:#3a2b1e; --line:#6b5230; --gold:#e3b758; --text:#f1e6cf; --dim:#b9a888; }
   * { box-sizing:border-box; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
-    font-family:system-ui,-apple-system,"Noto Sans Thai","Sarabun",sans-serif; overflow:hidden; }
+    font-family:"Noto Serif Thai","Noto Sans Thai",Georgia,system-ui,serif; overflow:hidden; }
   #wrap { display:flex; flex-direction:column; height:100%; }
-  header { padding:6px 10px; background:var(--panel); border-bottom:1px solid var(--line);
-    display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  #date { font-size:13px; font-weight:600; flex:1; min-width:180px; font-variant-numeric:tabular-nums; }
+  header, #ctl, #card { background:linear-gradient(#32251a,#251b13); border-color:var(--line); }
+  header { padding:6px 10px; border-bottom:2px solid var(--line); box-shadow:inset 0 -1px 0 #0008; }
+  #top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  #date { font-size:13px; font-weight:600; flex:1; min-width:180px; font-variant-numeric:tabular-nums; color:var(--gold); }
   #speeds { display:flex; gap:4px; }
-  button { font:inherit; font-size:13px; color:var(--text); background:#262b37; border:1px solid var(--line);
-    border-radius:6px; padding:6px 10px; min-height:34px; cursor:pointer; }
-  button[aria-pressed="true"] { background:var(--accent); color:#1a1405; border-color:var(--accent); font-weight:600; }
+  #res { font-size:13px; margin-top:4px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  #res b { color:var(--gold); font-variant-numeric:tabular-nums; }
+  i { width:10px; height:10px; display:inline-block; border:1px solid #000; flex:none; }
+  button { font:inherit; font-size:13px; color:var(--text); background:linear-gradient(#4a3826,#35271a); border:1px solid var(--line);
+    border-radius:4px; padding:6px 10px; min-height:34px; cursor:pointer; box-shadow:inset 0 1px 0 #fff2; }
+  button:active { transform:translateY(1px); }
+  button[aria-pressed="true"] { background:linear-gradient(#f0c869,#c8973a); color:#2a1a05; border-color:#f6dc92; font-weight:700; }
+  button span { color:var(--dim); font-size:12px; }
+  button[aria-pressed="true"] span { color:#4a3410; }
   #stage { position:relative; flex:1; min-height:0; }
   canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; image-rendering:pixelated; cursor:grab; }
   #feed { position:absolute; left:8px; bottom:8px; right:8px; pointer-events:none; font-size:12px; line-height:1.5;
     display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
-  #feed div { background:rgba(18,20,26,.78); border-radius:4px; padding:1px 7px; max-width:100%; }
-  #feed b { font-weight:600; }
-  #hint { position:absolute; left:8px; top:8px; font-size:12px; color:var(--dim); background:rgba(18,20,26,.78);
-    border-radius:4px; padding:2px 7px; pointer-events:none; }
-  #card { background:var(--panel); border-top:1px solid var(--line); padding:8px 12px; font-size:13px; line-height:1.6; display:none; }
-  #card h2 { font-size:14px; margin:0 0 2px; display:flex; align-items:center; gap:7px; }
-  #card h2 i { width:10px; height:10px; display:inline-block; }
+  #feed div { background:rgba(24,16,10,.8); border-radius:3px; padding:1px 7px; max-width:100%; }
+  #toast { position:absolute; left:50%; top:44px; transform:translateX(-50%); background:rgba(24,16,10,.92); border:1px solid var(--gold);
+    color:var(--gold); border-radius:4px; padding:5px 12px; font-size:13px; display:none; pointer-events:none; white-space:nowrap; max-width:94%; overflow:hidden; text-overflow:ellipsis; }
+  #modebar { position:absolute; left:8px; right:8px; top:8px; display:none; align-items:center; gap:8px; background:rgba(24,16,10,.92);
+    border:1px solid var(--gold); border-radius:4px; padding:4px 4px 4px 10px; font-size:13px; }
+  #modetext { flex:1; }
+  #pick { position:absolute; inset:0; background:rgba(12,8,5,.78); display:flex; align-items:center; justify-content:center; padding:16px; }
+  #pick > div { background:linear-gradient(#32251a,#251b13); border:2px solid var(--gold); border-radius:6px; padding:16px; max-width:340px; width:100%; }
+  #pick h1 { font-size:18px; margin:0 0 2px; color:var(--gold); text-align:center; }
+  #pick p { font-size:13px; color:var(--dim); margin:0 0 12px; text-align:center; }
+  #picklist { display:grid; gap:6px; }
+  #picklist button { display:flex; align-items:center; gap:8px; font-size:15px; min-height:40px; }
+  #card { border-top:2px solid var(--line); padding:8px 12px; font-size:13px; line-height:1.6; display:none; }
+  #card h2 { font-size:14px; margin:0 0 2px; display:flex; align-items:center; gap:7px; color:var(--gold); }
   #card .x { margin-left:auto; min-height:28px; padding:2px 9px; }
   #card dl { margin:0; display:grid; grid-template-columns:auto 1fr auto 1fr; gap:0 10px; }
   #card dt { color:var(--dim); } #card dd { margin:0; }
-  #nations { background:var(--panel); border-top:1px solid var(--line); padding:7px 8px; display:flex; gap:6px; overflow-x:auto; }
-  #nations button { flex:none; display:flex; align-items:center; gap:6px; white-space:nowrap; }
-  #nations i { width:10px; height:10px; display:inline-block; }
-  #nations span { color:var(--dim); font-variant-numeric:tabular-nums; }
+  .acts { display:flex; gap:5px; flex-wrap:wrap; margin-top:6px; }
+  #ctl { border-top:2px solid var(--line); padding:6px 8px; display:none; }
+  #tabs { display:flex; gap:4px; margin-bottom:6px; }
+  #tabs button { flex:1; }
+  #tabbody { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; }
+  #tabbody button { flex:none; display:flex; align-items:center; gap:6px; white-space:nowrap; }
 </style>
 </head>
 <body>
 <div id="wrap">
-  <header><div id="date"></div><div id="speeds"></div></header>
+  <header>
+    <div id="top"><div id="date"></div><div id="speeds"></div></div>
+    <div id="res"></div>
+  </header>
   <div id="stage">
     <canvas id="cv"></canvas>
-    <div id="hint">ลากเพื่อเลื่อน · บีบหรือหมุนล้อเพื่อซูม · แตะคนหรือเมืองเพื่อดูข้อมูล</div>
+    <div id="modebar"><span id="modetext"></span><button id="modedone">เสร็จ</button></div>
+    <div id="toast"></div>
     <div id="feed"></div>
+    <div id="pick"><div>
+      <h1>เจ็ดอาณาจักร</h1>
+      <p>เลือกประเทศที่คุณจะปกครอง</p>
+      <div id="picklist"></div>
+    </div></div>
   </div>
   <div id="card"></div>
-  <div id="nations"></div>
+  <div id="ctl"><div id="tabs"></div><div id="tabbody"></div></div>
 </div>
 <script type="module" src="src/main.js"></script>
 </body>

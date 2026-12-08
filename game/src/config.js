@@ -25,7 +25,18 @@ export const CFG = {
   OLD_AGE: 50,
   MEAL_EVERY: 480,
   PREGNANCY_DAYS: 3,
+  TERRITORY: 28,          // รัศมีเขตแดนรอบเมืองหลวง (ช่อง)
+  STORE_RADIUS: 12,       // โกดังขยายเขตแดนรอบตัวเอง
 };
+
+// สิ่งก่อสร้างที่สั่งสร้างได้
+export const BUILD = {
+  house: { name: "บ้าน",   wood: 10, work: 240, desc: "รองรับประชากรเพิ่ม 4 คน" },
+  farm:  { name: "ไร่",    wood: 5,  work: 60,  desc: "ปลูกพืชได้ทุกฤดูยกเว้นหน้าหนาว" },
+  store: { name: "โกดัง",  wood: 20, work: 300, desc: "จุดส่งของใกล้แหล่งทรัพยากร และขยายเขตแดน" },
+};
+export const POLICIES = { balanced: "สมดุล", food: "เน้นอาหาร", wood: "เน้นไม้" };
+export const JOBS = { farm: "ทำไร่", forage: "หาอาหาร", wood: "ตัดไม้", build: "ก่อสร้าง" };
 
 export const SEASONS = [
   { name: "ใบไม้ผลิ", dt: 0,     farm: 1,   forage: 1,   grass: [112, 178, 84],  forest: [52, 128, 62] },
