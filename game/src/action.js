@@ -25,13 +25,20 @@ export function createAction(sim) {
 
 export const maxHp = (a, p) => Math.round((CLASSES[p.cls].hp + (p.lvl - 1) * 14 + a.bag.armor * 12) * PATHS[p.nation].hp);
 export const xpNeed = lvl => Math.round(20 * Math.pow(lvl, 1.5));
-const power = (a, p) => (CLASSES[p.cls].atk.dmg + (p.lvl - 1) * 2 + a.bag.weapon * 3) * PATHS[p.nation].dmg * (a.buff.frenzy > 0 ? 1.6 : 1) * (a.buff.wyrm > 0 ? 2 : 1);
+// สายมังกร: ทองในคลังทุก 200 เพิ่มพลัง 2% สูงสุด 20%
+const hoard = (a, p) => (PATHS[p.nation].hoard ? 1 + Math.min(0.2, Math.floor((a.sim.nations[p.nation].gold || 0) / 200) * 0.02) : 1);
+const power = (a, p) => (CLASSES[p.cls].atk.dmg + (p.lvl - 1) * 2 + a.bag.weapon * 3) * PATHS[p.nation].dmg * hoard(a, p) * (a.buff.frenzy > 0 ? 1.6 : 1) * (a.buff.wyrm > 0 ? 2 : 1);
 
 export function enter(a, person) {
   a.hero = person; a.fallen = null;
   if (!(person.hp > 0)) person.hp = maxHp(a, person);
   a.atkCd = a.skillCd = a.guard = a.swing = 0; a.pcd = [0, 0, 0]; a.buff = {}; a.zones.length = 0; a.corpses.length = 0;
   a.allies = a.army.map((u, i) => ({ ...u, x: person.x + Math.cos(i * 2.1) * 1.5, y: person.y + Math.sin(i * 2.1) * 1.5, hp: u.max, life: Infinity, cd: 0, flash: 0, dirX: 1, src: u }));
+}
+// หน่วยพิเศษจากค่ายประจำสายเดินตามผู้ปกครองออกไปสู้ (สูงสุด count หน่วย อยู่จนกว่าจะออกจากร่าง)
+export function escort(a, count) {
+  const p = a.hero, kind = "troop" + p.nation, def = MONSTERS[kind];
+  for (let i = 0; i < count; i++) addAlly(a, kind, def.name, p.x + Math.cos(i * 2.1 + 1) * 1.6, p.y + Math.sin(i * 2.1 + 1) * 1.6, def.hp, def.dmg, def.speed + 0.4, Infinity, def.tint);
 }
 export function leave(a) { a.hero = null; a.allies.length = 0; a.zones.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
 
@@ -76,7 +83,7 @@ function hit(a, m, dmg, kx, ky) {
   say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), crit ? "#ffd24a" : "#ffffff");
   a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx) });
   if (m.hp > 0) return;
-  const def = MONSTERS[m.kind], gold = Math.round(def.gold * m.lvl * (0.7 + a.rand() * 0.6));
+  const def = MONSTERS[m.kind], gold = Math.round(def.gold * m.lvl * (0.7 + a.rand() * 0.6) * (PATHS[a.hero.nation].hunt || 1));
   a.events.push({ type: "poof", x: m.x, y: m.y });
   a.corpses.push({ x: m.x, y: m.y, kind: m.kind, lvl: m.lvl, max: m.max, dmg: m.dmg, t: 30 });
   if (m.parasite) for (let i = 0; i < 2; i++) addAlly(a, "slime", "แมลงปรสิต", m.x + i * 0.5, m.y, 30 + p.lvl * 6, 5 + p.lvl * 2, 3.6, 30, "#9be04a");

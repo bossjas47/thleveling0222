@@ -35,6 +35,12 @@ export const BUILD = {
   farm:  { name: "ไร่",    wood: 5,  work: 60,  desc: "ปลูกพืชได้ทุกฤดูยกเว้นหน้าหนาว" },
   store: { name: "โกดัง",  wood: 20, work: 300, desc: "จุดส่งของใกล้แหล่งทรัพยากร และขยายเขตแดน" },
   camp:  { name: "ค่ายประจำสาย", wood: 40, work: 480, desc: "ผลิตหน่วยพิเศษของสาย ใช้ป้องกันเมืองและยกทัพไปตีประเทศอื่น" },
+  quarry: { name: "เหมืองหิน", wood: 20, work: 300, desc: "ได้หิน 1 ก้อนต่อชั่วโมง" },
+  mine:   { name: "เหมืองเหล็ก", wood: 30, stone: 10, work: 420, desc: "ได้เหล็ก 1 ก้อนทุก 2 ชั่วโมง ต้องอยู่ติดภูเขา" },
+  market: { name: "ตลาด", wood: 30, stone: 10, work: 360, desc: "เปิดการซื้อขายกับตลาดกลางและร้านผู้กล้า ค่าดูแล 3 ทองต่อวัน" },
+  smith:  { name: "โรงตีเหล็ก", wood: 30, stone: 20, work: 420, desc: "แปรรูปเหล็กเป็นเครื่องมือและอาวุธ ค่าดูแล 3 ทองต่อวัน" },
+  healer: { name: "กระท่อมหมอ", wood: 25, work: 300, desc: "ผลิตยาจากอาหาร 3 และสมุนไพรพิษ 1" },
+  wall:   { name: "กำแพง", wood: 0, stone: 40, work: 480, desc: "ลดของที่ถูกปล้นลงครึ่งหนึ่ง" },
 };
 export const POLICIES = { balanced: "สมดุล", food: "เน้นอาหาร", wood: "เน้นไม้" };
 export const JOBS = { farm: "ทำไร่", forage: "หาอาหาร", wood: "ตัดไม้", build: "ก่อสร้าง" };
@@ -152,8 +158,11 @@ const UNITS = [
   { building: "เตาหลอมอสูร",   name: "อสูรเพลิง",     every: 480,  cap: 4, power: 1.0, art: "goblin", scale: 1.15 },
   { building: "รังไข่มังกร",   name: "มังกรรุ่นเยาว์", every: 2880, cap: 1, power: 4.0, art: "dragon", scale: 0.8 },
 ];
+// ตัวคูณทางเศรษฐกิจของสาย: smith = ความเร็วตีเหล็ก, fuel = ไม้ต่อเครื่องมือ, fee = ค่าธรรมเนียมตลาด, keep = อาหารไม่เน่า, hunt = ทองจากการล่า, hoard = ทองในคลังเพิ่มพลัง
+const ECON = [{}, {}, { smith: 0.5, hunt: 1.25 }, { fee: 0.2 }, { keep: true }, { smith: 2, fuel: 2 }, { hoard: true }];
 PATHS.forEach((p, i) => {
   p.unit = UNITS[i];
+  Object.assign(p, ECON[i]);
   MONSTERS["troop" + i] = { name: UNITS[i].name, hp: Math.round(70 * UNITS[i].power), dmg: Math.round(9 * UNITS[i].power), speed: 2.6, xp: Math.round(20 * UNITS[i].power), gold: Math.round(10 * UNITS[i].power), art: UNITS[i].art, scale: UNITS[i].scale, tint: UNITS[i].tint };
 });
 // วงจรแพ้ชนะ: สายซ้ายได้เปรียบสายในรายการขวา คืนตัวคูณ 1.5 (ได้เปรียบ) / 0.67 (เสียเปรียบ) / 1

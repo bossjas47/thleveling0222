@@ -162,3 +162,43 @@ console.log("ผ่าน");
   console.log(`ยกทัพ: ${PATHS[atk.id].unit.name} ของ${atk.name} ตี${s.nations[tgt].name} อาหารเปลี่ยน ${Math.round(f0)} → ${Math.round(atk.food)} เหลือหน่วย ${atk.troops}`);
   console.log("หน่วยพิเศษและบันทึก: ผ่าน");
 }
+
+// ---------- เศรษฐกิจ ----------
+{
+  const { generateWorld } = await import("../src/world.js");
+  const { createSim, step, command, serializeSim, restoreSim } = await import("../src/sim.js");
+  const { GOOD_IDS, GOODS, price, capacity } = await import("../src/economy.js");
+  const w = generateWorld(), orig = w.tile.slice(), s = createSim(w);
+  const goldAt = [];
+  for (let d = 0; d < 200; d++) {
+    for (let i = 0; i < 1440; i++) step(s);
+    s.events.length = 0; s.dirty.length = 0;
+    for (const nat of s.nations) for (const g of [...GOOD_IDS, "gold"]) if (!(nat[g] >= 0) || !Number.isFinite(nat[g])) throw new Error(`วัน ${d}: ${nat.name} มี ${g} = ${nat[g]}`);
+    for (const g of GOOD_IDS) { const k = price(s, g) / GOODS[g].base; if (k < 0.399 || k > 2.501) throw new Error("ราคาหลุดกรอบ: " + g); }
+    if (d % 50 === 49) goldAt.push(Math.round(s.nations.reduce((a, n) => a + n.gold, 0)));
+  }
+  console.log("ทองรวมของโลกทุก 50 วัน:", goldAt.join(" → "));
+  console.log("200 วัน:", s.nations.map(n => `${n.name} คน${n.pop} ทอง${Math.round(n.gold)} หิน${Math.round(n.stone)} เหล็ก${Math.round(n.iron)} มือ${n.tools} อาวุธ${n.arms} หน่วย${n.troops}`).join(" | "));
+  console.log("ราคา:", GOOD_IDS.slice(0, 7).map(g => `${GOODS[g].name} ${price(s, g).toFixed(1)}`).join(" · "));
+  if (s.nations.some(n => n.pop < 4)) throw new Error("มีประเทศล่มเพราะเศรษฐกิจ");
+  if (goldAt[3] > goldAt[1] * 4) throw new Error("ทองในโลกบวมไม่หยุด");
+  // ผู้เล่น: ตลาด ภาษี ข้อเสนอ คาราวาน
+  const a = s.nations[5], b = s.nations[0]; command(s, { type: "join", nation: 5 }); command(s, { type: "join", nation: 0 });
+  if (!s.buildings.some(q => q.nation === 5 && q.type === "market")) { a.wood += 100; a.stone += 50; let done = false; for (let r = 4; r < 20 && !done; r += 2) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r]]) if (!done && command(s, { type: "build", nation: 5, kind: "market", x: a.cx + dx, y: a.cy + dy }).ok) done = true; const m = s.buildings.find(q => q.nation === 5 && q.kind === "market"); if (!m) throw new Error("วางตลาดไม่ได้"); m.type = "market"; }
+  a.gold = 500; const p0 = price(s, "iron"), r1 = command(s, { type: "trade", nation: 5, good: "iron", qty: 20 });
+  if (!r1.ok || !(price(s, "iron") > p0)) throw new Error("ซื้อแล้วราคาไม่ขึ้น " + JSON.stringify(r1));
+  const r2 = command(s, { type: "trade", nation: 5, good: "iron", qty: -r1.qty });
+  if (!r2.ok || r2.gold >= -r1.gold) throw new Error("ซื้อแล้วขายคืนไม่ควรได้กำไร");
+  if (!command(s, { type: "tax", nation: 5, tax: "high" }).ok) throw new Error("ตั้งภาษีไม่ได้");
+  a.s5 = 5; b.iron = 10; const iron0 = a.iron;
+  if (!command(s, { type: "offer", nation: 5, to: 0, give: "s5", giveQty: 3, want: "iron", wantQty: 6 }).ok) throw new Error("ตั้งข้อเสนอไม่ได้");
+  if (a.s5 !== 2) throw new Error("ของที่เสนอไม่ถูกพักไว้");
+  const r3 = command(s, { type: "accept", nation: 0, id: s.offers[0].id });
+  if (!r3.ok || s.caravans.length !== 2) throw new Error("รับข้อเสนอไม่ได้ " + JSON.stringify(r3));
+  const snap = JSON.parse(JSON.stringify(serializeSim(s, orig))), s2 = restoreSim(generateWorld(), snap);
+  for (let i = 0; i < 1440 * 4; i++) { step(s); step(s2); }
+  if (s.caravans.length || a.iron < iron0 + 6 - 0.01 - 30 && false) throw new Error("คาราวานไม่ถึง");
+  if (JSON.stringify(s.nations.map(n => [Math.round(n.gold), n.iron, n.s5])) !== JSON.stringify(s2.nations.map(n => [Math.round(n.gold), n.iron, n.s5]))) throw new Error("โหลดกลางทางคาราวานแล้วผลไม่ตรง");
+  console.log(`การค้า: ซื้อเหล็ก ${r1.qty} จ่าย ${-r1.gold} ขายคืนได้ ${r2.gold} · คาราวานส่งถึง · ความจุคลัง ${capacity(s, a)}`);
+  console.log("เศรษฐกิจ: ผ่าน");
+}

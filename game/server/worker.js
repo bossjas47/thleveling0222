@@ -13,7 +13,8 @@ const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหล�
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "release", "curse", "attack", "slay", "beast"]);
+const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "release", "curse", "attack", "slay", "beast",
+  "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift"]);
 
 export default {
   async fetch(req, env) {
@@ -27,7 +28,7 @@ export default {
     }
     const path = url.pathname === "/" ? "/index.html" : url.pathname, body = STATIC[path];
     if (body === undefined) return new Response("ไม่พบหน้านี้", { status: 404 });
-    const type = path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "application/json";
+    const type = path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".svg") ? "image/svg+xml" : path.endsWith(".css") ? "text/css" : "application/json";
     return new Response(body, { headers: { "content-type": type + "; charset=utf-8", "cache-control": "no-cache" } });
   },
 };
@@ -100,6 +101,9 @@ export class World extends DurableObject {
         const name = String(m.name || "").trim().slice(0, 16);
         if (!name) return this.send(ws, { type: "error", text: "ต้องใส่ชื่อ" });
         for (const [o, oc] of this.conns) if (o !== ws && oc.name === name) { this.send(o, { type: "kicked", text: "มีการเข้าเล่นด้วยชื่อนี้จากอีกเครื่อง" }); this.conns.delete(o); try { o.close(4000, "replaced"); } catch { /* ปิดไปแล้ว */ } }
+        const pin = String(m.pin || "").slice(0, 24), known = this.players[name];
+        if (known && known.pin && known.pin !== pin) { this.send(ws, { type: "denied", text: "รหัสลับของชื่อนี้ไม่ถูกต้อง" }); return; }
+        c.pin = pin;
         c.name = name; c.nation = this.players[name] ? this.players[name].nation : -1;
         this.lastSeen = Date.now();
         if (m.wh !== hashTiles(this.orig)) ws.send(this.orig);       // เครื่องนี้สร้างแผนที่ได้ไม่ตรงกัน ส่งแผนที่ตัวจริงไปให้
@@ -111,7 +115,7 @@ export class World extends DurableObject {
         if (!c.name || c.nation >= 0) return;
         const id = m.nation | 0;
         if (!NATIONS[id] || this.taken().some(p => p.nation === id)) return this.send(ws, { type: "claimed", ok: false, players: this.taken() });
-        this.players[c.name] = { nation: id, save: null }; c.nation = id;
+        this.players[c.name] = { nation: id, save: null, pin: c.pin || "" }; c.nation = id;
         this.apply({ type: "join", nation: id, online: true }, id);
         this.send(ws, { type: "claimed", ok: true, nation: id });
         this.cast({ type: "players", players: this.taken() });

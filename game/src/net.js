@@ -10,7 +10,7 @@ export function createNet(sim, on) {
   function open() {
     const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?room=${encodeURIComponent(net.room)}`);
     ws.binaryType = "arraybuffer"; net.ws = ws; net.syncing = true;
-    ws.onopen = () => send({ type: "hello", name: net.name, wh: hashTiles(base) });
+    ws.onopen = () => send({ type: "hello", name: net.name, pin: net.pin, wh: hashTiles(base) });
     ws.onmessage = e => {
       if (typeof e.data !== "string") { base.set(new Uint8Array(e.data)); return; }
       handle(JSON.parse(e.data));
@@ -33,6 +33,7 @@ export function createNet(sim, on) {
       return on.init(m, first);
     }
     if (m.type === "kicked") { net.closed = true; return on.kicked(m.text); }
+    if (m.type === "denied") { net.closed = true; return on.kicked(m.text); }
     if (m.type === "error") return on.down(m.text);
     if (m.type === "players") { net.players = m.players; return on.players(); }
     if (m.type === "claimed") { if (m.ok) net.nation = m.nation; else net.players = m.players; return on.claimed(m); }
@@ -50,7 +51,7 @@ export function createNet(sim, on) {
     }
   }
 
-  net.connect = (room, name) => { net.room = room; net.name = name; open(); };
+  net.connect = (room, name, pin) => { net.room = room; net.name = name; net.pin = pin || ""; open(); };
   // ส่งคำสั่งไปเซิร์ฟเวอร์ cb ได้ผลลัพธ์เมื่อคำสั่งถูกใช้กับโลกจริงแล้ว
   net.order = (cmd, cb) => { const seq = net.seq++; if (cb) net.waiting.set(seq, cb); send({ type: "cmd", cmd, seq }); };
   net.claim = nation => send({ type: "claim", nation });

@@ -1,6 +1,7 @@
 // เหตุการณ์สุ่ม: ภัยพิบัติ โรคระบาด สัตว์ประหลาดบุก การเมืองภายใน และเรื่องดี ความรุนแรงระดับกลาง
 // ไม่แตะ DOM เรียกจาก sim.js ผ่าน api = { rand, kill, addPerson, logEvent, ageYears }
 import { CFG, MONSTERS, CLASSES, PATHS, counter } from "./config.js";
+import { loot, armsBonus } from "./economy.js";
 import { passable } from "./world.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -23,7 +24,7 @@ export const EVENTS = {
 };
 const KEYS = Object.keys(EVENTS);
 
-function news(s, nat, key, text, x = nat.cx, y = nat.cy, title = EVENTS[key].title, tone = EVENTS[key].tone) {
+export function news(s, nat, key, text, x = nat.cx, y = nat.cy, title = EVENTS[key].title, tone = EVENTS[key].tone) {
   const item = { t: s.t, nation: nat.id, key, title, text, tone, x, y };
   s.news.push(item); if (s.news.length > 80) s.news.shift();
   s.events.push({ type: "news", item });
@@ -46,7 +47,7 @@ function spawnBeasts(s, api, nat, kind, count, lvl) {
 
 const HANDLERS = {
   harvest(s, api, nat) { const amt = 30 + nat.pop * 4; nat.food += amt; news(s, nat, "harvest", `ผลผลิตปีนี้งามเป็นพิเศษ ได้อาหารเพิ่ม ${amt}`); },
-  merchant(s, api, nat) { const amt = 25 + nat.pop; nat.wood += amt; news(s, nat, "merchant", `พ่อค้าเร่แวะมาแลกของ ได้ไม้เพิ่ม ${amt}`); },
+  merchant(s, api, nat) { const g = ["wood", "stone", "iron", "tools"][Math.floor(api.rand(s) * 4)], amt = g === "tools" ? 3 : g === "iron" ? 8 : 20, gold = 10 + nat.pop; nat[g] += amt; nat.gold += gold; news(s, nat, "merchant", `พ่อค้าเร่แวะมาค้าขาย ได้${{ wood: "ไม้", stone: "หิน", iron: "เหล็ก", tools: "เครื่องมือ" }[g]} ${amt} และทอง ${gold}`); },
   migrants(s, api, nat) {
     const room = Math.min(3, nat.popCap - nat.pop); if (room < 1) return false;
     const yearMin = DAY * CFG.DAYS_PER_SEASON * 4;
@@ -150,10 +151,11 @@ export function stepBeasts(s, api) {
     } else if ((s.t + b.id * 7) % 60 === 0) {
       if (!b.until) b.until = s.t + 2 * DAY;
       const boss = b.kind === "boss";
-      const loot = Math.min(nat.food, boss ? 8 : from ? 5 : 2), lootW = from ? Math.min(nat.wood, 3) : 0;
-      nat.food -= loot; nat.wood -= lootW;
-      if (from) { from.food += loot; from.wood += lootW; }               // ของที่ปล้นได้ส่งกลับประเทศผู้บุก
-      b.hp -= (5 + nat.adults * 0.4) * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1) + nat.troops * 7 * PATHS[nat.id].unit.power * (from ? counter(nat.id, from.id) : 1);  // ชาวบ้านช่วยกันสู้
+      if (from) {                                    // กองทัพผู้เล่น: ปล้นอาหาร ไม้ ทอง ส่งกลับบ้าน (มีเพดานต่อวัน)
+        const f = loot(s, nat, "food", 8), w = loot(s, nat, "wood", 5), g = loot(s, nat, "gold", 4);
+        from.food += f; from.wood += w; from.gold += g; from.today.loot += g; nat.today.loot -= g;
+      } else nat.food = Math.max(0, nat.food - (boss ? 8 : 2));
+      b.hp -= (5 + nat.adults * 0.4) * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1) + nat.troops * 7 * PATHS[nat.id].unit.power * armsBonus(nat) * (from ? counter(nat.id, from.id) : 1);  // ชาวบ้านช่วยกันสู้
       if (nat.pop > 6 && api.rand(s) < (boss ? 0.12 : 0.03)) {
         const near = s.people.filter(p => p.alive && p.nation === nat.id && !p.controlled && p.state !== "sleep" && hyp(p.x - b.x, p.y - b.y) < 8);
         if (near.length) api.kill(s, near[Math.floor(api.rand(s) * near.length)], `ถูก${def.name}ฆ่า`);
@@ -170,7 +172,7 @@ export function castCurse(s, api, from, to) {
   const lvl = Math.min(6, 1 + Math.floor(year / 2));
   switch (PATHS[from.id].id) {
     case "necro": { const cnt = Math.round(5 * k), at = spawnBeasts(s, api, to, "skeleton", cnt, lvl); return at ? tell(`โครงกระดูก ${cnt} ตนลุกจากดินนอกเมืองและกำลังเดินเข้ามา`, at[0], at[1]) : "หาที่ปล่อยฝูงไม่ได้"; }
-    case "shadow": { const f = Math.floor(to.food * 0.15 * k), w = Math.floor(to.wood * 0.15 * k); to.food -= f; to.wood -= w; from.food += f; from.wood += w; return tell(`เงาลอบเข้าคลัง อาหาร ${f} และไม้ ${w} หายไป`); }
+    case "shadow": { const f = Math.floor(to.food * 0.15 * k), w = Math.floor(to.wood * 0.15 * k), g = Math.floor(to.gold * 0.15 * k); to.food -= f; to.wood -= w; to.gold -= g; from.food += f; from.wood += w; from.gold += g; return tell(`เงาลอบเข้าคลัง อาหาร ${f} ไม้ ${w} และทอง ${g} หายไป`); }
     case "beast": {
       const cnt = Math.round(5 * k), at = spawnBeasts(s, api, to, "wolf", cnt, lvl); if (!at) return "หาที่ปล่อยฝูงไม่ได้";
       for (const b of s.buildings) if (b.nation === to.id && b.type === "farm") b.growth = 0;
@@ -198,7 +200,7 @@ export function castCurse(s, api, from, to) {
 
 // ยกทัพหน่วยพิเศษของ from ไปตี to: ความแกร่งคูณด้วยวงจรแพ้ชนะของสาย ปล้นได้ส่งกลับบ้าน ครบ 1 วันถอยกลับ
 export function sendTroops(s, api, from, to, count) {
-  const k = counter(from.id, to.id), kind = "troop" + from.id, def = MONSTERS[kind];
+  const k = counter(from.id, to.id) * armsBonus(from), kind = "troop" + from.id, def = MONSTERS[kind];
   const before = s.beasts.length, at = spawnBeasts(s, api, to, kind, count, 1);
   if (!at) return "หาทางเข้าเมืองเป้าหมายไม่ได้";
   for (let i = before; i < s.beasts.length; i++) { const b = s.beasts[i]; b.from = from.id; b.leave = s.t + DAY; b.hp = b.max = Math.round(def.hp * k); b.dmg = def.dmg * k; }

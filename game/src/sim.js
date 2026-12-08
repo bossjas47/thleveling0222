@@ -2,7 +2,8 @@
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
-import { rollEvents, stepBeasts, castCurse, sendTroops } from "./events.js";
+import { rollEvents, stepBeasts, castCurse, sendTroops, news } from "./events.js";
+import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
 
 const DAY = CFG.DAY;
 const NAME_A = ["กา", "ธี", "มา", "ศิ", "อร", "นา", "วี", "ภู", "ชา", "ริน", "เท", "สุ", "พิ", "ลา", "เม", "ไอ", "โซ", "เค"];
@@ -58,6 +59,7 @@ export function createSim(world) {
     }
     refreshStats(s, nat);
   });
+  initEconomy(s);
   return s;
 }
 
@@ -250,6 +252,14 @@ function buildJob(s, p, nat, forced) {
     const i = ringSearch(s, nat.cx, nat.cy, 5, 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 2 === 0 && y % 2 === 0);
     if (i >= 0) { nat.wood -= BUILD.camp.wood; sites = [startSite(s, nat, "camp", i % n, (i / n) | 0)]; }
   }
+  if (!sites.length && nat.autoBuild && !nat.player && nat.pop >= 9) {            // ประเทศไร้ผู้เล่นสร้างเหมืองหิน ตลาด โรงตีเหล็กเอง
+    const has = k => s.buildings.some(b => b.nation === nat.id && b.kind === k && b.type !== "gone");
+    const want = !has("quarry") ? "quarry" : !has("market") ? "market" : !has("mine") ? "mine" : nat.iron >= 4 && !has("smith") ? "smith" : null, def = want && BUILD[want];
+    if (def && nat.wood >= def.wood + 20 && nat.stone >= (def.stone || 0)) {
+      const i = ringSearch(s, nat.cx, nat.cy, 5, want === "mine" ? 26 : 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 2 === 0 && y % 2 === 0 && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
+      if (i >= 0) { nat.wood -= def.wood; nat.stone -= def.stone || 0; sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; }
+    }
+  }
   if (!sites.length || (!forced && nat.jc.build >= sites.length * 2)) return false;
   const site = sites[nat.jc.build % sites.length];
   if (!goTo(s, p, site.y * n + site.x, "go")) return false;
@@ -345,7 +355,7 @@ function kill(s, p, cause) {
 /* ---------- หนึ่งนาทีในเกมของหนึ่งคน ---------- */
 // ความเร็วทำงานตามสาย: โครงกระดูก 60%, ไฟแรงหน้าร้อนช้าหน้าหนาว, มังกรเก่งกว่าปกติ
 function workRate(s, p, season) {
-  return (p.undead ? 0.6 : 1) * PATHS[p.nation].work * (p.nation === 5 ? (season === 1 ? 1.3 : season === 3 ? 0.85 : 1) : 1);
+  return (p.undead ? 0.6 : econWork(s.nations[p.nation])) * PATHS[p.nation].work * (p.nation === 5 ? (season === 1 ? 1.3 : season === 3 ? 0.85 : 1) : 1);
 }
 function stepPerson(s, p, c, night) {
   const nat = s.nations[p.nation], n = s.world.n;
@@ -446,11 +456,12 @@ function daily(s) {
         const k = singlesM.findIndex(m => m.id !== w.father && m.father !== w.father || !w.father);
         if (k >= 0) { const m = singlesM.splice(k, 1)[0]; w.spouse = m.id; m.spouse = w.id; }
       }
-      if (w.spouse && !w.pregnantUntil && ageYears(s, w) < 40 && pop < nat.popCap && nat.foodDays > 3 && !(nat.plague > s.t) && !(nat.fear > s.t) && rand(s) < (nat.festival > s.t - DAY ? 0.3 : 0.12) * PATHS[nat.id].birth) {
+      if (w.spouse && !w.pregnantUntil && ageYears(s, w) < 40 && pop < nat.popCap && nat.foodDays > 3 && !(nat.plague > s.t) && !(nat.fear > s.t) && rand(s) < (nat.festival > s.t - DAY ? 0.3 : 0.12) * PATHS[nat.id].birth * econBirth(nat)) {
         w.pregnantUntil = s.t + CFG.PREGNANCY_DAYS * DAY; pop++;
       }
     }
   }
+  dailyEconomy(s, API);
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
@@ -472,10 +483,12 @@ function stepCamps(s) {
     const camps = s.buildings.reduce((k, q) => k + (q.nation === nat.id && q.type === "camp"), 0);
     if (nat.troops >= camps * u.cap) { b.progress = 0; continue; }
     b.progress += 60;
-    if (b.progress >= u.every) { b.progress = 0; nat.troops++; logEvent(s, nat.id, `${u.building}ผลิต${u.name}เพิ่ม 1 (รวม ${nat.troops})`); }
+    const hire = Math.round(10 * u.power);           // ค่าจ้างต่อหน่วย จ่ายจากคลัง ไม่มีทองก็รอ
+    if (b.progress >= u.every && nat.gold < hire) { b.progress = u.every; continue; }
+    if (b.progress >= u.every) { b.progress = 0; nat.troops++; nat.gold -= hire; logEvent(s, nat.id, `${u.building}ผลิต${u.name}เพิ่ม 1 (รวม ${nat.troops})`); }
   }
 }
-const API = { rand, kill, addPerson, logEvent, ageYears };
+const API = { news, rand, kill, addPerson, logEvent, ageYears };
 export function step(s) {
   s.t++;
   const c = clock(s.t), night = isNight(c.hour);
@@ -483,7 +496,7 @@ export function step(s) {
   for (let i = 0; i < people.length; i++) if (people[i].alive) stepPerson(s, people[i], c, night);
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
-  if (s.t % 60 === 0) stepCamps(s);
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -502,7 +515,10 @@ export function command(s, cmd) {
       if (s.bgrid[i] >= 0) return fail("มีสิ่งก่อสร้างอยู่แล้ว");
       if (!inTerritory(s, nat, x, y)) return fail("อยู่นอกเขตแดน");
       if (nat.wood < def.wood) return fail(`ไม้ไม่พอ ต้องใช้ ${def.wood}`);
-      nat.wood -= def.wood;
+      if (def.stone && nat.stone < def.stone) return fail(`หินไม่พอ ต้องใช้ ${def.stone}`);
+      if ((cmd.kind === "market" || cmd.kind === "wall") && s.buildings.some(b => b.nation === nat.id && b.kind === cmd.kind && b.type !== "gone")) return fail(`มี${def.name}อยู่แล้ว`);
+      const rule = placeRule(s, cmd.kind, x, y); if (rule) return fail(rule);
+      nat.wood -= def.wood; nat.stone -= def.stone || 0;
       startSite(s, nat, cmd.kind, x, y);
       return { ok: true };
     }
@@ -513,7 +529,7 @@ export function command(s, cmd) {
       for (const p of s.people) if (p.bld === b.id) { releaseWork(s, p); p.state = "idle"; }
       if (b.type === "house") nat.popCap -= CFG.HOUSE_CAP;
       if (b.type === "camp") nat.troops = Math.min(nat.troops, (s.buildings.filter(q => q.nation === nat.id && q.type === "camp").length - 1) * PATHS[nat.id].unit.cap);
-      nat.wood += Math.floor(BUILD[b.kind].wood / 2);
+      nat.wood += Math.floor(BUILD[b.kind].wood / 2); nat.stone += Math.floor((BUILD[b.kind].stone || 0) / 2);
       b.type = "gone"; b.gone = true; s.bgrid[b.y * n + b.x] = -1;
       return { ok: true };
     }
@@ -592,7 +608,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return fail("ไม่รู้จักคำสั่ง");
+  return econCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 
@@ -620,6 +636,7 @@ export function serializeSim(s, orig) {
     t: s.t, rng: s.rng, nextId: s.nextId, people: s.people, buildings: s.buildings,
     nations: s.nations.map(n => ({ ...n, capital: n.capital.id })), log: s.log.slice(-60), news: s.news,
     beasts: s.beasts.map(b => ({ ...b, wrapped: false })), tiles,
+    market: s.market, offers: s.offers, caravans: s.caravans, nextDeal: s.nextDeal,
   };
 }
 export function restoreSim(world, d) { return restoreInto(createSim(world), d, null); }
@@ -630,9 +647,12 @@ export function restoreInto(s, d, base) {
   for (let k = 0; k < d.tiles.length; k += 3) if (world.tile[d.tiles[k]] !== d.tiles[k + 1]) s.dirty.push(d.tiles[k]);
   for (let k = 0; k < d.tiles.length; k += 3) { world.tile[d.tiles[k]] = d.tiles[k + 1]; s.forestHp[d.tiles[k]] = d.tiles[k + 2]; }
   s.t = d.t; s.rng = d.rng; s.nextId = d.nextId; s.people = d.people; s.buildings = d.buildings; s.log = d.log; s.news = d.news; s.beasts = d.beasts;
+  // (ย้ายบรรทัดลงไปหลังสร้าง nations: โลกที่บันทึกก่อนมีระบบเศรษฐกิจต้องเติมค่าเริ่มต้น)
   s.bgrid.fill(-1);
   for (const b of s.buildings) if (!b.gone && b.type !== "gone") s.bgrid[b.y * n + b.x] = b.id;
   s.nations = d.nations.map(x => ({ ...x, capital: s.buildings[x.capital] }));
+  if (d.market) { s.market = d.market; s.offers = d.offers; s.caravans = d.caravans; s.nextDeal = d.nextDeal; }
+  else initEconomy(s);
   s.events.length = 0; if (!base) s.dirty.length = 0;
   return s;
 }

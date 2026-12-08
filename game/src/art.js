@@ -254,6 +254,47 @@ function camp(color, kind) {
   });
 }
 
+// สิ่งก่อสร้างเศรษฐกิจ: เหมืองหิน เหมืองเหล็ก ตลาด โรงตีเหล็ก กระท่อมหมอ กำแพง
+export const ECO = { w: 34, h: 34 };
+function eco(color, kind) {
+  const B = roofRamp(color), PL = RAMP.wood;
+  return paint(ECO.w, ECO.h, p => {
+    groundShadow(p, 17, 32, 15, 2.2);
+    if (kind === "quarry") {
+      p.ellipse(17, 26, 15, 6, STONE[1]); p.ellipse(17, 25, 12, 4.5, STONE[2]);
+      for (const [x, y, w, h, c] of [[5, 18, 8, 8, 4], [12, 14, 9, 11, 5], [20, 19, 8, 7, 3], [25, 23, 6, 5, 4]]) { p.rect(x, y, w, h, STONE[c]); p.rect(x, y, w, 1, STONE[6]); p.rect(x + w - 1, y, 1, h, STONE[1]); }
+      p.line(6, 30, 13, 22, PL[3]); p.rect(12, 20, 4, 2, STONE[5]);
+    } else if (kind === "mine") {
+      p.tri(17, 6, 2, 31, 32, 31, STONE[2]); p.tri(17, 9, 7, 31, 17, 31, STONE[4]);
+      p.rect(11, 19, 12, 12, hex("#0a0a10")); p.rect(10, 18, 2, 13, PL[3]); p.rect(22, 18, 2, 13, PL[3]); p.rect(9, 17, 16, 2, PL[4]);
+      p.rect(13, 28, 8, 3, PL[2]); p.rect(14, 26, 6, 2, hex("#8a5a3c")); p.px(15, 26, hex("#d0906a")); p.px(18, 26, hex("#d0906a"));
+    } else if (kind === "market") {
+      for (const x of [3, 30]) p.rect(x, 12, 1, 20, PL[2]);
+      p.rect(3, 22, 28, 9, PL[4]); p.rect(3, 22, 28, 1, PL[5]); p.rect(3, 30, 28, 1, PL[1]);
+      for (let i = 0; i < 7; i++) p.rect(2 + i * 4.3, 8, 4.3, 7, i % 2 ? B[3] : hex("#e8e0cc"));
+      for (let i = 0; i < 7; i++) p.tri(4.1 + i * 4.3, 17.5, 2 + i * 4.3, 15, 6.3 + i * 4.3, 15, i % 2 ? B[2] : hex("#c8c0aa"));
+      for (const [x, c] of [[6, hex("#d04a3a")], [11, hex("#e8b43c")], [16, hex("#5aa84a")], [21, hex("#d04a3a")], [26, hex("#e8b43c")]]) p.circle(x, 21, 1.6, c);
+    } else if (kind === "smith") {
+      bricks(p, 4, 16, 26, 16, STONE, 11);
+      gableRoof(p, 2, 32, 7, 17, roofRamp("#4a4650"), false);
+      p.rect(23, 2, 5, 9, STONE[2]); p.rect(22, 1, 7, 2, STONE[4]); p.px(25, 0, hex("#ff9a3a"));
+      p.rect(8, 21, 9, 11, hex("#1a0c08")); p.rect(9, 26, 7, 5, hex("#e0541c")); p.rect(10, 28, 5, 3, hex("#ffc04a"));
+      p.rect(20, 26, 7, 2, STONE[1]); p.rect(22, 28, 3, 4, STONE[2]); p.rect(19, 25, 9, 1, STONE[5]);
+    } else if (kind === "healer") {
+      p.rect(7, 17, 20, 15, hex("#d8ccb0")); p.rect(7, 17, 20, 1, PL[2]); p.rect(7, 17, 1, 15, PL[2]); p.rect(26, 17, 1, 15, PL[2]);
+      gableRoof(p, 4, 30, 7, 18, roofRamp("#4a8a5a"), true);
+      p.rect(14, 23, 6, 9, PL[1]); p.rect(15, 12, 4, 1, hex("#e83a3a")); p.rect(16.5, 10.5, 1, 4, hex("#e83a3a"));
+      p.rect(22, 21, 3, 3, hex("#7fa8d8")); p.rect(2, 27, 4, 5, hex("#3a7a3a")); p.px(3, 26, hex("#b4ff5a")); p.px(5, 27, hex("#ff8ab0"));
+    } else {                                         // กำแพง
+      bricks(p, 2, 16, 30, 16, STONE, 13);
+      for (let x = 2; x < 32; x += 6) p.rect(x, 12, 4, 4, STONE[4]);
+      p.rect(2, 16, 30, 1, STONE[6]); p.rect(13, 22, 8, 10, hex("#2a1c10")); p.rect(13, 21, 8, 1, STONE[1]);
+      for (let x = 14; x < 21; x += 2) p.rect(x, 22, 1, 10, PL[3]);
+      p.rect(16, 3, 1, 9, STONE[1]); p.rect(17, 3, 6, 4, B[3]); p.rect(17, 6, 6, 1, B[1]);
+    }
+  });
+}
+
 export const CASTLE = { w: 88, h: 96, win: [[14, 52, 3, 5], [71, 52, 3, 5], [42, 32, 4, 6], [42, 46, 4, 6], [29, 62, 3, 4], [56, 62, 3, 4]] };
 function castle(color) {
   const Rf = roofRamp(color);
@@ -334,7 +375,7 @@ export function buildArt() {
     hill: [0, 1, 2].map(v => mountain(26 + v * 4, 22 + v * 3, 0.0, v + 61)), hillSnow: [0, 1, 2].map(v => mountain(26 + v * 4, 22 + v * 3, 0.55, v + 61)),
     peak: [0, 1, 2].map(v => mountain(38 + v * 5, 38 + v * 5, 0.42, v + 71)), peakSnow: [0, 1, 2].map(v => mountain(38 + v * 5, 38 + v * 5, 0.8, v + 71)),
     tuft: G.map((g, i) => [0, 1].map(v => tuft(g, i * 3 + v))), flowers: [0, 1, 2].map(v => flowers(v + 40)), reeds: reeds(), cactus: cactus(),
-    nations: NATIONS.map(n => ({ house: [0, 1, 2].map(v => house(n.color, v)), store: store(n.color), camp: camp(n.color, NATIONS.indexOf(n)), castle: castle(n.color) })),
+    nations: NATIONS.map(n => ({ house: [0, 1, 2].map(v => house(n.color, v)), store: store(n.color), camp: camp(n.color, NATIONS.indexOf(n)), eco: Object.fromEntries(["quarry", "mine", "market", "smith", "healer", "wall"].map(k => [k, eco(n.color, k)])), castle: castle(n.color) })),
     farms: farmSheet(), site: siteSheet(),
   };
 }
