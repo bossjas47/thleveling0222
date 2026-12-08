@@ -1,6 +1,6 @@
 // เหตุการณ์สุ่ม: ภัยพิบัติ โรคระบาด สัตว์ประหลาดบุก การเมืองภายใน และเรื่องดี ความรุนแรงระดับกลาง
 // ไม่แตะ DOM เรียกจาก sim.js ผ่าน api = { rand, kill, addPerson, logEvent, ageYears }
-import { CFG, MONSTERS, CLASSES } from "./config.js";
+import { CFG, MONSTERS, CLASSES, PATHS } from "./config.js";
 import { passable } from "./world.js";
 
 const DAY = CFG.DAY;
@@ -65,17 +65,18 @@ const HANDLERS = {
     if (!k) return false;
     news(s, nat, "storm", `พายุพัดพืชผลในไร่เสียหาย ${k} แปลง ต้องปลูกใหม่`);
   },
-  drought(s, api, nat) { nat.drought = s.t + 2 * DAY; news(s, nat, "drought", "ฝนทิ้งช่วง พืชในไร่โตช้าลงครึ่งหนึ่งเป็นเวลา 2 วัน"); },
+  drought(s, api, nat) { if (nat.id === 4) return false; nat.drought = s.t + 2 * DAY; news(s, nat, "drought", "ฝนทิ้งช่วง พืชในไร่โตช้าลงครึ่งหนึ่งเป็นเวลา 2 วัน"); },
   thieves(s, api, nat) {
     const f = Math.floor(nat.food * 0.2), w = Math.floor(nat.wood * 0.2); if (f + w < 10) return false;
     nat.food -= f; nat.wood -= w; news(s, nat, "thieves", `โจรลอบเข้าคลังกลางดึก เสียอาหาร ${f} และไม้ ${w}`);
   },
   strike(s, api, nat) {
-    if (nat.foodDays > 6 || nat.pop < 10) return false;      // ประท้วงเมื่ออาหารเริ่มขาดเท่านั้น
+    if (PATHS[nat.id].eat === 0 || nat.foodDays > 6 || nat.pop < 10) return false;      // ประท้วงเมื่ออาหารเริ่มขาดเท่านั้น
     for (const p of s.people) if (p.nation === nat.id && !p.controlled) p.wait = Math.max(p.wait, 300);
     news(s, nat, "strike", "ชาวบ้านไม่พอใจที่อาหารเหลือน้อย พากันหยุดงาน 5 ชั่วโมง");
   },
   fire(s, api, nat) {
+    if (nat.id === 5) return false;                 // สายไฟ: สิ่งก่อสร้างไม่ไหม้
     const c = s.buildings.filter(b => b.nation === nat.id && (b.type === "house" || b.type === "farm" || b.type === "store"));
     if (c.length < 3) return false;
     const b = c[Math.floor(api.rand(s) * c.length)], name = { house: "บ้าน", farm: "ไร่", store: "โกดัง" }[b.type];
@@ -85,7 +86,7 @@ const HANDLERS = {
     s.events.push({ type: "fire", x: b.x, y: b.y });
     news(s, nat, "fire", `${name}หลังหนึ่งถูกไฟไหม้วอดทั้งหลัง`, b.x, b.y);
   },
-  plague(s, api, nat) { if (nat.pop < 10 || nat.plague > s.t) return false; nat.plague = s.t + 3 * DAY; news(s, nat, "plague", "โรคร้ายแพร่ในเมือง 3 วัน ผู้คนล้มป่วยและอาจเสียชีวิต"); },
+  plague(s, api, nat) { if (nat.id === 3 || nat.pop < 10 || nat.plague > s.t) return false; nat.plague = s.t + 3 * DAY; news(s, nat, "plague", "โรคร้ายแพร่ในเมือง 3 วัน ผู้คนล้มป่วยและอาจเสียชีวิต"); },
   raid(s, api, nat, year) {
     const kind = ["wolf", "goblin", "skeleton"][Math.floor(api.rand(s) * 3)], count = 3 + Math.min(5, Math.floor(nat.pop / 10)), lvl = Math.min(6, 1 + Math.floor(year / 2));
     const at = spawnBeasts(s, api, nat, kind, count, lvl); if (!at) return false;
@@ -105,6 +106,8 @@ export function rollEvents(s, api, year) {
       for (const p of s.people) if (p.alive && p.nation === nat.id && !p.controlled && api.rand(s) < 0.045) api.kill(s, p, "โรคระบาด");
     } else if (nat.plague) { nat.plague = 0; news(s, nat, "plague", "โรคระบาดสงบลงแล้ว", nat.cx, nat.cy, "โรคระบาดสงบ", "good"); }
     if (nat.drought && nat.drought <= s.t) nat.drought = 0;
+    if (nat.frost && nat.frost <= s.t) nat.frost = 0;
+    if (nat.fear && nat.fear <= s.t) nat.fear = 0;
     if (s.t < 2 * DAY || nat.pop < 4 || api.rand(s) > 0.22) continue;
     let total = 0; for (const k of KEYS) total += EVENTS[k].w;
     let r = api.rand(s) * total, key = KEYS[0];
@@ -134,11 +137,43 @@ export function stepBeasts(s, api) {
     } else if ((s.t + b.id * 7) % 60 === 0) {
       const boss = b.kind === "boss";
       nat.food = Math.max(0, nat.food - (boss ? 8 : 2));
-      b.hp -= (5 + nat.adults * 0.4) * (boss ? 2 : 1);  // ชาวบ้านช่วยกันสู้
+      b.hp -= (5 + nat.adults * 0.4) * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1);  // ชาวบ้านช่วยกันสู้
       if (api.rand(s) < (boss ? 0.12 : 0.03)) {
         const near = s.people.filter(p => p.alive && p.nation === nat.id && !p.controlled && p.state !== "sleep" && Math.hypot(p.x - b.x, p.y - b.y) < 8);
         if (near.length) api.kill(s, near[Math.floor(api.rand(s) * near.length)], `ถูก${def.name}ฆ่า`);
       }
     }
   }
+}
+
+// ก่อเหตุประจำสายของ from ใส่ to คืน true หรือข้อความว่าทำไมไม่ได้
+export function castCurse(s, api, from, to) {
+  const c = PATHS[from.id].curse, title = `${from.name}ก่อเหตุ: ${c.name}`, year = Math.floor(s.t / (DAY * CFG.DAYS_PER_SEASON * 4)) + 1;
+  const tell = (text, x = to.cx, y = to.cy) => { news(s, to, "curse", text, x, y, title, "bad"); news(s, from, "curse", `ก่อเหตุ "${c.name}" ใส่${to.name}สำเร็จ`, x, y, "ก่อเหตุสำเร็จ", "good"); return true; };
+  const lvl = Math.min(6, 1 + Math.floor(year / 2));
+  switch (PATHS[from.id].id) {
+    case "necro": { const at = spawnBeasts(s, api, to, "skeleton", 5, lvl); return at ? tell("โครงกระดูก 5 ตนลุกจากดินนอกเมืองและกำลังเดินเข้ามา", at[0], at[1]) : "หาที่ปล่อยฝูงไม่ได้"; }
+    case "shadow": { const f = Math.floor(to.food * 0.15), w = Math.floor(to.wood * 0.15); to.food -= f; to.wood -= w; from.food += f; from.wood += w; return tell(`เงาลอบเข้าคลัง อาหาร ${f} และไม้ ${w} หายไป`); }
+    case "beast": {
+      const at = spawnBeasts(s, api, to, "wolf", 5, lvl); if (!at) return "หาที่ปล่อยฝูงไม่ได้";
+      for (const b of s.buildings) if (b.nation === to.id && b.type === "farm") b.growth = 0;
+      return tell("ฝูงหมาป่า 5 ตัวบุกเข้ามาและเหยียบไร่เสียหายทั้งหมด", at[0], at[1]);
+    }
+    case "plague": if (to.id === 3) return "ชาวแมลงไม่ติดโรค"; if (to.plague > s.t) return "เมืองนั้นมีโรคระบาดอยู่แล้ว"; to.plague = s.t + 3 * DAY; return tell("โรคร้ายถูกปล่อยเข้าเมือง จะระบาด 3 วัน");
+    case "ice": to.frost = s.t + 2 * DAY; return tell("อากาศหนาวจัดผิดฤดู ไร่หยุดโต 2 วัน");
+    case "fire": {
+      if (to.id === 5) return "สิ่งก่อสร้างของสายไฟไม่ไหม้";
+      const c2 = s.buildings.filter(b => b.nation === to.id && (b.type === "house" || b.type === "farm" || b.type === "store")); if (!c2.length) return "ไม่มีอะไรให้เผา";
+      let at = null;
+      for (let k = 0; k < 2 && c2.length; k++) {
+        const b = c2.splice(Math.floor(api.rand(s) * c2.length), 1)[0];
+        for (const p of s.people) if (p.bld === b.id) { p.bld = -1; p.state = "idle"; p.path = null; if (p.job) { to.jc[p.job]--; p.job = null; } }
+        if (b.type === "house") to.popCap -= CFG.HOUSE_CAP;
+        b.type = "gone"; b.gone = true; s.bgrid[b.y * s.world.n + b.x] = -1; s.events.push({ type: "fire", x: b.x, y: b.y }); at = b;
+      }
+      return tell("ไฟลุกไหม้สิ่งก่อสร้างวอดไป 2 หลัง", at.x, at.y);
+    }
+    case "dragon": to.fear = s.t + 2 * DAY; for (const p of s.people) if (p.nation === to.id && !p.controlled) p.wait = Math.max(p.wait, 720); return tell("เงามังกรบินวนเหนือเมือง ผู้คนหวาดกลัว หยุดงานครึ่งวันและไม่มีเด็กเกิด 2 วัน");
+  }
+  return "สายนี้ยังก่อเหตุไม่ได้";
 }

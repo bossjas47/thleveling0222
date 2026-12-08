@@ -19,6 +19,9 @@ const ACTION = {
   levelup: { mod: levelUp, lift: 0, fps: 24, opts: { text: " " } }, poof: { mod: poof, lift: 0, fps: 30 },
   heal: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0c3a1c", "#1c7a3a", "#3cc060", "#8af09a", "#e0ffe0"] } },
   blast: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#3a1408", "#a83a10", "#f07a1c", "#ffc84a", "#fff4c0"] } },
+  dark: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0a0816", "#241a4a", "#4a3690", "#8a6ce0", "#d0c0ff"] } },
+  toxic: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#122408", "#2f5a12", "#5a9a1c", "#9be04a", "#e6ffb0"] } },
+  frost: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0e2a4a", "#2a6a9a", "#5aa8d8", "#a4d8f4", "#f0fbff"] } },
 };
 
 // ภาพอากาศเต็มจอ: เก็บเฉพาะจุดทึบกับแสง ทิ้งสีท้องฟ้าโปร่งแสงของเอฟเฟกต์เพื่อไม่ให้บังโลก

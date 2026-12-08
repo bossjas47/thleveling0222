@@ -78,7 +78,7 @@ console.log("ผ่าน");
     const near = a.monsters.find(m => Math.hypot(m.x - p.x, m.y - p.y) < 8);
     const mx = near ? Math.sign(near.x - p.x) : far ? Math.sign(nat.cx - p.x) : Math.cos(dir), my = near ? Math.sign(near.y - p.y) : far ? Math.sign(nat.cy - p.y) : Math.sin(dir);
     const before = a.bag.gold;
-    update(a, 1 / 60, { mx, my, attack: true, skill: true, potion: p.hp < 40 });
+    update(a, 1 / 60, { mx, my, attack: true, skill: true, potion: p.hp < 40, path: -1 });
     if (a.bag.gold > before) kills++;
     if (!Number.isFinite(p.x + p.y + p.hp)) throw new Error("ค่าตัวละครเพี้ยน");
   }
@@ -100,4 +100,39 @@ console.log("ผ่าน");
   for (const n of s.nations) if (!Number.isFinite(n.food + n.wood) || n.food < 0 || n.pop < 4) throw new Error("ประเทศพังเพราะเหตุการณ์: " + n.name);
   if (s.beasts.length > 30) throw new Error("ฝูงสัตว์ประหลาดค้างสะสม");
   console.log("เหตุการณ์สุ่ม: ผ่าน");
+}
+
+// ---------- 7 สาย: สกิลผู้ปกครองและการก่อเหตุ ----------
+{
+  const { createAction, enter, update } = await import("../src/action.js");
+  const { generateWorld } = await import("../src/world.js");
+  const { createSim, step, command } = await import("../src/sim.js");
+  const { PATHS } = await import("../src/config.js");
+  const s = createSim(generateWorld());
+  for (let i = 0; i < 1440 * 3; i++) step(s);
+  for (let nid = 0; nid < 7; nid++) {
+    const p = s.people.find(q => q.nation === nid && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16);
+    const r = command(s, { type: "possess", nation: nid, person: p.id, cls: "sword" });
+    if (!r.ok) throw new Error(PATHS[nid].id + ": " + r.error);
+    const a = createAction(s); enter(a, p);
+    const nat = s.nations[nid]; let used = 0;
+    // ไปยืนนอกเขตแดนแล้วกดทุกสกิลวนไป
+    for (let d = 34; d < 90 && Math.hypot(p.x - nat.cx, p.y - nat.cy) < 33; d++) for (let an = 0; an < 6.28; an += 0.3) { const x = nat.cx + Math.cos(an) * d, y = nat.cy + Math.sin(an) * d, t = s.world.tile[(y | 0) * s.world.n + (x | 0)]; if (t >= 2 && t <= 8) { p.x = x; p.y = y; break; } }
+    for (let i = 0; i < 60 * 90 && a.hero; i++) {
+      const near = a.monsters.find(m => Math.hypot(m.x - p.x, m.y - p.y) < 8);
+      const before = a.pcd.slice();
+      update(a, 1 / 60, { mx: near ? Math.sign(near.x - p.x) : 0, my: near ? Math.sign(near.y - p.y) : 0, attack: true, skill: false, potion: p.hp < 40, path: Math.floor(i / 20) % 3 });
+      if (a.hero && a.pcd.some((v, k) => v > before[k])) used++;
+      if (a.hero && !Number.isFinite(p.x + p.y + p.hp)) throw new Error(PATHS[nid].id + ": ค่าเพี้ยน");
+    }
+    console.log(`  ${PATHS[nid].id}: ใช้สกิล ${used} ครั้ง เลเวล ${p.lvl} พวกพ้อง ${a.allies.length} กองทัพเงา ${a.army.length} ${a.fallen ? "ตาย" : "รอด"}`);
+    if (used < 6) throw new Error(PATHS[nid].id + ": สกิลใช้ไม่ได้");
+    command(s, { type: "release", nation: nid });
+    const c = command(s, { type: "curse", nation: nid, target: (nid + 1) % 7 });
+    if (!c.ok) throw new Error(PATHS[nid].id + " ก่อเหตุไม่ได้: " + c.error);
+    if (command(s, { type: "curse", nation: nid, target: (nid + 2) % 7 }).ok) throw new Error("ก่อเหตุซ้ำได้ทั้งที่ยังคูลดาวน์");
+  }
+  for (let i = 0; i < 1440 * 4; i++) step(s);
+  console.log("ประชากรหลังโดนก่อเหตุ:", s.nations.map(n => n.pop).join("/"), "โครงกระดูก", s.people.filter(q => q.undead).length);
+  console.log("7 สาย: ผ่าน");
 }

@@ -89,6 +89,40 @@
   #pad button:disabled { opacity:.5; }
   #leave { position:absolute; right:10px; top:10px; display:none; }
   #hint { position:absolute; left:10px; bottom:14px; right:190px; font-size:12px; color:var(--dim); background:rgba(20,13,8,.75); padding:4px 10px; border-radius:6px; display:none; pointer-events:none; }
+
+  /* ---------- ธีม Noir: ขาวดำคมชัด เส้นบาง มุมเหลี่ยม สีแดงเลือดหมูเฉพาะจุดสำคัญ ---------- */
+  :root { --bg:#09090a; --panel:#101011; --panel2:#18181a; --line:#303034; --gold:#f0efe9; --text:#dddcd6; --dim:#8a8983; --good:#f0efe9; --bad:#ff4a62; --big:#ff4a62; --red:#b3122a; }
+  html,body { font-family:"IBM Plex Sans Thai","Sarabun","Noto Sans Thai","Leelawadee UI","Thonburi",system-ui,sans-serif; }
+  h1, h2, #season, #clock b, #news b, #hudname b { font-family:"Noto Serif Thai","Chonburi","Tahoma",Georgia,serif; letter-spacing:.6px; }
+  header { background:repeating-linear-gradient(180deg,#141415 0 5px,#0b0b0c 5px 10px); border-bottom:1px solid #000; box-shadow:0 1px 0 #3a3a3f, 0 6px 16px #000c; }
+  #ctl, #card, #pickbox { background:#0e0e0f; }
+  #card { border-top:1px solid #f0efe9; } #ctl { border-top:1px solid var(--line); }
+  #sicon { border-radius:2px; background:#0b0b0c; border-color:#4a4a50; filter:grayscale(1) contrast(1.25); }
+  #clock b { font-size:22px; }
+  button { background:#131314; border:1px solid #3c3c42; border-radius:2px; box-shadow:none; }
+  button:active { filter:invert(1); }
+  button[aria-pressed="true"] { background:#f0efe9; color:#0a0a0b; border-color:#f0efe9; }
+  button[aria-pressed="true"] span { color:#3a3a3f; }
+  .chip { border-radius:2px; background:#0b0b0c; border-color:#3c3c42; padding:3px 10px; }
+  .chip.nation { border-color:#f0efe9; background:#f0efe9; } .chip.nation b { color:#0a0a0b; }
+  .chip.warn { border-color:var(--red); background:#1c070b; } .chip.warn b, .chip.low b { color:var(--bad); }
+  #tabs { border-radius:2px; background:#0b0b0c; border:1px solid var(--line); padding:2px; }
+  #tabs button { border-radius:1px; padding:6px 2px; }
+  #tabs button[aria-pressed="true"] { background:#f0efe9; color:#0a0a0b; }
+  #news, #hud, #modebar, #toast, #pickbox, .nw, #feed div, .bar, .bar > div, #hint { border-radius:2px; }
+  #news, #hud, #modebar, #toast { background:rgba(8,8,9,.94); border-color:#f0efe9; }
+  #news { border:1px solid #3c3c42; border-left:4px solid #f0efe9; } #news.bad { border-left-color:var(--red); }
+  #toast { color:#f0efe9; } #pickbox { border-color:#f0efe9; box-shadow:0 0 0 6px #0a0a0b, 0 0 0 7px #3c3c42, 0 20px 60px #000; }
+  .nw { background:#0b0b0c; border-left-color:#5a5a60; } .nw.good { border-left-color:#f0efe9; } .nw.bad { border-left-color:var(--red); }
+  #feed div { background:rgba(8,8,9,.8); }
+  #hpbar > div { background:var(--red); } #xpbar > div { background:#f0efe9; }
+  #pad { grid-template-columns:repeat(3,auto); gap:8px; }
+  #pad button { background:rgba(12,12,13,.88); border:1px solid #f0efe9; width:62px; height:62px; }
+  #pad .sk { font-size:11.5px; font-weight:600; padding:0 3px; overflow:hidden; }
+  #pad #bAtk { grid-column:span 2; width:auto; min-width:132px; height:66px; border-radius:33px; background:var(--red); border-color:#ff6a80; font-size:17px; }
+  #stage::after { content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.6) 100%); }
+  #stage > :not(canvas) { z-index:1; } #pick { z-index:5; }
+  #hint { right:230px; }
 </style>
 </head>
 <body>
@@ -109,8 +143,8 @@
     <div id="feed"></div>
     <div id="hud"><div id="hudname"></div><div class="bar" id="hpbar"><div></div></div><div id="hudhp"></div><div class="bar" id="xpbar"><div></div></div><div id="hudbag"></div></div>
     <button id="leave">ออกจากร่าง</button>
-    <div id="hint">ลากนิ้วบนจอเพื่อเดิน · คีย์บอร์ด: WASD เดิน, Space โจมตี, E สกิล, Q ยา</div>
-    <div id="pad"><button id="bPot">ยา<small id="potn"></small></button><button id="bSkill">สกิล<small id="skn"></small></button><span></span><button id="bAtk">โจมตี</button></div>
+    <div id="hint">ลากนิ้วบนจอเพื่อเดิน · คีย์บอร์ด: WASD เดิน, Space โจมตี, 1 2 3 สกิล, Q ยา</div>
+    <div id="pad"><button id="bS0" class="sk"></button><button id="bS1" class="sk"></button><button id="bS2" class="sk"></button><button id="bPot">ยา<small id="potn"></small></button><button id="bAtk">โจมตี</button></div>
     <div id="pick"><div id="pickbox">
       <h1 id="picktitle">เจ็ดอาณาจักร</h1>
       <p id="pickdesc">เลือกประเทศที่คุณจะปกครอง</p>

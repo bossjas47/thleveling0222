@@ -265,21 +265,51 @@ function site() {
 /* ---------- ตัวคน 8×12 ---------- */
 const SKIN = [236, 188, 148], HAIRS = [[52, 38, 30], [150, 96, 48], [214, 180, 96]], PANTS = [58, 52, 70], SHOE = [34, 28, 28];
 
-function person(color, sex, frame, hair, child) {
-  const c = canvas(8, 12), g = c.getContext("2d"), H = HAIRS[hair];
+// หน้าตาประชากรตามสาย (ลำดับตรงกับ NATIONS): สีผิว สีผม และจุดเด่นของเผ่า
+const RACES = [
+  { skin: [196, 204, 190], hairs: [[40, 30, 52], [70, 52, 90], [200, 200, 210]], eye: [150, 70, 220] },                  // เนโครแมนเซอร์: ซีดเซียว ตาม่วง
+  { shadow: true },                                                                                                       // เงา: เป็นเงาทั้งตัว
+  { skin: [222, 176, 128], hairs: [[150, 96, 48], [96, 72, 56], [220, 200, 170]], ears: true, tail: true },               // สัตว์ป่า: หูและหาง
+  { skin: [176, 200, 120], hairs: [[60, 80, 40], [90, 70, 110], [40, 50, 40]], antenna: true, eye: [20, 20, 20] },        // โรคระบาด: ชาวแมลง
+  { skin: [206, 232, 246], hairs: [[236, 244, 252], [170, 210, 236], [200, 200, 230]], pointy: true, eye: [40, 110, 200] }, // น้ำแข็ง: เอลฟ์
+  { skin: [214, 96, 64], hairs: [[30, 20, 20], [70, 24, 16], [250, 180, 60]], horns: [50, 30, 30], eye: [255, 226, 90] },  // ไฟ: อสูรเขาสั้น
+  { skin: [204, 178, 96], hairs: [[120, 90, 40], [80, 110, 70], [230, 210, 140]], horns: [246, 236, 200], long: true, tail: true, eye: [200, 40, 30] }, // มังกร
+];
+const BONE = [226, 220, 200];
+// ภาพ 10×14: ตัวคนอยู่ที่ (1,2) เว้นขอบไว้ให้หู เขา และหาง
+function person(color, sex, frame, hair, child, race, undead) {
+  const c = canvas(10, 14), g = c.getContext("2d"), R = RACES[race] || {};
+  const SK = undead ? BONE : R.skin || SKIN, H = undead ? BONE : (R.hairs || HAIRS)[hair];
+  g.translate(1, 2);
   const top = child ? 3 : 0;                                     // เด็กตัวเตี้ยกว่า
   P(g, 2, top, H, 4, 1); P(g, 1, top + 1, H, 6, 1);
-  P(g, 1, top + 2, SKIN, 6, 3); P(g, 1, top + 2, H); P(g, 6, top + 2, H);
-  if (sex === "F") { P(g, 1, top + 3, H, 1, child ? 2 : 3); P(g, 6, top + 3, H, 1, child ? 2 : 3); }
-  P(g, 2, top + 3, [40, 30, 30]); P(g, 5, top + 3, [40, 30, 30]);
+  P(g, 1, top + 2, SK, 6, 3); P(g, 1, top + 2, H); P(g, 6, top + 2, H);
+  if (sex === "F" && !undead) { P(g, 1, top + 3, H, 1, child ? 2 : 3); P(g, 6, top + 3, H, 1, child ? 2 : 3); }
+  const eye = undead ? [30, 24, 40] : R.eye || [40, 30, 30];
+  P(g, 2, top + 3, eye); P(g, 5, top + 3, eye);
   const by = top + 5, bh = child ? 2 : 4;
-  P(g, 1, by, color, 6, bh); P(g, 5, by, sh(color, 0.72), 2, bh);
-  P(g, 0, by, sh(color, 0.85), 1, 1); P(g, 7, by, sh(color, 0.6), 1, 1);
-  P(g, 0, by + 1, SKIN, 1, child ? 1 : 2); P(g, 7, by + 1, sh(SKIN, 0.85), 1, child ? 1 : 2);
-  if (!child) P(g, 1, by + 3, sh(color, 0.5), 6, 1);
-  const ly = by + bh, lh = 12 - ly;
-  if (frame === 0) { P(g, 2, ly, PANTS, 2, lh); P(g, 4, ly, sh(PANTS, 0.8), 2, lh); P(g, 2, 11, SHOE, 2, 1); P(g, 4, 11, SHOE, 2, 1); }
-  else { P(g, 1, ly, PANTS, 2, lh); P(g, 5, ly, sh(PANTS, 0.8), 2, lh - 1); P(g, 1, 11, SHOE, 2, 1); P(g, 5, 10, SHOE, 2, 1); }
+  if (undead) { P(g, 3, by, BONE, 2, bh); for (let y = by; y < by + bh; y += 2) P(g, 1, y, BONE, 6, 1); P(g, 3, top + 4, [30, 24, 40], 2, 1); }
+  else { P(g, 1, by, color, 6, bh); P(g, 5, by, sh(color, 0.72), 2, bh); P(g, 0, by, sh(color, 0.85), 1, 1); P(g, 7, by, sh(color, 0.6), 1, 1); }
+  P(g, 0, by + 1, SK, 1, child ? 1 : 2); P(g, 7, by + 1, sh(SK, 0.85), 1, child ? 1 : 2);
+  if (!child && !undead) P(g, 1, by + 3, sh(color, 0.5), 6, 1);
+  const ly = by + bh, lh = 12 - ly, PA = undead ? BONE : PANTS, SH = undead ? sh(BONE, 0.7) : SHOE;
+  if (frame === 0) { P(g, 2, ly, PA, undead ? 1 : 2, lh); P(g, undead ? 5 : 4, ly, sh(PA, 0.8), undead ? 1 : 2, lh); P(g, 2, 11, SH, 2, 1); P(g, 4, 11, SH, 2, 1); }
+  else { P(g, 1, ly, PA, undead ? 1 : 2, lh); P(g, 5, ly, sh(PA, 0.8), undead ? 1 : 2, lh - 1); P(g, 1, 11, SH, 2, 1); P(g, 5, 10, SH, 2, 1); }
+  if (!undead) {
+    if (R.ears) { P(g, 1, top - 1, H); P(g, 6, top - 1, H); P(g, 1, top - 2, sh(H, 0.8)); P(g, 6, top - 2, sh(H, 0.8)); }
+    if (R.tail) { P(g, -1, by + bh - 1, R.long ? SK : H, 1, 1); P(g, -1, by + bh - 2, R.long ? sh(SK, 0.8) : H, 1, 1); if (R.long) P(g, 8, by + bh, SK, 1, 1); }
+    if (R.antenna) { P(g, 2, top - 1, [30, 40, 20]); P(g, 5, top - 1, [30, 40, 20]); P(g, 1, top - 2, [30, 40, 20]); P(g, 6, top - 2, [30, 40, 20]); }
+    if (R.pointy) { P(g, 0, top + 3, SK); P(g, 7, top + 3, sh(SK, 0.85)); }
+    if (R.horns) { P(g, 1, top - 1, R.horns); P(g, 6, top - 1, R.horns); if (R.long) { P(g, 0, top - 2, R.horns); P(g, 7, top - 2, R.horns); } }
+  }
+  if (R.shadow && !undead) {                                     // เงา: ย้อมทั้งตัวเป็นเงาดำอมม่วง ขอบสว่างนิด ตาเรืองแสง ขาเป็นควัน
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const img = g.getImageData(0, 0, 10, 14), d = img.data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const l = (d[i] + d[i + 1] + d[i + 2]) / 765; d[i] = 14 + l * 30; d[i + 1] = 12 + l * 26; d[i + 2] = 30 + l * 60; }
+    g.putImageData(img, 0, 0); g.translate(1, 2);
+    P(g, 2, top + 3, [170, 190, 255]); P(g, 5, top + 3, [170, 190, 255]);
+    g.clearRect(frame ? 2 : 3, 11, 1, 1); g.clearRect(frame ? 5 : 4, 10, 1, 1); g.clearRect(1, 11, 1, 1);
+  }
   return c;
 }
 
@@ -300,8 +330,10 @@ export const TOOL = { wood: 0, farm: 1, build: 2, forage: 3, food: 4, log: 5 };
 export function buildSprites() {
   const nations = NATIONS.map(n => {
     const col = hex(n.color), people = {};
+    const race = NATIONS.indexOf(n);
     for (const sex of ["M", "F"]) for (let f = 0; f < 2; f++) for (let h = 0; h < 3; h++) for (let ch = 0; ch < 2; ch++)
-      people[`${sex}${f}${h}${ch}`] = person(col, sex, f, h, !!ch);
+      people[`${sex}${f}${h}${ch}`] = person(col, sex, f, h, !!ch, race);
+    for (let f = 0; f < 2; f++) people[`U${f}`] = person(col, "M", f, 0, false, race, true);
     return { house: house(col), store: store(col), capital: capital(col), people };
   });
   return { nations, farms: farms(), site: site(), tools: tools(), decor: decor() };

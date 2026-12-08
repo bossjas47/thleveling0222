@@ -1,8 +1,8 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
-import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES } from "./config.js";
+import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN } from "./config.js";
 import { T, passable, buildable } from "./world.js";
-import { rollEvents, stepBeasts } from "./events.js";
+import { rollEvents, stepBeasts, castCurse } from "./events.js";
 
 const DAY = CFG.DAY;
 const NAME_A = ["กา", "ธี", "มา", "ศิ", "อร", "นา", "วี", "ภู", "ชา", "ริน", "เท", "สุ", "พิ", "ลา", "เม", "ไอ", "โซ", "เค"];
@@ -47,7 +47,7 @@ export function createSim(world) {
       food: CFG.START_FOOD, wood: CFG.START_WOOD, popCap: CFG.CAPITAL_CAP,
       jc: { farm: 0, forage: 0, wood: 0, build: 0 }, pop: 0, adults: 0, foodDays: 9,
       births: 0, deaths: 0, capital: null, policy: "balanced", autoBuild: true,
-      plague: 0, drought: 0, festival: 0, player: false, online: false,
+      plague: 0, drought: 0, festival: 0, frost: 0, fear: 0, curseAt: 0, player: false, online: false,
     };
     s.nations.push(nat);
     nat.capital = addBuilding(s, "capital", id, cx, cy);
@@ -97,8 +97,8 @@ function releaseWork(s, p) {
 
 function refreshStats(s, nat) {
   let pop = 0, adults = 0;
-  for (const p of s.people) if (p.alive && p.nation === nat.id) { pop++; if (ageYears(s, p) >= CFG.ADULT_AGE) adults++; }
-  nat.pop = pop; nat.adults = adults; nat.foodDays = nat.food / (Math.max(1, pop) * 3);
+  for (const p of s.people) if (p.alive && p.nation === nat.id && !p.undead) { pop++; if (ageYears(s, p) >= CFG.ADULT_AGE) adults++; }
+  nat.pop = pop; nat.adults = adults; nat.foodDays = PATHS[nat.id].eat > 0 ? nat.food / (Math.max(1, pop) * 3 * PATHS[nat.id].eat) : 99;
 }
 
 /* ---------- ค้นหาช่องและเส้นทาง ---------- */
@@ -180,7 +180,7 @@ function goTo(s, p, ti, state) {
 function follow(s, p) {
   if (!p.path) return true;
   const n = s.world.n;
-  let sp = CFG.WALK;
+  let sp = CFG.WALK * PATHS[p.nation].walk;
   while (sp > 0 && p.pi < p.path.length) {
     const i = p.path[p.pi], tx = i % n + 0.5, ty = ((i / n) | 0) + 0.5;
     const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
@@ -288,18 +288,21 @@ function gather(s, p, job, radius, kind, rate) {
 }
 
 /* ---------- ทำงานเสร็จหนึ่งรอบ ---------- */
+// สายน้ำแข็งปลูกพืชหน้าหนาวได้ครึ่งหนึ่ง
+const farmFactor = (nat, season) => (nat.id === 4 ? Math.max(0.5, SEASONS[season].farm) : SEASONS[season].farm);
 function finishWork(s, p, season) {
   if (p.job === "farm") {
     const b = s.buildings[p.bld];
-    b.growth += 25 * SEASONS[season].farm * (s.nations[p.nation].drought > s.t ? 0.5 : 1);
+    const nat = s.nations[p.nation], ice = nat.id === 4;
+    b.growth += 25 * farmFactor(nat, season) * (nat.frost > s.t ? 0 : nat.drought > s.t && !ice ? 0.5 : 1);
     if (b.growth >= 100) {
       b.growth = 0; p.carry = { kind: "food", amt: CFG.FARM_YIELD };
       b.worker = 0; p.bld = -1;
-    } else if (SEASONS[season].farm > 0) { p.workLeft = CFG.FARM_SESSION; return; }
+    } else if (farmFactor(nat, season) > 0) { p.workLeft = CFG.FARM_SESSION; return; }
     else { b.worker = 0; p.bld = -1; }
   } else if (p.job === "forage") {
-    const sf = s.world.tile[p.target] === T.BEACH ? 1 : SEASONS[season].forage;   // ปลาจับได้ทุกฤดู
-    p.carry = { kind: "food", amt: Math.max(1, Math.round(CFG.FORAGE_YIELD * p.rate * sf)) };
+    const sf = s.world.tile[p.target] === T.BEACH || PATHS[p.nation].anyFood ? 1 : SEASONS[season].forage;   // ปลาจับได้ทุกฤดู
+    p.carry = { kind: "food", amt: Math.max(1, Math.round(CFG.FORAGE_YIELD * p.rate * sf * PATHS[p.nation].forage)) };
   } else if (p.job === "wood") {
     const i = p.target;
     p.carry = { kind: "wood", amt: Math.max(1, Math.round(CFG.WOOD_YIELD * p.rate)) };
@@ -317,18 +320,29 @@ function kill(s, p, cause) {
   releaseWork(s, p);
   p.alive = false; p.cause = cause;
   const nat = s.nations[p.nation];
-  nat.deaths++;
   if (p.spouse) { const sp = s.people.find(q => q.id === p.spouse); if (sp) sp.spouse = 0; }
+  if (p.undead) return;
+  nat.deaths++;
   logEvent(s, p.nation, `${p.name} เสียชีวิต (${cause}) อายุ ${Math.floor(ageYears(s, p))} ปี`);
+  if (p.nation === 0 && ageYears(s, p) >= CFG.ADULT_AGE && true) {      // เนโครแมนเซอร์: ลุกเป็นโครงกระดูกแรงงาน
+    const u = addPerson(s, 0, p.x, p.y, p.sex, s.t - 20 * DAY * CFG.DAYS_PER_SEASON * 4, 0, 0);
+    u.name = "โครงกระดูกของ" + p.name; u.undead = true; u.expire = s.t + DAY * CFG.DAYS_PER_SEASON * 4;
+    logEvent(s, 0, `${p.name} ลุกขึ้นเป็นโครงกระดูกแรงงาน`);
+  }
 }
 
 /* ---------- หนึ่งนาทีในเกมของหนึ่งคน ---------- */
+// ความเร็วทำงานตามสาย: โครงกระดูก 60%, ไฟแรงหน้าร้อนช้าหน้าหนาว, มังกรเก่งกว่าปกติ
+function workRate(s, p, season) {
+  return (p.undead ? 0.6 : 1) * PATHS[p.nation].work * (p.nation === 5 ? (season === 1 ? 1.3 : season === 3 ? 0.85 : 1) : 1);
+}
 function stepPerson(s, p, c, night) {
   const nat = s.nations[p.nation], n = s.world.n;
   const years = ageYears(s, p), child = years < CFG.ADULT_AGE;
 
-  if ((s.t + p.id * 37) % CFG.MEAL_EVERY === 0) {
-    const need = (child ? 0.5 : 1) * TRAITS[p.trait].eat;
+  if (p.undead) { if (p.expire <= s.t) return kill(s, p, "สลายเป็นฝุ่น"); }
+  else if (PATHS[p.nation].eat > 0 && (s.t + p.id * 37) % CFG.MEAL_EVERY === 0) {
+    const need = (child ? 0.5 : 1) * TRAITS[p.trait].eat * PATHS[p.nation].eat;
     if (nat.food >= need) { nat.food -= need; p.hunger = Math.max(0, p.hunger - 30); }
     else { p.hunger += 12; if (p.hunger >= 100) return kill(s, p, "อดอาหาร"); }
   }
@@ -341,7 +355,7 @@ function stepPerson(s, p, c, night) {
   }
   if (p.state === "ordered") { if (follow(s, p)) { p.state = "idle"; p.wait = 120; } return; }
   if (p.state === "sleep") { if (!night) p.state = "idle"; return; }
-  if (night && p.state !== "gohome") {
+  if (night && p.state !== "gohome" && !p.undead && !PATHS[p.nation].sleepless) {
     releaseWork(s, p);
     if (!goTo(s, p, nat.cy * n + nat.cx, "gohome")) p.state = "sleep";
     return;
@@ -368,7 +382,7 @@ function stepPerson(s, p, c, night) {
       if (p.job === "build") {
         const b = s.buildings[p.bld];
         if (b.type !== "site") { releaseWork(s, p); p.state = "idle"; break; }
-        b.progress += TRAITS[p.trait].work;
+        b.progress += TRAITS[p.trait].work * workRate(s, p, c.season) * (PATHS[p.nation].build || 1);
         if (b.progress >= BUILD[b.kind].work) {
           b.type = b.kind; b.progress = 0;
           if (b.kind === "house") nat.popCap += CFG.HOUSE_CAP;
@@ -377,7 +391,7 @@ function stepPerson(s, p, c, night) {
           releaseWork(s, p); p.state = "idle";
         }
       } else {
-        p.workLeft -= TRAITS[p.trait].work;
+        p.workLeft -= TRAITS[p.trait].work * workRate(s, p, c.season);
         if (p.workLeft <= 0) finishWork(s, p, c.season);
       }
       break;
@@ -399,11 +413,12 @@ function daily(s) {
   for (const p of s.people) {
     if (!p.alive) continue;
     const y = ageYears(s, p);
-    if (y > CFG.OLD_AGE && rand(s) < (y - CFG.OLD_AGE) * 0.002) kill(s, p, "ชราภาพ");
+    const old = CFG.OLD_AGE + (PATHS[p.nation].old || 0);
+    if (!p.undead && y > old && rand(s) < (y - old) * 0.002) kill(s, p, "ชราภาพ");
   }
   for (const nat of s.nations) {
     refreshStats(s, nat);
-    const mine = s.people.filter(p => p.alive && p.nation === nat.id);
+    const mine = s.people.filter(p => p.alive && p.nation === nat.id && !p.undead);
     const adult = p => ageYears(s, p) >= 16;
     const singlesM = mine.filter(p => p.sex === "M" && !p.spouse && adult(p));
     let pop = nat.pop;
@@ -420,7 +435,7 @@ function daily(s) {
         const k = singlesM.findIndex(m => m.id !== w.father && m.father !== w.father || !w.father);
         if (k >= 0) { const m = singlesM.splice(k, 1)[0]; w.spouse = m.id; m.spouse = w.id; }
       }
-      if (w.spouse && !w.pregnantUntil && ageYears(s, w) < 40 && pop < nat.popCap && nat.foodDays > 3 && !(nat.plague > s.t) && rand(s) < (nat.festival > s.t - DAY ? 0.3 : 0.12)) {
+      if (w.spouse && !w.pregnantUntil && ageYears(s, w) < 40 && pop < nat.popCap && nat.foodDays > 3 && !(nat.plague > s.t) && !(nat.fear > s.t) && rand(s) < (nat.festival > s.t - DAY ? 0.3 : 0.12) * PATHS[nat.id].birth) {
         w.pregnantUntil = s.t + CFG.PREGNANCY_DAYS * DAY; pop++;
       }
     }
@@ -502,9 +517,20 @@ export function command(s, cmd) {
     case "join":                                     // ผู้เล่นเข้าปกครองประเทศ / ออนไลน์-ออฟไลน์
       nat.player = true; nat.online = cmd.online !== false;
       return { ok: true };
+    case "curse": {                                  // ก่อเหตุประจำสายใส่ประเทศอื่น
+      const tgt = s.nations[cmd.target];
+      if (!tgt || tgt.id === nat.id) return fail("เลือกประเทศเป้าหมายไม่ถูกต้อง");
+      if (nat.curseAt > s.t) return fail(`ยังก่อเหตุไม่ได้ ต้องรออีก ${Math.ceil((nat.curseAt - s.t) / 60)} ชั่วโมงในเกม`);
+      if (tgt.player && !tgt.online) return fail("เจ้าของประเทศนั้นไม่ออนไลน์ เหตุการณ์ใหญ่ต้องรอ");
+      const r = castCurse(s, API, nat, tgt);
+      if (r !== true) return fail(r);
+      nat.curseAt = s.t + CURSE_COOLDOWN;
+      return { ok: true };
+    }
     case "possess": {
       const p = s.people.find(q => q.id === cmd.person);
       if (!p || !p.alive || p.nation !== nat.id) return fail("ไม่ใช่ประชากรของคุณ");
+      if (p.undead) return fail("สิงร่างโครงกระดูกไม่ได้");
       if (ageYears(s, p) < CFG.ADULT_AGE) return fail("เด็กยังสิงร่างไม่ได้");
       if (!p.cls) { if (!CLASSES[cmd.cls]) return fail("ต้องเลือกอาชีพก่อน"); p.cls = cmd.cls; p.lvl = 1; p.xp = 0; p.hp = -1; }
       for (const q of s.people) if (q.nation === nat.id && q.controlled) q.controlled = false;
