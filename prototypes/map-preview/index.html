@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ตัวอย่างแผนที่โลก 7 ประเทศ</title>
+<meta name="claude:search" content="ตัวอย่างแผนที่โลกแฟนตาซีแบบ pixel มองจากด้านบน สำหรับเกมพัฒนาประเทศ 7 ผู้เล่น สุ่มโลกใหม่ เลือกขนาดแผนที่ เปลี่ยนฤดูกาล ลากและซูมดูตำแหน่งเมืองหลวงทั้ง 7 สาย A procedural pixel world map preview for a 7-player nation sim: pick map size, reroll the seed, switch seasons, pan and zoom.">
+<style>
+  :root { --bg:#12141a; --panel:#1c2029; --line:#2c3240; --text:#e8eaf0; --dim:#9aa3b5; --accent:#e0b04a; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Noto Sans Thai","Sarabun",sans-serif; overflow:hidden; }
+  #wrap { display:flex; flex-direction:column; height:100%; }
+  header { padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line);
+    display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0; font-weight:600; }
+  header span { font-size:12px; color:var(--dim); }
+  #stage { position:relative; flex:1; min-height:0; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; image-rendering:pixelated; cursor:grab; }
+  #stats { position:absolute; left:8px; top:8px; background:rgba(18,20,26,.82); border:1px solid var(--line);
+    border-radius:6px; padding:6px 9px; font-size:12px; line-height:1.55; pointer-events:none;  }
+  #stats b { color:var(--accent); font-weight:600; }
+  #legend { position:absolute; right:8px; top:8px; background:rgba(18,20,26,.82); border:1px solid var(--line);
+    border-radius:6px; padding:6px 9px; font-size:12px; line-height:1.6; pointer-events:none; }
+  #legend i { display:inline-block; width:9px; height:9px; margin-right:6px; border:1px solid #000; }
+  footer { background:var(--panel); border-top:1px solid var(--line); padding:8px 10px; display:grid; gap:7px; }
+  .row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .row label { font-size:12px; color:var(--dim); width:52px; flex:none; }
+  button { font:inherit; font-size:13px; color:var(--text); background:#262b37; border:1px solid var(--line);
+    border-radius:6px; padding:7px 11px; min-height:36px; cursor:pointer; }
+  button[aria-pressed="true"] { background:var(--accent); color:#1a1405; border-color:var(--accent); font-weight:600; }
+  button:active { transform:translateY(1px); }
+  #seedTxt { font-size:12px; color:var(--dim); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header><h1>ตัวอย่างแผนที่โลก</h1><span>ลากเพื่อเลื่อน · บีบนิ้วหรือหมุนล้อเมาส์เพื่อซูม</span></header>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="stats"></div>
+  </div>
+  <footer>
+    <div class="row"><label>ขนาด</label><span id="sizes"></span></div>
+    <div class="row"><label>ฤดู</label><span id="seasons"></span></div>
+    <div class="row"><label>โลก</label><button id="reroll">สุ่มโลกใหม่</button><span id="seedTxt"></span></div>
+  </footer>
+</div>
+<script>
+"use strict";
+const SIZES = [
+  { id:"s", name:"เล็ก", n:192 },
+  { id:"m", name:"กลาง", n:320 },
+  { id:"l", name:"ใหญ่", n:512 },
+];
+const SEASONS = [
+  { id:"spring", name:"ใบไม้ผลิ", dt:0,     grass:[112,178,84], forest:[52,128,62]  },
+  { id:"summer", name:"ร้อน",     dt:0.08,  grass:[96,160,62],  forest:[36,108,50]  },
+  { id:"fall",   name:"ใบไม้ร่วง", dt:-0.05, grass:[164,152,74], forest:[186,108,42] },
+  { id:"winter", name:"หนาว",     dt:-0.22, grass:[136,152,116],forest:[74,102,84]  },
+];
+const NATIONS = [
+  { name:"เนโครแมนเซอร์", color:"#a35cff" },
+  { name:"เงา",          color:"#5a5f8c" },
+  { name:"สัตว์ป่า",      color:"#4fc46a" },
+  { name:"โรคระบาด",     color:"#c9d23a" },
+  { name:"น้ำแข็ง",       color:"#6fd8f2" },
+  { name:"ไฟ",           color:"#ff6a2b" },
+  { name:"มังกร",        color:"#f2c230" },
+];
+const TILES_PER_GAME_HOUR = 6;   // สมมติฐานความเร็วเดินเท้า ใช้คำนวณเวลาเดินทางเท่านั้น
+const SEA = 0.45;
+
+let size = SIZES[2], season = SEASONS[0], seed = 20261208;
+let elev, temp, moist, caps = [], landPct = 0, minCapDist = 0;
+const mapCv = document.createElement("canvas");
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const cam = { x:0, y:0, s:1 };
+
+function hash(x, y, s) {
+  let h = (x * 374761393 + y * 668265263 + s * 1274126177) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, s, oct) {
+  let sum = 0, amp = 0.5, norm = 0;
+  for (let i = 0; i < oct; i++) { sum += amp * vnoise(x, y, s + i * 17); norm += amp; x *= 2; y *= 2; amp *= 0.5; }
+  return sum / norm;
+}
+
+function generate() {
+  const n = size.n, f = n / 64;          // แผนที่ใหญ่ขึ้น = มีทวีปและรายละเอียดมากขึ้น ไม่ใช่ภาพเดิมขยาย
+  elev = new Float32Array(n * n); temp = new Float32Array(n * n); moist = new Float32Array(n * n);
+  let land = 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const nx = x / n * 2 - 1, ny = y / n * 2 - 1, i = y * n + x;
+    const d = Math.max(Math.abs(nx), Math.abs(ny));
+    const e = fbm(x / n * f, y / n * f, seed, 6) * 1.15 + 0.06 - 0.5 * Math.pow(d, 3);
+    elev[i] = e;
+    moist[i] = fbm(x / n * f * 1.3 + 40, y / n * f * 1.3 + 40, seed + 999, 4);
+    temp[i] = 0.12 + 0.78 * (y / n) + (fbm(x / n * f + 90, y / n * f + 90, seed + 555, 3) - 0.5) * 0.3
+              - Math.max(0, e - 0.55) * 0.9;
+    if (e > SEA) land++;
+  }
+  landPct = Math.round(land / (n * n) * 100);
+  placeCapitals();
+  paint();
+}
+
+function habitable(i) { return elev[i] > SEA + 0.02 && elev[i] < 0.62 && temp[i] > 0.24; }
+
+function placeCapitals() {
+  const n = size.n, step = Math.max(2, n >> 6), cand = [];
+  const mg = Math.round(n * 0.1);            // ไม่วางเมืองหลวงชิดขอบโลก
+  for (let y = mg; y < n - mg; y += step) for (let x = mg; x < n - mg; x += step)
+    if (habitable(y * n + x)) cand.push([x, y]);
+  caps = [];
+  if (!cand.length) return;
+  caps.push(cand[Math.floor(hash(1, 2, seed) * cand.length)]);
+  while (caps.length < NATIONS.length) {       // เลือกจุดที่ไกลจากเมืองหลวงที่มีอยู่มากที่สุด
+    let best = null, bestD = -1;
+    for (const c of cand) {
+      let d = Infinity;
+      for (const k of caps) d = Math.min(d, Math.hypot(c[0] - k[0], c[1] - k[1]));
+      if (d > bestD) { bestD = d; best = c; }
+    }
+    caps.push(best);
+  }
+  minCapDist = Infinity;
+  for (let a = 0; a < caps.length; a++) for (let b = a + 1; b < caps.length; b++)
+    minCapDist = Math.min(minCapDist, Math.hypot(caps[a][0] - caps[b][0], caps[a][1] - caps[b][1]));
+}
+
+function tileColor(i, x, y) {
+  const e = elev[i], t = temp[i] + season.dt, m = moist[i];
+  if (e <= SEA) {
+    if (t < 0.1) return [196, 222, 236];                              // ทะเลน้ำแข็ง
+    const k = Math.max(0, Math.min(1, (e - 0.2) / (SEA - 0.2)));
+    return [24 + 34 * k, 58 + 72 * k, 122 + 78 * k];
+  }
+  if (e > 0.78) return [238, 240, 245];                               // ยอดเขาหิมะ
+  if (e > 0.68) return t < 0.3 ? [205, 210, 218] : [122, 116, 110];   // ภูเขา
+  if (t < 0.2) return [234, 238, 244];                                // หิมะ
+  if (e < SEA + 0.015) return [222, 205, 150];                        // ชายหาด
+  if (t < 0.3) return [152, 162, 142];                                // ทุนดรา
+  if (t > 0.68 && m < 0.42) return [218, 190, 118];                   // ทะเลทราย
+  if (m > 0.66 && e < 0.52 && t > 0.45) return [70, 104, 78];         // หนองน้ำ
+  if (m > 0.52) return season.forest;
+  return season.grass;
+}
+
+function paint() {
+  const n = size.n;
+  mapCv.width = mapCv.height = n;
+  const g = mapCv.getContext("2d"), img = g.createImageData(n, n), d = img.data;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = y * n + x, c = tileColor(i, x, y), j = (hash(x, y, 7) - 0.5) * 16;
+    d[i * 4] = c[0] + j; d[i * 4 + 1] = c[1] + j; d[i * 4 + 2] = c[2] + j; d[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  updateStats();
+  draw();
+}
+
+function updateStats() {
+  const n = size.n, hrs = Math.round(minCapDist / TILES_PER_GAME_HOUR);
+  const across = Math.round(n / TILES_PER_GAME_HOUR);
+  document.getElementById("stats").innerHTML =
+    `ขนาด <b>${n}×${n}</b> ช่อง · แผ่นดิน <b>${landPct}%</b><br>` +
+    `เมืองหลวงใกล้กันสุด <b>${Math.round(minCapDist)}</b> ช่อง<br>` +
+    `เดินถึงกันราว <b>${hrs} ชม.ในเกม</b> (${hrs} นาทีจริง)<br>` +
+    `เดินข้ามโลกราว <b>${(across / 24).toFixed(1)} วันในเกม</b> (${across} นาทีจริง)`;
+  document.getElementById("seedTxt").textContent = "รหัสโลก " + seed;
+}
+
+function fit() {
+  const r = cv.getBoundingClientRect(), n = size.n;
+  cam.s = Math.min(r.width, r.height) / n * 0.96;
+  cam.x = (r.width - n * cam.s) / 2; cam.y = (r.height - n * cam.s) / 2;
+}
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  draw();
+}
+function draw() {
+  const dpr = window.devicePixelRatio || 1, n = size.n;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b0d12"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(mapCv, cam.x, cam.y, n * cam.s, n * cam.s);
+  const terr = n * 0.045 * cam.s;
+  ctx.font = "600 12px system-ui,'Noto Sans Thai',sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+  caps.forEach((c, k) => {
+    const px = cam.x + (c[0] + 0.5) * cam.s, py = cam.y + (c[1] + 0.5) * cam.s, col = NATIONS[k].color;
+    ctx.beginPath(); ctx.arc(px, py, terr, 0, Math.PI * 2);
+    ctx.fillStyle = col + "33"; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = "#000"; ctx.fillRect(px - 5, py - 5, 10, 10);
+    ctx.fillStyle = col; ctx.fillRect(px - 4, py - 4, 8, 8);
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(NATIONS[k].name, px, py - 8);
+    ctx.fillStyle = "#fff"; ctx.fillText(NATIONS[k].name, px, py - 8);
+  });
+}
+
+/* ---------- เลื่อนและซูม ---------- */
+const ptrs = new Map(); let pinch = 0;
+function zoomAt(px, py, k) {
+  const ns = Math.max(0.3, Math.min(48, cam.s * k)); k = ns / cam.s;
+  cam.x = px - (px - cam.x) * k; cam.y = py - (py - cam.y) * k; cam.s = ns;
+}
+function local(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, local(e)); pinch = 0; });
+cv.addEventListener("pointermove", e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId), cur = local(e); ptrs.set(e.pointerId, cur);
+  if (ptrs.size === 1) { cam.x += cur[0] - prev[0]; cam.y += cur[1] - prev[1]; }
+  else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pinch);
+    pinch = d;
+  }
+  draw();
+});
+const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
+cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+cv.addEventListener("wheel", e => { e.preventDefault(); const p = local(e); zoomAt(p[0], p[1], e.deltaY < 0 ? 1.15 : 1 / 1.15); draw(); }, { passive:false });
+
+/* ---------- ปุ่ม ---------- */
+function group(el, items, get, set) {
+  const host = document.getElementById(el);
+  items.forEach(it => {
+    const b = document.createElement("button"); b.textContent = it.name; b.style.marginRight = "6px";
+    b.onclick = () => { set(it); sync(); };
+    b._it = it; host.appendChild(b);
+  });
+  const sync = () => [...host.children].forEach(b => b.setAttribute("aria-pressed", b._it === get()));
+  sync();
+}
+group("sizes", SIZES, () => size, it => { size = it; generate(); fit(); draw(); });
+group("seasons", SEASONS, () => season, it => { season = it; paint(); });
+document.getElementById("reroll").onclick = () => { seed = Math.floor(Math.random() * 1e9); generate(); };
+
+window.addEventListener("resize", () => { resize(); });
+generate(); resize(); fit(); draw();
+</script>
+</body>
+</html>
