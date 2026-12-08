@@ -1,18 +1,20 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
-import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS } from "./config.js";
+import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, MONSTERS, NATIONS } from "./config.js";
 import { generateWorld, tileRGB, hash, T } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command } from "./sim.js";
-import { TS, K, buildAtlases, buildSprites, tileSrcX, HOUSE_WIN, CAPITAL_WIN, TOOL, DECOR } from "./sprites.js";
+import { buildSprites, TOOL, DECOR } from "./sprites.js";
+import { buildArt, HOUSE, STORE, CASTLE } from "./art.js";
+import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
+import { createAction, enter, leave, update as actUpdate, maxHp, xpNeed } from "./action.js";
+import { buildHeroArt, HERO } from "./heroart.js";
 
 const world = generateWorld(), sim = createSim(world), n = world.n;
-const atlases = buildAtlases(), spr = buildSprites();
-const variant = new Uint8Array(n * n);
+const spr = buildSprites(), art = buildArt();
 const shade = new Float32Array(n * n);      // แสงเงาตามความชัน แสงมาจากซ้ายบน
 const decorOf = new Int8Array(n * n).fill(-1);
 for (let i = 0; i < n * n; i++) {
   const x = i % n, y = (i / n) | 0, k = world.tile[i], h = hash(x, y, 91);
-  variant[i] = Math.floor(hash(x, y, 3) * 4);
   if (x > 0 && y > 0 && x < n - 1 && y < n - 1 && k > T.WATER)
     shade[i] = Math.max(-0.22, Math.min(0.22, (world.elev[i + 1 + n] - world.elev[i - 1 - n]) * 7));
   if (k === T.GRASS) decorOf[i] = h < 0.004 ? DECOR.STONE : h < 0.008 ? DECOR.RUIN : h < 0.03 ? DECOR.FLOWERS : -1;
@@ -20,6 +22,11 @@ for (let i = 0; i < n * n; i++) {
   else if (k === T.TUNDRA || k === T.SNOW || k === T.MOUNT) decorOf[i] = h < 0.012 ? DECOR.CRYSTAL : -1;
   else if (k === T.DESERT) decorOf[i] = h < 0.008 ? DECOR.BONES : h < 0.011 ? DECOR.RUIN : -1;
 }
+const terrain = createTerrain(world, art, spr.decor, decorOf);
+let frameNo = 0;
+const act = createAction(sim), hart = buildHeroArt(NATIONS);
+const input = { mx: 0, my: 0, attack: false, skill: false, potion: false }, keys = new Set();
+let stick = null;                        // จอยสติ๊กลอย: { id, x0, y0, x, y } หน่วยพิกเซลจอ
 const fxl = createFxLayer();
 let me = -1;                             // ประเทศของผู้เล่น
 let mode = null;                         // null | { type: "build", kind } | { type: "move", person }
@@ -45,20 +52,12 @@ function paintOverview(season) {
 }
 function repaintDirty(season) {
   for (const i of sim.dirty) {
+    terrain.invalidate(i);
     const c = tileRGB(world, i, season);
     mapG.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
     mapG.fillRect(i % n, (i / n) | 0, 1, 1);
   }
   sim.dirty.length = 0;
-}
-
-function kindAt(i, season) {
-  const k = world.tile[i], t = world.temp[i] + SEASONS[season].dt;
-  if (k <= T.WATER) return t < 0.1 ? K.ICE : k;
-  if (k === T.PEAK) return K.PEAK;
-  if (k === T.MOUNT) return t < 0.3 ? K.MOUNTSNOW : K.MOUNT;
-  if (t < 0.2) return k === T.FOREST ? K.SNOWFOREST : K.SNOW;
-  return k === T.SNOW ? K.TUNDRA : k;
 }
 
 /* ---------- วาด ---------- */
@@ -81,68 +80,68 @@ function draw(c) {
   const x0 = Math.max(0, Math.floor(-cam.x / s)), x1 = Math.min(n, Math.ceil((W - cam.x) / s));
   const y0 = Math.max(0, Math.floor(-cam.y / s)), y1 = Math.min(n, Math.ceil((H - cam.y) / s));
 
-  if (detail) {
-    const atlas = atlases[season], frame = Math.floor(performance.now() / 600) % 2;
-    for (let y = y0; y < y1; y++) {
-      const dy = SY(y), dh = SY(y + 1) - dy;
-      for (let x = x0; x < x1; x++) {
-        const i = y * n + x, dx = SX(x);
-        const kind = kindAt(i, season), dw = SX(x + 1) - dx;
-        ctx.drawImage(atlas, tileSrcX(variant[i], frame), kind * TS, TS, TS, dx, dy, dw, dh);
-        const sd = shade[i];
-        if (sd > 0.03 || sd < -0.03) { ctx.fillStyle = sd > 0 ? `rgba(255,250,220,${sd})` : `rgba(10,10,40,${-sd})`; ctx.fillRect(dx, dy, dw, dh); }
-        if (kind <= K.WATER && x > 0 && y > 0 && x < n - 1 && y < n - 1) {       // ฟองคลื่นริมฝั่ง
-          const f = Math.max(1, Math.round(s / 8)), tl = world.tile;
-          ctx.fillStyle = "rgba(226,244,255,.8)";
-          if (tl[i - n] > T.WATER) ctx.fillRect(dx, dy, dw, f);
-          if (tl[i + n] > T.WATER) ctx.fillRect(dx, dy + dh - f, dw, f);
-          if (tl[i - 1] > T.WATER) ctx.fillRect(dx, dy, f, dh);
-          if (tl[i + 1] > T.WATER) ctx.fillRect(dx + dw - f, dy, f, dh);
-        }
-        const dc = decorOf[i];
-        if (dc >= 0 && sim.bgrid[i] < 0 && world.tile[i] !== T.FOREST) {
-          ctx.drawImage(spr.decor, dc * 16, 0, 16, 16, dx, dy, dw, dh);
-          if (nightNow > 0.2) glows.push([dc, dx, dy, dw, dh]);
-        }
-      }
+  ctx.drawImage(mapCv, cam.x, cam.y, n * s, n * s);
+  if (detail) {                                   // พื้นแบบละเอียด วาดเป็นก้อนแล้วเก็บไว้ ก้อนที่ยังไม่เสร็จเห็นแผนที่ภาพรวมไปก่อน
+    frameNo++;
+    for (let cy = Math.floor(y0 / CH); cy * CH < y1; cy++) for (let cx = Math.floor(x0 / CH); cx * CH < x1; cx++) {
+      const im = terrain.get(cx, cy, season, frameNo);
+      if (im) { const dx = SX(cx * CH), dy = SY(cy * CH); ctx.drawImage(im, dx, dy, SX(cx * CH + CH) - dx, SY(cy * CH + CH) - dy); }
     }
-  } else ctx.drawImage(mapCv, cam.x, cam.y, n * s, n * s);
+    terrain.work(season, (x0 + x1) / 2 / CH - 0.5, (y0 + y1) / 2 / CH - 0.5, 9, frameNo);
+    if (nightNow > 0.2) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const dc = decorOf[y * n + x];
+      if (dc >= 0 && world.tile[y * n + x] !== T.FOREST) glows.push([dc, SX(x), SY(y), SX(x + 1) - SX(x), SY(y + 1) - SY(y)]);
+    }
+  }
 
   const vis = (x, y, m) => x >= x0 - m && x <= x1 + m && y >= y0 - m && y <= y1 + m;
   const night = nightAlpha(c), lights = [];
 
+  const ents = [], k = s / 16;                     // k = พิกเซลจอต่อพิกเซลภาพ
+  // วางภาพโดยยึดกึ่งกลางขอบล่างไว้ที่จุด (wx, wy) ของโลก
+  const stamp = (im, sx, sw, wx, wy) => {
+    const w = Math.round(sw * k), h = Math.round(im.height * k), px = Math.round(cam.x + wx * s - w / 2), py = Math.round(cam.y + wy * s - h);
+    ctx.drawImage(im, sx, 0, sw, im.height, px, py, w, h);
+    return [px, py];
+  };
   for (const b of sim.buildings) {
-    if (b.type === "capital" || b.type === "gone" || !vis(b.x, b.y, 2)) continue;
-    const nat = spr.nations[b.nation];
+    if (b.type === "capital" || b.type === "gone" || !vis(b.x, b.y, 3)) continue;
     if (!detail) {
       if (s < 1.5 || b.type === "farm") continue;
       ctx.fillStyle = b.type === "house" ? "#3a2c20" : "#777"; ctx.fillRect(SX(b.x), SY(b.y), Math.max(1, s), Math.max(1, s));
     } else if (b.type === "farm") {
       const st = SEASONS[season].farm === 0 ? 4 : Math.min(3, Math.floor(b.growth / 25));
-      ctx.drawImage(spr.farms, st * 16, 0, 16, 16, SX(b.x), SY(b.y), SX(b.x + 1) - SX(b.x), SY(b.y + 1) - SY(b.y));
-    } else if (b.type === "site") {
-      const st = Math.min(2, Math.floor(b.progress / BUILD[b.kind].work * 3));
-      ctx.drawImage(spr.site, st * 16, 0, 16, 16, SX(b.x - 0.25), SY(b.y - 0.5), Math.round(s * 1.5), Math.round(s * 1.5));
-    } else {
-      const px = SX(b.x - 0.25), py = SY(b.y - 0.5), sz = Math.round(s * 1.5);
-      ctx.drawImage(b.type === "store" ? nat.store : nat.house, px, py, sz, sz);
-      if (night > 0.2 && b.type === "house") for (const w of HOUSE_WIN) lights.push([px + w[0] / 16 * sz, py + w[1] / 16 * sz, w[2] / 16 * sz, w[3] / 16 * sz]);
-    }
+      ctx.drawImage(art.farms, st * 16, 0, 16, 16, SX(b.x), SY(b.y), SX(b.x + 1) - SX(b.x), SY(b.y + 1) - SY(b.y));
+    } else ents.push({ y: b.y + 1, b });
   }
   for (const nat of sim.nations) {
-    if (!vis(nat.cx, nat.cy, 3)) continue;
-    if (detail) {
-      const px = SX(nat.cx - 1), py = SY(nat.cy - 1.6), sz = Math.round(s * 3);
-      ctx.drawImage(spr.nations[nat.id].capital, px, py, sz, sz);
-      if (night > 0.2) for (const w of CAPITAL_WIN) lights.push([px + w[0] / 48 * sz, py + w[1] / 48 * sz, w[2] / 48 * sz, w[3] / 48 * sz]);
-    } else {
+    if (!vis(nat.cx, nat.cy, 6)) continue;
+    if (detail) ents.push({ y: nat.cy + 1.5, nat });
+    else {
       const px = SX(nat.cx + 0.5), py = SY(nat.cy + 0.5), r = 5 * dpr;
       ctx.fillStyle = "#000"; ctx.fillRect(px - r - dpr, py - r - dpr, 2 * r + 2 * dpr, 2 * r + 2 * dpr);
       ctx.fillStyle = nat.color; ctx.fillRect(px - r, py - r, 2 * r, 2 * r);
     }
   }
-
-  drawPeople(c, detail, vis);
+  const lit = (o, wins) => { if (night > 0.2) for (const w of wins) lights.push([o[0] + w[0] * k, o[1] + w[1] * k, w[2] * k, w[3] * k]); };
+  if (!detail) drawPeopleDots(vis);
+  else {
+    for (const p of sim.people) if (p.alive && (p.state !== "sleep" || p === act.hero) && vis(p.x, p.y, 1)) ents.push({ y: p.y, p });
+    for (const m of act.monsters) if (vis(m.x, m.y, 2)) ents.push({ y: m.y, m });
+    ents.sort((a, b) => a.y - b.y);
+    const walk = Math.floor(performance.now() / 220) % 2;
+    for (const e of ents) {
+      if (e.p) { if (e.p === act.hero) drawHero(e.p); else drawPerson(e.p, walk); }
+      else if (e.m) drawMonster(e.m);
+      else if (e.nat) lit(stamp(art.nations[e.nat.id].castle, 0, CASTLE.w, e.nat.cx + 0.5, e.nat.cy + 1.6), CASTLE.win);
+      else {
+        const b = e.b, A = art.nations[b.nation];
+        if (b.type === "site") stamp(art.site, Math.min(2, Math.floor(b.progress / BUILD[b.kind].work * 3)) * 30, 30, b.x + 0.5, b.y + 1.05);
+        else if (b.type === "store") stamp(A.store, 0, STORE.w, b.x + 0.5, b.y + 1.05);
+        else lit(stamp(A.house[b.id % 3], 0, HOUSE.w, b.x + 0.5, b.y + 1.05), HOUSE.win);
+      }
+    }
+  }
 
   if (night > 0) { ctx.fillStyle = `rgba(8,12,44,${night})`; ctx.fillRect(0, 0, W, H); }
   ctx.fillStyle = "#ffd76a";
@@ -159,18 +158,24 @@ function draw(c) {
     for (const nat of sim.nations) {
       if (!vis(nat.cx, nat.cy, 5)) continue;
       const a = fxl.forCapital(nat.id, night > 0.2);
-      if (a) { used.add(a.live); put(a.live, nat.cx + 2.3, nat.cy + 1.3, a.scale); }
+      if (a) { used.add(a.live); put(a.live, nat.cx + 3.6, nat.cy + 2.0, a.scale); }
     }
     for (const b of fxl.bursts) put(b.live, b.x + 0.5, b.y + 0.9, 0.45);
+    for (const f of fxl.actions) {                // เอฟเฟกต์ต่อสู้ หมุนตามทิศที่ฟัน
+      const q = f.scale * s / 16, L = f.live;
+      ctx.save(); ctx.translate(Math.round(cam.x + f.x * s), Math.round(cam.y + f.y * s)); ctx.rotate(f.ang);
+      ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q, L.w * q, L.h * q); ctx.restore();
+    }
+    drawShotsAndTexts();
   }
   // หิมะตกเฉพาะเมื่อกลางจออยู่ในเขตหนาว ทะเลทรายหน้าหนาวไม่มีหิมะ
   const ci = Math.max(0, Math.min(n - 1, Math.floor((H / 2 - cam.y) / s))) * n + Math.max(0, Math.min(n - 1, Math.floor((W / 2 - cam.x) / s)));
   let wth = fxl.weatherFor(season, night > 0.2);
   if (season === 3 && world.temp[ci] + SEASONS[3].dt > 0.3) wth = null;
   if (wth) {
-    const k = Math.max(W / wth.w, H / 150);
+    const wk = Math.max(1, Math.round(s / 20)), tw = wth.w * wk, th = 150 * wk;   // ปูซ้ำให้เต็มจอ ขนาดเม็ดคงที่เทียบกับโลก
     ctx.globalAlpha = 0.85;
-    ctx.drawImage(wth.canvas, 0, 0, wth.w, 150, Math.round((W - wth.w * k) / 2), Math.round((H - 150 * k) / 2), Math.round(wth.w * k), Math.round(150 * k));
+    for (let ty = 0; ty < H; ty += th) for (let tx = 0; tx < W; tx += tw) ctx.drawImage(wth.canvas, 0, 0, wth.w, 150, tx, ty, tw, th);
     ctx.globalAlpha = 1;
   }
   fxl.tick(frameDt, used, wth);
@@ -189,7 +194,7 @@ function draw(c) {
   ctx.font = `600 ${12 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
   for (const nat of sim.nations) {
     if (!vis(nat.cx, nat.cy, 4)) continue;
-    const px = SX(nat.cx + 0.5), py = detail ? SY(nat.cy - 1.7) : SY(nat.cy + 0.5) - 8 * dpr;
+    const px = SX(nat.cx + 0.5), py = detail ? SY(nat.cy - 4.5) : SY(nat.cy + 0.5) - 8 * dpr;
     ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(nat.name, px, py);
     ctx.fillStyle = nat.color; ctx.fillText(nat.name, px, py);
   }
@@ -204,39 +209,96 @@ function nightAlpha(c) {
 }
 const jitter = (id, k) => (((id * k) % 7) - 3) * 0.07;
 
-function drawPeople(c, detail, vis) {
-  const s = cam.s, list = [];
-  for (const p of sim.people) if (p.state !== "sleep" && vis(p.x, p.y, 1)) list.push(p);
-  if (!detail) {
-    const r = Math.max(1.5 * dpr, s * 0.45);
-    for (const p of list) {
-      ctx.fillStyle = sim.nations[p.nation].color;
-      ctx.fillRect(cam.x + p.x * s - r / 2, cam.y + p.y * s - r / 2, r, r);
-    }
-  } else {
-    list.sort((a, b) => a.y - b.y);
-    const w = Math.round(s * 0.5), h = Math.round(s * 0.75), walk = Math.floor(performance.now() / 220) % 2;
-    for (const p of list) {
-      const child = ageYears(sim, p) < CFG.ADULT_AGE ? 1 : 0;
-      const moving = p.path && p.pi < p.path.length && speed > 0;
-      const img = spr.nations[p.nation].people[`${p.sex}${moving ? walk : 0}${p.id % 3}${child}`];
-      const px = Math.round(cam.x + (p.x + jitter(p.id, 5)) * s - w / 2), py = Math.round(cam.y + (p.y + jitter(p.id, 11)) * s - h + s * 0.2);
-      ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fillRect(px, py + h - Math.ceil(s * 0.06), w, Math.ceil(s * 0.08));
-      ctx.drawImage(img, px, py, w, h);
-      const u = w / 8;
-      if (p.carry) ctx.drawImage(spr.tools, (p.carry.kind === "wood" ? TOOL.log : TOOL.food) * 5, 0, 5, 8, px - u * 3, py + u * 3, u * 5, u * 8);
-      else if (p.job && (p.state === "work" || p.state === "go")) {
-        const bob = p.state === "work" && Math.floor(performance.now() / 300) % 2 ? u : 0;
-        ctx.drawImage(spr.tools, TOOL[p.job] * 5, 0, 5, 8, px + u * 6, py + u * 2 + bob, u * 5, u * 8);
-      }
-      if (sel && sel.kind === "person" && sel.id === p.id) {
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(px - 3 * dpr, py - 3 * dpr, w + 6 * dpr, h + 6 * dpr);
-      }
-    }
+function drawPeopleDots(vis) {
+  const s = cam.s, r = Math.max(1.5 * dpr, s * 0.45);
+  for (const p of sim.people) {
+    if (!p.alive || p.state === "sleep" || !vis(p.x, p.y, 1)) continue;
+    ctx.fillStyle = sim.nations[p.nation].color;
+    ctx.fillRect(cam.x + p.x * s - r / 2, cam.y + p.y * s - r / 2, r, r);
   }
-  if (!detail && sel && sel.kind === "person") {
+  if (sel && sel.kind === "person") {
     const p = sim.people.find(q => q.id === sel.id);
     if (p) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(cam.x + p.x * s - 6 * dpr, cam.y + p.y * s - 6 * dpr, 12 * dpr, 12 * dpr); }
+  }
+}
+function drawPerson(p, walk) {
+  const s = cam.s, w = Math.round(s * 0.5), h = Math.round(s * 0.75);
+  const child = ageYears(sim, p) < CFG.ADULT_AGE ? 1 : 0;
+  const moving = p.path && p.pi < p.path.length && speed > 0;
+  const img = spr.nations[p.nation].people[`${p.sex}${moving ? walk : 0}${p.id % 3}${child}`];
+  const px = Math.round(cam.x + (p.x + jitter(p.id, 5)) * s - w / 2), py = Math.round(cam.y + (p.y + jitter(p.id, 11)) * s - h + s * 0.2);
+  ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fillRect(px, py + h - Math.ceil(s * 0.06), w, Math.ceil(s * 0.08));
+  ctx.drawImage(img, px, py, w, h);
+  const u = w / 8;
+  if (p.carry) ctx.drawImage(spr.tools, (p.carry.kind === "wood" ? TOOL.log : TOOL.food) * 5, 0, 5, 8, px - u * 3, py + u * 3, u * 5, u * 8);
+  else if (p.job && (p.state === "work" || p.state === "go")) {
+    const bob = p.state === "work" && Math.floor(performance.now() / 300) % 2 ? u : 0;
+    ctx.drawImage(spr.tools, TOOL[p.job] * 5, 0, 5, 8, px + u * 6, py + u * 2 + bob, u * 5, u * 8);
+  }
+  if (sel && sel.kind === "person" && sel.id === p.id) {
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(px - 3 * dpr, py - 3 * dpr, w + 6 * dpr, h + 6 * dpr);
+  }
+}
+
+/* ---------- โหมดสิงร่าง: วาดตัวเอก สัตว์ประหลาด ลูกธนู และตัวเลข ---------- */
+function drawHero(p) {
+  const s = cam.s, k = s / 16, now = performance.now(), flip = act.face.x < 0;
+  const f = act.moving ? 1 + (Math.floor(now / 140) % 2) : 0, w = HERO.w * k, h = HERO.h * k;
+  ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 2 * k));
+  if (act.guard > 0) { ctx.strokeStyle = "rgba(160,220,255,.85)"; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.ellipse(0, -h * 0.45, w * 0.75, h * 0.62, 0, 0, 6.283); ctx.stroke(); }
+  if (flip) ctx.scale(-1, 1);
+  if (act.hurt > 0 && Math.floor(now / 60) % 2) ctx.globalAlpha = 0.45;
+  const th = Math.atan2(act.face.y, Math.abs(act.face.x)), cls = p.cls, wp = hart.weapons[cls], ww = wp.width * k, wh = wp.height * k;
+  const hx = (HERO.hand[0] - HERO.w / 2) * k, hy = (HERO.hand[1] - HERO.h) * k, sw = act.swing > 0 ? 1 - Math.min(1, act.swing / 0.2) : -1;
+  const weapon = () => {
+    ctx.save(); ctx.translate(hx, hy);
+    if (cls === "bow") { ctx.rotate(sw >= 0 ? th : 0); ctx.drawImage(wp, -ww * 0.3, -wh / 2, ww, wh); }
+    else {
+      const melee = CLASSES[cls].atk.kind === "melee";
+      ctx.rotate(sw < 0 ? 0.55 : melee ? th + Math.PI / 2 - 1.5 + sw * 2.7 : th + Math.PI / 2 - 0.3);
+      if (cls === "fighter" && sw >= 0) ctx.translate(0, -5 * k * Math.sin(sw * Math.PI));
+      ctx.drawImage(wp, -ww / 2, -wh + k, ww, wh);
+    }
+    ctx.restore();
+  };
+  const back = act.face.y < -0.5;                 // หันขึ้น: อาวุธอยู่หลังตัว
+  if (back) weapon();
+  ctx.drawImage(hart.heroes[cls][p.nation], f * HERO.w, 0, HERO.w, HERO.h, -w / 2, -h, w, h);
+  if (cls === "shield") { const b = hart.weapons.buckler; ctx.drawImage(b, -9 * k, -15 * k + (f === 1 ? -k : 0), b.width * k, b.height * k); }
+  if (!back) weapon();
+  ctx.restore();
+}
+function drawMonster(m) {
+  const s = cam.s, k = s / 16, A = hart.monsters[m.kind], f = Math.floor((performance.now() + m.id * 90) / 260) % 2;
+  const w = A.w * k, h = A.h * k, px = Math.round(cam.x + m.x * s), py = Math.round(cam.y + m.y * s + 2 * k);
+  ctx.save(); ctx.translate(px, py);
+  if (m.wind > 0) ctx.translate(m.dirX * 3 * k * Math.sin((0.4 - m.wind) / 0.4 * Math.PI), 0);   // พุ่งเข้าตี
+  if (m.dirX < 0) ctx.scale(-1, 1);
+  ctx.drawImage(m.flash > 0 ? A.white : A.img, f * A.w, 0, A.w, A.h, -w / 2, -h, w, h);
+  ctx.restore();
+  const bw = Math.round(18 * k), bx = px - bw / 2, by = py - h - 5 * k;
+  ctx.fillStyle = "#000"; ctx.fillRect(bx - 1, by - 1, bw + 2, 3 * k + 2);
+  ctx.fillStyle = "#e0432e"; ctx.fillRect(bx, by, Math.max(0, bw * m.hp / m.max), 3 * k);
+  ctx.font = `600 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+  ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)"; const label = `${MONSTERS[m.kind].name} ลว.${m.lvl}`;
+  ctx.strokeText(label, px, by - 2 * dpr); ctx.fillStyle = m.wind > 0 ? "#ff8a7a" : "#f1e6cf"; ctx.fillText(label, px, by - 2 * dpr);
+}
+function drawShotsAndTexts() {
+  const s = cam.s, k = s / 16;
+  for (const sh of act.shots) {
+    const im = hart.shots[sh.kind] || hart.shots.bow;
+    ctx.save(); ctx.translate(Math.round(cam.x + sh.x * s), Math.round(cam.y + sh.y * s)); ctx.rotate(Math.atan2(sh.vy, sh.vx));
+    ctx.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k); ctx.restore();
+  }
+  ctx.font = `800 ${14 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 4 * dpr;
+  for (const t of act.texts) {
+    const px = cam.x + t.x * s, py = cam.y + (t.y - t.t * 0.9) * s;
+    ctx.globalAlpha = Math.min(1, (1.1 - t.t) * 3); ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(t.text, px, py); ctx.fillStyle = t.color; ctx.fillText(t.text, px, py);
+  }
+  ctx.globalAlpha = 1;
+  if (stick) {
+    ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(stick.x0, stick.y0, 44 * dpr, 0, 6.283); ctx.stroke();
+    ctx.fillStyle = "rgba(255,226,120,.6)"; ctx.beginPath(); ctx.arc(stick.x0 + input.mx * 44 * dpr, stick.y0 + input.my * 44 * dpr, 20 * dpr, 0, 6.283); ctx.fill();
   }
 }
 
@@ -247,11 +309,14 @@ function zoomAt(px, py, k) {
   cam.x = px - (px - cam.x) * k; cam.y = py - (py - cam.y) * k; cam.s = ns;
 }
 const local = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr]; };
+const setStick = p => { const r = 44 * dpr, dx = (p[0] - stick.x0) / r, dy = (p[1] - stick.y0) / r, d = Math.max(1, Math.hypot(dx, dy)); input.mx = dx / d; input.my = dy / d; };
 cv.addEventListener("pointerdown", e => {
-  cv.setPointerCapture(e.pointerId); const p = local(e); ptrs.set(e.pointerId, p); pinch = 0;
+  cv.setPointerCapture(e.pointerId); const p = local(e);
+  if (act.hero) { if (!stick) { stick = { id: e.pointerId, x0: p[0], y0: p[1] }; input.mx = input.my = 0; } return; } ptrs.set(e.pointerId, p); pinch = 0;
   downAt = ptrs.size === 1 ? { x: p[0], y: p[1], t: performance.now(), moved: 0 } : null;
 });
 cv.addEventListener("pointermove", e => {
+  if (stick && stick.id === e.pointerId) return setStick(local(e));
   if (!ptrs.has(e.pointerId)) return;
   const prev = ptrs.get(e.pointerId), cur = local(e); ptrs.set(e.pointerId, cur);
   if (ptrs.size === 1) {
@@ -264,12 +329,13 @@ cv.addEventListener("pointermove", e => {
   }
 });
 function up(e) {
+  if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; return; }
   const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); pinch = 0;
   if (p && downAt && downAt.moved < 8 * dpr && performance.now() - downAt.t < 500) tap(p[0], p[1]);
   downAt = null;
 }
-cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", e => { ptrs.delete(e.pointerId); downAt = null; });
-cv.addEventListener("wheel", e => { e.preventDefault(); const p = local(e); zoomAt(p[0], p[1], e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
+cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", e => { if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; } ptrs.delete(e.pointerId); downAt = null; });
+cv.addEventListener("wheel", e => { e.preventDefault(); if (act.hero) return; const p = local(e); zoomAt(p[0], p[1], e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
 
 function tap(px, py) {
   const wx = (px - cam.x) / cam.s, wy = (py - cam.y) / cam.s;
@@ -309,7 +375,7 @@ const pad = v => String(v).padStart(2, "0");
 const SPEEDS = [[0, "หยุด"], [1, "1×"], [30, "30×"], [300, "300×"], [1500, "1500×"]];
 SPEEDS.forEach(([v, label]) => {
   const b = document.createElement("button"); b.textContent = label; b._v = v;
-  b.onclick = () => { speed = v; syncSpeed(); };
+  b.onclick = () => { if (act.hero) return toast("ตอนสิงร่าง เวลาเดิน 1× เสมอ"); speed = v; syncSpeed(); };
   $("speeds").appendChild(b);
 });
 const syncSpeed = () => [...$("speeds").children].forEach(b => b.setAttribute("aria-pressed", b._v === speed));
@@ -325,12 +391,83 @@ function setMode(m) {
 $("modedone").onclick = () => setMode(null);
 
 // เลือกประเทศตอนเริ่ม
-sim.nations.forEach(nat => {
-  const b = document.createElement("button");
-  b.innerHTML = `<i style="background:${nat.color}"></i>${nat.name}`;
-  b.onclick = () => { me = nat.id; $("pick").style.display = "none"; $("ctl").style.display = "block"; openTab("build"); focusNation(nat); sel = null; renderCard(); speed = 30; syncSpeed(); };
-  $("picklist").appendChild(b);
+// หน้าต่างให้เลือก ใช้ทั้งเลือกประเทศ เลือกอาชีพ และเลือกร่างใหม่
+function choose(title, desc, items, onCancel) {
+  $("picktitle").textContent = title; $("pickdesc").textContent = desc;
+  const list = $("picklist"); list.innerHTML = "";
+  const add = (html, fn) => { const b = document.createElement("button"); b.innerHTML = html; b.onclick = () => { $("pick").style.display = "none"; fn(); }; list.appendChild(b); };
+  for (const it of items) add(it.html, it.fn);
+  if (onCancel) add("ยกเลิก", onCancel);
+  $("pick").style.display = "flex";
+}
+choose("เจ็ดอาณาจักร", "เลือกประเทศที่คุณจะปกครอง", sim.nations.map(nat => ({
+  html: `<i style="background:${nat.color}"></i>${nat.name}`,
+  fn: () => { me = nat.id; $("ctl").style.display = "block"; openTab("build"); focusNation(nat); sel = null; renderCard(); speed = 30; syncSpeed(); },
+})));
+
+/* ---------- สิงร่าง ---------- */
+let savedSpeed = 30;
+function possess(p) {
+  const go = cls => {
+    const r = command(sim, { type: "possess", nation: me, person: p.id, cls });
+    if (!r.ok) return toast(r.error);
+    enter(act, p); setMode(null); sel = null; renderCard();
+    if (speed !== 1) savedSpeed = speed; speed = 1; syncSpeed();
+    for (const id of ["ctl", "feed"]) $(id).style.display = "none";
+    $("hud").style.display = "block"; $("pad").style.display = "grid"; $("leave").style.display = "block"; $("hint").style.display = "block";
+    setTimeout(() => { $("hint").style.display = "none"; }, 6000);
+    cam.s = Math.max(cam.s, 34 * dpr);
+    toast(`สิงร่าง ${p.name} · ออกนอกเขตแดนเพื่อล่าสัตว์ประหลาด`);
+  };
+  if (p.cls) return go();
+  choose(`เลือกอาชีพให้ ${p.name}`, "อาชีพติดตัวร่างนี้ไปตลอด แต่ละอาชีพมีท่าโจมตีและสกิลต่างกัน", Object.entries(CLASSES).map(([id, c]) => ({
+    html: `<b>${c.name}</b><span>พลังชีวิต ${c.hp} · ${c.atk.kind === "shot" ? "ยิงไกล" : "ประชิด"} · สกิล ${c.skill.name}</span>`, fn: () => go(id),
+  })), () => {});
+}
+function unpossess() {
+  command(sim, { type: "release", nation: me }); leave(act); stick = null; input.mx = input.my = 0; input.attack = input.skill = false;
+  for (const id of ["hud", "pad", "leave", "hint"]) $(id).style.display = "none";
+  $("ctl").style.display = "block"; $("feed").style.display = "flex";
+  speed = savedSpeed; syncSpeed();
+}
+$("leave").onclick = unpossess;
+function reincarnate() {                           // ร่างตาย: เลือกร่างใหม่ เลเวลเริ่มใหม่ ของอยู่ครบ
+  const f = act.fallen; act.fallen = null; unpossess();
+  const adults = sim.people.filter(q => q.alive && q.nation === me && ageYears(sim, q) >= CFG.ADULT_AGE).sort((a, b) => (b.lvl || 0) - (a.lvl || 0)).slice(0, 12);
+  choose(`${f.name} สิ้นชีพ`, `${f.by ? `ถูก${f.by}สังหาร` : "ร่างนี้ตายแล้ว"}ตอนเลเวล ${f.lvl} · เลือกร่างใหม่เพื่อจุติ เลเวลต้องเก็บใหม่ แต่ทอง ยา อาวุธ และเกราะอยู่ครบ`,
+    adults.map(q => ({ html: `<b>${q.name}</b><span>${q.sex === "M" ? "ชาย" : "หญิง"} ${Math.floor(ageYears(sim, q))} ปี${q.cls ? ` · ${CLASSES[q.cls].name} ลว.${q.lvl}` : ""}</span>`, fn: () => possess(q) })),
+    () => {});
+}
+const hold = (id, key) => { const b = $(id); b.addEventListener("pointerdown", e => { e.preventDefault(); input[key] = true; }); for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => { input[key] = false; }); };
+hold("bAtk", "attack"); hold("bSkill", "skill");
+$("bPot").onclick = () => { input.potion = true; };
+const KEYMAP = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+function keyMove() { let x = 0, y = 0; for (const k of keys) if (KEYMAP[k]) { x += KEYMAP[k][0]; y += KEYMAP[k][1]; } if (!stick) { input.mx = x; input.my = y; } }
+window.addEventListener("keydown", e => {
+  if (!act.hero) return;
+  if (KEYMAP[e.code]) { keys.add(e.code); keyMove(); e.preventDefault(); }
+  else if (e.code === "Space" || e.code === "KeyJ") { input.attack = true; e.preventDefault(); }
+  else if (e.code === "KeyE" || e.code === "KeyK") input.skill = true;
+  else if (e.code === "KeyQ") input.potion = true;
+  else if (e.code === "Escape") unpossess();
 });
+window.addEventListener("keyup", e => {
+  if (KEYMAP[e.code]) { keys.delete(e.code); keyMove(); }
+  else if (e.code === "Space" || e.code === "KeyJ") input.attack = false;
+  else if (e.code === "KeyE" || e.code === "KeyK") input.skill = false;
+});
+function renderHud() {
+  const p = act.hero; if (!p) return;
+  const c = CLASSES[p.cls], mh = maxHp(act, p);
+  $("hudname").innerHTML = `<b>${p.name}</b> · ${c.name} เลเวล <b>${p.lvl}</b>`;
+  $("hpbar").firstChild.style.width = Math.max(0, p.hp / mh * 100) + "%";
+  $("hudhp").textContent = `พลังชีวิต ${Math.ceil(p.hp)} / ${mh}`;
+  $("xpbar").firstChild.style.width = p.xp / xpNeed(p.lvl) * 100 + "%";
+  $("hudbag").innerHTML = `ทอง <b>${act.bag.gold}</b> · อาวุธ <b>+${act.bag.weapon}</b> · เกราะ <b>+${act.bag.armor}</b>`;
+  $("potn").textContent = `เหลือ ${act.bag.potions}`;
+  $("skn").textContent = act.skillCd > 0 ? `${Math.ceil(act.skillCd)} วิ` : c.skill.name;
+  $("bSkill").disabled = act.skillCd > 0; $("bPot").disabled = act.bag.potions <= 0;
+}
 
 // แท็บ: สร้าง / นโยบาย / ประเทศอื่น
 const TABS = { build: "สร้าง", policy: "นโยบาย", world: "ประเทศ" };
@@ -385,6 +522,7 @@ function renderCard(force) {
       acts = [["อัตโนมัติ", null], ...Object.entries(JOBS).map(([k, v]) => [v, k])].map(([label, job]) =>
         ({ label, pressed: p.fixed === job, fn: () => { const r = command(sim, { type: "job", nation: me, person: p.id, job }); if (!r.ok) toast(r.error); renderCard(true); } }));
       acts.push({ label: "สั่งเดินไป…", fn: () => setMode({ type: "move", person: p.id }) });
+      acts.unshift({ label: p.cls ? `สิงร่าง (${CLASSES[p.cls].name} ลว.${p.lvl})` : "สิงร่าง", pressed: true, fn: () => possess(p) });
     }
     html += `<div class="acts" data-key="p${p.id}${p.fixed}"></div>`;
   } else if (sel.kind === "building") {
@@ -439,6 +577,15 @@ function frame(now) {
   acc += dt * speed;
   let ticks = Math.min(400, Math.floor(acc)); acc -= Math.floor(acc);
   while (ticks-- > 0) step(sim);
+  if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
+    actUpdate(act, dt, input); input.potion = false;
+    const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร
+    for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.42, e.type === "slash" || e.type === "hit" ? e.ang : 0);
+    act.events.length = 0;
+    const h = act.hero;
+    if (h) { const tx = cv.width / 2 - h.x * cam.s, ty = cv.height / 2 - (h.y - 0.6) * cam.s; cam.x += (tx - cam.x) * Math.min(1, dt * 8); cam.y += (ty - cam.y) * Math.min(1, dt * 8); renderHud(); }
+  }
+  if (act.fallen) reincarnate();
   const c = clock(sim.t);
   if (c.season !== paintedSeason) { paintOverview(c.season); sim.dirty.length = 0; }
   else if (sim.dirty.length) repaintDirty(c.season);
@@ -453,4 +600,4 @@ function frame(now) {
 window.addEventListener("resize", resize);
 resize(); fit();
 requestAnimationFrame(frame);
-window.__game = { sim, cam, focusNation, setSpeed: v => { speed = v; syncSpeed(); }, command: c => command(sim, c) };
+window.__game = { sim, cam, act, input, possess, focusNation, setSpeed: v => { speed = v; syncSpeed(); }, command: c => command(sim, c) };

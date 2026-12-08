@@ -1,6 +1,6 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
-import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS } from "./config.js";
+import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 
 const DAY = CFG.DAY;
@@ -233,7 +233,7 @@ function buildJob(s, p, nat, forced) {
   const n = s.world.n;
   let sites = liveSites(s, nat);
   if (!sites.length && nat.autoBuild && nat.pop >= nat.popCap - 2 && nat.wood >= BUILD.house.wood) {
-    const i = ringSearch(s, nat.cx, nat.cy, 2, 14, (i, x, y) =>
+    const i = ringSearch(s, nat.cx, nat.cy, 4, 16, (i, x, y) =>
       buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 2 === 0 && y % 2 === 0);
     if (i >= 0) { nat.wood -= BUILD.house.wood; sites = [startSite(s, nat, "house", i % n, (i / n) | 0)]; }
   }
@@ -254,7 +254,7 @@ function farmJob(s, p, nat, season) {
   if (SEASONS[season].farm <= 0) return false;
   let farm = s.buildings.find(b => b.nation === nat.id && b.type === "farm" && !b.worker);
   if (!farm && nat.autoBuild && nat.wood >= BUILD.farm.wood) {
-    const i = ringSearch(s, nat.cx, nat.cy, 3, 16, (i, x, y) =>
+    const i = ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) =>
       buildable(s.world.tile[i]) && s.bgrid[i] < 0 && (x % 2 === 1 || y % 2 === 1));
     if (i >= 0) { nat.wood -= BUILD.farm.wood; farm = addBuilding(s, "farm", nat.id, i % n, (i / n) | 0); }
   }
@@ -308,6 +308,8 @@ function finishWork(s, p, season) {
   else p.state = "idle";
 }
 
+// ตายจากการต่อสู้ (เรียกจากชั้นแอ็กชัน)
+export function slay(s, id, cause) { const p = s.people.find(q => q.id === id); if (p) kill(s, p, cause); }
 function kill(s, p, cause) {
   if (!p.alive) return;
   releaseWork(s, p);
@@ -329,6 +331,7 @@ function stepPerson(s, p, c, night) {
     else { p.hunger += 12; if (p.hunger >= 100) return kill(s, p, "อดอาหาร"); }
   }
 
+  if (p.controlled) return;                        // ผู้เล่นสิงร่างอยู่ ไม่ต้องคิดเอง
   if (p.order >= 0) {                              // คำสั่งเดินจากผู้เล่น
     releaseWork(s, p); p.wait = 0;
     if (!goTo(s, p, p.order, "ordered")) p.state = "idle";
@@ -489,6 +492,21 @@ export function command(s, cmd) {
       if (!(x >= 0 && y >= 0 && x < n && y < n) || !passable(s.world.tile[y * n + x])) return fail("เดินไปตรงนั้นไม่ได้");
       p.order = y * n + x;
       if (p.state === "sleep") p.state = "idle";
+      return { ok: true };
+    }
+    case "possess": {
+      const p = s.people.find(q => q.id === cmd.person);
+      if (!p || !p.alive || p.nation !== nat.id) return fail("ไม่ใช่ประชากรของคุณ");
+      if (ageYears(s, p) < CFG.ADULT_AGE) return fail("เด็กยังสิงร่างไม่ได้");
+      if (!p.cls) { if (!CLASSES[cmd.cls]) return fail("ต้องเลือกอาชีพก่อน"); p.cls = cmd.cls; p.lvl = 1; p.xp = 0; p.hp = -1; }
+      for (const q of s.people) if (q.nation === nat.id && q.controlled) q.controlled = false;
+      releaseWork(s, p);
+      if (p.carry) { nat[p.carry.kind] += p.carry.amt; p.carry = null; }
+      p.controlled = true; p.state = "idle"; p.path = null; p.order = -1; p.wait = 0;
+      return { ok: true };
+    }
+    case "release": {
+      for (const q of s.people) if (q.nation === nat.id && q.controlled) { q.controlled = false; q.state = "idle"; q.path = null; }
       return { ok: true };
     }
   }

@@ -53,3 +53,37 @@ for (const p of sim.people) assert(Number.isFinite(p.x) && Number.isFinite(p.y),
   console.log("คำสั่งคุมประเทศ: ผ่าน");
 }
 console.log("ผ่าน");
+
+// ---------- สิงร่างและต่อสู้ ----------
+{
+  const { createAction, enter, update, maxHp } = await import("../src/action.js");
+  const { generateWorld } = await import("../src/world.js");
+  const { createSim, step, command } = await import("../src/sim.js");
+  const s = createSim(generateWorld());
+  for (let i = 0; i < 600; i++) step(s);
+  const p = s.people.find(q => q.nation === 2 && q.alive && (s.t - q.born) / 1440 / 8 >= 14) || s.people.find(q => q.nation === 2);
+  console.assert(!command(s, { type: "possess", nation: 1, person: p.id, cls: "sword" }).ok, "สิงร่างคนของประเทศอื่นต้องไม่ได้");
+  console.assert(!command(s, { type: "possess", nation: 2, person: p.id }).ok, "ต้องเลือกอาชีพก่อน");
+  const r = command(s, { type: "possess", nation: 2, person: p.id, cls: "sword" });
+  if (!r.ok) throw new Error("สิงร่างไม่ได้: " + r.error);
+  const a = createAction(s); enter(a, p);
+  if (p.hp !== maxHp(a, p)) throw new Error("พลังชีวิตเริ่มต้นผิด");
+  const x0 = p.x; for (let i = 0; i < 30; i++) step(s);
+  if (p.x !== x0 || !p.controlled) throw new Error("ร่างที่ถูกสิงต้องไม่เดินเอง");
+  // เดินออกนอกเขตแดนแล้วสู้ไปเรื่อยๆ จนได้ประสบการณ์หรือจนตาย
+  const nat = s.nations[2]; let kills = 0, dir = 0;
+  for (let i = 0; i < 60 * 240 && a.hero; i++) {
+    if (i % 240 === 0) dir = a.rand() * 6.283;
+    const far = Math.hypot(p.x - nat.cx, p.y - nat.cy) > 60;
+    const near = a.monsters.find(m => Math.hypot(m.x - p.x, m.y - p.y) < 8);
+    const mx = near ? Math.sign(near.x - p.x) : far ? Math.sign(nat.cx - p.x) : Math.cos(dir), my = near ? Math.sign(near.y - p.y) : far ? Math.sign(nat.cy - p.y) : Math.sin(dir);
+    const before = a.bag.gold;
+    update(a, 1 / 60, { mx, my, attack: true, skill: true, potion: p.hp < 40 });
+    if (a.bag.gold > before) kills++;
+    if (!Number.isFinite(p.x + p.y + p.hp)) throw new Error("ค่าตัวละครเพี้ยน");
+  }
+  console.log(`สิงร่าง: ฆ่า ${kills} ตัว เลเวล ${p.lvl} ทอง ${a.bag.gold} ${a.fallen ? "ตายแล้ว (" + a.fallen.by + ")" : "ยังรอด hp " + Math.round(p.hp)}`);
+  if (kills === 0) throw new Error("ไม่เจอสัตว์ประหลาดเลย");
+  if (a.fallen && p.alive) throw new Error("ตายแล้วแต่ร่างยังอยู่");
+  console.log("สิงร่าง: ผ่าน");
+}

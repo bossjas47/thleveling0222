@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>เจ็ดอาณาจักร</title>
-<meta name="claude:search" content="เกมจำลองโลกแฟนตาซียุคกลางแบบ pixel มองจากด้านบน มี 7 ประเทศที่ประชากรทำไร่ ตัดไม้ สร้างบ้าน เกิดและตายเอง ผู้เล่นเลือกประเทศ สั่งสร้างบ้าน ไร่ โกดัง ตั้งนโยบาย และสั่งงานประชากรรายคน A top-down pixel medieval fantasy world simulation, a god game or colony sim with seven nations; pick a nation, place buildings, set policy and give orders to villagers.">
+<meta name="claude:search" content="เกมจำลองโลกแฟนตาซียุคกลางแบบ pixel มองจากด้านบน มี 7 ประเทศที่ประชากรทำไร่ ตัดไม้ สร้างบ้าน เกิดและตายเอง ผู้เล่นเลือกประเทศ สั่งสร้างบ้าน ไร่ โกดัง ตั้งนโยบาย สั่งงานประชากรรายคน และสิงร่างประชากรออกไปสู้สัตว์ประหลาดเก็บเลเวลด้วย 9 อาชีพ A top-down pixel medieval fantasy world simulation, a god game or colony sim with seven nations; pick a nation, place buildings, set policy, give orders to villagers, and possess a villager to fight monsters in real time with nine classes.">
 <style>
   :root { --bg:#15100c; --panel:#2a1f16; --panel2:#3a2b1e; --line:#6b5230; --gold:#e3b758; --text:#f1e6cf; --dim:#b9a888; }
   * { box-sizing:border-box; }
@@ -35,12 +35,26 @@
   #modebar { position:absolute; left:8px; right:8px; top:8px; display:none; align-items:center; gap:8px; background:rgba(24,16,10,.92);
     border:1px solid var(--gold); border-radius:4px; padding:4px 4px 4px 10px; font-size:13px; }
   #modetext { flex:1; }
-  #pick { position:absolute; inset:0; background:rgba(12,8,5,.78); display:flex; align-items:center; justify-content:center; padding:16px; }
+  #pick { position:fixed; z-index:5; inset:0; background:rgba(12,8,5,.78); display:flex; align-items:center; justify-content:center; padding:16px; }
   #pick > div { background:linear-gradient(#32251a,#251b13); border:2px solid var(--gold); border-radius:6px; padding:16px; max-width:340px; width:100%; }
   #pick h1 { font-size:18px; margin:0 0 2px; color:var(--gold); text-align:center; }
   #pick p { font-size:13px; color:var(--dim); margin:0 0 12px; text-align:center; }
   #picklist { display:grid; gap:6px; }
   #picklist button { display:flex; align-items:center; gap:8px; font-size:15px; min-height:40px; }
+  #hud { position:absolute; left:8px; top:8px; width:190px; display:none; background:rgba(24,16,10,.88); border:1px solid var(--gold); border-radius:4px; padding:6px 8px; font-size:12px; line-height:1.45; pointer-events:none; }
+  #hud b { color:var(--gold); }
+  .bar { height:9px; background:#1a120c; border:1px solid #000; border-radius:2px; margin:2px 0; overflow:hidden; }
+  .bar > div { height:100%; width:0; }
+  #hpbar > div { background:linear-gradient(#ff6a5a,#c8281e); } #xpbar { height:5px; } #xpbar > div { background:linear-gradient(#ffe27a,#d49a1c); }
+  #pad { position:absolute; right:10px; bottom:12px; display:none; grid-template-columns:auto auto; gap:8px; align-items:end; justify-items:end; }
+  #pad button { border-radius:50%; width:62px; height:62px; padding:0; font-size:13px; font-weight:700; background:radial-gradient(#5a4430,#2e2116); border:2px solid var(--gold); touch-action:none; user-select:none; -webkit-user-select:none; line-height:1.15; }
+  #pad #bAtk { width:84px; height:84px; font-size:16px; background:radial-gradient(#b0402a,#5a1a10); }
+  #pad button small { display:block; font-size:10px; font-weight:400; color:var(--dim); }
+  #pad button:disabled { opacity:.5; }
+  #leave { position:absolute; right:8px; top:8px; display:none; }
+  #hint { position:absolute; left:10px; bottom:14px; font-size:12px; color:var(--dim); background:rgba(24,16,10,.7); padding:2px 8px; border-radius:3px; display:none; pointer-events:none; }
+  #picklist button span { margin-left:auto; text-align:right; }
+  #pickbox { max-height:100%; overflow:auto; }
   #card { border-top:2px solid var(--line); padding:8px 12px; font-size:13px; line-height:1.6; display:none; }
   #card h2 { font-size:14px; margin:0 0 2px; display:flex; align-items:center; gap:7px; color:var(--gold); }
   #card .x { margin-left:auto; min-height:28px; padding:2px 9px; }
@@ -65,9 +79,13 @@
     <div id="modebar"><span id="modetext"></span><button id="modedone">เสร็จ</button></div>
     <div id="toast"></div>
     <div id="feed"></div>
-    <div id="pick"><div>
-      <h1>เจ็ดอาณาจักร</h1>
-      <p>เลือกประเทศที่คุณจะปกครอง</p>
+    <div id="hud"><div id="hudname"></div><div class="bar" id="hpbar"><div></div></div><div id="hudhp"></div><div class="bar" id="xpbar"><div></div></div><div id="hudbag"></div></div>
+    <button id="leave">ออกจากร่าง</button>
+    <div id="hint">ลากนิ้วบนจอเพื่อเดิน · คีย์บอร์ด: WASD เดิน, Space โจมตี, E สกิล, Q ยา</div>
+    <div id="pad"><button id="bPot">ยา<small id="potn"></small></button><button id="bSkill">สกิล<small id="skn"></small></button><span></span><button id="bAtk">โจมตี</button></div>
+    <div id="pick"><div id="pickbox">
+      <h1 id="picktitle">เจ็ดอาณาจักร</h1>
+      <p id="pickdesc">เลือกประเทศที่คุณจะปกครอง</p>
       <div id="picklist"></div>
     </div></div>
   </div>

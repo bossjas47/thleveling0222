@@ -62,3 +62,25 @@ export const TRAITS = [
   { name: "กินน้อย",  work: 1,    eat: 0.75 },
   { name: "ธรรมดา",  work: 1,    eat: 1 },
 ];
+
+// อาชีพสำหรับโหมดสิงร่าง: โจมตีปกติ 1 แบบ + สกิล 1 อย่าง
+// kind: melee (ฟันเป็นวง) | shot (ยิง)   range = ช่อง, arc = ครึ่งมุมเป็นเรเดียน, cd = วินาที
+export const CLASSES = {
+  sword:    { name: "ดาบ",      hp: 110, speed: 4.4, atk: { kind: "melee", dmg: 11, range: 1.7, arc: 1.1, cd: 0.42 }, skill: { name: "ฟันหมุน",    type: "spin",   cd: 6,  power: 2.0, radius: 2.4 } },
+  saber:    { name: "กระบี่",    hp: 95,  speed: 4.8, atk: { kind: "melee", dmg: 7,  range: 2.0, arc: 0.5, cd: 0.26 }, skill: { name: "แทงทะลวง",  type: "dash",   cd: 5,  power: 2.4, radius: 4.5 } },
+  great:    { name: "ดาบยักษ์",  hp: 130, speed: 3.8, atk: { kind: "melee", dmg: 22, range: 2.2, arc: 1.3, cd: 0.9 },  skill: { name: "ผ่าปฐพี",    type: "slam",   cd: 8,  power: 2.6, radius: 3.0 } },
+  shield:   { name: "โล่",       hp: 170, speed: 4.0, atk: { kind: "melee", dmg: 8,  range: 1.5, arc: 1.0, cd: 0.5 },  skill: { name: "ตั้งโล่",     type: "guard",  cd: 10, power: 4.0, radius: 2.0 } },
+  fighter:  { name: "ไฟเตอร์",   hp: 120, speed: 4.8, atk: { kind: "melee", dmg: 6,  range: 1.3, arc: 0.9, cd: 0.2 },  skill: { name: "หมัดทะลวง",  type: "punch",  cd: 5,  power: 3.2, radius: 1.8 } },
+  bow:      { name: "ธนู",       hp: 85,  speed: 4.6, atk: { kind: "shot",  dmg: 9,  range: 9,   speed: 16, cd: 0.5 },  skill: { name: "ยิงสามดอก",  type: "volley", cd: 5,  power: 1.3, radius: 0 } },
+  mage:     { name: "เวทย์",     hp: 75,  speed: 4.2, atk: { kind: "shot",  dmg: 12, range: 8,   speed: 11, cd: 0.7, splash: 1.1 }, skill: { name: "ระเบิดเวท", type: "blast", cd: 7, power: 2.6, radius: 2.6 } },
+  healer:   { name: "รักษา",     hp: 90,  speed: 4.3, atk: { kind: "shot",  dmg: 7,  range: 7,   speed: 12, cd: 0.55 }, skill: { name: "ฟื้นพลัง",    type: "heal",   cd: 8,  power: 0.45, radius: 0 } },
+  assassin: { name: "แอสซาซิน",  hp: 80,  speed: 5.4, atk: { kind: "melee", dmg: 8,  range: 1.3, arc: 0.8, cd: 0.22 }, skill: { name: "พริบตา",     type: "blink",  cd: 6,  power: 3.5, radius: 6 } },
+};
+// สัตว์ประหลาดในป่านอกเขตแดน ยิ่งไกลเมืองยิ่งเลเวลสูง
+export const MONSTERS = {
+  slime:    { name: "สไลม์",        hp: 22, dmg: 4,  speed: 1.8, xp: 6,  gold: 2 },
+  wolf:     { name: "หมาป่า",       hp: 30, dmg: 6,  speed: 3.6, xp: 9,  gold: 3 },
+  goblin:   { name: "ก็อบลิน",      hp: 36, dmg: 7,  speed: 2.8, xp: 11, gold: 6 },
+  skeleton: { name: "โครงกระดูก",   hp: 44, dmg: 9,  speed: 2.4, xp: 14, gold: 7 },
+  golem:    { name: "โกเลมน้ำแข็ง", hp: 90, dmg: 14, speed: 1.6, xp: 30, gold: 14 },
+};
