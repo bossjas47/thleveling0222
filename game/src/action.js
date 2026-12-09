@@ -6,7 +6,7 @@ import { raidPylon } from "./realm.js";
 import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
 import { cursed } from "./peril.js";
-import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, weatherOf, WEATHER, crewOf, crewAdd, crewXp, crewStats } from "./extra.js";
+import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, weatherOf, WEATHER, crewOf } from "./extra.js";
 import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire } from "./hunter.js";
 import { RANKS, makeGear, typeFor, rollRank, gearSync, fxLines, spOf, extraScore, gearBonus } from "./gear.js";
 import { skSync, skLv, skPow, skCdK, skMp, skDef, clsDef, CLS, CLS_MP, formOpen, manaMax, manaRegen, sumCap, dragonLv, dragonMul, crushR, SK_REQ, empLv } from "./skills.js";
@@ -104,8 +104,7 @@ export function enter(a, person) {
   a.atkCd = a.skillCd = a.guard = a.swing = 0; a.pcd = [0, 0, 0, 0]; a.fcd = [0, 0, 0, 0]; a.buff = {}; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0;
   a.allies = [];
   a.army.forEach((u, i) => { if (!u.sum) u.sum = u.tint === "shadow" ? "shadow" : "undead"; if (!u.dead && !u.in && MONSTERS[u.kind]) fieldUnit(a, u, person.x + Math.cos(i * 2.1) * 1.5, person.y + Math.sin(i * 2.1) * 1.5); });
-  crewOf(a.bag).forEach((c, i) => { if (!c.on || !MONSTERS[c.kind]) return; const st = crewStats(c, MONSTERS[c.kind], !!BOSSY[c.kind]); Object.assign(addAlly(a, c.kind, `${MONSTERS[c.kind].name} ${"★".repeat(c.star)} ลว.${c.lvl}`, person.x + Math.cos(i * 2.1 + 1) * 1.8, person.y + Math.sin(i * 2.1 + 1) * 1.8, st.hp, st.dmg, (MONSTERS[c.kind].speed || 3) + 1.2, Infinity), { crew: c.id }); });
-  const pet = a.bag.pet; if (pet && MONSTERS[pet.kind]) Object.assign(addAlly(a, pet.kind, `สัตว์เลี้ยง ${MONSTERS[pet.kind].name}`, person.x - 1, person.y + 0.6, Math.round(pet.max * 1.5), pet.dmg * 1.2, MONSTERS[pet.kind].speed + 1.2, Infinity), { pet: true });
+  { const L = crewOf(a.bag), back = L.length * 30 + (a.bag.pet ? 30 : 0); if (back) { a.bag.gold += back; L.length = 0; delete a.bag.pet; say(a, person.x, person.y - 2.4, `ระบบลูกน้องและสัตว์เลี้ยงปิดแล้ว คืนทอง ${back}`, "#ffd24a"); } }   // ไม่มีมอนเป็นพวกแล้ว
 }
 // รวมพล: หน่วยพิเศษจากค่ายประจำสายออกมาสู้ข้างจักรพรรดิ จนครบ n หน่วย (ล้มจริง ประเทศเสียกำลังพลจริงผ่าน onTroop)
 export const rallyCap = bag => Math.min(40, 10 + Math.floor(empLv(H(bag)) / 2));
@@ -229,11 +228,6 @@ export function hit(a, m, dmg, kx, ky) {
   a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx), crit, el: a.el });
   if (m.hp > 0) return;
   const guardian = !!(a.cave && (m.inst || (m.beast && m.beast.dg !== undefined)));
-  if (!m.beast && MONSTERS[m.kind] && ((m.inst && a.rand() < 0.2) || (!m.inst && m.elite && a.rand() < 0.1))) {      // จับเป็นลูกน้อง
-    const r = crewAdd(a.bag, m.kind, m.lvl);
-    if (!r.full) { say(a, p.x, p.y - 3.4, r.dup ? `${MONSTERS[m.kind].name} ดาวขึ้นเป็น ${r.c.star}` : `ได้ลูกน้อง ${MONSTERS[m.kind].name}`, "#ffd24a"); if (a.onCrew) a.onCrew(r); }
-  }
-  for (const c of crewXp(a.bag, 2 + m.lvl * 2)) say(a, p.x, p.y - 3, `${MONSTERS[c.kind].name} เลเวล ${c.lvl}`, "#9fe8ff");
   if (guardian || (m.elite && a.rand() < 0.06)) { const id = addRune(a.bag, a.rand()); say(a, p.x, p.y - 2.6, `ได้${RUNES[id].name}`, "#9fe8ff"); }
   if (m.inst && a.cave) { a.cave.won = true; a.bag.potions += 1; a.events.push({ type: "levelup", x: p.x, y: p.y }); if (a.onInst) a.onInst(a.cave.inst); }
   else if (guardian) { a.cave.won = true; a.bag.potions += 2; give(a, relic(a, a.cave.floor)); a.events.push({ type: "levelup", x: p.x, y: p.y }); }   // ผู้เฝ้าล้ม: ของถ้ำหนึ่งชิ้น
@@ -242,12 +236,6 @@ export function hit(a, m, dmg, kx, ky) {
   if (!m.beast || guardian) { const k = onKill(a.bag, a.sim.world.seed, a.sim.t, m, gold, guardian, a.cave ? a.cave.floor : 0); if (k.bounty) say(a, m.x, m.y - 2.2, "ค่าหัว! ทอง +50%", "#ffd24a"); if ((m.elite || guardian) && a.rand() < (guardian ? 1 : 0.25)) { H(a.bag).gems++; say(a, p.x, p.y - 2.3, "ได้อัญมณี 1 เม็ด", "#7fd8ff"); } }
   a.events.push({ type: "poof", x: m.x, y: m.y });
   if (!m.pyl) a.corpses.push({ x: m.x, y: m.y, kind: m.kind, lvl: m.lvl, max: m.max, dmg: m.dmg, t: 30, boss: !!(m.inst || BOSSY[m.kind] || (m.beast && (m.beast.world || m.beast.dg !== undefined))) });
-  if (a.tame && !m.beast && !m.elite && m.kind !== "boss" && !a.cave && (!a.bag.pet || m.lvl > a.bag.pet.lvl) && a.rand() < 0.08) {      // มีคอกสัตว์: จับสัตว์ประหลาดมาเป็นคู่หู (ตัวที่เลเวลสูงกว่าแทนตัวเก่า)
-    a.bag.pet = { kind: m.kind, lvl: m.lvl, max: m.max, dmg: m.dmg };
-    for (let i = a.allies.length - 1; i >= 0; i--) if (a.allies[i].pet) a.allies.splice(i, 1);
-    Object.assign(addAlly(a, m.kind, `สัตว์เลี้ยง ${def.name}`, m.x, m.y, Math.round(m.max * 1.5), m.dmg * 1.2, def.speed + 1.2, Infinity), { pet: true });
-    say(a, m.x, m.y - 1.9, `จับ${def.name}เลเวล ${m.lvl} เป็นสัตว์เลี้ยงได้!`, "#ffe27a"); if (a.onPet) a.onPet();
-  }
   if (m.parasite) for (let i = 0; i < 2; i++) addAlly(a, "slime", "แมลงปรสิต", m.x + i * 0.5, m.y, 30 + p.lvl * 6, 5 + p.lvl * 2, 3.6, 30, "#9be04a");
   a.bag.gold += gold; p.xp += xp;
   say(a, m.x, m.y - 1.3, `+${xp} ประสบการณ์ · +${gold} ทอง${rk < 1 ? (gapK(p.lvl, m.lvl) < 1 ? " (มอนอ่อนเกินไป)" : " (ล่าชนิดนี้ซ้ำมากไป)") : ""}`, rk < 1 ? "#a8a8a8" : "#9fe08a");

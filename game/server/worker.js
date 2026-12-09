@@ -179,6 +179,7 @@ export class World extends DurableObject {
     }
     if (cmd.type === "withdraw" && pl) { const a = Math.floor(Number(cmd.amt) || 0); if (a >= 1 && this.sim.nations[c.nation].gold >= a) pl.credit = (pl.credit || 0) + a; }   // ทองที่ถอนจากคลังเข้ากระเป๋า เซิร์ฟเวอร์รู้เอง
     if (cmd.type === "slay" && !hero) return false;
+    if (cmd.type === "raise") { const sl = pl && pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.sl; cmd.sk = clamp(Math.floor(Number(cmd.sk) || 0), 0, Array.isArray(sl) ? clamp(Math.floor(Number(sl[0]) || 1), 1, 10) : 1); }   // เลเวลสกัดเงาไม่เกินที่เซฟไว้
     if (cmd.type === "comeback") { if (!pl || pl.cb || !(pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.lvls >= 1)) return false; pl.cb = 1; }   // คนละครั้ง เฉพาะผู้เล่นที่มีความก้าวหน้าเดิม
     return true;
   }

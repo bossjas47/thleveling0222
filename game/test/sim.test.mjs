@@ -222,6 +222,12 @@ console.log("ผ่าน");
   for (let i = 0; i < 6; i++) if (command(s, { type: "raise", nation: 1 }).ok) n++;
   if (n !== 3 || sh.pop !== p0 + 3) throw new Error(`ปลุกเงาได้ ${n} ควรได้ 3 (ติดเพดานบ้าน)`);
   if (command(s, { type: "raise", nation: 0 }).ok) throw new Error("สายอื่นปลุกเงาได้");
+  { sh.popCap = sh.pop + 100; sh.raisedDay = 0; let k = 0; for (let i = 0; i < 40; i++) if (command(s, { type: "raise", nation: 1 }).ok) k++;
+    if (k !== 8) throw new Error(`ไม่มีเลเวลสกิลต้องปลุกได้วันละ 8 ได้ ${k}`);
+    sh.raisedDay = 0; k = 0; for (let i = 0; i < 40; i++) if (command(s, { type: "raise", nation: 1, sk: 10 }).ok) k++;
+    if (k !== 28) throw new Error(`สกัดเงาเลเวล 10 ต้องปลุกได้วันละ 28 ได้ ${k}`);
+    sh.raisedDay = 0; k = 0; for (let i = 0; i < 40; i++) if (command(s, { type: "raise", nation: 1, sk: 999 }).ok) k++;
+    if (k !== 28) throw new Error("เลเวลสกิลเกิน 10 ต้องถูกตัดเหลือ 28"); }
   // สนธิสัญญา: ผู้เล่นสองคนเสนอและรับ แล้วโจมตีกันไม่ได้จนกว่าจะฉีก
   command(s, { type: "join", nation: 5 });
   command(s, { type: "pact", nation: 1, target: 5 });
@@ -890,7 +896,7 @@ console.log("ผ่าน");
     const p = s.people.find(q => q.nation === nid && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16);
     ok(command(s, { type: "possess", nation: nid, person: p.id, cls: "sword" }).ok, "สิงร่างไม่ได้");
     const a = ACT.createAction(s); a.onSlay = (id, c) => slay(s, id, c); a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: 30, st: { str: 20, vit: 40, agi: 0, int: 0, per: 0 }, rs: { 4: ["split", "nova"], 0: ["pull", "frost"], 1: ["shock"], 2: ["venom"] }, runes: {}, crew: [{ id: 1, kind: "wolf", lvl: 5, xp: 0, star: 2, on: 1, away: 0 }], crewId: 1, mount: { lvl: 1, kind: "golem", own: ["golem", "slime"] } };
-    ACT.enter(a, p); ok(a.allies.some(u => u.crew === 1), "ลูกน้องต้องออกมาตอนเข้าร่าง");
+    const g0 = a.bag.gold || 0; ACT.enter(a, p); ok(!a.allies.length && !EX.crewOf(a.bag).length && a.bag.gold === g0 + 30, "ลูกน้องเก่าต้องถูกคืนเป็นทอง ไม่ออกมาสู้");
     const nat = s.nations[nid]; p.hp = 1e6;
     for (let d = 34; d < 90 && Math.hypot(p.x - nat.cx, p.y - nat.cy) < 33; d++) for (let an = 0; an < 6.28; an += 0.3) { const x = nat.cx + Math.cos(an) * d, y = nat.cy + Math.sin(an) * d, t = s.world.tile[(y | 0) * s.world.n + (x | 0)]; if (t >= 2 && t <= 8) { p.x = x; p.y = y; break; } }
     const mk = (elite) => a.monsters.push({ id: a.nextId++, kind: "goblin", lvl: 5, x: p.x + 1.5, y: p.y, hp: 4000, max: 4000, dmg: 1, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, elite });
@@ -900,7 +906,7 @@ console.log("ผ่าน");
     for (let i = 0; i < 60 * 12 && a.hero; i++) { p.hp = 1e6; inp.skill = i % 90 === 0; inp.path = i % 90 === 30 ? (i / 90 | 0) % 4 : -1; inp.attack = i % 20 === 0; if (i % 90 === 0) { a.skillCd = 0; a.mp = 999; a.pcd = [0, 0, 0, 0]; if (a.monsters.length < 2) mk(false); } ACT.update(a, 1 / 60, inp); a.events.length = 0; }
     ok(a.hero, "ร่างต้องยังอยู่"); ok(a.zones.length > 0 || a.dealt > 0, `สาย ${nid}: สกิลต้องทำอะไรสักอย่าง (ว่ายน้ำ ${a.swim} ศัตรู ${a.monsters.length} พักสกิล ${a.skillCd})`);
     // จับลูกน้องจากตัวหัวหน้า
-    const r0 = a.rand; a.rand = () => 0.01; mk(true); ACT.finish(a, a.monsters[a.monsters.length - 1]); a.rand = r0; ok(EX.crewOf(a.bag).some(c => c.kind === "goblin"), "ล้มตัวหัวหน้าต้องมีโอกาสได้ลูกน้อง");
+    const r0 = a.rand; a.rand = () => 0.01; mk(true); ACT.finish(a, a.monsters[a.monsters.length - 1]); a.rand = r0; ok(!EX.crewOf(a.bag).length && !a.bag.pet, "ล้มมอนต้องไม่ได้ลูกน้องหรือสัตว์เลี้ยง");
     // โกเลมปีนเขา สไลม์ข้ามน้ำ
     const w = s.world, find = f => { for (let r = 1; r < 300; r++) for (let k = 0; k < 64; k++) { const x = Math.round(p.x + Math.cos(k / 64 * 6.283) * r), y = Math.round(p.y + Math.sin(k / 64 * 6.283) * r); if (x > 2 && y > 2 && x < w.n - 2 && y < w.n - 2 && f(w.tile[y * w.n + x])) return [x + 0.5, y + 0.5]; } return null; };
     a.monsters.length = 0; a.zones.length = 0; const idle = { mx: 0, my: 0, attack: false, skill: false, path: -1 };
