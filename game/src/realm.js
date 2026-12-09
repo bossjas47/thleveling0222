@@ -286,6 +286,33 @@ function spawnWorldBoss(s, api) {
   for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${def.name} เลเวล ${lvl} ปรากฏตัวแล้ว อยู่ 2 วัน เข้าร่างผู้กล้าไปสู้หรือส่งหน่วยพิเศษไปช่วยได้ที่แท็บ "กองทัพ" รางวัลแบ่งตามความเสียหาย อันดับ 1 ถึง 3 ได้อัญมณีเพิ่ม`, p.x, p.y, "บอสโลกปรากฏตัว", "bad");
   R.bossAt = s.t + 5 * DAY;
 }
+// กลไกเรด: เลือดถึง 70% และ 40% บอสกางเกราะ (รับความเสียหาย 10%) และตั้งเสาพลัง 3 ต้นรอบตัว
+// ทำลายเสาครบใน 90 นาทีเกม = เกราะแตก บอสมึน 30 นาที รับความเสียหาย 1.5 เท่า · ไม่ทัน = บอสฟื้นเลือด 8%
+export const RAID_AT = [0.7, 0.4], RAID_TIME = 90, RAID_BREAK = 30, PYLON_EL = ["fire", "frost", "shock", "venom", "dark"];
+function raidPhase(s, api, b) {
+  if (b.kind !== "wboss" || b.gate) return;
+  if (b.sh) {
+    if (s.t >= b.sh.until) { b.sh = null; b.hp = Math.min(b.max, b.hp + Math.round(b.max * 0.08)); b.fail = s.t; for (const k in b.hit) api.news(s, s.nations[k], "boss", "ทำลายเสาพลังไม่ทัน อสูรบรรพกาลดูดพลังฟื้นเลือด 8%", b.x, b.y, "เกราะบอสยังอยู่", "bad"); }
+    return;
+  }
+  const ph = b.ph || 0;
+  if (ph >= RAID_AT.length || b.hp > b.max * RAID_AT[ph] || !(Object.keys(b.hit || {}).length)) return;
+  b.ph = ph + 1; const w = s.world, hp = Math.max(60, Math.round(b.max * 0.025)), py = [];
+  for (let k = 0; k < 3; k++) {
+    let x = b.x, y = b.y;
+    for (let r = 6; r >= 2; r--) { const X = b.x + Math.cos(k * 2.094 + ph * 1.05 + b.id) * r, Y = b.y + Math.sin(k * 2.094 + ph * 1.05 + b.id) * r; if (X > 1 && Y > 1 && X < w.n - 1 && Y < w.n - 1 && passable(w.tile[(Y | 0) * w.n + (X | 0)])) { x = X; y = Y; break; } }
+    py.push({ x, y, hp, max: hp, el: PYLON_EL[(b.id + k + ph * 2) % 5] });
+  }
+  b.sh = { until: s.t + RAID_TIME, py };
+  for (const k in b.hit) api.news(s, s.nations[k], "boss", "อสูรบรรพกาลกางเกราะ! แยกกันไปทำลายเสาพลัง 3 ต้นรอบตัวมันให้ทันเวลา ใช้ธาตุที่ต่างจากสีเสาจะแรง 2 เท่า", b.x, b.y, "บอสกางเกราะ", "bad");
+}
+// ผู้กล้ารายงานความเสียหายต่อเสาพลัง
+export function raidPylon(s, nat, b, k, d) {
+  const py = b.sh && b.sh.py[k]; if (!py || py.hp <= 0 || !(d > 0)) return false;
+  d = Math.min(py.hp, d); py.hp -= d; b.hit[nat.id] = (b.hit[nat.id] || 0) + d; b.hold = s.t + 3;
+  if (b.sh.py.every(q => q.hp <= 0)) { b.sh = null; b.brk = s.t + RAID_BREAK; }
+  return true;
+}
 // อันดับความเสียหายของเรด เรียงจากมากไปน้อย
 export const raidRank = b => Object.keys(b.hit || {}).map(k => [Number(k), b.hit[k]]).filter(e => e[1] > 0).sort((a, c) => c[1] - a[1] || a[0] - c[0]);
 // เรียกจาก stepBeasts ทุกนาทีเกม แทนการเดินเข้าเมือง
@@ -307,6 +334,7 @@ export function stepWorldBoss(s, api, b, i) {
     for (const o of s.nations) if (o.player && !(b.hit[o.id] > 0)) api.news(s, o, "boss", `${def.name}ถูกประเทศอื่นปราบไปแล้ว`, b.x, b.y, "บอสโลกถูกปราบ", "good");
     return;
   }
+  raidPhase(s, api, b);
   if (s.t > b.until && s.t >= b.hold) { s.beasts.splice(i, 1); R.bossAt = s.t + 3 * DAY; for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${def.name}จากไปแล้วโดยไม่มีใครปราบได้`, b.x, b.y, "บอสโลกจากไป", "bad"); return; }
   if ((s.t + b.id * 7) % 60 !== 0) return;
   // ประเทศที่ไม่มีผู้เล่นเข้าช่วยเมื่อมีผู้เล่นเปิดศึกแล้ว

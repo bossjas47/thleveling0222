@@ -911,5 +911,27 @@ console.log("ผ่าน");
   command(s, { type: "beast", nation: 0, id: b.id, dmg: 100, el: "frost" }); ok(b.hp === 99800 && b.el === "frost", "ธาตุของประเทศเดียวกันต้องไม่เกิดปฏิกิริยาร่วม");
   command(s, { type: "beast", nation: 1, id: b.id, dmg: 100, el: "shock" }); ok(b.hp === 99650 && !b.el && b.rx === s.t, "ต่างประเทศต่างธาตุต้องแรง 1.5 เท่า");
   command(s, { type: "beast", nation: 1, id: b.id, dmg: 100, el: "bogus" }); ok(b.hp === 99550, "ธาตุปลอมต้องไม่มีผล");
-  console.log("ลูกน้อง พาหนะ รูนรูปทรง ตื่นพลังประจำสาย: ผ่าน");
+  // เรดมีกลไก: เกราะ เสาพลัง เกราะแตก และฟื้นเลือดเมื่อไม่ทัน
+  { const RM = await import("../src/realm.js");
+    for (let i = s.beasts.length - 1; i >= 0; i--) if (s.beasts[i].world) s.beasts.splice(i, 1);
+    const c = s.nations[0], rb = { id: s.nextId++, kind: "wboss", lvl: 3, x: c.cx + 40.5, y: c.cy + 0.5, hp: 10000, max: 10000, dmg: 1, target: -1, world: true, hold: 0, gone: false, until: s.t + 99999, hit: {}, aid: {} }; s.beasts.push(rb);
+    const run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
+    run(3); ok(!rb.sh, "ยังไม่มีใครตี ต้องยังไม่กางเกราะ");
+    command(s, { type: "beast", nation: 0, id: rb.id, dmg: 3100 }); run(2); ok(rb.sh && rb.sh.py.length === 3 && rb.ph === 1, "เลือดถึง 70% ต้องกางเกราะและตั้งเสา 3 ต้น");
+    ok(!command(s, { type: "pylon", nation: 0, id: rb.id, k: 7, dmg: 50 }).ok, "เสาที่ไม่มีต้องถูกปฏิเสธ");
+    for (let k = 0; k < 3; k++) ok(command(s, { type: "pylon", nation: k === 2 ? 1 : 0, id: rb.id, k, dmg: 1e6 }).ok, "ตีเสาไม่ได้");
+    ok(!rb.sh && rb.brk > s.t && rb.hit[1] === rb.max * 0.025, "เสาครบต้องเกราะแตก และคนตีเสาได้แต้มความเสียหาย");
+    run(RM.RAID_BREAK + 2); command(s, { type: "beast", nation: 0, id: rb.id, dmg: 3000 }); run(2); ok(rb.sh && rb.ph === 2, "เลือดถึง 40% ต้องกางเกราะรอบสอง");
+    const hp0 = rb.hp; run(RM.RAID_TIME + 2); ok(!rb.sh && rb.fail && rb.hp > hp0 && rb.hp <= hp0 + 800 && !(rb.brk > s.t), `ทำลายเสาไม่ทันบอสต้องฟื้นเลือด 8% (${hp0} → ${rb.hp})`);
+    run(5); ok(!rb.sh, "กางเกราะครบ 2 รอบแล้วต้องไม่กางอีก");
+    // ฝั่งผู้กล้า: เสาโผล่เป็นเป้า ตีบอสตอนมีเกราะเข้า 10%
+    rb.ph = 0; rb.hp = 6900; run(2); ok(rb.sh, "ตั้งรอบใหม่ไม่ได้");
+    const hp = s.people.find(q => q.nation === 0 && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16); ok(command(s, { type: "possess", nation: 0, person: hp.id, cls: "sword" }).ok, "สิงร่างไม่ได้");
+    const a = ACT.createAction(s); a.bag.h = { as: { 3: 5 }, lvls: 30, st: { str: 30, vit: 40, agi: 0, int: 0, per: 0 } }; ACT.enter(a, hp); hp.x = rb.x - 1.2; hp.y = rb.y; hp.hp = 1e6;
+    const idle = { mx: 0, my: 0, attack: false, skill: false, path: -1 }; ACT.update(a, 1 / 60, idle);
+    const pm = a.monsters.filter(m => m.pyl), bm = a.monsters.find(m => m.beast === rb); ok(pm.length === 3 && bm, "เสาพลังต้องโผล่เป็นเป้าในโหมดผู้กล้า");
+    const b0 = bm.hp; ACT.hit(a, bm, 1000, 1, 0); ok(b0 - bm.hp < 400, "ตีบอสตอนมีเกราะต้องเข้าน้อย");
+    for (const m of pm) { m.hp = 0; } ACT.update(a, 1 / 60, idle); ok(!rb.sh && rb.brk > s.t && !a.monsters.some(m => m.pyl), "ทำลายเสาในโหมดผู้กล้าต้องทำให้เกราะแตก");
+    ACT.leave(a); }
+  console.log("ลูกน้อง พาหนะ รูนรูปทรง ตื่นพลังประจำสาย เรดมีกลไก: ผ่าน");
 }

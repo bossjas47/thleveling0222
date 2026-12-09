@@ -37,54 +37,71 @@ function shadowify(src, eyes) {
   g.fillStyle = "#aabeff"; for (const [x, y] of eyes || []) g.fillRect(x, y, 1, 1);
   return c;
 }
+// ทรงนักล่า: หัวเล็ก ตัวสูงเพรียว โค้ตยาวคอตั้ง ผมแหลม ตาเรืองแสง (แบบของเกมนี้เอง)
+const HAIR = { sword: "#1c1a26", saber: "#e8e2d0", great: "#3a2a22", shield: "#2a3040", fighter: "#5a2c1a", bow: "#2a3a22", mage: "#2c1c4a", healer: "#d8d0b8", assassin: "#12101a" };
 function heroSheet(color, cls, race) {
   const L = LOOK[cls], N = hex(color), N2 = mix(N, K, 0.4), { w, h } = HERO, R = RACE[race] || {};
-  const SKIN = hex(R.skin || "#f0c39a"), SKIN2 = mix(SKIN, K, 0.25), EYE = R.eye ? hex(R.eye) : K, eyes = [];
+  const SKIN = hex(R.skin || "#f0c39a"), SKIN2 = mix(SKIN, K, 0.25), EYE = hex(R.eye || "#7fd0ff"), eyes = [];
+  const HR = hex(HAIR[cls]), HR2 = mix(HR, WHITE, 0.35), C = L.body, C2 = L.body2, C3 = mix(L.body2, K, 0.35), LEG = L.legs || mix(L.body2, K, 0.5);
   const sheet = paint(w * 3, h, p => {
     for (let f = 0; f < 3; f++) {
-      const ox = f * w, bob = f === 1 ? -1 : 0;
-      p.ellipse(ox + 10, 24.5, 6, 1.6, SHADOW, 0.45);
-      // ขา
-      if (L.robe) { p.rect(ox + 5, 17 + bob, 10, 7 - bob, L.body2); p.rect(ox + 6, 17 + bob, 5, 7 - bob, L.body); p.rect(ox + 5, 23, 10, 1, L.trim || N); }
-      else {
-        const a = f === 1 ? 1 : 0, b = f === 2 ? 1 : 0;
-        p.rect(ox + 6, 19, 3, 5 - a, L.legs); p.rect(ox + 11, 19, 3, 5 - b, L.legs);
-        p.rect(ox + 6, 23 - a, 3, 1, K); p.rect(ox + 11, 23 - b, 3, 1, K);
-      }
-      // ลำตัว
-      p.rect(ox + 4, 11 + bob, 12, 9, K);
-      p.rect(ox + 5, 12 + bob, 10, 7, L.body); p.rect(ox + 12, 12 + bob, 3, 7, L.body2);
-      if (L.tabard) { p.rect(ox + 8, 12 + bob, 4, 7, N); p.rect(ox + 11, 12 + bob, 1, 7, N2); p.px(ox + 9, 14 + bob, GOLD); }
-      if (L.sash) { p.line(ox + 5, 12 + bob, ox + 14, 18 + bob, N); p.rect(ox + 5, 17 + bob, 10, 1, N2); }
-      else p.rect(ox + 5, 17 + bob, 10, 1, LEATHER[0]);
-      if (L.fur) { p.rect(ox + 4, 11 + bob, 12, 2, hex("#8a7458")); p.px(ox + 6, 13 + bob, hex("#8a7458")); p.px(ox + 12, 13 + bob, hex("#6a5640")); }
-      if (L.trim) { p.rect(ox + 9, 12 + bob, 2, 5, L.trim); p.rect(ox + 8, 13 + bob, 4, 1, L.trim); }
-      // แขน
-      const arm = L.bare ? SKIN : L.body2;
-      p.rect(ox + 3, 12 + bob, 2, 6, K); p.rect(ox + 3, 12 + bob, 2, 5, arm); p.rect(ox + 3, 17 + bob, 2, 1, SKIN2);
-      p.rect(ox + 15, 12 + bob, 2, 6, K); p.rect(ox + 15, 12 + bob, 2, 5, arm); p.rect(ox + 15, 17 + bob, 2, 1, SKIN);
-      if (L.bare) { p.rect(ox + 3, 15 + bob, 2, 2, N); p.rect(ox + 15, 15 + bob, 2, 2, N); }
-      // หัว
-      p.rect(ox + 5, 3 + bob, 10, 9, K);
-      p.rect(ox + 6, 4 + bob, 8, 7, SKIN); p.rect(ox + 12, 4 + bob, 2, 7, SKIN2);
-      p.px(ox + 10, 7 + bob, EYE); p.px(ox + 13, 7 + bob, EYE); eyes.push([ox + 10, 7 + bob], [ox + 13, 7 + bob]);
-      const y = bob;
+      const ox = f * w, bob = f === 1 ? -1 : 0, a = f === 1 ? 1 : 0, b = f === 2 ? 1 : 0, y = bob;
+      p.ellipse(ox + 10, 24.5, 5.5, 1.5, SHADOW, 0.45);
+      // ชายโค้ตด้านหลัง ปลิวตามจังหวะก้าว
+      const tail = L.robe ? 23 : 21;
+      p.rect(ox + 5 - b, 15 + y, 10 + a + b, tail - 15 - y, K); p.rect(ox + 6 - b, 15 + y, 8 + a + b, tail - 16 - y, C3);
+      // ขายาว
+      p.rect(ox + 7, 17, 3, 7 - a, K); p.rect(ox + 10, 17, 3, 7 - b, K);
+      p.rect(ox + 8, 17, 2, 6 - a, LEG); p.rect(ox + 10, 17, 2, 6 - b, mix(LEG, K, 0.25));
+      p.rect(ox + 7, 22 - a, 3, 2, K); p.rect(ox + 10, 22 - b, 3, 2, K); p.px(ox + 8, 22 - a, STEEL[1]); p.px(ox + 11, 22 - b, STEEL[1]);
+      // ลำตัวเพรียว ไหล่กว้าง
+      p.rect(ox + 5, 9 + y, 10, 3, K); p.rect(ox + 6, 11 + y, 8, 7, K);
+      p.rect(ox + 6, 10 + y, 8, 2, C); p.rect(ox + 7, 12 + y, 6, 5, C); p.rect(ox + 11, 10 + y, 3, 7, C2);
+      // สาบเสื้อเปิด เห็นเสื้อด้านในสีประเทศ
+      p.rect(ox + 9, 10 + y, 2, 7, N); p.px(ox + 10, 11 + y, N2); p.px(ox + 10, 13 + y, N2); p.px(ox + 10, 15 + y, N2);
+      p.rect(ox + 7, 16 + y, 6, 1, LEATHER[0]); p.px(ox + 9, 16 + y, GOLD);
+      // ชายโค้ตด้านหน้า แหวกกลาง
+      { const fr = L.robe ? tail - 18 - y : 2; p.rect(ox + 6, 17 + y, 2, fr, C); p.rect(ox + 12, 17 + y, 2, fr, C2); }
+      if (L.robe) { p.rect(ox + 6, tail - 2, 3, 1, L.trim || N); p.rect(ox + 11, tail - 2, 3, 1, L.trim || N2); }
+      // คอตั้ง
+      p.rect(ox + 6, 9 + y, 2, 2, C2); p.rect(ox + 12, 9 + y, 2, 2, C3); p.px(ox + 6, 8 + y, C2); p.px(ox + 13, 8 + y, C3);
+      if (L.tabard) { p.rect(ox + 5, 9 + y, 2, 2, STEEL[3]); p.rect(ox + 13, 9 + y, 2, 2, STEEL[1]); p.px(ox + 5, 9 + y, STEEL[4]); }   // เกราะไหล่
+      if (L.fur) { p.rect(ox + 5, 9 + y, 10, 2, hex("#8a7458")); p.px(ox + 7, 11 + y, hex("#8a7458")); p.px(ox + 12, 11 + y, hex("#6a5640")); }
+      if (L.sash) p.line(ox + 6, 10 + y, ox + 13, 15 + y, N);
+      if (L.trim) { p.rect(ox + 6, 12 + y, 1, 5, L.trim); p.px(ox + 9, 12 + y, L.trim); p.px(ox + 10, 12 + y, L.trim); }
+      // แขนยาว
+      const arm = L.bare ? SKIN : C2;
+      p.rect(ox + 4, 10 + y, 2, 8, K); p.rect(ox + 4, 10 + y, 2, 6, arm); p.rect(ox + 4, 16 + y, 2, 1, SKIN2);
+      p.rect(ox + 14, 10 + y, 2, 8, K); p.rect(ox + 14, 10 + y, 2, 6, L.bare ? SKIN2 : C3); p.rect(ox + 14, 16 + y, 2, 1, SKIN);
+      if (L.bare) { p.rect(ox + 4, 14 + y, 2, 2, N); p.rect(ox + 14, 14 + y, 2, 2, N); }
+      // หัวเล็ก คางเรียว
+      p.rect(ox + 6, 2 + y, 8, 7, K); p.rect(ox + 7, 8 + y, 6, 1, K);
+      p.rect(ox + 7, 3 + y, 6, 5, SKIN); p.rect(ox + 8, 8 + y, 4, 1, SKIN); p.rect(ox + 12, 4 + y, 1, 4, SKIN2); p.px(ox + 11, 8 + y, SKIN2);
+      p.px(ox + 9, 6 + y, EYE); p.px(ox + 12, 6 + y, EYE); eyes.push([ox + 9, 6 + y], [ox + 12, 6 + y]);
+      p.px(ox + 9, 7 + y, SKIN2); p.px(ox + 10, 8 + y, SKIN2);
+      // ผมแหลมปรกหน้า
+      const hair = () => {
+        p.rect(ox + 6, 1 + y, 8, 3, HR); p.rect(ox + 6, 3 + y, 1, 4, HR); p.px(ox + 13, 4 + y, HR);
+        p.px(ox + 7, 0 + y, HR); p.px(ox + 9, 0 + y, HR); p.px(ox + 10, -1 + y, HR); p.px(ox + 10, 0 + y, HR); p.px(ox + 12, 0 + y, HR); p.px(ox + 5, 2 + y, HR); p.px(ox + 14, 1 + y, HR);
+        p.px(ox + 7, 4 + y, HR); p.px(ox + 8, 4 + y, HR); p.px(ox + 10, 4 + y, HR); p.px(ox + 7, 5 + y, HR);          // ปอยผมตกลงมา
+        p.px(ox + 8, 1 + y, HR2); p.px(ox + 9, 1 + y, HR2); p.px(ox + 11, 2 + y, HR2);
+      };
       switch (L.hat) {
-        case "helm": p.rect(ox + 5, 2 + y, 10, 4, STEEL[2]); p.rect(ox + 5, 2 + y, 10, 1, STEEL[4]); p.rect(ox + 12, 3 + y, 3, 3, STEEL[1]); p.rect(ox + 9, 5 + y, 1, 3, STEEL[2]); p.rect(ox + 8, 0 + y, 3, 2, N); p.px(ox + 7, 1 + y, N2); break;
-        case "greathelm": p.rect(ox + 5, 2 + y, 10, 9, STEEL[3]); p.rect(ox + 12, 2 + y, 3, 9, STEEL[1]); p.rect(ox + 5, 2 + y, 10, 1, STEEL[4]); p.rect(ox + 8, 6 + y, 7, 1, K); p.rect(ox + 11, 4 + y, 1, 6, K); p.rect(ox + 9, 0 + y, 2, 2, N); break;
-        case "horns": p.rect(ox + 5, 2 + y, 10, 4, STEEL[1]); p.rect(ox + 5, 2 + y, 10, 1, STEEL[2]); p.rect(ox + 3, 1 + y, 2, 3, WHITE); p.px(ox + 3, 0 + y, WHITE); p.rect(ox + 15, 1 + y, 2, 3, WHITE); p.px(ox + 16, 0 + y, WHITE); p.rect(ox + 9, 5 + y, 1, 3, STEEL[1]); break;
-        case "feather": p.rect(ox + 3, 4 + y, 14, 1, hex("#2a2230")); p.rect(ox + 5, 1 + y, 10, 3, hex("#3a3040")); p.rect(ox + 5, 3 + y, 10, 1, N); p.line(ox + 6, 2 + y, ox + 2, -1 + y, WHITE); p.px(ox + 3, 1 + y, N); break;
-        case "band": p.rect(ox + 6, 2 + y, 8, 2, hex("#3a2414")); p.rect(ox + 5, 4 + y, 10, 1, N); p.rect(ox + 4, 5 + y, 1, 3, N); p.px(ox + 3, 7 + y, N2); break;
-        case "wizard": p.tri(ox + 11, -2 + y, ox + 4, 5 + y, ox + 16, 5 + y, L.body); p.tri(ox + 11, -1 + y, ox + 11, 5 + y, ox + 16, 5 + y, L.body2); p.rect(ox + 2, 4 + y, 16, 1, L.body2); p.rect(ox + 5, 3 + y, 10, 1, N); p.px(ox + 9, 3 + y, GOLD); break;
-        case "hood": p.rect(ox + 5, 2 + y, 10, 3, L.hood); p.rect(ox + 5, 5 + y, 3, 6, L.hood); p.rect(ox + 5, 2 + y, 10, 1, mix(L.hood, WHITE, 0.3)); p.px(ox + 14, 5 + y, L.hood); p.rect(ox + 4, 10 + y, 12, 2, mix(L.hood, K, 0.25));
-          if (L.mask) { p.rect(ox + 8, 8 + y, 6, 3, K); p.rect(ox + 6, 10 + y, 9, 2, N); } break;
+        case "greathelm": p.rect(ox + 6, 1 + y, 8, 7, STEEL[3]); p.rect(ox + 12, 1 + y, 2, 7, STEEL[1]); p.rect(ox + 6, 1 + y, 8, 1, STEEL[4]); p.rect(ox + 8, 5 + y, 6, 1, K); p.px(ox + 9, 5 + y, EYE); p.px(ox + 12, 5 + y, EYE); p.rect(ox + 9, -1 + y, 2, 2, N); break;
+        case "wizard": hair(); p.tri(ox + 11, -4 + y, ox + 5, 2 + y, ox + 15, 2 + y, C); p.tri(ox + 11, -3 + y, ox + 11, 2 + y, ox + 15, 2 + y, C2); p.rect(ox + 3, 2 + y, 14, 1, C2); p.rect(ox + 6, 1 + y, 8, 1, N); p.px(ox + 9, 1 + y, GOLD); break;
+        case "hood": p.rect(ox + 6, 1 + y, 8, 3, L.hood); p.rect(ox + 6, 3 + y, 2, 5, L.hood); p.px(ox + 13, 4 + y, L.hood); p.rect(ox + 6, 1 + y, 8, 1, mix(L.hood, WHITE, 0.3)); p.px(ox + 9, 0 + y, L.hood); p.px(ox + 10, 0 + y, L.hood); p.px(ox + 8, 4 + y, HR);
+          if (L.mask) { p.rect(ox + 8, 7 + y, 5, 2, K); p.rect(ox + 7, 9 + y, 6, 1, N); } break;
+        case "horns": hair(); p.rect(ox + 4, 0 + y, 2, 3, WHITE); p.px(ox + 4, -1 + y, WHITE); p.rect(ox + 14, 0 + y, 2, 3, WHITE); p.px(ox + 15, -1 + y, WHITE); break;
+        case "band": hair(); p.rect(ox + 6, 3 + y, 8, 1, N); p.rect(ox + 5, 4 + y, 1, 3, N); p.px(ox + 4, 6 + y, N2); break;
+        case "feather": hair(); p.line(ox + 7, 1 + y, ox + 3, -2 + y, N); p.px(ox + 4, 0 + y, WHITE); break;
+        default: hair();
       }
-      // จุดเด่นของเผ่า วาดทับหมวก
-      if (R.ears) { const E = hex(R.ears); p.tri(ox + 5, 3 + y, ox + 5, -1 + y, ox + 8, 3 + y, E); p.tri(ox + 12, 3 + y, ox + 15, -1 + y, ox + 15, 3 + y, E); p.px(ox + 6, 2 + y, SKIN); p.px(ox + 14, 2 + y, SKIN); }
-      if (R.tail) { const T2 = hex(R.tail); p.line(ox + 4, 19, ox + 1, R.long ? 22 : 16, T2); p.line(ox + 3, 19, ox + 0, R.long ? 22 : 16, mix(T2, K, 0.3)); }
-      if (R.antenna) { p.line(ox + 8, 2 + y, ox + 6, -2 + y, K); p.line(ox + 12, 2 + y, ox + 14, -2 + y, K); p.px(ox + 6, -2 + y, hex("#9be04a")); p.px(ox + 14, -2 + y, hex("#9be04a")); }
-      if (R.pointy) { p.rect(ox + 3, 6 + y, 2, 1, SKIN); p.px(ox + 2, 5 + y, SKIN); p.px(ox + 15, 6 + y, SKIN2); p.px(ox + 16, 5 + y, SKIN2); }
-      if (R.horns) { const Hn = hex(R.horns); p.rect(ox + 5, 0 + y, 1, 3, Hn); p.rect(ox + 14, 0 + y, 1, 3, Hn); if (R.long) { p.line(ox + 5, 0 + y, ox + 2, -2 + y, Hn); p.line(ox + 14, 0 + y, ox + 17, -2 + y, Hn); } }
+      // จุดเด่นของเผ่า วาดทับผม
+      if (R.ears) { const E = hex(R.ears); p.tri(ox + 6, 2 + y, ox + 6, -2 + y, ox + 9, 2 + y, E); p.tri(ox + 11, 2 + y, ox + 14, -2 + y, ox + 14, 2 + y, E); p.px(ox + 7, 1 + y, SKIN); p.px(ox + 13, 1 + y, SKIN); }
+      if (R.tail) { const T2 = hex(R.tail); p.line(ox + 5, 18, ox + 2, R.long ? 22 : 15, T2); p.line(ox + 4, 18, ox + 1, R.long ? 22 : 15, mix(T2, K, 0.3)); }
+      if (R.antenna) { p.line(ox + 8, 1 + y, ox + 6, -3 + y, K); p.line(ox + 12, 1 + y, ox + 14, -3 + y, K); p.px(ox + 6, -3 + y, hex("#9be04a")); p.px(ox + 14, -3 + y, hex("#9be04a")); }
+      if (R.pointy) { p.rect(ox + 4, 5 + y, 2, 1, SKIN); p.px(ox + 3, 4 + y, SKIN); p.px(ox + 14, 5 + y, SKIN2); p.px(ox + 15, 4 + y, SKIN2); }
+      if (R.horns) { const Hn = hex(R.horns); p.rect(ox + 6, -1 + y, 1, 3, Hn); p.rect(ox + 13, -1 + y, 1, 3, Hn); if (R.long) { p.line(ox + 6, -1 + y, ox + 3, -3 + y, Hn); p.line(ox + 13, -1 + y, ox + 16, -3 + y, Hn); } }
     }
   });
   return R.shadow ? shadowify(sheet, eyes) : sheet;

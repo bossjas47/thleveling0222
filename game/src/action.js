@@ -2,6 +2,7 @@
 // ไม่แตะ DOM เลย เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง ส่วนวาดภาพอ่านสถานะจากที่นี่อย่างเดียว
 import { CFG, CLASSES, MONSTERS, PATHS } from "./config.js";
 import { T, passable } from "./world.js";
+import { raidPylon } from "./realm.js";
 import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
 import { cursed } from "./peril.js";
@@ -180,7 +181,7 @@ function spawn(a) {
   a.monsters.push({ id: a.nextId++, kind, lvl, x, y, hp, max: hp, elite, dmg: def.dmg * HARD_DMG * ease * (1 + 0.3 * (lvl - 1)) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
 }
 
-function hit(a, m, dmg, kx, ky) {
+export function hit(a, m, dmg, kx, ky) {
   const p = a.hero;
   dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2)));
   const hm = M(a, p), crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg = Math.round(dmg * hm.critMul);
@@ -191,6 +192,9 @@ function hit(a, m, dmg, kx, ky) {
     if (rx) { k *= REACT_MUL; say(a, m.x, m.y - 1.5, rx, ELEMENTS[a.el].color); if (a.el === "shock" || had === "shock") m.cd = Math.max(m.cd, 1.2); a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 0.8 }); }
     dmg = Math.round(dmg * k);
   }
+  if (m.beast && m.beast.sh) { dmg = Math.max(1, Math.round(dmg * 0.1)); if (!(m.shSay > a.now)) { m.shSay = a.now + 1.5; say(a, m.x, m.y - 3, "เกราะ! ไปทำลายเสาพลัง", "#9fd0ff"); } }
+  else if (m.beast && m.beast.brk > a.sim.t) dmg = Math.round(dmg * 1.5);
+  if (m.pyl) { const pe = m.pyl.b.sh && m.pyl.b.sh.py[m.pyl.k] && m.pyl.b.sh.py[m.pyl.k].el; if (a.el && a.el !== pe) dmg *= 2; else if (a.el && a.el === pe) { dmg = Math.round(dmg * 0.5); say(a, m.x, m.y - 2.6, "ธาตุเดียวกับเสา ไม่ค่อยเข้า", "#b0b0b0"); } }
   if (!(a.buff.awake > 0)) a.rage = Math.min(100, a.rage + 2);
   if (hm.leech && p.hp > 0) p.hp = Math.min(maxHp(a, p), p.hp + Math.max(1, Math.round(dmg * hm.leech)));
   if (a.buff.hunt > 0 && m.hp < m.max * 0.4) dmg *= 2;
@@ -499,7 +503,7 @@ export function update(a, dt, input) {
     field(a, p);
     train(a, i); return cd;
   };
-  const pre = () => { if (a.rm.pull) { for (const m of a.monsters) { const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy); if (m.hp > 0 && !m.inst && d > 1.6 && d < 5.5) moveBy(a, m, -dx * (1 - 1.5 / d), -dy * (1 - 1.5 / d)); } a.events.push({ type: "dark", x: p.x, y: p.y }); } };
+  const pre = () => { if (a.rm.pull) { for (const m of a.monsters) { const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy); if (m.hp > 0 && !m.inst && !m.pyl && d > 1.6 && d < 5.5) moveBy(a, m, -dx * (1 - 1.5 / d), -dy * (1 - 1.5 / d)); } a.events.push({ type: "dark", x: p.x, y: p.y }); } };
   if (input.skill && a.skillCd <= 0 && skillOpen(a, 3)) { a.rm = runeMods(a.bag, 3); a.el = a.rm.el; pre(); skill(a); a.skillCd = cast(3, a.skillCd); }
   if (input.path >= 0 && a.pcd[input.path] <= 0 && skillOpen(a, input.path) && (a.rm = runeMods(a.bag, input.path), a.el = a.rm.el || PATH_EL[p.nation], pre(), true)) { if (pathSkill(a, input.path)) a.pcd[input.path] = cast(input.path, PATHS[p.nation].skills[input.path].cd * skillCd(a.sim.nations[p.nation], input.path) * M(a, p).cd * asCd(asLv(a.bag, input.path))); else a.rm = null; }
   if (input.potion && a.bag.potions > 0 && p.hp < maxHp(a, p) && instMod(a) !== "nopot") { a.bag.potions--; const amt = Math.round(maxHp(a, p) * (perk(a.sim.nations[p.nation], 60) ? 0.75 : 0.5) * M(a, p).potion); p.hp = Math.min(maxHp(a, p), p.hp + amt); say(a, p.x, p.y - 1.2, `+${amt}`, "#7dff9a"); a.events.push({ type: "heal", x: p.x, y: p.y }); }
@@ -564,10 +568,23 @@ export function update(a, dt, input) {
     b.wrapped = true; const at = a.cave ? a.cave.boss : b;
     a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: at.x, y: at.y, hp: b.hp, max: b.max, dmg: b.dmg * (b.world || b.dg !== undefined ? 1 : 2), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });
   }
+  for (const b of a.sim.beasts) {                    // เสาพลังของบอสที่กางเกราะ และข้อความตอนเกราะแตก
+    if (!b.world || b.gone || a.cave || Math.hypot(b.x - p.x, b.y - p.y) > 30) continue;
+    if (b.sh) b.sh.py.forEach((py, k) => { if (py.hp > 0 && !a.monsters.some(m => m.pyl && m.pyl.b === b && m.pyl.k === k)) a.monsters.push({ id: a.nextId++, kind: "pylon", lvl: b.lvl, x: py.x, y: py.y, hp: py.hp, max: py.max, rep: py.hp, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pyl: { b, k } }); });
+    if (b.brk > a.sim.t && a.brkSeen !== b.brk) { a.brkSeen = b.brk; say(a, b.x, b.y - 3.4, "เกราะแตก! บอสมึน รับความเสียหาย ×1.5", "#ffd24a"); a.events.push({ type: "blast", x: b.x, y: b.y, size: 3.5 }); }
+  }
   a.spawnIn -= dt;
   if (a.spawnIn <= 0) { const cap = p.lvl <= 2 ? 4 : p.lvl <= 5 ? 6 : 10; a.spawnIn = 0.4; if (a.monsters.length < cap) spawn(a); }   // ผู้กล้าเลเวลต้นเจอฝูงเล็กกว่า ไม่โดนรุม
   for (let i = a.monsters.length - 1; i >= 0; i--) {
     const m = a.monsters[i], def = MONSTERS[m.kind];
+    if (m.pyl) {                                      // เสาพลังของบอสโลก: อยู่กับที่ ไม่ตี ความเสียหายรายงานเข้าตัวจำลอง
+      const B = m.pyl.b, py = B.sh && B.sh.py[m.pyl.k]; m.flash -= dt;
+      const d0 = Math.round(m.rep - Math.max(0, m.hp));
+      if (d0 > 0 && py) { m.rep = Math.max(0, m.hp); if (a.onPylon) a.onPylon(B, m.pyl.k, d0); else raidPylon(a.sim, a.sim.nations[p.nation], B, m.pyl.k, d0); }
+      if (py && py.hp < m.hp) { m.hp = py.hp; m.rep = Math.min(m.rep, py.hp); }
+      if (!py || py.hp <= 0 || m.hp <= 0 || B.gone) { if (m.hp > 0 || !py) a.events.push({ type: "blast", x: m.x, y: m.y, size: 2 }); a.monsters.splice(i, 1); }
+      continue;
+    }
     if (m.pvp) { m.flash -= dt; continue; }           // ร่างของผู้เล่นอื่น: เครื่องเขาเป็นคนขยับ
     let tu = null, td = Math.hypot(p.x - m.x, p.y - m.y);       // เป้าหมาย = ตัวที่ใกล้สุดระหว่างผู้ปกครองกับพวกพ้อง
     const heroD = td;

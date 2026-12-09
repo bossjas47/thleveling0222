@@ -556,7 +556,23 @@ function drawHero(p, A) {
 }
 hart.monsters.catapult = catapultArt();
 const DRAGON_ART = { img: hart.dragon, white: hart.dragon, shadow: hart.dragon, w: hart.dragonW, h: hart.dragonH };
+function drawPylon(m) {                            // เสาพลัง: ผลึกสีตามธาตุ มีเส้นพลังโยงไปหาบอส
+  const B = m.pyl.b, py = B.sh && B.sh.py[m.pyl.k]; if (!py) return;
+  const s = cam.s, k = s / 16, px = Math.round(cam.x + m.x * s), py0 = Math.round(cam.y + m.y * s), col = EX.ELEMENTS[py.el].color, t = performance.now() / 300;
+  ctx.strokeStyle = col; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 2 + m.pyl.k); ctx.lineWidth = 2 * dpr; ctx.setLineDash([6 * dpr, 6 * dpr]); ctx.lineDashOffset = -t * 8;
+  ctx.beginPath(); ctx.moveTo(px, py0 - 14 * k); ctx.lineTo(cam.x + B.x * s, cam.y + (B.y - 1.2) * s); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  const u = Math.max(1, Math.round(k)), bob = Math.round(Math.sin(t + m.pyl.k * 2) * 2 * k);
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(px - 7 * u, py0 - 2 * u, 14 * u, 4 * u);
+  ctx.fillStyle = "#3a3348"; ctx.fillRect(px - 6 * u, py0 - 5 * u, 12 * u, 5 * u);
+  ctx.fillStyle = m.flash > 0 ? "#ffffff" : col; ctx.fillRect(px - 3 * u, py0 - 24 * u + bob, 6 * u, 18 * u); ctx.fillRect(px - 5 * u, py0 - 19 * u + bob, 10 * u, 9 * u);
+  ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.fillRect(px - 2 * u, py0 - 22 * u + bob, 2 * u, 9 * u);
+  ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.fillRect(px + 2 * u, py0 - 17 * u + bob, 3 * u, 8 * u);
+  const bw = Math.round(22 * k), bx = px - bw / 2, by = py0 - 30 * k;
+  ctx.fillStyle = "#000"; ctx.fillRect(bx - dpr, by - dpr, bw + 2 * dpr, 4 * dpr + 2 * dpr); ctx.fillStyle = col; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, m.hp) / m.max), 4 * dpr);
+  ctx.font = `${Math.round(10 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3 * dpr; const tx = `เสา${EX.ELEMENTS[py.el].name}`; ctx.strokeText(tx, px, by - 4 * dpr); ctx.fillText(tx, px, by - 4 * dpr);
+}
 function drawMonster(m, ally) {
+  if (m.pyl) return drawPylon(m);
   const def = MONSTERS[m.kind], s = cam.s, k = s / 16 * (def.scale || 1), A = def.art === "dragon" ? DRAGON_ART : hart.monsters[def.art || m.kind] || hart.monsters.golem, f = Math.floor((performance.now() + m.id * 90) / 260) % 2;
   const w = A.w * k, h = A.h * k, px = Math.round(cam.x + m.x * s), py = Math.round(cam.y + m.y * s + 2 * k);
   ctx.save(); ctx.translate(px, py);
@@ -566,6 +582,9 @@ function drawMonster(m, ally) {
   ctx.drawImage(m.flash > 0 ? A.white : m.tint === "shadow" ? A.shadow : A.img, m.frozen > 0 ? 0 : f * A.w, 0, A.w, A.h, -w / 2, -h, w, h);
   if (m.frozen > 0) { ctx.fillStyle = "rgba(160,220,255,.55)"; ctx.fillRect(-w / 2, -h, w, h); }
   ctx.restore();
+  if (m.beast && m.beast.sh) { const t = performance.now() / 400, left = Math.max(0, m.beast.sh.until - sim.t); ctx.strokeStyle = `rgba(150,210,255,${0.6 + 0.3 * Math.sin(t * 3)})`; ctx.fillStyle = "rgba(120,190,255,.16)"; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.ellipse(px, py - h / 2, w * 0.62, h * 0.62, 0, 0, 6.283); ctx.fill(); ctx.stroke();
+    ctx.font = `bold ${Math.round(12 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = left < 30 ? "#ff8a7a" : "#bfe2ff"; const tx = `เกราะ · เสาเหลือ ${m.beast.sh.py.filter(q => q.hp > 0).length} · ${left} วิ`; ctx.strokeText(tx, px, py - h - 16 * k); ctx.fillText(tx, px, py - h - 16 * k); }
+  else if (m.beast && m.beast.brk > sim.t) { ctx.font = `bold ${Math.round(12 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = "#ffd24a"; const tx = `มึน ×1.5 · ${m.beast.brk - sim.t} วิ`; ctx.strokeText(tx, px, py - h - 16 * k); ctx.fillText(tx, px, py - h - 16 * k); }
   if (m.el && m.elU > act.now) { ctx.fillStyle = EX.ELEMENTS[m.el].color; ctx.beginPath(); ctx.arc(px + 12 * k, py - h - 4 * k, 2.6 * dpr, 0, 6.283); ctx.fill(); }
   if (m.parasite) { ctx.fillStyle = "#9be04a"; ctx.fillRect(px - 2 * dpr, py - h - 9 * k, 4 * dpr, 4 * dpr); }
   const bw = Math.round(18 * s / 16), bx = px - bw / 2, by = py - h - 5 * k;
@@ -2085,6 +2104,7 @@ function startNet(room, name, pin) {
     ping(m) { pings.push({ x: m.x, y: m.y, t: performance.now(), color: m.nation >= 0 ? sim.nations[m.nation].color : "#fff", name: m.name }); sfx("good"); toast(`${m.name} ปักหมุดบนแผนที่`); },
     kicked(text) { choose("หลุดจากห้อง", text, [{ html: "เข้าใหม่", fn: () => location.reload() }]); },
   });
+  act.onPylon = (b, k, dmg) => net.order({ type: "pylon", id: b.id, k, dmg });
   act.onBeast = (b, m, dead) => {                  // รายงานผลการสู้กับผู้บุกรุกให้เซิร์ฟเวอร์ ไม่เกิน 3 ครั้งต่อวินาทีต่อตัว
     const now = performance.now();
     if (!dead && now - (beastAt.get(b.id) || 0) < 350) return;

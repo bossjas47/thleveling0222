@@ -18,7 +18,7 @@ import { stepCorps, dailyCorps, corpsCommand } from "./corps.js";
 import { stepAssault, mend, warCommand, dailyTowns, ambush, dailyWorks, armCommand } from "./war.js";
 import { stepSaga, dailySaga, sagaCommand, sagaSeason, wed, band } from "./saga.js";
 import { rollEvents, stepBeasts, castCurse, sendTroops, news, spawnBeasts } from "./events.js";
-import { maxHp as bldMax } from "./realm.js";
+import { maxHp as bldMax, raidPylon } from "./realm.js";
 import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBirth, allied, takeUnits, relate, assignHomes } from "./society.js";
 import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, farmMul, knows, rulerRank, bound, win } from "./realm.js";
 import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
@@ -797,6 +797,11 @@ export function command(s, cmd) {
       if (!p || p.nation !== nat.id || !p.controlled) return fail("ไม่ใช่ร่างที่สิงอยู่");
       kill(s, p, String(cmd.cause || "ตายในการต่อสู้").slice(0, 60));
       return { ok: true };
+    }
+    case "pylon": {                                  // ตีเสาพลังของบอสโลก
+      const b = s.beasts.find(q => q.id === cmd.id);
+      if (!b || !b.world || !num(cmd.dmg) || !Number.isInteger(cmd.k)) return fail("ไม่พบเป้าหมาย");
+      return raidPylon(s, nat, b, cmd.k, Math.max(0, cmd.dmg)) ? { ok: true } : fail("เสาพลังพังไปแล้ว");
     }
     case "beast": {                                  // ผู้เล่นที่กำลังสู้กับผู้บุกรุกรายงานผล
       const b = s.beasts.find(q => q.id === cmd.id);

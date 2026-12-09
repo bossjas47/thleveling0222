@@ -149,6 +149,7 @@ export const MONSTERS = {
   golem:    { name: "โกเลมน้ำแข็ง", hp: 90, dmg: 14, speed: 1.6, xp: 30, gold: 14 },
   boss:     { name: "จอมอสูรน้ำแข็ง", hp: 1040, dmg: 40, speed: 1.9, xp: 160, gold: 120, art: "icelord", scale: 1.1 },
   dgboss:   { name: "ผู้เฝ้าดันเจี้ยน", hp: 1800, dmg: 40, speed: 1.5, xp: 220, gold: 90, art: "guardian", scale: 1.15 },
+  pylon:    { name: "เสาพลัง", hp: 100, dmg: 0, speed: 0, xp: 0, gold: 0 },
   wboss:    { name: "อสูรบรรพกาล", hp: 5200, dmg: 52, speed: 1.4, xp: 500, gold: 260, art: "icelord", scale: 1.6 },
 };
 
