@@ -71,7 +71,11 @@ Object.assign(BUILD, {
 BUILD.shaft = { name: "เหมืองลึก", wood: 60, stone: 40, gold: 60, work: 900, rank: 1, desc: "ขุดแร่ใต้ดินของพื้นที่ (ต้องสำรวจก่อน): เหล็ก ทอง อัญมณี ผลึกเวท หรือถ่านหิน พื้นที่ละ 2 แห่ง" };
 BUILD.pillar = { name: "เสาชำระ", wood: 40, stone: 80, gold: 80, work: 900, rank: 1, desc: "กันแผ่นดินต้องสาปในรัศมี 22 ช่อง และทุกต้นชะลอคำสาปทั้งโลก ครบ 6 ต้นคำสาปเริ่มถอย" };
 BUILD.hospital = { name: "โรงพยาบาล", wood: 60, stone: 40, gold: 50, work: 800, rank: 1, desc: "ลดคนตายจากโรคระบาดครึ่งหนึ่ง (2 หลังเหลือ 30%) และโรคแพร่เข้ามายากขึ้น" };
-export const WORKS = ["tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft", "pillar", "hospital"];
+BUILD.weaver = { name: "โรงทอผ้า", wood: 50, stone: 10, gold: 30, work: 700, rank: 1, desc: "ทอขนสัตว์เป็นผ้าวันละ 2 (คอกสัตว์ 1 แห่งเลี้ยงโรงทอได้ 2 โรง) ราษฎรมีผ้าใช้แล้วมีความสุข" };
+BUILD.winery = { name: "โรงบ่มไวน์", wood: 50, stone: 20, gold: 30, work: 700, rank: 1, desc: "ใช้อาหาร 6 บ่มไวน์วันละ 2 (พื้นที่ดินอุดมได้ 2 เท่า)" };
+BUILD.jeweler = { name: "ร้านเพชรพลอย", wood: 40, stone: 40, gold: 80, work: 800, rank: 2, desc: "ใช้อัญมณี 1 กับทอง 10 ทำเครื่องประดับวันละ 1 ชิ้น ขายได้ 80 ทอง ขุนนางชอบมาก" };
+BUILD.academy = { name: "หอเวท", wood: 60, stone: 80, gold: 100, work: 1200, rank: 1, desc: "มานา +10 ต่อวัน เก็บมานาได้เพิ่ม 100 และเรียนเวทใหม่ได้ด้วยแก่นดันเจี้ยน (สูงสุด 2 หลัง)" };
+export const WORKS = ["tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft", "pillar", "hospital", "weaver", "winery", "jeweler", "academy"];
 // ยศผู้ปกครอง: ได้จากบารมี (ทำภารกิจสำเร็จ) ยศสูงขึ้นปลดล็อกสิ่งก่อสร้างและการอัปเกรด
 export const RULER = [{ name: "ผู้ใหญ่บ้าน", at: 0 }, { name: "เจ้าเมือง", at: 30 }, { name: "เจ้าแคว้น", at: 80 }, { name: "ราชา", at: 160 }, { name: "จักรพรรดิ", at: 300 }];
 export const SEASON_YEARS = 60;       // ฤดูกาลหนึ่งยาว 60 ปีในเกม (ราว 4–8 วันจริง) ครบแล้วประเทศที่เกียรติยศสูงสุดชนะ

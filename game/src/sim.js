@@ -7,6 +7,8 @@ import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand, shaftRule } from "./region.js";
 import { stepPeril, dailyPeril, perilCommand } from "./peril.js";
 import { dailySiege, siegeCommand } from "./siege.js";
+import { stepCivic, dailyCivic, civicCommand, civicWalk } from "./civic.js";
+import { sanctioned } from "./intrigue.js";
 import { stepIntrigue, dailyIntrigue, intrigueCommand } from "./intrigue.js";
 import { wound as woundP } from "./war.js";
 import { stepCorps, dailyCorps, corpsCommand } from "./corps.js";
@@ -230,7 +232,7 @@ function goTo(s, p, ti, state, cap) {
 function follow(s, p, mul = 1) {
   if (!p.path) return true;
   const n = s.world.n;
-  let sp = CFG.WALK * PATHS[p.nation].walk * mul * (p.mount ? 1.5 : 1);
+  let sp = CFG.WALK * PATHS[p.nation].walk * mul * (p.mount ? 1.5 : 1) * civicWalk(s, p);
   while (sp > 0 && p.pi < p.path.length) {
     const i = p.path[p.pi], tx = i % n + 0.5, ty = ((i / n) | 0) + 0.5;
     if (s.bgrid[i] >= 0) { const f = fenceAt(s, i, p.nation); if (f) { if (s.t % 10 === 0) batter(s, f, p.cls ? 14 : 2); return false; } }
@@ -589,7 +591,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailySiege(s, API); dailyIntrigue(s, API); dailySaga(s, API); assignHomes(s);
+  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailySiege(s, API); dailyIntrigue(s, API); dailyCivic(s, API); dailySaga(s, API); assignHomes(s);
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
@@ -615,7 +617,7 @@ function stepCamps(s) {
     if (b.progress >= u.every) { b.progress = 0; nat.troops++; nat.gold -= hire; logEvent(s, nat.id, `${u.building}ผลิต${u.name}เพิ่ม 1 (รวม ${nat.troops})`); }
   }
 }
-const API = { wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
+const API = { sanctioned, wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
 // เริ่มฤดูกาลใหม่: ทุกประเทศกลับไปเริ่มต้นพร้อมกัน เวลาเดินต่อ ผู้เล่นยังครองประเทศเดิม ทำเนียบผู้ชนะยังอยู่
 function resetSeason(s) {
   const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), keep = s.nations.map(q => [q.gen || 1, q.legacy || 0]), dirty = s.dirty, events = s.events;
@@ -637,7 +639,7 @@ export function step(s) {
   for (let i = 0; i < people.length; i++) if (people[i].alive) stepPerson(s, people[i], c, night);
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepIntrigue(s, API); if (s.realm.fresh) migrants(s); }
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepIntrigue(s, API); stepCivic(s, API); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -774,7 +776,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 

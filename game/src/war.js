@@ -9,6 +9,7 @@ import { moodAll } from "./society.js";
 import { wed, band } from "./saga.js";
 import { useEng, moraleMul, addMorale, capture } from "./siege.js";
 import { worldWar } from "./intrigue.js";
+import { civicDmg, civicGuard } from "./civic.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y), YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4;
 const adult = (s, p) => (s.t - p.born) / YEAR >= CFG.ADULT_AGE;
@@ -18,7 +19,7 @@ const gearSum = (p, k) => { let v = 0; if (p.gear) for (const slot in p.gear) { 
 export const lifeMax = p => (30 + (p.cls ? 30 + (p.lvl || 1) * 8 : 0) + gearSum(p, "hp") + gearSum(p, "def") * 2) * (p.champ ? 2.5 : 1) * (p.elite ? 1.5 : 1);
 export const lifeOf = p => (p.life === undefined ? lifeMax(p) : p.life);
 // แม่ทัพตีแรง 2 เท่า และนักสู้ที่อยู่ใกล้แม่ทัพของตัวเอง (6 ช่อง) ตีแรงขึ้น 25%
-const dmgOf = (s, p) => ((p.cls ? 6 + (p.lvl || 1) * 2 : 2) + gearSum(p, "atk") * 0.5) * (p.stance === 2 ? 1.2 : 1) * (p.mount ? 1.25 : 1) * (p.elite ? 1.5 : 1) * (1 + 0.15 * (s.nations[p.nation].armory || 0)) * moraleMul(s.nations[p.nation]) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 * (p.champ === 2 && lifeOf(p) < lifeMax(p) / 2 ? 1.6 : 1) : aura(s, p));
+const dmgOf = (s, p) => ((p.cls ? 6 + (p.lvl || 1) * 2 : 2) + gearSum(p, "atk") * 0.5) * (p.stance === 2 ? 1.2 : 1) * (p.mount ? 1.25 : 1) * (p.elite ? 1.5 : 1) * (1 + 0.15 * (s.nations[p.nation].armory || 0)) * moraleMul(s.nations[p.nation]) * civicDmg(s.nations[p.nation]) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 * (p.champ === 2 && lifeOf(p) < lifeMax(p) / 2 ? 1.6 : 1) : aura(s, p));
 function aura(s, p) { let k = 1; for (const q of s.people) if (q.champ && q.alive && q.nation === p.nation && hyp(q.x - p.x, q.y - p.y) <= 6) k = Math.max(k, q.champ === 3 ? 1.45 : 1.25); return k; }
 const inLand = (s, nat, x, y) => hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY || s.buildings.some(b => b.nation === nat.id && b.town && b.type !== "gone" && hyp(x - b.x, y - b.y) <= 18);
 
@@ -68,7 +69,7 @@ export function stepAssault(s, p, api) {
   } else if (a.k === "b") {
     const foe = s.nations[t.nation], wall = t.kind !== "wall" && s.buildings.some(b => b.nation === foe.id && b.type === "wall");
     const isWall = t.kind === "wall" || t.kind === "palisade" || t.kind === "gate";
-    t.hp = (t.hp === undefined ? maxHp(foe, t) : t.hp) - dmg * (wall && !useEng(nat, "tower") ? 0.25 : 0.5) * (isWall && useEng(nat, "ram") ? 2.5 : 1);
+    t.hp = (t.hp === undefined ? maxHp(foe, t) : t.hp) - dmg * civicGuard(s, foe) * (wall && !useEng(nat, "tower") ? 0.25 : 0.5) * (isWall && useEng(nat, "ram") ? 2.5 : 1);
     if ((isWall || wall) && useEng(foe, "oil")) { s.events.push({ type: "fire", x: Math.floor(p.x), y: Math.floor(p.y) }); if (wound(s, api, p, 25, `ถูกน้ำมันเดือดของ${foe.name}ราด`)) { addMorale(nat, -1); return true; } }
     s.events.push({ type: "siege", x: t.x, y: t.y });
     if (t.hp <= 0) {

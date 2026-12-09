@@ -772,3 +772,46 @@ console.log("ผ่าน");
   run(1440 * 3); console.log(`การศึกขั้นสูง: ขวัญ ${Math.round(SG.morale(A))} · เชลย ${SG.war2(s).prisoners.length}`);
   console.log("การศึกขั้นสูง: ผ่าน");
 }
+
+// ---------- บ้านเมืองขั้นสูง: ถนน สะพาน เส้นทางการค้า ของฟุ่มเฟือย ชนชั้น กฎหมาย เวท ซากโบราณ ----------
+{
+  const CV = await import("../src/civic.js"), { T, passable } = await import("../src/world.js"), IN = await import("../src/intrigue.js");
+  const w = generateWorld(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); }, run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
+  command(s, { type: "join", nation: 5 }); const A = s.nations[5], B = s.nations[0], cmd = c => command(s, { nation: 5, ...c }), n = w.n, C = CV.civic(s);
+  run(120); A.gold = 5000; A.wood = 5000; A.stone = 5000; A.food = 2000;
+  // ถนน: หาแนวราบจากเมืองหลวง
+  let dir = null; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const P = CV.roadPlan(s, A.cx + dx * 3, A.cy + dy * 3, A.cx + dx * 20, A.cy + dy * 20); if (!P.err && !P.water) { dir = [dx, dy, P]; break; } }
+  if (dir) { const [dx, dy, P] = dir, w0 = A.wood; ok(cmd({ type: "road", x: A.cx + dx * 3, y: A.cy + dy * 3, x2: A.cx + dx * 20, y2: A.cy + dy * 20 }).ok && A.wood === w0 - P.wood && CV.onRoad(s, (A.cy + dy * 10) * n + A.cx + dx * 10), "สร้างถนนผิด");
+    ok(CV.civicWalk(s, { x: A.cx + dx * 10 + 0.5, y: A.cy + dy * 10 + 0.5, nation: 5 }) === 1.5 && !cmd({ type: "road", x: A.cx + dx * 3, y: A.cy + dy * 3, x2: A.cx + dx * 20, y2: A.cy + dy * 20 }).ok, "ถนนต้องทำให้เดินเร็วและสร้างซ้ำไม่ได้"); }
+  ok(CV.roadPlan(s, 10, 10, 80, 10).err, "ถนนยาวเกินต้องไม่ได้");
+  // สะพาน: หาน้ำแคบ ๆ ที่มีฝั่งสองข้าง
+  let br = null; outer: for (let y = 20; y < n - 20; y += 3) for (let x = 20; x < n - 30; x++) { if (w.tile[y * n + x] > T.WATER && w.tile[y * n + x] < T.MOUNT && w.tile[y * n + x + 1] <= T.WATER) { let k = 1; while (k < 9 && w.tile[y * n + x + k] <= T.WATER) k++; if (k <= 7 && w.tile[y * n + x + k] > T.WATER && w.tile[y * n + x + k] < T.MOUNT) { br = [x, y, k]; break outer; } } }
+  if (br) { const [x, y, k] = br; C.roads[y * n + x] = 1; const r = cmd({ type: "road", x, y, x2: x + k, y2: y }); ok(r.ok && r.water === k - 1 && w.tile[y * n + x + 1] === T.BEACH && C.bridges.length === k - 1, "สร้างสะพานผิด"); }
+  // เส้นทางการค้า
+  ok(!cmd({ type: "route", target: 0 }).ok, "ไม่มีตลาดต้องเปิดเส้นทางไม่ได้"); s.buildings.push({ id: s.buildings.length, nation: 5, kind: "market", type: "market", x: A.cx + 3, y: A.cy + 3 });
+  const rt = cmd({ type: "route", target: 0 }); ok(rt.ok && rt.income >= 8 && !cmd({ type: "route", target: 0 }).ok && C.routes.length === 1, "เปิดเส้นทางการค้าผิด");
+  // ห่วงโซ่การผลิตและของฟุ่มเฟือย
+  for (const t of ["ranch", "weaver", "winery", "jeweler", "academy"]) s.buildings.push({ id: s.buildings.length, nation: 5, kind: t, type: t, x: A.cx + 4, y: A.cy + 4 });
+  A.gems = 2; const api = { rand: () => 0.5, news() {}, sanctioned: () => false, kill() {}, maxHp: () => 100 }, gB = B.gold, m0 = A.mana || 0;
+  CV.dailyCivic(s, api); ok(A.cloth >= 1 && A.wine >= 1 && A.jewel === 1 && A.gems === 1 && A.lux === 3 && B.gold > gB && A.mana >= m0 + 15, "ห่วงโซ่การผลิตหรือเส้นทางการค้าผิด");
+  A.cloth = 10; const g1 = A.gold; ok(cmd({ type: "sellLux", good: "cloth", n: 4 }).gold === 48 && A.gold === g1 + 48 && A.cloth === 6, "ขายของฟุ่มเฟือยผิด");
+  // กฎหมายและชนชั้น
+  ok(cmd({ type: "law", law: "privilege" }).on && !cmd({ type: "law", law: "guilds" }).ok, "เปลี่ยนกฎหมายต้องมีเวลารอ"); A.lawAt = 0;
+  cmd({ type: "law", law: "guilds" }); A.lawAt = 0; cmd({ type: "law", law: "conscript" }); A.lawAt = 0; ok(!cmd({ type: "law", law: "curfew" }).ok && CV.civicDmg(A) === 1.1, "กฎหมายเกิน 3 ฉบับต้องไม่ได้");
+  const nb0 = A.cls3.noble; for (let i = 0; i < 6; i++) CV.dailyCivic(s, api); ok(A.cls3.noble > nb0 && A.cls3.burgher > 50, "กฎหมายต้องมีผลต่อชนชั้น");
+  cmd({ type: "law", law: "conscript" }); A.lawAt = 0; cmd({ type: "law", law: "curfew" }); B.gold = 500; ok(IN.spyChance(s, B, A, "steal") < IN.spyChance(s, A, B, "steal"), "เคอร์ฟิวต้องกันสายลับ");
+  // เวท
+  A.mana = 200; const f0 = A.food; ok(cmd({ type: "cast", spell: "rain" }).ok && A.food === f0 + A.pop * 2 && A.mana === 170, "ฝนทิพย์ผิด");
+  ok(!cmd({ type: "cast", spell: "ward" }).ok, "ยังไม่เรียนต้องร่ายไม่ได้"); A.ess = 4; ok(cmd({ type: "learnSpell", spell: "ward" }).ok && A.ess === 2 && cmd({ type: "cast", spell: "ward" }).ok && CV.civicGuard(s, A) === 0.5, "เกราะเวทผิด");
+  cmd({ type: "learnSpell", spell: "meteor" }); A.mana = 100; const before = s.buildings.filter(b => b.nation === 0 && b.hp !== undefined).length; const mt = cmd({ type: "cast", spell: "meteor", target: 0 }); ok(mt.ok && s.buildings.filter(b => b.nation === 0 && b.hp !== undefined).length > before, "อุกกาบาตผิด");
+  ok(!cmd({ type: "cast", spell: "purge" }).ok, "ยังไม่รู้เวทชำระต้องร่ายไม่ได้");
+  // ซากโบราณ
+  ok(C.ruins.length === 6 && C.ruins.every(r => passable(w.tile[r.y * n + r.x])), "ซากโบราณต้องอยู่บนบก");
+  for (const p of s.people.filter(p => p.nation === 5 && p.alive && !p.child).slice(0, 3)) { p.cls = "sword"; p.lvl = 10; }
+  const ex = cmd({ type: "expedition", ruin: 0 }); ok(ex.ok && ex.chance >= 70 && !cmd({ type: "expedition", ruin: 1 }).ok, "ส่งคณะสำรวจผิด");
+  C.trips[0].back = s.t; C.trips[0].power = 1; CV.stepCivic(s, { ...api, rand: () => 0.1 }); ok(!C.trips.length && A.relics && A.relics.length === 1 && C.ruins[0].ready > s.t && C.taken.length === 1, "คณะสำรวจต้องได้ของวิเศษ");
+  const rl = cmd({ type: "ruinLoot", ruin: 1 }); ok(rl.ok && rl.text && !cmd({ type: "ruinLoot", ruin: 1 }).ok, "บุกซากเองผิด");
+  run(1440 * 2); ok(Number.isFinite(A.gold) && Number.isFinite(A.food) && A.mana >= 0, "ค่าต้องไม่เพี้ยน");
+  console.log(`บ้านเมืองขั้นสูง: ถนน ${Object.keys(C.roads).length} ช่อง สะพาน ${C.bridges.length} · ของวิเศษ ${A.relics.map(k => CV.RELICS[k].name).join(" ")} · ชนชั้น ${JSON.stringify(A.cls3)}`);
+  console.log("บ้านเมืองขั้นสูง: ผ่าน");
+}
