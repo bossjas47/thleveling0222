@@ -10,6 +10,7 @@ import { MAT_DAY, LOOT_IRON, LOOT_ESS, salvageAll } from "../src/blade.js";
 import { allied } from "../src/society.js";
 import { weekNow } from "../src/weekly.js";
 import { seasonNow } from "../src/season.js";
+import { CW_R, cwTowers } from "../src/cwar.js";
 import { createSim, step, command, serializeSim, restoreSim, simHash, applyHero, hashTiles } from "../src/sim.js";
 
 const TICK_MS = 1000;            // 1 วินาทีจริง = 1 นาทีเกม
@@ -18,7 +19,7 @@ const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหล�
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss",
+const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "cwDeclare", "cwPush", "cwHit", "runTaunt", "runHeal", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss",
   "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft", "assault", "townSpec", "champion", "miracle", "ship", "sail", "marry", "divorce", "muster", "heir", "dig", "arm", "stance", "patrol", "unpatrol", "rally", "mount", "ferry", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "spy", "counterspy", "fedCreate", "fedInvite", "fedJoin", "fedLeave", "propose", "vote", "road", "route", "routeEnd", "sellLux", "law", "learnSpell", "cast", "expedition", "ruinLoot", "guardSlay", "runMob"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
@@ -136,6 +137,7 @@ export class World extends DurableObject {
     for (const k of ["fx", "fy"]) if (num(h[k])) o[k] = clamp(h[k], -1, 1);
     o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0; if (h.fm === 1 || h.fm === 2) o.fm = h.fm;   // ร่างแปลง: 1 อสูร 2 มังกร
     if (typeof h.wc === "string" && Object.hasOwn(CLASSES, h.wc)) o.wc = h.wc;      // อาวุธรองที่สลับถืออยู่ (ให้เพื่อนเห็น ไม่เปลี่ยนอาชีพของร่าง)
+    if (Array.isArray(h.al)) o.al = h.al.slice(0, 24).filter(e => Array.isArray(e) && num(e[0]) && num(e[1]) && typeof e[2] === "string").map(e => [clamp(e[0], 0, 4096), clamp(e[1], 0, 4096), e[2].slice(0, 16), clamp(Math.round(Number(e[3]) || 0), 0, 100), e[4] ? 1 : 0]);   // กองทัพติดตามตัว ให้คนอื่นเห็น
     if (Array.isArray(h.cv) && h.cv.length === 3 && h.cv.every(num)) o.cv = [Math.floor(h.cv[0]), clamp(h.cv[1], 0, 84), clamp(h.cv[2], 0, 84)];      // ตำแหน่งในถ้ำของปาร์ตี้ ให้เพื่อนเห็นกัน
     return o;
   }
@@ -207,6 +209,12 @@ export class World extends DurableObject {
     }
     if (cmd.type === "withdraw" && pl) { const a = Math.floor(Number(cmd.amt) || 0); if (a >= 1 && this.sim.nations[c.nation].gold >= a) pl.credit = (pl.credit || 0) + a; }   // ทองที่ถอนจากคลังเข้ากระเป๋า เซิร์ฟเวอร์รู้เอง
     if (cmd.type === "slay" && !hero) return false;
+    if (cmd.type === "cwPush" || cmd.type === "cwHit") {    // สงครามเมือง: ต้องอยู่ในร่างและอยู่ในวงธง/ใกล้หอรบจริง (ตำแหน่งตามเซิร์ฟเวอร์) ไม่ถี่เกินไป
+      const w = this.sim.realm && this.sim.realm.cw && this.sim.realm.cw.list.find(x => x.id === Math.floor(Number(cmd.id)) && x.state === "on"), now = Date.now();
+      if (!hero || !pl || !w) return false;
+      if (cmd.type === "cwPush") { if (now - (pl.cwAt || 0) < 1500 || Math.hypot(hero.x - w.x, hero.y - w.y) > CW_R + 3) return false; pl.cwAt = now; }
+      else { const T = cwTowers(this.sim.nations[w.d])[Math.floor(Number(cmd.i))]; if (!T || now - (pl.cwhAt || 0) < 350 || Math.hypot(hero.x - T.x, hero.y - T.y) > 16) return false; pl.cwhAt = now; cmd.dmg = clamp(Math.round(Number(cmd.dmg) || 0), 0, 600 + lvl * 90); }
+    }
     if (cmd.type === "mkSell") { cmd.it = this.cleanItem(cmd.it, 213); cmd.price = clamp(Math.floor(Number(cmd.price) || 0), 1, 1e8); }   // ตลาด: ของต้องผ่านการตรวจค่า
     if (cmd.type === "mkBuy") { const mk = this.sim.realm && this.sim.realm.mk, L = mk && mk.list.find(l => l.id === Math.floor(Number(cmd.id))), g = pl && pl.save && pl.save.bag ? pl.save.bag.gold || 0 : 0; if (L && g < L.price) cmd.poor = 1; else delete cmd.poor; }
     if (cmd.type === "raise") { const sl = pl && pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.sl; cmd.sk = clamp(Math.floor(Number(cmd.sk) || 0), 0, Array.isArray(sl) ? clamp(Math.floor(Number(sl[0]) || 1), 1, 10) : 1); }   // เลเวลสกัดเงาไม่เกินที่เซฟไว้

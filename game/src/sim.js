@@ -23,6 +23,7 @@ import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBi
 import { weekStart, weekCommand, wkFarm } from "./weekly.js";
 import { seasonStart, seasonCommand } from "./season.js";
 import { marketCommand } from "./market.js";
+import { cwarCommand, stepCwar, cwOpen } from "./cwar.js";
 import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, farmMul, knows, rulerRank, bound, win, mendB } from "./realm.js";
 import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
 
@@ -662,6 +663,7 @@ export function step(s) {
   for (let i = 0; i < people.length; i++) if (people[i].alive) stepPerson(s, people[i], c, night);
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
+  stepCwar(s, API);
   if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepGrand(s, API); stepIntrigue(s, API); stepCivic(s, API); stepParty(s); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }
@@ -675,7 +677,7 @@ export function command(s, cmd) {
   if (!nat) return fail("ไม่พบประเทศ");
   if (nat.dormant && cmd.type !== "join") return fail("ประเทศนี้ยังไม่เกิด");
   if (Number.isInteger(cmd.target) && s.nations[cmd.target] && s.nations[cmd.target].dormant) return fail("ประเทศนั้นยังไม่เกิด ยังไม่มีใครเลือกสายนี้");
-  if ((cmd.type === "attack" || cmd.type === "curse") && wed(s, nat.id, cmd.target)) return fail("ราชวงศ์เกี่ยวดองกันอยู่ ต้องหย่าก่อน");
+  if ((cmd.type === "attack" || cmd.type === "curse" || cmd.type === "cwDeclare") && wed(s, nat.id, cmd.target)) return fail("ราชวงศ์เกี่ยวดองกันอยู่ ต้องหย่าก่อน");
   switch (cmd.type) {
     case "build": {
       const def = BUILD[cmd.kind], { x, y } = cmd;
@@ -813,7 +815,8 @@ export function command(s, cmd) {
     case "guardSlay": {                              // ผู้กล้าที่บุกเขตแดนล้มทหารเงาในเมืองศัตรู
       const p = s.people.find(q => q.id === cmd.id), h = s.people.find(q => q.nation === nat.id && q.controlled && q.alive);
       if (!h) return fail("ต้องอยู่ในร่าง");
-      if (!p || !p.alive || !p.shade || p.controlled || p.nation === nat.id || allied(s, nat.id, p.nation)) return fail("ไม่พบเป้าหมาย");
+      const cw = cwOpen(s, nat.id), warDef = !!(p && cw && cw.state === "on" && cw.a === nat.id && p.nation === cw.d && p.cls);   // สงครามเมือง: ล้มทหารฝ่ายรับได้
+      if (!p || !p.alive || !(p.shade || warDef) || p.controlled || p.nation === nat.id || allied(s, nat.id, p.nation)) return fail("ไม่พบเป้าหมาย");
       if (hyp(p.x - h.x, p.y - h.y) > 40) return fail("อยู่ไกลเกินไป");
       kill(s, p, "ถูกผู้บุกรุกสังหาร");
       return { ok: true };
@@ -870,7 +873,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 const BEAST_EL = { fire: 1, frost: 1, venom: 1, shock: 1, dark: 1 };

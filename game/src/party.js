@@ -1,9 +1,20 @@
 // ปาร์ตี้: ลงหอคอยหรือเกตด้วยกัน บอสใช้พลังชีวิตก้อนเดียวกัน (ถึกขึ้นตามจำนวนคน) ทุกคนที่อยู่ในปาร์ตี้ได้รางวัล
-import { peril, GATE_RANKS, TOWER_TOP } from "./peril.js";
+import { peril, GATE_RANKS, TOWER_TOP, GATE_MOBS } from "./peril.js";
+import { makeGear } from "./gear.js";
+import { hash } from "./world.js";
+
+// เรดปาร์ตี้ 3–7 คน: บอสผนึกจนคนครบ 3 · ผลึกโล่ · แท็งก์ (โล่ตั้งรับดึงบอส) · ฮีลเลอร์ (ฟื้นพลังรักษาทั้งปาร์ตี้) · ชนะแล้วทุกคนได้อุปกรณ์แรงค์ S
+export const RAIDS = [
+  { name: "ห้องบัลลังก์ไททันลาวา", boss: "magmatitan", lvl: 60 },
+  { name: "วิหารราชานาคา", boss: "nagaking", lvl: 90 },
+  { name: "หอสายฟ้าอัศวินทมิฬ", boss: "stormknight", lvl: 120 },
+];
+export const RAID_MIN = 3, RAID_HP = 2.5, RAID_TAUNT = 20;
+const RAID_TY = [0, 1, 2, 3, 4, 12];
 
 export const runs = s => { const R = s.realm; if (!R.runs) { R.runs = []; R.nextRun = 1; } return R.runs; };
 export const partyHp = n => 1 + 0.7 * (Math.max(1, n) - 1);
-export const runName = r => (r.tag === "tower" ? `หอคอยชั้น ${r.key}` : `เกตระดับ ${GATE_RANKS[r.rank] || "?"}`);
+export const runName = r => (r.tag === "tower" ? `หอคอยชั้น ${r.key}` : r.tag === "raid" ? `เรด${(RAIDS[r.key] || RAIDS[0]).name}` : `เกตระดับ ${GATE_RANKS[r.rank] || "?"}`);
 
 export function stepParty(s) {                      // ทุกชั่วโมง: เก็บปาร์ตี้ที่จบแล้วหรือเงียบเกิน 4 ชั่วโมง
   const R = runs(s);
@@ -14,8 +25,9 @@ export function partyCommand(s, nat, cmd, api) {
   const fail = error => ({ ok: false, error }), R = runs(s), run = R.find(r => r.id === cmd.id), command = api.command;
   switch (cmd.type) {
     case "runOpen": {
-      const tag = cmd.tag === "gate" ? "gate" : "tower"; let key, rank = 0;
+      const tag = cmd.tag === "gate" ? "gate" : cmd.tag === "raid" ? "raid" : "tower"; let key, rank = 0;
       if (tag === "tower") { key = Math.max(1, Math.min(TOWER_TOP, Math.floor(Number(cmd.key) || 1))); }
+      else if (tag === "raid") { key = Math.max(0, Math.min(RAIDS.length - 1, Math.floor(Number(cmd.key) || 0))); }
       else { const g = peril(s).gates.find(g => g.id === cmd.key); if (!g) return fail("เกตนี้ปิดไปแล้ว"); key = g.id; rank = g.rank; }
       for (let i = R.length - 1; i >= 0; i--) if (R[i].leader === nat.id && !R[i].done) R.splice(i, 1);
       for (const r of R) if (!r.done) r.members = r.members.filter(m => m !== nat.id);
@@ -47,15 +59,30 @@ export function partyCommand(s, nat, cmd, api) {
       }
       run.at = s.t; return { ok: true };
     }
+    case "runTaunt": {                               // แท็งก์: บอสเรดหันไปหาคนนี้ 20 วินาที
+      if (!run || run.done || run.tag !== "raid" || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในเรด");
+      run.tank = nat.id; run.tankT = s.t + RAID_TAUNT; return { ok: true };
+    }
+    case "runHeal": {                                // ฮีลเลอร์: ทุกคนในเรดฟื้นเลือด (เครื่องของแต่ละคนเห็นตัวนับเพิ่มแล้วฟื้นเอง)
+      if (!run || run.done || run.tag !== "raid" || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในเรด");
+      run.hl = (run.hl || 0) + 1; run.hlBy = nat.id; return { ok: true, hl: run.hl };
+    }
     case "runClear": {
       if (!run || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในปาร์ตี้นี้");
       if (run.done) return { ok: true, again: true };
+      if (run.tag === "raid" && run.members.length < RAID_MIN) return fail(`เรดต้องมีอย่างน้อย ${RAID_MIN} คน`);
       run.done = true; run.doneAt = s.t;
       const n = run.members.length;
       if (run.tag === "gate") command(s, { type: "gateClear", nation: run.leader, id: run.key });
       for (const m of run.members) {
         const o = s.nations[m]; o.gold += 20 * n;
         if (run.tag === "tower") command(s, { type: "towerTop", nation: m, floor: run.key });
+        if (run.tag === "raid") {                    // ของเรด: อุปกรณ์แรงค์ S หนึ่งชิ้นต่อคน เข้ากล่องของประเทศ (ทุกเครื่องสุ่มได้ผลเดียวกัน)
+          let k = 0; const R0 = RAIDS[run.key] || RAIDS[0], rnd = () => hash(run.id * 131 + m, s.t + 7, ++k), ty = RAID_TY[Math.floor(rnd() * RAID_TY.length)];
+          if (!o.inbox) o.inbox = []; const it = makeGear(rnd, s.nextId++, ty, 5, R0.lvl, 4); o.inbox.push(it); o.gold += 180 * n;
+          if (o.player) api.news(s, o, "boss", `เรด${R0.name}สำเร็จ! ได้ ${it.name} (แรงค์ S) เข้ากล่องของ และคลังได้ทอง ${180 * n}`, o.cx, o.cy, "เรดสำเร็จ", "good");
+          continue;
+        }
         if (o.player) api.news(s, o, "boss", `ปาร์ตี้ ${n} คนผ่าน${runName(run)}แล้ว คลังได้ทอง ${20 * n}`, o.cx, o.cy, "ปาร์ตี้สำเร็จ", "good");
       }
       return { ok: true };

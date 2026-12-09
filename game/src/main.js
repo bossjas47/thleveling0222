@@ -16,7 +16,7 @@ import { civic, roadPlan, LUX, LAWS, LAW_MAX, law, CLASSES3, SPELLS, knowsSpell,
 import { ENGINES, eng, morale, moraleName, war2, ransomCost, SUPPLY_RANGE } from "./siege.js";
 import { intrigue, MISSIONS, spyChance, fedOf, sanctioned, PROPS, COUNTER_COST, FED_COST, PROP_COST } from "./intrigue.js";
 import { peril, cursed, pillars, GATE_RANKS, GATE_COLORS, gateLvl, GATE_DAYS, TOWER_TOP, PILLAR_R, CURSE_START, GATE_MOBS, DEEP_K, towerSpec } from "./peril.js";
-import { runs, partyHp, runName } from "./party.js";
+import { runs, partyHp, runName, RAIDS, RAID_MIN, RAID_HP } from "./party.js";
 import { AI_MODES, aiMode } from "./brain.js";
 import { regions, regionAt, SURFACE, UNDER, SURVEY_COST, surveyed, RSIZE } from "./region.js";
 import { corps, STANCES, MOUNT_COST, MERC_COST, MERC_DAYS, itemValue } from "./corps.js";
@@ -40,6 +40,7 @@ import { skillIcon, skillImg } from "./skillicons.js";
 import * as WK from "./weekly.js";
 import * as SS from "./season.js";
 import * as MK from "./market.js";
+import * as CW from "./cwar.js";
 import * as BL from "./blade.js";
 import { artInfo, dashDist, heroMods, DASH_MP, gensOf, genRelease, GEN_ROLE, GEN_MAX, genStats } from "./action.js";
 
@@ -66,7 +67,22 @@ const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
-const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, cv: act.cave && act.cave.inst && act.cave.inst.run ? [act.cave.inst.run, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined });
+const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, cv: act.cave && act.cave.inst && act.cave.inst.run ? [act.cave.inst.run, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p) });
+// กองทัพติดตามตัว (สูงสุด 24 ตัวที่ใกล้ที่สุด) ส่งไปกับสถานะผู้กล้า ให้ทุกเครื่องเห็นกองทัพของกันและกัน · ในถ้ำส่งเฉพาะถ้ำปาร์ตี้
+function alPack(p) {
+  if (!act.allies.length || (act.cave && !(act.cave.inst && act.cave.inst.run))) return undefined;
+  return act.allies.filter(u => u.hp > 0 && MONSTERS[u.kind]).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 24)
+    .map(u => [+u.x.toFixed(1), +u.y.toFixed(1), u.kind, Math.round(Math.max(0, u.hp) / (u.max || 1) * 100), u.tint === "shadow" || u.sum === "shadow" ? 1 : 0]);
+}
+// กองทัพของผู้เล่นอื่น (ตัวแทนภาพ ตามตำแหน่งที่เครื่องเขาส่งมา) · rid = ถ้ำปาร์ตี้ที่เราอยู่ (ไม่มี = โลก)
+function remoteArmy(ents, rid, visF) {
+  for (const q of sim.people) {
+    if (!q.controlled || !q.alive || q.nation === me || !q.rh || !Array.isArray(q.rh.al)) continue;
+    if (rid ? !(q.rh.cv && q.rh.cv[0] === rid) : q.rh.cv) continue;
+    q.rh.al.forEach((e, i) => { if (!MONSTERS[e[2]] || (visF && !visF(e[0], e[1], 2))) return; const g = q._al && q._al[i] && q._al[i].kind === e[2] ? q._al[i] : ((q._al || (q._al = []))[i] = { id: q.id * 100 + i, kind: e[2], flash: 0, cd: 0, dirX: 1, max: 100, ghost: 1 });
+      g.dirX = e[0] < (g.x === undefined ? e[0] : g.x) ? -1 : e[0] > g.x ? 1 : g.dirX; g.x = e[0]; g.y = e[1]; g.hp = e[3]; g.tint = e[4] ? "shadow" : undefined; ents.push({ y: g.y, m: g, ally: true }); });
+  }
+}
 let me = -1;                             // ประเทศของผู้เล่น
 let mode = null;                         // null | { type: "build", kind } | { type: "move", person }
 
@@ -208,6 +224,7 @@ function draw(c) {
     for (const e of sim.envoys) if (vis(e.x, e.y, 2)) ents.push({ y: e.y, cv: e, envoy: true });
     for (const m of act.monsters) if (!m.pvp && vis(m.x, m.y, 2)) ents.push({ y: m.y, m });
     shadeLod = act.allies.length <= 60; for (const m of act.allies) if (vis(m.x, m.y, 2)) ents.push({ y: m.y, m, ally: true });
+    remoteArmy(ents, 0, vis);
     drawZones();
     if (!act.hero) for (const m of sim.beasts) if (m.dg === undefined && vis(m.x, m.y, 2)) ents.push({ y: m.y, m });
     for (const cv of sim.caravans) if (vis(cv.x, cv.y, 2)) ents.push({ y: cv.y, cv });
@@ -314,6 +331,13 @@ function draw(c) {
   { const F = frontier(sim), kf = Math.max(1, cam.s / 16), nowF = performance.now();       // ธงจุดยุทธศาสตร์และปากถ้ำดันเจี้ยน เห็นเมื่อสำรวจถึงแล้ว
     const put = (im, wx, wy, label, col) => { const w = im.width * kf, h = im.height * kf, px = SX(wx + 0.5), py = SY(wy + 1); ctx.drawImage(im, Math.round(px - w / 2), Math.round(py - h), Math.round(w), Math.round(h)); ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(label, px, py - h - 2 * dpr); ctx.fillStyle = col; ctx.fillText(label, px, py - h - 2 * dpr); };
     for (const pt of F.points) if (vis(pt.x, pt.y, 4) && explored(pt.x, pt.y)) { const o = pt.owner >= 0 ? sim.nations[pt.owner] : null; put(frontierArt("flag", o ? o.color : "#b8b2a0"), pt.x, pt.y, `${POINT_KINDS[pt.kind].name}${o ? ` (${o.name})` : ""}${pt.v > 0 && pt.by >= 0 ? ` กำลังถูก${sim.nations[pt.by].name}ยึด ${Math.round(pt.v)}%` : ""}`, o ? o.color : "#e8e2c8"); }
+    { const C = CW.cwOf(sim); if (C) for (const w of C.list) if (w.state !== "done" && vis(w.x, w.y, 10)) {     // ธงศึกสงครามเมือง: วงยึด หลอดแต้ม หอรบที่ยังไม่พัง
+      const A = sim.nations[w.a], D = sim.nations[w.d], px = SX(w.x), py = SY(w.y), R = CW.CW_R * cam.s, on = w.state === "on";
+      ctx.save(); ctx.globalAlpha = on ? 0.18 + 0.08 * Math.sin(nowF / 300) : 0.12; ctx.fillStyle = A.color; ctx.beginPath(); ctx.arc(px, py, R, 0, 6.283); ctx.fill(); ctx.globalAlpha = 0.9; ctx.lineWidth = 2 * dpr; ctx.setLineDash([8 * dpr, 6 * dpr]); ctx.strokeStyle = on ? "#ff5a4a" : "#ffd24a"; ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+      put(frontierArt("flag", w.v > 0 ? A.color : D.color), w.x - 0.5, w.y - 1, on ? `ธงศึก ${A.name} ยึด ${Math.floor(w.v)}%` : `ธงศึก · ${A.name} บุกในอีก ${Math.ceil((w.start - sim.t) / 60)} นาที`, on ? "#ff9a7a" : "#ffe27a");
+      if (on) { const bw = 60 * dpr, bx = px - bw / 2, by = py + 10 * dpr; ctx.fillStyle = "#000"; ctx.fillRect(bx - dpr, by - dpr, bw + 2 * dpr, 6 * dpr); ctx.fillStyle = A.color; ctx.fillRect(bx, by, bw * w.v / 100, 4 * dpr);
+        if (!(act.hero && w.a === act.hero.nation)) CW.cwTowers(D).forEach((T, i) => { if (w.tw[i] > 0 && vis(T.x, T.y, 3)) drawStill({ x: T.x, y: T.y, hp: w.tw[i], max: w.twMax, flash: 0, cwT: i }); }); }
+    } }
     for (const q of saga(sim).isles) if (vis(q.x, q.y, 4) && explored(q.x, q.y)) put(frontierArt("isle", "#e0432e"), q.x, q.y, `${q.name}${q.ready > sim.t ? " (ถูกขุดแล้ว)" : " · มีสมบัติ"}`, "#ffe27a");
     if (detail) for (const b of sim.buildings) if (b.type === "port" && vis(b.x, b.y, 4)) { let w = fishSpot.get(b.id); if (w === undefined) { w = null; for (let r = 2; r < 6 && !w; r++) for (let a = 0; a < 16 && !w; a++) { const x = Math.round(b.x + Math.cos(a * 0.39) * r), y = Math.round(b.y + Math.sin(a * 0.39) * r); if (x >= 0 && y >= 0 && x < n && y < n && world.tile[y * n + x] <= T.WATER) w = [x, y]; } fishSpot.set(b.id, w); }
       if (w) { const k = cam.s / 16, x = SX(w[0] + 0.5 + Math.sin(nowF / 2600 + b.id) * 0.8), y = SY(w[1] + 0.6) + Math.round(Math.sin(nowF / 500 + b.id) * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x - 5 * k, y - 2 * k, 10 * k, 3 * k); ctx.fillStyle = "#8a5a34"; ctx.fillRect(x - 4 * k, y - 1 * k, 8 * k, 1 * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x, y - 8 * k, 1 * k, 6 * k); ctx.fillStyle = "#f4f0e0"; ctx.fillRect(x + 1 * k, y - 8 * k, 3 * k, 4 * k); } }
@@ -643,8 +667,30 @@ function drawPylon(m) {                            // เสาพลัง: ผ
   ctx.font = `${Math.round(10 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3 * dpr; const tx = `เสา${EX.ELEMENTS[py.el].name}`; ctx.strokeText(tx, px, by - 4 * dpr); ctx.fillText(tx, px, by - 4 * dpr);
 }
 let shadeLod = true;                                  // ทหารเงาบนจอเยอะมาก: ตัดดวงไฟลอยออก เหลือไฟห่อตัว
+// หอรบ (สงครามเมือง) และผลึกเรด: วาดเป็นสิ่งก่อสร้างอยู่กับที่ พร้อมหลอดเลือด
+function drawStill(m) {
+  const s = cam.s, k = s / 16, u = Math.max(1, Math.round(k)), px = Math.round(cam.x + m.x * s), py = Math.round(cam.y + m.y * s), t = performance.now() / 300, fl = m.flash > 0;
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(px - 9 * u, py - 2 * u, 18 * u, 4 * u);
+  if (m.cwT !== undefined) {                          // หอหิน หลังคาแหลม ธงเล็ก ปากช่องยิงมีไฟ
+    ctx.fillStyle = fl ? "#fff" : "#6b6658"; ctx.fillRect(px - 7 * u, py - 26 * u, 14 * u, 26 * u);
+    ctx.fillStyle = fl ? "#fff" : "#8a8474"; ctx.fillRect(px - 7 * u, py - 26 * u, 5 * u, 26 * u);
+    ctx.fillStyle = "#3b372e"; for (let i = 0; i < 4; i++) ctx.fillRect(px - 8 * u + i * 5 * u, py - 30 * u, 3 * u, 4 * u);
+    ctx.fillStyle = "#2a2620"; ctx.fillRect(px - 9 * u, py - 27 * u, 18 * u, 2 * u);
+    ctx.fillStyle = `rgba(255,${150 + Math.round(60 * Math.sin(t * 2))},60,.95)`; ctx.fillRect(px - 2 * u, py - 19 * u, 4 * u, 5 * u);
+    ctx.fillStyle = "#3b372e"; ctx.fillRect(px + 5 * u, py - 40 * u, u, 12 * u); ctx.fillStyle = "#d8402e"; ctx.fillRect(px + 6 * u, py - 40 * u + Math.round(Math.sin(t) * u), 6 * u, 4 * u);
+  } else {                                            // ผลึกเรด: ผลึกม่วงลอย มีเส้นพลังไปหาบอส
+    const bob = Math.round(Math.sin(t + (m.rc || 0) * 2) * 2 * k), boss = act.monsters.find(q => q.inst);
+    if (boss) { ctx.strokeStyle = "#c79bff"; ctx.globalAlpha = 0.35 + 0.2 * Math.sin(t * 2); ctx.lineWidth = 2 * dpr; ctx.setLineDash([6 * dpr, 6 * dpr]); ctx.lineDashOffset = -t * 8; ctx.beginPath(); ctx.moveTo(px, py - 14 * k); ctx.lineTo(cam.x + boss.x * s, cam.y + (boss.y - 1.2) * s); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+    ctx.fillStyle = "#3a3348"; ctx.fillRect(px - 6 * u, py - 5 * u, 12 * u, 5 * u);
+    ctx.fillStyle = fl ? "#fff" : "#b07cff"; ctx.fillRect(px - 3 * u, py - 26 * u + bob, 6 * u, 20 * u); ctx.fillRect(px - 5 * u, py - 20 * u + bob, 10 * u, 9 * u);
+    ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.fillRect(px - 2 * u, py - 24 * u + bob, 2 * u, 10 * u);
+  }
+  const bw = Math.round(24 * k), bx = px - bw / 2, by = py - 46 * k;
+  ctx.fillStyle = "#000"; ctx.fillRect(bx - dpr, by - dpr, bw + 2 * dpr, 6 * dpr); ctx.fillStyle = m.cwT !== undefined ? "#ff6a4a" : "#c79bff"; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, m.hp) / m.max), 4 * dpr);
+}
 function drawMonster(m, ally) {
   if (m.pyl) return drawPylon(m);
+  if (m.still) return drawStill(m);
   const def = MONSTERS[m.kind], s = cam.s, k = s / 16 * (def.scale || 1) * (m.gen !== undefined ? 0.9 : 1), A = def.art === "dragon" ? DRAGON_ART : hart.monsters[def.art || m.kind] || hart.monsters.golem, f = Math.floor((performance.now() + m.id * 90) / 260) % 2;
   const w = A.w * k, h = A.h * k, px = Math.round(cam.x + m.x * s), py = Math.round(cam.y + m.y * s + 2 * k);
   ctx.save(); ctx.translate(px, py);
@@ -670,8 +716,8 @@ function drawMonster(m, ally) {
   ctx.fillStyle = "#000"; ctx.fillRect(bx - 1, by - 1, bw + 2, 3 * k + 2);
   ctx.fillStyle = ally ? (m.tint === "shadow" ? "#8a6ce0" : "#5ac86a") : "#e0432e"; ctx.fillRect(bx, by, Math.max(0, bw * m.hp / m.max), 3 * k);
   ctx.font = `600 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-  ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)"; const label = ally ? m.name : m.gd ? `ทหารเงา${MONSTERS[m.kind].name} ลว.${m.lvl}` : m.wild ? `${MONSTERS[m.kind].name} ลว.${m.lvl}` : `${m.elite ? "จ่าฝูง" : ""}${MONSTERS[m.kind].name} ลว.${m.lvl}`;
-  if (!ally || act.allies.length <= 10 || m.gen !== undefined) { ctx.strokeText(label, px, by - 2 * dpr); ctx.fillStyle = m.gen !== undefined ? "#ffd86a" : ally ? "#b9e6a8" : m.wind > 0 ? "#ff8a7a" : "#f1e6cf"; ctx.fillText(label, px, by - 2 * dpr); }   // ทหารเยอะ: ไม่เขียนชื่อทุกตน
+  ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)"; const label = ally ? m.name : m.gd ? (m.tint === "shadow" ? `ทหารเงา${MONSTERS[m.kind].name} ลว.${m.lvl}` : `ทหาร${m.title || ""} ลว.${m.lvl}`) : m.wild ? `${MONSTERS[m.kind].name} ลว.${m.lvl}` : `${m.elite ? "จ่าฝูง" : ""}${MONSTERS[m.kind].name} ลว.${m.lvl}`;
+  if (!m.ghost && (!ally || act.allies.length <= 10 || m.gen !== undefined)) { ctx.strokeText(label, px, by - 2 * dpr); ctx.fillStyle = m.gen !== undefined ? "#ffd86a" : ally ? "#b9e6a8" : m.wind > 0 ? "#ff8a7a" : "#f1e6cf"; ctx.fillText(label, px, by - 2 * dpr); }   // ทหารเยอะ: ไม่เขียนชื่อทุกตน
   if (st) { const S = STATUS[st], ty = by - 14 * dpr; ctx.font = `800 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.strokeText(S.name, px, ty); ctx.fillStyle = S.color; ctx.fillText(S.name, px, ty); }   // สถานะคอมโบ
 }
 // แถบพลังชีวิตของคนที่กำลังสู้หรือบาดเจ็บ (สงครามตรง)
@@ -710,6 +756,7 @@ function drawCave(c) {
   for (const m of act.monsters) if (!m.pvp) ents.push({ y: m.y, m });
   shadeLod = act.allies.length <= 60; for (const m of act.allies) ents.push({ y: m.y, m, ally: true });
   const rid = C.inst && C.inst.run;                // เพื่อนร่วมปาร์ตี้ที่อยู่ในถ้ำเดียวกัน
+  if (rid) remoteArmy(ents, rid, null);             // กองทัพของเพื่อนในถ้ำปาร์ตี้
   if (rid) for (const q of sim.people) if (q.controlled && q.alive && q.nation !== me && q.cls && q.rh && q.rh.cv && q.rh.cv[0] === rid) { const g = Object.create(q); g.x = q.rh.cv[1]; g.y = q.rh.cv[2]; ents.push({ y: g.y, p: g, mate: q }); }
   ents.sort((a, b) => a.y - b.y);
   for (const e of ents) if (e.mate) { drawHero(e.p, remoteHero(e.mate)); ctx.font = `${Math.round(11 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = NATIONS[e.mate.nation].color; ctx.fillText(e.mate.name, SX(e.p.x), SY(e.p.y) - cam.s * 1.9); } else if (e.p) { if (act.dashT > 0 || act.sprint) heroTrail(e.p); drawHero(e.p, act); } else drawMonster(e.m, e.ally);
@@ -772,12 +819,27 @@ function mobSync(run, rid, now) {
     if (hits.length) order({ type: "runMob", nation: me, id: rid, hits }, () => {});
   }
 }
-const openRuns = () => (net && sim.realm ? runs(sim).filter(r => !r.done && (r.tag === "tower" || peril(sim).gates.some(g => g.id === r.key))) : []);
+const openRuns = () => (net && sim.realm ? runs(sim).filter(r => !r.done && (r.tag === "tower" || r.tag === "raid" || peril(sim).gates.some(g => g.id === r.key))) : []);
+// เรดปาร์ตี้: บอสเลือดหนา ×2.5 ผนึกจนคนครบ 3 · ผลึกโล่ · แท็งก์/ฮีลเลอร์ · ชนะได้อุปกรณ์ S คนละชิ้น
+function enterRaid(key, run) {
+  const R = RAIDS[key] || RAIDS[0], D = MONSTERS[R.boss];
+  enterCave(act, 900 + key, Math.round(R.lvl / 10), `เรด${R.name}`, { tag: "raid", raid: key, run, lvl: R.lvl, kinds: GATE_MOBS[R.boss], boss: { kind: R.boss, name: `${D.name} (เรด)`, hp: D.hp * RAID_HP, dmg: D.dmg * 1.2 } });
+  party.hl = undefined; toast(`เรด${R.name}: ต้องมีผู้กล้า ${RAID_MIN} คนขึ้นไปบอสถึงจะหลุดผนึก · ทำลายผลึกโล่ 3 ก้อนก่อน · อาชีพโล่กดสกิลดึงบอส · อาชีพรักษาฟื้นเลือดทั้งทีม · หลบวงคลื่นมรณะ`);
+}
+function raidPick() {
+  if (!act.hero || act.cave) return toast("ต้องอยู่ในร่างผู้กล้านอกถ้ำ", "bad");
+  if (!net) return toast(`เรดต้องเล่นออนไลน์กับเพื่อน ${RAID_MIN}–7 คน`, "bad");
+  const open = openRuns().filter(r => r.tag === "raid");
+  choose("เรดปาร์ตี้", `ผู้กล้า ${RAID_MIN}–7 คน บอสเลือดรวมก้อนเดียว ชนะแล้วทุกคนได้อุปกรณ์แรงค์ S เข้ากล่องของ · บทบาท: อาชีพโล่ (ตั้งโล่ = ยั่วยุดึงบอส) อาชีพรักษา (ฟื้นพลัง = รักษาทั้งทีม) สายตีทำลายผลึกโล่`, [
+    ...open.map(r => ({ html: `<b>ร่วม${runName(r)} ของ${sim.nations[r.leader].name}</b><span>${r.members.length}/7 คน${r.members.length < RAID_MIN ? ` · ขาดอีก ${RAID_MIN - r.members.length}` : ""}</span>`, fn: () => joinRun(r) })),
+    ...RAIDS.map((R, i) => ({ html: `<b>เปิดเรด${R.name}</b><span>${MONSTERS[R.boss].name} · เลเวลด่าน ${R.lvl}${act.hero.lvl < R.lvl - 10 ? " · เลเวลคุณยังต่ำ" : ""}</span>`, fn: () => order({ type: "runOpen", nation: me, tag: "raid", key: i }, x => { if (!x || !x.ok) return toast((x && x.error) || "เปิดเรดไม่สำเร็จ", "bad"); party.pend = party.unack = 0; party.last = null; enterRaid(i, x.id); }) })),
+  ], () => {});
+}
 function joinRun(r) {
   if (!act.hero || act.cave) return;
   order({ type: "runJoin", nation: me, id: r.id }, x => { if (!x.ok) return toast(x.error, "bad"); if (!act.hero || act.cave) return;
     party.pend = party.unack = 0; party.last = null;
-    if (r.tag === "tower") enterTower(r.key, r.id); else { const g = peril(sim).gates.find(g => g.id === r.key); if (g) enterGate(g, r.id); } });
+    if (r.tag === "tower") enterTower(r.key, r.id); else if (r.tag === "raid") enterRaid(r.key, r.id); else { const g = peril(sim).gates.find(g => g.id === r.key); if (g) enterGate(g, r.id); } });
 }
 function partyAsk(tag, key, solo) {                 // ออนไลน์: ถามว่าเข้าคนเดียว เปิดปาร์ตี้ หรือร่วมปาร์ตี้ของเพื่อน
   if (!net) return solo();
@@ -797,7 +859,7 @@ function partyTick(now) {                           // ทุกเฟรมใ�
   if (run) {
     const m = act.monsters.find(q => q.inst);
     if (m) {
-      const base = Math.round(C.inst.boss.hp), max = Math.round(base * partyHp(run.members.length));
+      const base = Math.round(m.base || C.inst.boss.hp), max = Math.round(base * partyHp(run.members.length));   // เลือดตั้งต้นตามเลเวลด่าน (เดิมใช้ค่าดิบ บอสปาร์ตี้เลยบางกว่าตอนลงคนเดียว)
       if (party.last !== null && m.hp < party.last) party.pend += party.last - m.hp;
       m.max = max; m.hp = Math.max(run.done ? 0 : 1, max - run.dmg - party.unack - party.pend);
       if (run.done || max - run.dmg - party.unack - party.pend <= 0) { party.last = null; if (!run.done) order({ type: "runHit", nation: me, id: rid, dmg: Math.round(party.pend) }, () => {}); party.pend = 0; finish(act, m); }
@@ -806,10 +868,19 @@ function partyTick(now) {                           // ทุกเฟรมใ�
     }
     if (!run.done) mobSync(run, rid, now);
     text = `ปาร์ตี้ ${run.members.length} คน · ` + run.members.map(k => `${sim.nations[k].name} ${Math.round(run.by[k] || 0)}`).join(" · ");
+    if (run.tag === "raid" && act.hero) {            // เรด: ผนึก แท็งก์ ฮีล
+      act.raidSeal = run.members.length < RAID_MIN;
+      const tk = run.tank !== undefined && run.tankT > sim.t && run.tank !== me ? sim.people.find(q => q.controlled && q.alive && q.nation === run.tank && q.rh && q.rh.cv && q.rh.cv[0] === rid) : null;
+      act.raidTank = tk ? { x: tk.rh.cv[1], y: tk.rh.cv[2] } : null;
+      if (party.hl === undefined) party.hl = run.hl || 0;
+      if ((run.hl || 0) > party.hl) { const k = Math.min(3, run.hl - party.hl), mh = maxHp(act, act.hero), g = Math.round(mh * 0.2 * k); party.hl = run.hl; if (run.hlBy !== me) { act.hero.hp = Math.min(mh, act.hero.hp + g); toast(`${sim.nations[run.hlBy] ? sim.nations[run.hlBy].name : "เพื่อน"}รักษาทั้งทีม +${g}`, "good"); } }
+      text = (act.raidSeal ? `เรด: ผนึกอยู่ ขาดอีก ${RAID_MIN - run.members.length} คน · ` : run.tank !== undefined && run.tankT > sim.t ? `แท็งก์: ${sim.nations[run.tank].name} · ` : "") + text;
+    }
   } else if (!C && act.hero) {                      // เรดบอสโลก: อันดับสด ๆ เมื่ออยู่ใกล้
     const wb = sim.beasts.find(b => b.world && b.dg === undefined && !b.gone && !b.gate && Math.hypot(b.x - act.hero.x, b.y - act.hero.y) < 30);
     if (wb) { const rk = raidRank(wb); text = `เรดบอสโลก ${Math.ceil(wb.hp / wb.max * 100)}%` + (rk.length ? " · " + rk.slice(0, 4).map((e, i) => `${i + 1}.${sim.nations[e[0]].name} ${Math.round(e[1])}`).join(" · ") : " · ยังไม่มีใครตี"); }
   }
+  if (!text && !C) text = cwText();
   box.style.display = text ? "block" : "none"; if (text && box.textContent !== text) box.textContent = text;
 }
 let claiming = false; const e_cave_text = () => document.getElementById("cave").textContent || "";
@@ -1205,6 +1276,21 @@ $("bBag").onclick = () => openBag(); $("bHome").onclick = startHome; $("bParty")
 let hunterSent = -1;
 function hunterSync() { const h = HN.H(act.bag), lv = act.hero ? act.hero.lvl : 0, key = `${h.rep}|${h.title}|${h.frame || 0}|${h.sst || ""}|${lv}`; if (me >= 0 && hunterSent !== key) { hunterSent = key; order({ type: "hunter", nation: me, rep: h.rep, title: h.title, fr: h.frame || 0, st: h.sst || "", lv }, () => {}); } }
 // รับรางวัลฤดูกาลที่จบแล้ว: ทองผ่านเครดิตเซิร์ฟเวอร์ · ฉายา กรอบรูป พาหนะเก็บในกระเป๋า (ของเดิมไม่หาย)
+// สงครามเมือง: ประกาศล่วงหน้า 10/30/60 นาที
+function cwDeclare(nat) {
+  choose(`ประกาศสงครามเมืองกับ${nat.name}`, `ใช้ทองคลัง ${CW.CW_COST} เป็นมัดจำ · รบ 15 นาทีที่ธงศึกหน้าเมืองหลวงของ${nat.name} · ยืนในวงธงเพื่อดันแต้มยึด (พากองทัพไปช่วยดันเร็วขึ้น) · หอรบ 2 หอยิงผู้บุกและทำให้ดันช้าลงจนกว่าจะพัง · ทหารรักษาเมืองจะออกมาสู้ · ยึดถึง 100% ชนะ ปล้นทอง 30% (สูงสุด 3,000) · หมดเวลาฝ่ายรับได้มัดจำไป`,
+    CW.CW_PREP.map(t => ({ html: `<b>เริ่มในอีก ${t / 60} นาที</b><span>ให้เวลาทั้งสองฝ่ายเตรียมตัว</span>`, fn: () => order({ type: "cwDeclare", nation: me, target: nat.id, k: CW.CW_PREP.indexOf(t) }, r => { toast(r && r.ok ? `ประกาศสงครามเมืองแล้ว เริ่มในอีก ${t / 60} นาที` : (r && r.error) || "ไม่สำเร็จ", r && r.ok ? "good" : "bad"); renderCard(true); }) })), () => {});
+}
+const cwSeen = new Set();
+function cwText() {                                  // แถบสถานะสงครามเมืองของเรา (และรางวัลแต้มฤดูกาลเมื่อชนะ)
+  if (me < 0) return "";
+  const C = CW.cwOf(sim); if (!C) return "";
+  for (const w of C.list) if (w.state === "done" && w.win === me && !cwSeen.has(w.id) && (w.a === me || w.d === me)) { cwSeen.add(w.id); if (sim.t - w.doneAt < 120) { const h = HN.H(act.bag); h.rep += 150; saveBag(); toast(`ชนะสงครามเมือง! แต้มสมาคม +150${w.loot ? ` · คลังได้ทอง ${w.loot}` : ""}`, "good"); } }
+  const w = CW.cwOpen(sim, me); if (!w) return "";
+  const foe = sim.nations[w.a === me ? w.d : w.a].name, mm = t => `${Math.floor(t / 60)}:${String(Math.max(0, t) % 60).padStart(2, "0")}`;
+  if (w.state === "prep") return `สงครามเมืองกับ${foe} เริ่มในอีก ${mm(w.start - sim.t)}`;
+  return `${w.a === me ? "บุก" : "ป้องกัน"}${foe} · ยึด ${Math.floor(w.v)}% · หอรบ ${w.tw.filter(h => h > 0).length}/2 · เหลือ ${mm(w.end - sim.t)}`;
+}
 function seasonClaim() {
   if (me < 0) return;
   order({ type: "ssClaim", nation: me }, r => {
@@ -1426,7 +1512,8 @@ act.onInst = inst => {                               // ล้มบอสขอ
   if (instExtra(inst, h)) { saveBag(); sfx("level"); return; }
   { const bk = inst.tag === "gate" ? (inst.rank >= 2 ? 2 : 1) : inst.tag === "tower" && inst.floor % 5 === 0 ? 1 : 0; if (inst.tag === "gate") h.gates = (h.gates || 0) + 1; if (bk) { h.spb = (h.spb || 0) + bk; toast(`ได้ตำราสกิล: แต้มสกิล +${bk}`, "good"); } }
   if (inst.run) { order({ type: "runClear", nation: me, id: inst.run }, () => {}); if (inst.tag === "tower") { const f = inst.floor, g = 10 + f * 6; if (f === towerFloor()) { if (f >= (h.tower || 1)) h.tower = f + 1; h.twSel = f + 1; } act.bag.gold += g; h.rep += 3 + Math.floor(f / 5); const gm = towerGems(f); h.gems += gm; toast(`ปาร์ตี้ผ่านหอคอยชั้น ${f} ได้ทอง ${g}${gm ? ` และอัญมณี ${gm} เม็ด` : ""}`, "good"); } else { h.rep += 20 + inst.rank * 20; h.gems += inst.rank >= 2 ? 1 : 0; toast(`ปาร์ตี้เคลียร์เกตระดับ ${GATE_RANKS[inst.rank]} สำเร็จ · แต้มสมาคม +${20 + inst.rank * 20}`, "good"); } saveBag(); sfx("level"); return; }
-  if (inst.tag === "ruin") { h.rep += 30; order({ type: "ruinLoot", nation: me, ruin: inst.ruin }, r => toast(r.ok ? `${r.text} · แต้มสมาคม +30` : r.error, r.ok ? "good" : "bad")); }
+  if (inst.tag === "raid") { h.rep += 120; toast("เรดสำเร็จ! แต้มสมาคม +120 · อุปกรณ์แรงค์ S กำลังเข้ากล่องของ", "good"); }
+  else if (inst.tag === "ruin") { h.rep += 30; order({ type: "ruinLoot", nation: me, ruin: inst.ruin }, r => toast(r.ok ? `${r.text} · แต้มสมาคม +30` : r.error, r.ok ? "good" : "bad")); }
   else if (inst.tag === "gate") { h.rep += 20 + inst.rank * 20; h.gems += inst.rank >= 2 ? 1 : 0; order({ type: "gateClear", nation: me, id: inst.id }, r => toast(r.ok ? `เคลียร์เกตระดับ ${GATE_RANKS[r.rank]} คลังได้ทอง ${r.gold} แก่นดันเจี้ยน ${r.ess} · แต้มสมาคม +${20 + inst.rank * 20}` : r.error, r.ok ? "good" : "bad")); }
   else if (inst.tag === "tower") { const f = inst.floor, g = 10 + f * 6; h.tower = Math.max(h.tower || 1, f + 1); h.twSel = f + 1; act.bag.gold += g; h.rep += 3 + Math.floor(f / 5); const gm = towerGems(f); h.gems += gm; toast(`ผ่านหอคอยชั้น ${f} ได้ทอง ${g}${gm ? ` และอัญมณี ${gm} เม็ด` : ""}${f >= TOWER_TOP ? " · พิชิตยอดหอคอยนิรันดร์แล้ว!" : ` · กดออกจากถ้ำแล้วเข้าใหม่เพื่อขึ้นชั้น ${f + 1}`}`, "good"); order({ type: "towerTop", nation: me, floor: f }, () => {}); }
   saveBag(); sfx("level");
@@ -2021,6 +2108,7 @@ const HPAGE = {
     g.appendChild(hmTile(ic("world", 28), "ประตูมิติ", `ใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}`, toPage("realm")));
     g.appendChild(hmTile(ic("info", 28), "ซากปริศนา", EX.puzzleReady(B, day) ? "จำสัญลักษณ์ ได้รูน" : "วันนี้ไขแล้ว", () => { closeHero(); puzzleStart(); }, EX.puzzleReady(B, day) ? "!" : "", !EX.puzzleReady(B, day)));
     g.appendChild(hmTile(ic("gold", 28), "ลานละเล่น", "ทอยเต๋า แข่งพาหนะ", toPage("play")));
+    { const n = openRuns().filter(r => r.tag === "raid").length; g.appendChild(hmTile(ic("people", 28), "เรดปาร์ตี้", net ? (n ? `เปิดอยู่ ${n} ห้อง` : `${RAID_MIN}–7 คน · ดรอป S`) : "ต้องเล่นออนไลน์", () => { closeHero(); raidPick(); }, n ? "!" : "")); }
     { const th = WK.themeNow(sim), w = WK.wkOf(sim); if (th) g.appendChild(hmTile(`<img src="${skillIcon(th.icon, 7)}" width="28" height="28" alt="" style="image-rendering:pixelated">`, "กิจกรรมโลก", `${th.name} ${Math.min(100, Math.floor(w.prog / w.need * 100))}%`, () => { closeHero(); weekOpen(); }, wkClaimable() || "")); }
     { const c = SS.ssOf(sim), w = sim.realm && sim.realm.ssPrev, cl = w && SS.ssPlace(w, me) >= 0 && !w.got[me]; g.appendChild(hmTile(ic("rank", 28), "ฤดูกาลและอันดับ", c ? `ฤดูกาล ${SS.ssLabel(c.n)} · แต้ม ${c.pts[me] || 0}` : `ระดับ ${HN.HRANKS[HN.rankOf(h)]}`, toPage("rank"), cl ? "!" : "")); }
   },
@@ -2619,6 +2707,8 @@ function renderCard(force) {
       const U = PATHS[me].unit, away = sim.beasts.some(b => b.from === me), k = counter(me, nat.id), pal = allied(sim, me, nat.id), bd = bound(sim, me, nat.id), rel = Math.round(relOf(sim, me, nat.id));
       const no = pal ? "มีสัญญากันอยู่" : bd ? "ผูกพันเมืองขึ้น" : "", whyA = no || (away ? "ทัพยังไม่กลับ" : mine.troops < 1 ? `ยังไม่มี${U.name}` : ""), whyC = no || (wait ? `รออีก ${wait} ชม.` : "");
       acts.push({ label: `ยกทัพ ${mine.troops} หน่วย${k > 1 ? " · ได้เปรียบ" : k < 1 ? " · เสียเปรียบ" : ""}`, icon: "army", cls: "bad", off: whyA, fn: () => order({ type: "attack", nation: me, target: nat.id }, r => { toast(r.ok ? `ยกทัพไปตี${nat.name}แล้ว` : r.error, r.ok ? "good" : "bad"); renderCard(true); }) });
+      { const cw = CW.cwOpen(sim, me), cwd = CW.cwOpen(sim, nat.id), whyW = no || (cw ? "มีสงครามเมืองค้างอยู่" : cwd ? `${nat.name}มีศึกอยู่แล้ว` : mine.gold < CW.CW_COST ? `ต้องใช้ทอง ${CW.CW_COST}` : "");
+        acts.push({ label: "สงครามเมือง", icon: "atk", cls: "bad", off: whyW, fn: () => cwDeclare(nat) }); }
       acts.push({ label: C.name, icon: "curse", off: whyC, fn: () => order({ type: "curse", nation: me, target: nat.id }, r => { toast(r.ok ? `ก่อเหตุ "${C.name}" ใส่${nat.name}แล้ว` : r.error, r.ok ? "good" : "bad"); renderCard(true); }) });
       acts.push({ label: `การทูต ${rel > 0 ? "+" : ""}${rel}`, icon: "diplo", fn: () => openTab("diplo") });
       acts.push({ label: "แลกเปลี่ยน", icon: "trade", fn: () => dealWizard(nat, false) }, { label: "บรรณาการ", icon: "gift", fn: () => dealWizard(nat, true) });
@@ -3035,6 +3125,8 @@ resize(); fit();
 let wkAcc = 0, wkK = null, wkFlushAt = 0, wkSeen = -1, wkBtnAt = 0, wkOpenNow = false;
 act.onGen = g => { toast(`${GEN_ROLE[g.role].title} "${g.name}" มารับใช้แล้ว`, "good"); sfx("level"); saveBag(); };
 act.onWarp = () => { const h = act.hero; if (h) { cam.x = cv.width / 2 - h.x * cam.s; cam.y = cv.height / 2 - (h.y - 0.6) * cam.s; } };
+act.onRaid = type => { const rid = act.cave && act.cave.inst && act.cave.inst.run; if (me >= 0 && rid) order({ type, nation: me, id: rid }, () => {}); };   // เรด: ยั่วยุ / รักษาทั้งทีม
+act.onCw = c => { if (me >= 0) order({ ...c, nation: me }, () => {}); };      // สงครามเมือง: ดันธง ตีหอรบ
 act.onGuard = id => { if (me >= 0) order({ type: "guardSlay", nation: me, id }); };   // ล้มทหารเงาในเมืองศัตรู: ตายในโลกจริงด้วย
 act.onKillMob = m => {                               // มอนที่ผู้กล้าล้ม (ผู้บุกรุกในโลกนับฝั่งตัวจำลองแล้ว)
   if (me < 0 || m.pvp || m.beast || m.pyl || m.gd) return; const th = WK.themeNow(sim); if (!th) return;

@@ -4,6 +4,7 @@ import { CFG, CLASSES, MONSTERS, PATHS, WILD_BOSSES } from "./config.js";
 import { T, passable, vnoise, hash } from "./world.js";
 import { raidPylon } from "./realm.js";
 import { allied } from "./society.js";
+import { cwOpen, cwWar, cwTowers, CW_R } from "./cwar.js";
 import { inTerritory } from "./sim.js";
 import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
@@ -186,10 +187,12 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
   a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0;
   a.cave = { n, tile, elev, temp, theme: th.name, o: O, size: S, idx, floor, name, back: { x: p.x, y: p.y }, exit: { ...CAVE_EXIT }, boss: { ...CAVE_BOSS }, won: false, inst: inst || null };
+  a.raidTank = null; a.raidSeal = false;
   p.x = CAVE_IN.x; p.y = CAVE_IN.y; a.allies.forEach((u, i) => { u.x = CAVE_IN.x - 1 + (i % 3); u.y = CAVE_IN.y + 1; });
   const kinds = inst && inst.kinds || CAVE_KINDS[idx % 3], lvl = inst ? inst.lvl : floor * 2 + Math.floor(T0 / 2), soft = lvl <= 3 ? 0.6 : lvl <= 6 ? 0.8 : 1;   // ถ้ำและด่านเลเวลต้นเบาลง ให้ผู้กล้าใหม่ฝึกได้
-  if (inst) { const B = inst.boss, hp = Math.round(B.hp * lvHp(lvl) * lvBoss(lvl)); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: CAVE_BOSS.x, y: CAVE_BOSS.y, hp, max: hp, elite: true, dmg: B.dmg * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name });
-    const bm = a.monsters[a.monsters.length - 1]; if (B.kind === "iceemp") for (let k = 0; k < 4; k++) addMinion(a, bm, "iceelf", bm.x + Math.cos(k * 1.57 + 0.6) * 3, bm.y + 2 + Math.sin(k * 1.57 + 0.6) * 2, true); }
+  if (inst) { const B = inst.boss, hp = Math.round(B.hp * lvHp(lvl) * lvBoss(lvl)); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: CAVE_BOSS.x, y: CAVE_BOSS.y, hp, max: hp, base: hp, elite: true, dmg: B.dmg * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name });
+    const bm = a.monsters[a.monsters.length - 1]; if (B.kind === "iceemp") for (let k = 0; k < 4; k++) addMinion(a, bm, "iceelf", bm.x + Math.cos(k * 1.57 + 0.6) * 3, bm.y + 2 + Math.sin(k * 1.57 + 0.6) * 2, true);
+    if (inst.tag === "raid") raidSetup(a); }
   const dl = inst ? Math.max(inst.floor || 0, inst.lvl || 0) : 0;      // ดันชั้น/เลเวล 70–200: สุ่มมีบอสสัตว์ยักษ์ (มังกรหรือหมี) เดินอยู่กลางลาน
   let ws = (inst && inst.run ? inst.run * 9973 + (inst.floor || inst.rank || 0) * 31 : 0) | 0;      // ปาร์ตี้: ทุกเครื่องสุ่มบอสสัตว์ยักษ์ได้ผลเดียวกัน
   const wr = inst && inst.run ? () => { ws = (ws + 0x6d2b79f5) | 0; let t = Math.imul(ws ^ (ws >>> 15), ws | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } : a.rand;
@@ -293,8 +296,42 @@ function shadeHome(a) {
 }
 // ทหารเงาในเมืองของประเทศศัตรู: ผู้กล้าบุกเข้าเขตแดน เงาที่อยู่ใกล้ออกมาไล่ตี (ตายที่นี่ = ตายในโลกจริงผ่าน onGuard)
 export const GUARD_R = 12, GUARD_MAX = 12;
+// เรดปาร์ตี้ 3–7 คน: บอสผนึกจนคนครบ · ผลึก 3 ก้อนเป็นโล่ (ซิงก์ผ่าน ck 390–392) · แท็งก์ (โล่ตั้งรับ) ดึงบอสไปหา · คลื่นมรณะทุก 13 วินาทีต้องหลบ
+export const RAID_MIN = 3, RAID_SHIELD = 0.2, RAID_AOE = 13;
+export const isRaid = a => !!(a.cave && a.cave.inst && a.cave.inst.tag === "raid");
+function raidSetup(a) {
+  const B = a.monsters.find(m => m.inst); if (!B) return;
+  for (let k = 0; k < 3; k++) { const an = k * 2.094 - 1.57, hp = Math.round(B.max * 0.05); a.monsters.push({ id: a.nextId++, kind: "pylon", lvl: B.lvl, x: B.x + Math.cos(an) * 7, y: B.y + Math.sin(an) * 5 + 1, hp, max: hp, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, still: 1, rc: k, ck: 390 + k, title: "ผลึกโล่" }); }
+  a.raidAoe = RAID_AOE; a.raidTank = null; a.raidSeal = false;
+}
+// บอสเรดในเครื่องเรา: ถ้ามีเพื่อนเป็นแท็งก์อยู่ บอสเดินไปหาแท็งก์ (เราโดนเฉพาะตอนยืนใกล้) · ปล่อยวงคลื่นมรณะเป็นระยะ
+function raidBoss(a, m, p, dt) {
+  a.raidAoe -= dt;
+  if (a.raidAoe <= 0 && !a.raidSeal) { a.raidAoe = RAID_AOE; a.hazards.push({ x: m.x, y: m.y, r: 8, t: 2.2, max: 2.2, dmg: m.dmg * 3, m }); say(a, m.x, m.y - 3, "คลื่นมรณะ! ถอยออกจากวง", "#ff5a5a"); }
+  const T = a.raidTank; if (!T) return false;
+  const dx = T.x - m.x, dy = T.y - m.y, d = Math.hypot(dx, dy) || 1, sp = (MONSTERS[m.kind].speed || 2) * 0.9;
+  if (d > 1.6) { m.x += dx / d * sp * dt; m.y += dy / d * sp * dt; m.dirX = dx < 0 ? -1 : 1; }
+  m.cd -= dt; m.flash -= dt;
+  if (m.cd <= 0 && Math.hypot(p.x - m.x, p.y - m.y) < 2.6) { m.cd = 1.3; hurtHero(a, m); }        // ยืนใกล้บอสโดนฟาดกวาด
+  return true;
+}
+// สงครามเมือง (ฝั่งผู้กล้า): หอรบ 2 หอเป็นเป้าอยู่กับที่ ยิงผู้บุก · ยืนในวงธงแล้วรายงานแต้มยึดทุก 2 วินาที (กองทัพในวงช่วยดัน)
+export const CW_TOWER_DMG = lvl => 30 + 7 * lvl;
+function warTick(a, p) {
+  if (a.cwAcc) { for (const k in a.cwAcc) if (a.cwAcc[k] > 0 && a.onCw) a.onCw({ type: "cwHit", id: Math.floor(k / 2), i: k % 2, dmg: Math.round(a.cwAcc[k]) }); a.cwAcc = null; }   // ความเสียหายต่อหอรบ ส่งเป็นชุดทุกครึ่งวินาที
+  const w = cwOpen(a.sim, p.nation); if (!w || w.state !== "on") return;
+  if (w.a === p.nation) cwTowers(a.sim.nations[w.d]).forEach((T, i) => {
+    if (w.tw[i] <= 0 || a.monsters.some(m => m.cwT === i && m.cwW === w.id) || Math.hypot(T.x - p.x, T.y - p.y) > 26) return;
+    a.monsters.push({ id: 410000 + w.id * 2 + i, kind: "pylon", lvl: p.lvl, x: T.x, y: T.y, hp: w.tw[i], max: w.twMax, rep: w.tw[i], dmg: CW_TOWER_DMG(p.lvl), cd: 1, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, still: 1, cwT: i, cwW: w.id, title: "หอรบ" });
+  });
+  if (Math.hypot(p.x - w.x, p.y - w.y) <= CW_R && a.now >= (a.cwAt || 0)) {
+    a.cwAt = a.now + 2; const arm = a.allies.filter(u => u.hp > 0 && Math.hypot(u.x - w.x, u.y - w.y) <= CW_R).length;
+    if (a.onCw) a.onCw({ type: "cwPush", id: w.id, n: 1 + Math.min(5, Math.floor(arm / 2)) });
+  }
+}
 function guards(a, p) {
-  const S = a.sim, shades = new Map(); for (const q of S.people) if (q.alive && q.shade) shades.set(q.id, q);
+  const S = a.sim, shades = new Map(), w = cwOpen(S, p.nation), war = w && w.state === "on" && w.a === p.nation && Math.hypot(p.x - w.x, p.y - w.y) < 30 ? w : null;
+  for (const q of S.people) if (q.alive && (q.shade || (war && q.cls && q.nation === war.d && !q.child))) shades.set(q.id, q);   // สงครามเมือง: ทหารฝ่ายรับออกมาสู้ด้วย
   const ok = q => q && q.alive && !q.controlled && !q.aboard && q.nation !== p.nation && !allied(S, p.nation, q.nation) && S.nations[q.nation];
   let n = 0; const have = new Set();
   for (let i = a.monsters.length - 1; i >= 0; i--) { const m = a.monsters[i]; if (!m.gd) continue; const q = shades.get(m.gd);
@@ -303,11 +340,11 @@ function guards(a, p) {
   for (const q of shades.values()) {
     if (n >= GUARD_MAX) break;
     if (have.has(q.id) || Math.hypot(q.x - p.x, q.y - p.y) > GUARD_R || !ok(q) || !inTerritory(S, S.nations[q.nation], p.x, p.y)) continue;
-    const kind = MONSTERS[q.shade] ? q.shade : "skeleton", def = MONSTERS[kind], L = Math.max(1, q.lvl || 1), bk = BOSSY[kind] ? 0.4 : 1, el = q.elite ? 1 : 0;
+    const kind = q.shade ? (MONSTERS[q.shade] ? q.shade : "skeleton") : "troop" + q.nation, def = MONSTERS[kind], L = Math.max(1, q.lvl || 1), bk = BOSSY[kind] ? 0.4 : 1, el = q.elite ? 1 : 0;
     const hp = Math.round(def.hp * HARD_HP * (1 + 0.4 * (L - 1)) * lvHp(L) * (el ? 2.4 : 1) * bk);
-    a.monsters.push({ id: 300000 + q.id, kind, lvl: L, x: q.x, y: q.y, hp, max: hp, elite: !!el, dmg: def.dmg * HARD_DMG * mDmgL(L) * (el ? 1.5 : 1) * (BOSSY[kind] ? 0.6 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, gd: q.id, tint: "shadow", title: q.name });
+    a.monsters.push({ id: 300000 + q.id, kind, lvl: L, x: q.x, y: q.y, hp, max: hp, elite: !!el, dmg: def.dmg * HARD_DMG * mDmgL(L) * (el ? 1.5 : 1) * (BOSSY[kind] ? 0.6 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, gd: q.id, tint: q.shade ? "shadow" : undefined, title: q.name });
     have.add(q.id); n++;
-    if (!(a.gdSay > a.now)) { a.gdSay = a.now + 8; say(a, q.x, q.y - 2, "ทหารเงาออกมาไล่ผู้บุกรุก!", "#c79bff"); }
+    if (!(a.gdSay > a.now)) { a.gdSay = a.now + 8; say(a, q.x, q.y - 2, q.shade ? "ทหารเงาออกมาไล่ผู้บุกรุก!" : "ทหารรักษาเมืองออกมาสู้!", q.shade ? "#c79bff" : "#ff9a7a"); }
   }
 }
 function spawn(a) {
@@ -370,12 +407,17 @@ export function hit(a, m, dmg, kx, ky) {
     a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx) });
     return;
   }
+  if (m.inst && isRaid(a)) {                         // เรด: บอสถูกผนึกจนคนครบ · ผลึกยังอยู่บอสรับความเสียหายแค่ 20%
+    if (a.raidSeal) { dmg = 0; if (!(a.sealSay > a.now)) { a.sealSay = a.now + 2; say(a, m.x, m.y - 2.6, `ผนึกอยู่ ต้องมีผู้กล้า ${RAID_MIN} คนขึ้นไป`, "#c79bff"); } }
+    else if (a.monsters.some(q => q.rc !== undefined && q.hp > 0)) { dmg = Math.max(1, Math.round(dmg * RAID_SHIELD)); if (!(a.sealSay > a.now)) { a.sealSay = a.now + 3; say(a, m.x, m.y - 2.6, "โล่ผลึก! ทำลายผลึกก่อน", "#c79bff"); } }
+  }
   m.hp -= dmg; m.flash = 0.14; { const kb = (m.elite ? 2 : 5) * (cx && cx.kb && !m.inst && !BOSSY[m.kind] && !m.beast ? 2.4 : 1); m.kx = kx * kb; m.ky = ky * kb; }
   for (const o of a.monsters) if (o !== m && !o.pvp && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) < (p.lvl <= 3 ? 3.5 : 7)) o.alert = 6;     // ตีตัวหนึ่ง ทั้งฝูงรู้ตัว
   const crowd = a.byAlly && a.allies.length > 12;      // ทหารเยอะ: ตัวเลขและประกายจากทหารแสดงบางส่วน ไม่ให้จอรกและเครื่องหน่วง
   if (!crowd || (crit && a.texts.length < 40) || a.texts.length < 14) say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), crit ? "#ffd24a" : "#ffffff");
   if (!crowd || a.rand() < 12 / a.allies.length) a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx), crit, el: a.el });
   if (m.hp > 0) return;
+  if (m.still) return;                                // หอรบ/ผลึก: ไม่มีของ ไม่มีศพ
   if (cx && cx.flow && cx.flow.n < 4) {                // แขนงวงจรมานา: ฆ่าได้คืนมานาและพักสกิลสั้นลง
     cx.flow.n++; a.mp = Math.min(manaMax(a.bag, p.lvl), a.mp + cx.flow.cost * 0.25);
     if (cx.slot === CLS) a.skillCd = Math.max(0, a.skillCd - 0.5); else { const c = a.form ? a.fcd : a.pcd; c[cx.slot] = Math.max(0, c[cx.slot] - 0.5); }
@@ -624,8 +666,9 @@ function skill(a) {
     }
     case "slam": sweep(a, p.x + a.face.x * 1.6, p.y + a.face.y * 1.6, sk.radius, dmg); a.events.push({ type: "blast", x: p.x + a.face.x * 1.6, y: p.y + a.face.y * 1.6, size: sk.radius }); break;
     case "punch": sweep(a, p.x, p.y, sk.radius, dmg, dir, 1.0); a.events.push({ type: "blast", x: p.x + a.face.x, y: p.y - 0.3 + a.face.y, size: 1.2 }); break;
-    case "guard": a.guard = sk.power; sweep(a, p.x, p.y, sk.radius, dmg * 0.1); break;
-    case "heal": { const amt = Math.round(maxHp(a, p) * sk.power * (a.ctx && a.ctx.mul ? a.ctx.mul : 1)); p.hp = Math.min(maxHp(a, p), p.hp + amt); say(a, p.x, p.y - 1.2, `+${amt}`, "#7dff9a"); a.events.push({ type: "heal", x: p.x, y: p.y }); break; }
+    case "guard": a.guard = sk.power; sweep(a, p.x, p.y, sk.radius, dmg * 0.1); if (isRaid(a) && a.onRaid) { a.onRaid("runTaunt"); say(a, p.x, p.y - 2.3, "ยั่วยุ! บอสหันมาหาเรา", "#9fd8ff"); } break;
+    case "heal": { if (isRaid(a) && a.onRaid) a.onRaid("runHeal");      // เรด: รักษาทั้งปาร์ตี้
+      const amt = Math.round(maxHp(a, p) * sk.power * (a.ctx && a.ctx.mul ? a.ctx.mul : 1)); p.hp = Math.min(maxHp(a, p), p.hp + amt); say(a, p.x, p.y - 1.2, `+${amt}`, "#7dff9a"); a.events.push({ type: "heal", x: p.x, y: p.y }); break; }
     case "volley": for (const o of [-0.24, 0, 0.24]) shoot(a, dir + o, dmg, c, p.cls); break;
     case "blast": { const bx = tgt ? tgt.x : p.x + a.face.x * 4, by = tgt ? tgt.y : p.y + a.face.y * 4; sweep(a, bx, by, sk.radius, dmg); a.events.push({ type: "blast", x: bx, y: by, size: sk.radius }); break; }
     case "dash": {
@@ -1448,7 +1491,7 @@ export function update(a, dt, input) {
     b.wrapped = true; const at = a.cave ? a.cave.boss : b;
     a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: at.x, y: at.y, hp: b.hp, max: b.max, dmg: b.dmg * (b.world || b.dg !== undefined ? 1 : 2), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });
   }
-  if (!a.cave && a.now >= (a.gdAt || 0)) { a.gdAt = a.now + 0.5; guards(a, p); }
+  if (!a.cave && a.now >= (a.gdAt || 0)) { a.gdAt = a.now + 0.5; guards(a, p); warTick(a, p); }
   if (a.now >= (a.genAt || 0)) { a.genAt = a.now + 1; genSync(a, p); }
   for (const b of a.sim.beasts) {                    // เสาพลังของบอสที่กางเกราะ และข้อความตอนเกราะแตก
     if (!b.world || b.gone || a.cave || Math.hypot(b.x - p.x, b.y - p.y) > 30) continue;
@@ -1469,8 +1512,21 @@ export function update(a, dt, input) {
       if (!py || py.hp <= 0 || m.hp <= 0 || B.gone) { if (m.hp > 0 || !py) a.events.push({ type: "blast", x: m.x, y: m.y, size: 2 }); a.monsters.splice(i, 1); }
       continue;
     }
+    if (m.still) {                                    // หอรบสงครามเมือง / ผลึกเรด: อยู่กับที่ ความเสียหายรายงานเข้าตัวจำลอง
+      m.flash -= dt; let gone = m.hp <= 0;
+      if (m.cwT !== undefined) {
+        const w = cwWar(a.sim, m.cwW), hp = w ? w.tw[m.cwT] : 0, d0 = Math.round(m.rep - Math.max(0, m.hp));
+        if (d0 > 0) { m.rep = Math.max(0, m.hp); const k = m.cwW * 2 + m.cwT; (a.cwAcc || (a.cwAcc = {}))[k] = (a.cwAcc[k] || 0) + d0; }
+        if (hp < m.hp) { m.hp = hp; m.rep = Math.min(m.rep, hp); }
+        gone = gone || !w || w.state !== "on" || hp <= 0;
+        m.cd -= dt; if (!gone && m.cd <= 0 && Math.hypot(p.x - m.x, p.y - m.y) < 10) { m.cd = 1.4; a.events.push({ type: "siege", x: p.x, y: p.y }); hurtHero(a, { x: m.x, y: m.y, dmg: m.dmg, hp: 1, kind: "catapult" }); }
+      } else if (m.rc !== undefined && a.rcTick) gone = a.rcTick(m) || gone;
+      if (gone) { a.events.push({ type: "blast", x: m.x, y: m.y, size: 2.4 }); a.monsters.splice(i, 1); }
+      continue;
+    }
     if (m.st && (m.st.t -= dt) <= 0) m.st = null;
     if (m.pvp) { m.flash -= dt; continue; }           // ร่างของผู้เล่นอื่น: เครื่องเขาเป็นคนขยับ
+    if (m.inst && m.hp > 0 && isRaid(a) && raidBoss(a, m, p, dt)) continue;
     let tu = null, td = Math.hypot(p.x - m.x, p.y - m.y);       // เป้าหมาย = ตัวที่ใกล้สุดระหว่างผู้ปกครองกับพวกพ้อง
     const heroD = td;
     if (a.allies.length > 30) { m.rt = (m.rt || 0) - dt; if (m.rt <= 0 || !(m.tu && liveA.has(m.tu))) { m.rt = 0.25 + (i % 5) * 0.04; m.tu = null; let bq = 1e9; for (const u of a.allies) { const q = Math.hypot(u.x - m.x, u.y - m.y); if (q < bq) { bq = q; m.tu = u; } } }   // ทหารเยอะ: หาตัวใกล้สุดเป็นช่วงๆ

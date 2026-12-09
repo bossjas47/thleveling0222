@@ -1532,3 +1532,77 @@ console.log("ผ่าน");
     const r4 = command(s, { type: "mkCancel", nation: 3, id: L.id }); ok(r4.ok && r4.it && MK.mkOf(s).list.length === MK.MK_PER - 1, "ถอนของตัวเอง"); }
   console.log("ชุด 3: เลื่อนขั้นอาชีพ 3 ขั้น + สกิลร่างใหม่ · เลเวล 200 · ฤดูกาล/อันดับ/รางวัล · ตลาดผู้เล่น ✔");
 }
+
+// ---------- ชุด 4: สงครามเมืองนัดเวลา ----------
+{
+  const CW = await import("../src/cwar.js"), ACT = await import("../src/action.js");
+  const { generateWorld } = await import("../src/world.js"), { createSim, command, step } = await import("../src/sim.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const s = createSim(generateWorld()), A = s.nations[0], D = s.nations[3]; A.player = D.player = true; A.gold = 1000; D.gold = 5000;
+  ok(!command(s, { type: "cwDeclare", nation: 0, target: 0 }).ok, "ประกาศศึกกับตัวเองไม่ได้");
+  const r = command(s, { type: "cwDeclare", nation: 0, target: 3, k: 0 }); ok(r.ok && A.gold === 1000 - CW.CW_COST, `ประกาศศึก (${r.error})`);
+  ok(!command(s, { type: "cwDeclare", nation: 0, target: 4 }).ok && !command(s, { type: "cwDeclare", nation: 5, target: 3 }).ok, "ศึกค้างอยู่ประกาศซ้ำไม่ได้");
+  const w = CW.cwWar(s, r.id); ok(w.state === "prep" && !command(s, { type: "cwPush", nation: 0, id: w.id, n: 1 }).ok, "ยังไม่ถึงเวลารบดันธงไม่ได้");
+  while (s.t < w.start) step(s); step(s); for (let i = 0; i < 5; i++) step(s); ok(w.state === "on", "ถึงเวลาเริ่มรบ");
+  // ผู้กล้าฝ่ายบุก: หอรบออกมาเป็นเป้า ยิงผู้บุก · ยืนในวงแล้วรายงานแต้ม
+  const a = ACT.createAction(s); for (const k of ["onSlay", "onInst", "onSkill"]) a[k] = () => {};
+  const sent = []; a.onCw = c => { sent.push(c); command(s, { ...c, nation: 0 }); };
+  const p = s.people.find(q => q.alive && q.nation === 0 && !q.controlled && !q.cls && !q.shade); p.cls = "sword"; p.lvl = 60; ACT.enter(a, p);
+  p.x = w.x; p.y = w.y; const hp0 = p.hp;
+  for (let i = 0; i < 45; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 });
+  const T = a.monsters.filter(m => m.cwT !== undefined); ok(T.length === 2 && T.every(m => m.title === "หอรบ"), `หอรบ 2 หอต้องออกมา (${T.length})`);
+  ok(sent.some(c => c.type === "cwPush") && w.v > 0, "ยืนในวงธงต้องดันแต้มยึด");
+  ok(p.hp < hp0 || a.fallen, "หอรบต้องยิงผู้บุก");
+  // ตีหอรบ: ความเสียหายส่งเป็นชุด หอพังแล้วหายไป
+  p.hp = 1e6; T[0].hp = 0; for (let i = 0; i < 30; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(w.tw[0] === 0 && !a.monsters.some(m => m.cwT === 0), "หอที่พังต้องหายและบันทึกในศึก");
+  ok(sent.some(c => c.type === "cwHit"), "ส่งความเสียหายหอรบ");
+  ok(CW.cwGain(1, true) < CW.cwGain(1, false) && CW.cwGain(6, false) > CW.cwGain(1, false), "หอยังตั้งอยู่ดันช้า กองทัพช่วยดันเร็ว");
+  ACT.leave(a);
+  // ฝ่ายรับดันกลับ · ดันจนครบ 100 ฝ่ายบุกชนะ ปล้นทอง
+  const v0 = w.v; command(s, { type: "cwPush", nation: 3, id: w.id, n: 2 }); ok(w.v < v0, "ฝ่ายรับดันแต้มกลับ");
+  ok(!command(s, { type: "cwPush", nation: 5, id: w.id, n: 1 }).ok, "คนนอกศึกดันไม่ได้");
+  const g0 = A.gold, d0 = D.gold; w.tw = [0, 0]; for (let i = 0; i < 80 && w.state === "on"; i++) command(s, { type: "cwPush", nation: 0, id: w.id, n: 6 });
+  ok(w.state === "done" && w.win === 0 && A.gold - g0 === CW.cwLoot({ gold: d0 }) && D.gold === d0 - (A.gold - g0), "ยึดครบฝ่ายบุกชนะ ได้ทองปล้น");
+  // หมดเวลา: ฝ่ายรับชนะได้มัดจำ
+  A.gold = 1000; const r2 = command(s, { type: "cwDeclare", nation: 0, target: 3, k: 0 }); ok(r2.ok, "ศึกจบแล้วประกาศใหม่ได้");
+  const w2 = CW.cwWar(s, r2.id), dg = D.gold; while (w2.state !== "done") step(s);
+  ok(w2.win === 3 && w2.loot === CW.CW_COST && w2.v < 100, "หมดเวลาฝ่ายรับชนะได้มัดจำ");
+  for (let i = 0; i < CW.CW_KEEP + 10; i++) step(s); ok(!CW.cwWar(s, r2.id), "ศึกเก่าถูกล้าง");
+  console.log("ชุด 4: สงครามเมือง ประกาศ/เตรียม/รบ หอรบยิงและพัง ดันธง ฝ่ายรับดันกลับ ชนะปล้นทอง หมดเวลาฝ่ายรับชนะ ✔");
+}
+
+// ---------- ชุด 4: เรดปาร์ตี้ 3–7 คน ----------
+{
+  const PT = await import("../src/party.js"), ACT = await import("../src/action.js"), { MONSTERS } = await import("../src/config.js");
+  const { generateWorld } = await import("../src/world.js"), { createSim, command } = await import("../src/sim.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const s = createSim(generateWorld()); for (const q of s.nations) q.player = true;
+  const r = command(s, { type: "runOpen", nation: 0, tag: "raid", key: 1 }); ok(r.ok, "เปิดเรด");
+  const run = PT.runs(s).find(x => x.id === r.id); ok(run.tag === "raid" && PT.runName(run).includes("วิหารราชานาคา"), "ชื่อเรด");
+  command(s, { type: "runJoin", nation: 2, id: r.id });
+  ok(!command(s, { type: "runClear", nation: 0, id: r.id }).ok, "คนไม่ครบ 3 จบเรดไม่ได้");
+  ok(command(s, { type: "runTaunt", nation: 2, id: r.id }).ok && run.tank === 2 && run.tankT > s.t, "ยั่วยุ");
+  ok(command(s, { type: "runHeal", nation: 0, id: r.id }).ok && run.hl === 1 && run.hlBy === 0, "รักษาทั้งทีม");
+  ok(!command(s, { type: "runHeal", nation: 4, id: r.id }).ok, "คนนอกเรดรักษาไม่ได้");
+  command(s, { type: "runJoin", nation: 4, id: r.id });
+  const inb = [0, 2, 4].map(i => (s.nations[i].inbox || []).length);
+  ok(command(s, { type: "runClear", nation: 0, id: r.id }).ok && run.done, "ครบ 3 คนจบเรดได้");
+  for (const [k, i] of [0, 2, 4].entries()) { const it = s.nations[i].inbox[s.nations[i].inbox.length - 1]; ok(s.nations[i].inbox.length === inb[k] + 1 && it.q === 5, "ทุกคนได้ของแรงค์ S"); }
+  // ฝั่งผู้กล้า: ผลึกโล่ 3 ก้อน · ผนึก · โล่ลดดาเมจ · แท็งก์ดึงบอส · คลื่นมรณะ
+  const a = ACT.createAction(s); for (const k of ["onSlay", "onInst", "onSkill"]) a[k] = () => {};
+  const p = s.people.find(q => q.alive && q.nation === 0 && !q.controlled && !q.cls && !q.shade); p.cls = "shield"; p.lvl = 90; ACT.enter(a, p);
+  const raids = []; a.onRaid = t => raids.push(t);
+  ACT.enterCave(a, 901, 9, "เรดทดสอบ", { tag: "raid", raid: 1, run: 99, lvl: 90, kinds: ["naga"], boss: { kind: "nagaking", name: "ทดสอบ", hp: MONSTERS.nagaking.hp * PT.RAID_HP, dmg: MONSTERS.nagaking.dmg } });
+  const B = a.monsters.find(m => m.inst), C = a.monsters.filter(m => m.rc !== undefined);
+  ok(B && B.base === B.max && C.length === 3 && C.every(c => c.ck >= 390 && c.ck <= 392 && c.still), "ผลึกโล่ 3 ก้อน ซิงก์ได้");
+  a.raidSeal = true; let h0 = B.hp; ACT.hit(a, B, 5000, 0, 0); ok(B.hp === h0, "ผนึกอยู่ตีไม่เข้า");
+  a.raidSeal = false; h0 = B.hp; ACT.hit(a, B, 5000, 0, 0); const d1 = h0 - B.hp;
+  for (const c of C) c.hp = 0; h0 = B.hp; ACT.hit(a, B, 5000, 0, 0); const d2 = h0 - B.hp; ok(d1 > 0 && d2 > d1 * 3, `โล่ผลึกลดดาเมจ (${d1} vs ${d2})`);
+  // แท็งก์: บอสเดินไปหาเพื่อน ไม่ไล่เรา
+  p.x = B.x + 12; p.y = B.y; a.raidTank = { x: B.x - 6, y: B.y }; const bx0 = B.x;
+  for (let i = 0; i < 30; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(B.x < bx0, "มีแท็งก์ บอสหันไปหาแท็งก์");
+  a.raidAoe = 0.01; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(a.hazards.some(z => z.r === 8), "คลื่นมรณะมีวงเตือน");
+  a.skillCd = 0; a.mp = 999; ACT.update(a, 1 / 30, { mx: 0, my: 0, skill: true }); ok(raids.includes("runTaunt"), "อาชีพโล่ใช้สกิลแล้วยั่วยุ");
+  ACT.leaveCave(a); ACT.leave(a);
+  console.log("ชุด 4: เรด 3–7 คน ผนึก/ผลึกโล่/แท็งก์/ฮีล/คลื่นมรณะ ดรอป S ✔");
+}
