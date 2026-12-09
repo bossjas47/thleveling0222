@@ -51,7 +51,12 @@ export class World extends DurableObject {
     return this.ready ||= (async () => {
       const world = generateWorld(); this.orig = world.tile.slice();
       const meta = await this.ctx.storage.get("meta");
-      if (meta) {
+      if (meta && meta.n !== world.n) {                // แผนที่เปลี่ยนขนาด: เริ่มโลกใหม่ เก็บบัญชีและของติดตัวผู้เล่นไว้ ทุกคนเลือกสายใหม่
+        this.sim = createSim(world, { fresh: true }); this.players = meta.players || {};
+        for (const k in this.players) { this.players[k].nation = -1; if (this.players[k].save) this.players[k].save.army = []; }
+        this.lastReal = this.lastSeen = Date.now();
+        await this.save();
+      } else if (meta) {
         const parts = await this.ctx.storage.get(Array.from({ length: meta.chunks }, (_, i) => "snap" + i));
         let json = ""; for (let i = 0; i < meta.chunks; i++) json += parts.get("snap" + i);
         this.sim = restoreSim(world, JSON.parse(json));
@@ -67,7 +72,7 @@ export class World extends DurableObject {
   async save() {
     const json = JSON.stringify(serializeSim(this.sim, this.orig)), put = {}, chunks = Math.ceil(json.length / CHUNK);
     for (let i = 0; i < chunks; i++) put["snap" + i] = json.slice(i * CHUNK, (i + 1) * CHUNK);
-    put.meta = { chunks, players: this.players, lastReal: this.lastReal, lastSeen: this.lastSeen };
+    put.meta = { n: this.sim.world.n, chunks, players: this.players, lastReal: this.lastReal, lastSeen: this.lastSeen };
     await this.ctx.storage.put(put);
   }
   // เดินโลกตามเวลาจริงที่ผ่านไปตอนไม่มีใครออนไลน์
@@ -197,7 +202,7 @@ export class World extends DurableObject {
         if (!c.name || c.nation >= 0) return;
         const id = m.nation | 0;
         if (!NATIONS[id] || this.taken().some(p => p.nation === id)) return this.send(ws, { type: "claimed", ok: false, players: this.taken() });
-        this.players[c.name] = { nation: id, save: null, ph: c.ph || "" }; c.nation = id;
+        { const old = this.players[c.name]; this.players[c.name] = { nation: id, save: old ? old.save || null : null, ph: (old && old.ph) || c.ph || "" }; } c.nation = id;
         this.apply({ type: "join", nation: id, online: true }, id);
         this.send(ws, { type: "claimed", ok: true, nation: id });
         this.cast({ type: "players", players: this.taken() });
@@ -241,7 +246,7 @@ export class World extends DurableObject {
       }
       case "ping": {                                 // ปักหมุดบนแผนที่ให้ทุกคนเห็น
         const now = Date.now(); if (c.nation < 0 || !num(m.x) || !num(m.y) || now - (c.pingAt || 0) < 2000) return;
-        c.pingAt = now; this.cast({ type: "ping", name: c.name, nation: c.nation, x: clamp(Math.floor(m.x), 0, 511), y: clamp(Math.floor(m.y), 0, 511) }); return;
+        c.pingAt = now; this.cast({ type: "ping", name: c.name, nation: c.nation, x: clamp(Math.floor(m.x), 0, CFG.N - 1), y: clamp(Math.floor(m.y), 0, CFG.N - 1) }); return;
       }
       case "sync": return this.sendInit(ws, c);
     }

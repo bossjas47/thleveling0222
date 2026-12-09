@@ -1743,7 +1743,7 @@ function guideTick(now) {
 const guideMark = k => { if (!guide.f[k]) { guide.f[k] = 1; guideSave(); } };
 
 /* ---------- มินิแมพโหมดผู้กล้า: ภูมิประเทศรอบตัว จุดบ้าน (เมืองหลวง) และเมืองอื่น แตะเพื่อสลับระยะ ---------- */
-const MINI = 104, MSPAN = [96, 224, 512]; let miniZoom = 0, miniAt = 0;
+const MINI = 104, MSPAN = [96, 224, CFG.N]; let miniZoom = 0, miniAt = 0;
 function drawMini(now) {
   const el = $("mini"), lab = $("minilab"), h = act.hero; if (!h || act.cave) { el.style.display = lab.style.display = "none"; return; }
   el.style.display = lab.style.display = "block"; if (now - miniAt < 350) return; miniAt = now;
@@ -1820,7 +1820,7 @@ function frameBody(now) {
   }
   caveUi();
   if (act.fallen) reincarnate();
-  if (!net && me >= 0 && !act.cave && sim.t % 120 === 0 && sim.t !== soloSaved) { soloSaved = sim.t; try { localStorage.setItem("seven-solo", JSON.stringify({ snap: serializeSim(sim, origTiles), me, bag: act.bag, army: act.army })); } catch { /* หน้านี้ไม่มีที่เก็บ เล่นได้แต่ไม่บันทึก */ } }
+  if (!net && me >= 0 && !act.cave && sim.t % 120 === 0 && sim.t !== soloSaved) { soloSaved = sim.t; try { localStorage.setItem("seven-solo", JSON.stringify({ n, snap: serializeSim(sim, origTiles), me, bag: act.bag, army: act.army })); } catch { /* หน้านี้ไม่มีที่เก็บ เล่นได้แต่ไม่บันทึก */ } }
   const c = clock(sim.t);
   if (c.season !== paintedSeason) { paintOverview(c.season); sim.dirty.length = 0; }
   else if (sim.dirty.length) repaintDirty(c.season);
@@ -1947,6 +1947,7 @@ function login(online) {
   };
   $("lsolo").onclick = () => { box.style.display = "none"; startSolo(); };
   let save = null; try { save = JSON.parse(localStorage.getItem("seven-solo") || "null"); } catch { /* ไม่มีที่เก็บ */ }
+  if (save && save.snap && save.n !== n) { Object.assign(act.bag, save.bag || {}); save = null; }      // เกมที่บันทึกไว้เป็นแผนที่ขนาดเก่า: เริ่มโลกใหม่ เก็บไว้แต่ของติดตัว
   if (save && save.snap) { $("lcont").style.display = ""; $("lcont").onclick = () => { box.style.display = "none"; restoreInto(sim, save.snap, origTiles); Object.assign(act.bag, save.bag || {}); act.army = save.army || []; begin(); rule(save.me); toast("โหลดเกมที่บันทึกไว้แล้ว"); }; }
 }
 window.addEventListener("pointerdown", e => { unlock(); if (e.target.closest && e.target.closest("button")) sfx("click"); }, true);

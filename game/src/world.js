@@ -47,7 +47,7 @@ export function generateWorld(seed = CFG.SEED, n = CFG.N) {
     else k = T.GRASS;
     tile[i] = k;
   }
-  const world = { seed, n, elev, temp, moist, tile, caps: [] };
+  const world = { seed, n, elev, temp, moist, tile, base: tile.slice(), caps: [] };   // base = พื้นตอนสร้างโลก ไม่เปลี่ยนตามการตัดป่า (ใช้คิดของเด่นประจำพื้นที่ให้ทุกเครื่องตรงกัน)
   world.caps = placeCapitals(world);
   return world;
 }
@@ -55,9 +55,10 @@ export function generateWorld(seed = CFG.SEED, n = CFG.N) {
 function placeCapitals(w) {
   const { n, elev, temp, seed } = w, SEA = CFG.SEA;
   const hab = i => elev[i] > SEA + 0.02 && elev[i] < 0.62 && temp[i] > 0.24;
+  const woods = (cx, cy) => { let c = 0; for (let y = cy - 15; y <= cy + 15; y += 3) for (let x = cx - 15; x <= cx + 15; x += 3) if (w.tile[y * n + x] === T.FOREST) c++; return c; };   // เมืองหลวงต้องมีป่าใกล้พอให้ตัดไม้
   const step = Math.max(2, n >> 6), mg = Math.round(n * 0.1), cand = [];
   for (let y = mg; y < n - mg; y += step) for (let x = mg; x < n - mg; x += step)
-    if (hab(y * n + x)) cand.push([x, y]);
+    if (hab(y * n + x) && buildable(w.tile[y * n + x]) && woods(x, y) >= 8) cand.push([x, y]);
   const caps = [cand[Math.floor(hash(1, 2, seed) * cand.length)]];
   while (caps.length < NATIONS.length) {
     let best = null, bestD = -1;

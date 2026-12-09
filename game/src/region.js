@@ -28,7 +28,7 @@ export function regions(world) {
   for (let ry = 0; ry < m; ry++) for (let rx = 0; rx < m; rx++) {
     const c = { water: 0, forest: 0, grass: 0, mount: 0, land: 0 };
     for (let y = ry * RSIZE + 4; y < Math.min(n, (ry + 1) * RSIZE); y += 8) for (let x = rx * RSIZE + 4; x < Math.min(n, (rx + 1) * RSIZE); x += 8) {
-      const t = world.tile[y * n + x];
+      const t = (world.base || world.tile)[y * n + x];
       if (t <= T.WATER) c.water++; else { c.land++; if (t === T.FOREST || t === T.SWAMP) c.forest++; else if (t >= T.MOUNT) c.mount++; else c.grass++; }
     }
     const id = ry * m + rx, h = hash(rx, ry, world.seed + 77), h2 = hash(rx, ry, world.seed + 78), h3 = hash(rx, ry, world.seed + 79), tot = c.water + c.land;

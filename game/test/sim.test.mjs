@@ -74,7 +74,7 @@ console.log("ผ่าน");
   const nat = s.nations[2]; let kills = 0, dir = 0;
   for (let i = 0; i < 60 * 240 && a.hero; i++) {
     if (i % 240 === 0) dir = a.rand() * 6.283;
-    const far = Math.hypot(p.x - nat.cx, p.y - nat.cy) > 60;
+    const far = Math.hypot(p.x - nat.cx, p.y - nat.cy) > CFG.TERRITORY + 20;      // ล่าอยู่วงในรอบเมือง (วงนอกมอนแรงเกินผู้กล้าเลเวล 1)
     const near = a.monsters.find(m => Math.hypot(m.x - p.x, m.y - p.y) < 8);
     const mx = near ? Math.sign(near.x - p.x) : far ? Math.sign(nat.cx - p.x) : Math.cos(dir), my = near ? Math.sign(near.y - p.y) : far ? Math.sign(nat.cy - p.y) : Math.sin(dir);
     const before = a.bag.gold;
@@ -640,7 +640,7 @@ console.log("ผ่าน");
   console.log(`โลกใหม่: ${A.name}เกิดที่ ${A.cx},${A.cy} ประชากร ${A.pop} · ${B.name}เกิดที่ ${B.cx},${B.cy} ประชากร ${B.pop}`);
   // ทรัพยากรประจำพื้นที่และแร่ใต้ดิน
   const RG = await import("../src/region.js"), rs = RG.regions(w), R0 = RG.regionAt(w, A.cx, A.cy);
-  if (rs.length !== 64 || !R0.surface || new Set(rs.map(r => r.surface)).size < 5 || new Set(rs.map(r => r.under)).size < 5) throw new Error("พื้นที่ต้องมีของเด่นหลากหลาย");
+  if (rs.length !== 144 || !R0.surface || new Set(rs.map(r => r.surface)).size < 5 || new Set(rs.map(r => r.under)).size < 5) throw new Error("พื้นที่ต้องมีของเด่นหลากหลาย");
   const RU = rs.filter(r => r.under).sort((a, b) => (a.x - A.cx) ** 2 + (a.y - A.cy) ** 2 - (b.x - A.cx) ** 2 - (b.y - A.cy) ** 2)[0];
   if (RG.shaftRule(s, A, RU.x, RU.y) === null) throw new Error("ยังไม่สำรวจต้องสร้างเหมืองลึกไม่ได้");
   A.gold = 100; const sv = command(s, { type: "survey", nation: 5, x: RU.x, y: RU.y });
