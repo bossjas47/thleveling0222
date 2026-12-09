@@ -3,6 +3,7 @@
 import { CFG, CLASSES, MONSTERS } from "./config.js";
 import { gearBonus } from "./gear.js";
 import { hash } from "./world.js";
+import { soulOf, soulFx, ranks, spentAll, soulLearn, rk as srk } from "./soul.js";
 
 export const HRANKS = ["E", "D", "C", "B", "A", "S"], HRANK_REP = [0, 100, 300, 700, 1500, 3000];
 // ค่าสถานะ 5 อย่าง: 40 แต้มแรกของแต่ละค่าได้ผลเต็ม เกินจากนั้นได้ผล 40% (กันทุ่มค่าเดียวจนพลังเว่อ)
@@ -128,7 +129,11 @@ export function H(bag) {
 }
 export const rankOf = h => { let r = 0; for (let i = 0; i < HRANK_REP.length; i++) if (h.rep >= HRANK_REP[i]) r = i; return r; };
 export const statLeft = h => h.lvls * 3 + rankOf(h) * 5 + (h.bonus || 0) - (h.st.str + h.st.vit + h.st.agi + h.st.int + h.st.per);
-export const skillLeft = h => Math.floor(h.lvls / 2) + rankOf(h) * 2 - Object.values(h.sk).reduce((a, b) => a + b, 0);
+// แต้มแผนภูมิวิญญาณ: ทุก 2 เลเวล · ระดับนักล่า · เลื่อนขั้นอาชีพ 2/3 · หอคอยชั้น 50/100/150/200 · ปราบบอสเรดครั้งแรก
+const advPts = h => { const t = Math.max(1, ...Object.values(h.adt || {}).map(Number).filter(x => x > 0)); return t >= 3 ? 6 : t >= 2 ? 3 : 0; };
+const bits = v => { let n = 0; for (let i = 0; i < 8; i++) if (v & (1 << i)) n++; return n; };
+export const soulPts = h => Math.floor((h.lvls || 0) / 2) + rankOf(h) * 2 + advPts(h) + 2 * Math.floor(Math.min(200, towerDone(h)) / 50) + 2 * bits(h.rd || 0);
+export const skillLeft = h => soulPts(h) - spentAll(ranks(h));
 
 /* ---------- สกิลกดใช้: ต้องปลดล็อกทีละช่อง แล้วฝึกระดับ 1 ถึง 5 ---------- */
 // ช่อง 0..2 = สกิลประจำสาย · ช่อง 3 = สกิลอาชีพ · ปลดแล้วติดตัวผู้เล่นข้ามร่าง
@@ -185,19 +190,21 @@ export function mods(bag, cls) {
   const h = H(bag), a = advSum(h, cls), ach = Math.min(16, h.got.length) * 0.005, king = setK(bag, 3) * SETS[3].all;
   // โบนัสทุกแหล่งบวกรวมกันก่อนแล้วค่อยคูณครั้งเดียว (เดิมคูณทบกันทุกชั้นจนพลังพุ่งเกินสัตว์ประหลาด)
   const E = k => eff(h.st[k] || 0), G = gearBonus(bag);          // G = ค่าเสริมและคุณสมบัติพิเศษจากอุปกรณ์ตามแรงค์
+  const S = soulFx(h), P = k => (S[k] || 0) / 100, r = S.r, R = id => srk(r, id);     // แผนภูมิวิญญาณ
   return {
-    atk: 1 + 0.012 * E("str") + 0.04 * sk(h, "edge") + ((a.atk || 1) - 1) + king + ach + 0.02 * rankOf(h) + G.atk / 100,
-    hp: 1 + 0.018 * E("vit") + ((a.hp || 1) - 1) + king + ach + G.hpp / 100,
-    speed: 1 + 0.005 * Math.min(30, h.st.agi) + ((a.speed || 1) - 1) + G.swift / 100,
-    crit: Math.min(0.4, 0.002 * E("agi") + 0.004 * E("per") + 0.03 * sk(h, "crit") + (a.crit || 0) + setK(bag, 0) * SETS[0].crit + G.crit / 100),
-    critMul: Math.min(2, 1.5 + 0.008 * E("per") + G.cdmg / 100),
-    exec: 1 + 0.1 * sk(h, "exec"),
-    taken: Math.max(0.5, 1 - 0.002 * E("vit") - 0.04 * sk(h, "skin") - (1 - (a.taken || 1)) - setK(bag, 1) * SETS[1].taken - G.tough / 100),
-    leech: 0.02 * sk(h, "leech") + G.leech / 100,
-    cd: Math.max(0.5, 1 - 0.004 * E("int") - 0.05 * sk(h, "haste") - (1 - (a.cd || 1)) - setK(bag, 2) * SETS[2].cd - G.haste / 100 - (G.sp.focus || 0)),
-    skill: 1 + 0.015 * E("int"),
-    potion: 1 + 0.15 * sk(h, "brew"), xp: 1 + 0.08 * sk(h, "wise") + G.xp / 100, gold: 1 + 0.01 * E("per") + G.gold / 100, sp: G.sp,
-    second: sk(h, "second") ? [0, 180, 120, 60][sk(h, "second")] : 0,
+    atk: 1 + 0.012 * E("str") + P("atk") + ((a.atk || 1) - 1) + king + ach + 0.02 * rankOf(h) + G.atk / 100,
+    hp: 1 + 0.018 * E("vit") + ((a.hp || 1) - 1) + king + ach + G.hpp / 100 + P("hp"),
+    speed: Math.max(0.5, 1 + 0.005 * Math.min(30, h.st.agi) + ((a.speed || 1) - 1) + G.swift / 100 + P("spd")),
+    crit: Math.max(0, Math.min(0.4, 0.002 * E("agi") + 0.004 * E("per") + (a.crit || 0) + setK(bag, 0) * SETS[0].crit + G.crit / 100 + Math.max(0, P("crit"))) + Math.min(0, P("crit"))),
+    critMul: Math.min(2, 1.5 + 0.008 * E("per") + G.cdmg / 100) + P("cdmg"),
+    exec: 1 + 0.08 * R("exec"),
+    taken: Math.max(0.5, 1 - 0.002 * E("vit") - P("dr") - (1 - (a.taken || 1)) - setK(bag, 1) * SETS[1].taken - G.tough / 100),
+    leech: P("leech") * (R("kBlood") ? 2 : 1) + G.leech / 100,
+    cd: Math.max(0.5, 1 - 0.004 * E("int") - P("cd") - (1 - (a.cd || 1)) - setK(bag, 2) * SETS[2].cd - G.haste / 100 - (G.sp.focus || 0)),
+    skill: 1 + 0.015 * E("int") + P("sp"),
+    potion: 1 + P("pot"), xp: 1 + P("xp") + G.xp / 100, gold: 1 + 0.01 * E("per") + G.gold / 100 + P("gold"), sp: G.sp,
+    second: R("second") ? [0, 180, 120, 60][Math.min(3, R("second"))] : 0,
+    boss: 1 + P("boss"), loot: 1 + P("loot"), mount: 1 + P("mount"), ahp: Math.max(0.3, 1 + P("ahp")), aatk: 1 + P("aatk"), aspd: 1 + P("aspd"), so: S,
   };
 }
 
@@ -240,7 +247,7 @@ export const titleName = id => { const a = ACH.find(a => a.id === id); return a 
 
 /* ---------- คำสั่งฝั่งผู้เล่น (แก้ bag ตรง ๆ) ---------- */
 export function addStat(bag, k) { const h = H(bag); if (!STATS[k] || statLeft(h) < 1 || false) return false; h.st[k]++; return true; }
-export function learn(bag, id) { const h = H(bag), n = TREE[id]; if (!n || skillLeft(h) < 1 || sk(h, id) >= 3 || (n.need && !sk(h, n.need))) return false; h.sk[id] = sk(h, id) + 1; return true; }
+export function learn(bag, id, nation) { const h = H(bag); soulOf(h); return soulLearn(h, id, (h.lvls || 0) + 1, soulPts(h), nation || 0); }
 export function advanceUp(bag, cls, lvl) { const h = H(bag), t = advTier(bag, cls); if (!ADV2[cls] || t < 1 || t >= 3 || lvl < advNextLv(t)) return false; if (!h.adt) h.adt = {}; h.adt[cls] = t + 1; return true; }
 export function advance(bag, cls, lvl, i) { const h = H(bag); if (!ADV[cls] || h.adv[cls] || lvl < ADV_LVL || !(i === 0 || i === 1)) return false; h.adv[cls] = i + 1; return true; }
 export function upgrade(bag, it, roll) {
@@ -252,4 +259,4 @@ export function upgrade(bag, it, roll) {
   return { ok: true, win: false, up: it.up || 0 };
 }
 export function socket(bag, it, key) { const h = H(bag); if (!GEMS[key] || h.gems < 1) return false; h.gems--; it.gem = key; return true; }
-export const reset = bag => { const h = H(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; h.sk = {}; return true; };
+export const reset = bag => { const h = H(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; return true; };

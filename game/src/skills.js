@@ -4,6 +4,7 @@
 import { CLASSES, PATHS } from "./config.js";
 import { gearBonus } from "./gear.js";
 import { H, rankOf, eff, clsSkill } from "./hunter.js";
+import { soulFx } from "./soul.js";
 
 export const SK_MAX = 10, CLS = 4, SLOTS5 = [0, 1, 2, 3, CLS];
 export const SK_REQ = [1, 3, 6, 10, 1];                    // เลเวลจักรพรรดิที่ปลดช่อง 0..3 และสกิลอาชีพ
@@ -140,8 +141,8 @@ export const formReq = nation => (PATHS[nation] && PATHS[nation].form ? PATHS[na
 export const formOpen = (bag, nation) => !!(PATHS[nation] && PATHS[nation].form) && empLv(H(bag)) >= formReq(nation);
 
 // มานา: ปัญญายิ่งสูงยิ่งมาก และฟื้นเร็ว
-export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round(140 + 10 * eff(h.st.int || 0) + 3 * Math.max(0, (lvl || 1) - 1) + gearBonus(bag).mp); };
-export const manaRegen = bag => { const h = H(bag); return (4.5 + 0.32 * eff(h.st.int || 0)) * (1 + gearBonus(bag).mpr / 100); };
+export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round((140 + 10 * eff(h.st.int || 0) + 3 * Math.max(0, (lvl || 1) - 1) + gearBonus(bag).mp) * Math.max(0.5, 1 + (soulFx(h).mp || 0) / 100)); };
+export const manaRegen = bag => { const h = H(bag); return (4.5 + 0.32 * eff(h.st.int || 0)) * (1 + gearBonus(bag).mpr / 100) * Math.max(0.3, 1 + (soulFx(h).mreg || 0) / 100); };
 
 // ขีดจำกัดลูกน้องถาวรตามระดับสกิลช่องแรกของสาย
 export const SUMS = { undead: 0, shadow: 1, roach: 3, golem: 4, fire: 5 };

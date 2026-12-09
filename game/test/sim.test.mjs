@@ -669,10 +669,24 @@ console.log("ผ่าน");
   const h = HN.H(a.bag), hp0 = ACT.maxHp(a, p);
   ok(HN.rankOf(h) === 0 && HN.statLeft(h) === 0 && !HN.addStat(a.bag, "str") && !HN.learn(a.bag, "edge"), "เริ่มต้นต้องไม่มีแต้ม");
   h.lvls = 10; ok(HN.statLeft(h) === 30 && HN.skillLeft(h) === 5, "แต้มจากเลเวลผิด");
-  ok(!HN.learn(a.bag, "crit") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "crit"), "ผังสกิลต้องเรียนตามลำดับ");
+  ok(!HN.learn(a.bag, "combo") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "crit") && HN.learn(a.bag, "crit"), "ผังสกิลต้องเรียนตามชั้น");
   for (let i = 0; i < 5; i++) HN.addStat(a.bag, "vit");
   ok(ACT.maxHp(a, p) > hp0 * 1.08 && HN.mods(a.bag, "sword").atk > 1.03 && HN.mods(a.bag, "sword").crit >= 0.03, "แต้มและสกิลต้องมีผล");
   ok(!HN.advance(a.bag, "sword", 19, 0) && HN.advance(a.bag, "sword", 20, 1) && !HN.advance(a.bag, "sword", 30, 0) && HN.mods(a.bag, "sword").atk > 1.3 && HN.mods(a.bag, "bow").atk < 1.1, "คลาสขั้นสูงผิด");
+  { // แผนภูมิวิญญาณ: ชั้น แก่นแท้ ล้างผัง ชุดผัง
+    const SO = await import("../src/soul.js"), b2 = { gold: 0 }, h2 = HN.H(b2); h2.lvls = 99;
+    ok(HN.soulPts(h2) === 49 && HN.skillLeft(h2) === 49 && SO.soulOf(h2).nw === 0, "แต้มแผนภูมิวิญญาณผิด");
+    ok(!HN.learn(b2, "combo") && [0, 1, 2, 3, 4].every(() => HN.learn(b2, "edge")) && !HN.learn(b2, "edge") && HN.learn(b2, "combo") && HN.skillLeft(h2) === 43, "ชั้นและขั้นสูงสุดผิด");
+    for (const id of ["crit", "crit", "crit", "crit", "crit", "cdmg", "cdmg", "cdmg", "cdmg", "cdmg", "exec", "exec", "exec", "hunt", "hunt", "hunt", "hunt", "hunt"]) HN.learn(b2, id);
+    ok(SO.spentIn(SO.ranks(h2), SO.SOUL_BR[0]) === 24 && !HN.learn(b2, "kBlade") && HN.learn(b2, "edge2"), "ชั้น 4 ต้องเปิดเมื่อลง 20 แต้มและเลเวล 90");
+    for (let i = 0; i < 4; i++) HN.learn(b2, "edge2"); ok(!HN.learn(b2, "kBlade"), "แก่นแท้ต้องเลเวล 120");
+    h2.lvls = 130; ok(HN.learn(b2, "kBlade") && !HN.learn(b2, "kReap") && HN.mods(b2, "sword").critMul >= 2.5, "แก่นแท้ต้องเลือกได้สายละอัน");
+    const fx = SO.soulFx(h2); ok(fx.cdmg === 100 && fx.crit === -2.5, "ค่ารวมผังผิด " + fx.cdmg + " " + fx.crit);
+    ok(SO.soulRespec(h2, b2, 131).free && HN.skillLeft(h2) === HN.soulPts(h2) && !SO.soulRespec(h2, b2, 131).ok, "ล้างผังครั้งแรกต้องฟรี");
+    HN.learn(b2, "skin"); ok(!SO.soulRespec(h2, b2, 131).ok && b2.gold === 0, "ล้างผังครั้งต่อไปต้องใช้ทอง"); b2.gold = 5000; ok(SO.soulRespec(h2, b2, 131).cost === 2620 && b2.gold === 2380, "ค่าล้างผังผิด");
+    ok(!SO.soulSwap(h2, 1, 2, 1000, false).ok && SO.soulSwap(h2, 1, 3, 1000, false).ok && !SO.soulSwap(h2, 0, 3, 1030, false).ok && SO.soulSwap(h2, 0, 3, 1061, false).ok, "สลับชุดผังผิด");
+    const b3 = { gold: 0 }, h3 = HN.H(b3); h3.sk = { edge: 2 }; ok(SO.soulOf(h3).nw === 1, "ผังเดิมต้องได้แจ้งคืนแต้ม");
+  }
   // ภารกิจและค่าหัว
   const qs = HN.quests(a.bag, w.seed, s.t); ok(qs.length === 3 && HN.claimQuest(a.bag, 0) === null, "ภารกิจต้องมี 3 และยังรับไม่ได้");
   const q0 = qs[0]; q0.have = q0.need; const g0 = a.bag.gold, r0 = h.rep; ok(HN.claimQuest(a.bag, 0) && a.bag.gold === g0 + q0.gold && h.rep === r0 + q0.rep && !HN.claimQuest(a.bag, 0), "รับรางวัลภารกิจผิด");

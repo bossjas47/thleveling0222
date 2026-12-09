@@ -14,6 +14,7 @@ import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CA
 import { RANKS, makeGear, typeFor, rollRank, gearSync, fxLines, spOf, extraScore, gearBonus, isShort } from "./gear.js";
 import { WSK, WS_REQ, SWAP_CD, wskDef, STATUS, PATH_ST, ST_CC, ST_TIME, COMBO_K, CHAIN_K, pvpK } from "./wskill.js";
 import * as BL from "./blade.js";
+import { soulFx } from "./soul.js";
 import { skSync, skLv, skPow, skCdK, skMp, skDef, clsDef, CLS, CLS_MP, formOpen, manaMax, manaRegen, sumCap, dragonLv, dragonMul, crushR, SK_REQ, empLv, brMods, brSum, catOf, mxPow, mxAdd, SUMS } from "./skills.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
@@ -64,6 +65,7 @@ export const dualOn = a => !!(a.hero && a.hero.cls === "dual");
 export const dualPair = a => dualOn(a) && isShort(a.bag.eq && a.bag.eq.weapon) && isShort(a.bag.eq && a.bag.eq.off);
 // ตัวคูณของผู้กล้า + ผลจากร่างตื่นพลัง พาหนะ สภาพอากาศ กติกาท้าทาย และสมบัติเอกของประเทศ
 const outdoor = a => !a.cave;
+const SO = a => soulFx(H(a.bag)), SK = (a, k) => 1 + (SO(a)[k] || 0) / 100;   // ผังวิญญาณ: ค่ารวมเป็น % · SK ได้ตัวคูณ
 const instMod = a => (a.cave && a.cave.inst && a.cave.inst.mod) || "";
 export const heroMods = (a, p) => M(a, p);
 const M = (a, p) => {
@@ -76,7 +78,7 @@ const M = (a, p) => {
   if (a.buff.scales > 0) m.taken *= 0.5;
   if (a.chill > 0) m.speed *= 0.6;                                              // โดนเวทน้ำแข็งของบอส: เดินช้าลง
   if (a.stored) m.atk *= 1 + Math.min(0.3, a.stored * 0.02);                   // เงาที่เก็บไว้ในร่างเสริมพลังโจมตี
-  if (a.mounted) { const mt = mountOf(a.bag); m.speed *= mt ? mountSpeed(mt.lvl, mt.kind) : 1.5; }
+  if (a.mounted) { const mt = mountOf(a.bag); m.speed *= (mt ? mountSpeed(mt.lvl, mt.kind) : 1.5) * m.mount; }
   if (outdoor(a)) { const w = weatherOf(a.sim), W = WEATHER[w]; if (W.safe && !W.safe.includes(p.nation)) { if (w === "blizzard") m.speed *= 0.85; else if (w === "acid") m.taken *= 1.1; else if (w === "fog") m.crit -= 0.1; else if (w === "heat") m.potion *= 0.75; } }
   if (instMod(a) === "glass") { m.atk *= 1.3; m.taken *= 1.5; }
   const G = a.sim.realm && a.sim.realm.grand; if (G) for (const r of G.relics) if (r.owner === p.nation) { if (r.id === 0) m.atk *= 1.1; else if (r.id === 1) m.taken *= 0.9; else m.cd *= 0.9; }
@@ -386,6 +388,7 @@ export function hit(a, m, dmg, kx, ky) {
   if (sp.bleed && !a.proc && !m.pvp && !m.pyl) { m.bleed = 3; m.bleedD = Math.max(1, Math.round(dmg * sp.bleed / 3)); }         // ดาบ: เลือดไหล 3 วินาที
   if (crit && sp.blood && p.hp > 0) p.hp = Math.min(maxHp(a, p), p.hp + Math.round(maxHp(a, p) * sp.blood));                    // แหวน: คริแล้วฟื้นชีวิต
   if (!m.pvp && m.hp < m.max * 0.3) dmg = Math.round(dmg * hm.exec);
+  if (!m.pvp && hm.boss > 1 && (m.elite || m.inst || m.beast || BOSSY[m.kind])) dmg = Math.round(dmg * hm.boss);   // ผังวิญญาณ: ล่าหัวหน้า
   if (a.el && !m.pvp) {                              // ธาตุ: ติดสถานะ หรือชนกับธาตุเดิมเกิดปฏิกิริยา
     if (m.el && m.elU < a.now) m.el = null;
     let k = outdoor(a) && WEATHER[weatherOf(a.sim)].el === a.el ? 1.2 : 1; const had = m.el, rx = applyEl(m, a.el); m.elU = a.now + 6; m.lel = a.el;
@@ -439,7 +442,7 @@ export function hit(a, m, dmg, kx, ky) {
   if (!m.pyl && (bossy || guardian || rk >= 0.5)) {   // ความชำนาญอาวุธที่ถืออยู่ และวัตถุดิบคราฟ (เข้าคลังประเทศ) · มอนที่อ่อนเกินไปไม่ได้
     const up = a.form || a.byAlly ? 0 : BL.wmAdd(H(a.bag), p.cls, BL.wmGain(m, bossy || guardian));
     if (up) { say(a, p.x, p.y - 2.8, `ความชำนาญ${CLASSES[p.cls].name} ขั้น ${up} · ${BL.WM_NAME[up]}`, "#ffd08a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); }
-    const md = BL.matDrop(a.rand, m, bossy || guardian, m.lvl);
+    const md = BL.matDrop(a.rand, m, bossy || guardian, m.lvl), lk = SK(a, "loot"); if (lk > 1 && md.iron && a.rand() < lk - 1) md.iron++; if (lk > 1 && !md.iron && a.rand() < (lk - 1) * 0.12) md.iron = 1;
     if (md.iron || md.ess) { a.loot.iron += md.iron; a.loot.ess += md.ess; say(a, m.x, m.y - 2.1, [md.iron ? `เหล็ก +${md.iron}` : "", md.ess ? `แก่นดันเจี้ยน +${md.ess}` : ""].filter(Boolean).join(" · "), md.ess ? "#c79bff" : "#c8d4e8"); }
   }
   const r = a.rand() / (m.elite ? 2.5 : 1);
@@ -893,7 +896,7 @@ export function slotInfo(a, i) {
   return { def, L, mp, cd: i === CLS ? a.skillCd : (a.form ? a.fcd : a.pcd)[i], open: L > 0 };
 }
 function hurtAlly(a, u, m) {
-  u.hp -= Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3))); u.flash = 0.14;
+  u.hp -= Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) / Math.max(0.3, SK(a, "ahp")))); u.flash = 0.14;
   if (u.hp > 0) return;
   if (a.buff.domain > 0 && u.tint === "shadow" && u.src) { const c = Math.ceil(reviveCost(u.src) / 2); if (a.mp >= c) { a.mp -= c; u.hp = u.max; say(a, u.x, u.y - 0.8, "ฟื้นคืน", "#b9a8ff"); return; } }   // อาณาเขตราตรี: ฟื้นทันทีด้วยมานาครึ่งราคา
   a.events.push({ type: "dark", x: u.x, y: u.y });
@@ -1458,7 +1461,7 @@ export function update(a, dt, input) {
   // พวกพ้อง: ตามผู้ปกครอง เจอศัตรูใกล้ก็เข้าตี (คำสั่งทัพ: ตาม / บุก / ถอย)
   const ord = a.order || "follow", rng = ord === "attack" ? 12 : 7, far = ord === "attack" ? 20 : 12;
   const bl = ord === "attack" && !a.cave ? a.sim.buildings.filter(b => b.nation !== p.nation && b.type !== "gone" && !b.broken && b.type !== "capital" && Math.abs(b.x - p.x) < 16 && Math.abs(b.y - p.y) < 16) : [];
-  const liveM = new Set(a.monsters);
+  const liveM = new Set(a.monsters), aSp = SK(a, "aspd"), aAk = SK(a, "aatk");
   for (let i = a.allies.length - 1; i >= 0; i--) {
     const u = a.allies[i]; u.life -= dt; u.cd -= dt; u.flash -= dt;
     if (u.life <= 0) { a.events.push({ type: "dark", x: u.x, y: u.y }); a.allies.splice(i, 1); continue; }
@@ -1473,13 +1476,13 @@ export function update(a, dt, input) {
     const gx = tm ? tm.x : tb ? tb.x + 0.5 : p.x, gy = tm ? tm.y : tb ? tb.y + 0.8 : p.y, dx = gx - u.x, dy = gy - u.y, d = Math.hypot(dx, dy) || 1;
     if (d > 30) { u.x = p.x; u.y = p.y; }
     else if (d > (tm ? 1 : tb ? 1.3 : ord === "retreat" ? 1.4 : 2.2)) {
-      const ox = u.x, oy = u.y, st = u.speed * dt; moveBy(a, u, dx / d * st, dy / d * st); u.dirX = dx < 0 ? -1 : 1;
+      const ox = u.x, oy = u.y, st = u.speed * aSp * dt; moveBy(a, u, dx / d * st, dy / d * st); u.dirX = dx < 0 ? -1 : 1;
       if (Math.hypot(u.x - ox, u.y - oy) < st * 0.35) {            // ติดซอกหรือติดน้ำ: เลี่ยงออกข้าง ถ้ายังติดอยู่ก็กลับมาข้างตัวผู้กล้า
         u.stuck = (u.stuck || 0) + dt; const sd = (u.id || i) % 2 ? 1 : -1; moveBy(a, u, -dy / d * st * sd, dx / d * st * sd);
         if (u.stuck > 1.2) { const bx = p.x - a.face.x * 0.9, by = p.y - a.face.y * 0.9; if (walkable(a, bx, by)) { u.x = bx; u.y = by; } else { u.x = p.x; u.y = p.y; } u.stuck = 0; a.events.push({ type: "dark", x: u.x, y: u.y }); }
       } else if (u.stuck > 0) u.stuck = Math.max(0, u.stuck - dt * 2);
     }
-    else if (tm && u.cd <= 0) { u.cd = (u.tint === "shadow" ? 0.8 : 1) * (u.cdk || 1); u.lunge = 0.25; a.byAlly = true; a.ctx = u.src && p.nation <= 1 ? { id: -1, st: PATH_ST[p.nation], cc: 0, ally: 1 } : null; hit(a, tm, u.dmg * (a.buff.domain > 0 && u.tint === "shadow" ? 1.5 : 1), dx / d, dy / d); a.ctx = null; a.byAlly = false; if (u.src && u.src.sum === "fire" && tm.hp > 0 && !tm.pvp && !tm.pyl) { if (!tm.dot || tm.dot.t < 1) tm.dot = { t: 3, tk: 1, d: u.dmg * 0.25 }; }   // อสูรเพลิง: ตีติดไฟ
+    else if (tm && u.cd <= 0) { u.cd = (u.tint === "shadow" ? 0.8 : 1) * (u.cdk || 1); u.lunge = 0.25; a.byAlly = true; a.ctx = u.src && p.nation <= 1 ? { id: -1, st: PATH_ST[p.nation], cc: 0, ally: 1 } : null; hit(a, tm, u.dmg * aAk * (a.buff.domain > 0 && u.tint === "shadow" ? 1.5 : 1), dx / d, dy / d); a.ctx = null; a.byAlly = false; if (u.src && u.src.sum === "fire" && tm.hp > 0 && !tm.pvp && !tm.pyl) { if (!tm.dot || tm.dot.t < 1) tm.dot = { t: 3, tk: 1, d: u.dmg * 0.25 }; }   // อสูรเพลิง: ตีติดไฟ
       if (u.link && a.linkB > 0 && p.hp > 0) { const g = Math.min(a.linkB, maxHp(a, p) * 0.004); a.linkB -= g; p.hp = Math.min(maxHp(a, p), p.hp + g); } }
     else if (tb && u.cd <= 0) { u.cd = 1; u.lunge = 0.25; a.razeAcc[tb.id] = (a.razeAcc[tb.id] || 0) + Math.round(u.dmg); if (a.rand() < 0.3) a.events.push({ type: "hit", x: tb.x + 0.5, y: tb.y + 0.3, ang: Math.atan2(dy, dx) }); }
     if (u.lunge > 0) u.lunge -= dt;
