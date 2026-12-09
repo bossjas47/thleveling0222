@@ -114,14 +114,14 @@ console.log("ผ่าน");
     const p = s.people.find(q => q.nation === nid && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16);
     const r = command(s, { type: "possess", nation: nid, person: p.id, cls: "sword" });
     if (!r.ok) throw new Error(PATHS[nid].id + ": " + r.error);
-    const a = createAction(s); a.onSlay = (id, cause) => slay(s, id, cause); enter(a, p); a.bag.h = { as: { 0: 5, 1: 5, 2: 5, 3: 5 }, lvls: 30, st: { str: 20, vit: 40, agi: 0, int: 0, per: 0 } }; a.bag.potions = 30;   // ทดสอบว่าสกิลใช้ได้ ไม่ใช่ทดสอบความอยู่รอดของร่างเลเวล 1
+    const a = createAction(s); a.onSlay = (id, cause) => slay(s, id, cause); enter(a, p); a.bag.h = { sv: 2, sl: [10, 10, 10, 10, 10], lvls: 30, st: { str: 20, vit: 40, agi: 0, int: 0, per: 0 } }; a.bag.potions = 30;   // ทดสอบว่าสกิลใช้ได้ ไม่ใช่ทดสอบความอยู่รอดของร่างเลเวล 1
     const nat = s.nations[nid]; let used = 0;
     // ไปยืนนอกเขตแดนแล้วกดทุกสกิลวนไป
     for (let d = 34; d < 90 && Math.hypot(p.x - nat.cx, p.y - nat.cy) < 33; d++) for (let an = 0; an < 6.28; an += 0.3) { const x = nat.cx + Math.cos(an) * d, y = nat.cy + Math.sin(an) * d, t = s.world.tile[(y | 0) * s.world.n + (x | 0)]; if (t >= 2 && t <= 8) { p.x = x; p.y = y; break; } }
     for (let i = 0; i < 60 * 90 && a.hero; i++) {
       const near = a.monsters.find(m => Math.hypot(m.x - p.x, m.y - p.y) < 8);
       const before = a.pcd.slice();
-      update(a, 1 / 60, { mx: near ? Math.sign(near.x - p.x) : 0, my: near ? Math.sign(near.y - p.y) : 0, attack: true, skill: false, potion: p.hp < 40, path: Math.floor(i / 20) % 3 });
+      update(a, 1 / 60, { mx: near ? Math.sign(near.x - p.x) : 0, my: near ? Math.sign(near.y - p.y) : 0, attack: true, skill: false, potion: p.hp < 40, path: Math.floor(i / 20) % 4 }); if (i % 600 === 0) a.mp = 999;
       if (a.hero && a.pcd.some((v, k) => v > before[k])) used++;
       if (a.hero && !Number.isFinite(p.x + p.y + p.hp)) throw new Error(PATHS[nid].id + ": ค่าเพี้ยน");
     }
@@ -852,16 +852,19 @@ console.log("ผ่าน");
   ok(ACT.xpNeed(1) === 60 && ACT.xpNeed(10) > 4000, "เส้นประสบการณ์ผิด");
   ok(ACT.gapK(10, 10) === 1 && ACT.gapK(10, 7) === 0.75 && ACT.gapK(30, 1) === 0.1 && ACT.gapK(5, 20) === 1.5, "ตัวคูณตามเลเวลมอนผิด");
   const bag = { gold: 0, items: [], eq: {} }, h = HN.H(bag);
-  ok(HN.asSync(bag, 1, null)[0] === 3 && HN.asLv(bag, 3) === 1 && !HN.asLv(bag, 0), "ผู้เล่นใหม่ต้องได้สกิลอาชีพทันที และสกิลสายยังล็อก");
-  h.kills = 15; ok(HN.asSync(bag, 7, null).length === 0, "เลเวลไม่ถึงต้องยังล็อก");
-  h.elites = 3; HN.asSync(bag, 8, null); ok(HN.asLv(bag, 0) === 1 && !HN.asLv(bag, 1), "ปลดสกิลสาย 1 ผิด");
-  HN.asSync(bag, 30, { tower: 5, bossKills: 1 }); ok(HN.asLv(bag, 1) === 1 && HN.asLv(bag, 2) === 1, "ปลดสกิลสาย 2 3 ผิด");
-  ok(!HN.asUp(bag, 3), "ความชำนาญไม่ถึงต้องยังไม่ขึ้นระดับ"); let up = 0; for (let k = 0; k < 30; k++) up = HN.asUse(bag, 3) || up;
-  ok(up === 2 && HN.asLv(bag, 3) === 2, "ใช้ครบ 30 ครั้งต้องขึ้นระดับ 2 เอง");
-  for (let k = 0; k < 80; k++) HN.asUse(bag, 3); ok(HN.asLv(bag, 3) === 2 && !HN.asUp(bag, 3), "ระดับ 3 ต้องใช้ตำรา"); h.books = 1; ok(HN.asUp(bag, 3) && h.books === 0 && HN.asLv(bag, 3) === 3, "ใช้ตำราผิด");
-  ok(Math.abs(HN.asPow(1) - 0.6) < 1e-9 && Math.abs(HN.asPow(5) - 1) < 1e-9 && Math.abs(HN.asCd(5) - 1) < 1e-9, "ความแรงตามระดับผิด");
+  { const SK = await import("../src/skills.js");
+    SK.skSync(bag); ok(SK.skLv(bag, 0) === 1 && SK.skLv(bag, SK.CLS) === 1 && !SK.skLv(bag, 1), "ผู้เล่นใหม่ได้สกิลแรกกับสกิลอาชีพ ที่เหลือยังล็อก");
+    ok(SK.skPts(bag) === 1 && SK.skWhy(bag, 1) === "ปลดที่เลเวลจักรพรรดิ 3", "แต้มสกิลหรือเงื่อนไขปลดผิด");
+    ok(SK.skUp(bag, 0) && SK.skLv(bag, 0) === 2 && SK.skPts(bag) === 0 && SK.skWhy(bag, 0) === "แต้มสกิลไม่พอ", "อัปสกิลผิด");
+    h.lvls = 8; ok(SK.skPts(bag) === 8 && SK.skUp(bag, 1) && SK.skUp(bag, 2) && !SK.skUp(bag, 3), "ปลดช่องตามเลเวลจักรพรรดิผิด");
+    h.spb = 30; for (let k = 0; k < 20; k++) SK.skUp(bag, 0); ok(SK.skLv(bag, 0) === SK.SK_MAX, "ระดับต้องไม่เกิน 10");
+    ok(Math.abs(SK.skPow(1) - 0.7) < 1e-9 && SK.skPow(6) > SK.skPow(5) * 1.1 && SK.skCdK(10) < SK.skCdK(9) * 0.85 && SK.skMp({ mp: 50 }, 3) === 40, "ผลตามระดับสกิลผิด");
+    bag.gold = 100; ok(SK.skReset(bag) && bag.gold === 0 && SK.skLv(bag, 0) === 1 && SK.skPts(bag) === 1 + 8 + 30, "ล้างแต้มสกิลผิด");
+    ok(SK.manaMax(bag, 1) === 100 && SK.manaMax(bag, 11) === 120, "มานาสูงสุดผิด");
+    const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50, as: { 0: 3, 3: 2 }, books: 2, rs: { 3: ["nova"] }, runes: {} } }; SK.skSync(old);
+    ok(old.h.spb === 8 && old.h.books === 0 && old.h.rs[4][0] === "nova" && !old.h.rs[3].length && SK.skPts(old) === 1 + 9 + 8, "แปลงความก้าวหน้าเดิมเป็นแต้มสกิลผิด");
+    ok(SK.sumCap(old, "shadow") === 5 && SK.crushR(49) === 0 && SK.crushR(100) === 9 && SK.dragonMul(1) === 1.5, "เพดานอัญเชิญหรือร่างมังกรผิด"); }
   { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk > 1.9 && m.atk < 2.3, `ทุ่มพลัง 180 แต้มต้องไม่เกินราว 2 เท่า (${m.atk})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
-  const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50 } }; HN.asSync(old, 4, null); ok(HN.asLv(old, 3) === 1 && HN.asLv(old, 0) === 1 && !HN.asLv(old, 1), "ผู้เล่นเก่าต้องได้ช่องตามเลเวล");
   let k = 1; for (let i = 0; i < 31; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
   console.log("ความยากของการเติบโต: ผ่าน");
 }
@@ -886,7 +889,7 @@ console.log("ผ่าน");
   for (let nid = 0; nid < 7; nid++) {
     const p = s.people.find(q => q.nation === nid && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16);
     ok(command(s, { type: "possess", nation: nid, person: p.id, cls: "sword" }).ok, "สิงร่างไม่ได้");
-    const a = ACT.createAction(s); a.onSlay = (id, c) => slay(s, id, c); a.bag.h = { as: { 0: 5, 1: 5, 2: 5, 3: 5 }, lvls: 30, st: { str: 20, vit: 40, agi: 0, int: 0, per: 0 }, rs: { 3: ["split", "nova"], 0: ["pull", "frost"], 1: ["shock"], 2: ["venom"] }, runes: {}, crew: [{ id: 1, kind: "wolf", lvl: 5, xp: 0, star: 2, on: 1, away: 0 }], crewId: 1, mount: { lvl: 1, kind: "golem", own: ["golem", "slime"] } };
+    const a = ACT.createAction(s); a.onSlay = (id, c) => slay(s, id, c); a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: 30, st: { str: 20, vit: 40, agi: 0, int: 0, per: 0 }, rs: { 4: ["split", "nova"], 0: ["pull", "frost"], 1: ["shock"], 2: ["venom"] }, runes: {}, crew: [{ id: 1, kind: "wolf", lvl: 5, xp: 0, star: 2, on: 1, away: 0 }], crewId: 1, mount: { lvl: 1, kind: "golem", own: ["golem", "slime"] } };
     ACT.enter(a, p); ok(a.allies.some(u => u.crew === 1), "ลูกน้องต้องออกมาตอนเข้าร่าง");
     const nat = s.nations[nid]; p.hp = 1e6;
     for (let d = 34; d < 90 && Math.hypot(p.x - nat.cx, p.y - nat.cy) < 33; d++) for (let an = 0; an < 6.28; an += 0.3) { const x = nat.cx + Math.cos(an) * d, y = nat.cy + Math.sin(an) * d, t = s.world.tile[(y | 0) * s.world.n + (x | 0)]; if (t >= 2 && t <= 8) { p.x = x; p.y = y; break; } }
@@ -894,7 +897,7 @@ console.log("ผ่าน");
     mk(false); a.rage = 100;
     const inp = { mx: 0, my: 0, attack: false, skill: false, path: -1, potion: false, awake: true };
     ACT.update(a, 1 / 60, inp); ok(a.buff.awake > 0, "ตื่นพลังไม่ติด"); inp.awake = false;
-    for (let i = 0; i < 60 * 12 && a.hero; i++) { p.hp = 1e6; inp.skill = i % 90 === 0; inp.path = i % 90 === 30 ? (i / 90 | 0) % 3 : -1; inp.attack = i % 20 === 0; if (i % 90 === 0) { a.skillCd = 0; a.pcd = [0, 0, 0]; if (a.monsters.length < 2) mk(false); } ACT.update(a, 1 / 60, inp); a.events.length = 0; }
+    for (let i = 0; i < 60 * 12 && a.hero; i++) { p.hp = 1e6; inp.skill = i % 90 === 0; inp.path = i % 90 === 30 ? (i / 90 | 0) % 4 : -1; inp.attack = i % 20 === 0; if (i % 90 === 0) { a.skillCd = 0; a.mp = 999; a.pcd = [0, 0, 0, 0]; if (a.monsters.length < 2) mk(false); } ACT.update(a, 1 / 60, inp); a.events.length = 0; }
     ok(a.hero, "ร่างต้องยังอยู่"); ok(a.zones.length > 0 || a.dealt > 0, `สาย ${nid}: สกิลต้องทำอะไรสักอย่าง (ว่ายน้ำ ${a.swim} ศัตรู ${a.monsters.length} พักสกิล ${a.skillCd})`);
     // จับลูกน้องจากตัวหัวหน้า
     const r0 = a.rand; a.rand = () => 0.01; mk(true); ACT.finish(a, a.monsters[a.monsters.length - 1]); a.rand = r0; ok(EX.crewOf(a.bag).some(c => c.kind === "goblin"), "ล้มตัวหัวหน้าต้องมีโอกาสได้ลูกน้อง");
@@ -927,7 +930,7 @@ console.log("ผ่าน");
     // ฝั่งผู้กล้า: เสาโผล่เป็นเป้า ตีบอสตอนมีเกราะเข้า 10%
     rb.ph = 0; rb.hp = 6900; run(2); ok(rb.sh, "ตั้งรอบใหม่ไม่ได้");
     const hp = s.people.find(q => q.nation === 0 && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16); ok(command(s, { type: "possess", nation: 0, person: hp.id, cls: "sword" }).ok, "สิงร่างไม่ได้");
-    const a = ACT.createAction(s); a.bag.h = { as: { 3: 5 }, lvls: 30, st: { str: 30, vit: 40, agi: 0, int: 0, per: 0 } }; ACT.enter(a, hp); hp.x = rb.x - 1.2; hp.y = rb.y; hp.hp = 1e6;
+    const a = ACT.createAction(s); a.bag.h = { sv: 2, sl: [1, 0, 0, 0, 5], lvls: 30, st: { str: 30, vit: 40, agi: 0, int: 0, per: 0 } }; ACT.enter(a, hp); hp.x = rb.x - 1.2; hp.y = rb.y; hp.hp = 1e6;
     const idle = { mx: 0, my: 0, attack: false, skill: false, path: -1 }; ACT.update(a, 1 / 60, idle);
     const pm = a.monsters.filter(m => m.pyl), bm = a.monsters.find(m => m.beast === rb); ok(pm.length === 3 && bm, "เสาพลังต้องโผล่เป็นเป้าในโหมดผู้กล้า");
     const b0 = bm.hp; ACT.hit(a, bm, 1000, 1, 0); ok(b0 - bm.hp < 400, "ตีบอสตอนมีเกราะต้องเข้าน้อย");

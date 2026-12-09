@@ -27,11 +27,15 @@ import { GOODS, GOOD_IDS, TAXES, SMITH, SHOP, price, capacity, hasMarket, feastC
 import { ECO } from "./art.js";
 import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
-import { createAction, enter, leave, escort, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems } from "./action.js";
+import { createAction, enter, leave, escort, special, slotInfo, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded } from "./society.js";
 import { ic } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
 import { buildHeroArt, HERO } from "./heroart.js";
+import * as SK from "./skills.js";
+import { buildEmperorArt, EMP } from "./emperorart.js";
+import { skillIcon } from "./skillicons.js";
+import { iconURL } from "./icons.js";
 
 const world = generateWorld(), origTiles = world.tile.slice(), sim = createSim(world, { fresh: true }), n = world.n;
 const spr = buildSprites(), art = buildArt();
@@ -48,15 +52,15 @@ for (let i = 0; i < n * n; i++) {
 }
 const terrain = createTerrain(world, art, spr.decor, decorOf);
 let frameNo = 0;
-const act = createAction(sim), hart = buildHeroArt(NATIONS);
-const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, awake: false, path: -1 }, keys = new Set();
+const act = createAction(sim), hart = buildHeroArt(NATIONS), EA = buildEmperorArt();
+const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, awake: false, path: -1, alt: false, aim: null }, keys = new Set();
 let stick = null;                        // จอยสติ๊กลอย: { id, x0, y0, x, y } หน่วยพิกเซลจอ
 const fxl = createFxLayer();
 const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
-const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, cv: act.cave && act.cave.inst && act.cave.inst.run ? [act.cave.inst.run, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined });
+const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, cv: act.cave && act.cave.inst && act.cave.inst.run ? [act.cave.inst.run, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined });
 let me = -1;                             // ประเทศของผู้เล่น
 let mode = null;                         // null | { type: "build", kind } | { type: "move", person }
 
@@ -437,13 +441,13 @@ function drawPerson(p, walk) {
 
 /* ---------- โหมดสิงร่าง: วาดตัวเอก สัตว์ประหลาด ลูกธนู และตัวเลข ---------- */
 // วงพลังค้างพื้น และแผ่นน้ำแข็งใต้เท้าตอนใช้สะพานน้ำแข็ง
-const ZCOL = { toxic: "120,220,60", frost: "150,215,255", fire: "255,120,40", meteor: "255,90,30", shock: "255,228,92", dark: "120,70,220" };
+const ZCOL = { toxic: "120,220,60", frost: "150,215,255", fire: "255,120,40", meteor: "255,90,30", shock: "255,228,92", dark: "120,70,220", trap: "210,160,70" };
 function drawZones() {
   const s = cam.s;
   juice.drawDecals(ctx, cam);
   for (const z of act.zones) {
     const a = Math.min(1, z.life / 1.5) * (0.2 + 0.06 * Math.sin(performance.now() / 180));
-    ctx.fillStyle = `rgba(${ZCOL[z.type]},${a})`; ctx.strokeStyle = `rgba(${ZCOL[z.type]},${a * 2.5})`; ctx.lineWidth = 2 * dpr;
+    const zc = ZCOL[z.type] || "200,200,200"; ctx.fillStyle = `rgba(${zc},${a})`; ctx.strokeStyle = `rgba(${zc},${a * 2.5})`; ctx.lineWidth = 2 * dpr;
     ctx.beginPath(); ctx.ellipse(cam.x + z.x * s, cam.y + z.y * s, z.r * s, z.r * s * 0.8, 0, 0, 6.283); ctx.fill(); ctx.stroke();
   }
   for (const z of act.hazards) { const k = 1 - z.t / z.max; ctx.fillStyle = `rgba(255,40,30,${0.12 + 0.3 * k})`; ctx.strokeStyle = "rgba(255,90,60,.95)"; ctx.lineWidth = 2 * dpr;
@@ -496,32 +500,51 @@ function drawShip(f) {                             // เรือรบ: เห
   R(-9, -4, 18, 5, "#14120c"); R(-8, -3, 16, 3, "#6a4a2a"); R(-7, 0, 14, 1, "#3a2412"); R(-1, -18, 2, 15, "#14120c"); R(1, -17, 8, 10, "#14120c"); R(1, -16, 7, 8, sim.nations[f.from].color); R(1, -16, 7, 1, "#fff6"); R(-8, 1, 16, 1, "#7fc0e8");
 }
 const NOBUFF = {};
-function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0 }; }
+function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null }; }
+const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
+  if (A === act || !p.rh || !p.rh.max) return;
+  const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
+  ctx.fillStyle = "#000"; ctx.fillRect(px - bw / 2 - 1, by - 1, bw + 2, 3 * k + 2);
+  ctx.fillStyle = foe ? "#e0432e" : "#5ac86a"; ctx.fillRect(px - bw / 2, by, Math.max(0, bw * Math.min(1, p.rh.hp / p.rh.max)), 3 * k);
+  ctx.font = `600 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)";
+  const t = `${SK.titleOf(p.nation)} ${p.name} ลว.${p.lvl}`; ctx.strokeText(t, px, by - 2); ctx.fillStyle = sim.nations[p.nation].color; ctx.fillText(t, px, by - 2);
+}
+function drawAim(p) {                              // ลากปุ่มสกิลค้างไว้: ลูกศรบนพื้นชี้ทิศที่จะใช้
+  if (!aimDrag || !aimDrag.far) return;
+  const s = cam.s, x = cam.x + p.x * s, y = cam.y + p.y * s, L = Math.hypot(aimDrag.dx, aimDrag.dy) || 1, ux = aimDrag.dx / L, uy = aimDrag.dy / L, R = 6 * s;
+  ctx.save(); ctx.globalAlpha = 0.5; ctx.strokeStyle = "#ffe9a0"; ctx.lineWidth = Math.max(3, s * 0.35); ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(x + ux * s * 0.8, y + uy * s * 0.8); ctx.lineTo(x + ux * R, y + uy * R); ctx.stroke();
+  ctx.fillStyle = "#ffe9a0"; ctx.beginPath(); ctx.moveTo(x + ux * (R + s), y + uy * (R + s)); ctx.lineTo(x + ux * R - uy * s * 0.7, y + uy * R + ux * s * 0.7); ctx.lineTo(x + ux * R + uy * s * 0.7, y + uy * R - ux * s * 0.7); ctx.fill();
+  ctx.globalAlpha = 0.18; ctx.beginPath(); ctx.arc(x, y, R, 0, 6.283); ctx.stroke(); ctx.restore();
+}
 function drawHero(p, A) {
   const s = cam.s, k = s / 16, now = performance.now(), flip = A.face.x < 0;
-  if (A.buff.wyrm > 0) {                         // ร่างมังกร
-    const D = hart.dragon, DW = hart.dragonW, DH = hart.dragonH, q = k * 1.15, w = DW * q, hh = DH * q;
+  if (p === act.hero) drawAim(p);
+  if (A.form === "dragon") {                     // ร่างมังกร: ตัวใหญ่ขึ้นตามระดับร่าง
+    const D = hart.dragon, DW = hart.dragonW, DH = hart.dragonH, q = k * (1.15 + (A === act ? SK.dragonLv(act.bag) : 1) * 0.004), w = DW * q, hh = DH * q;
     ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 2 * k - 6 * k * (1 + Math.sin(now / 200))));
     if (flip) ctx.scale(-1, 1);
+    if (A.hurt > 0 && Math.floor(now / 60) % 2) ctx.globalAlpha = 0.5;
     ctx.drawImage(D, (Math.floor(now / 160) % 2) * DW, 0, DW, DH, -w / 2, -hh, w, hh); ctx.restore();
-    return;
+    return heroTag(p, A, hh);
   }
-  if (A.buff.frenzy > 0) {                       // ร่างอสูร: เปลี่ยนทั้งตัวเป็นอสูรหมาป่า มีไอแดงรอบตัว
+  if (A.form === "beast") {                      // ร่างอสูร: เปลี่ยนทั้งตัวเป็นอสูรหมาป่า มีไอแดงรอบตัว
     const WW = hart.wereW, WH = hart.wereH, q = k * 1.05, w = WW * q, hh = WH * q, fr = A.moving ? 1 + (Math.floor(now / 110) % 2) : 0, px = Math.round(cam.x + p.x * s), py = Math.round(cam.y + p.y * s + 2 * k);
-    const pulse = 0.22 + 0.1 * Math.sin(now / 120); ctx.fillStyle = `rgba(255,50,30,${pulse})`; ctx.beginPath(); ctx.ellipse(px, py - hh * 0.45, w * 0.48, hh * 0.56, 0, 0, 6.283); ctx.fill();
+    const pulse = (A.buff.frenzy > 0 ? 0.32 : 0.2) + 0.1 * Math.sin(now / 120); ctx.fillStyle = `rgba(255,50,30,${pulse})`; ctx.beginPath(); ctx.ellipse(px, py - hh * 0.45, w * 0.48, hh * 0.56, 0, 0, 6.283); ctx.fill();
     ctx.save(); ctx.translate(px, py); if (flip) ctx.scale(-1, 1);
     if (A.swing > 0) ctx.translate(3 * k, 0);
     ctx.drawImage((A.hurt > 0 ? hart.wereWhite : hart.were)[p.nation] || hart.were[0], fr * WW, 0, WW, WH, -w / 2, -hh, w, hh); ctx.restore();
-    return;
+    return heroTag(p, A, hh);
   }
-  if (A.buff.frenzy > 0 || A.buff.thorns > 0 || A.buff.hunt > 0) {
-    ctx.fillStyle = A.buff.thorns > 0 ? "rgba(255,120,40,.35)" : A.buff.frenzy > 0 ? "rgba(255,60,40,.3)" : "rgba(255,226,120,.3)";
-    ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 12 * k, 13 * k, 17 * k, 0, 0, 6.283); ctx.fill();
-  }
-  if (p === act.hero && act.buff.awake > 0) { const pu = 0.25 + 0.12 * Math.sin(now / 90); ctx.fillStyle = `rgba(255,233,160,${pu})`; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 12 * k, 15 * k, 20 * k, 0, 0, 6.283); ctx.fill(); ctx.strokeStyle = sim.nations[p.nation].color; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s, 12 * k, 5 * k, 0, 0, 6.283); ctx.stroke(); }
-  if (p === act.hero && act.mounted) { const MA = hart.monsters[EX.mountDef(act.bag) ? EX.mountDef(act.bag).art : "wolf"] || hart.monsters.wolf, mw = MA.w * k * 1.25, mh = MA.h * k * 1.25, mf = A.moving ? Math.floor(now / 130) % 2 : 0; ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 5 * k)); if (flip) ctx.scale(-1, 1); ctx.drawImage(MA.img, mf * MA.w, 0, MA.w, MA.h, -mw / 2, -mh, mw, mh); ctx.restore(); }
-  const f = A.moving ? 1 + (Math.floor(now / 140) % 2) : 0, w = HERO.w * k, h = HERO.h * k;
   const swim = !(p === act.hero && act.cave) && !(A.buff.bridge > 0) && world.tile[Math.floor(p.y) * n + Math.floor(p.x)] <= T.WATER;
+  const au = !swim && fxl.aura(p.nation);        // ออร่าจักรพรรดิใต้เท้า ตามสาย
+  if (au) { const L = au.live, q = au.scale * s / 16; ctx.drawImage(L.canvas, Math.round(cam.x + p.x * s - L.ox * q), Math.round(cam.y + (p.y + au.dy) * s - L.oy * q), Math.round(L.w * q), Math.round(L.h * q)); }
+  const glow = A.buff.thorns > 0 ? "rgba(255,120,40,.35)" : A.buff.scales > 0 ? "rgba(255,200,80,.32)" : A.buff.icearmor > 0 || A.buff.bridge > 0 ? "rgba(140,210,255,.32)" : A.buff.domain > 0 ? "rgba(150,110,255,.3)" : A.buff.hunt > 0 ? "rgba(255,226,120,.3)" : null;
+  if (glow) { ctx.fillStyle = glow; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 15 * k, 14 * k, 20 * k, 0, 0, 6.283); ctx.fill(); }
+  if (p === act.hero && act.buff.awake > 0) { const pu = 0.25 + 0.12 * Math.sin(now / 90); ctx.fillStyle = `rgba(255,233,160,${pu})`; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 15 * k, 16 * k, 22 * k, 0, 0, 6.283); ctx.fill(); ctx.strokeStyle = sim.nations[p.nation].color; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s, 12 * k, 5 * k, 0, 0, 6.283); ctx.stroke(); }
+  if (p === act.hero && act.mounted) { const MA = hart.monsters[EX.mountDef(act.bag) ? EX.mountDef(act.bag).art : "wolf"] || hart.monsters.wolf, mw = MA.w * k * 1.25, mh = MA.h * k * 1.25, mf = A.moving ? Math.floor(now / 130) % 2 : 0; ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 5 * k)); if (flip) ctx.scale(-1, 1); ctx.drawImage(MA.img, mf * MA.w, 0, MA.w, MA.h, -mw / 2, -mh, mw, mh); ctx.restore(); }
+  const f = A.moving ? 1 + (Math.floor(now / 140) % 2) : 0, w = EMP.w * k, h = EMP.h * k, body = (EA[p.sex === "F" ? "F" : "M"] || EA.M)[p.nation] || EA.M[0];
   if (swim) { const rx = Math.round(cam.x + p.x * s), ry = Math.round(cam.y + p.y * s + 2 * k), g = (now / 500) % 1; ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - g)})`; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.ellipse(rx, ry, (8 + 8 * g) * k, (3 + 3 * g) * k, 0, 0, 6.283); ctx.stroke(); ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.ellipse(rx, ry, 7 * k, 2.5 * k, 0, 0, 6.283); ctx.stroke(); }
   ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 2 * k));
   if (swim) { ctx.translate(0, h * 0.45 + Math.sin(now / 300) * k); ctx.beginPath(); ctx.rect(-w * 3, -h * 3, w * 6, h * 3 - h * 0.45); ctx.clip(); }
@@ -529,7 +552,7 @@ function drawHero(p, A) {
   if (flip) ctx.scale(-1, 1);
   if (A.hurt > 0 && Math.floor(now / 60) % 2) ctx.globalAlpha = 0.45;
   const th = Math.atan2(A.face.y, Math.abs(A.face.x)), cls = p.cls, cw = p === act.hero && cls !== "fighter" ? heldSprite(act.bag.eq.weapon) : null, wp = cw && (Math.floor(act.bag.eq.weapon.craft / 10) === 3) === (cls === "bow") ? cw : hart.weapons[cls], ww = wp.width * k, wh = wp.height * k;
-  const hx = (HERO.hand[0] - HERO.w / 2) * k, hy = (HERO.hand[1] - HERO.h) * k, sw = A.swing > 0 ? 1 - Math.min(1, A.swing / 0.2) : -1;
+  const hx = (EMP.hand[0] - EMP.w / 2) * k, hy = (EMP.hand[1] - EMP.h) * k, sw = A.swing > 0 ? 1 - Math.min(1, A.swing / 0.2) : -1;
   const weapon = () => {
     ctx.save(); ctx.translate(hx, hy);
     if (cls === "bow") { ctx.rotate(sw >= 0 ? th : 0); ctx.drawImage(wp, -ww * 0.3, -wh / 2, ww, wh); }
@@ -543,16 +566,11 @@ function drawHero(p, A) {
   };
   const back = A.face.y < -0.5;                 // หันขึ้น: อาวุธอยู่หลังตัว
   if (back) weapon();
-  ctx.drawImage(hart.heroes[cls][p.nation], f * HERO.w, 0, HERO.w, HERO.h, -w / 2, -h, w, h);
-  if (cls === "shield") { const b = hart.weapons.buckler; ctx.drawImage(b, -9 * k, -15 * k + (f === 1 ? -k : 0), b.width * k, b.height * k); }
+  ctx.drawImage(body, f * EMP.w, 0, EMP.w, EMP.h, -w / 2, -h, w, h);
+  if (cls === "shield") { const b = hart.weapons.buckler; ctx.drawImage(b, -10 * k, -20 * k + (f === 1 ? -k : 0), b.width * k, b.height * k); }
   if (!back) weapon();
   ctx.restore();
-  if (A !== act && p.rh && p.rh.max) {             // ร่างของผู้เล่นอื่น: ชื่อประเทศและพลังชีวิต
-    const px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - h - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
-    ctx.fillStyle = "#000"; ctx.fillRect(px - bw / 2 - 1, by - 1, bw + 2, 3 * k + 2);
-    ctx.fillStyle = foe ? "#e0432e" : "#5ac86a"; ctx.fillRect(px - bw / 2, by, Math.max(0, bw * Math.min(1, p.rh.hp / p.rh.max)), 3 * k);
-    ctx.font = `600 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillStyle = sim.nations[p.nation].color; ctx.fillText(`${p.name} ลว.${p.lvl}`, px, by - 2);
-  }
+  heroTag(p, A, h);
 }
 hart.monsters.catapult = catapultArt();
 const DRAGON_ART = { img: hart.dragon, white: hart.dragon, shadow: hart.dragon, w: hart.dragonW, h: hart.dragonH };
@@ -667,7 +685,7 @@ function partyPick() { const rs = openRuns().filter(r => !r.members.includes(me)
 function partyTick(now) {                           // ทุกเฟรมในโหมดผู้กล้า
   const el = $("bParty"), box = $("raid"), C = act.cave, rid = C && C.inst && C.inst.run, run = rid ? runs(sim).find(r => r.id === rid) : null;
   const open = !C && act.hero ? openRuns().filter(r => r.leader !== me || !r.members.includes(me)) : [];
-  el.style.display = open.length ? "block" : "none"; if (open.length) el.textContent = `ร่วมปาร์ตี้ (${open.length})`;
+  el.style.display = open.length ? "block" : "none"; if (open.length && el._n !== open.length) { el._n = open.length; el.innerHTML = `${ic("people", 26)}<b class="bd">${open.length}</b>`; }
   let text = "";
   if (run) {
     const m = act.monsters.find(q => q.inst);
@@ -953,24 +971,24 @@ function possess(p) {
     if (!p.alive || !p.controlled) p = sim.people.find(q => q.id === p.id) || p;     // ซิงก์ใหม่ระหว่างรอ วัตถุร่างเปลี่ยน
     const home = sim.nations[me];                  // ถ้าอยู่ในปราสาท ให้ออกมายืนหน้าประตู
     if (Math.hypot(p.x - home.cx - 0.5, p.y - home.cy - 0.5) < 1.6) { p.x = home.cx + 0.5; p.y = home.cy + 2.4; }
-    guideMark("hero"); lastHero = p.id; enter(act, p); escort(act, Math.min(3, sim.nations[me].troops)); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
+    guideMark("hero"); lastHero = p.id; enter(act, p); heroGuard(); heroUiInit(); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
-    $("hud").style.display = "block"; $("pad").style.display = "grid"; $("leave").style.display = "block"; $("bBag").style.display = "block"; $("bHunt").style.display = "block"; $("bHome").style.display = "block"; $("bAwk").style.display = "block"; autoHome = null; $("hint").style.display = "block";
+    for (const id of ["hud", "pad", "leave", "bHunt", "bHome", "bAwk", "bRally", "hint"]) $(id).style.display = "block"; autoHome = null; rallyOpen = false; $("wrap").classList.add("hero"); resize();
     setTimeout(() => { $("hint").style.display = "none"; }, 6000);
     cam.s = Math.max(cam.s, 34 * dpr);
-    toast(`สิงร่าง ${p.name} · ออกนอกเขตแดนเพื่อล่าสัตว์ประหลาด`);
+    toast(`${SK.titleOf(me)} ${p.name} ลงสนาม · แตะรูปหน้าหรือปุ่มเมนูเพื่อดูสกิลและกองทัพ`);
    });
   };
   if (p.cls) return go();
-  choose(`เลือกอาชีพให้ ${p.name}`, "อาชีพกำหนดอาวุธ ท่าโจมตี และสกิลอาชีพ 1 ท่า ส่วนสกิลอีก 3 ท่ามาจากสายของประเทศ", Object.entries(CLASSES).map(([id, c]) => ({
+  choose(`เลือกอาชีพให้ ${p.name}`, "อาชีพกำหนดอาวุธ ท่าโจมตี และสกิลอาชีพ 1 ท่า ส่วนสกิลอีก 4 ท่ามาจากสายของประเทศ", Object.entries(CLASSES).map(([id, c]) => ({
     html: `<b>${c.name}</b><span>พลังชีวิต ${c.hp} · ${c.atk.kind === "shot" ? "ยิงไกล" : "ประชิด"} · ${c.atk.cd <= 0.3 ? "ตีเร็ว" : c.atk.cd >= 0.7 ? "ตีหนัก" : "สมดุล"}</span>`, fn: () => go(id),
   })), () => {});
 }
 function unpossess() {
   const h = act.hero;
   if (h && h.alive && !act.cave && world.tile[Math.floor(h.y) * n + Math.floor(h.x)] <= T.WATER) return toast("กำลังว่ายน้ำอยู่ ขึ้นฝั่งก่อนจึงออกจากร่างได้");
-  order({ type: "release", nation: me, h: h && h.alive ? heroState(h) : undefined }); saveBag(); leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; input.attack = input.skill = false; input.path = -1;
-  for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt", "bHome", "bAwk", "bMount", "mini", "minilab", "bParty", "raid"]) $(id).style.display = "none";
+  flushLoss(true); order({ type: "release", nation: me, h: h && h.alive ? heroState(h) : undefined }); saveBag(); leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; input.attack = input.skill = input.alt = false; input.path = -1; input.aim = null; aimDrag = null;
+  heroUiOff();
   for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1);
   $("ctl").style.display = "block"; $("feed").style.display = "flex";
 }
@@ -1042,6 +1060,7 @@ $("bBag").onclick = () => openBag(); $("bHome").onclick = startHome; $("bParty")
 let hunterSent = -1;
 function hunterSync() { const h = HN.H(act.bag); if (me >= 0 && hunterSent !== h.rep + h.title) { hunterSent = h.rep + h.title; order({ type: "hunter", nation: me, rep: h.rep, title: h.title }, () => {}); } }
 function openHunter(page) {
+  if (act.hero && (!page || page === "active" || page === "stat")) return openHero(page === "active" ? "skill" : page === "stat" ? "char" : undefined);
   guideMark("hunt");
   const B = act.bag, h = HN.H(B), r = HN.rankOf(h), hero = act.hero, back = { html: "<b>กลับ</b>", fn: () => openHunter() }, re = pg => () => { saveBag(); openHunter(pg); };
   for (const t of HN.achieve(B)) toast(`ได้ฉายา "${t.name}"`);
@@ -1054,9 +1073,9 @@ function openHunter(page) {
         return L ? { html: `<b>${nm(i)} · ระดับ ${L}/${HN.AS_MAX}</b><span>แรง ${Math.round(HN.asPow(L) * 100)}% · พัก ${Math.round(HN.asCd(L) * 100)}%${g ? ` · ความชำนาญ ${g.have}/${g.need}${g.bk ? ` · ทะลวงขั้นใช้ตำรา ${g.bk} เล่ม${full ? " · แตะเพื่อทะลวง" : ""}` : ""}` : " · สูงสุดแล้ว"}</span>`, off: !full || (h.books || 0) < g.bk, fn: () => { if (HN.asUp(B, i)) { toast(`${nm(i)} เป็นระดับ ${L + 1}`); sfx("level"); } re("active")(); } }
           : { html: `<b>ล็อก · ${nm(i)}</b><span>ร่างเลเวล ${q.lvl} (ตอนนี้ ${hero ? hero.lvl : "-"}) · ${q.text} (${Math.min(v[0], v[1])}/${v[1]})</span>`, off: true, fn: () => {} }; }), back]); }
 
-  { const natH = me >= 0 ? sim.nations[me] : null, snm = i => (i === 3 ? (hero ? CLASSES[hero.cls].skill.name : "สกิลอาชีพ") : PATHS[natH ? natH.id : 0].skills[i].name), R = EX.runeBag(B), day = Math.floor(sim.t / CFG.DAY);
+  { const natH = me >= 0 ? sim.nations[me] : null, snm = i => (i === SK.CLS ? (hero ? CLASSES[hero.cls].skill.name : "สกิลอาชีพ") : PATHS[natH ? natH.id : 0].skills[i].name), R = EX.runeBag(B), day = Math.floor(sim.t / CFG.DAY);
     if (page === "rune") return choose("รูนสลักสกิล", "ใส่ได้สกิลละ 2 รูน (ธาตุได้อย่างเดียวต่อสกิล) · รูนตกจากผู้เฝ้าดันเจี้ยน ตัวหัวหน้า (โอกาสน้อย) ท้าทายประจำวัน และซากปริศนา · ศัตรูที่ติดธาตุหนึ่งอยู่แล้วโดนอีกธาตุจะเกิดปฏิกิริยา แรงขึ้น 50%", [
-      ...HN.AS_ORDER.filter(i => HN.asLv(B, i)).map(i => ({ html: `<b>${snm(i)}</b><span>${EX.runesOf(B, i).map(id => EX.RUNES[id].name).join(" + ") || "ยังไม่ใส่รูน"}${i !== 3 && me >= 0 && EX.PATH_EL[me] ? ` · ธาตุประจำสาย: ${EX.ELEMENTS[EX.PATH_EL[me]].name}` : ""}</span>`, fn: () => openHunter("rune:" + i) })),
+      ...SK.SLOTS5.filter(i => SK.skLv(B, i)).map(i => ({ html: `<b>${snm(i)}</b><span>${EX.runesOf(B, i).map(id => EX.RUNES[id].name).join(" + ") || "ยังไม่ใส่รูน"}${i !== SK.CLS && me >= 0 && EX.PATH_EL[me] ? ` · ธาตุประจำสาย: ${EX.ELEMENTS[EX.PATH_EL[me]].name}` : ""}</span>`, fn: () => openHunter("rune:" + i) })),
       { html: "<b>รูนในคลัง</b><span>" + (Object.keys(EX.RUNES).filter(id => R.runes[id] > 0).map(id => `${EX.RUNES[id].name} ×${R.runes[id]}`).join(" · ") || "ยังไม่มีรูน") + "</span>", off: true, fn: () => {} }, back]);
     if (page && page.startsWith("rune:")) { const i = +page.slice(5), own = Object.keys(EX.RUNES).filter(id => R.runes[id] > 0);
       return choose(`รูนของ ${snm(i)}`, `ตอนนี้: ${EX.runesOf(B, i).map(id => EX.RUNES[id].name).join(" + ") || "ว่าง"} · ใส่เกิน 2 อันแรกจะถูกถอดคืนคลัง`, [
@@ -1109,7 +1128,7 @@ function openHunter(page) {
       { html: "<b>กลับ</b>", fn: () => openHunter("forge") }]); }
   const qs = HN.quests(B, sim.world.seed, sim.t), next = HN.HRANK_REP[r + 1], bk = HN.bountyKind(sim.world.seed, Math.floor(sim.t / CFG.DAY)), sets = HN.setsWorn(B);
   choose(`สมาคมนักล่า · ระดับ ${HN.HRANKS[r]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}`, `แต้มสมาคม ${h.rep}${next ? ` (ระดับถัดไป ${next})` : " (สูงสุด)"} · ล่าไปแล้ว ${h.kills} ตัว · ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50% แต้ม +2)${sets.length ? " · ชุด: " + sets.join(", ") : ""} · ระดับยิ่งสูงโจมตียิ่งแรง (+2% ต่อระดับ)`, [
-    ...(h.lvls >= 1 && !h.cb ? [{ html: `<b>รับของชดเชยการรีเซ็ตโลก</b><span>${hero ? `กู้เลเวลร่างนี้เป็น ${Math.max(hero.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · ตำราสกิล 2 เล่ม · ${PATHS[me].unit.name} 3 หน่วยและเสบียงให้เมือง · รับได้ครั้งเดียว` : "ต้องอยู่ในร่างผู้กล้า"}</span>`, off: !hero, fn: () => comeback() }] : []),
+    ...(h.lvls >= 1 && !h.cb ? [{ html: `<b>รับของชดเชยการรีเซ็ตโลก</b><span>${hero ? `กู้เลเวลร่างนี้เป็น ${Math.max(hero.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · แต้มสกิล 2 แต้ม · ${PATHS[me].unit.name} 3 หน่วยและเสบียงให้เมือง · รับได้ครั้งเดียว` : "ต้องอยู่ในร่างผู้กล้า"}</span>`, off: !hero, fn: () => comeback() }] : []),
     ...qs.map((q, i) => ({ html: `<b>${q.done ? "✔ " : ""}ภารกิจ: ${HN.questText(q)}</b><span>${q.done ? "รับรางวัลแล้ว" : `${Math.min(q.have, q.need)}/${q.need} · รางวัล ${q.gold} ทอง แต้มสมาคม ${q.rep}${q.have >= q.need ? " · แตะเพื่อรับ" : ""}`}</span>`, off: q.done || q.have < q.need, fn: () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); } re()(); } })),
     { html: `<b>แต้มสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} กาย ${h.st.vit} ว่องไว ${h.st.agi} ปัญญา ${h.st.int} สัมผัส ${h.st.per}</span>`, fn: () => openHunter("stat") },
     { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
@@ -1127,7 +1146,7 @@ function openHunter(page) {
     { html: `<b>อันดับนักล่า</b><span>ดูระดับของผู้เล่นทุกประเทศ</span>`, fn: () => openHunter("rank") },
   ], () => {});
 }
-$("bHunt").onclick = () => openHunter();
+$("bHunt").onclick = () => openHero();
 const saveBag = () => { if (net) net.save({ bag: act.bag, army: act.army }); };
 act.onPet = () => { saveBag(); sfx("good"); };
 
@@ -1196,7 +1215,7 @@ function comeback() {
   const hero = act.hero, h = HN.H(act.bag); if (!hero || h.cb || h.lvls < 1) return;
   h.cb = 1; const L = Math.max(hero.lvl, Math.min(60, h.lvls + 1));
   hero.lvl = L; hero.xp = 0; HN.asSync(act.bag, L, sim.nations[me]); hero.hp = maxHp(act, hero);
-  const got = giftItems(act, L, 3); act.bag.gold += 250; h.books = (h.books || 0) + 2;
+  const got = giftItems(act, L, 3); act.bag.gold += 250; h.spb = (h.spb || 0) + 2;
   if (net) net.order({ type: "comeback", nation: me }); else command(sim, { type: "comeback", nation: me });
   saveBag(); sfx("level"); toast(`กู้เลเวลเป็น ${L} · ได้ของ ${got.length} ชิ้น ทอง 250 ตำรา 2 เล่ม และ${PATHS[me].unit.name} 3 หน่วย`, "good"); openHunter();
 }
@@ -1212,7 +1231,16 @@ function unrule() { me = -1; $("ctl").style.display = "none"; $("res").innerHTML
 $("flag").onclick = () => { if (me >= 0 && !act.hero) grandMenu(); };
 $("bAwk").onclick = () => { input.awake = true; setTimeout(() => { input.awake = false; }, 150); };
 $("bMount").onclick = () => { if (!act.hero || act.cave || !EX.mountOf(act.bag) || (act.swim && !EX.mountDef(act.bag).swim)) return; act.mounted = !act.mounted; };
-act.onSkill = (nm, L) => { toast(L ? `${nm} ชำนาญขึ้นเป็นระดับ ${L}` : `ปลดล็อกสกิล "${nm}" แล้ว · ใช้บ่อย ๆ ระดับจะขึ้นเอง`, "good"); saveBag(); sfx("level"); };
+act.onSkill = nm => { toast(`ปลดล็อก "${nm}" แล้ว · แตะจุดแดง + บนปุ่มสกิลเพื่อเรียน`, "good"); saveBag(); sfx("level"); };
+// เผาป่า ถล่มภูเขา ทำลายสิ่งก่อสร้าง: ส่งเป็นคำสั่งโลก (เซิร์ฟเวอร์จำกัดความถี่ ทุกคนเห็นแผนที่เปลี่ยนเหมือนกัน)
+let burnAt = 0, crushAt = 0;
+act.onBurn = (x, y, r) => { const t = performance.now(); if (t - burnAt < 1300 || me < 0 || act.cave) return; burnAt = t; order({ type: "burn", nation: me, x: +x.toFixed(1), y: +y.toFixed(1), r: Math.min(7, +r.toFixed(1)) }, () => {}); };
+act.onCrush = (x, y, r) => { const t = performance.now(); if (t - crushAt < 8200 || me < 0 || act.cave) return; crushAt = t; order({ type: "crush", nation: me, x: +x.toFixed(1), y: +y.toFixed(1), r: Math.min(9.5, +r.toFixed(1)) }, q => { if (q.ok && q.n) toast(`ภูผาถล่ม ${q.n} ช่อง`, "good"); }); };
+act.onRaze = (b, dmg) => { if (me < 0 || !b || b.nation === me) return; order({ type: "heroRaze", nation: me, id: b.id, dmg: Math.round(dmg) }, r => { if (r.ok && r.razed) toast(`ทำลาย${r.razed}สำเร็จ`, "good"); }); };
+// ทหารที่รวมพลล้ม: รวมแล้วแจ้งโลกทีละไม่เกิน 5
+let lostTroops = 0, lostAt = 0;
+act.onTroop = k => { lostTroops += k; };
+function flushLoss(all) { const t = performance.now(); while (lostTroops > 0 && me >= 0 && (all || t - lostAt > 1000)) { const k = Math.min(5, lostTroops); lostTroops -= k; lostAt = t; order({ type: "heroLoss", nation: me, n: k }, () => {}); if (!all) break; } }
 // ชั้นหอคอยถัดไป: ใช้ค่าที่สูงกว่าระหว่างกระเป๋ากับสถิติของประเทศที่เก็บในโลก (กระเป๋าหายก็ไม่ต้องเริ่มชั้น 1 ใหม่)
 function towerFloor() { const h = HN.H(act.bag), f = Math.max(h.tower || 1, me >= 0 ? (sim.nations[me].tower || 0) + 1 : 1); h.tower = f; return f; }
 const bldHit = { id: -1, dmg: 0, at: 0, err: 0 };
@@ -1224,7 +1252,7 @@ act.onBld = (b, dmg) => {
 act.onInst = inst => {                               // ล้มบอสของเกตหรือหอคอย
   if (!inst) return; const h = HN.H(act.bag);
   if (instExtra(inst, h)) { saveBag(); sfx("level"); return; }
-  { const bk = inst.tag === "gate" ? (inst.rank >= 2 ? 2 : 1) : inst.tag === "tower" && inst.floor % 5 === 0 ? 1 : 0; if (inst.tag === "gate") h.gates = (h.gates || 0) + 1; if (bk) { h.books = (h.books || 0) + bk; toast(`ได้ตำราสกิล ${bk} เล่ม`, "good"); } }
+  { const bk = inst.tag === "gate" ? (inst.rank >= 2 ? 2 : 1) : inst.tag === "tower" && inst.floor % 5 === 0 ? 1 : 0; if (inst.tag === "gate") h.gates = (h.gates || 0) + 1; if (bk) { h.spb = (h.spb || 0) + bk; toast(`ได้ตำราสกิล: แต้มสกิล +${bk}`, "good"); } }
   if (inst.run) { order({ type: "runClear", nation: me, id: inst.run }, () => {}); if (inst.tag === "tower") { const f = inst.floor, g = 10 + f * 6; h.tower = Math.max(h.tower || 1, f + 1); act.bag.gold += g; h.rep += 3 + Math.floor(f / 5); if (f % 10 === 0) h.gems += 2; toast(`ปาร์ตี้ผ่านหอคอยชั้น ${f} ได้ทอง ${g}${f % 10 === 0 ? " และอัญมณี 2 เม็ด" : ""}`, "good"); } else { h.rep += 20 + inst.rank * 20; h.gems += inst.rank >= 2 ? 1 : 0; toast(`ปาร์ตี้เคลียร์เกตระดับ ${GATE_RANKS[inst.rank]} สำเร็จ · แต้มสมาคม +${20 + inst.rank * 20}`, "good"); } saveBag(); sfx("level"); return; }
   if (inst.tag === "ruin") { h.rep += 30; order({ type: "ruinLoot", nation: me, ruin: inst.ruin }, r => toast(r.ok ? `${r.text} · แต้มสมาคม +30` : r.error, r.ok ? "good" : "bad")); }
   else if (inst.tag === "gate") { h.rep += 20 + inst.rank * 20; h.gems += inst.rank >= 2 ? 1 : 0; order({ type: "gateClear", nation: me, id: inst.id }, r => toast(r.ok ? `เคลียร์เกตระดับ ${GATE_RANKS[r.rank]} คลังได้ทอง ${r.gold} แก่นดันเจี้ยน ${r.ess} · แต้มสมาคม +${20 + inst.rank * 20}` : r.error, r.ok ? "good" : "bad")); }
@@ -1241,43 +1269,272 @@ function reincarnate() {                           // ร่างตาย: เ
     adults.map(q => ({ html: `<b>${q.name}</b><span>${q.sex === "M" ? "ชาย" : "หญิง"} ${Math.floor(ageYears(sim, q))} ปี${q.cls ? ` · ${CLASSES[q.cls].name} ลว.${q.lvl}` : ""}</span>`, fn: () => possess(q) })),
     () => {});
 }
+/* ---------- ปุ่มแบบ MOBA: แตะ = ใช้กับเป้าที่ใกล้สุด · ลากออกจากปุ่ม = เล็งทิศ ปล่อยนิ้วเพื่อใช้ · จุดแดง + = อัปสกิล ---------- */
 const hold = (id, key) => { const b = $(id); b.addEventListener("pointerdown", e => { e.preventDefault(); input[key] = true; }); for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => { input[key] = false; }); };
-hold("bAtk", "attack"); hold("bSk", "skill");
-[0, 1, 2].forEach(i => { const b = $("bS" + i); b.addEventListener("pointerdown", e => { e.preventDefault(); input.path = i; }); for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => { if (input.path === i) input.path = -1; }); });
-const SKILLKEY = { Digit1: 0, Digit2: 1, Digit3: 2, KeyE: 0, KeyR: 1, KeyF: 2 };   // สกิลอาชีพ: ปุ่ม 4 หรือ K
+hold("bAtk", "attack");
+const SLOT_BTN = [["bS0", 0], ["bS1", 1], ["bS2", 2], ["bS3", 3], ["bSk", SK.CLS]];
+let aimDrag = null;                                  // { id, slot, x0, y0, dx, dy, far }
+const mouse = { x: 0, y: 0, at: -1e9 };              // เมาส์บนจอ (คอม): กดคีย์สกิลแล้วเล็งไปทางเมาส์
+cv.addEventListener("pointermove", e => { if (e.pointerType === "mouse") { const [x, y] = local(e); mouse.x = x; mouse.y = y; mouse.at = performance.now(); } });
+const mouseAim = () => { const h = act.hero; if (!h || performance.now() - mouse.at > 4000) return null; return { x: mouse.x - (cam.x + h.x * cam.s), y: mouse.y - (cam.y + (h.y - 0.6) * cam.s) }; };
+const cast = (slot, aim) => { if (slot === SK.CLS) input.skill = true; else input.path = slot; input.aim = aim || null; };
+function lockMsg(i) {
+  const why = SK.skWhy(act.bag, i);
+  return why === "" ? "ยังไม่ได้เรียนสกิลนี้ · แตะจุดแดง + บนปุ่มเพื่อเรียน" : why === "แต้มสกิลไม่พอ" ? "ยังไม่ได้เรียน · ต้องมีแต้มสกิล (ได้ทุกครั้งที่เลเวลอัป)" : why;
+}
+// กดค้างที่ปุ่ม = ดูรายละเอียดสกิล (ปล่อยแล้วไม่ใช้) · ปุ่มที่ยังล็อกแตะแล้วบอกวิธีปลด
+function showTip(slot) {
+  const inf = act.hero && slotInfo(act, slot); if (!inf || !inf.def) return;
+  const d = inf.def, L = inf.L, Lx = Math.max(1, L), desc = slot === SK.CLS ? CLS_DESC[d.type] || "" : d.desc || "";
+  $("sktip").innerHTML = `<b>${d.name}</b> · ${L ? `ระดับ ${L}/${SK.SK_MAX}` : "ยังไม่ได้เรียน"}<br>${desc}<br><i>มานา ${inf.mp}${d.cd ? ` · พัก ${Math.round(d.cd * SK.skCdK(Lx) * 10) / 10} วิ` : ""}</i>${inf.open ? "" : `<br>${lockMsg(slot)}`}`;
+  $("sktip").style.display = "block";
+}
+const hideTip = () => { $("sktip").style.display = "none"; };
+for (const [id, slot] of SLOT_BTN) {
+  const b = $(id);
+  b.addEventListener("pointerdown", e => {
+    e.preventDefault(); unlock(); if (!act.hero) return;
+    if (e.target.classList && e.target.classList.contains("up")) return upSkill(slot);
+    const d = aimDrag = { id: e.pointerId, slot, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, far: false, tip: false };
+    d.timer = setTimeout(() => { if (aimDrag === d && !d.far) { d.tip = true; showTip(slot); } }, 450);
+    try { b.setPointerCapture(e.pointerId); } catch { /* บางเครื่องไม่รองรับ */ }
+  });
+  b.addEventListener("pointermove", e => { const d = aimDrag; if (!d || d.id !== e.pointerId) return; d.dx = e.clientX - d.x0; d.dy = e.clientY - d.y0; d.far = Math.hypot(d.dx, d.dy) > 16; b.classList.toggle("aim", d.far); if (d.far && d.tip) { d.tip = false; hideTip(); } });
+  const end = cancel => e => {
+    const d = aimDrag; if (!d || d.id !== e.pointerId) return; aimDrag = null; clearTimeout(d.timer); b.classList.remove("aim");
+    if (d.tip) return hideTip(); if (cancel || !act.hero) return;
+    const inf = slotInfo(act, d.slot); if (!inf) return; if (!inf.open) return toast(lockMsg(d.slot));
+    cast(d.slot, d.far ? { x: d.dx, y: d.dy } : mouseAim());
+  };
+  b.addEventListener("pointerup", end(false)); b.addEventListener("pointercancel", end(true));
+}
+$("bSp").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; const P = PATHS[act.hero.nation]; if (P.form && !SK.formOpen(act.bag, act.hero.nation)) return toast(`${P.form.name}ปลดที่เลเวลจักรพรรดิ ${SK.formReq(act.hero.nation)}`); input.alt = true; });
 $("bPot").onclick = () => { input.potion = true; };
+$("bRally").onclick = () => rallyNow();
+$("hudface").onclick = () => openHero();
+$("hmx").onclick = () => closeHero();
+$("hmenu").addEventListener("pointerdown", e => { if (e.target === $("hmenu")) closeHero(); });
+const SKILLKEY = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: SK.CLS, KeyK: SK.CLS };
 const KEYMAP = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 function keyMove() { let x = 0, y = 0; for (const k of keys) if (KEYMAP[k]) { x += KEYMAP[k][0]; y += KEYMAP[k][1]; } if (!stick) { input.mx = x; input.my = y; } }
 window.addEventListener("keydown", e => {
-  if (!act.hero) return;
+  if (!act.hero || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
   if (KEYMAP[e.code]) { keys.add(e.code); keyMove(); e.preventDefault(); }
   else if (e.code === "Space" || e.code === "KeyJ") { input.attack = true; e.preventDefault(); }
-  else if (e.code in SKILLKEY) input.path = SKILLKEY[e.code];
-  else if (e.code === "Digit4" || e.code === "KeyK") input.skill = true;
+  else if (e.repeat) return;
+  else if (e.code in SKILLKEY) { const i = SKILLKEY[e.code], inf = slotInfo(act, i); if (inf && !inf.open) toast(lockMsg(i)); else cast(i, mouseAim()); }
+  else if (e.code === "KeyT" || e.code === "KeyE") $("bSp").dispatchEvent(new PointerEvent("pointerdown"));
   else if (e.code === "KeyQ") input.potion = true;
-  else if (e.code === "Escape") unpossess();
+  else if (e.code === "KeyF") $("bAwk").click();
+  else if (e.code === "KeyG") $("bMount").click();
+  else if (e.code === "KeyR") rallyNow();
+  else if (e.code === "KeyM" || e.code === "Tab") { e.preventDefault(); if ($("hmenu").style.display === "flex") closeHero(); else openHero(); }
+  else if (e.code === "Escape") { if ($("hmenu").style.display === "flex") closeHero(); else unpossess(); }
 });
 window.addEventListener("keyup", e => {
   if (KEYMAP[e.code]) { keys.delete(e.code); keyMove(); }
   else if (e.code === "Space" || e.code === "KeyJ") input.attack = false;
-  else if (e.code in SKILLKEY && input.path === SKILLKEY[e.code]) input.path = -1;
-  else if (e.code === "Digit4" || e.code === "KeyK") input.skill = false;
 });
+
+/* ---------- หน้าจอฮีโร่ ---------- */
+const HERO_UI = ["hud", "pad", "leave", "hint", "bBag", "bHunt", "bHome", "bAwk", "bMount", "bRally", "rallybar", "hmenu", "mini", "minilab", "bParty", "raid"];
+function heroUiOff() { for (const id of HERO_UI) $(id).style.display = "none"; if ($("wrap").classList.contains("hero")) { $("wrap").classList.remove("hero"); resize(); } aimDrag = null; rallyOpen = false; $("rallybar")._k = ""; }
+function faceInto(c, p) { const g = c.getContext("2d"), sh = (EA[p.sex === "F" ? "F" : "M"] || EA.M)[p.nation] || EA.M[0]; g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.drawImage(sh, 2, 0, 20, 20, 0, 0, c.width, c.height); }
+function heroUiInit() {
+  $("bHome").innerHTML = ic("home", 26); $("bRally").innerHTML = `${ic("troop", 26)}<b class="bd" style="display:none"></b>`;
+  $("bAwk").innerHTML = `<i class="gauge"></i>${ic("glory", 26)}`; $("bMount").innerHTML = `<img src="${skillIcon("mount")}" alt="">`;
+  $("bHunt").innerHTML = `${ic("crown", 26)}เมนู<b class="bd" style="display:none"></b>`; $("leave").innerHTML = `${ic("leave", 24)}ปกครอง`;
+  $("bPot").querySelector(".ico").style.backgroundImage = `url(${iconURL("potion")})`; $("bParty")._n = -1;
+  for (const b of [...document.querySelectorAll("#pad .sk"), $("hud"), $("hudlv"), $("hudname"), $("hudhp"), $("hudmp"), $("hudbag"), $("bAwk"), $("bMount")]) for (const k of Object.keys(b)) if (k[0] === "_" && k !== "_built") b[k] = undefined;
+  badgeAt = 0;
+}
+let badgeAt = 0, badges = { char: 0, skill: 0, army: 0, adv: 0 }, rallyOpen = false;
+const setT = (o, k, v, f) => { if (o["_" + k] !== v) { o["_" + k] = v; f(v); } };
+function skBtn(b, inf, pal, lockT, canUp) {
+  if (!b._built) { b._built = 1; b.innerHTML = `<i class="ico"></i><i class="cdv"></i><b class="cdt"></b><b class="nm"></b><em class="mp"></em><u class="up">+</u>`; }
+  const [ico, cdv, cdt, nm, mp, up] = b.children, def = inf.def, lock = !inf.open, cd = Math.max(0, inf.cd || 0);
+  setT(b, "ic", def ? def.type + pal : "", () => { ico.style.backgroundImage = def ? `url(${skillIcon(def.type, pal)})` : "none"; });
+  setT(b, "nm", def ? def.name : "", v => { nm.textContent = v; });
+  if (cd > (b._pc || 0) + 0.05) b._max = cd;
+  b._pc = cd;
+  setT(b, "cdf", cd > 0 && b._max > 0 ? Math.min(1, cd / b._max).toFixed(2) : "0", v => cdv.style.setProperty("--cd", v));
+  setT(b, "cdt", lock ? lockT : cd > 0 ? (cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd))) : "", v => { cdt.textContent = v; });
+  setT(b, "st", (lock ? "L" : "") + (!lock && inf.mp > act.mp ? "M" : "") + (inf.on ? "O" : ""), v => { b.classList.toggle("lock", v.includes("L")); b.classList.toggle("nomp", v.includes("M")); b.classList.toggle("on", v.includes("O")); });
+  setT(b, "mpv", lock || !inf.mp ? "" : String(inf.mp), v => { mp.textContent = v; mp.style.display = v ? "" : "none"; });
+  setT(b, "upv", canUp ? 1 : 0, v => { up.style.display = v ? "block" : "none"; });
+}
 function renderHud() {
   const p = act.hero; if (!p) return;
-  const c = CLASSES[p.cls], mh = maxHp(act, p);
-  { const hh = HN.H(act.bag), av = HN.advOf(act.bag, p.cls), left = HN.statLeft(hh) + HN.skillLeft(hh); $("hudname").innerHTML = `<b>[${HN.HRANKS[HN.rankOf(hh)]}] ${p.name}</b> · ${av ? av.name : c.name} เลเวล <b>${p.lvl}</b>${hh.title ? ` · ${HN.titleName(hh.title)}` : ""}`; $("bHunt").textContent = left > 0 ? `สมาคม (${left})` : "สมาคม"; }
-  $("hpbar").firstChild.style.width = Math.max(0, p.hp / mh * 100) + "%";
-  { const t = `${ic("heart")}${Math.ceil(p.hp)} / ${mh}`; if ($("hudhp")._t !== t) { $("hudhp")._t = t; $("hudhp").innerHTML = t; } }
-  $("xpbar").firstChild.style.width = p.xp / xpNeed(p.lvl) * 100 + "%";
-  const army = act.allies.length ? ` ${ic("troop")}<b>${act.allies.length}</b>` : "", hb = `${ic("gold")}<b>${act.bag.gold}</b> ${ic("atk")}<b>+${act.bag.weapon}</b> ${ic("troop")}<b>+${act.bag.armor}</b>${army}`;
-  { const b = $("bAwk"), on = act.buff.awake > 0, t = on ? `ตื่นพลัง ${Math.ceil(act.buff.awake)}` : `ตื่นพลัง ${Math.floor(act.rage)}%`; if (b._t !== t) { b._t = t; b.textContent = t; b.disabled = on || act.rage < 100; }
-    const bm = $("bMount"), show = EX.mountOf(act.bag) && !act.cave ? "block" : "none", t2 = act.mounted ? "ลงพาหนะ" : "ขี่พาหนะ"; if (bm.style.display !== show) bm.style.display = show; if (bm._t !== t2) { bm._t = t2; bm.textContent = t2; } }
-  if ($("hudbag")._t !== hb) { $("hudbag")._t = hb; $("hudbag").innerHTML = hb; }
-  $("potn").textContent = `เหลือ ${act.bag.potions}`;
-  PATHS[p.nation].skills.forEach((sk, i) => { const b = $("bS" + i), cd = act.pcd[i], lock = !HN.asLv(act.bag, i); b.disabled = cd > 0 || lock; const t = lock ? `ล็อก ลว.${HN.AS_REQ[i].lvl}` : cd > 0 ? `${Math.ceil(cd)}` : sk.name; if (b._t !== t) { b._t = t; b.textContent = t; } });
-  { const b = $("bSk"), cd = act.skillCd, lock = !HN.asLv(act.bag, 3); b.disabled = cd > 0 || lock; const t = lock ? `ล็อก ลว.${HN.AS_REQ[3].lvl}` : cd > 0 ? `${Math.ceil(cd)}` : c.skill.name; if (b._t !== t) { b._t = t; b.textContent = t; } }
-  $("bPot").disabled = act.bag.potions <= 0;
+  const B = act.bag, h = HN.H(B), mh = maxHp(act, p), mm = SK.manaMax(B, p.lvl), now = performance.now(), E = SK.empLv(h);
+  setT($("hud"), "f", p.nation + p.sex + p.id, () => faceInto($("hudface"), p));
+  setT($("hudlv"), "v", String(p.lvl), v => { $("hudlv").textContent = v; });
+  setT($("hudname"), "v", `<b>${SK.titleOf(p.nation)}</b> ${p.name}`, v => { $("hudname").innerHTML = v; });
+  $("hpbar").firstChild.style.width = Math.max(0, Math.min(1, p.hp / mh)) * 100 + "%"; setT($("hpbar"), "low", p.hp < mh * 0.3 ? 1 : 0, v => $("hpbar").classList.toggle("low", !!v));
+  setT($("hudhp"), "t", `${Math.ceil(p.hp)} / ${mh}`, v => { $("hudhp").textContent = v; });
+  $("mpbar").firstChild.style.width = Math.max(0, Math.min(1, act.mp / mm)) * 100 + "%";
+  setT($("hudmp"), "t", `มานา ${Math.floor(act.mp)} / ${mm}`, v => { $("hudmp").textContent = v; });
+  $("xpbar").firstChild.style.width = Math.min(100, p.xp / xpNeed(p.lvl) * 100) + "%";
+  const tr = troopsOut(act), sums = act.allies.filter(u => u.src).length;
+  setT($("hudbag"), "t", `${ic("gold")}<b>${Math.floor(B.gold)}</b>${tr ? ` ${ic("troop")}<b>${tr}</b>` : ""}${sums ? ` ${ic("skill")}<b>${sums}</b>` : ""}${act.stored ? ` · เงาในร่าง <b>${act.stored}</b>` : ""}`, v => { $("hudbag").innerHTML = v; });
+  if (now - badgeAt > 1000) { badgeAt = now; badges = heroBadges(); const t = badges.char + badges.skill + badges.army + badges.adv, bd = $("bHunt").querySelector(".bd"); if (bd) { bd.style.display = t ? "" : "none"; bd.textContent = t > 99 ? "99+" : t; } }
+  for (const [id, slot] of SLOT_BTN) { const inf = slotInfo(act, slot); if (inf) skBtn($(id), inf, slot === SK.CLS ? 7 : p.nation, E < SK.SK_REQ[slot] ? `ลว.${SK.SK_REQ[slot]}` : "เรียน", !SK.skWhy(B, slot)); }
+  { const b = $("bSp"), P = PATHS[p.nation]; let inf = null, lockT = "";
+    if (P.id === "shadow") { const out = act.allies.some(u => u.src && u.src.sum === "shadow"); inf = { def: { type: "soul", name: out ? "เก็บเงา" : "ปล่อยเงา" }, open: true, cd: 0, mp: 0 }; }
+    else if (P.form) { inf = { def: { type: P.id === "dragon" ? "wing" : "paw", name: act.form ? "คืนร่าง" : P.form.name }, open: SK.formOpen(B, p.nation), cd: act.formCd, mp: act.form ? 0 : P.form.mp || 0, on: !!act.form }; lockT = `ลว.${SK.formReq(p.nation)}`; }
+    setT(b, "show", inf ? "block" : "none", v => { b.style.display = v; });
+    if (inf) skBtn(b, inf, p.nation, lockT, false); }
+  setT($("bAtk"), "ic", act.form || "h", v => { $("bAtk").querySelector(".ico").style.backgroundImage = `url(${skillIcon(v === "h" ? "sword" : "claw", v === "h" ? 7 : p.nation)})`; });
+  setT($("bPot"), "n", act.bag.potions, v => { $("potn").textContent = v; $("bPot").classList.toggle("lock", !v); });
+  { const b = $("bAwk"), on = act.buff.awake > 0, g = on ? act.buff.awake / EX.AWAKE_TIME : Math.min(1, act.rage / 100);
+    setT(b, "g", g.toFixed(2), v => b.style.setProperty("--g", v)); setT(b, "full", !on && act.rage >= 100 ? 1 : 0, v => b.classList.toggle("full", !!v));
+    setT(b, "l", on ? `ตื่นพลัง ${Math.ceil(act.buff.awake)}` : act.rage >= 100 ? "ตื่นพลัง!" : `ตื่นพลัง ${Math.floor(act.rage)}%`, v => { b.dataset.l = v; }); }
+  { const bm = $("bMount"); setT(bm, "show", EX.mountOf(B) && !act.cave ? "block" : "none", v => { bm.style.display = v; }); setT(bm, "l", act.mounted ? "ลงพาหนะ" : "ขี่พาหนะ", v => { bm.dataset.l = v; }); }
+  { const bd = $("bRally").querySelector(".bd"); if (bd) setT(bd, "t", tr ? String(tr) : "", v => { bd.textContent = v; bd.style.display = v ? "" : "none"; }); }
+  rallyBar(); flushLoss(false);
+}
+
+/* ---------- รวมพล: ทหารจากค่ายออกรบข้างจักรพรรดิ ล้มแล้วประเทศเสียกำลังพลจริง ---------- */
+function heroGuard() { if (me < 0) return; const t = sim.nations[me].troops || 0; if (t < 1) return; order({ type: "heroRally", nation: me, n: Math.min(3, t) }, r => { if (r.ok && act.hero) rally(act, r.n); }); }
+const rallyMore = () => { const nat = me >= 0 ? sim.nations[me] : null; return nat && act.hero ? Math.max(0, Math.min(rallyCap(act.bag), nat.troops || 0) - troopsOut(act)) : 0; };
+function rallyNow() {
+  if (!act.hero || me < 0) return;
+  const U = PATHS[me].unit, want = Math.min(rallyCap(act.bag), sim.nations[me].troops || 0);
+  if (want < 1) return toast(`ไม่มี${U.name}ในค่าย · กลับไปสร้าง${U.building}และฝึกทหารก่อน`, "bad");
+  if (troopsOut(act) >= want) { rallyOpen = !rallyOpen; $("rallybar")._k = ""; if ($("hmenu").style.display === "flex") openHero(); return; }
+  order({ type: "heroRally", nation: me, n: want }, r => {
+    if (!r.ok) return toast(r.error, "bad"); if (!act.hero) return;
+    const made = rally(act, r.n); rallyOpen = true; $("rallybar")._k = "";
+    if (made) { toast(`รวมพล${U.name} ${made} หน่วย · สั่ง ตาม/บุก/ถอย ได้ที่แถบข้างปุ่ม`, "good"); sfx("horn"); }
+    if ($("hmenu").style.display === "flex") openHero();
+  });
+}
+const ORDER_SHORT = { follow: "ตาม", attack: "บุก", retreat: "ถอย" };
+function rallyBar() {
+  const out = act.hero ? troopsOut(act) : 0, bar = $("rallybar"), show = out > 0 && rallyOpen, more = show ? rallyMore() : 0, key = show ? `${act.order}|${out}|${more}` : "";
+  if (bar._k === key) return; bar._k = key; bar.style.display = show ? "flex" : "none"; if (!show) return;
+  bar.innerHTML = "";
+  for (const [k, name] of Object.entries(ORDERS)) bar.appendChild(btn(ORDER_SHORT[k], () => { act.order = k; bar._k = ""; toast(`สั่งทหาร: ${name}`); }, { on: act.order === k }));
+  if (more > 0) bar.appendChild(btn(`+${more}`, rallyNow));
+  bar.appendChild(btn("กลับค่าย", () => { const k = disband(act); rallyOpen = false; bar._k = ""; toast(`ทหาร ${k} หน่วยกลับเข้าค่าย`); }));
+}
+
+/* ---------- เมนูจักรพรรดิ: 4 แท็บ ตัวละคร สกิล กองทัพ ผจญภัย (จุดแดง = มีอะไรให้กด) ---------- */
+let heroTab = "skill";
+const HTABS = { char: ["ตัวละคร", "crown"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], adv: ["ผจญภัย", "quest"] };
+const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a5020"], ["#14200a", "#4a6a20"], ["#0e2238", "#3a7aa8"], ["#2a0c06", "#8a3a14"], ["#2a0808", "#8a1a14"], ["#20232e", "#5a6070"]];
+const CLS_DESC = { spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
+const SUMS = { undead: ["ทหารอันเดด", "ฟื้นจากศพด้วยสกิลปลุกศพ แรงเต็มเท่าตอนมีชีวิต · ตายแล้วหายไปตลอดกาล"], shadow: ["ทหารเงา", "สกัดเงาจากศพ (ศัตรูยิ่งแรงยิ่งสำเร็จยาก) · ตายแล้วใช้ \"คืนเงา\" ฟื้นได้ · ปุ่มเก็บเงาเก็บเข้าร่างได้ (โจมตี +2% ต่อเงา)"], roach: ["แมลงสาบยักษ์", "สกิลแรกเรียกครั้งละ 2 ตัว อยู่ถาวร · ถึกมากแต่ตีเบา"], golem: ["โกเลมน้ำแข็ง", "สกิลแรกเรียก 1 ตัว อยู่ถาวร · สกิลยิ่งสูงโกเลมยิ่งแรงและมีได้มากขึ้น"] };
+const closeHero = () => { $("hmenu").style.display = "none"; };
+const toPage = pg => () => { closeHero(); openHunter(pg); };
+const hmH = (t, small) => el("div", "hm-h", `${t}${small ? ` <small>${small}</small>` : ""}`);
+const goBtn = (label, fn, cls = "", off = false) => btn(label, fn || (() => {}), { cls: "hm-go " + cls, off });
+function hmCard(src, pal, title, sub, desc, go) {
+  const c = el("div", "hm-card"), [c1, c2] = PCOL[pal] || PCOL[7];
+  c.innerHTML = `<i class="gi" style="--c1:${c1};--c2:${c2}"><img src="${src}" alt=""></i><div><b>${title}</b>${sub || ""}</div>`;
+  c.appendChild(go || el("span")); c.appendChild(el("p", "", desc)); return c;
+}
+const hmTile = (icon, title, sub, fn, badge, off) => btn(`${icon}<b>${title}</b><span>${sub}</span>${badge ? `<b class="bd">${badge}</b>` : ""}`, fn, { cls: "hm-tile", off });
+function heroBadges() {
+  const B = act.bag, h = HN.H(B), day = Math.floor(sim.t / CFG.DAY);
+  const ups = act.hero ? SK.SLOTS5.some(i => !SK.skWhy(B, i)) : false, qs = HN.quests(B, sim.world.seed, sim.t).filter(q => !q.done && q.have >= q.need).length;
+  return { char: Math.max(0, HN.statLeft(h)), skill: (ups ? SK.skPts(B) : 0) + Math.max(0, HN.skillLeft(h)), army: EX.crewOf(B).filter(c => c.away && day >= c.away).length, adv: qs + (h.lvls >= 1 && !h.cb ? 1 : 0) };
+}
+function upSkill(i) {
+  const B = act.bag, why = SK.skWhy(B, i), p = act.hero; if (!p) return;
+  if (why) return toast(why, "bad");
+  SK.skUp(B, i); const def = i === SK.CLS ? SK.clsDef(p.cls) : SK.skDef(p.nation, i, null), L = SK.skLv(B, i);
+  toast(`${def.name} ระดับ ${L}${SK.MILESTONES[L] ? ` · ${SK.MILESTONES[L]}` : ""}`, "good"); sfx("level"); saveBag(); badgeAt = 0;
+  if ($("hmenu").style.display === "flex") openHero();
+}
+const nextUp = L => SK.MILESTONES[L + 1] ? `ระดับ ${L + 1}: ${SK.MILESTONES[L + 1]}` : `ระดับ ${L + 1}: แรงขึ้น 10% พักสั้นลง 3%`;
+const HPAGE = {
+  char(body, B, h, p) {
+    const mh = maxHp(act, p), mm = SK.manaMax(B, p.lvl), left = HN.statLeft(h);
+    body.appendChild(hmCard($("hmface").toDataURL(), p.nation, `${CLASSES[p.cls].name}${HN.advOf(B, p.cls) ? ` · ${HN.advOf(B, p.cls).name}` : ""}`, `<span class="lv">เลเวลร่าง ${p.lvl}</span>`,
+      `พลังชีวิต ${Math.ceil(p.hp)}/${mh} · มานา ${Math.floor(act.mp)}/${mm} (ฟื้น ${SK.manaRegen(B).toFixed(1)}/วิ) · อาวุธ +${B.weapon} เกราะ +${B.armor} · ทอง ${Math.floor(B.gold)}<br><i>เลเวลจักรพรรดิ ${SK.empLv(h)} = เลเวลอัปสะสมทุกร่าง ใช้ปลดสกิล ไม่หายเมื่อร่างตาย</i>`, goBtn("กระเป๋า", () => { closeHero(); openBag(); }, "blue")));
+    body.appendChild(hmH(`แต้มสถานะ เหลือ ${left}`, "ได้ 3 แต้มทุกเลเวลอัป · 5 แต้มเมื่อเลื่อนระดับนักล่า"));
+    for (const [k, v] of Object.entries(HN.STATS)) {
+      const r = el("div", "hm-stat", `<div><b>${v[0]}</b><span>${v[1]}${h.st[k] >= HN.STAT_SOFT ? " · เกินเกณฑ์ ได้ผล 40%" : ""}</span></div><em>${h.st[k]}</em>`);
+      r.appendChild(btn("+", () => { if (HN.addStat(B, k)) { p.hp = Math.min(p.hp, maxHp(act, p)); sfx("click"); saveBag(); badgeAt = 0; } openHero(); }, { off: left < 1 })); body.appendChild(r);
+    }
+    body.appendChild(hmH("อุปกรณ์และความสามารถ"));
+    const g = el("div", "hm-grid"); body.appendChild(g);
+    g.appendChild(hmTile(ic("arms", 28), "ตีบวกและฝังอัญมณี", `ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, toPage("forge")));
+    g.appendChild(hmTile(ic("up", 28), "คลาสขั้นสูง", HN.advOf(B, p.cls) ? HN.advOf(B, p.cls).name : `เลือกได้เมื่อร่างเลเวล ${HN.ADV_LVL}`, toPage("adv"), !HN.advOf(B, p.cls) && p.lvl >= HN.ADV_LVL ? "!" : ""));
+    g.appendChild(hmTile(ic("glory", 28), "ตื่นพลังและพาหนะ", `ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name : "ยังไม่มีพาหนะ"}`, toPage("form")));
+    g.appendChild(hmTile(ic("rank", 28), "ฉายาและความสำเร็จ", `${h.got.length}/${HN.ACH.length}`, toPage("title")));
+    g.appendChild(hmTile(ic("auto", 28), "ล้างแต้มสถานะ", "100 ทอง · คืนแต้มทั้งหมด", () => choose("ล้างแต้มสถานะและผังสกิลติดตัว", "ใช้ 100 ทอง · แต้มคืนมาให้แจกใหม่", [{ html: "<b>ล้างเลย</b>", off: B.gold < 100, fn: () => { HN.reset(B); saveBag(); openHero("char"); } }, { html: "<b>ไม่ล้าง</b>", fn: () => openHero("char") }], () => {})));
+  },
+  skill(body, B, h, p) {
+    const pts = SK.skPts(B), P = PATHS[p.nation], E = SK.empLv(h);
+    body.appendChild(hmH(`แต้มสกิล ${pts}`, "ได้ 1 แต้มทุกเลเวลอัป · 2 แต้มทุกระดับนักล่า · ตำราสกิลจากบอส · ระดับ 3/6/10 ได้ผลพิเศษ"));
+    for (const i of SK.SLOTS5) {
+      const def = i === SK.CLS ? SK.clsDef(p.cls) : SK.skDef(p.nation, i, null), L = SK.skLv(B, i), why = SK.skWhy(B, i), Lx = Math.max(1, L);
+      const mp = i === SK.CLS ? Math.round(SK.CLS_MP * (Lx >= 3 ? 0.8 : 1)) : SK.skMp(def, Lx);
+      const pips = `<span class="pips">${Array.from({ length: SK.SK_MAX }, (_, j) => `<u class="${j < L ? "on" : ""}${SK.MILESTONES[j + 1] ? " m" : ""}"></u>`).join("")}</span>`;
+      const desc = `${i === SK.CLS ? CLS_DESC[def.type] || "" : def.desc || ""}<br><i>มานา ${mp}${def.cd ? ` · พัก ${Math.round(def.cd * SK.skCdK(Lx) * 10) / 10} วิ` : ""} · แรง ${Math.round(SK.skPow(Lx) * 100)}%</i>${L < SK.SK_MAX && E >= SK.SK_REQ[i] ? ` · ${L ? nextUp(L) : "เรียนเพื่อปลดใช้งาน"}` : ""}`;
+      const go = goBtn(why || (L ? "อัป +1" : "เรียน"), () => upSkill(i), "green", !!why);
+      body.appendChild(hmCard(skillIcon(def.type, i === SK.CLS ? 7 : p.nation), i === SK.CLS ? 7 : p.nation, `${def.name}${i === SK.CLS ? " <small>(สกิลอาชีพ)</small>" : ""}`, `<span class="lv">${L ? `ระดับ ${L}` : E < SK.SK_REQ[i] ? `ปลดที่เลเวลจักรพรรดิ ${SK.SK_REQ[i]}` : "ยังไม่ได้เรียน"}</span>${pips}`, desc, go));
+    }
+    if (P.form) {
+      const open = SK.formOpen(B, p.nation);
+      body.appendChild(hmH(P.form.name, open ? `แตะปุ่มแปลงร่าง (ปุ่มกลมด้านบนปุ่มสกิล) หรือกด T · ${P.form.mp ? `ใช้มานา ${P.form.mp}` : "ไม่ใช้มานา"} · ในร่างนี้ปุ่มสกิลเปลี่ยนเป็นชุดด้านล่าง (ใช้ระดับร่วมกับช่องเดียวกัน)` : `ปลดที่เลเวลจักรพรรดิ ${SK.formReq(p.nation)}`));
+      if (P.id === "dragon") {
+        const dl = SK.dragonLv(B), c = SK.dragonCost(dl), R = SK.crushR(dl);
+        body.appendChild(hmCard(skillIcon("wing", 6), 6, "ระดับร่างมังกร", `<span class="lv">${dl}/${SK.DRAGON_MAX}</span>`, `ในร่างมังกรโจมตี ×${SK.dragonMul(dl).toFixed(2)} รับความเสียหายครึ่งเดียว แต่มานาค่อย ๆ ลด · ${R ? `ถล่มภูผาทำลายภูเขากว้าง ${R.toFixed(1)} ช่อง` : "ระดับ 50 ถล่มภูผาเริ่มทลายภูเขาได้"} · ระดับ 100 ทลายทั้งเทือก`, goBtn(dl >= SK.DRAGON_MAX ? "สูงสุด" : `อัป ${c} ทอง`, () => { if (SK.dragonUp(B)) { sfx("level"); saveBag(); } openHero(); }, "", dl >= SK.DRAGON_MAX || B.gold < c)));
+      }
+      P.form.skills.forEach((d, i) => body.appendChild(hmCard(skillIcon(d.type, p.nation), p.nation, d.name, `<span class="lv">ช่อง ${i + 1} · ระดับ ${SK.skLv(B, i)}</span>`, `${d.desc || ""}<br><i>มานา ${SK.skMp(d, Math.max(1, SK.skLv(B, i)))} · พัก ${d.cd} วิ</i>`, null)));
+    }
+    body.appendChild(hmH("เสริมสกิล"));
+    const g = el("div", "hm-grid"); body.appendChild(g);
+    g.appendChild(hmTile(ic("tech", 28), "รูนสลักสกิล", `มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน · เปลี่ยนธาตุและผลสกิล`, toPage("rune")));
+    g.appendChild(hmTile(ic("path", 28), "ผังสกิลติดตัว", `เหลือ ${HN.skillLeft(h)} แต้ม · 3 สาย 9 สกิล`, toPage("tree"), HN.skillLeft(h) > 0 ? HN.skillLeft(h) : ""));
+    g.appendChild(hmTile(ic("auto", 28), "ล้างแต้มสกิล", "100 ทอง · คืนแต้มสกิลทั้งหมด", () => choose("ล้างแต้มสกิล", "ใช้ 100 ทอง · ทุกสกิลกลับเป็นระดับเริ่มต้น แต้มคืนมาให้อัปใหม่", [{ html: "<b>ล้างเลย</b>", off: B.gold < 100, fn: () => { if (SK.skReset(B)) { saveBag(); toast("ล้างแต้มสกิลแล้ว"); } openHero("skill"); } }, { html: "<b>ไม่ล้าง</b>", fn: () => openHero("skill") }], () => {})));
+  },
+  army(body, B, h, p) {
+    const nat = sim.nations[me], out = troopsOut(act), cap = rallyCap(B), U = PATHS[p.nation].unit, want = Math.min(cap, nat.troops || 0);
+    body.appendChild(hmH("รวมพล", `${U.name}ในค่าย ${nat.troops || 0} · พาออกได้สูงสุด ${cap} หน่วย (เพิ่มตามเลเวลจักรพรรดิ)`));
+    body.appendChild(hmCard(iconURL("troop"), p.nation, `${U.name} ออกรบ ${out} หน่วย`, `<span class="lv">คำสั่ง: ${ORDERS[act.order] || ORDERS.follow}</span>`, "ทหารที่ล้มในการรบหายจากประเทศจริง · สั่งกลับค่ายแล้วคนที่เหลือกลับครบ · คีย์บอร์ดกด R",
+      out < want ? goBtn(out ? `เพิ่ม ${want - out}` : `รวมพล ${want}`, () => rallyNow(), "green") : out ? goBtn("กลับค่าย", () => { const k = disband(act); rallyOpen = false; toast(`ทหาร ${k} หน่วยกลับเข้าค่าย`); openHero(); }, "dark") : goBtn("ไม่มีทหาร", null, "", true)));
+    if (out) { const g = el("div", "hm-grid"); body.appendChild(g); for (const [k, name] of Object.entries(ORDERS)) g.appendChild(hmTile(ic(k === "attack" ? "atk" : k === "retreat" ? "home" : "move", 28), `${act.order === k ? "✔ " : ""}${name}`, k === "follow" ? "เดินตามและช่วยตีรอบตัว" : k === "attack" ? "บุกทุกเป้าในระยะไกล รวมถึงสิ่งก่อสร้างศัตรู" : "เลิกสู้ กลับมาอยู่ข้างตัว", () => { act.order = k; $("rallybar")._k = ""; openHero(); })); }
+    const sum = Object.keys(SK.SUMS).find(k => SK.SUMS[k] === p.nation);
+    if (sum) {
+      const all = act.army.filter(u => u.sum === sum), alive = all.filter(u => !u.dead), cap2 = SK.sumCap(B, sum), inn = alive.filter(u => u.in).length;
+      body.appendChild(hmH(`${SUMS[sum][0]} ${alive.length}/${cap2}`, SUMS[sum][1]));
+      const names = {}; for (const u of alive) names[u.name] = (names[u.name] || 0) + 1;
+      body.appendChild(hmCard(skillIcon(SK.skDef(p.nation, 0, null).type, p.nation), alive.length ? `อยู่กับคุณ ${alive.length} ตน` : "ยังไม่มี", sum === "shadow" ? `<span class="lv">ในร่าง ${inn} · ล้ม ${all.length - alive.length}</span>` : "", alive.length ? Object.entries(names).map(([n2, c]) => `${n2}${c > 1 ? ` ×${c}` : ""}`).join(" · ") : `ใช้สกิล "${SK.skDef(p.nation, 0, null).name}" เพื่อเริ่มสะสม · มีได้สูงสุด ${cap2} (เพิ่มตามระดับสกิล)`, null));
+    }
+    body.appendChild(hmH("พวกพ้อง"));
+    const g = el("div", "hm-grid"); body.appendChild(g);
+    g.appendChild(hmTile(ic("boss", 28), "ลูกน้องสะสม", `มี ${EX.crewOf(B).length}/${EX.CREW_MAX} · ออกรบ ${EX.crewOf(B).filter(c => c.on).length}/${EX.TEAM_MAX}`, toPage("crew"), badges.army || ""));
+  },
+  adv(body, B, h, p) {
+    const day = Math.floor(sim.t / CFG.DAY), qs = HN.quests(B, sim.world.seed, sim.t), bk = HN.bountyKind(sim.world.seed, day);
+    if (h.lvls >= 1 && !h.cb) body.appendChild(hmCard(iconURL("gift"), 7, "ของชดเชยการรีเซ็ตโลก", "", `กู้เลเวลร่างนี้เป็น ${Math.max(p.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · แต้มสกิล 2 · ทหารและเสบียงให้เมือง · รับได้ครั้งเดียว`, goBtn("รับ", () => { closeHero(); comeback(); }, "green")));
+    body.appendChild(hmH("ภารกิจวันนี้", `ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50%)`));
+    qs.forEach((q, i) => body.appendChild(hmCard(iconURL("quest"), 7, HN.questText(q), `<span class="lv">${Math.min(q.have, q.need)}/${q.need}</span>`, `รางวัล ${q.gold} ทอง · แต้มสมาคม ${q.rep}`,
+      q.done ? goBtn("รับแล้ว", null, "", true) : goBtn(q.have >= q.need ? "รับรางวัล" : "ยังไม่ครบ", () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); saveBag(); badgeAt = 0; } openHero(); }, "green", q.have < q.need))));
+    body.appendChild(hmH("สถานที่และกิจกรรม"));
+    const g = el("div", "hm-grid"); body.appendChild(g);
+    g.appendChild(hmTile(ic("time", 28), "ท้าทายประจำวัน", `${EX.dailyMod(sim.world.seed, day).name}${h.dc && h.dc.d === day ? ` · ดีสุด ${h.dc.best.toFixed(1)} วิ` : " · ยังไม่ได้ทำ"}`, toPage("daily")));
+    g.appendChild(hmTile(ic("world", 28), "ประตูมิติ", `ใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}`, toPage("realm")));
+    g.appendChild(hmTile(ic("info", 28), "ซากปริศนา", EX.puzzleReady(B, day) ? "จำสัญลักษณ์ ได้รูน" : "วันนี้ไขแล้ว", () => { closeHero(); puzzleStart(); }, EX.puzzleReady(B, day) ? "!" : "", !EX.puzzleReady(B, day)));
+    g.appendChild(hmTile(ic("gold", 28), "ลานละเล่น", "ทอยเต๋า แข่งพาหนะ", toPage("play")));
+    g.appendChild(hmTile(ic("rank", 28), "อันดับนักล่า", `ระดับ ${HN.HRANKS[HN.rankOf(h)]} · แต้ม ${h.rep}`, toPage("rank")));
+  },
+};
+function openHero(tab) {
+  if (!act.hero) return;
+  if (tab && HPAGE[tab]) heroTab = tab;
+  guideMark("hunt");
+  const B = act.bag, h = HN.H(B), p = act.hero, body = $("hmbody"), same = body._tab === heroTab, top = body.scrollTop;
+  SK.skSync(B); for (const t of HN.achieve(B)) toast(`ได้ฉายา "${t.name}"`); hunterSync();
+  badges = heroBadges(); badgeAt = performance.now();
+  $("hmenu").style.display = "flex"; faceInto($("hmface"), p);
+  $("hmttl").innerHTML = `<b>${SK.titleOf(p.nation)} ${p.name}</b><span>เลเวลจักรพรรดิ ${SK.empLv(h)} · นักล่าระดับ ${HN.HRANKS[HN.rankOf(h)]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}</span>`;
+  const tabs = $("hmtabs"); tabs.innerHTML = "";
+  for (const [k, [name, icn]] of Object.entries(HTABS)) tabs.appendChild(btn(`${ic(icn, 22)}${name}${badges[k] ? `<b class="bd">${badges[k] > 99 ? "99+" : badges[k]}</b>` : ""}`, () => openHero(k), { on: k === heroTab }));
+  body.innerHTML = ""; body._tab = heroTab; HPAGE[heroTab](body, B, h, p); body.scrollTop = same ? top : 0;
 }
 
 // แผงล่าง: เมนูไอคอน 7 หมวด แต่ละหมวดเปิดเป็นแผงการ์ด แตะหมวดเดิมซ้ำเพื่อพับแผงดูแผนที่
@@ -1982,7 +2239,7 @@ function frameBody(now) {
   let ticks = Math.min(400, Math.floor(acc)); acc -= Math.floor(acc);
   if (!net) while (ticks-- > 0) step(sim);
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
-    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = false; drawMini(now); partyTick(now);
+    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.skill = input.alt = false; input.path = -1; input.aim = null; drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
     if (net && act.hero && now - heroAt > 200) { heroAt = now; net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
     const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร
@@ -1994,8 +2251,10 @@ function frameBody(now) {
       else if (e.type === "poof") juice.poof(e.x, e.y);
       else if (e.type === "levelup") juice.levelup(e.x, e.y);
       else if (e.type === "dark") juice.blast(e.x, e.y, 0.8, "dark");
+      else if (e.type === "summon" || e.type === "rally" || e.type === "form") sfx("skill");
+      else if (e.type === "quake" || e.type === "firestorm") juice.blast(e.x, e.y, 1.6, e.type === "quake" ? null : "fire");
     }
-    for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, e.type === "slash" || e.type === "hit" ? e.ang : 0);
+    for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, ANGLED.has(e.type) ? e.ang || 0 : 0);
     act.events.length = 0;
     const h = act.hero;
     if (h) { const tx = cv.width / 2 - h.x * cam.s, ty = cv.height / 2 - (h.y - 0.6) * cam.s; cam.x += (tx - cam.x) * Math.min(1, dt * 8); cam.y += (ty - cam.y) * Math.min(1, dt * 8); renderHud(); }
@@ -2032,7 +2291,7 @@ function frame(now) {
 }
 // ฤดูกาลใหม่: โลกถูกสร้างใหม่ในตัวจำลองแล้ว ล้างสิ่งที่หน้าจอจำไว้
 function seasonReset() {
-  if (act.hero) { leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt", "bHome", "bAwk", "bMount", "mini", "minilab", "bParty", "raid"]) $(id).style.display = "none"; $("ctl").style.display = "block"; $("feed").style.display = "flex"; }
+  if (act.hero) { leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; heroUiOff(); $("ctl").style.display = "block"; $("feed").style.display = "flex"; }
   sel = null; renderCard(); roadKey = ""; smoothMap.clear(); setMode(null);
   if (me >= 0) { focusNation(sim.nations[me]); sel = null; renderCard(); toast(`ฤดูกาลที่ ${sim.realm.season} เริ่มแล้ว`); seenSave(); }
 }

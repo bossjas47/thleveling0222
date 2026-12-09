@@ -12,8 +12,29 @@ import * as iceCrystal from "../vendor/pixelfx/fx/ice/ice-crystal.js";
 import * as swordSlash from "../vendor/pixelfx/fx/melee/sword-slash.js";
 import * as hitSpark from "../vendor/pixelfx/fx/impacts/hit-spark.js";
 import * as levelUp from "../vendor/pixelfx/fx/ui/level-up.js";
+import * as meteor from "../vendor/pixelfx/fx/fire/meteor.js";
+import * as fireBreath from "../vendor/pixelfx/fx/fire/fire-breath.js";
+import * as spawnPortal from "../vendor/pixelfx/fx/spawn/spawn-portal.js";
+import * as soulRise from "../vendor/pixelfx/fx/spawn/soul-rise.js";
+import * as iceShatter from "../vendor/pixelfx/fx/ice/ice-shatter.js";
+import * as frostNova from "../vendor/pixelfx/fx/ice/frost-nova.js";
+import * as iceSpikes from "../vendor/pixelfx/fx/ice/ice-spikes.js";
+import * as implosion from "../vendor/pixelfx/fx/explosions/implosion.js";
+import * as plasmaBlast from "../vendor/pixelfx/fx/explosions/plasma-explosion.js";
+import * as darkBlast from "../vendor/pixelfx/fx/shadow/dark-explosion.js";
+import * as poisonCloud from "../vendor/pixelfx/fx/nature/poison-cloud.js";
+import * as rootSnare from "../vendor/pixelfx/fx/nature/root-snare.js";
+import * as groundSlam from "../vendor/pixelfx/fx/impacts/ground-slam.js";
+import * as critHit from "../vendor/pixelfx/fx/impacts/crit-hit.js";
+import * as manaBurst from "../vendor/pixelfx/fx/arcane/mana-burst.js";
+import * as runeCircle from "../vendor/pixelfx/fx/arcane/rune-circle.js";
 
-// เอฟเฟกต์ตอนต่อสู้: lift = ยกจุดหมุนขึ้นจากเท้ามาที่กลางลำตัว (พิกเซลของเอฟเฟกต์)
+const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffe066", "#fff6c4", "#ffffff"];
+
+// เอฟเฟกต์ตอนต่อสู้: lift = ยกจุดหมุนขึ้นจากเท้ามาที่กลางลำตัว (พิกเซลของเอฟเฟกต์), dx = เลื่อนจุดหมุนไปทางขวา
+// k = ตัวคูณขนาด ให้ size 1 ของเหตุการณ์คลุมราว 1 ช่อง: k = 16 / (0.55 * รัศมีเอฟเฟกต์เป็นพิกเซล)
+// speed/skip/end/fadeIn = เร่งเวลา ข้ามช่วงง้าง ตัดหาง (ลูปต้องมี end ไม่งั้นไม่จบ) ค่อยๆ โผล่ (วินาทีของเอฟเฟกต์)
+// ชนิดที่มีทิศ (หันขวาที่ ang 0): slash hit flame crit; ที่เหลือวางบนพื้นที่ x,y ควรส่ง ang 0
 const ACTION = {
   slash: { mod: swordSlash, lift: 22, fps: 30 }, hit: { mod: hitSpark, lift: 20, fps: 30 },
   levelup: { mod: levelUp, lift: 0, fps: 24, opts: { text: " " } }, poof: { mod: poof, lift: 0, fps: 30 },
@@ -22,6 +43,38 @@ const ACTION = {
   dark: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0a0816", "#241a4a", "#4a3690", "#8a6ce0", "#d0c0ff"] } },
   toxic: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#122408", "#2f5a12", "#5a9a1c", "#9be04a", "#e6ffb0"] } },
   frost: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0e2a4a", "#2a6a9a", "#5aa8d8", "#a4d8f4", "#f0fbff"] } },
+  // อุกกาบาตไฟพุ่งจากซ้ายบนลงจุดนั้น วงกระแทกรัศมี ≈ size
+  firestorm: { mod: meteor, lift: 0, fps: 24, k: 0.32, speed: 2.2, skip: 0.2, end: 2.5 },
+  // กรวยไฟพ่นไปทาง ang จุดหมุนที่ปาก ยาว ≈ size
+  flame: { mod: fireBreath, lift: 0, fps: 30, k: 0.24, end: 0.85, fadeIn: 0.1 },
+  // รอยแยกบนพื้นพ่นวิญญาณขึ้นมา
+  summon: { mod: spawnPortal, lift: 0, fps: 30, k: 0.7, speed: 2.3, skip: 0.2, end: 2.6 },
+  // ร่างวิญญาณสีม่วงดำลอยขึ้นจากพื้น
+  soul: { mod: soulRise, lift: 0, fps: 30, k: 1, speed: 2.8, opts: { palette: ["#06040b", "#1a0e30", "#33185c", "#55289a", "#8a52d8", "#c8a0ff", "#f4ecff"] } },
+  // ก้อนน้ำแข็งร้าวแล้วแตกกระจาย (เริ่มตอนร้าวแล้ว)
+  shatter: { mod: iceShatter, lift: 0, dx: 2, fps: 30, k: 0.9, speed: 1.8, skip: 0.35, end: 2.2 },
+  // วงผลึกน้ำแข็งบนพื้น รัศมี ≈ size
+  nova: { mod: frostNova, lift: 0, fps: 24, k: 0.28, speed: 2.2, skip: 0.35, end: 2.6 },
+  // ดูดเข้าหาตัวผู้ใช้ทุกทิศ วงนอกรัศมี ≈ size
+  drain: { mod: implosion, lift: 0, fps: 30, k: 0.43, speed: 1.4, opts: { palette: ["#14040a", "#3a0a1c", "#6a1238", "#a01c50", "#d43a6a", "#ff8aa8", "#ffffff"] } },
+  // ระเบิดมืดแกนดำ แสงเขียวซากศพ (กดลง 30 ให้แกนอยู่ราวตัวศพ)
+  boom: { mod: darkBlast, lift: 30, fps: 24, k: 0.55, speed: 2.4, skip: 0.45, end: 2.8, opts: { palette: ["#06040b", "#150c26", "#2a1150", "#3e2266", "#3c7a3a", "#62b04a", "#ace882", "#f0ffe0"] } },
+  // หมอกพิษเลื้อยบนพื้น ครึ่งความกว้าง ≈ size
+  poison: { mod: poisonCloud, lift: 0, fps: 24, k: 0.27, end: 0.85, fadeIn: 0.2 },
+  // กระแทกพื้น วงคลื่น หิน ฝุ่น รัศมี ≈ size
+  quake: { mod: groundSlam, lift: 0, fps: 24, k: 0.28, speed: 2, end: 2.1 },
+  // วงคลื่นกระแทกแผ่ออกเป็นวงกลม (คำราม/ลมปีก) = ช่วงระเบิดออกของ implosion เล่นช้าลง วงนอกรัศมี ≈ size
+  roar: { mod: implosion, lift: 0, fps: 30, k: 0.39, speed: 0.6, skip: 1.0, opts: { palette: ["#1a1208", "#3a2a14", "#6a5030", "#a08050", "#d8c090", "#fff4d8", "#ffffff"] } },
+  // ลูกพลังทองแดงระเบิดตอนแปลงร่าง ยกขึ้นราวอก
+  form: { mod: plasmaBlast, lift: -16, fps: 30, k: 0.53, speed: 1.2, end: 1.15, opts: { palette: ["#1e0806", "#5a1a0c", "#a8400f", "#e88a18", "#ffc83c", "#fff08a", "#ffffff"], accent: ["#2a0a06", "#7a1a0c", "#d4401c", "#ff8a4a", "#ffe0c8"] } },
+  // ดาวแตกคริติคอล จุดหมุนที่จุดโดน หันตาม ang
+  crit: { mod: critHit, lift: 26, fps: 30, k: 0.9 },
+  // แสงทองระเบิดเหนือหัวตอนปลุกใจทัพ
+  rally: { mod: manaBurst, lift: 8, fps: 30, k: 0.48, speed: 1.5, opts: { palette: GOLD } },
+  // แนวหนามน้ำแข็งพุ่งขึ้นแล้วแตก จุดหมุนกลางแนว ครึ่งแนว ≈ size
+  spikes: { mod: iceSpikes, lift: 0, dx: 86, fps: 24, k: 0.34, speed: 2.2, end: 2.3 },
+  // รากไม้พันรัดแล้วขาด
+  trap: { mod: rootSnare, lift: 0, fps: 30, k: 0.8, speed: 2.2, skip: 0.1, end: 2.4 },
 };
 
 // ภาพอากาศเต็มจอ: เก็บเฉพาะจุดทึบกับแสง ทิ้งสีท้องฟ้าโปร่งแสงของเอฟเฟกต์เพื่อไม่ให้บังโลก
@@ -43,14 +96,22 @@ class Live {
     this.fx = createFx(mod, { x: ox, y: oy, ...opts });
     this.canvas = document.createElement("canvas"); this.canvas.width = w; this.canvas.height = h;
     this.g = this.canvas.getContext("2d"); this.img = this.g.createImageData(w, h);
-    this.acc = 0; this.used = false;
+    this.acc = 0; this.used = false; this.speed = 1; this.end = Infinity; this.fin = 0;
+  }
+  // จังหวะเล่น: speed คูณเวลา, skip ข้ามช่วงต้น, end สั่งจบแล้วจางออก 0.3 วิ (ของเอฟเฟกต์), fadeIn ค่อยๆ โผล่
+  pace({ speed = 1, skip = 0, end = Infinity, fadeIn = 0 }) {
+    this.speed = speed; this.end = end; this.fin = fadeIn;
+    if (skip) this.fx.update(skip);
+    return this;
   }
   tick(dt, fps) {
     this.acc += dt;
     if (this.acc < 1 / fps) return;
-    this.fx.update(this.acc); this.acc = 0;
+    this.fx.update(this.acc * this.speed); this.acc = 0;
+    if (this.fx.t >= this.end) this.fx.stop();
     clearFrame(this.frame); this.fx.draw(this.frame);
     if (this.sparse) compositeSparse(this.frame, this.img.data); else composite(this.frame, this.img.data, null);
+    if (this.fin && this.fx.t < this.fin) { const a = this.fx.t / this.fin, D = this.img.data; for (let j = 3; j < D.length; j += 4) D[j] *= a; }
     this.g.putImageData(this.img, 0, 0);
   }
 }
@@ -61,11 +122,23 @@ const AMBIENT = [
   { mod: toxicPuddle, scale: 0.45 }, { mod: iceCrystal, scale: 0.55 }, { mod: campfire, scale: 0.5, always: true }, null,
 ];
 
+// ออร่าใต้เท้าจักรพรรดิ (ลำดับตรงกับสาย 0 ศพ 1 เงา 2 อสูร 3 โรคระบาด 4 น้ำแข็ง 5 ไฟ 6 มังกร): ลูปบนพื้น วาดก่อนตัวละคร
+// scale = พิกเซลจอต่อพิกเซลเอฟเฟกต์ (คูณกับขนาดช่อง/16) วงกว้างราว 1.6 ช่อง, dy = เลื่อนลงจาก p.y ถึงเท้า (ช่อง)
+const AURA = [
+  { mod: runeCircle, scale: 0.26, dy: 0.12, opts: { palette: ["#0a0614", "#1a1030", "#2e1a4e", "#4a2a6e", "#7a48c8", "#62b04a", "#a8e07a", "#effce0"], seed: 3 } },
+  { mod: runeCircle, scale: 0.26, dy: 0.12, opts: { palette: ["#050308", "#0f0a18", "#1c1230", "#2c1a4a", "#5a2a90", "#7a48c0", "#a878e0", "#e4d0ff"], seed: 5 } },
+  { mod: runeCircle, scale: 0.26, dy: 0.12, opts: { palette: ["#140c04", "#2a1a08", "#3a4a14", "#4a6a1c", "#5a9a30", "#e09a2a", "#ffd070", "#fff4c8"], seed: 7 } },
+  { mod: toxicPuddle, scale: 0.3, dy: 0.12, opts: {} },
+  { mod: runeCircle, scale: 0.26, dy: 0.12, opts: { palette: ["#0c1430", "#162c5c", "#1f4f94", "#2f7fcc", "#58b4ec", "#9bdcff", "#d8f4ff", "#ffffff"], seed: 9 } },
+  { mod: runeCircle, scale: 0.26, dy: 0.12, opts: { palette: ["#1f0b10", "#4a1118", "#8c1d1c", "#cc3a1a", "#f2701f", "#ffae35", "#ffe27a", "#fff8d6"], seed: 11 } },
+  { mod: runeCircle, scale: 0.26, dy: 0.12, opts: { palette: ["#1e0606", "#4a0c0a", "#8a1a10", "#b02a14", "#d8401c", "#f0b424", "#ffe066", "#ffffff"], seed: 13 } },
+];
+
 export function createFxLayer() {
   const ambient = AMBIENT.map(a => a && { ...a, live: new Live(a.mod) });
   const fire = { live: new Live(campfire), scale: 0.5 };
   const weather = { snow: new Live(snow, {}, true), leaves: new Live(leaves, {}, true), fireflies: new Live(fireflies, {}, true) };
-  const bursts = [], actions = [];
+  const bursts = [], actions = [], auras = [], auraUsed = new Set();
   return {
     // เอฟเฟกต์ที่ใช้กับเมืองหลวงนี้ตอนนี้ (หรือ null)
     forCapital(nationId, night) {
@@ -73,18 +146,33 @@ export function createFxLayer() {
       if (a) return a;
       return night ? fire : null;
     },
+    // ออร่าจักรพรรดิของสาย pathId ใช้ร่วมกันทุกตัวในสายเดียวกัน คืน { live, scale, dy } หรือ null; เรียกทุกเฟรมที่วาด tick() จะเดินให้เอง
+    // วาดก่อน drawHero (อยู่หลังเท้า) แบบเดียวกับ put() ของเมืองหลวง:
+    //   const a = fxl.aura(path); if (a) put(a.live, p.x, p.y + a.dy, a.scale);
+    // หรือนอกฟังก์ชันที่มี put (เช่นในถ้ำ):
+    //   const L = a.live, q = a.scale * cam.s / 16;
+    //   ctx.drawImage(L.canvas, Math.round(cam.x + p.x * cam.s - L.ox * q), Math.round(cam.y + (p.y + a.dy) * cam.s - L.oy * q), Math.round(L.w * q), Math.round(L.h * q));
+    aura(pathId) {
+      const d = AURA[pathId];
+      if (!d) return null;
+      const a = auras[pathId] || (auras[pathId] = { live: new Live(d.mod, d.opts), scale: d.scale, dy: d.dy });
+      auraUsed.add(a.live);
+      return a;
+    },
     burst(x, y) { if (bursts.length < 12) bursts.push({ x, y, live: new Live(poof) }); },
     bursts, actions,
     // เอฟเฟกต์ต่อสู้: scale = พิกเซลจอต่อพิกเซลเอฟเฟกต์ (คูณกับขนาดช่อง), ang = หมุนตามทิศที่ฟัน
     spawn(kind, x, y, scale, ang = 0) {
       const d = ACTION[kind];
-      if (!d || actions.length > 24) return;
-      const live = new Live(d.mod, d.opts); live.oy -= d.lift;
-      actions.push({ x, y, scale, ang, live, fps: d.fps });
+      if (!d || actions.length > 40) return;
+      const live = new Live(d.mod, d.opts).pace(d); live.oy -= d.lift || 0; live.ox += d.dx || 0;
+      actions.push({ x, y, scale: scale * (d.k || 1), ang, live, fps: d.fps });
     },
     weatherFor(season, night) { return season === 3 ? weather.snow : season === 2 ? weather.leaves : season === 1 && night ? weather.fireflies : null; },
     tick(dt, used, w) {
       for (const l of used) l.tick(dt, 20);
+      for (const l of auraUsed) if (!used.has(l)) l.tick(dt, 20);
+      auraUsed.clear();
       if (w) w.tick(dt, 12);
       for (let i = actions.length - 1; i >= 0; i--) { actions[i].live.tick(dt, actions[i].fps); if (actions[i].live.fx.done()) actions.splice(i, 1); }
       for (let i = bursts.length - 1; i >= 0; i--) { bursts[i].live.tick(dt, 30); if (bursts[i].live.fx.done()) bursts.splice(i, 1); }

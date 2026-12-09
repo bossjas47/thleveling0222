@@ -14,7 +14,7 @@ const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหล�
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon",
+const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss",
   "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft", "assault", "townSpec", "champion", "miracle", "ship", "sail", "marry", "divorce", "muster", "heir", "dig", "arm", "stance", "patrol", "unpatrol", "rally", "mount", "ferry", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "spy", "counterspy", "fedCreate", "fedInvite", "fedJoin", "fedLeave", "propose", "vote", "road", "route", "routeEnd", "sellLux", "law", "learnSpell", "cast", "expedition", "ruinLoot"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
@@ -118,7 +118,7 @@ export class World extends DurableObject {
     }
     if (num(h.xp)) o.xp = clamp(h.xp, 0, 1e6);
     for (const k of ["fx", "fy"]) if (num(h[k])) o[k] = clamp(h[k], -1, 1);
-    o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0;
+    o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0; if (h.fm === 1 || h.fm === 2) o.fm = h.fm;   // ร่างแปลง: 1 อสูร 2 มังกร
     if (Array.isArray(h.cv) && h.cv.length === 3 && h.cv.every(num)) o.cv = [Math.floor(h.cv[0]), clamp(h.cv[1], 0, 64), clamp(h.cv[2], 0, 64)];      // ตำแหน่งในถ้ำของปาร์ตี้ ให้เพื่อนเห็นกัน
     return o;
   }
@@ -144,7 +144,11 @@ export class World extends DurableObject {
     if (b.pet && typeof b.pet === "object" && typeof b.pet.kind === "string") bag.pet = { kind: b.pet.kind.slice(0, 16), lvl: int(b.pet.lvl, 1, MAXL + 20), max: int(b.pet.max, 1, 1e6), dmg: clamp(Number(b.pet.dmg) || 1, 1, 1e5) };
     for (const slot of ["weapon", "helm", "armor", "gloves", "boots", "charm", "charm2"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === (slot === "charm2" ? "charm" : slot)) bag.eq[slot] = it; }
     pl.saveAt = now; pl.credit = 0;
-    return { bag, army: Array.isArray(d.army) ? d.army.slice(0, 24) : [] };
+    // ลูกน้องถาวร: ทหารเงา ศพคืนชีพ โกเลม แมลงสาบ (เก็บเฉพาะค่าที่ใช้ และจำกัดจำนวน)
+    const SUM = ["shadow", "undead", "golem", "roach"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 60).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
+      const o = { sum: SUM.includes(u.sum) ? u.sum : "shadow", kind: u.kind.slice(0, 16), name: String(u.name || "").slice(0, 40), max: int(u.max, 1, 2e5), dmg: clamp(Number(u.dmg) || 1, 1, 2e4), speed: clamp(Number(u.speed) || 2.5, 0.5, 8) };
+      if (typeof u.tint === "string") o.tint = u.tint.slice(0, 12); if (u.dead) o.dead = true; if (u.in) o.in = true; return o; });
+    return { bag, army };
   }
   heroOf(nation) { return this.sim.people.find(q => q.nation === nation && q.controlled && q.alive); }
   // ตรวจและปรับคำสั่งที่อาศัยค่าจากเครื่องผู้เล่น ก่อนใช้กับโลกจริง คืน false ถ้าต้องทิ้ง
@@ -157,6 +161,11 @@ export class World extends DurableObject {
       const amt = clamp(Math.floor(Number(cmd.amt) || 0), 0, 300 + 200 * top - pl.dep.amt);
       cmd.amt = amt; pl.dep.amt += amt;
     }
+    if (cmd.type === "burn" || cmd.type === "crush") {   // เปลี่ยนแผนที่ถาวร: จำกัดความถี่ต่อผู้เล่น
+      if (!hero || !pl) return false; const now = Date.now(), k = cmd.type + "At";
+      if (now - (pl[k] || 0) < (cmd.type === "burn" ? 1200 : 8000)) return false; pl[k] = now;
+    }
+    if (cmd.type === "heroLoss") { if (!hero) return false; cmd.n = clamp(Math.floor(Number(cmd.n) || 0), 0, 5); if (cmd.n < 1) return false; }
     if (cmd.type === "pylon") { if (!hero) return false; cmd.k = clamp(Math.round(Number(cmd.k) || 0), 0, 2); cmd.dmg = clamp(Math.round(Number(cmd.dmg) || 0), 0, 150 + 80 * lvl); if (cmd.dmg < 1) return false; }
     if (cmd.type === "beast") {                      // ความเสียหายต่อผู้บุกรุกต่อครั้งมีเพดานตามเลเวล
       if (!hero) return false;

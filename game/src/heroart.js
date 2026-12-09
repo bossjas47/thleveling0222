@@ -139,7 +139,7 @@ export function buildHeroArt(nations) {
   for (const cls of Object.keys(LOOK)) heroes[cls] = nations.map((n, i) => heroSheet(n.color, cls, i));
   for (const [k, [w, h, fn]] of Object.entries(WEAPONS)) weapons[k] = paint(w, h, fn);
   for (const [k, [w, h, fn]] of Object.entries(SHOTS)) shots[k] = paint(w, h, fn);
-  for (const k of ["slime", "wolf", "goblin", "skeleton", "golem", "demon", "icelord", "guardian"]) {      // ภาพสัตว์ประหลาดและบอสอยู่ใน beastart.js
+  for (const k of ["slime", "wolf", "goblin", "skeleton", "golem", "demon", "icelord", "guardian", "roach"]) {      // ภาพสัตว์ประหลาดและบอสอยู่ใน beastart.js
     const img = buildBeast(k), [w, h] = BEASTS[k];
     monsters[k] = { img, white: whiteOf(img), shadow: shadowify(img), w, h };
   }

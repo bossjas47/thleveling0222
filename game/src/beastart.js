@@ -36,6 +36,7 @@ const WING = ramp(["#3c0e0c", "#701c14", "#a83420", "#d85a2c", "#f6924a"]);
 const SLIME = ramp(["#0c4426", "#178442", "#34bc5c", "#7eec78", "#e2ffc8"]);
 const LEATHER = ramp(["#2a1a0e", "#4c3018", "#704a24", "#966a36", "#c09252"]);
 const RUST = ramp(["#2a1c14", "#5a3a22", "#8a5a30", "#b88448", "#dcb478"]);
+const ROACH = ramp(["#1a0c06", "#3e1e0c", "#6a3614", "#9a5a24", "#d0924a"]);                // แมลงสาบเปลือกมัน
 
 /* ---------- รูปแต่ละชนิด: [กว้าง, สูง, จำนวนเฟรม, วาด(p, f, สีประเทศ)] ---------- */
 export const BEASTS = {
@@ -80,6 +81,17 @@ export const BEASTS = {
     limb(p, 14, 12, 17, 14 - a, 2.4, GOB);                                                                               // แขนถือกระบอง
     p.beam(17, 15 - a, 19.5, 4 - a, 2.2, LEATHER[2]); p.ellipse(19.5, 4.5 - a, 2.4, 3, sh(LEATHER));
     p.px(17, 3 - a, STEEL[4]); p.px(21, 5 - a, STEEL[4]); p.px(20, 1 - a, STEEL[4]); p.px(18, 6 - a, STEEL[3]);            // ตะปูบนกระบอง
+  }],
+  roach: [26, 16, 2, (p, f) => {                       // แมลงสาบยักษ์ของสายโรคระบาด: ตัวเตี้ยกว้าง ขา 6 ข้างสลับก้าว หนวดยาว
+    const a = f ? 1 : 0;
+    for (const [x, d] of [[7, 0], [12, 1], [17, 0]]) { const s2 = (d + a) % 2 ? 1 : -1; p.line(x, 11, x - 2 + s2, 14, ROACH[0]); p.line(x - 2 + s2, 14, x - 4 + s2, 15, ROACH[1]); }   // ขาฝั่งไกล
+    p.ellipse(12, 9, 10, 4.6, sh(ROACH)); p.ellipse(12, 8, 8, 2.6, ROACH[3]);                      // เปลือกหลัง
+    p.line(5, 7, 19, 6, ROACH[4]); p.line(7, 6, 15, 5, hex("#f2c87a"));                             // เงามันบนเปลือก
+    p.line(12, 5, 12, 13, ROACH[0]); p.line(9, 6, 8, 12, ROACH[1]);                                 // รอยแยกปีก
+    p.ellipse(22, 10, 3.2, 2.8, sh(ROACH)); eye(p, 23, 9, hex("#c8ff5a"));                           // หัว ตาเรืองพิษ
+    p.line(24, 8, 26 - a, 2, ROACH[2]); p.line(23, 8, 25, 1 + a, ROACH[1]);                          // หนวด
+    for (const [x, d] of [[9, 1], [14, 0], [19, 1]]) { const s2 = (d + a) % 2 ? 1 : -1; p.line(x, 12, x + 1 + s2, 15, ROACH[1]); p.px(x + 1 + s2, 15, ROACH[3]); }   // ขาฝั่งใกล้
+    p.light(23, 9, hex("#c8ff5a"), 0.5);
   }],
   skeleton: [22, 26, 2, (p, f) => {
     const a = f ? 1 : 0;
