@@ -36,7 +36,7 @@ import { buildHeroArt, HERO } from "./heroart.js";
 import * as SK from "./skills.js";
 import * as GR from "./gear.js";
 import { buildEmperorArt, EMP } from "./emperorart.js";
-import { skillIcon } from "./skillicons.js";
+import { skillIcon, skillImg } from "./skillicons.js";
 
 const world = generateWorld(), origTiles = world.tile.slice(), sim = createSim(world, { fresh: true }), n = world.n;
 const spr = buildSprites(), art = buildArt();
@@ -1056,6 +1056,7 @@ function bagDiff(it) {                              // ถ้าใส่ชิ�
 const itemShort = it => { const sp = GR.spOf(it), n = it.fx ? Object.keys(it.fx).length : 0; return [["atk", "โจมตี"], ["def", "กันภัย"], ["hp", "ชีวิต"]].filter(([k]) => HN.itemStat(it, k)).map(([k, t]) => `${t} +${HN.itemStat(it, k)}`).concat(n ? [`ค่าเสริม ${n}`] : [], sp ? [`★${sp.name}`] : []).join(" · "); };
 function bagFix() { const B = act.bag; if (!B.eq) B.eq = {}; if (act.hero) act.hero.hp = Math.min(act.hero.hp, maxHp(act, act.hero)); saveBag(); }
 function openBag(view) {
+  if (act.hero && (!view || !view.legacy)) { gearSel = view && view.it ? { it: view.it, slot: view.slot } : null; return openHero("gear"); }
   GR.gearSync(act.bag); const B = act.bag, line = it => `${gearIc(it)}<b style="color:${RARITY[it.q].color}"><em class="rk r${it.q}">${RARITY[it.q].short}</em>${it.name}${it.up ? ` +${it.up}` : ""}${GR.spOf(it) ? " ★" : ""}</b>`, back = { html: "<b>กลับ</b>", fn: () => openBag() };
   if (view && view.it) {                            // หน้ารายละเอียดของชิ้นเดียว
     const it = view.it, slot = view.slot, worn = !!slot, S = HN.SETS[it.set];
@@ -1474,7 +1475,7 @@ function rallyBar() {
 
 /* ---------- เมนูจักรพรรดิ: 4 แท็บ ตัวละคร สกิล กองทัพ ผจญภัย (จุดแดง = มีอะไรให้กด) ---------- */
 let heroTab = "skill";
-const HTABS = { char: ["ตัวละคร", "crown"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], adv: ["ผจญภัย", "quest"] };
+const HTABS = { char: ["ตัวละคร", "crown"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], adv: ["ผจญภัย", "quest"] };
 const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a5020"], ["#14200a", "#4a6a20"], ["#0e2238", "#3a7aa8"], ["#2a0c06", "#8a3a14"], ["#2a0808", "#8a1a14"], ["#20232e", "#5a6070"]];
 const CLS_DESC = { spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
 const SUMS = { undead: ["ทหารอันเดด", "ฟื้นจากศพด้วยสกิลปลุกศพ แรงเต็มเท่าตอนมีชีวิต · ตายแล้วหายไปตลอดกาล"], shadow: ["ทหารเงา", "สกัดเงาจากศพ (ศัตรูยิ่งแรงยิ่งสำเร็จยาก) · ตายแล้วใช้ \"คืนเงา\" ฟื้นได้ · ปุ่มเก็บเงาเก็บเข้าร่างได้ (โจมตี +2% ต่อเงา)"], roach: ["แมลงสาบยักษ์", "สกิลแรกเรียกครั้งละ 2 ตัว อยู่ถาวร · ถึกมากแต่ตีเบา"], golem: ["โกเลมน้ำแข็ง", "สกิลแรกเรียก 1 ตัว อยู่ถาวร · สกิลยิ่งสูงโกเลมยิ่งแรงและมีได้มากขึ้น"] };
@@ -1509,7 +1510,7 @@ const hmTile = (icon, title, sub, fn, badge, off) => btn(`${icon}<b>${title}</b>
 function heroBadges() {
   const B = act.bag, h = HN.H(B), day = Math.floor(sim.t / CFG.DAY);
   const ups = act.hero ? SK.SLOTS5.some(i => !SK.skWhy(B, i)) : false, qs = HN.quests(B, sim.world.seed, sim.t).filter(q => !q.done && q.have >= q.need).length;
-  return { char: Math.max(0, HN.statLeft(h)), skill: (ups ? SK.skPts(B) : 0) + Math.max(0, HN.skillLeft(h)), army: 0, adv: qs + (h.lvls >= 1 && !h.cb ? 1 : 0) };
+  return { gear: act.hero ? gUps(B).length : 0, char: Math.max(0, HN.statLeft(h)), skill: (ups ? SK.skPts(B) : 0) + Math.max(0, HN.skillLeft(h)), army: 0, adv: qs + (h.lvls >= 1 && !h.cb ? 1 : 0) };
 }
 function upSkill(i) {
   const B = act.bag, why = SK.skWhy(B, i), p = act.hero; if (!p) return;
@@ -1519,11 +1520,83 @@ function upSkill(i) {
   if ($("hmenu").style.display === "flex") openHero();
 }
 const nextUp = L => SK.MILESTONES[L + 1] ? `ระดับ ${L + 1}: ${SK.MILESTONES[L + 1]}` : `ระดับ ${L + 1}: แรงขึ้น 10% พักสั้นลง 3%`;
+/* ---------- หน้าอุปกรณ์: ช่องที่ใส่ · ปุ่มลัด · กระเป๋าพร้อมเทียบกับของที่ใส่ · หน้ารายละเอียดเทียบทีละค่า ---------- */
+let gearSel = null, gearF = "all", gearTop = 0;
+function gearOpen(sel) { const b = $("hmbody"); gearTop = b.scrollTop; b._tab = null; gearSel = sel; openHero("gear"); }
+function gearBack() { const b = $("hmbody"); b._tab = null; gearSel = null; openHero("gear"); b.scrollTop = gearTop; }
+const GST = [["atk", "โจมตี"], ["def", "กันภัย"], ["hp", "ชีวิต"]];
+const SLOT_IC = { weapon: "sword", helm: "shield", armor: "shield", gloves: "fist", boots: "dash", charm: "heart", charm2: "heart" };
+const GF = { all: "ทั้งหมด", weapon: "อาวุธ", helm: "หมวก", armor: "เกราะ", gloves: "ถุงมือ", boots: "รองเท้า", charm: "เครื่องราง" };
+const gName = it => `<em class="rk r${it.q}">${RARITY[it.q].short}</em><span style="color:${RARITY[it.q].color}">${it.name}${it.up ? ` +${it.up}` : ""}</span>${GR.spOf(it) ? " ★" : ""}`;
+const gStats = it => GST.filter(([k]) => HN.itemStat(it, k)).map(([k, n]) => `${n} +${HN.itemStat(it, k)}`).join(" · ") || "ไม่มีค่าพลังหลัก";
+function gCmp(B, it) {                               // เทียบกับชิ้นที่จะถูกแทน: up ดีกว่า · dn แย่กว่า · eq เท่ากัน · new ช่องยังว่าง
+  const sl = slotOf(B, it), cur = B.eq[sl];
+  if (!cur) return { sl, cur, k: "new", t: "ช่องว่าง<br>ใส่ได้เลย" };
+  const d = Math.round(itemScore(it) - itemScore(cur));
+  return { sl, cur, d, k: d > 0 ? "up" : d < 0 ? "dn" : "eq", t: d > 0 ? `▲ ดีกว่า<br>+${d}` : d < 0 ? `▼ แย่กว่า<br>${d}` : "= เท่ากัน" };
+}
+const gUps = B => B.items.filter(it => { const c = gCmp(B, it); return c.k === "up" || c.k === "new"; });
+function gAuto(B) { for (let g = 0; g < 40; g++) { const it = [...B.items].sort((a, b) => itemScore(b) - itemScore(a)).find(x => { const c = gCmp(B, x); return c.k === "up" || c.k === "new"; }); if (!it) break; equip(B, it); } }
+function gearDetail(body, B, it, slot) {
+  const worn = !!slot, c = worn ? null : gCmp(B, it), cur = c && c.cur, S = HN.SETS[it.set], sp = GR.spOf(it), T = GR.TYPES[it.ty], fx = GR.fxLines(it), back = gearBack;
+  body.appendChild(goBtn("← กลับไปหน้าอุปกรณ์", back, "dark"));
+  const d = el("div", "gdet"); body.appendChild(d);
+  d.innerHTML = `<div class="hd">${gearIc(it, 54)}<div><b>${gName(it)}</b><span>${KINDS[it.slot]}${T ? ` แบบ${T.name}` : ""} · ${RARITY[it.q].name} · เลเวลของ ${it.lvl}${worn ? " · <b style='color:#7dff9a'>ใส่อยู่</b>" : ""}</span></div></div>`
+    + `<table class="gtab"><tr><th>ค่าพลัง</th><th>ชิ้นนี้</th>${worn ? "" : `<th>${cur ? "ที่ใส่อยู่" : "ช่องนี้ว่าง"}</th><th>ถ้าใส่</th>`}</tr>${GST.map(([k, n]) => { const a = HN.itemStat(it, k), b = cur ? HN.itemStat(cur, k) : 0, df = a - b; if (!a && !b) return ""; return `<tr><td>${n}</td><td>+${a}</td>${worn ? "" : `<td>${b ? `+${b}` : "<span class='z'>-</span>"}</td><td class="${df > 0 ? "u" : df < 0 ? "d" : "z"}">${df > 0 ? "▲ +" : df < 0 ? "▼ " : ""}${df || "เท่าเดิม"}</td>`}</tr>`; }).join("")}</table>`
+    + `<p><b>ค่าเสริม:</b> ${fx.length ? fx.join(" · ") : "ไม่มี (แรงค์ D ขึ้นไปสุ่มได้ 1-3 อย่าง)"}${cur ? `<br><b>ชิ้นที่ใส่อยู่:</b> ${GR.fxLines(cur).join(" · ") || "ไม่มีค่าเสริม"}` : ""}</p>`
+    + `<p><b>พลังพิเศษ ★:</b> ${sp ? `${sp.name} — ${sp.text(sp.val)}` : T ? `${GR.SPECIALS[T.sp].name} (ปลดเมื่อเป็นแรงค์ A ขึ้นไป) — ${GR.SPECIALS[T.sp].text(GR.SPECIALS[T.sp].v[0])}` : "ไม่มี"}</p>`
+    + `<p><b>ตีบวก:</b> ${it.up ? `+${it.up} (ค่าพลัง +${it.up * 8}%)` : "ยังไม่ได้ตีบวก"} · <b>อัญมณี:</b> ${it.gem ? HN.GEMS[it.gem][0] : "ช่องว่าง"}${S ? ` · <b>ชุด${S.name}:</b> ${S.desc}` : ""}</p>`
+    + (it.slot === "weapon" ? `<p style="color:#9fd0ff">อาวุธทุกแบบใช้ได้กับทุกอาชีพ ต่างกันที่ค่าพลังและพลังพิเศษ</p>` : "");
+  const g = el("div", "gbtns"); body.appendChild(g);
+  const done = msg => { bagFix(); if (msg) toast(msg, "good"); $("hmbody")._tab = null; gearSel = null; openHero("gear"); };
+  if (worn) g.appendChild(goBtn("ถอดเก็บเข้ากระเป๋า", () => { unequip(B, slot); done(`ถอด${it.name}แล้ว`); }, "dark"));
+  else {
+    g.appendChild(goBtn(c.k === "dn" ? "ใส่ (แย่กว่าของเดิม)" : "ใส่เลย", () => { equip(B, it, c.sl); sfx("build"); done(`ใส่${it.name}แล้ว`); }, c.k === "dn" ? "dark" : "green"));
+    if (it.slot === "charm" && B.eq.charm && B.eq.charm2) for (const sl of ["charm", "charm2"]) if (sl !== c.sl) g.appendChild(goBtn(`ใส่แทน${B.eq[sl].name}`, () => { equip(B, it, sl); sfx("build"); done(`ใส่${it.name}แล้ว`); }, "dark"));
+    g.appendChild(goBtn(`ขาย ${sellPrice(it)} ทอง`, () => { const k = B.items.indexOf(it); if (k >= 0) { B.items.splice(k, 1); B.gold += sellPrice(it); } done(`ขาย${it.name} ได้ ${sellPrice(it)} ทอง`); }, "dark"));
+  }
+  g.appendChild(goBtn("ตีบวก / ฝังอัญมณี", () => { closeHero(); openHunter({ it }); }, ""));
+}
+function gearPage(body, B, h, p) {
+  GR.gearSync(B);
+  if (gearSel && (B.items.includes(gearSel.it) || (gearSel.slot && B.eq[gearSel.slot] === gearSel.it))) return gearDetail(body, B, gearSel.it, gearSel.slot);
+  gearSel = null;
+  const G = GR.gearBonus(B), sets = {}; for (const sl in SLOTS) { const it = B.eq[sl]; if (it && it.set !== undefined) sets[it.set] = (sets[it.set] || 0) + 1; }
+  const sm = el("div", "gsum"); sm.innerHTML = GST.map(([k, n]) => `<b>${n}<em>+${eqStat(act, k)}</em></b>`).join(""); body.appendChild(sm);
+  const extra = [...Object.keys(GR.AFFIX).filter(k => G[k] > 0).map(k => GR.affixText(k, Math.round(G[k] * 10) / 10)), ...Object.keys(G.sp).map(k => "★" + GR.SPECIALS[k].name), ...Object.entries(sets).filter(e => e[1] >= 2).map(([k, c]) => `ชุด${HN.SETS[k].name} ${c} ชิ้น`)];
+  if (extra.length) body.appendChild(el("div", "gnote", `ผลรวมจากของที่ใส่: ${extra.join(" · ")}`));
+  body.appendChild(hmH("ที่ใส่อยู่", "แตะช่องเพื่อดูหรือถอด · ตัวเลขเขียว = มีของในกระเป๋าที่ดีกว่า"));
+  const grid = el("div", "eqgrid"); body.appendChild(grid);
+  const ups = gUps(B);
+  for (const sl in SLOTS) {
+    const it = B.eq[sl], n = ups.filter(x => gCmp(B, x).sl === sl).length, b = el("button", "eqs" + (it ? "" : " empty"));
+    b.innerHTML = `${it ? gearIc(it, 40) : skillImg(SLOT_IC[sl], 7, 40)}<span class="sn">${SLOTS[sl]}</span><span class="nm">${it ? `<span style="color:${RARITY[it.q].color}">${RARITY[it.q].short} · ${it.name}${it.up ? ` +${it.up}` : ""}</span>` : "ว่าง"}</span>${n ? `<b class="upb">${n}</b>` : ""}`;
+    b.onclick = () => { if (it) gearOpen({ it, slot: sl }); else { gearF = sl === "charm2" ? "charm" : sl; openHero("gear"); } };
+    grid.appendChild(b);
+  }
+  { const b = el("button", "eqs"); b.innerHTML = `${skillImg("burst", 7, 40)}<span class="sn">พลังจากของ</span><span class="nm">${Math.round(Object.values(B.eq).reduce((t, it) => t + (it ? itemScore(it) : 0), 0))}</span>`; b.onclick = () => toast("คะแนนรวมของที่ใส่ (โจมตี×3 + กันภัย×4 + ชีวิต×0.5 + ค่าเสริม) ยิ่งสูงยิ่งดี"); grid.appendChild(b); }
+  const worse = B.items.filter(it => gCmp(B, it).k === "dn" && !it.up), wg = worse.reduce((t, it) => t + sellPrice(it), 0);
+  const acts = el("div", "gacts"); body.appendChild(acts);
+  acts.appendChild(goBtn(ups.length ? `ใส่ของที่ดีที่สุด<small>ดีกว่าที่ใส่อยู่ ${ups.length} ชิ้น</small>` : `ใส่ครบดีที่สุดแล้ว<small>ไม่มีชิ้นที่ดีกว่า</small>`, () => { gAuto(B); bagFix(); sfx("build"); toast("ใส่ของที่ดีที่สุดให้แล้ว", "good"); openHero("gear"); }, "green", !ups.length));
+  acts.appendChild(goBtn(worse.length ? `ขายของที่แย่กว่า<small>${worse.length} ชิ้น · ได้ ${wg} ทอง</small>` : `ขายของที่แย่กว่า<small>ไม่มีชิ้นที่แย่กว่า</small>`, () => choose("ขายของที่แย่กว่าที่ใส่อยู่", `ขาย ${worse.length} ชิ้นที่แย่กว่าของที่ใส่ในช่องเดียวกัน (ไม่รวมของที่ตีบวกแล้ว) ได้ ${wg} ทอง`, [{ html: `<b>ขายเลย ได้ ${wg} ทอง</b>`, fn: () => { for (const it of worse) { const k = B.items.indexOf(it); if (k >= 0) { B.items.splice(k, 1); B.gold += sellPrice(it); } } bagFix(); toast(`ขาย ${worse.length} ชิ้น ได้ ${wg} ทอง`, "good"); openHero("gear"); } }, { html: "<b>ไม่ขาย</b>", fn: () => openHero("gear") }], () => openHero("gear")), "dark", !worse.length));
+  body.appendChild(hmH(`กระเป๋า ${B.items.length}/30`, "แตะของเพื่อดูรายละเอียด เทียบค่า ใส่ หรือขาย · ของที่ได้ระหว่างล่า ถ้าดีกว่าจะใส่ให้เอง"));
+  const chips = el("div", "gchips"); body.appendChild(chips);
+  for (const [k, n] of Object.entries(GF)) { const c = k === "all" ? B.items.length : B.items.filter(it => it.slot === k).length; if (k !== "all" && !c) continue; chips.appendChild(btn(`${n} ${c}`, () => { gearF = k; openHero("gear"); }, { on: gearF === k })); }
+  const list = B.items.filter(it => gearF === "all" || it.slot === gearF).sort((a, b) => { const ca = gCmp(B, a), cb = gCmp(B, b), o = { new: 0, up: 1, eq: 2, dn: 3 }; return o[ca.k] - o[cb.k] || itemScore(b) - itemScore(a); });
+  if (!list.length) body.appendChild(el("div", "gnote", B.items.length ? "ไม่มีของประเภทนี้ในกระเป๋า" : "กระเป๋าว่าง · ล่ามอน ลงดัน หรือซื้อจากตลาดเพื่อหาของ"));
+  for (const it of list) {
+    const c = gCmp(B, it), b = el("button", "gitem");
+    b.innerHTML = `${gearIc(it, 42)}<b>${gName(it)}</b><span class="cmp ${c.k}">${c.t}</span><small>${KINDS[it.slot]} · ${gStats(it)}${it.fx && Object.keys(it.fx).length ? ` · ค่าเสริม ${Object.keys(it.fx).length}` : ""}</small>`;
+    b.onclick = () => gearOpen({ it });
+    body.appendChild(b);
+  }
+}
 const HPAGE = {
+  gear: gearPage,
   char(body, B, h, p) {
     const mh = maxHp(act, p), mm = SK.manaMax(B, p.lvl), left = HN.statLeft(h);
     body.appendChild(hmCard($("hmface").toDataURL(), p.nation, `${CLASSES[p.cls].name}${HN.advOf(B, p.cls) ? ` · ${HN.advOf(B, p.cls).name}` : ""}`, `<span class="lv">เลเวลร่าง ${p.lvl}</span>`,
-      `พลังชีวิต ${Math.ceil(p.hp)}/${mh} · มานา ${Math.floor(act.mp)}/${mm} (ฟื้น ${SK.manaRegen(B).toFixed(1)}/วิ) · อาวุธ +${B.weapon} เกราะ +${B.armor} · ทอง ${Math.floor(B.gold)}<br><i>เลเวลจักรพรรดิ ${SK.empLv(h)} = เลเวลอัปสะสมทุกร่าง ใช้ปลดสกิล ไม่หายเมื่อร่างตาย</i>`, goBtn("กระเป๋า", () => { closeHero(); openBag(); }, "blue")));
+      `พลังชีวิต ${Math.ceil(p.hp)}/${mh} · มานา ${Math.floor(act.mp)}/${mm} (ฟื้น ${SK.manaRegen(B).toFixed(1)}/วิ) · อาวุธ +${B.weapon} เกราะ +${B.armor} · ทอง ${Math.floor(B.gold)}<br><i>เลเวลจักรพรรดิ ${SK.empLv(h)} = เลเวลอัปสะสมทุกร่าง ใช้ปลดสกิล ไม่หายเมื่อร่างตาย</i>`, goBtn("อุปกรณ์", () => openHero("gear"), "blue")));
     body.appendChild(hmH(`แต้มสถานะ เหลือ ${left}`, "ได้ 3 แต้มทุกเลเวลอัป · 5 แต้มเมื่อเลื่อนระดับนักล่า"));
     for (const [k, v] of Object.entries(HN.STATS)) {
       const r = el("div", "hm-stat", `<div><b>${v[0]}</b><span>${v[1]}${h.st[k] >= HN.STAT_SOFT ? " · เกินเกณฑ์ ได้ผล 40%" : ""}</span></div><em>${h.st[k]}</em>`);
