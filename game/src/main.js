@@ -1008,6 +1008,12 @@ function openHunter(page) {
   for (const t of HN.achieve(B)) toast(`ได้ฉายา "${t.name}"`);
   hunterSync();
   if (page === "stat") return choose(`แต้มสถานะ · เหลือ ${HN.statLeft(h)}`, "ได้ 2 แต้มทุกครั้งที่เลเวลอัป และ 5 แต้มเมื่อเลื่อนระดับนักล่า ติดตัวข้ามร่าง", [...Object.entries(HN.STATS).map(([k, v]) => ({ html: `<b>${v[0]} ${h.st[k]}</b><span>${v[1]}</span>`, off: HN.statLeft(h) < 1, fn: () => { HN.addStat(B, k); if (hero) hero.hp = Math.min(hero.hp, maxHp(act, hero)); re("stat")(); } })), { html: "<b>ล้างแต้มและสกิลทั้งหมด</b><span>100 ทอง</span>", off: B.gold < 100, fn: () => { HN.reset(B); re("stat")(); } }, back]);
+  if (page === "active") { const nat = me >= 0 ? sim.nations[me] : null, nm = i => (i === 3 ? (hero ? CLASSES[hero.cls].skill.name : "สกิลอาชีพ") : PATHS[nat ? nat.id : 0].skills[i].name);
+    if (hero) HN.asSync(B, hero.lvl, nat);
+    return choose(`สกิลกดใช้ · แต้มสกิลเหลือ ${HN.skillLeft(h)} · ตำราสกิล ${h.books || 0} เล่ม`, "สกิลต้องปลดล็อกด้วยเลเวลของร่างและบททดสอบ ปลดแล้วติดตัวคุณข้ามร่าง · ระดับ 1 แรง 60% และพักนานขึ้น 30% ฝึกถึงระดับ 5 จึงแรงเต็ม 100% · ใช้แต้มสกิลกองเดียวกับผังสกิล · ตำราสกิลได้จากผู้เฝ้าดันเจี้ยน หอคอยทุก 5 ชั้น เกต และตัวหัวหน้า (โอกาสน้อย)",
+      [...HN.AS_ORDER.map(i => { const L = HN.asLv(B, i), q = HN.AS_REQ[i], v = q.have(h, nat), c = L && L < HN.AS_MAX ? HN.asCost(L) : null;
+        return L ? { html: `<b>${nm(i)} · ระดับ ${L}/${HN.AS_MAX}</b><span>แรง ${Math.round(HN.asPow(L) * 100)}% · พัก ${Math.round(HN.asCd(L) * 100)}%${c ? ` · ฝึกเป็นระดับ ${L + 1}: ${c.pt} แต้ม${c.bk ? ` + ตำรา ${c.bk} เล่ม` : ""}` : " · สูงสุดแล้ว"}</span>`, off: !c || HN.skillLeft(h) < c.pt || (h.books || 0) < c.bk, fn: () => { if (HN.asUp(B, i)) { toast(`${nm(i)} เป็นระดับ ${L + 1}`); sfx("level"); } re("active")(); } }
+          : { html: `<b>ล็อก · ${nm(i)}</b><span>ร่างเลเวล ${q.lvl} (ตอนนี้ ${hero ? hero.lvl : "-"}) · ${q.text} (${Math.min(v[0], v[1])}/${v[1]})</span>`, off: true, fn: () => {} }; }), back]); }
   if (page === "tree") return choose(`ผังสกิล · เหลือ ${HN.skillLeft(h)} แต้ม`, "ได้ 1 แต้มทุก 2 เลเวลอัป และ 2 แต้มเมื่อเลื่อนระดับ สกิลละ 3 ขั้น ต้องเรียนสกิลก่อนหน้าในสายเดียวกันก่อน", [...Object.entries(HN.TREE).map(([k, n]) => ({ html: `<b>${n.branch} · ${n.name} ${h.sk[k] || 0}/3</b><span>${n.desc}${n.need && !h.sk[n.need] ? ` · ต้องเรียน${HN.TREE[n.need].name}ก่อน` : ""}</span>`, off: HN.skillLeft(h) < 1 || (h.sk[k] || 0) >= 3 || (n.need && !h.sk[n.need]), fn: () => { HN.learn(B, k); re("tree")(); } })), back]);
   if (page === "adv") { const cls = hero ? hero.cls : null, cur = cls ? HN.advOf(B, cls) : null;
     return choose("คลาสขั้นสูง", !hero ? "ต้องอยู่ในร่างผู้กล้า" : cur ? `${CLASSES[cls].name} ของคุณเป็น "${cur.name}" แล้ว (${cur.desc})` : `ร่างคลาส${CLASSES[cls].name}เลเวล ${HN.ADV_LVL} ขึ้นไปเลือกได้ 1 ทาง เลือกแล้วเปลี่ยนไม่ได้ และติดตัวคุณกับคลาสนี้ตลอด · ตอนนี้เลเวล ${hero.lvl}`,
@@ -1015,7 +1021,7 @@ function openHunter(page) {
   if (page === "title") return choose("ฉายาและความสำเร็จ", `ได้แล้ว ${h.got.length}/${HN.ACH.length} · ทุกความสำเร็จเพิ่มโจมตีและชีวิต 1% · แตะฉายาที่ได้แล้วเพื่อใช้แสดง`, [...HN.ACH.map(a => ({ html: `<b>${h.got.includes(a.id) ? (h.title === a.id ? "● " : "") + a.name : "???"}</b><span>${a.desc}</span>`, off: !h.got.includes(a.id), fn: () => { h.title = a.id; re("title")(); } })), back]);
   if (page === "rank") return choose("อันดับนักล่าในโลกนี้", "นับจากแต้มสมาคมของผู้เล่นแต่ละประเทศ", [...sim.nations.filter(q => !q.dormant && q.hunter).sort((a, b) => b.hunter.rep - a.hunter.rep).map((q, i) => ({ html: `<b>${i + 1}. ${q.name} · ระดับ ${HN.HRANKS[HN.rankOf(q.hunter)]}</b><span>แต้มสมาคม ${q.hunter.rep}${q.hunter.title ? ` · "${HN.titleName(q.hunter.title)}"` : ""}</span>`, off: true, fn: () => {} })), back]);
   if (page === "forge") { const all = [...Object.values(B.eq).filter(Boolean), ...B.items];
-    return choose(`ตีบวกและฝังอัญมณี · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, "ตีบวกเพิ่มค่าของ 8% ต่อขั้น ถึง +10 · ตั้งแต่ +3 มีโอกาสพลาด และตั้งแต่ +8 พลาดแล้วลด 1 ขั้น · อัญมณีได้จากตัวหัวหน้า ผู้เฝ้าดันเจี้ยน และเหมืองลึก", [...all.map(it => ({ html: `${gearIc(it)}<b style="color:${RARITY[it.q].color}">${it.name}</b><span>${itemText(it)}</span>`, fn: () => openHunter({ it }) })),
+    return choose(`ตีบวกและฝังอัญมณี · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, "ตีบวกเพิ่มค่าของ 8% ต่อขั้น ถึง +10 · ตั้งแต่ +3 มีโอกาสพลาด (เสียทองแต่ของไม่แตก) และตั้งแต่ +8 พลาดแล้วลด 1 ขั้น · อัญมณีได้จากตัวหัวหน้า ผู้เฝ้าดันเจี้ยน และเหมืองลึก", [...all.map(it => ({ html: `${gearIc(it)}<b style="color:${RARITY[it.q].color}">${it.name}</b><span>${itemText(it)}</span>`, fn: () => openHunter({ it }) })),
       ...(me >= 0 && sim.nations[me].gems ? [{ html: `<b>เบิกอัญมณีจากคลังประเทศ</b><span>ในคลังมี ${sim.nations[me].gems} เม็ด</span>`, fn: () => order({ type: "gemOut", nation: me, n: sim.nations[me].gems }, x => { if (x.ok) h.gems += x.n; re("forge")(); }) }] : []), back]); }
   if (page && page.it) { const it = page.it, up = it.up || 0, again = () => { if (hero) hero.hp = Math.min(hero.hp, maxHp(act, hero)); saveBag(); openHunter({ it }); };
     return choose(`${it.name}`, `${itemText(it)} · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, [
@@ -1026,6 +1032,7 @@ function openHunter(page) {
   choose(`สมาคมนักล่า · ระดับ ${HN.HRANKS[r]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}`, `แต้มสมาคม ${h.rep}${next ? ` (ระดับถัดไป ${next})` : " (สูงสุด)"} · ล่าไปแล้ว ${h.kills} ตัว · ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50% แต้ม +2)${sets.length ? " · ชุด: " + sets.join(", ") : ""} · ระดับยิ่งสูงโจมตียิ่งแรง (+2% ต่อระดับ)`, [
     ...qs.map((q, i) => ({ html: `<b>${q.done ? "✔ " : ""}ภารกิจ: ${HN.questText(q)}</b><span>${q.done ? "รับรางวัลแล้ว" : `${Math.min(q.have, q.need)}/${q.need} · รางวัล ${q.gold} ทอง แต้มสมาคม ${q.rep}${q.have >= q.need ? " · แตะเพื่อรับ" : ""}`}</span>`, off: q.done || q.have < q.need, fn: () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); sfx("coin"); } re()(); } })),
     { html: `<b>แต้มสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} กาย ${h.st.vit} ว่องไว ${h.st.agi} โชค ${h.st.luk}</span>`, fn: () => openHunter("stat") },
+    { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
     { html: `<b>ผังสกิล</b><span>เหลือ ${HN.skillLeft(h)} แต้ม · 3 สาย 9 สกิล</span>`, fn: () => openHunter("tree") },
     { html: `<b>คลาสขั้นสูง</b><span>${hero ? (HN.advOf(B, hero.cls) ? HN.advOf(B, hero.cls).name : `เลือกได้เมื่อร่างเลเวล ${HN.ADV_LVL}`) : "ต้องอยู่ในร่างผู้กล้า"}</span>`, fn: () => openHunter("adv") },
     { html: `<b>ตีบวกและฝังอัญมณี</b><span>ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}</span>`, fn: () => openHunter("forge") },
@@ -1036,6 +1043,7 @@ function openHunter(page) {
 $("bHunt").onclick = () => openHunter();
 const saveBag = () => { if (net) net.save({ bag: act.bag, army: act.army }); };
 act.onPet = () => { saveBag(); sfx("good"); };
+act.onSkill = nm => { toast(`ปลดล็อกสกิล "${nm}" แล้ว · ฝึกระดับได้ที่สมาคม`, "good"); saveBag(); sfx("level"); };
 // ชั้นหอคอยถัดไป: ใช้ค่าที่สูงกว่าระหว่างกระเป๋ากับสถิติของประเทศที่เก็บในโลก (กระเป๋าหายก็ไม่ต้องเริ่มชั้น 1 ใหม่)
 function towerFloor() { const h = HN.H(act.bag), f = Math.max(h.tower || 1, me >= 0 ? (sim.nations[me].tower || 0) + 1 : 1); h.tower = f; return f; }
 const bldHit = { id: -1, dmg: 0, at: 0, err: 0 };
@@ -1046,6 +1054,7 @@ act.onBld = (b, dmg) => {
 };
 act.onInst = inst => {                               // ล้มบอสของเกตหรือหอคอย
   if (!inst) return; const h = HN.H(act.bag);
+  { const bk = inst.tag === "gate" ? (inst.rank >= 2 ? 2 : 1) : inst.tag === "tower" && inst.floor % 5 === 0 ? 1 : 0; if (inst.tag === "gate") h.gates = (h.gates || 0) + 1; if (bk) { h.books = (h.books || 0) + bk; toast(`ได้ตำราสกิล ${bk} เล่ม`, "good"); } }
   if (inst.run) { order({ type: "runClear", nation: me, id: inst.run }, () => {}); if (inst.tag === "tower") { const f = inst.floor, g = 10 + f * 6; h.tower = Math.max(h.tower || 1, f + 1); act.bag.gold += g; h.rep += 3 + Math.floor(f / 5); if (f % 10 === 0) h.gems += 2; toast(`ปาร์ตี้ผ่านหอคอยชั้น ${f} ได้ทอง ${g}${f % 10 === 0 ? " และอัญมณี 2 เม็ด" : ""}`, "good"); } else { h.rep += 20 + inst.rank * 20; h.gems += inst.rank >= 2 ? 1 : 0; toast(`ปาร์ตี้เคลียร์เกตระดับ ${GATE_RANKS[inst.rank]} สำเร็จ · แต้มสมาคม +${20 + inst.rank * 20}`, "good"); } saveBag(); sfx("level"); return; }
   if (inst.tag === "ruin") { h.rep += 30; order({ type: "ruinLoot", nation: me, ruin: inst.ruin }, r => toast(r.ok ? `${r.text} · แต้มสมาคม +30` : r.error, r.ok ? "good" : "bad")); }
   else if (inst.tag === "gate") { h.rep += 20 + inst.rank * 20; h.gems += inst.rank >= 2 ? 1 : 0; order({ type: "gateClear", nation: me, id: inst.id }, r => toast(r.ok ? `เคลียร์เกตระดับ ${GATE_RANKS[r.rank]} คลังได้ทอง ${r.gold} แก่นดันเจี้ยน ${r.ess} · แต้มสมาคม +${20 + inst.rank * 20}` : r.error, r.ok ? "good" : "bad")); }
@@ -1056,7 +1065,7 @@ act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause 
 function reincarnate() {                           // ร่างตาย: เลือกร่างใหม่ เลเวลเริ่มใหม่ ของอยู่ครบ
   const f = act.fallen; act.fallen = null; unpossess();
   const adults = sim.people.filter(q => q.alive && q.nation === me && ageYears(sim, q) >= CFG.ADULT_AGE).sort((a, b) => (b.lvl || 0) - (a.lvl || 0)).slice(0, 12);
-  choose(`${f.name} สิ้นชีพ`, `${f.by ? `ถูก${f.by}สังหาร` : "ร่างนี้ตายแล้ว"}ตอนเลเวล ${f.lvl} · เลือกร่างใหม่เพื่อจุติ เลเวลต้องเก็บใหม่ แต่ทอง ยา อาวุธ และเกราะอยู่ครบ`,
+  choose(`${f.name} สิ้นชีพ`, `${f.by ? `ถูก${f.by}สังหาร` : "ร่างนี้ตายแล้ว"}ตอนเลเวล ${f.lvl} · เลือกร่างใหม่เพื่อจุติ เลเวลต้องเก็บใหม่${f.lost ? ` เสียทองที่พก ${f.lost}` : ""} · สกิลที่ปลดแล้ว ยา อาวุธ และเกราะอยู่ครบ`,
     adults.map(q => ({ html: `<b>${q.name}</b><span>${q.sex === "M" ? "ชาย" : "หญิง"} ${Math.floor(ageYears(sim, q))} ปี${q.cls ? ` · ${CLASSES[q.cls].name} ลว.${q.lvl}` : ""}</span>`, fn: () => possess(q) })),
     () => {});
 }
@@ -1092,8 +1101,8 @@ function renderHud() {
   const army = act.allies.length ? ` ${ic("troop")}<b>${act.allies.length}</b>` : "", hb = `${ic("gold")}<b>${act.bag.gold}</b> ${ic("atk")}<b>+${act.bag.weapon}</b> ${ic("troop")}<b>+${act.bag.armor}</b>${army}`;
   if ($("hudbag")._t !== hb) { $("hudbag")._t = hb; $("hudbag").innerHTML = hb; }
   $("potn").textContent = `เหลือ ${act.bag.potions}`;
-  PATHS[p.nation].skills.forEach((sk, i) => { const b = $("bS" + i), cd = act.pcd[i]; b.disabled = cd > 0; const t = cd > 0 ? `${Math.ceil(cd)}` : sk.name; if (b._t !== t) { b._t = t; b.textContent = t; } });
-  { const b = $("bSk"), cd = act.skillCd; b.disabled = cd > 0; const t = cd > 0 ? `${Math.ceil(cd)}` : c.skill.name; if (b._t !== t) { b._t = t; b.textContent = t; } }
+  PATHS[p.nation].skills.forEach((sk, i) => { const b = $("bS" + i), cd = act.pcd[i], lock = !HN.asLv(act.bag, i); b.disabled = cd > 0 || lock; const t = lock ? `ล็อก ลว.${HN.AS_REQ[i].lvl}` : cd > 0 ? `${Math.ceil(cd)}` : sk.name; if (b._t !== t) { b._t = t; b.textContent = t; } });
+  { const b = $("bSk"), cd = act.skillCd, lock = !HN.asLv(act.bag, 3); b.disabled = cd > 0 || lock; const t = lock ? `ล็อก ลว.${HN.AS_REQ[3].lvl}` : cd > 0 ? `${Math.ceil(cd)}` : c.skill.name; if (b._t !== t) { b._t = t; b.textContent = t; } }
   $("bPot").disabled = act.bag.potions <= 0;
 }
 
@@ -1716,9 +1725,9 @@ const GUIDE = [
   ["สร้างบ้านหลังแรก", "แท็บ \"เมือง\" เลือก \"บ้าน\" แล้วแตะพื้นว่างในเขตแดน (เส้นสีรอบเมือง) ชาวบ้านจะมาสร้างเอง", () => sim.buildings.some(b => b.nation === me && b.kind === "house" || b.nation === me && b.type === "house")],
   ["สั่งงานชาวบ้าน", "แท็บ \"เมือง\" แถวบนสุด \"สั่งงานชาวบ้าน\" ลองกด \"หาอาหาร\" หรือ \"ตัดไม้\" (กดสมดุลคืนได้)", () => guide.f.policy],
   ["เข้าร่างผู้กล้า", "กดปุ่ม \"โหมดผู้กล้า (เข้าร่าง)\" เลือกอาชีพ แล้วลากนิ้วบนจอเพื่อเดิน", () => guide.f.hero],
-  ["ล่าสัตว์ประหลาด 3 ตัว", "เดินออกนอกเขตเมือง กด \"โจมตี\" และปุ่มสกิล ยิ่งไกลเมืองมอนยิ่งเก่ง เลือดน้อยกด \"ยา\"", () => HN.H(act.bag).kills >= 3],
+  ["ล่าสัตว์ประหลาด 3 ตัว", "เดินออกนอกเขตเมือง กด \"โจมตี\" ค้างไว้ (สกิลปลดล็อกทีหลังตามเลเวล) ยิ่งไกลเมืองมอนยิ่งเก่ง เลือดน้อยกด \"ยา\"", () => HN.H(act.bag).kills >= 3],
   ["ใส่ของที่เก็บได้", "กด \"กระเป๋า\" แล้วแตะของที่ขึ้นต้นว่า \"ใส่\" (ของดีกว่าจะสวมให้เองตอนเก็บได้)", () => Object.values(act.bag.eq || {}).some(Boolean)],
-  ["เปิดสมาคมนักล่า", "กด \"สมาคม\" ดูภารกิจประจำวัน แต้มสถานะ และผังสกิล", () => guide.f.hunt],
+  ["เปิดสมาคมนักล่า", "กด \"สมาคม\" ดูภารกิจประจำวัน แต้มสถานะ และเงื่อนไขปลดล็อกสกิล", () => guide.f.hunt],
   ["กลับเมืองเอง", "หลงทางกด \"กลับเมือง\" ตัวละครจะเดินกลับเอง หมุดสีทองบนมินิแมพคือบ้าน", () => guide.f.home],
   ["ลองหอคอยหรือเปิดปาร์ตี้", "ยืนหน้าประตูปราสาทจะมีปุ่ม \"เข้าหอคอยนิรันดร์\" เลือกเปิดปาร์ตี้ให้เพื่อนเข้ามาช่วยตีบอสได้", () => guide.f.tower || HN.H(act.bag).tower > 1],
   ["ดูตลาดกลาง", "กลับโหมดปกครอง เปิดแท็บ \"การค้า\" เลื่อนลงไปที่ \"ตลาดกลาง\" ซื้อขายของกับเพื่อนได้", () => guide.f.trade],

@@ -114,7 +114,7 @@ console.log("ผ่าน");
     const p = s.people.find(q => q.nation === nid && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16);
     const r = command(s, { type: "possess", nation: nid, person: p.id, cls: "sword" });
     if (!r.ok) throw new Error(PATHS[nid].id + ": " + r.error);
-    const a = createAction(s); a.onSlay = (id, cause) => slay(s, id, cause); enter(a, p);
+    const a = createAction(s); a.onSlay = (id, cause) => slay(s, id, cause); enter(a, p); a.bag.h = { as: { 0: 5, 1: 5, 2: 5, 3: 5 } };
     const nat = s.nations[nid]; let used = 0;
     // ไปยืนนอกเขตแดนแล้วกดทุกสกิลวนไป
     for (let d = 34; d < 90 && Math.hypot(p.x - nat.cx, p.y - nat.cy) < 33; d++) for (let an = 0; an < 6.28; an += 0.3) { const x = nat.cx + Math.cos(an) * d, y = nat.cy + Math.sin(an) * d, t = s.world.tile[(y | 0) * s.world.n + (x | 0)]; if (t >= 2 && t <= 8) { p.x = x; p.y = y; break; } }
@@ -843,4 +843,24 @@ console.log("ผ่าน");
   ok(!BR.steward(A) && BR.steward(s.nations[0]), "ผู้ช่วย AI เปิดผิดประเทศ"); command(s, { type: "policy", nation: 5, ai: 2 }); ok(BR.steward(A) && A.ai === 2, "สลับผู้ช่วย AI ไม่ได้");
   A.online = false; A.ai = 1; ok(BR.steward(A), "ออฟไลน์ต้องให้ AI ดูแล"); A.online = true;
   console.log("ปาร์ตี้ ตลาดกลาง เรดบอส AI: ผ่าน");
+}
+
+// ความยากของการเติบโต: เลเวลช้าลง ดรอปน้อยลง สกิลต้องปลดล็อกและฝึก
+{
+  const HN = await import("../src/hunter.js"), ACT = await import("../src/action.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  ok(ACT.xpNeed(1) === 60 && ACT.xpNeed(10) > 4000, "เส้นประสบการณ์ผิด");
+  ok(ACT.gapK(10, 10) === 1 && ACT.gapK(10, 7) === 0.75 && ACT.gapK(30, 1) === 0.1 && ACT.gapK(5, 20) === 1.5, "ตัวคูณตามเลเวลมอนผิด");
+  const bag = { gold: 0, items: [], eq: {} }, h = HN.H(bag);
+  ok(HN.asSync(bag, 1, null).length === 0 && !HN.asLv(bag, 3), "ผู้เล่นใหม่ต้องยังไม่มีสกิล");
+  h.kills = 15; ok(HN.asSync(bag, 2, null).length === 0, "เลเวลไม่ถึงต้องยังล็อก"); ok(HN.asSync(bag, 3, null)[0] === 3 && HN.asLv(bag, 3) === 1, "ปลดสกิลอาชีพไม่ได้");
+  h.elites = 3; HN.asSync(bag, 8, null); ok(HN.asLv(bag, 0) === 1 && !HN.asLv(bag, 1), "ปลดสกิลสาย 1 ผิด");
+  HN.asSync(bag, 30, { tower: 5, bossKills: 1 }); ok(HN.asLv(bag, 1) === 1 && HN.asLv(bag, 2) === 1, "ปลดสกิลสาย 2 3 ผิด");
+  h.lvls = 4; ok(HN.skillLeft(h) === 2 && HN.asUp(bag, 3) && HN.asLv(bag, 3) === 2 && HN.skillLeft(h) === 1, "ฝึกสกิลผิด");
+  ok(!HN.asUp(bag, 3), "ระดับ 3 ต้องใช้ตำรา"); h.books = 1; ok(HN.asUp(bag, 3) && h.books === 0 && HN.skillLeft(h) === 0, "ใช้ตำราผิด");
+  ok(Math.abs(HN.asPow(1) - 0.6) < 1e-9 && Math.abs(HN.asPow(5) - 1) < 1e-9 && Math.abs(HN.asCd(5) - 1) < 1e-9, "ความแรงตามระดับผิด");
+  bag.gold = 100; HN.reset(bag); ok(HN.asLv(bag, 3) === 1 && h.books === 1 && HN.skillLeft(h) === 2, "ล้างแต้มต้องคืนตำรา");
+  const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50 } }; HN.asSync(old, 4, null); ok(HN.asLv(old, 3) === 1 && HN.asLv(old, 0) === 1 && !HN.asLv(old, 1), "ผู้เล่นเก่าต้องได้ช่องตามเลเวล");
+  let k = 1; for (let i = 0; i < 31; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
+  console.log("ความยากของการเติบโต: ผ่าน");
 }

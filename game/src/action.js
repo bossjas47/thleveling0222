@@ -5,7 +5,7 @@ import { T, passable } from "./world.js";
 import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
 import { cursed } from "./peril.js";
-import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind } from "./hunter.js";
+import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, asLv, asPow, asCd, asSync, tire, AS_REQ } from "./hunter.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
 const HABITAT = {
@@ -50,8 +50,8 @@ export const eqStat = (a, key) => { let v = 0; for (const slot in SLOTS) { const
 const M = (a, p) => mods(a.bag, p.cls);
 const KLIST = ["weapon", "helm", "armor", "gloves", "boots", "charm"];
 function stats(it, k, wk) { const S = KSTAT[it.slot]; for (const key in S) it[key] = Math.round(S[key] * k * (key === "atk" && it.slot === "weapon" ? wk : 1)); return it; }
-function rollItem(a, lvl) {
-  const slot = KLIST[Math.floor(a.rand() * KLIST.length)], r = a.rand(), q = r < 0.04 ? 3 : r < 0.16 ? 2 : r < 0.45 ? 1 : 0, k = RARITY[q].k * (1 + lvl * 0.25);
+function rollItem(a, lvl, cap = 1, floorQ = 0) {      // cap = ระดับสูงสุดที่ตกได้: มอนทั่วไป 1 (ชั้นดี) ตัวหัวหน้า 2 (หายาก) บอส 3 (ตำนาน)
+  const slot = KLIST[Math.floor(a.rand() * KLIST.length)], r = a.rand(), q = Math.max(floorQ, Math.min(cap, r < 0.06 ? 3 : r < 0.2 ? 2 : r < 0.5 ? 1 : 0)), k = RARITY[q].k * (1 + lvl * 0.25);
   const it = { id: a.nextId++, slot, q, lvl, name: `${KINDS[slot]}${ITEM_NAMES[slot][q]}` };
   if (q >= 1 && a.rand() < 0.6) it.set = Math.floor(a.rand() * SETS.length);
   return stats(it, k, 1);
@@ -70,7 +70,11 @@ function give(a, it) {
 export const itemScore = it => itemStat(it, "atk") * 3 + itemStat(it, "def") * 4 + itemStat(it, "hp") * 0.5;
 export const itemText = it => [it.up ? `ตีบวก +${it.up}` : "", itemStat(it, "atk") ? `โจมตี +${itemStat(it, "atk")}` : "", itemStat(it, "def") ? `กันภัย +${itemStat(it, "def")}` : "", itemStat(it, "hp") ? `ชีวิต +${itemStat(it, "hp")}` : "", it.gem ? `ฝัง${GEMS[it.gem][0]}` : "", it.set !== undefined ? `ชุด${SETS[it.set].name}` : ""].filter(Boolean).join(" · ");
 export const maxHp = (a, p) => Math.round((CLASSES[p.cls].hp + (p.lvl - 1) * 14 + a.bag.armor * 12 + eqStat(a, "hp")) * PATHS[p.nation].hp * heroMul(a.sim.nations[p.nation]) * (perk(a.sim.nations[p.nation], 90) ? 1.15 : 1) * M(a, p).hp);
-export const xpNeed = lvl => Math.round(20 * Math.pow(lvl, 1.5));
+export const xpNeed = lvl => Math.round(60 * Math.pow(lvl, 1.9));
+// ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
+export const gapK = (hl, ml) => { const d = hl - ml; return d >= 3 ? Math.max(0.1, 1 - 0.25 * (d - 2)) : d < 0 ? Math.min(1.5, 1 - 0.1 * d) : 1; };
+const BOSSY = { boss: 1, dgboss: 1, wboss: 1, gate: 1 };
+export const skillOpen = (a, i) => asLv(a.bag, i) > 0;
 // สายมังกร: ทองในคลังทุก 200 เพิ่มพลัง 2% สูงสุด 20%
 const hoard = (a, p) => (PATHS[p.nation].hoard ? 1 + Math.min(0.2, Math.floor((a.sim.nations[p.nation].gold || 0) / 200) * 0.02) : 1);
 const power = (a, p) => (CLASSES[p.cls].atk.dmg + (p.lvl - 1) * 2 + a.bag.weapon * 3 + eqStat(a, "atk")) * PATHS[p.nation].dmg * heroMul(a.sim.nations[p.nation]) * hoard(a, p) * M(a, p).atk * (a.buff.frenzy > 0 ? 1.6 : 1) * (a.buff.wyrm > 0 ? 2 : 1);
@@ -179,7 +183,8 @@ function hit(a, m, dmg, kx, ky) {
   const guardian = !!(a.cave && (m.inst || (m.beast && m.beast.dg !== undefined)));
   if (m.inst && a.cave) { a.cave.won = true; a.bag.potions += 1; a.events.push({ type: "levelup", x: p.x, y: p.y }); if (a.onInst) a.onInst(a.cave.inst); }
   else if (guardian) { a.cave.won = true; a.bag.potions += 2; give(a, relic(a, a.cave.floor)); a.events.push({ type: "levelup", x: p.x, y: p.y }); }   // ผู้เฝ้าล้ม: ของถ้ำหนึ่งชิ้น
-  const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, bk = m.kind === bountyKind(a.sim.world.seed, Math.floor(a.sim.t / CFG.DAY)) ? 1.5 : 1, gold = Math.round(def.gold * ek * m.lvl * (0.7 + a.rand() * 0.6) * (PATHS[a.hero.nation].hunt || 1) * hm.gold * bk);
+  const bossy = !!(m.inst || BOSSY[m.kind]), day = Math.floor(a.sim.t / CFG.DAY), rk = bossy ? 1 : gapK(p.lvl, m.lvl) * tire(a.bag, m.kind, day);
+  const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, bk = m.kind === bountyKind(a.sim.world.seed, day) ? 1.5 : 1, gold = Math.round(def.gold * 0.6 * rk * ek * m.lvl * (0.7 + a.rand() * 0.6) * (PATHS[a.hero.nation].hunt || 1) * hm.gold * bk), xp = Math.max(1, Math.round(def.xp * m.lvl * ek * hm.xp * rk));
   if (!m.beast || guardian) { const k = onKill(a.bag, a.sim.world.seed, a.sim.t, m, gold, guardian, a.cave ? a.cave.floor : 0); if (k.bounty) say(a, m.x, m.y - 2.2, "ค่าหัว! ทอง +50%", "#ffd24a"); if ((m.elite || guardian) && a.rand() < (guardian ? 1 : 0.25)) { H(a.bag).gems++; say(a, p.x, p.y - 2.3, "ได้อัญมณี 1 เม็ด", "#7fd8ff"); } }
   a.events.push({ type: "poof", x: m.x, y: m.y });
   a.corpses.push({ x: m.x, y: m.y, kind: m.kind, lvl: m.lvl, max: m.max, dmg: m.dmg, t: 30 });
@@ -190,19 +195,24 @@ function hit(a, m, dmg, kx, ky) {
     say(a, m.x, m.y - 1.9, `จับ${def.name}เลเวล ${m.lvl} เป็นสัตว์เลี้ยงได้!`, "#ffe27a"); if (a.onPet) a.onPet();
   }
   if (m.parasite) for (let i = 0; i < 2; i++) addAlly(a, "slime", "แมลงปรสิต", m.x + i * 0.5, m.y, 30 + p.lvl * 6, 5 + p.lvl * 2, 3.6, 30, "#9be04a");
-  a.bag.gold += gold; p.xp += Math.round(def.xp * m.lvl * ek * hm.xp);
-  say(a, m.x, m.y - 1.3, `+${def.xp * m.lvl * ek} ประสบการณ์ · +${gold} ทอง`, "#9fe08a");
-  const r = a.rand();
-  if (r < 0.12) { a.bag.potions++; say(a, p.x, p.y - 1.6, "ได้ยาฟื้นพลัง", "#ff9ab0"); }
-  else if (r < 0.16 && a.bag.weapon < 9) { a.bag.weapon++; say(a, p.x, p.y - 1.6, `ได้อาวุธดีขึ้น (+${a.bag.weapon})`, "#ffd24a"); }
-  else if (r < 0.2 && a.bag.armor < 9) { a.bag.armor++; say(a, p.x, p.y - 1.6, `ได้เกราะดีขึ้น (+${a.bag.armor})`, "#8fd0ff"); }
-  else if (r < 0.34) {                               // ของสวมใส่เป็นชิ้น: ดีกว่าที่ใส่อยู่ก็ใส่ให้เลย กระเป๋าเก็บได้ 12 ชิ้น
-    give(a, rollItem(a, m.lvl));
+  a.bag.gold += gold; p.xp += xp;
+  say(a, m.x, m.y - 1.3, `+${xp} ประสบการณ์ · +${gold} ทอง${rk < 1 ? (gapK(p.lvl, m.lvl) < 1 ? " (มอนอ่อนเกินไป)" : " (ล่าชนิดนี้ซ้ำมากไป)") : ""}`, rk < 1 ? "#a8a8a8" : "#9fe08a");
+  if (guardian || (m.elite && !bossy && a.rand() < 0.03)) { H(a.bag).books = (H(a.bag).books || 0) + 1; say(a, p.x, p.y - 2.3, "ได้ตำราสกิล 1 เล่ม", "#c79bff"); }
+  const r = a.rand() / (m.elite ? 2.5 : 1);
+  if (bossy) give(a, rollItem(a, m.lvl, 3, 1));
+  else if (r < 0.05) { a.bag.potions++; say(a, p.x, p.y - 1.6, "ได้ยาฟื้นพลัง", "#ff9ab0"); }
+  else if (r < 0.06 && a.bag.weapon < 9) { a.bag.weapon++; say(a, p.x, p.y - 1.6, `ได้อาวุธดีขึ้น (+${a.bag.weapon})`, "#ffd24a"); }
+  else if (r < 0.07 && a.bag.armor < 9) { a.bag.armor++; say(a, p.x, p.y - 1.6, `ได้เกราะดีขึ้น (+${a.bag.armor})`, "#8fd0ff"); }
+  else if (r < 0.14) {                               // ของสวมใส่เป็นชิ้น: ดีกว่าที่ใส่อยู่ก็ใส่ให้เลย กระเป๋าเก็บได้ 12 ชิ้น
+    give(a, rollItem(a, m.lvl, m.elite ? 2 : 1));
   }
   while (p.xp >= xpNeed(p.lvl)) {
     p.xp -= xpNeed(p.lvl); p.lvl++; p.hp = maxHp(a, p); H(a.bag).lvls++;
     a.events.push({ type: "levelup", x: p.x, y: p.y });
     say(a, p.x, p.y - 2, `เลเวลอัป! เลเวล ${p.lvl}`, "#ffe27a");
+  }
+  for (const i of asSync(a.bag, p.lvl, a.sim.nations[p.nation])) {
+    const nm = i === 3 ? CLASSES[p.cls].skill.name : PATHS[p.nation].skills[i].name; say(a, p.x, p.y - 3.1, `ปลดล็อกสกิล "${nm}"`, "#c79bff"); a.events.push({ type: "levelup", x: p.x, y: p.y }); if (a.onSkill) a.onSkill(nm);
   }
   for (const t of achieve(a.bag)) { say(a, p.x, p.y - 2.6, `ได้ฉายา "${t.name}"`, "#ffd24a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); }
 }
@@ -244,11 +254,11 @@ function attack(a) {
 }
 
 function skill(a) {
-  const p = a.hero, c = CLASSES[p.cls], sk = c.skill, dmg = power(a, p) * sk.power * skillPower(a.sim.nations[p.nation], 3);
+  const p = a.hero, c = CLASSES[p.cls], sk = c.skill, SL = asLv(a.bag, 3), dmg = power(a, p) * sk.power * skillPower(a.sim.nations[p.nation], 3) * (sk.type === "heal" || sk.type === "guard" ? 1 : asPow(SL));
   const tgt = nearest(a, Math.max(sk.radius, 7));
   if (tgt && sk.type !== "heal" && sk.type !== "guard" && sk.type !== "spin") { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
   const dir = Math.atan2(a.face.y, a.face.x);
-  a.skillCd = sk.cd * skillCd(a.sim.nations[p.nation], 3) * M(a, p).cd; a.swing = 0.3; a.calm = 0;
+  a.skillCd = sk.cd * skillCd(a.sim.nations[p.nation], 3) * M(a, p).cd * asCd(SL); a.swing = 0.3; a.calm = 0;
   say(a, p.x, p.y - 1.7, sk.name, "#ffe9a0");
   switch (sk.type) {
     case "spin": sweep(a, p.x, p.y, sk.radius, dmg); a.events.push({ type: "slash", x: p.x, y: p.y - 0.4, ang: dir, size: sk.radius * 1.5 }, { type: "slash", x: p.x, y: p.y - 0.4, ang: dir + Math.PI, size: sk.radius * 1.5 }); break;
@@ -275,7 +285,7 @@ function skill(a) {
 
 // สกิลประจำสาย ช่อง i = 0..2
 function pathSkill(a, i) {
-  const p = a.hero, path = PATHS[p.nation], sk = path.skills[i], base = power(a, p) * skillPower(a.sim.nations[p.nation], i);
+  const p = a.hero, path = PATHS[p.nation], sk = path.skills[i], base = power(a, p) * skillPower(a.sim.nations[p.nation], i) * asPow(asLv(a.bag, i));
   const tgt = nearest(a, 9);
   if (tgt) { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
   const dir = Math.atan2(a.face.y, a.face.x);
@@ -364,7 +374,7 @@ function hurtHero(a, m) {
   p.hp -= dmg; a.calm = 0; a.hurt = 0.25;
   say(a, p.x, p.y - 1.2, `-${dmg}`, "#ff6a5a");
   if (p.hp > 0) return;
-  a.fallen = { name: p.name, lvl: p.lvl, by: MONSTERS[m.kind].name };
+  a.fallen = { name: p.name, lvl: p.lvl, by: MONSTERS[m.kind].name }; a.fallen.lost = Math.floor(a.bag.gold * 0.1); a.bag.gold -= a.fallen.lost;      // ตายเสียทองที่พก 10%
   a.events.push({ type: "poof", x: p.x, y: p.y });
   a.onSlay(p.id, `ถูก${MONSTERS[m.kind].name}สังหาร`);
   a.army.splice(0, Math.ceil(a.army.length / 2));                 // ร่างตาย ทหารเงาสลายครึ่งหนึ่ง
@@ -382,7 +392,7 @@ export function strike(a, raw, by) {
   p.hp -= dmg; a.calm = 0; a.hurt = 0.25;
   say(a, p.x, p.y - 1.2, `-${dmg}`, "#ff6a5a");
   if (p.hp > 0) return;
-  a.fallen = { name: p.name, lvl: p.lvl, by };
+  a.fallen = { name: p.name, lvl: p.lvl, by }; a.fallen.lost = Math.floor(a.bag.gold * 0.1); a.bag.gold -= a.fallen.lost;
   a.events.push({ type: "poof", x: p.x, y: p.y });
   a.onSlay(p.id, `ถูก${by}สังหาร`);
   a.army.splice(0, Math.ceil(a.army.length / 2));
@@ -411,8 +421,9 @@ export function update(a, dt, input) {
     if (a.swing <= 0) { a.face.x = input.mx / len; a.face.y = input.my / len; }
   }
   if (input.attack && a.atkCd <= 0) attack(a);
-  if (input.skill && a.skillCd <= 0) skill(a);
-  if (input.path >= 0 && a.pcd[input.path] <= 0 && pathSkill(a, input.path)) a.pcd[input.path] = PATHS[p.nation].skills[input.path].cd * skillCd(a.sim.nations[p.nation], input.path);
+  if (!a.bag.h || !a.bag.h.as) asSync(a.bag, p.lvl, a.sim.nations[p.nation]);
+  if (input.skill && a.skillCd <= 0 && skillOpen(a, 3)) skill(a);
+  if (input.path >= 0 && a.pcd[input.path] <= 0 && skillOpen(a, input.path) && pathSkill(a, input.path)) a.pcd[input.path] = PATHS[p.nation].skills[input.path].cd * skillCd(a.sim.nations[p.nation], input.path) * asCd(asLv(a.bag, input.path));
   if (input.potion && a.bag.potions > 0 && p.hp < maxHp(a, p)) { a.bag.potions--; const amt = Math.round(maxHp(a, p) * (perk(a.sim.nations[p.nation], 60) ? 0.75 : 0.5) * M(a, p).potion); p.hp = Math.min(maxHp(a, p), p.hp + amt); say(a, p.x, p.y - 1.2, `+${amt}`, "#7dff9a"); a.events.push({ type: "heal", x: p.x, y: p.y }); }
   if (a.calm > 5) p.hp = Math.min(maxHp(a, p), p.hp + maxHp(a, p) * (perk(a.sim.nations[p.nation], 30) ? 0.06 : 0.03) * dt);
 

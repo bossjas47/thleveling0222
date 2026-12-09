@@ -37,8 +37,8 @@ export const SETS = [
   { name: "ราชันย์", desc: "โจมตีและชีวิต +6% (2 ชิ้น) / +12% (3 ชิ้น)", all: 0.06 },
 ];
 export const GEMS = { atk: ["ทับทิม", "โจมตี"], hp: ["ไพลิน", "ชีวิต"], def: ["มรกต", "กันภัย"] };
-export const MAX_UP = 10, UP_CHANCE = [1, 1, 1, 0.9, 0.85, 0.75, 0.65, 0.55, 0.5, 0.4];
-export const upPrice = it => 15 * ((it.up || 0) + 1) * (it.q + 1);
+export const MAX_UP = 10, UP_CHANCE = [1, 1, 1, 0.85, 0.7, 0.55, 0.45, 0.35, 0.25, 0.2];
+export const upPrice = it => 25 * ((it.up || 0) + 1) * (it.q + 1);
 export const gemBonus = (it, key) => (it.gem !== key ? 0 : key === "atk" ? 3 + Math.round((it.lvl || 1) * 0.8) : key === "hp" ? 15 + (it.lvl || 1) * 4 : 2 + Math.round((it.lvl || 1) * 0.4));
 export const itemStat = (it, key) => Math.round((it[key] || 0) * (1 + 0.08 * (it.up || 0))) + gemBonus(it, key);
 
@@ -70,7 +70,37 @@ export function H(bag) {
 }
 export const rankOf = h => { let r = 0; for (let i = 0; i < HRANK_REP.length; i++) if (h.rep >= HRANK_REP[i]) r = i; return r; };
 export const statLeft = h => h.lvls * 2 + rankOf(h) * 5 - (h.st.str + h.st.vit + h.st.agi + h.st.luk);
-export const skillLeft = h => Math.floor(h.lvls / 2) + rankOf(h) * 2 - Object.values(h.sk).reduce((a, b) => a + b, 0);
+export const skillLeft = h => Math.floor(h.lvls / 2) + rankOf(h) * 2 - Object.values(h.sk).reduce((a, b) => a + b, 0) - Object.values(h.as || {}).reduce((a, L) => a + AS_PTS[L], 0);
+
+/* ---------- สกิลกดใช้: ต้องปลดล็อกทีละช่อง แล้วฝึกระดับ 1 ถึง 5 ---------- */
+// ช่อง 0..2 = สกิลประจำสาย · ช่อง 3 = สกิลอาชีพ · ปลดแล้วติดตัวผู้เล่นข้ามร่าง
+const towerDone = (h, n) => Math.max(h.tower || 1, ((n && n.tower) || 0) + 1) - 1;
+export const AS_REQ = {
+  3: { lvl: 3, text: "ล่าสัตว์ประหลาดครบ 15 ตัว", have: h => [h.kills, 15] },
+  0: { lvl: 8, text: "ล้มตัวหัวหน้า 3 ตัว", have: h => [h.elites, 3] },
+  1: { lvl: 16, text: "ผ่านหอคอยนิรันดร์ชั้น 5", have: (h, n) => [towerDone(h, n), 5] },
+  2: { lvl: 26, text: "ปิดเกต 1 ครั้ง หรือร่วมปราบบอสโลก 1 ครั้ง", have: (h, n) => [(h.gates || 0) + (n ? (n.gatesWon || 0) + (n.bossKills || 0) : 0), 1] },
+};
+export const AS_ORDER = [3, 0, 1, 2], AS_MAX = 5;
+const AS_PTS = [0, 0, 1, 2, 4, 6], AS_BKS = [0, 0, 0, 1, 3, 6];      // แต้มและตำราที่ใช้ไปสะสมถึงแต่ละระดับ
+export const asLv = (bag, i) => { const h = bag.h; return (h && h.as && h.as[i]) || 0; };
+export const asPow = L => 0.6 + 0.1 * (L - 1), asCd = L => 1.3 - 0.075 * (L - 1);
+export const asCost = L => ({ pt: AS_PTS[L + 1] - AS_PTS[L], bk: AS_BKS[L + 1] - AS_BKS[L] });
+// ตรวจการปลดล็อก คืนช่องที่เพิ่งปลด · ผู้เล่นเก่า (ก่อนมีระบบนี้) ได้ช่องตามเลเวลทันทีโดยไม่ต้องทำบททดสอบ
+export function asSync(bag, lvl, nat) {
+  const h = H(bag), out = [];
+  if (!h.as) { h.as = {}; if (h.lvls > 0 || h.kills > 0) { const L = Math.max(lvl, h.lvls + 1); for (const i of AS_ORDER) if (L >= AS_REQ[i].lvl) h.as[i] = 1; } }
+  for (const i of AS_ORDER) { if (h.as[i]) continue; const q = AS_REQ[i], v = q.have(h, nat); if (lvl >= q.lvl && v[0] >= v[1]) { h.as[i] = 1; out.push(i); } }
+  return out;
+}
+export function asUp(bag, i) {
+  const h = H(bag), L = asLv(bag, i); if (!L || L >= AS_MAX) return false;
+  const c = asCost(L); if (skillLeft(h) < c.pt || (h.books || 0) < c.bk) return false;
+  h.books = (h.books || 0) - c.bk; h.as[i] = L + 1; return true;
+}
+// ล่าชนิดเดิมซ้ำในวันเดียวเกิน 30 ตัว รางวัลเหลือครึ่ง
+export const FATIGUE = 30;
+export function tire(bag, kind, day) { const h = H(bag); if (!h.fat || h.fat.d !== day) h.fat = { d: day, k: {} }; h.fat.k[kind] = (h.fat.k[kind] || 0) + 1; return h.fat.k[kind] > FATIGUE ? 0.5 : 1; }
 const sk = (h, id) => h.sk[id] || 0;
 const setCount = bag => { const c = [0, 0, 0, 0]; for (const s in bag.eq || {}) { const it = bag.eq[s]; if (it && it.set !== undefined) c[it.set]++; } return c; };
 const setK = (bag, i) => { const c = setCount(bag)[i]; return c >= 3 ? 2 : c >= 2 ? 1 : 0; };
@@ -143,4 +173,4 @@ export function upgrade(bag, it, roll) {
   return { ok: true, win: false, up: it.up || 0 };
 }
 export function socket(bag, it, key) { const h = H(bag); if (!GEMS[key] || h.gems < 1) return false; h.gems--; it.gem = key; return true; }
-export const reset = bag => { const h = H(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.st = { str: 0, vit: 0, agi: 0, luk: 0 }; h.sk = {}; return true; };
+export const reset = bag => { const h = H(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.st = { str: 0, vit: 0, agi: 0, luk: 0 }; h.sk = {}; for (const i in h.as || {}) { h.books = (h.books || 0) + AS_BKS[h.as[i]]; h.as[i] = 1; } return true; };
