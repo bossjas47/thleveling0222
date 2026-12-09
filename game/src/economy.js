@@ -3,6 +3,7 @@
 import { steward } from "./brain.js";
 import { CFG, PATHS, BUILD, WEAPONS, RULER } from "./config.js";
 import { T } from "./world.js";
+import { LOOT_IRON, LOOT_ESS, salvageAll } from "./blade.js";
 import { relate } from "./society.js";
 import { lvMul, lv, knows, taxMul, rulerRank } from "./realm.js";
 
@@ -114,7 +115,7 @@ export function stepEconomy(s, api) {
     const count = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type && b.on > s.t - 60) k += lvMul(b); return k; };   // ระดับสูงผลิตมากขึ้น
     const put = (g, n) => { nat[g] = Math.max(nat[g], Math.min(cap, nat[g] + n)); };
     put("stone", count(s, nat, "quarry") * staff);
-    put("iron", count(s, nat, "mine") * 0.5 * staff);
+    put("iron", count(s, nat, "mine") * 0.75 * staff);
     if (s.t % 360 === 0) put("s" + nat.id, s.buildings.reduce((k, b) => k + (b.nation === nat.id && b.type === "camp"), 0));
     // โรงตีเหล็ก: เครื่องมือ = เหล็ก 2 + ไม้ 1 · อาวุธ = เหล็ก 3 + ของประจำสายอื่น 1
     let work = count(s, nat, "smith") * 0.5 * staff * (P.smith || 1);
@@ -215,6 +216,15 @@ export function econCommand(s, nat, cmd, api) {
     case "feast": if (s.t < (nat.feastAt || 0)) return fail(`ฉลองได้อีกครั้งใน ${Math.ceil((nat.feastAt - s.t) / 60)} ชั่วโมงในเกม`); return feast(s, nat) ? { ok: true } : fail(`ทองไม่พอ ต้องใช้ ${feastCost(nat)}`);
     case "withdraw": { const a = qtyOf(cmd.amt); if (a < 1) return fail("จำนวนทองไม่ถูกต้อง"); if (nat.gold < a) return fail("ทองในคลังไม่พอ"); nat.gold -= a; return { ok: true, amt: a }; }
     case "deposit": { const a = qtyOf(cmd.amt); if (a < 1 || a > 100000) return fail("ฝากไม่ได้ จำนวนไม่ถูกต้องหรือครบโควตาฝากของวันนี้แล้ว"); nat.gold += a; return { ok: true, amt: a }; }
+    case "loot": {                                    // วัตถุดิบที่ผู้กล้าเก็บจากมอน เข้าคลังประเทศ (เซิร์ฟเวอร์จำกัดต่อวัน)
+      const i = Math.max(0, Math.min(LOOT_IRON, Math.floor(Number(cmd.iron) || 0))), e = Math.max(0, Math.min(LOOT_ESS, Math.floor(Number(cmd.ess) || 0)));
+      if (i + e < 1) return fail("ไม่มีวัตถุดิบ"); nat.iron += i; nat.ess = (nat.ess || 0) + e; return { ok: true, iron: i, ess: e };
+    }
+    case "salvage": {                                 // ย่อยของในกระเป๋าเป็นเหล็กและแก่นดันเจี้ยน เข้าคลังประเทศ
+      const L = (Array.isArray(cmd.items) ? cmd.items.slice(0, 40) : []).map(x => ({ q: x && x.q, up: x && x.up })); if (!L.length) return fail("ไม่มีของให้ย่อย");
+      const o = salvageAll(L); if (cmd.cap) { o.iron = Math.max(0, Math.min(o.iron, cmd.cap.iron | 0)); o.ess = Math.max(0, Math.min(o.ess, cmd.cap.ess | 0)); }
+      nat.iron += o.iron; nat.ess = (nat.ess || 0) + o.ess; return { ok: true, n: L.length, iron: o.iron, ess: o.ess };
+    }
     case "craft": {                                   // ตีอาวุธ 1 ใน 50 ชิ้นที่โรงตีเหล็ก ของเข้ากระเป๋าผู้ปกครอง
       const w = WEAPONS[cmd.item | 0]; if (!w || !Number.isInteger(cmd.item)) return fail("ไม่มีอาวุธชิ้นนี้");
       if (!s.buildings.some(b => b.nation === nat.id && b.type === "smith")) return fail("ต้องมีโรงตีเหล็กก่อน");

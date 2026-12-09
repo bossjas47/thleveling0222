@@ -1,6 +1,6 @@
 // กองทัพขั้นสูง: ท่าที ลาดตระเวน จุดรวมพล ม้า เรือขนทหาร · กองทัพเงา · ตลาดประมูลและทหารรับจ้าง · คอกสัตว์
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
-import { CFG, MONSTERS, PATHS, CLASSES, NPC_CLASSES, WEAPONS } from "./config.js";
+import { CFG, MONSTERS, PATHS, CLASSES, NPC_CLASSES, WEAPONS, craftItem } from "./config.js";
 import { gearUp, cleanFx, RANK_MAX } from "./gear.js";
 import { T, passable } from "./world.js";
 import { saga, route, portOf } from "./saga.js";
@@ -27,7 +27,7 @@ const place = (p, x, y) => { p.x = x + 0.5; p.y = y + 0.5; p.path = null; p.orde
 export const itemValue = it => 20 * ((it.q || 0) + 1) * (1 + (it.lvl || 1));
 function cleanItem(it) {
   if (!it || typeof it !== "object") return null;
-  if (Number.isInteger(it.craft) && WEAPONS[it.craft]) { const o = { ...WEAPONS[it.craft].item }; if (it.up > 0) o.up = ci(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; return o; }
+  if (Number.isInteger(it.craft) && WEAPONS[it.craft]) { const o = craftItem(it.craft, ci(it.lvl, 1, 200)); if (it.up > 0) o.up = ci(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; return o; }
   if (!["weapon", "helm", "armor", "gloves", "boots", "charm"].includes(it.slot)) return null;
   it = gearUp({ ...it });
   const o = { slot: it.slot, q: ci(it.q, 0, RANK_MAX), lvl: ci(it.lvl, 1, 60), name: String(it.name || "ของ").replace(/[<>&]/g, "").slice(0, 40) };

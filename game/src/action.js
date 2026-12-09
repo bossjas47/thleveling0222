@@ -10,6 +10,7 @@ import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeL
 import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire } from "./hunter.js";
 import { RANKS, makeGear, typeFor, rollRank, gearSync, fxLines, spOf, extraScore, gearBonus, isShort } from "./gear.js";
 import { WSK, WS_REQ, SWAP_CD, wskDef, STATUS, PATH_ST, ST_CC, ST_TIME, COMBO_K, CHAIN_K, pvpK } from "./wskill.js";
+import * as BL from "./blade.js";
 import { skSync, skLv, skPow, skCdK, skMp, skDef, clsDef, CLS, CLS_MP, formOpen, manaMax, manaRegen, sumCap, dragonLv, dragonMul, crushR, SK_REQ, empLv, brMods, brSum, catOf, mxPow, mxAdd, SUMS } from "./skills.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
@@ -29,7 +30,7 @@ export function createAction(sim) {
   let seed = (sim.world.seed ^ 0x5bd1e995) | 0;
   return {
     sim, hero: null, monsters: [], shots: [], texts: [], events: [],
-    allies: [], army: [], corpses: [], zones: [], hazards: [], pcd: [0, 0, 0, 0], fcd: [0, 0, 0, 0], wcd: {}, seq: [], castN: 0, chain: { step: 0, t: -9, last: "" }, hitN: 0, cmbT: 0, finT: 0, finName: "", lockT: 0, swapCd: 0, wcls: null, base: null, ctx: null, buff: {}, mp: 100, form: null, formCd: 0, order: "follow", stored: 0, razeAcc: {}, razeAt: 0,   // พลังประจำสาย: พวกพ้อง ทหารเงาที่เก็บไว้ ศพ วงพลัง คูลดาวน์ บัฟ
+    allies: [], army: [], corpses: [], zones: [], hazards: [], pcd: [0, 0, 0, 0], fcd: [0, 0, 0, 0], wcd: {}, seq: [], castN: 0, chain: { step: 0, t: -9, last: "" }, hitN: 0, cmbT: 0, finT: 0, finName: "", lockT: 0, swapCd: 0, chg: 0, chgCd: 0, secCd: 0, artCd: 0, ac: 0, acT: -9, loot: { iron: 0, ess: 0 }, wcls: null, base: null, ctx: null, buff: {}, mp: 100, form: null, formCd: 0, order: "follow", stored: 0, razeAcc: {}, razeAt: 0,   // พลังประจำสาย: พวกพ้อง ทหารเงาที่เก็บไว้ ศพ วงพลัง คูลดาวน์ บัฟ
     bag: { gold: 0, potions: 2, mpots: 2, weapon: 0, armor: 0, items: [], eq: {} },   // ของติดตัวผู้เล่น อยู่ครบแม้เปลี่ยนร่าง
     rage: 0, mounted: false, now: 0, el: null, rm: null,   // เกจตื่นพลัง ขี่พาหนะ นาฬิกา ธาตุและรูนของท่าที่กำลังใช้
     face: { x: 1, y: 0 }, moving: false, swing: 0, atkCd: 0, skillCd: 0, guard: 0, calm: 0, hurt: 0, spawnIn: 0,
@@ -104,7 +105,7 @@ function give(a, it) {
   if (a.bag.items.length > 30) { a.bag.items.sort((x, y) => itemScore(y) - itemScore(x)); const out = a.bag.items.pop(); a.bag.gold += 5 * (out.q + 1); }
 }
 export const itemScore = it => itemStat(it, "atk") * 3 + itemStat(it, "def") * 4 + itemStat(it, "hp") * 0.5 + extraScore(it);
-export const itemText = it => { const sp = spOf(it); return [RARITY[it.q] ? `แรงค์ ${RARITY[it.q].short}` : "", it.up ? `ตีบวก +${it.up}` : "", itemStat(it, "atk") ? `โจมตี +${itemStat(it, "atk")}` : "", itemStat(it, "def") ? `กันภัย +${itemStat(it, "def")}` : "", itemStat(it, "hp") ? `ชีวิต +${itemStat(it, "hp")}` : "", ...fxLines(it), sp ? `★${sp.name}` : "", it.gem ? `ฝัง${GEMS[it.gem][0]}` : "", it.set !== undefined ? `ชุด${SETS[it.set].name}` : ""].filter(Boolean).join(" · "); };
+export const itemText = it => { const sp = spOf(it); return [RARITY[it.q] ? `แรงค์ ${RARITY[it.q].short}` : "", it.up ? `ตีบวก +${it.up}` : "", itemStat(it, "atk") ? `โจมตี +${itemStat(it, "atk")}` : "", itemStat(it, "def") ? `กันภัย +${itemStat(it, "def")}` : "", itemStat(it, "hp") ? `ชีวิต +${itemStat(it, "hp")}` : "", ...fxLines(it), sp ? `★${sp.name}` : "", BL.elOf(it) ? `ธาตุ${BL.elOf(it).name} (ท่า ${BL.elOf(it).art.name})` : "", it.gem ? `ฝัง${GEMS[it.gem][0]}` : "", it.set !== undefined ? `ชุด${SETS[it.set].name}` : ""].filter(Boolean).join(" · "); };
 export const maxHp = (a, p) => Math.round((CLASSES[p.cls].hp + 150 + (p.lvl - 1) * 30 + a.bag.armor * 12 + eqStat(a, "hp")) * 1.3 * PATHS[p.nation].hp * heroMul(a.sim.nations[p.nation]) * (perk(a.sim.nations[p.nation], 90) ? 1.15 : 1) * M(a, p).hp);
 export const xpNeed = lvl => Math.round(60 * Math.pow(lvl, 1.9));
 // ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
@@ -113,7 +114,7 @@ const BOSSY = { boss: 1, dgboss: 1, wboss: 1, gate: 1, orcmage: 1, iceemp: 1, bl
 export const skillOpen = (a, i) => skLv(a.bag, i) > 0;
 // สายมังกร: ทองในคลังทุก 200 เพิ่มพลัง 2% สูงสุด 20%
 const hoard = (a, p) => (PATHS[p.nation].hoard ? 1 + Math.min(0.2, Math.floor((a.sim.nations[p.nation].gold || 0) / 200) * 0.02) : 1);
-const power = (a, p) => (CLASSES[p.cls].atk.dmg + (p.lvl - 1) * 2 + a.bag.weapon * 3 + eqStat(a, "atk") * 0.5) * PATHS[p.nation].dmg * heroMul(a.sim.nations[p.nation]) * hoard(a, p) * M(a, p).atk * (a.rm ? a.rm.pow : 1) * (a.buff.frenzy > 0 ? 1.35 : 1);
+const power = (a, p) => (CLASSES[p.cls].atk.dmg + (p.lvl - 1) * 2 + a.bag.weapon * 3 + eqStat(a, "atk") * 0.5) * PATHS[p.nation].dmg * heroMul(a.sim.nations[p.nation]) * hoard(a, p) * M(a, p).atk * (a.rm ? a.rm.pow : 1) * (a.buff.frenzy > 0 ? 1.35 : 1) * (a.form ? 1 : BL.wmDmg(BL.wmLv(H(a.bag), p.cls)));
 
 export function enter(a, person) {
   a.hero = person; a.fallen = null;
@@ -284,15 +285,21 @@ export function hit(a, m, dmg, kx, ky) {
   a.bag.gold += gold; p.xp += xp;
   say(a, m.x, m.y - 1.3, `+${xp} ประสบการณ์ · +${gold} ทอง${rk < 1 ? (gapK(p.lvl, m.lvl) < 1 ? " (มอนอ่อนเกินไป)" : " (ล่าชนิดนี้ซ้ำมากไป)") : ""}`, rk < 1 ? "#a8a8a8" : "#9fe08a");
   if (guardian || (m.elite && !bossy && a.rand() < 0.03)) { H(a.bag).spb = (H(a.bag).spb || 0) + 1; say(a, p.x, p.y - 2.3, "ได้แต้มสกิลพิเศษ 1", "#c79bff"); }
+  if (!m.pyl && (bossy || guardian || rk >= 0.5)) {   // ความชำนาญอาวุธที่ถืออยู่ และวัตถุดิบคราฟ (เข้าคลังประเทศ) · มอนที่อ่อนเกินไปไม่ได้
+    const up = a.form || a.byAlly ? 0 : BL.wmAdd(H(a.bag), p.cls, BL.wmGain(m, bossy || guardian));
+    if (up) { say(a, p.x, p.y - 2.8, `ความชำนาญ${CLASSES[p.cls].name} ขั้น ${up} · ${BL.WM_NAME[up]}`, "#ffd08a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); }
+    const md = BL.matDrop(a.rand, m, bossy || guardian, m.lvl);
+    if (md.iron || md.ess) { a.loot.iron += md.iron; a.loot.ess += md.ess; say(a, m.x, m.y - 2.1, [md.iron ? `เหล็ก +${md.iron}` : "", md.ess ? `แก่นดันเจี้ยน +${md.ess}` : ""].filter(Boolean).join(" · "), md.ess ? "#c79bff" : "#c8d4e8"); }
+  }
   const r = a.rand() / (m.elite ? 2.5 : 1);
   if (bossy) give(a, rollItem(a, m.lvl, "boss"));
   else if (r < 0.05) { a.bag.potions++; say(a, p.x, p.y - 1.6, "ได้ยาฟื้นพลัง", "#ff9ab0"); }
-  else if (r < 0.085 && a.cave) { a.bag.mpots = (a.bag.mpots || 0) + 1; say(a, p.x, p.y - 1.6, "ได้ยารีมานา", "#7fb8ff"); }
   else if (r < 0.06 && a.bag.weapon < 9) { a.bag.weapon++; say(a, p.x, p.y - 1.6, `ได้อาวุธดีขึ้น (+${a.bag.weapon})`, "#ffd24a"); }
   else if (r < 0.07 && a.bag.armor < 9) { a.bag.armor++; say(a, p.x, p.y - 1.6, `ได้เกราะดีขึ้น (+${a.bag.armor})`, "#8fd0ff"); }
   else if (r < 0.14) {                               // ของสวมใส่เป็นชิ้น: ดีกว่าที่ใส่อยู่ก็ใส่ให้เลย กระเป๋าเก็บได้ 12 ชิ้น
     give(a, rollItem(a, m.lvl, m.elite ? "elite" : "common"));
   }
+  else if (r < 0.175 && a.cave) { a.bag.mpots = (a.bag.mpots || 0) + 1; say(a, p.x, p.y - 1.6, "ได้ยารีมานา", "#7fb8ff"); }   // ยารีมานา 3.5% (ในด่าน)
   while (p.xp >= xpNeed(p.lvl)) {
     p.xp -= xpNeed(p.lvl); p.lvl++; p.hp = maxHp(a, p); H(a.bag).lvls++; a.mp = manaMax(a.bag, p.lvl);
     a.events.push({ type: "levelup", x: p.x, y: p.y });
@@ -397,7 +404,7 @@ function nearest(a, range) {
   }
   return ab || best;
 }
-const shoot = (a, ang, dmg, c, kind) => a.shots.push({ x: a.hero.x, y: a.hero.y - 0.4, vx: Math.cos(ang) * c.atk.speed, vy: Math.sin(ang) * c.atk.speed, life: c.atk.range / c.atk.speed, dmg, splash: c.atk.splash || 0, kind });
+const shoot = (a, ang, dmg, c, kind, cx) => a.shots.push({ x: a.hero.x, y: a.hero.y - 0.4, vx: Math.cos(ang) * c.atk.speed, vy: Math.sin(ang) * c.atk.speed, life: c.atk.range / c.atk.speed, dmg, splash: c.atk.splash || 0, kind, cx: cx || null });
 
 // ท่าเปิดร่างตื่นพลังประจำสาย
 // แช่แข็ง: บอสและผู้เฝ้าติดสั้นกว่าปกติ จะได้ไม่ถูกล็อกจนขยับไม่ได้
@@ -406,7 +413,7 @@ function freeze(m, t) { if (m.pvp || m.pyl) return; m.frozen = Math.max(m.frozen
 function setSt(a, m, cx, dmg) {
   const s = m.st; if (s && s.id === cx.id) s.t = ST_TIME; else m.st = { k: cx.st, t: ST_TIME, id: cx.id, fin: 0 };
   if (cx.cc > 0 && !m.pvp && !(m.ccImm > a.now)) { const t = cx.cc * (BOSSY[m.kind] || m.beast || m.inst ? 0.4 : 1); m.cc = Math.max(m.cc || 0, t); m.ccImm = a.now + t + 1; }
-  if (cx.w && !m.pvp && (cx.st === "burn" || cx.st === "poison")) m.dot = { t: 3, tk: 1, d: Math.max(1, dmg * 0.2) };
+  if ((cx.w || cx.dot) && !m.pvp && (cx.st === "burn" || cx.st === "poison")) m.dot = { t: 3, tk: 1, d: Math.max(1, dmg * 0.2) };
 }
 // ท่าปิดคอมโบ: ครั้งแรกที่สกิลอาวุธโดนตัวที่ติดสถานะ · คืนตัวคูณดาเมจเพิ่ม
 function finisher(a, m, st, dmg) {
@@ -449,7 +456,8 @@ function attack(a) {
   const p = a.hero, c = CLASSES[p.cls], k0 = a.form ? FORM_ATK[a.form] : c.atk, sp = M(a, p).sp || {}, k = sp.reach && !a.form ? { ...k0, range: k0.range * (1 + sp.reach) } : k0, tgt = nearest(a, k.kind === "shot" ? k.range : k.range + 1.2);
   if (tgt) { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
   const dir = Math.atan2(a.face.y, a.face.x);
-  a.atkCd = k.cd; a.swing = 0.2; a.calm = 0;
+  const wL = a.form ? 0 : BL.wmLv(H(a.bag), p.cls);
+  a.atkCd = k.cd * BL.wmSpd(wL); a.swing = 0.2; a.calm = 0;
   if (!tgt && !a.cave && a.onBld && a.order === "attack") {   // ไม่มีศัตรูในระยะ + สั่ง "บุก" อยู่: ฟันสิ่งก่อสร้างของประเทศอื่นที่อยู่ตรงหน้า (เดินผ่านเฉยๆ ไม่พัง)
     let best = null, bd = (k.kind === "shot" ? Math.min(5, k.range) : k.range + 1.4);
     for (const b of a.sim.buildings) { if (b.nation === p.nation || b.type === "gone" || b.broken || b.type === "capital") continue; const d = Math.hypot(b.x + 0.5 - p.x, b.y + 0.5 - p.y); if (d < bd) { bd = d; best = b; } }
@@ -458,10 +466,18 @@ function attack(a) {
     a.bldHint = a.now; say(a, p.x, p.y - 1.6, "ไม่ตีบ้านคนอื่น (สั่งทหาร \"บุก\" ก่อนถ้าจะโจมตี)", "#ffd27a");
   }
   a.combo = (a.combo || 0) + 1;
-  const big = sp.combo && a.combo % 4 === 0, pw = power(a, p) * (big ? sp.combo : 1);                 // ถุงมือ: ครั้งที่ 4 แรงพิเศษ
+  let fin = false;                                                                                  // ตีปกติเป็นชุด: จังหวะสุดท้ายแรง กว้าง ผลักศัตรู (ดาบคู่ใช้ชุด 6 ของตัวเอง)
+  if (!a.form && p.cls !== "dual") { a.ac = a.now - a.acT < BL.COMBO_GAP ? a.ac + 1 : 1; a.acT = a.now; if (a.ac >= BL.comboLen(p.cls)) { a.ac = 0; fin = true; } }
+  const big = sp.combo && a.combo % 4 === 0, pw = power(a, p) * (big ? sp.combo : 1) * (fin ? BL.comboFin(wL) : 1);                 // ถุงมือ: ครั้งที่ 4 แรงพิเศษ
   if (big) { say(a, p.x, p.y - 1.9, "หมัดพายุ!", "#ffe27a"); a.events.push({ type: "blast", x: p.x + a.face.x * 1.2, y: p.y - 0.3 + a.face.y * 1.2, size: 0.9 }); }
-  if (k.kind === "shot") shoot(a, dir, pw, c, p.cls);
-  else { sweep(a, p.x, p.y, k.range, pw, dir, k.arc); a.events.push({ type: "slash", x: p.x + a.face.x * 0.8, y: p.y - 0.4 + a.face.y * 0.8, ang: dir, size: k.range }); }
+  const W = !a.form && a.bag.eq ? a.bag.eq.weapon : null, E = BL.elOf(W), eh = E && a.rand() < BL.elChance(W);          // อาวุธธาตุ: มีโอกาสใส่สถานะของธาตุ
+  const acx = fin || eh ? { id: ++a.castN, kb: fin ? 1 : 0, st: eh ? E.st : undefined, cc: eh ? E.cc : 0, dot: eh ? 1 : 0 } : null;
+  a.ctx = acx;
+  if (k.kind === "shot") { shoot(a, dir, pw, c, p.cls, acx); if (fin) { shoot(a, dir + 0.16, pw * 0.5, c, p.cls, acx); shoot(a, dir - 0.16, pw * 0.5, c, p.cls, acx); } }
+  else { const R = fin ? k.range * 1.15 : k.range; sweep(a, p.x, p.y, R, pw, dir, fin ? k.arc * 1.4 : k.arc); a.events.push({ type: "slash", x: p.x + a.face.x * 0.8, y: p.y - 0.4 + a.face.y * 0.8, ang: dir, size: R }); }
+  a.ctx = null;
+  if (fin) { a.finHit = a.now; a.events.push({ type: "blast", x: p.x + a.face.x * 1.3, y: p.y - 0.3 + a.face.y * 1.3, size: 0.8 }); }
+  if (eh) a.events.push({ type: "blast", x: p.x + a.face.x * 1.1, y: p.y - 0.3 + a.face.y * 1.1, size: 0.5 });
   if (k.dual && !a.form) {                                                                         // ดาบคู่: มือรองฟันซ้ำตามทันที (ต้องมีดาบสั้นในช่องมือรอง)
     const off = a.bag.eq && a.bag.eq.off;
     if (isShort(off)) {
@@ -728,6 +744,14 @@ function hurtHero(a, m) {
     for (let j = 0; j < 2; j++) a.seq.push({ t: 0.08 + j * 0.11, cx: null, f: () => { const h = a.hero; if (!h || m.hp <= 0) return; const dx = m.x - h.x, dy = m.y - h.y, q = Math.hypot(dx, dy) || 1; if (q > 3) return; hit(a, m, pw, dx / q, dy / q); a.events.push({ type: "slash", x: m.x, y: m.y - 0.4, ang: j ? -0.7 : 0.7, size: 1.2 }); } });
     return;
   }
+  if (!a.form && BL.parryOK(p.cls) && m.id !== undefined && m.hp > 0 && !m.pvp && !(a.parryT > a.now)) {      // อาวุธประชิด: ปัดป้องแล้วสวนกลับ (โอกาสขึ้นตามความชำนาญ โล่สองเท่า)
+    const wL = BL.wmLv(H(a.bag), p.cls);
+    if (a.rand() < BL.parryChance(p.cls, wL)) {
+      a.parryT = a.now + BL.PARRY_CD; a.parried = (a.parried || 0) + 1; say(a, p.x, p.y - 1.7, "ปัดป้อง!", "#e8f4ff"); const pw = power(a, p) * BL.riposte(wL);
+      a.seq.push({ t: 0.1, cx: null, f: () => { const h = a.hero; if (!h || m.hp <= 0) return; const dx = m.x - h.x, dy = m.y - h.y, q = Math.hypot(dx, dy) || 1; if (q > 3.2) return; hit(a, m, pw, dx / q, dy / q); a.events.push({ type: "slash", x: m.x, y: m.y - 0.4, ang: Math.atan2(dy, dx), size: 1.4 }); } });
+      return;
+    }
+  }
   if (gsp.dodge && a.rand() < gsp.dodge) { say(a, p.x, p.y - 1.2, "หลบ!", "#bfe8ff"); return; }                         // รองเท้า: ก้าวสายลม
   let dmg = Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) - a.bag.armor - eqStat(a, "def")));
   if (a.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.2));
@@ -832,29 +856,31 @@ function castFx(a, cd) {                             // ผลของรูน
 const wcdOf = (a, cls) => a.wcd[cls] || (a.wcd[cls] = [0, 0, 0, 0]);
 export function wslot(a, j) {                        // ข้อมูลปุ่มสกิลอาวุธท่า j (1..4) สำหรับหน้าจอ
   const p = a.hero; if (!p) return null; const d = wskDef(p.cls, j); if (!d) return null;
-  return { def: d, L: Math.max(1, skLv(a.bag, CLS)), mp: d.mp, cd: wcdOf(a, p.cls)[j - 1], open: empLv(H(a.bag)) >= WS_REQ[j], req: WS_REQ[j] };
+  const w = BL.wsMod(H(a.bag), p.cls, j, d, PATH_ST[p.nation]);
+  return { def: d, L: Math.max(1, skLv(a.bag, CLS)), wl: w.L, mp: Math.round(d.mp * w.mk), cd: wcdOf(a, p.cls)[j - 1], open: empLv(H(a.bag)) >= WS_REQ[j], req: WS_REQ[j] };
 }
 function wshot(a, ang, dmg, d, kind) {
   const p = a.hero, wave = kind === "wave", sp = d.speed || (wave ? 14 : CLASSES[p.cls].atk.speed || 15), rng = wave ? d.r || 10 : 9;
   a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: rng / sp, dmg, splash: 0, kind: wave ? "wave" : p.cls, pierce: d.pierce || wave ? new Set() : null, boom: d.boom || 0, heal: d.heal || 0, big: d.ult ? 1 : 0, cx: a.ctx });
 }
 function wcast(a, j) {
-  const p = a.hero, d = wskDef(p.cls, j); if (!d) return false;
+  const p = a.hero, d0 = wskDef(p.cls, j); if (!d0) return false;
+  const wm = BL.wsMod(H(a.bag), p.cls, j, d0, PATH_ST[p.nation]), d = wm.d;          // ระดับท่าและแขนงที่อัปไว้
   const msg = (t, c) => { if (!(a.mpSay > a.now)) { a.mpSay = a.now + 1.2; say(a, p.x, p.y - 2.3, t, c); } return false; };
   if (a.form) return msg("คืนร่างมนุษย์ก่อนจึงใช้สกิลอาวุธได้", "#b9b4d8");
   if (empLv(H(a.bag)) < WS_REQ[j]) return msg(`ปลดที่เลเวลจักรพรรดิ ${WS_REQ[j]}`, "#b9b4d8");
   const cds = wcdOf(a, p.cls); if (cds[j - 1] > 0) return false;
-  const L = Math.max(1, skLv(a.bag, CLS)), cost = Math.round(d.mp * (1 - (gearBonus(a.bag).sp.flow || 0)));
+  const L = Math.max(1, skLv(a.bag, CLS)), cost = Math.round(d.mp * wm.mk * (1 - (gearBonus(a.bag).sp.flow || 0)));
   if (a.mp < cost) return msg("มานาไม่พอ", "#7fb8ff");
   if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; }
   if (d.kind === "chain" && !nearest(a, d.r)) return msg("ไม่มีศัตรูในระยะ", "#b9b4d8");
   a.rm = runeMods(a.bag, CLS); a.el = a.rm.el; pre(a);
-  const nat = a.sim.nations[p.nation], base = power(a, p) * (d.pw || 0) * skillPower(nat, CLS) * skPow(L) * M(a, p).skill * mxPow(a.bag, CLS);
+  const nat = a.sim.nations[p.nation], base = power(a, p) * (d.pw || 0) * skillPower(nat, CLS) * skPow(L) * M(a, p).skill * mxPow(a.bag, CLS) * wm.pk;
   a.ctx = { id: ++a.castN, w: 1, st: d.st, cc: d.cc || 0, crit: d.crit, exec: d.exec, kb: d.kb };
   chainStep(a, "w" + j); a.swing = 0.3; a.calm = 0;
   doW(a, d, base);
   say(a, p.x, p.y - 1.9, d.name, "#ffe9a0");
-  cds[j - 1] = castFx(a, d.cd * skillCd(nat, CLS) * M(a, p).cd * skCdK(L));
+  cds[j - 1] = castFx(a, d.cd * skillCd(nat, CLS) * M(a, p).cd * skCdK(L) * wm.ck);
   a.ctx = null; a.mp = Math.max(0, a.mp - cost); mastery(a, CLS, 0.5); return true;
 }
 function doW(a, d, base) {
@@ -928,6 +954,42 @@ function doW(a, d, base) {
       break;
     case "stealth": a.buff.stealth = d.t; ev("poof", p.x, p.y); for (const m of a.monsters) if (!m.pvp) m.alert = 0; break;
   }
+}
+// ชาร์จฟัน: ปล่อยปุ่มแล้วออกท่าตามเวลาที่ชาร์จ (ระดับ 2 ต้องมีความชำนาญขั้น 3) · ความชำนาญขั้น 10 ชาร์จเต็มแล้วออกท่าลับประจำอาวุธ
+const wgo = (a, d, k) => { const p = a.hero; if (!p) return; a.ctx = { id: ++a.castN, w: 1, st: d.st, cc: d.cc || 0, crit: d.crit, kb: d.kb, dot: 1 }; doW(a, d, power(a, p) * M(a, p).skill * (d.pw || 0) * k); a.ctx = null; };
+export function release(a) {
+  const p = a.hero, t = a.chg; a.chg = 0; a.chgCd = BL.CH_CD; if (!p || a.form) return 0;
+  const wL = BL.wmLv(H(a.bag), p.cls), lv = BL.chargeLv(t, wL); if (!lv) return 0;
+  if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; }
+  a.swing = 0.3; a.calm = 0;
+  const S = BL.SECRET[p.cls];
+  if (lv === 2 && S && wL >= BL.WM_SECRET && !(a.secCd > 0) && a.mp >= BL.SECRET_MP) {
+    a.mp -= BL.SECRET_MP; a.secCd = BL.SECRET_CD; a.secN = (a.secN || 0) + 1; chainStep(a, "sec");
+    for (const d of S.seq) { if (d.at) a.seq.push({ t: d.at, cx: null, f: () => wgo(a, d, 1) }); else wgo(a, d, 1); }
+    say(a, p.x, p.y - 2.6, `ท่าลับ · ${S.name}!`, "#ffd08a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); a.finT = a.now + 1.6; a.finName = S.name;
+    return 3;
+  }
+  const d0 = BL.CHARGE[p.cls]; if (!d0) return 0;
+  const d = lv === 2 ? { ...d0, r: d0.r ? d0.r * 1.2 : d0.r, ar: d0.ar ? d0.ar * 1.2 : d0.ar } : d0;
+  chainStep(a, "chg"); wgo(a, d, lv === 2 ? 1.9 : 1); a.chgN = (a.chgN || 0) + 1;
+  say(a, p.x, p.y - 2, lv === 2 ? `${d.name} เต็มพลัง!` : d.name, lv === 2 ? "#ffd08a" : "#ffe9a0");
+  if (lv === 2) a.events.push({ type: "blast", x: p.x + a.face.x, y: p.y - 0.3 + a.face.y, size: 1.2 });
+  return lv;
+}
+// ท่าติดเล่ม: อาวุธแรงค์ A–S มีธาตุและท่าประจำธาตุ (ปุ่มแยก)
+export function artInfo(a) { const W = a.bag.eq && a.bag.eq.weapon, E = BL.elOf(W); return E ? { E, W, cd: a.artCd || 0, mp: BL.ART_MP } : null; }
+export function weaponArt(a) {
+  const p = a.hero; if (!p) return false; const I = artInfo(a);
+  const msg = (t, c) => { if (!(a.mpSay > a.now)) { a.mpSay = a.now + 1.2; say(a, p.x, p.y - 2.3, t, c || "#b9b4d8"); } return false; };
+  if (!I) return msg("อาวุธนี้ไม่มีธาตุ (เฉพาะอาวุธแรงค์ A–S)");
+  if (a.form) return msg("คืนร่างมนุษย์ก่อนจึงใช้ท่าติดเล่มได้");
+  if (a.artCd > 0) return false;
+  if (a.mp < BL.ART_MP) return msg("มานาไม่พอ", "#7fb8ff");
+  const d = I.E.art; if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; }
+  if (d.kind === "chain" && !nearest(a, d.r)) return msg("ไม่มีศัตรูในระยะ");
+  chainStep(a, "art"); wgo(a, d, BL.elPow(I.W)); a.swing = 0.3; a.calm = 0;
+  a.mp -= BL.ART_MP; a.artCd = BL.ART_CD * M(a, p).cd; a.artN = (a.artN || 0) + 1;
+  say(a, p.x, p.y - 2, d.name, I.E.color); return true;
 }
 // สลับอาวุธหลัก (อาชีพของร่าง) กับอาวุธรองที่เลือกไว้ · เลือดคงสัดส่วน · ออกจากร่างแล้วร่างกลับเป็นอาวุธเดิม
 export function swapWeapon(a) {
@@ -1103,22 +1165,25 @@ export function update(a, dt, input) {
   }
   for (const k in a.buff) if (a.buff[k] > 0) { a.buff[k] -= dt; if (k === "bridge" && a.buff[k] <= 0 && !a.cave && !passable(a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)])) a.buff[k] = 0.3; }   // สะพานไม่หายกลางน้ำ
   for (let i = a.corpses.length - 1; i >= 0; i--) if ((a.corpses[i].t -= dt) <= 0) a.corpses.splice(i, 1);
-  a.atkCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt; if (a.second > 0) a.second -= dt;
+  a.atkCd -= dt; a.chgCd -= dt; a.secCd -= dt; a.artCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt; if (a.second > 0) a.second -= dt;
 
   a.now += dt; if (a.cave) { a.cave.time = (a.cave.time || 0) + dt; a.mounted = false; if (instMod(a) === "bleed" && p.hp > 1) p.hp = Math.max(1, p.hp - maxHp(a, p) * 0.01 * dt); }
   { const md = mountDef(a.bag), tl = a.cave ? T.GRASS : a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)];
     if (md && md.climb && !a.cave && !a.mounted && tl > T.WATER && !passable(tl)) a.mounted = true;      // ยืนอยู่บนเขา ต้องอยู่บนหลังพาหนะต่อ
     a.ride = a.mounted && md ? md : null; }
   a.swim = !a.cave && !(a.ride && a.ride.swim) && a.form !== "dragon" && !(a.buff.bridge > 0) && a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)] <= T.WATER;
-  if (a.swim) { input = { ...input, attack: false, skill: false, path: -1, alt: false, wsk: 0 }; a.mounted = false; if (a.form === "beast") a.form = null; }
+  if (a.swim) { input = { ...input, attack: false, skill: false, path: -1, alt: false, wsk: 0, charge: false, art: false }; a.mounted = false; if (a.form === "beast") a.form = null; }
   const len = Math.hypot(input.mx, input.my);
   a.moving = len > 0.15 && !(a.lockT > 0);          // ท่ารัวและวาร์ป: ยืนนิ่งจนจบท่า
   if (a.moving) {
-    const k = Math.min(1, len) / len, sp = (a.swim ? 0.55 : 1) * c.speed * M(a, p).speed * (a.guard > 0 ? 0.6 : 1) * (a.buff.frenzy > 0 ? 1.4 : 1) * dt;
+    const k = Math.min(1, len) / len, sp = (a.swim ? 0.55 : 1) * c.speed * M(a, p).speed * (a.guard > 0 ? 0.6 : 1) * (a.chg > 0 ? 0.5 : 1) * (a.buff.frenzy > 0 ? 1.4 : 1) * dt;
     moveBy(a, p, input.mx * k * sp, input.my * k * sp);
     if (a.swing <= 0) { a.face.x = input.mx / len; a.face.y = input.my / len; }
   }
-  if (input.attack && a.atkCd <= 0) attack(a);
+  if (input.charge && !a.form && a.chgCd <= 0) a.chg = Math.min(BL.CH_MAX, a.chg + dt);       // กดค้างชาร์จ (เดินช้าลงครึ่งหนึ่ง ไม่ตีปกติ)
+  else if (a.chg > 0) release(a);
+  if (input.attack && a.atkCd <= 0 && !(a.chg > 0)) attack(a);
+  if (input.art) weaponArt(a);
   if (input.awake && a.rage >= 100 && !(a.buff.awake > 0)) { a.rage = 0; a.buff.awake = AWAKE_TIME; say(a, p.x, p.y - 2.4, "ตื่นพลัง!", "#ffe9a0"); a.events.push({ type: "levelup", x: p.x, y: p.y }); awakeBurst(a, p); }
   if (input.alt) special(a);
   if (input.skill) tryCast(a, CLS);

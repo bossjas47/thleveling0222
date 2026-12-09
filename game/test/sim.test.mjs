@@ -1244,3 +1244,66 @@ console.log("ผ่าน");
     for (let i = 0; i < 90; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(m.hp < 1e6 && m.dot, "ทหารไฟต้องตีแล้วศัตรูติดไฟ"); }
   console.log(`มานา ${SK.manaMax({ items: [], eq: {} }, 1)}→${SK.manaMax({ items: [], eq: {} }, 100)} (เลเวล 1→100) · เงาฟื้นเองหักมานา · ยารีมานา · ทหารไฟ ผ่าน`);
 }
+
+// ---------- ระบบดาบ: ความชำนาญอาวุธ · อัปท่ารายท่า · ตีเป็นชุด · ชาร์จ · ท่าลับ · ปัดป้อง · ธาตุอาวุธ · วัตถุดิบคราฟ ----------
+{
+  const ACT = await import("../src/action.js"), BL = await import("../src/blade.js"), HN = await import("../src/hunter.js"), GR = await import("../src/gear.js"), { WSK } = await import("../src/wskill.js");
+  const { generateWorld } = await import("../src/world.js"), { createSim, command } = await import("../src/sim.js"), { craftItem, WEAPONS } = await import("../src/config.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const s = createSim(generateWorld()), hooks = a => { for (const k of ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"]) a[k] = () => {}; };
+  const room = (a, idx) => { ACT.enterCave(a, idx, 30, "ถ้ำ", { tag: "tower", floor: 30, lvl: 20, kinds: ["orc"], boss: { kind: "dgboss", name: "x", hp: 1e7, dmg: 1 } }); for (const m of a.monsters) m.hp = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); };
+  let uid = 900000; const mob = (a, x, y, o) => { const m = { id: ++uid, kind: "orc", lvl: 1, x, y, hp: 1e6, max: 1e6, dmg: 0, cd: 99, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ...o }; a.monsters.push(m); return m; };
+  const run = (a, n, inp) => { for (let i = 0; i < n; i++) { if (a.hero) a.hero.hp = 1e9; ACT.update(a, 1 / 30, { mx: 0, my: 0, ...inp }); } };
+  const said = (a, t) => a.texts.some(x => x.text.includes(t));
+  { const h = {}; ok(BL.wmLv(h, "sword") === 0 && BL.wmAdd(h, "sword", 15) === 1 && BL.wmAdd(h, "sword", 5) === 0, "ขั้นความชำนาญผิด");
+    BL.wmAdd(h, "sword", 5000); ok(BL.wmLv(h, "sword") === 10 && BL.wsPts(h, "sword") === 20 && BL.wmLv(h, "bow") === 0, "ความชำนาญต้องแยกตามอาวุธ"); }
+  const a = ACT.createAction(s); hooks(a);
+  const p = s.people.find(q => q.alive && q.nation === 2 && !q.undead); p.cls = "sword"; p.lvl = 30; ACT.enter(a, p); room(a, 620); const h = HN.H(a.bag); h.lvls = 20;
+  // ฆ่ามอน: ได้ความชำนาญ เหล็ก · บอสได้แก่น · ลูกน้องฆ่าไม่นับความชำนาญ
+  { const x0 = BL.wmXp(h, "sword"), K = ["orc", "wolf", "goblin", "skeleton", "hound", "lancer", "spider", "naga"];
+    for (let i = 0; i < 40; i++) ACT.hit(a, mob(a, p.x + 1, p.y, { kind: K[i % K.length], hp: 1, lvl: p.lvl }), 1e6, 1, 0);
+    ok(BL.wmXp(h, "sword") - x0 >= 40 && BL.wmLv(h, "sword") >= 2, `ฆ่ามอนต้องได้ความชำนาญ (${BL.wmXp(h, "sword") - x0})`); ok(a.loot.iron > 0, "ฆ่ามอนต้องได้เหล็ก");
+    const e0 = a.loot.ess; ACT.hit(a, mob(a, p.x + 1, p.y, { kind: "bloodknight", hp: 1, lvl: p.lvl }), 1e6, 1, 0); ok(a.loot.ess > e0, "บอสต้องให้แก่นดันเจี้ยน");
+    const x1 = BL.wmXp(h, "sword"); a.byAlly = true; ACT.hit(a, mob(a, p.x + 1, p.y, { hp: 1, lvl: p.lvl }), 1e6, 1, 0); a.byAlly = false; ok(BL.wmXp(h, "sword") === x1, "ลูกน้องฆ่าต้องไม่นับความชำนาญ"); }
+  run(a, 5, {});
+  // อัปท่ารายท่า + แขนง + ขั้นสุด
+  { ok(!BL.wsUp({}, "sword", 1), "ไม่มีแต้มต้องอัปไม่ได้"); h.wm.sword = BL.WM_XP[3]; ok(BL.wsLeft(h, "sword") === 6, "ขั้น 3 ต้องได้ 6 แต้มท่า");
+    for (let i = 0; i < 3; i++) ok(BL.wsUp(h, "sword", 1), "อัปท่าไม่ได้"); ok(!BL.wsPick(h, "sword", 2, 1), "ระดับยังไม่ถึงต้องเลือกแขนงไม่ได้");
+    ok(BL.wsPick(h, "sword", 1, 2) && BL.wsBr(h, "sword", 1) === 2, "เลือกแขนงไม่ได้"); const w = ACT.wslot(a, 1); ok(w.mp === Math.round(WSK.sword[0].mp * 0.75) && w.wl === 3, "แขนงไวดั่งลมต้องลดมานา");
+    a.mp = 999; a.wcd.sword = [0, 0, 0, 0]; mob(a, p.x + 1, p.y); run(a, 1, { wsk: 1 }); ok(a.wcd.sword[0] > 0 && a.wcd.sword[0] < WSK.sword[0].cd * 0.7, `ท่าที่อัปต้องพักสั้นลง (${a.wcd.sword[0].toFixed(2)})`);
+    const d = WSK.sword[0]; ok(BL.wsMod({ ws: { sword: [5, 0, 0, 0] } }, "sword", 1, d).d.n === d.n + 1, "ระดับ 5 ต้องฟันเพิ่ม 1 จังหวะ");
+    ok(BL.wsMod({ ws: { sword: [3, 0, 0, 0] }, wb: { sword: [3, 0, 0, 0] } }, "sword", 1, d, "down").d.st === "down", "แขนงประทับสถานะต้องใส่สถานะของสาย");
+    BL.wsReset(h, "sword"); ok(BL.wsUsed(h, "sword") === 0, "ล้างแต้มท่าไม่ได้"); }
+  run(a, 60, {});
+  // ตีปกติเป็นชุด: จังหวะสุดท้าย
+  { mob(a, p.x + 1, p.y); a.finHit = undefined; a.acT = -9; run(a, 50, { attack: true }); ok(a.finHit !== undefined, "ตีปกติครบชุดต้องมีจังหวะสุดท้าย"); }
+  run(a, 30, {});
+  // ชาร์จ: ขั้น 1 ได้ระดับเดียว · ขั้น 3 ชาร์จเต็ม · ขั้น 10 ท่าลับ
+  { a.monsters.length = 0; const m = mob(a, p.x + 1.4, p.y); a.face.x = 1; a.face.y = 0;
+    h.wm.sword = BL.WM_XP[1]; a.texts.length = 0; run(a, 50, { charge: true }); ok(a.chg > 1, "ต้องชาร์จได้"); const hp0 = m.hp; run(a, 1, {});
+    ok(a.chgN === 1 && m.hp < hp0 && !said(a, "เต็มพลัง"), "ปล่อยชาร์จต้องออกท่าระดับ 1 และโดนศัตรู");
+    h.wm.sword = BL.WM_XP[3]; run(a, 30, {}); a.texts.length = 0; run(a, 45, { charge: true }); run(a, 1, {}); ok(said(a, "เต็มพลัง"), "ความชำนาญขั้น 3 ต้องชาร์จเต็มได้");
+    run(a, 3, { charge: true }); run(a, 1, {}); ok(a.chgN === 2, "แตะสั้น ๆ ต้องไม่ออกท่า");
+    h.wm.sword = BL.WM_XP[10]; run(a, 30, {}); a.mp = 999; a.texts.length = 0; run(a, 45, { charge: true }); run(a, 1, {});
+    ok(a.secN === 1 && said(a, "ท่าลับ"), "ความชำนาญขั้น 10 ชาร์จเต็มต้องออกท่าลับ"); run(a, 40, {}); }
+  // ปัดป้อง: โล่ความชำนาญสูงปัดได้
+  { const b = ACT.createAction(s); hooks(b); const q = s.people.find(x => x.alive && x.nation === 3 && !x.undead); q.cls = "shield"; q.lvl = 30; ACT.enter(b, q); room(b, 621); HN.H(b.bag).wm = { shield: BL.WM_XP[10] };
+    for (let i = 0; i < 4; i++) mob(b, q.x + 1, q.y + (i - 1.5) * 0.5, { dmg: 5, cd: 0, lvl: 1 });
+    run(b, 30 * 30, {}); ok(b.parried > 0, "โล่ต้องปัดป้องได้"); }
+  // ธาตุอาวุธ: แรงค์ A–S มีธาตุ · ตีปกติใส่สถานะ · ท่าติดเล่ม
+  { const it = GR.makeGear(a.rand, 4242, 0, 5, 30); ok(Number.isInteger(it.el) && BL.elOf(it), "อาวุธแรงค์ S ต้องมีธาตุ"); ok(!BL.elOf(GR.makeGear(a.rand, 4243, 0, 2, 30)), "อาวุธแรงค์ C ต้องไม่มีธาตุ");
+    ok(GR.cleanFx(it, { slot: "weapon", q: 5 }).el === it.el, "ธาตุต้องติดไปตอนเซฟ/ประมูล");
+    a.bag.eq.weapon = it; const E = BL.elOf(it); a.monsters.length = 0; const ms = [0, 1, 2].map(i => mob(a, p.x + 1, p.y + (i - 1) * 0.4)); a.face.x = 1; a.face.y = 0;
+    let got = 0; for (let f = 0; f < 30 * 12; f++) { run(a, 1, { attack: true }); if (ms.some(m => m.st && m.st.k === E.st && m.st.t > 0)) got++; } ok(got > 0, `ตีปกติต้องมีโอกาสใส่สถานะ${E.name}`);
+    run(a, 30, {}); a.mp = 999; const hp0 = ms.reduce((t, m) => t + m.hp, 0); run(a, 1, { art: true }); run(a, 30, {});
+    ok(a.artN === 1 && a.artCd > 0 && ms.reduce((t, m) => t + m.hp, 0) < hp0, `ท่าติดเล่ม ${E.art.name} ต้องใช้ได้และโดนศัตรู`); delete a.bag.eq.weapon; }
+  // วัตถุดิบเข้าคลังประเทศ · ย่อยของ · ของคราฟเลเวลตามผู้กล้า
+  { const nat = s.nations[2], i0 = nat.iron, e0 = nat.ess || 0;
+    ok(command(s, { type: "loot", nation: 2, iron: 5, ess: 1 }).ok && nat.iron === i0 + 5 && nat.ess === e0 + 1, "วัตถุดิบต้องเข้าคลังประเทศ");
+    ok(command(s, { type: "loot", nation: 2, iron: 99999, ess: 0 }).iron === BL.LOOT_IRON, "ต้องจำกัดวัตถุดิบต่อครั้ง");
+    const r = command(s, { type: "salvage", nation: 2, items: [{ q: 5, up: 0 }, { q: 0 }] }); ok(r.ok && r.iron === 16 && r.ess === 4, "ย่อยของต้องได้เหล็กและแก่นตามแรงค์");
+    const r2 = command(s, { type: "salvage", nation: 2, items: [{ q: 5 }], cap: { iron: 3, ess: 0 } }); ok(r2.iron === 3 && r2.ess === 0, "เซิร์ฟเวอร์จำกัดต่อวันได้");
+    const c = craftItem(9, 60); ok(c.lvl === 60 && c.atk > WEAPONS[9].item.atk * 2 && Number.isInteger(c.el), "ของคราฟต้องเลเวลตามผู้กล้าและขั้นบนมีธาตุ");
+    ok(craftItem(0, 1).lvl === 2 && WEAPONS[9].item.lvl === 20, "เลเวลฐานของคราฟต้องเท่าเดิม"); }
+  console.log(`ระบบดาบ: ความชำนาญ ${BL.WM_MAX} ขั้น · อัปท่า ${BL.WS_MAX} ระดับ+แขนง · ชุดตี · ชาร์จ 2 ระดับ · ท่าลับ ${Object.keys(BL.SECRET).length} อาวุธ · ปัดป้อง · ธาตุ ${BL.ELEM.length} · วัตถุดิบคราฟ ผ่าน`);
+}

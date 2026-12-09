@@ -88,7 +88,7 @@ export function dungeonCleared(s, api, b) {
   let total = 0; for (const k in b.hit) total += b.hit[k];
   for (const k in b.hit) {
     const nat = s.nations[k], share = b.hit[k] / Math.max(1, total); if (share < 0.05) continue;
-    const g = 30 + Math.round(60 * d.floor * share), e = Math.max(1, Math.round(d.floor * share * 1.5));
+    const g = 30 + Math.round(60 * d.floor * share), e = Math.max(1, Math.round(d.floor * share * 2.5));
     nat.gold += g; nat.ess = (nat.ess || 0) + e; nat.dgClears = (nat.dgClears || 0) + 1;
     api.news(s, nat, "boss", `ผ่าน${d.name}ชั้น ${d.floor} เราทำความเสียหาย ${Math.round(share * 100)}% ได้ทอง ${g} และแก่นดันเจี้ยน ${e}`, d.x, d.y, "ผ่านชั้นดันเจี้ยน", "good");
   }

@@ -1,5 +1,5 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
-import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, counter, beats } from "./config.js";
+import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
 import { lv, rulerRank, knows, questState, giftText, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
@@ -38,6 +38,8 @@ import * as GR from "./gear.js";
 import { buildEmperorArt, EMP } from "./emperorart.js";
 import { skillIcon, skillImg } from "./skillicons.js";
 import * as WK from "./weekly.js";
+import * as BL from "./blade.js";
+import { artInfo } from "./action.js";
 
 const world = generateWorld(), origTiles = world.tile.slice(), sim = createSim(world, { fresh: true }), n = world.n;
 const spr = buildSprites(), art = buildArt();
@@ -55,7 +57,7 @@ for (let i = 0; i < n * n; i++) {
 const terrain = createTerrain(world, art, spr.decor, decorOf);
 let frameNo = 0;
 const act = createAction(sim), hart = buildHeroArt(NATIONS), EA = buildEmperorArt();
-const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, mana: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false }, keys = new Set();
+const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, mana: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false, charge: false, art: false }, keys = new Set();
 let stick = null;                        // จอยสติ๊กลอย: { id, x0, y0, x, y } หน่วยพิกเซลจอ
 const fxl = createFxLayer();
 const juice = createJuice();
@@ -568,6 +570,8 @@ function drawHero(p, A) {
   const glow = A.buff.thorns > 0 ? "rgba(255,120,40,.35)" : A.buff.scales > 0 ? "rgba(255,200,80,.32)" : A.buff.icearmor > 0 || A.buff.bridge > 0 ? "rgba(140,210,255,.32)" : A.buff.domain > 0 ? "rgba(150,110,255,.3)" : A.buff.hunt > 0 ? "rgba(255,226,120,.3)" : null;
   if (glow) { ctx.fillStyle = glow; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 15 * k, 14 * k, 20 * k, 0, 0, 6.283); ctx.fill(); }
   if (p === act.hero && act.buff.awake > 0) { const pu = 0.25 + 0.12 * Math.sin(now / 90); ctx.fillStyle = `rgba(255,233,160,${pu})`; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 15 * k, 16 * k, 22 * k, 0, 0, 6.283); ctx.fill(); ctx.strokeStyle = sim.nations[p.nation].color; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s, 12 * k, 5 * k, 0, 0, 6.283); ctx.stroke(); }
+  if (p === act.hero && act.chg > 0) { const wL = BL.wmLv(HN.H(act.bag), p.cls), lv = BL.chargeLv(act.chg, wL), g = Math.min(1, act.chg / (wL >= BL.WM_CHARGE2 ? BL.CH_T2 : BL.CH_T1)), cx0 = cam.x + p.x * s, cy0 = cam.y + p.y * s + 1 * k;      // วงชาร์จที่เท้า
+    ctx.strokeStyle = lv === 2 ? (wL >= BL.WM_SECRET ? "#ff6a5a" : "#ffb04a") : lv ? "#ffe9a0" : "rgba(255,255,255,.6)"; ctx.lineWidth = (lv ? 2.5 : 1.5) * k; ctx.beginPath(); ctx.ellipse(cx0, cy0, (8 + 7 * g) * k, (3 + 3 * g) * k, 0, -Math.PI / 2, -Math.PI / 2 + g * 6.283); ctx.stroke(); }
   if (p === act.hero && act.mounted) { const MA = hart.monsters[EX.mountDef(act.bag) ? EX.mountDef(act.bag).art : "wolf"] || hart.monsters.wolf, mw = MA.w * k * 1.25, mh = MA.h * k * 1.25, mf = A.moving ? Math.floor(now / 130) % 2 : 0; ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 5 * k)); if (flip) ctx.scale(-1, 1); ctx.drawImage(MA.img, mf * MA.w, 0, MA.w, MA.h, -mw / 2, -mh, mw, mh); ctx.restore(); }
   const f = A.moving ? 1 + (Math.floor(now / 140) % 2) : 0, w = EMP.w * k, h = EMP.h * k, body = (EA[p.sex === "F" ? "F" : "M"] || EA.M)[p.nation] || EA.M[0];
   if (swim) { const rx = Math.round(cam.x + p.x * s), ry = Math.round(cam.y + p.y * s + 2 * k), g = (now / 500) % 1; ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - g)})`; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.ellipse(rx, ry, (8 + 8 * g) * k, (3 + 3 * g) * k, 0, 0, 6.283); ctx.stroke(); ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.ellipse(rx, ry, 7 * k, 2.5 * k, 0, 0, 6.283); ctx.stroke(); }
@@ -1067,7 +1071,7 @@ function possess(p) {
 function unpossess() {
   const h = act.hero;
   if (h && h.alive && !act.cave && world.tile[Math.floor(h.y) * n + Math.floor(h.x)] <= T.WATER) return toast("กำลังว่ายน้ำอยู่ ขึ้นฝั่งก่อนจึงออกจากร่างได้");
-  flushLoss(true); order({ type: "release", nation: me, h: h && h.alive ? heroState(h) : undefined }); saveBag(); leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; input.attack = input.skill = input.alt = false; input.path = -1; input.aim = null; aimDrag = null;
+  flushLoot(); flushLoss(true); order({ type: "release", nation: me, h: h && h.alive ? heroState(h) : undefined }); saveBag(); leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; input.attack = input.skill = input.alt = input.charge = false; input.path = -1; input.aim = null; aimDrag = null;
   heroUiOff();
   for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1);
   $("ctl").style.display = "block"; $("feed").style.display = "flex";
@@ -1405,6 +1409,9 @@ for (const [id, slot] of SLOT_BTN) {
 $("bSp").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; const P = PATHS[act.hero.nation]; if (P.form && !SK.formOpen(act.bag, act.hero.nation)) return toast(`${P.form.name}ปลดที่เลเวลจักรพรรดิ ${SK.formReq(act.hero.nation)}`); input.alt = true; });
 $("bPot").onclick = () => { input.potion = true; };
 $("bMp").onclick = () => { input.mana = true; };
+{ const b = $("bCh"), on = e => { e.preventDefault(); if (act.hero) input.charge = true; }, off = () => { input.charge = false; };      // ชาร์จ: กดค้างแล้วปล่อย
+  b.addEventListener("pointerdown", on); for (const k of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(k, off); b.addEventListener("contextmenu", e => e.preventDefault()); }
+$("bArt").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) { input.art = true; input.aim = mouseAim(); } });
 $("bPg").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; setPage(wpage ? 0 : 1); hideTip(); });
 $("bWs").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; if (!HN.H(act.bag).cls2 && !act.wcls) { toast("เลือกอาวุธรองก่อน (เมนู > สกิล)"); return openHero("skill"); } input.swap = true; });
 $("bRally").onclick = () => rallyNow();
@@ -1426,6 +1433,8 @@ window.addEventListener("keydown", e => {
   else if (e.code === "KeyT" || e.code === "KeyE") $("bSp").dispatchEvent(new PointerEvent("pointerdown"));
   else if (e.code === "KeyQ") input.potion = true;
   else if (e.code === "KeyV") input.mana = true;
+  else if (e.code === "KeyC") input.charge = true;
+  else if (e.code === "KeyB") { input.art = true; input.aim = mouseAim(); }
   else if (e.code === "KeyF") $("bAwk").click();
   else if (e.code === "KeyG") $("bMount").click();
   else if (e.code === "KeyR") rallyNow();
@@ -1435,6 +1444,7 @@ window.addEventListener("keydown", e => {
 window.addEventListener("keyup", e => {
   if (KEYMAP[e.code]) { keys.delete(e.code); keyMove(); }
   else if (e.code === "Space" || e.code === "KeyJ") input.attack = false;
+  else if (e.code === "KeyC") input.charge = false;
 });
 
 /* ---------- หน้าจอฮีโร่ ---------- */
@@ -1491,6 +1501,12 @@ function renderHud() {
   setT($("bAtk"), "ic", act.form || "h", v => { $("bAtk").querySelector(".ico").style.backgroundImage = `url(${skillIcon(v === "h" ? "sword" : "claw", v === "h" ? 7 : p.nation)})`; });
   setT($("bPot"), "n", act.bag.potions, v => { $("potn").textContent = v; $("bPot").classList.toggle("lock", !v); });
   setT($("bMp"), "n", act.bag.mpots || 0, v => { $("mpn").textContent = v; $("bMp").classList.toggle("lock", !v); });
+  { const b = $("bCh"), C = BL.CHARGE[p.cls], wL = BL.wmLv(h, p.cls), lv = BL.chargeLv(act.chg, wL), sec = lv === 2 && wL >= BL.WM_SECRET && !(act.secCd > 0) && act.mp >= BL.SECRET_MP;      // ปุ่มชาร์จ
+    setT(b, "show", C && !act.form ? "block" : "none", v => { b.style.display = v; });
+    if (C && !act.form) skBtn(b, { def: { type: C.icon, name: act.chg > 0 ? (sec ? "ท่าลับ!" : lv ? `ชาร์จ ${lv}` : "ชาร์จ…") : "ชาร์จ" }, open: true, cd: act.chgCd > 0 && !(act.chg > 0) ? act.chgCd : 0, mp: 0, on: lv > 0 }, 7, "", false); }
+  { const b = $("bArt"), I = !act.form && artInfo(act);                                                                    // ท่าติดเล่มของอาวุธธาตุ
+    setT(b, "show", I ? "block" : "none", v => { b.style.display = v; });
+    if (I) { setT(b, "el", I.E.id, () => b.style.setProperty("--ring", I.E.color)); skBtn(b, { def: { type: I.E.art.icon, name: I.E.art.name }, open: true, cd: I.cd, mp: I.mp }, 7, "", false); } }
   { const b = $("bAwk"), on = act.buff.awake > 0, g = on ? act.buff.awake / EX.AWAKE_TIME : Math.min(1, act.rage / 100);
     setT(b, "g", g.toFixed(2), v => b.style.setProperty("--g", v)); setT(b, "full", !on && act.rage >= 100 ? 1 : 0, v => b.classList.toggle("full", !!v));
     setT(b, "l", on ? `ตื่นพลัง ${Math.ceil(act.buff.awake)}` : act.rage >= 100 ? "ตื่นพลัง!" : `ตื่นพลัง ${Math.floor(act.rage)}%`, v => { b.dataset.l = v; }); }
@@ -1561,7 +1577,7 @@ const hmTile = (icon, title, sub, fn, badge, off) => btn(`${icon}<b>${title}</b>
 function heroBadges() {
   const B = act.bag, h = HN.H(B), day = Math.floor(sim.t / CFG.DAY);
   const ups = act.hero ? SK.SLOTS5.some(i => !SK.skWhy(B, i)) : false, qs = HN.quests(B, sim.world.seed, sim.t).filter(q => !q.done && q.have >= q.need).length;
-  return { gear: act.hero ? gUps(B).length : 0, char: Math.max(0, HN.statLeft(h)), skill: (ups ? SK.skPts(B) : 0) + Math.max(0, HN.skillLeft(h)) + (act.hero ? SK.SLOTS5.filter(i => SK.brPending(B, i) >= 0).length : 0), army: 0, adv: qs + (h.lvls >= 1 && !h.cb ? 1 : 0) };
+  return { gear: act.hero ? gUps(B).length : 0, char: Math.max(0, HN.statLeft(h)), skill: (ups ? SK.skPts(B) : 0) + Math.max(0, HN.skillLeft(h)) + (act.hero ? SK.SLOTS5.filter(i => SK.brPending(B, i) >= 0).length : 0) + (act.hero && [1, 2, 3, 4].some(j => SK.empLv(h) >= WS_REQ[j] && BL.wsLv(h, act.hero.cls, j) < BL.WS_MAX) ? Math.max(0, BL.wsLeft(h, act.hero.cls)) : 0), army: 0, adv: qs + (h.lvls >= 1 && !h.cb ? 1 : 0) };
 }
 function upSkill(i) {
   const B = act.bag, why = SK.skWhy(B, i), p = act.hero; if (!p) return;
@@ -1686,6 +1702,7 @@ function gearDetail(body, B, it, slot) {
     + `<p><b>ค่าเสริม:</b> ${fx.length ? fx.join(" · ") : "ไม่มี (แรงค์ D ขึ้นไปสุ่มได้ 1-3 อย่าง)"}${cur ? `<br><b>ชิ้นที่ใส่อยู่:</b> ${GR.fxLines(cur).join(" · ") || "ไม่มีค่าเสริม"}` : ""}</p>`
     + `<p><b>พลังพิเศษ ★:</b> ${sp ? `${sp.name} — ${sp.text(sp.val)}` : T ? `${GR.SPECIALS[T.sp].name} (ปลดเมื่อเป็นแรงค์ A ขึ้นไป) — ${GR.SPECIALS[T.sp].text(GR.SPECIALS[T.sp].v[0])}` : "ไม่มี"}</p>`
     + `<p><b>ตีบวก:</b> ${it.up ? `+${it.up} (ค่าพลัง +${it.up * 8}%)` : "ยังไม่ได้ตีบวก"} · <b>อัญมณี:</b> ${it.gem ? HN.GEMS[it.gem][0] : "ช่องว่าง"}${S ? ` · <b>ชุด${S.name}:</b> ${S.desc}` : ""}</p>`
+    + (BL.elOf(it) ? `<p><b style="color:${BL.elOf(it).color}">ธาตุ${BL.elOf(it).name}:</b> ตีปกติมีโอกาส ${Math.round(BL.elChance(it) * 100)}% ใส่สถานะ${STATUS[BL.elOf(it).st].name} · ท่าติดเล่ม "${BL.elOf(it).art.name}" (ปุ่มท่าติดเล่มบนจอ หรือคีย์ B · มานา ${BL.ART_MP} · พัก ${BL.ART_CD} วิ${it.q >= 5 ? " · แรงค์ S แรงขึ้น 30%" : ""})</p>` : it.slot === "weapon" ? `<p><b>ธาตุ:</b> ไม่มี (อาวุธแรงค์ A–S มีธาตุและท่าติดเล่ม)</p>` : "")
     + (it.slot === "weapon" ? `<p style="color:#9fd0ff">อาวุธทุกแบบใช้ได้กับทุกอาชีพ ต่างกันที่ค่าพลังและพลังพิเศษ</p>` : "");
   const g = el("div", "gbtns"); body.appendChild(g);
   const done = msg => { bagFix(); if (msg) toast(msg, "good"); $("hmbody")._tab = null; gearSel = null; openHero("gear"); };
@@ -1695,8 +1712,18 @@ function gearDetail(body, B, it, slot) {
     if (it.slot === "charm" && B.eq.charm && B.eq.charm2) for (const sl of ["charm", "charm2"]) if (sl !== c.sl) g.appendChild(goBtn(`ใส่แทน${B.eq[sl].name}`, () => { equip(B, it, sl); sfx("build"); done(`ใส่${it.name}แล้ว`); }, "dark"));
     if (GR.isShort(it)) g.appendChild(goBtn(`ใส่มือรอง${B.eq.off ? ` (แทน${B.eq.off.name})` : ""}<small>ใช้ตอนถือดาบคู่ · ไม่ต้องเหมือนเล่มหลัก</small>`, () => { equip(B, it, "off"); sfx("build"); done(`ใส่${it.name}ที่มือรองแล้ว`); }, "green"));
     g.appendChild(goBtn(`ขาย ${sellPrice(it)} ทอง`, () => { const k = B.items.indexOf(it); if (k >= 0) { B.items.splice(k, 1); B.gold += sellPrice(it); } done(`ขาย${it.name} ได้ ${sellPrice(it)} ทอง`); }, "dark"));
+    { const y = BL.salvage(it); g.appendChild(goBtn(`ย่อยเป็นวัตถุดิบ<small>เหล็ก ${y.iron}${y.ess ? ` · แก่นดันเจี้ยน ${y.ess}` : ""} เข้าคลังประเทศ (ใช้ตีอาวุธ)</small>`, () => salvageItems(B, [it], () => done("")), "dark", me < 0)); }
   }
   g.appendChild(goBtn("ตีบวก / ฝังอัญมณี", () => { closeHero(); openHunter({ it }); }, ""));
+}
+// ย่อยของในกระเป๋าเป็นเหล็กและแก่นดันเจี้ยน เข้าคลังประเทศ (เพดานรวมต่อวัน)
+function salvageItems(B, list, after) {
+  if (me < 0 || !list.length) return; const y = BL.salvageAll(list);
+  order({ type: "salvage", nation: me, items: list.map(it => ({ q: it.q, up: it.up || 0 })) }, r => {
+    if (!r || !r.ok) return toast(r ? r.error : "ย่อยไม่ได้", "bad");
+    for (const it of list) { const k = B.items.indexOf(it); if (k >= 0) B.items.splice(k, 1); } bagFix(); sfx("build");
+    toast(`ย่อย ${r.n} ชิ้น ได้เหล็ก ${r.iron}${r.ess ? ` แก่นดันเจี้ยน ${r.ess}` : ""} เข้าคลังประเทศ${r.iron < y.iron || r.ess < y.ess ? " (ครบเพดานวันนี้ บางส่วนไม่ได้)" : ""}`, "good"); after();
+  });
 }
 function gearPage(body, B, h, p) {
   GR.gearSync(B);
@@ -1719,6 +1746,7 @@ function gearPage(body, B, h, p) {
   const worse = B.items.filter(it => gCmp(B, it).k === "dn" && !it.up), wg = worse.reduce((t, it) => t + sellPrice(it), 0);
   const acts = el("div", "gacts"); body.appendChild(acts);
   acts.appendChild(goBtn(ups.length ? `ใส่ของที่ดีที่สุด<small>ดีกว่าที่ใส่อยู่ ${ups.length} ชิ้น</small>` : `ใส่ครบดีที่สุดแล้ว<small>ไม่มีชิ้นที่ดีกว่า</small>`, () => { gAuto(B); bagFix(); sfx("build"); toast("ใส่ของที่ดีที่สุดให้แล้ว", "good"); openHero("gear"); }, "green", !ups.length));
+  { const y = BL.salvageAll(worse); acts.appendChild(goBtn(worse.length ? `ย่อยของที่แย่กว่า<small>${worse.length} ชิ้น · เหล็ก ${y.iron}${y.ess ? ` แก่น ${y.ess}` : ""} เข้าคลัง</small>` : `ย่อยของที่แย่กว่า<small>ไม่มีชิ้นที่แย่กว่า</small>`, () => choose("ย่อยของที่แย่กว่าที่ใส่อยู่", `ย่อย ${worse.length} ชิ้น (ไม่รวมของที่ตีบวกแล้ว) ได้เหล็ก ${y.iron}${y.ess ? ` และแก่นดันเจี้ยน ${y.ess}` : ""} เข้าคลังประเทศ ใช้ตีอาวุธที่โรงตีเหล็ก · แรงค์ B ขึ้นไปได้แก่น`, [{ html: "<b>ย่อยเลย</b>", fn: () => salvageItems(B, worse, () => openHero("gear")) }, { html: "<b>ไม่ย่อย</b>", fn: () => openHero("gear") }], () => {}), "dark", !worse.length || me < 0)); }
   acts.appendChild(goBtn(worse.length ? `ขายของที่แย่กว่า<small>${worse.length} ชิ้น · ได้ ${wg} ทอง</small>` : `ขายของที่แย่กว่า<small>ไม่มีชิ้นที่แย่กว่า</small>`, () => choose("ขายของที่แย่กว่าที่ใส่อยู่", `ขาย ${worse.length} ชิ้นที่แย่กว่าของที่ใส่ในช่องเดียวกัน (ไม่รวมของที่ตีบวกแล้ว) ได้ ${wg} ทอง`, [{ html: `<b>ขายเลย ได้ ${wg} ทอง</b>`, fn: () => { for (const it of worse) { const k = B.items.indexOf(it); if (k >= 0) { B.items.splice(k, 1); B.gold += sellPrice(it); } } bagFix(); toast(`ขาย ${worse.length} ชิ้น ได้ ${wg} ทอง`, "good"); openHero("gear"); } }, { html: "<b>ไม่ขาย</b>", fn: () => openHero("gear") }], () => openHero("gear")), "dark", !worse.length));
   body.appendChild(hmH(`กระเป๋า ${B.items.length}/30`, "แตะของเพื่อดูรายละเอียด เทียบค่า ใส่ หรือขาย · ของที่ได้ระหว่างล่า ถ้าดีกว่าจะใส่ให้เอง"));
   const chips = el("div", "gchips"); body.appendChild(chips);
@@ -1757,7 +1785,18 @@ const HPAGE = {
     for (const i of SK.SLOTS5) body.appendChild(skCard(i, B, p, E));
     { const cls = p.cls, base = act.base || cls, c2 = h.cls2 && CLASSES[h.cls2] ? h.cls2 : null, ps = PATH_ST[p.nation], S = STATUS[ps];
       body.appendChild(hmH(`สกิลอาวุธ · ${CLASSES[cls].name} (5 ท่า)`, "ท่า 1 คือสกิลอาชีพด้านบน · แตะปุ่ม \"สกิลอาวุธ\" บนจอ (คีย์ X) ปุ่มสกิลใหญ่ทั้ง 4 จะเปลี่ยนเป็นท่า 2-5 · คอมพิวเตอร์กด 6-9 ใช้ได้เลย · แรงขึ้นตามระดับสกิลอาชีพ"));
-      for (let j = 1; j < 5; j++) { const d = wskDef(cls, j), open = E >= WS_REQ[j]; body.appendChild(hmCard(skillIcon(d.icon, 7), 7, `${d.name}${d.ult ? " <small>(ท่าไม้ตาย)</small>" : ""}`, `<span class="lv">${open ? `ท่า ${j + 1}` : `ปลดที่เลเวลจักรพรรดิ ${WS_REQ[j]}`}</span>`, `${d.desc}<br><i>มานา ${d.mp} · พัก ${d.cd} วิ${d.st ? ` · ใส่สถานะ${STATUS[d.st].name}` : ""}</i>`, null)); }
+      { const wL = BL.wmLv(h, cls), x = BL.wmXp(h, cls), nx = BL.WM_XP[Math.min(BL.WM_MAX, wL + 1)], C = BL.CHARGE[cls], S2 = BL.SECRET[cls], pc = BL.parryChance(cls, wL);      // ความชำนาญอาวุธ
+        const bar = `<span class="lv">ขั้น ${wL}/${BL.WM_MAX} · ${wL >= BL.WM_MAX ? "สูงสุด" : `${x}/${nx}`}</span><i style="display:block;width:100%;min-width:150px;height:6px;margin-top:4px;border-radius:3px;background:linear-gradient(90deg,#ffb04a ${wL >= BL.WM_MAX ? 100 : Math.round((x - BL.WM_XP[wL]) / (nx - BL.WM_XP[wL]) * 100)}%,#0006 0)"></i>`;
+        body.appendChild(hmCard(skillIcon("sword", 7), 7, `ความชำนาญ${CLASSES[cls].name} · ${BL.WM_NAME[wL]}`, bar,
+          `ฆ่ามอนตอนถืออาวุธนี้ได้ความชำนาญ (ทั่วไป 1 · หัวหน้า 3 · บอส 10 · มอนที่อ่อนเกินไปไม่นับ) แยกกันทุกอาวุธ<br>ตอนนี้: แรง +${3 * wL}% · ตีเร็วขึ้น ${(1.5 * wL).toFixed(1)}%${pc ? ` · ปัดป้อง ${Math.round(pc * 100)}% สวนกลับแรง ×${BL.riposte(wL).toFixed(2)}` : ""} · ตีปกติชุดละ ${cls === "dual" ? "6 (ท่าพายุคมคู่)" : BL.comboLen(cls)} จังหวะสุดท้ายแรง ×${BL.comboFin(wL).toFixed(2)}${cls === "dual" ? "" : ""}<br>ชาร์จ (ปุ่มชาร์จ หรือกดค้างคีย์ C): ${C ? `"${C.name}"` : ""} ${wL >= BL.WM_CHARGE2 ? "ชาร์จได้ 2 ระดับ (ค้าง 1.1 วิ = เต็มพลัง แรง ×1.9 วงกว้างขึ้น)" : `ระดับ 1 · ขั้น ${BL.WM_CHARGE2} ชาร์จเต็มได้`}<br>${S2 ? (wL >= BL.WM_SECRET ? `<b style="color:#ffd08a">ท่าลับ "${S2.name}" พร้อมแล้ว</b> ชาร์จเต็มแล้วปล่อย (มานา ${BL.SECRET_MP} · พัก ${BL.SECRET_CD} วิ)` : `ขั้น ${BL.WM_SECRET} ปลดท่าลับ "${S2.name}"`) : ""}<br><i>ทุกขั้นได้ 2 แต้มท่า · เหลือ ${BL.wsLeft(h, cls)} แต้ม</i>`,
+          BL.wsUsed(h, cls) ? goBtn("ล้างแต้มท่า", () => { BL.wsReset(h, cls); saveBag(); openHero("skill"); }, "dark") : null)); }
+      for (let j = 1; j < 5; j++) {
+        const d = wskDef(cls, j), open = E >= WS_REQ[j], L = BL.wsLv(h, cls, j), b = BL.wsBr(h, cls, j), w = BL.wsMod(h, cls, j, d, ps), left = BL.wsLeft(h, cls), box = el("span", "hm-btns");
+        if (open && L < BL.WS_MAX) box.appendChild(goBtn(`อัปเป็นระดับ ${L + 1}<small>ใช้ 1 แต้มท่า</small>`, () => { if (BL.wsUp(h, cls, j)) { sfx("level"); saveBag(); } openHero("skill"); }, "green", left < 1));
+        if (open && L >= BL.WS_BR_LV) box.appendChild(goBtn(b ? `แขนง: ${BL.WS_BR[b].name}` : "เลือกแขนง", () => choose(`แขนงของ ${d.name}`, "เปลี่ยนได้ตลอด ไม่เสียแต้ม", [1, 2, 3].map(k => ({ html: `<b>${BL.WS_BR[k].name}${k === b ? " ✔" : ""}</b><span>${k === 3 ? (d.st ? "ศัตรูขยับไม่ได้นานขึ้น 50%" : `ใส่สถานะ${S.name} (เปิดคอมโบ)`) : BL.WS_BR[k].desc}</span>`, fn: () => { BL.wsPick(h, cls, j, k); saveBag(); openHero("skill"); } })), () => openHero("skill")), b ? "" : "gold"));
+        const upTxt = L ? `<br><b style="color:#ffd08a">ระดับ ${L}: แรง ×${w.pk.toFixed(2)} · พัก ×${w.ck.toFixed(2)}${w.mk < 1 ? ` · มานา ×${w.mk}` : ""}${L >= BL.WS_MAX ? ` · ขั้นสุด: ${w.d.n > (d.n || 1) ? `จังหวะ ${w.d.n}` : "วงกว้างขึ้น 25%"}` : `${L < BL.WS_BR_LV ? ` · ระดับ ${BL.WS_BR_LV} เลือกแขนง` : ""} · ระดับ ${BL.WS_MAX} ขั้นสุด`}</b>` : "";
+        body.appendChild(hmCard(skillIcon(d.icon, 7), 7, `${d.name}${d.ult ? " <small>(ท่าไม้ตาย)</small>" : ""}`, `<span class="lv">${open ? `ท่า ${j + 1} · ระดับ ${L}/${BL.WS_MAX}` : `ปลดที่เลเวลจักรพรรดิ ${WS_REQ[j]}`}</span>`, `${d.desc}<br><i>มานา ${Math.round(d.mp * w.mk)} · พัก ${Math.round(d.cd * w.ck * 10) / 10} วิ${w.d.st ? ` · ใส่สถานะ${STATUS[w.d.st].name}` : ""}</i>${upTxt}`, box.children.length ? box : null));
+      }
       body.appendChild(hmH("อาวุธรอง", `สลับกลางสนามได้ทุก ${SWAP_CD} วินาที (ปุ่มลูกศรคู่บนจอ หรือคีย์ Z) · เลือดคงสัดส่วนเดิม · ออกจากร่างแล้วร่างกลับเป็นอาวุธเดิม`));
       body.appendChild(hmCard(skillIcon("swap", 7), 7, c2 ? `อาวุธรอง: ${CLASSES[c2].name}` : "ยังไม่ได้เลือกอาวุธรอง", `<span class="lv">อาวุธหลักของร่างนี้: ${CLASSES[base].name}</span>`, c2 ? WSK[c2].map(d => d.name).join(" · ") : "เลือกได้ฟรี เปลี่ยนเมื่อไรก็ได้",
         goBtn(c2 ? "เปลี่ยน" : "เลือก", () => choose("เลือกอาวุธรอง", "สลับใช้คู่กับอาวุธหลักของร่าง · สกิลอาวุธเปลี่ยนตามอาวุธที่ถืออยู่", Object.keys(CLASSES).filter(k => k !== base).map(k => ({ html: `<b>${CLASSES[k].name}${k === c2 ? " ✔" : ""}</b><span>${WSK[k].map(d => d.name).join(" · ")}</span>`, fn: () => { h.cls2 = k; if (k === "dual" && !h.dualGift) { h.dualGift = 1; const L = Math.max(1, act.hero ? act.hero.lvl : 1), g = [giftShort(act, L, 0), giftShort(act, L, 1)].filter(Boolean); if (g.length) { saveBag(); toast(`อาวุธรอง: ดาบคู่ · ของขวัญ ${g.map(x => x.name).join(" + ")} (ใส่เล่มหนึ่งเป็นอาวุธ อีกเล่มกด "ใส่มือรอง")`, "good"); return openHero("skill"); } } saveBag(); toast(`อาวุธรอง: ${CLASSES[k].name}`, "good"); openHero("skill"); } })), () => openHero("skill")), "green")));
@@ -2278,13 +2317,15 @@ function openTab(k, s) {
         () => order({ type: "shop", nation: me, item: id, lvl }, x => { if (x.ok) { if (id === "potion") act.bag.potions++; else if (id === "mana") act.bag.mpots = (act.bag.mpots || 0) + 1; else act.bag[id]++; saveBag(); sfx("coin"); } toast(x.ok ? `ได้${it.name}แล้ว` : x.error, x.ok ? "good" : "bad"); again(); }), { off: !mk ? "ต้องมีตลาด" : !it.flat && lvl >= 9 ? "สูงสุดแล้ว" : "" }));
     }
     const hasSmith = sim.buildings.some(b => b.nation === me && b.type === "smith");
-    sec("atk", "ตีอาวุธ", `คราฟได้ 90 ชิ้น (อาวุธ 5 ประเภท เกราะ 2 เครื่องราง 2 × 10 ขั้นวัสดุ) ใช้ของในคลัง ของเข้ากระเป๋าผู้ปกครอง${hasSmith ? "" : " · ต้องสร้างโรงตีเหล็กก่อน"}`, hasSmith ? "" : tchip("ต้องมีโรงตีเหล็ก", "no"));
+    const cl = act.hero ? act.hero.lvl : Math.min(60, (HN.H(act.bag).lvls || 0) + 1);
+    sec("atk", "ตีอาวุธ", `คราฟได้ 90 ชิ้น (อาวุธ 5 ประเภท เกราะ 2 เครื่องราง 2 × 10 ขั้นวัสดุ) ใช้ของในคลัง ของเข้ากระเป๋าผู้ปกครอง · เลเวลของ = เลเวลผู้กล้า (${cl}) · เหล็กและแก่นดันเจี้ยนได้จากฆ่ามอน (บอสได้แก่นแน่นอน) และย่อยของในกระเป๋า${hasSmith ? "" : " · ต้องสร้างโรงตีเหล็กก่อน"}`, hasSmith ? `${chip("arms", Math.floor(nat.iron || 0), "เหล็ก")}${chip("path", nat.ess || 0, "แก่นดันเจี้ยน")}` : tchip("ต้องมีโรงตีเหล็ก", "no"));
     const g3 = add(el("div", "grp"));
     const costText = c => [c.wood ? `ไม้ ${c.wood}` : "", c.iron ? `เหล็ก ${c.iron}` : "", c.stone ? `หิน ${c.stone}` : "", `ทอง ${c.gold}`, c.ess ? `แก่นดันเจี้ยน ${c.ess}` : "", c.arms ? "อาวุธแปรรูป 1" : ""].filter(Boolean).join(" ");
     WTYPES.forEach((ty, ti) => g3.appendChild(btn(`${gearIc(WEAPONS[ti * 10 + 2].item, 20)}${ty.name}`, () => choose(`ตี${ty.name}`, `${KINDS[ty.slot]} · ${ty.desc} · เลือกขั้นวัสดุ ยิ่งสูงยิ่งแรงและต้องมียศสูงขึ้น`, WEAPONS.filter(w => w.type === ti).map(w => {
       const c = w.cost, lock = rulerRank(nat) < w.rank ? `ต้องมียศ${RULER[w.rank].name}` : "", can = !lock && Object.keys(c).every(k => (nat[k] || 0) >= c[k]);
-      return { off: !can, html: `${gearIc(w.item)}<b style="color:${RARITY[w.item.q].color}">${w.item.name}</b><span>${itemText(w.item)} · ${costText(c)}${lock ? ` · ${lock}` : ""}</span>`,
-        fn: () => { if (act.bag.items.length >= 30) return toast("กระเป๋าเต็ม (30 ชิ้น) ขายของที่ไม่ใช้ก่อน", "bad"); order({ type: "craft", nation: me, item: w.id }, r => { if (!r.ok) return toast(r.error, "bad"); const it = { ...WEAPONS[r.id].item, id: Date.now() % 1e9 }, sl = slotOf(act.bag, it), cur = act.bag.eq[sl];
+      const ci = craftItem(w.id, cl);
+      return { off: !can, html: `${gearIc(ci)}<b style="color:${RARITY[ci.q].color}">${ci.name} <small>ลว.${ci.lvl}</small></b><span>${itemText(ci)} · ${costText(c)}${lock ? ` · ${lock}` : ""}</span>`,
+        fn: () => { if (act.bag.items.length >= 30) return toast("กระเป๋าเต็ม (30 ชิ้น) ขายของที่ไม่ใช้ก่อน", "bad"); order({ type: "craft", nation: me, item: w.id }, r => { if (!r.ok) return toast(r.error, "bad"); const it = { ...craftItem(r.id, cl), id: Date.now() % 1e9 }, sl = slotOf(act.bag, it), cur = act.bag.eq[sl];
           if (!cur || itemScore(it) > itemScore(cur)) { if (cur) act.bag.items.push(cur); act.bag.eq[sl] = it; toast(`ตี${it.name}สำเร็จ และสวมแล้ว`, "good"); } else { act.bag.items.push(it); toast(`ตี${it.name}สำเร็จ อยู่ในกระเป๋า`, "good"); } saveBag(); sfx("build"); again(); }); } };
     }), () => {}), { off: !hasSmith })));
   } else {
@@ -2628,7 +2669,9 @@ function homeInput() {                              // ทิศที่ต้�
 }
 
 /* ---------- วงรอบหลัก ---------- */
-let heroAt = 0, bagAt = 0, soloSaved = 0;
+let heroAt = 0, bagAt = 0, soloSaved = 0, lootAt = 0;
+// วัตถุดิบที่เก็บจากมอน (เหล็ก แก่นดันเจี้ยน) ส่งเข้าคลังประเทศเป็นรอบ ๆ
+function flushLoot() { const L = act.loot; if (!L || me < 0 || !(L.iron >= 1 || L.ess >= 1)) return; const i = Math.min(BL.LOOT_IRON, L.iron), e = Math.min(BL.LOOT_ESS, L.ess); L.iron -= i; L.ess -= e; order({ type: "loot", nation: me, iron: i, ess: e }, () => {}); }
 function frameBody(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now; frameDt = dt;
   acc += dt * speed;
@@ -2636,8 +2679,9 @@ function frameBody(now) {
   if (!net) while (ticks-- > 0) step(sim);
   weekTick(now);
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
-    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = false; input.path = -1; input.wsk = 0; input.aim = null; drawMini(now); partyTick(now);
+    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = false; input.path = -1; input.wsk = 0; input.aim = null; drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
+    if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
     if (net && act.hero && now - heroAt > 200) { heroAt = now; net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
     const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร
     for (const e of act.events) sfx(e.type === "slash" ? "swing" : e.type === "hit" ? "hit" : e.type === "levelup" ? "level" : e.type === "poof" ? "kill" : "skill");

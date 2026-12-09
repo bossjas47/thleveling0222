@@ -111,7 +111,7 @@ export function perilCommand(s, nat, cmd, api) {
   const fail = error => ({ ok: false, error }), P = peril(s);
   if (cmd.type === "gateClear") {
     const i = P.gates.findIndex(g => g.id === cmd.id); if (i < 0) return fail("เกตนี้ปิดไปแล้ว");
-    const g = P.gates[i], gold = 60 * (g.rank + 1), ess = 1 + Math.floor(g.rank / 2); P.gates.splice(i, 1);
+    const g = P.gates[i], gold = 60 * (g.rank + 1), ess = 2 + g.rank; P.gates.splice(i, 1);
     nat.gold += gold; nat.ess = (nat.ess || 0) + ess; nat.renown = (nat.renown || 0) + g.rank + 1; nat.gatesWon = (nat.gatesWon || 0) + 1;
     weekAdd(s, nat, "gate", g.rank + 1, api.news);   // จันทร์เลือด: แต้มเกตตามแรงค์
     for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${nat.name}เคลียร์เกตระดับ ${GATE_RANKS[g.rank]} สำเร็จ`, g.x, g.y, "เกตปิดแล้ว", o === nat ? "good" : "");

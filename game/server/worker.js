@@ -6,6 +6,7 @@ import STATIC from "./static.gen.js";
 import { CFG, NATIONS, CLASSES } from "../src/config.js";
 import { generateWorld } from "../src/world.js";
 import { RANKS, RANK_MAX, gearUp, cleanFx } from "../src/gear.js";
+import { MAT_DAY, LOOT_IRON, LOOT_ESS, salvageAll } from "../src/blade.js";
 import { allied } from "../src/society.js";
 import { weekNow } from "../src/weekly.js";
 import { createSim, step, command, serializeSim, restoreSim, simHash, applyHero, hashTiles } from "../src/sim.js";
@@ -170,6 +171,12 @@ export class World extends DurableObject {
       if (!pl.dep || pl.dep.day !== day) pl.dep = { day, amt: 0 };
       const amt = clamp(Math.floor(Number(cmd.amt) || 0), 0, 300 + 200 * top - pl.dep.amt);
       cmd.amt = amt; pl.dep.amt += amt;
+    }
+    if ((cmd.type === "loot" || cmd.type === "salvage") && pl) {   // วัตถุดิบเข้าคลัง: จำกัดรวมต่อผู้เล่นต่อวันในเกม (ดรอปและย่อยรวมกัน)
+      const day = Math.floor(this.sim.t / CFG.DAY); if (!pl.mat || pl.mat.day !== day) pl.mat = { day, iron: 0, ess: 0 };
+      const ri = Math.max(0, MAT_DAY.iron - pl.mat.iron), re = Math.max(0, MAT_DAY.ess - pl.mat.ess);
+      if (cmd.type === "loot") { cmd.iron = clamp(Math.floor(Number(cmd.iron) || 0), 0, Math.min(LOOT_IRON, ri)); cmd.ess = clamp(Math.floor(Number(cmd.ess) || 0), 0, Math.min(LOOT_ESS, re)); pl.mat.iron += cmd.iron; pl.mat.ess += cmd.ess; }
+      else { if (!Array.isArray(cmd.items)) return false; cmd.items = cmd.items.slice(0, 40).map(x => ({ q: clamp(Math.floor(Number(x && x.q) || 0), 0, 5), up: clamp(Math.floor(Number(x && x.up) || 0), 0, 10) })); const o = salvageAll(cmd.items); cmd.cap = { iron: Math.min(o.iron, ri), ess: Math.min(o.ess, re) }; pl.mat.iron += cmd.cap.iron; pl.mat.ess += cmd.cap.ess; }
     }
     if (cmd.type === "burn" || cmd.type === "crush") {   // เปลี่ยนแผนที่ถาวร: จำกัดความถี่ต่อผู้เล่น
       if (!hero || !pl) return false; const now = Date.now(), k = cmd.type + "At";

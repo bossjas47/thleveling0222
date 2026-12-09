@@ -1,6 +1,7 @@
 // อุปกรณ์แบ่งตามแรงค์ E D C B A S
 // แรงค์กำหนด: ความแรงของค่าพลังหลัก · จำนวนค่าเสริมสุ่ม (0-3) · คุณสมบัติพิเศษประจำประเภท (A ขั้นหนึ่ง S ขั้นสอง)
-// ไฟล์นี้ไม่ใช้ DOM และไม่ import อะไร: ตัวจำลอง เซิร์ฟเวอร์ และหน้าจอใช้ร่วมกันได้
+// ไฟล์นี้ไม่ใช้ DOM: ตัวจำลอง เซิร์ฟเวอร์ และหน้าจอใช้ร่วมกันได้
+import { elSync } from "./blade.js";
 
 export const RANKS = [
   { id: "E", word: "ธรรมดา",   color: "#b8b2a0", k: 1,   subs: 0, rf: 0.8 },
@@ -96,6 +97,7 @@ export function makeGear(rand, id, ty, q, lvl, sets = 4) {
   for (const s of ["atk", "def", "hp"]) if (T[s]) it[s] = Math.round(T[s] * k);
   const fx = rollAffixes(rand, T.slot, q); if (Object.keys(fx).length) it.fx = fx;
   if (q >= 3 || (q >= 1 && rand() < 0.4)) it.set = Math.floor(rand() * sets) % sets;
+  elSync(it);                                         // อาวุธแรงค์ A–S ได้ธาตุประจำเล่ม
   return it;
 }
 // สุ่มประเภทจากช่อง
@@ -133,7 +135,7 @@ export function gearUp(it) {
   it.gv = 2; return it;
 }
 export function gearSync(bag) {
-  if (!bag) return; for (const it of bag.items || []) gearUp(it); for (const s in bag.eq || {}) gearUp(bag.eq[s]);
+  if (!bag) return; for (const it of bag.items || []) elSync(gearUp(it)); for (const s in bag.eq || {}) elSync(gearUp(bag.eq[s]));
 }
 
 // รวมค่าเสริมและคุณสมบัติพิเศษจากของที่ใส่อยู่ · คุณสมบัติชนิดเดียวกันไม่ซ้อน ใช้ชิ้นที่แรงที่สุด
@@ -162,5 +164,6 @@ export function cleanFx(it, o) {
     if (Object.keys(fx).length) o.fx = fx;
   }
   if (it.gv === 2) o.gv = 2;
+  if (o.slot === "weapon" && (o.q | 0) >= 4 && Number.isInteger(it.el) && it.el >= 0 && it.el < 6) o.el = it.el;      // ธาตุประจำอาวุธ A–S
   return o;
 }
