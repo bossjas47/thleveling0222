@@ -144,7 +144,7 @@ export function dailySociety(s, api) {
     nat.mood = m; nat.happy = cnt ? Math.round(sum / cnt) : 60;
     nat.thirsty = dry > 0; nat.dry = dry; nat.sickCount = sick; nat.raisedDay = 0;
     // สายที่ไม่มีลูก (เงา): ประเทศที่ไม่มีผู้เล่นคุมมีเงาเร่ร่อนมาเข้าร่วมเอง ไม่อย่างนั้นจะสูญพันธุ์
-    if (P.noBirth && !nat.player && nat.pop < nat.popCap && api.rand(s) < 0.5) addShadow(s, api, nat);
+    if (P.noBirth && !nat.player && !nat.dormant && nat.pop < nat.popCap && api.rand(s) < 0.5) addShadow(s, api, nat);
   }
   // ความสัมพันธ์: คู่สัญญาสนิทขึ้นช้า ๆ ที่เหลือค่อย ๆ ลืมเรื่องเก่า
   for (let a = 0; a < 7; a++) for (let b = a + 1; b < 7; b++) {

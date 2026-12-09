@@ -622,3 +622,21 @@ console.log("ผ่าน");
     const sh = s.people.find(p => p.shade && p.alive); if (sh) { A.ess = 2; A.gold = 100; const m0 = lifeMax(sh); if (!command(s, { type: "shadeUp", nation: sh.nation, person: sh.id }).ok && sh.nation === 1) throw new Error("เลื่อนเงาไม่ได้"); if (sh.elite && !(lifeMax(sh) > m0)) throw new Error("เงาชั้นยอดต้องแกร่งขึ้น"); } }
   console.log("มหากาพย์ 2: ผ่าน");
 }
+{
+  // โลกใหม่: สายที่ยังไม่มีใครเลือกยังไม่เกิด · สุ่มจุดเกิด · เริ่มจากศูนย์ · ผู้อพยพมาสมทบ (ยกเว้นเงา)
+  const { PATHS } = await import("../src/config.js");
+  const w = generateWorld(), s = createSim(w, { fresh: true }), run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
+  run(1440 * 3);
+  if (s.people.length || s.nations.some(q => !q.dormant) || s.beasts.some(b => b.target >= 0) || s.news.length) throw new Error("โลกว่างต้องนิ่ง");
+  if (command(s, { type: "build", nation: 5, kind: "house", x: 10, y: 10 }).ok) throw new Error("ประเทศที่ยังไม่เกิดต้องสั่งไม่ได้");
+  if (!command(s, { type: "join", nation: 5 }).ok) throw new Error("เลือกสายไม่ได้");
+  const A = s.nations[5]; if (A.dormant || (A.cx === w.caps[5][0] && A.cy === w.caps[5][1]) || s.bgrid[A.cy * w.n + A.cx] !== A.capital.id) throw new Error("ต้องสุ่มจุดเกิดใหม่");
+  if (A.pop !== 3 || s.buildings.some(b => b.nation === 5 && b.type !== "capital" && b.type !== "gone")) throw new Error("ต้องเริ่มจากศูนย์ มีแค่ผู้บุกเบิก " + A.pop);
+  if (command(s, { type: "attack", nation: 5, target: 2 }).ok) throw new Error("ตีประเทศที่ยังไม่เกิดต้องไม่ได้");
+  run(1440 * 2); if (!(A.pop > 3)) throw new Error("ผู้อพยพต้องมาสมทบ " + A.pop);
+  const sh = s.nations.findIndex((q, i) => PATHS[i].noBirth); command(s, { type: "join", nation: sh }); const B = s.nations[sh];
+  if (Math.hypot(B.cx - A.cx, B.cy - A.cy) < 40) throw new Error("จุดเกิดต้องห่างกัน");
+  const p0 = B.pop; run(1440 * 2); if (B.pop > p0) throw new Error("สายเงาต้องไม่มีผู้อพยพ");
+  console.log(`โลกใหม่: ${A.name}เกิดที่ ${A.cx},${A.cy} ประชากร ${A.pop} · ${B.name}เกิดที่ ${B.cx},${B.cy} ประชากร ${B.pop}`);
+  console.log("โลกใหม่: ผ่าน");
+}

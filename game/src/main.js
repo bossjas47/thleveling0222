@@ -22,7 +22,7 @@ import { ic } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
 import { buildHeroArt, HERO } from "./heroart.js";
 
-const world = generateWorld(), origTiles = world.tile.slice(), sim = createSim(world), n = world.n;
+const world = generateWorld(), origTiles = world.tile.slice(), sim = createSim(world, { fresh: true }), n = world.n;
 const spr = buildSprites(), art = buildArt();
 const shade = new Float32Array(n * n);      // แสงเงาตามความชัน แสงมาจากซ้ายบน
 const decorOf = new Int8Array(n * n).fill(-1);
@@ -91,7 +91,7 @@ function smooth(key, x, y, dur) {
 let roads = [], roadKey = "";
 function buildRoads() {
   const set = new Set();
-  for (const nat of sim.nations) {
+  for (const nat of sim.nations) { if (nat.dormant) continue;
     const done = [[nat.cx, nat.cy + 2]], rest = sim.buildings.filter(b => b.nation === nat.id && b.type !== "gone" && b.type !== "capital" && b.type !== "farm").map(b => [b.x, b.y + 1]);
     for (let dx = -1; dx <= 1; dx++) for (let dy = 2; dy <= 3; dy++) set.add((nat.cy + dy) * n + nat.cx + dx);
     while (rest.length) {
@@ -166,7 +166,7 @@ function draw(c) {
       ctx.drawImage(art.farms, st * 16, 0, 16, 16, SX(b.x), SY(b.y), SX(b.x + 1) - SX(b.x), SY(b.y + 1) - SY(b.y));
     } else ents.push({ y: b.y + 1, b });
   }
-  for (const nat of sim.nations) {
+  for (const nat of sim.nations) { if (nat.dormant) continue;
     if (!vis(nat.cx, nat.cy, 6)) continue;
     if (detail) ents.push({ y: nat.cy + 1.5, nat });
     else {
@@ -224,7 +224,7 @@ function draw(c) {
     ctx.drawImage(live.canvas, Math.round(cam.x + wx * s - live.ox * k), Math.round(cam.y + wy * s - live.oy * k), Math.round(live.w * k), Math.round(live.h * k));
   };
   if (detail) {
-    for (const nat of sim.nations) {
+    for (const nat of sim.nations) { if (nat.dormant) continue;
       if (!vis(nat.cx, nat.cy, 5)) continue;
       const a = fxl.forCapital(nat.id, night > 0.2);
       if (a) { used.add(a.live); put(a.live, nat.cx + 3.6, nat.cy + 2.0, a.scale); }
@@ -261,7 +261,7 @@ function draw(c) {
   }
 
   ctx.font = `600 ${12 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-  for (const nat of sim.nations) {
+  for (const nat of sim.nations) { if (nat.dormant) continue;
     if (!vis(nat.cx, nat.cy, 4) || !explored(nat.cx, nat.cy)) continue;
     const px = SX(nat.cx + 0.5), py = detail ? SY(nat.cy - 4.5) : SY(nat.cy + 0.5) - 8 * dpr;
     const lord = sim.realm.lord[nat.id], label = lord >= 0 ? `${nat.name} (เมืองขึ้นของ${sim.nations[lord].name})` : nat.name;
@@ -787,7 +787,7 @@ function rule(id) {                                // เริ่มปกค�
 function pickNation(note) {
   const owner = id => net ? net.players.find(p => p.nation === id) : null;
   choose("เจ็ดอาณาจักร", note || (net ? `ห้อง ${net.room} · เลือกประเทศที่คุณจะปกครอง แต่ละสายมีได้คนเดียว` : "เลือกประเทศที่คุณจะปกครอง"), sim.nations.map(nat => ({
-    html: `<i style="background:${nat.color}"></i>${nat.name}<span>${owner(nat.id) ? "ของ " + esc(owner(nat.id).name) : PATHS[nat.id].race}</span>`, off: !!owner(nat.id),
+    html: `<i style="background:${nat.color}"></i>${nat.name}<span>${owner(nat.id) ? "ของ " + esc(owner(nat.id).name) : PATHS[nat.id].race}${nat.dormant ? " · ยังไม่เกิด เลือกแล้วจะสุ่มจุดเกิด" : ""}</span>`, off: !!owner(nat.id),
     fn: () => { if (net) net.claim(nat.id); else { command(sim, { type: "join", nation: nat.id }); rule(nat.id); incarnate(); } },
   })));
 }
@@ -1031,7 +1031,7 @@ function openTab(k, s) {
         if (fl) note("", `${ic("trade")}กองเรือ ${fl.n} ลำ${fl.back ? "กำลังกลับท่า" : fl.kind === "raid" ? `กำลังไปปล้น${sim.nations[fl.to].name}` : "กำลังออกล่าสมบัติ"}`, fl.note || "");
         grp([[`ต่อเรือรบ (ไม้ ${SHIP_COST.wood} ทอง ${SHIP_COST.gold})`, () => order({ type: "ship", nation: me }, say(r => `มีเรือรบ ${r.ships} ลำ`)), undefined, nat.wood < SHIP_COST.wood || nat.gold < SHIP_COST.gold], [`${ic("gold")}ออกล่าสมบัติ (ทั้งกองเรือ)`, () => order({ type: "sail", nation: me, kind: "hunt" }, say(r => `กองเรือ ${r.n} ลำออกทะเลแล้ว`)), undefined, !!fl || nat.ships < 1]]);
         hd("ปล้นทางทะเล: กำแพงกันไม่ได้ เรือรบของเป้าหมายเท่านั้นที่ป้องกัน · ปล้นได้สูงสุด 15% ของคลัง");
-        grp(sim.nations.filter(o => o.id !== me).map(o => [`<i style="background:${o.color}"></i>ปล้น${o.name} (เรือ ${o.ships || 0})`, () => order({ type: "sail", nation: me, kind: "raid", target: o.id }, say(r => `กองเรือ ${r.n} ลำออกไปปล้นแล้ว`)), undefined, !!fl || nat.ships < 1]));
+        grp(sim.nations.filter(o => !o.dormant && o.id !== me).map(o => [`<i style="background:${o.color}"></i>ปล้น${o.name} (เรือ ${o.ships || 0})`, () => order({ type: "sail", nation: me, kind: "raid", target: o.id }, say(r => `กองเรือ ${r.n} ลำออกไปปล้นแล้ว`)), undefined, !!fl || nat.ships < 1]));
       }
     } else
     if (sub === "front") {
@@ -1095,7 +1095,7 @@ function openTab(k, s) {
         }, { cls: "mini", on: true })); }
       hd("เป้าหมาย");
       const wait = nat.curseAt > sim.t ? Math.ceil((nat.curseAt - sim.t) / 60) : 0;
-      for (const o of sim.nations) {
+      for (const o of sim.nations) { if (o.dormant) continue;
         if (o.id === me) continue;
         const pal = allied(sim, me, o.id), r = el("div", "ncard", `<div><i style="background:${o.color}"></i><b>${o.name}</b> <small>${adv(o.id)} · ${ic("pop")}${o.pop} ${ic("troop")}${o.troops}${pal ? ` · ${ic("pact")}มีสัญญา` : ""} · ${ic("hold")}${Math.round(o.hold)}${bound(sim, me, o.id) ? ` · ${ic("vassal")}${lordOf(sim, o.id) === me ? "เมืองขึ้นของเรา" : "เจ้าประเทศราช"}` : ""}</small></div>`), g = el("div", "grp"), no = pal || bound(sim, me, o.id);
         g.appendChild(btn(`${ic("army")}ยกทัพ ${nat.troops}`, () => order({ type: "attack", nation: me, target: o.id }, say(`ยกทัพไปตี${o.name}แล้ว`)), { off: no || nat.troops < 1 || away.length > 0 }));
@@ -1114,7 +1114,7 @@ function openTab(k, s) {
     }
     for (const e of sim.envoys.filter(e => e.from === me)) note("", `${ic("envoy")}ทูตของคุณกำลังเดินทาง`, `ไป${sim.nations[e.to].name} เพื่อเสนอ${KIND[e.level]}`, () => { lookAt(Math.floor(e.x), Math.floor(e.y)); closeSheet(); });
     hd("สนธิสัญญาไม่รุกราน: โจมตีและก่อเหตุใส่กันไม่ได้ · พันธมิตรทางทหาร: ส่งหน่วยพิเศษมาช่วยป้องกันเมืองกัน · บรรณาการและการค้าทำให้สนิทขึ้น");
-    for (const o of sim.nations) {
+    for (const o of sim.nations) { if (o.dormant) continue;
       if (o.id === me) continue;
       const pal = allied(sim, me, o.id), lg = leagued(sim, me, o.id), rel = Math.round(relOf(sim, me, o.id)), sent = sim.envoys.some(e => e.from === me && e.to === o.id) || sim.proposals.some(p => p[0] === me && p[1] === o.id);
       const r = el("div", "ncard", `<div><i style="background:${o.color}"></i><b>${o.name}</b> <small>${PATHS[o.id].race} · ${ruler(o)}</small></div>
@@ -1133,11 +1133,11 @@ function openTab(k, s) {
       if (temples) { hd(`เทพประจำสาย: ${DEITIES[me].name}`); POWERS[me].forEach((P, i) => { const d = note(nat.faith >= P[1] ? "good" : "", `${DEITIES[me].name}: ${P[0]} · ศรัทธา ${P[1]}`, P[2] + " "); d.appendChild(btn("ขอพร", () => order({ type: "miracle", nation: me, kind: "divine", power: i }, say(r => r.text)), { cls: "mini", off: nat.faith < P[1] })); });
         for (const k in MIRACLES) { const M = MIRACLES[k]; if (M.target || k === "divine") continue; const d = note(nat.faith >= M.cost ? "good" : "", `${M.name} · ศรัทธา ${M.cost}`, M.desc + " "); d.appendChild(btn("ขอปาฏิหาริย์", () => order({ type: "miracle", nation: me, kind: k }, say(r => r.text)), { cls: "mini", off: nat.faith < M.cost })); }
         hd(`${MIRACLES.preach.name} · ศรัทธา ${MIRACLES.preach.cost} · ${MIRACLES.preach.desc}`);
-        grp(sim.nations.filter(o => o.id !== me).map(o => [`<i style="background:${o.color}"></i>${o.name} (${o.pop} คน)`, () => order({ type: "miracle", nation: me, kind: "preach", target: o.id }, say(r => r.text)), undefined, nat.faith < MIRACLES.preach.cost])); }
+        grp(sim.nations.filter(o => !o.dormant && o.id !== me).map(o => [`<i style="background:${o.color}"></i>${o.name} (${o.pop} คน)`, () => order({ type: "miracle", nation: me, kind: "preach", target: o.id }, say(r => r.text)), undefined, nat.faith < MIRACLES.preach.cost])); }
       hd(`${ic("crown")}ราชวงศ์ · ผู้ปกครององค์ที่ ${nat.gen} · อีกราว ${left} ปีจะผลัดแผ่นดิน (ความสุขต่ำกว่า 40 ตอนนั้นจะเกิดศึกชิงบัลลังก์) · มรดกสะสม ${nat.legacy}: ฤดูกาลหน้าเริ่มด้วยทอง +${Math.min(500, 50 * nat.legacy)} บารมี +${Math.min(100, 10 * nat.legacy)}`);
       { const h = nat.heir ? sim.people.find(p => p.id === nat.heir && p.alive) : null; const d = note(h ? "good" : "", h ? `ทายาท: ${h.name} · อายุ ${Math.floor(ageYears(sim, h))} ปี${h.cls ? ` · ${CLASSES[h.cls].name} เลเวล ${h.lvl || 1}` : ""}` : "ยังไม่มีทายาท (ราชสำนักจะเลือกให้ในวันถัดไป)", "ทายาทเป็นคนจริงในเมือง มีเครื่องหมายสีม่วงเหนือหัว ถ้ารอดถึงวันผลัดแผ่นดินจะขึ้นครองอย่างราบรื่น บารมีเพิ่มตามเลเวล (สูงสุด +10) ถ้าตายก่อนจะเกิดศึกชิงบัลลังก์ · เปลี่ยนทายาทได้โดยแตะคนบนแผนที่แล้วกด ตั้งเป็นทายาท "); if (h) d.appendChild(btn(ic("world"), () => { lookAt(Math.floor(h.x), Math.floor(h.y)); closeSheet(); }, { cls: "mini" })); }
       if (sp >= 0) { const o = sim.nations[sp], c = consortOf(sim, me, sp), d = note("good", `เกี่ยวดองกับ <i style="background:${o.color}"></i>${o.name}`, `${c ? `คู่อภิเษก: ${c.name} อยู่ในเมืองเรา (มีเครื่องหมายราชวงศ์) ` : "คู่อภิเษกกำลังเดินทางมา "}· ทั้งสองประเทศได้ทองวันละ 10 และโจมตีกันไม่ได้ · ผลัดแผ่นดินราบรื่นได้บารมีเพิ่ม +3 · ถ้าคู่อภิเษกฝ่ายใดสิ้นชีวิต พันธะสิ้นสุดทันที ต้องคุ้มครองให้ดี `); if (c) d.appendChild(btn(ic("world"), () => { lookAt(Math.floor(c.x), Math.floor(c.y)); closeSheet(); }, { cls: "mini" })); d.appendChild(btn("หย่า (ความสัมพันธ์ −40)", () => order({ type: "divorce", nation: me }, say("หย่าขาดแล้ว")), { cls: "mini" })); }
-      else { hd("อภิเษกสมรสข้ามประเทศ: สินสอด 100 ทอง · ประเทศที่ระบบคุมต้องมีความสัมพันธ์ +10 ขึ้นไป · ผู้เล่นต้องมีสนธิสัญญากันก่อน"); grp(sim.nations.filter(o => o.id !== me && spouseOf(sim, o.id) < 0).map(o => [`<i style="background:${o.color}"></i>${o.name}`, () => order({ type: "marry", nation: me, target: o.id }, say("ราชวงศ์เกี่ยวดองกันแล้ว")), undefined, nat.gold < 100])); }
+      else { hd("อภิเษกสมรสข้ามประเทศ: สินสอด 100 ทอง · ประเทศที่ระบบคุมต้องมีความสัมพันธ์ +10 ขึ้นไป · ผู้เล่นต้องมีสนธิสัญญากันก่อน"); grp(sim.nations.filter(o => !o.dormant && o.id !== me && spouseOf(sim, o.id) < 0).map(o => [`<i style="background:${o.color}"></i>${o.name}`, () => order({ type: "marry", nation: me, target: o.id }, say("ราชวงศ์เกี่ยวดองกันแล้ว")), undefined, nat.gold < 100])); }
     } else
     if (sub === "quest") {
       const rk = rulerRank(nat), nx = RULER[rk + 1], qs = questState(sim, nat);
@@ -1507,7 +1507,6 @@ function awayReport() {
 let started = false;
 function begin() { if (started) return; started = true; sim.events.length = 0; requestAnimationFrame(frame); }
 function startSolo() {
-  for (let i = 0; i < CFG.DAY * 40; i++) step(sim);   // โลกเดินมาแล้ว 40 วันก่อนผู้เล่นเข้ามา
   sim.events.length = 0; sim.dirty.length = 0;
   begin(); pickNation();
 }

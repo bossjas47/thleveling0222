@@ -61,14 +61,47 @@ export function createSim(world, opt = {}) {
     };
     s.nations.push(nat);
     nat.capital = addBuilding(s, "capital", id, cx, cy);
-    for (let i = 0; i < CFG.START_POP; i++) {
+    if (opt.fresh) { nat.dormant = true; nat.food = 0; nat.wood = 0; }       // โลกใหม่: สายที่ยังไม่มีใครเลือกยังไม่เกิด
+    for (let i = 0; i < (opt.fresh ? 0 : CFG.START_POP); i++) {
       const age = 16 + rand(s) * 14;
       addPerson(s, id, cx + 0.5, cy + 0.5, i % 2 ? "M" : "F", s.t - age * yearMin, 0, 0);
     }
     refreshStats(s, nat);
   });
   initEconomy(s); initSociety(s); initRealm(s); assignHomes(s);
+  if (opt.fresh) s.realm.fresh = 1;
   return s;
+}
+// ปลุกประเทศที่เพิ่งมีผู้เล่นเลือก: สุ่มจุดเกิดบนแผ่นดินที่อยู่ได้ ห่างจากประเทศอื่น เริ่มจากศูนย์ มีผู้บุกเบิกไม่กี่คน
+export function awaken(s, nat) {
+  const w = s.world, n = w.n, SEA = CFG.SEA, awake = s.nations.filter(o => !o.dormant && o.id !== nat.id), F = s.realm && s.realm.fr, marks = F ? [...(F.dungeons || []), ...(F.points || [])] : [];
+  const ok = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const i = (y + dy) * n + x + dx; if (!passable(w.tile[i]) || (s.bgrid[i] >= 0 && s.buildings[s.bgrid[i]].nation !== nat.id)) return false; } return buildable(w.tile[y * n + x]); };
+  let cand = [];
+  for (const gap of [90, 60, 40, 0]) {
+    for (let y = 40; y < n - 40; y += 5) for (let x = 40; x < n - 40; x += 5) {
+      const i = y * n + x; if (!(w.elev[i] > SEA + 0.02 && w.elev[i] < 0.62 && w.temp[i] > 0.24) || !ok(x, y)) continue;
+      if (awake.some(o => hyp(o.cx - x, o.cy - y) < gap) || marks.some(m => hyp(m.x - x, m.y - y) < 14)) continue;
+      cand.push(i);
+    }
+    if (cand.length) break;
+  }
+  const b = nat.capital, i = cand.length ? cand[Math.floor(rand(s) * cand.length)] : b.y * n + b.x, x = i % n, y = (i / n) | 0;
+  s.bgrid[b.y * n + b.x] = -1; b.x = x; b.y = y; s.bgrid[i] = b.id; nat.cx = x; nat.cy = y;
+  nat.dormant = false; nat.food = 45; nat.wood = 25; nat.bornAt = s.t;
+  const k = PATHS[nat.id].noBirth ? 4 : 3, year = DAY * CFG.DAYS_PER_SEASON * 4;
+  for (let j = 0; j < k; j++) addPerson(s, nat.id, x + 0.5, y + 1.5, j % 2 ? "M" : "F", s.t - (18 + rand(s) * 8) * year, 0, 0);
+  refreshStats(s, nat); assignHomes(s);
+  for (const o of s.nations) if (o.player && o.id !== nat.id && !o.dormant) news(s, o, "quest", `${nat.name}ถือกำเนิดขึ้นบนแผ่นดินนี้แล้ว`, x, y, "ประเทศใหม่", "");
+}
+// ผู้อพยพ: โลกใหม่ ประชากรเดินทางมาสมทบเองเรื่อย ๆ ตราบที่มีบ้านและอาหาร (สายเงาไม่มี ต้องสกัดเงาเอง)
+function migrants(s) {
+  const hour = Math.floor(s.t / 60), year = DAY * CFG.DAYS_PER_SEASON * 4;
+  for (const nat of s.nations) {
+    if (nat.dormant || PATHS[nat.id].noBirth || nat.pop >= nat.popCap || nat.food < 10) continue;
+    const every = nat.pop < 12 ? 4 : nat.pop < 30 ? 10 : 24; if ((hour + nat.id) % every) continue;
+    const p = addPerson(s, nat.id, nat.cx + 0.5, nat.cy + 1.5, rand(s) < 0.5 ? "M" : "F", s.t - (16 + rand(s) * 14) * year, 0, 0);
+    nat.pop++; logEvent(s, nat.id, `${p.name} อพยพมาอยู่ด้วย`);
+  }
 }
 
 function addBuilding(s, type, nation, x, y) {
@@ -581,10 +614,12 @@ const API = { news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo,
 function resetSeason(s) {
   const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), keep = s.nations.map(q => [q.gen || 1, q.legacy || 0]), dirty = s.dirty, events = s.events;
   for (let i = 0; i < w.base.length; i++) if (w.tile[i] !== w.base[i]) { w.tile[i] = w.base[i]; dirty.push(i); }
-  const f = createSim(w, { t: s.t, rng: (w.seed ^ Math.imul(R0.season + 1, 0x9e3779b1)) | 0 || 1, nextId: s.nextId });
+  const fresh = !!(R0 && R0.fresh), woke = s.nations.map(q => !q.dormant);
+  const f = createSim(w, { fresh, t: s.t, rng: (w.seed ^ Math.imul(R0.season + 1, 0x9e3779b1)) | 0 || 1, nextId: s.nextId });
   Object.assign(s, f); s.dirty = dirty; s.events = events;
   s.realm.season = R0.season + 1; s.realm.hall = R0.hall;
   s.nations.forEach((q, i) => { q.player = flags[i][0]; q.online = flags[i][1]; q.plv = flags[i][2]; });
+  if (fresh) s.nations.forEach((q, i) => { if (woke[i]) awaken(s, q); });
   sagaSeason(s, keep);
   s.events.push({ type: "season" });
   for (const q of s.nations) if (q.player) news(s, q, "quest", `ฤดูกาลที่ ${s.realm.season} เริ่มแล้ว ทุกประเทศเริ่มต้นใหม่พร้อมกัน`, q.cx, q.cy, "โลกใหม่", "good");
@@ -596,7 +631,7 @@ export function step(s) {
   for (let i = 0; i < people.length; i++) if (people[i].alive) stepPerson(s, people[i], c, night);
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); }
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -605,6 +640,8 @@ export function step(s) {
 export function command(s, cmd) {
   const nat = s.nations[cmd.nation], n = s.world.n;
   if (!nat) return fail("ไม่พบประเทศ");
+  if (nat.dormant && cmd.type !== "join") return fail("ประเทศนี้ยังไม่เกิด");
+  if (Number.isInteger(cmd.target) && s.nations[cmd.target] && s.nations[cmd.target].dormant) return fail("ประเทศนั้นยังไม่เกิด ยังไม่มีใครเลือกสายนี้");
   if ((cmd.type === "attack" || cmd.type === "curse") && wed(s, nat.id, cmd.target)) return fail("ราชวงศ์เกี่ยวดองกันอยู่ ต้องหย่าก่อน");
   switch (cmd.type) {
     case "build": {
@@ -668,6 +705,7 @@ export function command(s, cmd) {
     }
     case "join":                                     // ผู้เล่นเข้าปกครองประเทศ / ออนไลน์-ออฟไลน์
       nat.player = true; nat.online = cmd.online !== false;
+      if (nat.dormant) awaken(s, nat);
       return { ok: true };
     case "attack": {                                 // ยกทัพหน่วยพิเศษไปตีประเทศอื่น
       const tgt = s.nations[cmd.target], count = Math.floor(cmd.count || nat.troops);

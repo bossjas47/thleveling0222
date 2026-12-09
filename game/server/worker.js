@@ -57,8 +57,7 @@ export class World extends DurableObject {
         this.sim = restoreSim(world, JSON.parse(json));
         this.players = meta.players; this.lastReal = meta.lastReal; this.lastSeen = meta.lastSeen || meta.lastReal;
       } else {
-        this.sim = createSim(world);
-        for (let i = 0; i < CFG.DAY * 40; i++) this.step1();     // โลกเดินมาแล้ว 40 วันก่อนผู้เล่นคนแรกเข้ามา
+        this.sim = createSim(world, { fresh: true });   // โลกใหม่ว่างเปล่า ประเทศเกิดเมื่อมีผู้เล่นเลือกสาย
         this.lastReal = this.lastSeen = Date.now();
         await this.save();
       }

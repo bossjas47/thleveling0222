@@ -139,7 +139,7 @@ export function rollEvents(s, api, year) {
     if (nat.drought && nat.drought <= s.t) nat.drought = 0;
     if (nat.frost && nat.frost <= s.t) nat.frost = 0;
     if (nat.fear && nat.fear <= s.t) nat.fear = 0;
-    if (s.t < 2 * DAY || nat.pop < 4 || api.rand(s) > 0.22) continue;
+    if (s.t < 2 * DAY || nat.pop < 4 || (nat.bornAt !== undefined && (s.t - nat.bornAt < 6 * DAY || nat.pop < 8)) || api.rand(s) > 0.22) continue;
     let total = 0; for (const k of KEYS) total += EVENTS[k].w;
     let r = api.rand(s) * total, key = KEYS[0];
     for (const k of KEYS) { r -= EVENTS[k].w; if (r <= 0) { key = k; break; } }
