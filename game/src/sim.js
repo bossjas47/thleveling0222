@@ -318,12 +318,15 @@ function chooseJob(s, p, season) {
   if (PATHS[nat.id].eat === 0) {                  // เผ่าที่ไม่กินอาหาร ไม่ต้องทำไร่หรือหาอาหาร
     if (buildJob(s, p, nat, false)) return;
     if (postJob(s, p, nat)) return;
-    if (nat.wood < (60 + nat.pop * 4) * (nat.policy === "wood" ? 4 : 1)) return woodJob(s, p);
+    if (nat.policy === "food") return forageJob(s, p);      // สั่งหาอาหารได้ แม้ไม่ต้องกินเอง (เก็บไว้ขาย)
+    if (nat.wood < Math.max(220, (60 + nat.pop * 4) * (nat.policy === "wood" ? 4 : 1))) return woodJob(s, p);
+    if (nat.food < 200) return forageJob(s, p);            // ว่างแล้วเก็บของป่าไว้ขายหรือเลี้ยงเมืองขึ้น
+    if (nat.wood < 500) return woodJob(s, p);
     return stroll(s, p, nat, true);
   }
   const adults = Math.max(1, nat.adults);
   let want = nat.foodDays < 2 ? 0.8 : nat.foodDays < 5 ? 0.55 : nat.foodDays < 10 ? 0.35 : 0.2;
-  if (nat.policy === "food") want += 0.2;
+  if (nat.policy === "food") want += 0.35;
   if ((nat.jc.farm + nat.jc.forage) / adults < want) return foodJob(s, p, nat, season);
   if (buildJob(s, p, nat, false)) return;
   if (postJob(s, p, nat)) return;
@@ -336,7 +339,7 @@ function chooseJob(s, p, season) {
 function buildJob(s, p, nat, forced) {
   const n = s.world.n;
   let sites = liveSites(s, nat);
-  if (!sites.length && nat.autoBuild && nat.pop >= nat.popCap - 2 && nat.wood >= BUILD.house.wood) {
+  if (!sites.length && nat.autoBuild && nat.pop >= nat.popCap - (PATHS[nat.id].noBirth ? 6 : 2) && nat.wood >= BUILD.house.wood) {      // เงาต้องมีบ้านว่างไว้รับเงาที่สกัดมา
     const i = ringSearch(s, nat.cx, nat.cy, 4, 16, (i, x, y) =>
       buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0);
     if (i >= 0) { nat.wood -= BUILD.house.wood; sites = [startSite(s, nat, "house", i % n, (i / n) | 0)]; }

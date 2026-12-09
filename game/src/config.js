@@ -99,7 +99,7 @@ export const OFFICES = {
   general:   { name: "แม่ทัพ", desc: "หน่วยพิเศษแรงขึ้น" },
   steward:   { name: "เสนาบดี", desc: "ทุกคนทำงานเร็วขึ้น" },
 };
-export const POLICIES = { balanced: "สมดุล", food: "เน้นอาหาร", wood: "เน้นไม้" };
+export const POLICIES = { balanced: "สมดุล", food: "หาอาหาร", wood: "ตัดไม้" };
 export const JOBS = { farm: "ทำไร่", forage: "หาอาหาร", wood: "ตัดไม้", build: "ก่อสร้าง", post: "ประจำอาคาร" };
 
 export const SEASONS = [

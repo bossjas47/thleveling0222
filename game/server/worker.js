@@ -125,9 +125,14 @@ export class World extends DurableObject {
       const q = int(it.q, 0, 4), lvl = int(it.lvl, 1, MAXL), k = K[q] * (1 + lvl * 0.25), o = { id: int(it.id, 0, 1e9), slot: it.slot, q, lvl, name: String(it.name || "").slice(0, 40) };
       if (it.slot === "weapon") { o.atk = int(it.atk, 0, Math.round(2.3 * k)); const df = int(it.def, 0, Math.round(0.5 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (df) o.def = df; if (hp) o.hp = hp; } else if (it.slot === "armor") { o.def = int(it.def, 0, Math.round(k)); o.hp = int(it.hp, 0, Math.round(6 * k)); } else { o.hp = int(it.hp, 0, Math.round(10 * k)); o.atk = int(it.atk, 0, Math.round(0.8 * k)); }
       if (Number.isInteger(it.craft)) o.craft = int(it.craft, 0, 89);
+      if (it.up) o.up = int(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; if (Number.isInteger(it.set)) o.set = int(it.set, 0, 9);   // ตีบวก อัญมณี ชุดเซ็ต ต้องอยู่ครบ
       return o;
     };
-    const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 13).map(item).filter(Boolean), eq: {} };
+    const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 40).map(item).filter(Boolean), eq: {} };
+    // ความก้าวหน้าสมาคมนักล่าและสัตว์เลี้ยง: เก็บตามที่ส่งมา (จำกัดขนาด) ถ้าไม่ส่งมาให้คงของเดิม
+    const keep = (v, max) => { try { const j = JSON.stringify(v); return j && j.length < max ? JSON.parse(j) : null; } catch { return null; } };
+    const h = b.h && typeof b.h === "object" ? keep(b.h, 6000) : null; if (h) bag.h = h; else if (old && old.h) bag.h = old.h;
+    if (b.pet && typeof b.pet === "object" && typeof b.pet.kind === "string") bag.pet = { kind: b.pet.kind.slice(0, 16), lvl: int(b.pet.lvl, 1, MAXL + 20), max: int(b.pet.max, 1, 1e6), dmg: clamp(Number(b.pet.dmg) || 1, 1, 1e5) };
     for (const slot of ["weapon", "armor", "charm"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === slot) bag.eq[slot] = it; }
     pl.saveAt = now; pl.credit = 0;
     return { bag, army: Array.isArray(d.army) ? d.army.slice(0, 24) : [] };
@@ -223,7 +228,7 @@ export class World extends DurableObject {
       }
       case "save": {                                 // กระเป๋าและกองทัพของผู้เล่น เก็บไว้ให้ตอนกลับมา
         const pl = this.players[c.name]; if (!pl) return;
-        const j = JSON.stringify(m.data); if (j && j.length < 8000) { const v = this.cleanSave(m.data, c, pl); if (v) pl.save = v; }
+        const j = JSON.stringify(m.data); if (j && j.length < 40000) { const v = this.cleanSave(m.data, c, pl); if (v) pl.save = v; }
         return;
       }
       case "chat": {                                 // แชตในห้อง: เก็บ 40 ข้อความล่าสุดไว้ให้คนที่เข้ามาทีหลัง

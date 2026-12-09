@@ -695,7 +695,7 @@ console.log("ผ่าน");
   const g0 = P.gates[0], gold0 = A.gold, c = command(s, { type: "gateClear", nation: 5, id: g0.id });
   ok(c.ok && A.gold === gold0 + 60 * (g0.rank + 1) && !P.gates.includes(g0) && !command(s, { type: "gateClear", nation: 5, id: g0.id }).ok, "เคลียร์เกตผิด");
   // เกตหมดเวลา → แตกเป็นฝูงบุก
-  P.gates.push({ id: 999, x: A.cx + 40, y: A.cy, rank: 2, until: s.t + 30 }); const nb = s.beasts.length; run(120);
+  P.gates.push({ id: 999, x: A.cx + 40, y: A.cy, rank: 2, until: s.t + 30 }); s.beasts.length = 0; const nb = 0; run(120);
   ok(!P.gates.some(g => g.id === 999) && s.beasts.length >= nb + 7, "เกตแตกต้องมีฝูงบุก");
   // หอคอย
   ok(command(s, { type: "towerTop", nation: 5, floor: 10 }).floor === 10 && A.tower === 10 && command(s, { type: "towerTop", nation: 5, floor: 4 }).floor === 10 && command(s, { type: "towerTop", nation: 5, floor: 999 }).floor === 100, "หอคอยผิด");

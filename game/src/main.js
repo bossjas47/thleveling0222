@@ -759,6 +759,9 @@ function up(e) {
   if (p && downAt && downAt.moved < 8 * dpr && performance.now() - downAt.t < 500) tap(p[0], p[1]);
   downAt = null;
 }
+const dropInput = () => { stick = null; input.mx = input.my = 0; input.attack = input.skill = false; input.path = -1; };      // นิ้วหลุดจากจอแบบไม่มีเหตุการณ์ปล่อย (สลับแอป แจ้งเตือนเด้ง) ต้องไม่ค้าง
+cv.addEventListener("lostpointercapture", e => { if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; } });
+window.addEventListener("blur", dropInput); document.addEventListener("visibilitychange", () => { if (document.hidden) dropInput(); });
 cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", e => { if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; } ptrs.delete(e.pointerId); downAt = null; });
 cv.addEventListener("wheel", e => { e.preventDefault(); if (act.hero) return; const p = local(e); zoomAt(p[0], p[1], e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
 
@@ -861,7 +864,7 @@ function possess(p) {
     if (Math.hypot(p.x - home.cx - 0.5, p.y - home.cy - 0.5) < 1.6) { p.x = home.cx + 0.5; p.y = home.cy + 2.4; }
     lastHero = p.id; enter(act, p); escort(act, Math.min(3, sim.nations[me].troops)); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
-    $("hud").style.display = "block"; $("pad").style.display = "grid"; $("leave").style.display = "block"; $("bBag").style.display = "block"; $("bHunt").style.display = "block"; $("hint").style.display = "block";
+    $("hud").style.display = "block"; $("pad").style.display = "grid"; $("leave").style.display = "block"; $("bBag").style.display = "block"; $("bHunt").style.display = "block"; $("bHome").style.display = "block"; autoHome = null; $("hint").style.display = "block";
     setTimeout(() => { $("hint").style.display = "none"; }, 6000);
     cam.s = Math.max(cam.s, 34 * dpr);
     toast(`สิงร่าง ${p.name} · ออกนอกเขตแดนเพื่อล่าสัตว์ประหลาด`);
@@ -876,7 +879,7 @@ function unpossess() {
   const h = act.hero;
   if (h && h.alive && !act.cave && world.tile[Math.floor(h.y) * n + Math.floor(h.x)] <= T.WATER) return toast("กำลังว่ายน้ำอยู่ ขึ้นฝั่งก่อนจึงออกจากร่างได้");
   order({ type: "release", nation: me, h: h && h.alive ? heroState(h) : undefined }); saveBag(); leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; input.attack = input.skill = false; input.path = -1;
-  for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt"]) $(id).style.display = "none";
+  for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt", "bHome", "mini", "minilab"]) $(id).style.display = "none";
   for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1);
   $("ctl").style.display = "block"; $("feed").style.display = "flex";
 }
@@ -910,7 +913,7 @@ function openBag() {
   if (B.pet && MONSTERS[B.pet.kind]) items.unshift({ html: `<b>สัตว์เลี้ยง: ${MONSTERS[B.pet.kind].name} เลเวล ${B.pet.lvl}</b><span>ออกมาสู้ข้างตัวทุกครั้งที่เข้าร่าง · จับตัวที่เลเวลสูงกว่าได้จะแทนตัวนี้</span>`, off: true, fn: () => {} });
   choose("กระเป๋า", "สามช่องบนคือของที่ใส่อยู่ ของตกจากสัตว์ประหลาด ยิ่งเลเวลสูงยิ่งดี", items, () => {});
 }
-$("bBag").onclick = openBag;
+$("bBag").onclick = openBag; $("bHome").onclick = startHome;
 // สมาคมนักล่า: ระดับ ภารกิจ แต้มสถานะ ผังสกิล คลาสขั้นสูง ตีบวก ฝังอัญมณี ฉายา อันดับ
 let hunterSent = -1;
 function hunterSync() { const h = HN.H(act.bag); if (me >= 0 && hunterSent !== h.rep + h.title) { hunterSent = h.rep + h.title; order({ type: "hunter", nation: me, rep: h.rep, title: h.title }, () => {}); } }
@@ -1033,7 +1036,7 @@ const KIND = { 1: "สนธิสัญญาไม่รุกราน", 2: "
 const adv = id => { const k = counter(me, id); return k > 1 ? `<span class="up2">ได้เปรียบ</span>` : k < 1 ? `<span class="dn2">เสียเปรียบ</span>` : "เสมอกัน"; };
 // ลายเซ็นของข้อมูลในแต่ละแผง เปลี่ยนเมื่อไรจึงวาดแผงใหม่
 const KEY = {
-  city: () => { const nat = sim.nations[me]; return sub + Object.entries(BUILD).map(([k, d]) => (nat.wood >= d.wood && nat.stone >= (d.stone || 0) && nat.gold >= (d.gold || 0) ? 1 : 0)).join("") + sim.buildings.length + sim.buildings.reduce((a, b) => a + (b.nation === me ? (b.type === "gone" ? 1 : lv(b) * 7 + (b.hp !== undefined ? 3 : 0)) : 0), 0) + rulerRank(nat) + Object.keys(nat.tech).length + (sub === "land" ? Object.keys(nat.survey || {}).length + ":" + (nat.gems || 0) + ":" + (nat.gold >= SURVEY_COST) : "") + (sub === "up" ? Math.floor(nat.gold / 20) + ":" + Math.floor(nat.wood / 10) + ":" + Math.floor(nat.stone / 10) : ""); },
+  city: () => { const nat = sim.nations[me]; return sub + Object.entries(BUILD).map(([k, d]) => (nat.wood >= d.wood && nat.stone >= (d.stone || 0) && nat.gold >= (d.gold || 0) ? 1 : 0)).join("") + sim.buildings.length + sim.buildings.reduce((a, b) => a + (b.nation === me ? (b.type === "gone" ? 1 : lv(b) * 7 + (b.hp !== undefined ? 3 : 0)) : 0), 0) + rulerRank(nat) + Object.keys(nat.tech).length + nat.policy + nat.autoBuild + JSON.stringify(nat.jc) + (sub === "land" ? Object.keys(nat.survey || {}).length + ":" + (nat.gems || 0) + ":" + (nat.gold >= SURVEY_COST) : "") + (sub === "up" ? Math.floor(nat.gold / 20) + ":" + Math.floor(nat.wood / 10) + ":" + Math.floor(nat.stone / 10) : ""); },
   people: () => sub + sim.nations[me].pop + ":" + Math.floor(sim.t / 90),
   army: () => { const nat = sim.nations[me]; return sub + (sub === "siege" ? JSON.stringify(nat.eng || 0) + JSON.stringify(war2(sim).prisoners.map(q => q.id)) + Math.round(morale(nat)) + (nat.noSupply || 0) + (nat.blockade || 0) + Math.floor(nat.gold / 10) + Math.floor(sim.t / 720) : "") + (sub === "lead" ? JSON.stringify(saga(sim)) + nat.ships + ":" + Math.floor(nat.gold / 20) + champsOf(sim, me).map(p => p.id + ":" + (p.lvl || 1) + ":" + Math.round(p.life || 0)).join() + Math.floor(sim.t / 60) : "") + (sub === "front" ? JSON.stringify(frontier(sim)) + (nat.ess || 0) + Math.floor(sim.t / 30) + fog.count : "") + (sub === "path" ? plv(nat) + ":" + Math.floor(nat.gold / 10) : "") + nat.troops + ":" + sim.beasts.filter(b => b.from === me).length + (nat.curseAt > sim.t ? Math.ceil((nat.curseAt - sim.t) / 60) : 0) + sim.pacts.length + rankCounts(nat) + Math.floor(nat.arms) + ":" + Math.round(nat.hold) + sim.beasts.reduce((a, b) => a + (b.world ? Math.ceil(b.hp / b.max * 50) + (b.aid[me] ? 100 : 0) : 0), 0) + sim.realm.lord.join(""); },
   diplo: () => JSON.stringify(sim.realm.intr || 0) + (sim.nations[me].counter || 0) + Math.ceil(Math.max(0, (sim.nations[me].spyAt || 0) - sim.t) / 60) + Math.floor(sim.nations[me].gold / 10) + JSON.stringify(sim.pacts) + sim.proposals.length + sim.envoys.length + sim.nations.map(q => q.pop + q.troops + (q.online ? "o" : "")).join() + sim.rel.reduce((a, b) => a + Math.round(b), 0) + sim.realm.lord.join(""),
@@ -1059,6 +1062,12 @@ function openTab(k, s) {
   if (k === "city") {
     pills([["new", "สร้างใหม่"], ["up", "อัปเกรด"], ["land", "ทรัพยากรพื้นที่"]]);
     const rk = rulerRank(nat);
+    if (sub !== "land") {                           // สั่งงานชาวบ้านได้จากหน้าแรก
+      hd(`${ic("people")}สั่งงานชาวบ้าน (ตอนนี้: ทำไร่ ${nat.jc.farm} · หาอาหาร ${nat.jc.forage} · ตัดไม้ ${nat.jc.wood} · ก่อสร้าง ${nat.jc.build})`);
+      grp([...Object.entries(POLICIES).map(([id, name]) => [name, () => order({ type: "policy", nation: me, policy: id }, again), nat.policy === id]),
+        [`${ic("auto")}สร้างบ้านและไร่เอง: ${nat.autoBuild ? "เปิด" : "ปิด"}`, () => order({ type: "policy", nation: me, autoBuild: !nat.autoBuild }, again), nat.autoBuild]]);
+      if (PATHS[nat.id].eat === 0) note("", "ชาวเงาไม่กินอาหาร", " จึงไม่ทำไร่ งานหลักคือตัดไม้และก่อสร้าง ประชากรเพิ่มจากการเข้าร่างผู้กล้าไปสกัดเงาศัตรู (ต้องมีบ้านว่าง)");
+    }
     if (sub === "land") {
       const here = regionAt(sim.world, Math.max(0, Math.min(n - 1, Math.floor((cv.width / 2 - cam.x) / cam.s))), Math.max(0, Math.min(n - 1, Math.floor((cv.height / 2 - cam.y) / cam.s)))), home = regionAt(sim.world, nat.cx, nat.cy), d2 = R => (R.x - nat.cx) ** 2 + (R.y - nat.cy) ** 2;
       hd(`แผ่นดินแบ่งเป็นพื้นที่ แต่ละพื้นที่มีของเด่นบนดิน 1 อย่าง และอาจมีแร่ใต้ดิน · สำรวจใต้ดินพื้นที่ละ ${ic("gold")}${SURVEY_COST} แล้วสร้างเหมืองลึกเพื่อขุด${nat.gems ? ` · มีอัญมณี ${nat.gems}` : ""}`);
@@ -1595,15 +1604,70 @@ function renderUI(c) {
 let seenAt = 0;
 
 $("alerts").onclick = e => { const go = e.target.closest(".alert")?.dataset.go; if (!go || act.hero) return; if (go === "raid" || go === "boss") { const b = sim.beasts.find(q => (go === "boss" ? q.world && q.dg === undefined : q.target === me)); if (b) lookAt(Math.floor(b.x), Math.floor(b.y)); } else openTab(...go.split(":")); };
+/* ---------- มินิแมพโหมดผู้กล้า: ภูมิประเทศรอบตัว จุดบ้าน (เมืองหลวง) และเมืองอื่น แตะเพื่อสลับระยะ ---------- */
+const MINI = 104, MSPAN = [96, 224, 512]; let miniZoom = 0, miniAt = 0;
+function drawMini(now) {
+  const el = $("mini"), lab = $("minilab"), h = act.hero; if (!h || act.cave) { el.style.display = lab.style.display = "none"; return; }
+  el.style.display = lab.style.display = "block"; if (now - miniAt < 350) return; miniAt = now;
+  const w = sim.world, N = w.n, nat = sim.nations[me], span = MSPAN[miniZoom], full = span >= N, g = el.getContext("2d"), img = g.createImageData(MINI, MINI), d = img.data, season = clock(sim.t).season;
+  const x0 = full ? 0 : h.x - span / 2, y0 = full ? 0 : h.y - span / 2, k = span / MINI;
+  for (let py = 0; py < MINI; py++) for (let px = 0; px < MINI; px++) { const tx = Math.floor(x0 + px * k), ty = Math.floor(y0 + py * k), o = (py * MINI + px) * 4; let c = [10, 11, 16];
+    if (tx >= 0 && ty >= 0 && tx < N && ty < N && explored(tx, ty)) c = tileRGB(w, ty * N + tx, season);
+    d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  const P = (x, y) => [(x - x0) / k, (y - y0) / k], dot = (x, y, r, col) => { g.fillStyle = "#000"; g.fillRect(Math.round(x - r - 1), Math.round(y - r - 1), r * 2 + 2, r * 2 + 2); g.fillStyle = col; g.fillRect(Math.round(x - r), Math.round(y - r), r * 2, r * 2); };
+  for (const o of sim.nations) if (o.id !== me && !o.dormant && explored(o.cx, o.cy)) { const [x, y] = P(o.cx + 0.5, o.cy + 0.5); if (x > 2 && y > 2 && x < MINI - 2 && y < MINI - 2) dot(x, y, 2, NATIONS[o.id].color); }
+  let [hx, hy] = P(nat.cx + 0.5, nat.cy + 0.5); const out = hx < 5 || hy < 5 || hx > MINI - 5 || hy > MINI - 5;
+  if (out) { const cx = MINI / 2, cy = MINI / 2, dx = hx - cx, dy = hy - cy, s = (MINI / 2 - 6) / Math.max(Math.abs(dx), Math.abs(dy)); hx = cx + dx * s; hy = cy + dy * s; }      // บ้านอยู่นอกกรอบ: ปักหมุดไว้ที่ขอบตามทิศ
+  dot(hx, hy, 3, "#ffd24a"); g.fillStyle = "#7a4a12"; g.fillRect(Math.round(hx) - 1, Math.round(hy) - 1, 2, 2);
+  const [mx, my] = P(h.x, h.y); dot(mx, my, 2, "#fff");
+  const dist = Math.round(Math.hypot(h.x - nat.cx - 0.5, h.y - nat.cy - 0.5)), ang = Math.atan2(nat.cy + 0.5 - h.y, nat.cx + 0.5 - h.x), arrow = "→↘↓↙←↖↑↗"[(Math.round(ang / (Math.PI / 4)) + 8) % 8];
+  lab.textContent = dist < 4 ? "อยู่ที่บ้าน" : `บ้าน ${arrow} ${dist} ช่อง`;
+}
+$("mini").onclick = () => { miniZoom = (miniZoom + 1) % MSPAN.length; miniAt = 0; toast(["มินิแมพ: ใกล้ตัว", "มินิแมพ: กว้าง", "มินิแมพ: ทั้งโลก"][miniZoom]); };
+
+/* ---------- เดินกลับเมืองเอง (หลงทาง) ---------- */
+// สนามระยะทางจากเมืองหลวง: เดินบนบกเป็นหลัก ว่ายน้ำได้แต่คิดแพงกว่า แล้วไล่ลงตามช่องที่ใกล้เมืองกว่า
+let autoHome = null;
+function homeField() {
+  const w = sim.world, N = w.n, nat = sim.nations[me], dist = new Uint16Array(N * N).fill(65535), start = (nat.cy + 2) * N + nat.cx, buckets = [[start]];
+  dist[start] = 0;
+  for (let d = 0; d < buckets.length; d++) { const q = buckets[d]; if (!q) continue;
+    for (let k = 0; k < q.length; k++) { const i = q[k]; if (dist[i] !== d) continue; const x = i % N, y = (i / N) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= N || Y >= N) continue;
+        const j = Y * N + X, t = w.tile[j], c = passable(t) ? 1 : t <= T.WATER ? 4 : 0; if (!c || d + c >= dist[j] || d + c > 60000) continue;
+        dist[j] = d + c; (buckets[d + c] || (buckets[d + c] = [])).push(j); } } }
+  return dist;
+}
+function startHome() {
+  if (!act.hero) return;
+  if (autoHome) { autoHome = null; toast("หยุดเดินกลับเมือง"); return; }
+  if (act.cave) { toast("ออกจากถ้ำก่อน แล้วกดอีกครั้ง"); return; }
+  autoHome = { dist: homeField(), stuck: 0, lx: act.hero.x, ly: act.hero.y }; toast("กำลังเดินกลับเมือง · แตะจอหรือกดเดินเพื่อหยุด");
+}
+function homeInput() {                              // ทิศที่ต้องเดินในเฟรมนี้
+  const h = act.hero, nat = sim.nations[me], N = sim.world.n, D = autoHome.dist, x = Math.floor(h.x), y = Math.floor(h.y);
+  if (stick || keys.size || act.cave || !h.alive) { autoHome = null; return null; }
+  if (Math.hypot(h.x - nat.cx - 0.5, h.y - nat.cy - 2.5) < 1.2) { autoHome = null; toast("ถึงเมืองแล้ว"); return null; }
+  let best = D[y * N + x], bx = 0, by = 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if ((!dx && !dy) || X < 0 || Y < 0 || X >= N || Y >= N) continue;
+    if (dx && dy && (D[y * N + X] === 65535 || D[Y * N + x] === 65535)) continue;      // ไม่ตัดมุมผ่านสิ่งกีดขวาง
+    const d = D[Y * N + X]; if (d < best) { best = d; bx = dx; by = dy; } }
+  let tx, ty; if (bx || by) { tx = x + bx + 0.5; ty = y + by + 0.5; } else { tx = nat.cx + 0.5; ty = nat.cy + 2.5; }      // อยู่บนช่องที่ไปต่อไม่ได้ (เช่น บินอยู่บนเขา): เล็งตรงไปเมือง
+  const mx = tx - h.x, my = ty - h.y, l = Math.hypot(mx, my) || 1;
+  if ((autoHome.stuck += frameDt) > 1.5) { if (Math.hypot(h.x - autoHome.lx, h.y - autoHome.ly) < 0.3) { h.x = x + 0.5; h.y = y + 0.5; } autoHome.stuck = 0; autoHome.lx = h.x; autoHome.ly = h.y; }   // ติดขอบช่อง: จัดให้อยู่กลางช่อง
+  return { ...input, mx: mx / l, my: my / l };
+}
+
 /* ---------- วงรอบหลัก ---------- */
 let heroAt = 0, bagAt = 0, soloSaved = 0;
-function frame(now) {
+function frameBody(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now; frameDt = dt;
   acc += dt * speed;
   let ticks = Math.min(400, Math.floor(acc)); acc -= Math.floor(acc);
   if (!net) while (ticks-- > 0) step(sim);
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
-    actUpdate(act, dt, input); input.potion = false;
+    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = false; drawMini(now);
     if (net && act.hero) syncRivals();
     if (net && act.hero && now - heroAt > 200) { heroAt = now; net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
     const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร
@@ -1634,11 +1698,17 @@ function frame(now) {
   if (lk !== layoutKey) { layoutKey = lk; const ow = cv.width, oh = cv.height; resize(); if (ow > 0 && started) { cam.x += (cv.width - ow) / 2; cam.y += (cv.height - oh) / 2; } }
   draw(c);
   if (now - uiAt > 250) { uiAt = now; renderUI(c); }
+}
+// ถ้ามีข้อผิดพลาดในเฟรมใด เกมต้องไม่ค้างทั้งจอ: แจ้งข้อความให้เห็นแล้วเดินเฟรมต่อไป
+let frameErr = "", frameErrN = 0;
+function frame(now) {
+  try { frameBody(now); }
+  catch (e) { const m = String(e && e.message || e); frameErrN++; if (m !== frameErr || frameErrN % 600 === 0) { frameErr = m; console.error(e); try { toast(`เกิดข้อผิดพลาด: ${m.slice(0, 90)} · แจ้งผู้ทำเกมได้เลย`, "bad"); } catch (_) {} } }
   requestAnimationFrame(frame);
 }
 // ฤดูกาลใหม่: โลกถูกสร้างใหม่ในตัวจำลองแล้ว ล้างสิ่งที่หน้าจอจำไว้
 function seasonReset() {
-  if (act.hero) { leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt"]) $(id).style.display = "none"; $("ctl").style.display = "block"; $("feed").style.display = "flex"; }
+  if (act.hero) { leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt", "bHome", "mini", "minilab"]) $(id).style.display = "none"; $("ctl").style.display = "block"; $("feed").style.display = "flex"; }
   sel = null; renderCard(); roadKey = ""; smoothMap.clear(); setMode(null);
   if (me >= 0) { focusNation(sim.nations[me]); sel = null; renderCard(); toast(`ฤดูกาลที่ ${sim.realm.season} เริ่มแล้ว`); seenSave(); }
 }
@@ -1687,7 +1757,7 @@ function startNet(room, name, pin) {
   const beastAt = new Map();
   net = createNet(sim, {
     init(m, first) {
-      if (m.save) { if (m.save.bag) Object.assign(act.bag, m.save.bag); if (Array.isArray(m.save.army)) act.army = m.save.army; }
+      if (m.save && first) { if (m.save.bag) Object.assign(act.bag, m.save.bag); if (Array.isArray(m.save.army)) act.army = m.save.army; }
       for (const mo of act.monsters) if (mo.beast) { const nb = sim.beasts.find(b => b.id === mo.beast.id); if (nb) { mo.beast = nb; nb.wrapped = true; } else mo.beast = { id: -1, gone: true, hp: 0 }; }
       if (act.hero) {                                // ซิงก์ใหม่ระหว่างสิงร่าง: ย้ายไปใช้วัตถุร่างตัวใหม่ คงสถานะที่เล่นอยู่
         const old = act.hero, np = sim.people.find(q => q.id === old.id);
@@ -1742,7 +1812,7 @@ function login(online) {
 window.addEventListener("pointerdown", e => { unlock(); if (e.target.closest && e.target.closest("button")) sfx("click"); }, true);
 const sndBtn = () => { $("snd").innerHTML = ic(soundOn() ? "sound" : "mute", 20); };
 $("snd").onclick = () => { toggleSound(); sndBtn(); }; sndBtn();
-$("leave").innerHTML = ic("leave") + "กลับโหมดปกครอง"; $("enter").innerHTML = ic("possess") + "โหมดผู้กล้า (เข้าร่าง)"; $("bSel").innerHTML = ic("move") + "เลือกหน่วย"; $("bBag").innerHTML = ic("bag") + "กระเป๋า";
+$("leave").innerHTML = ic("leave") + "กลับโหมดปกครอง"; $("enter").innerHTML = ic("possess") + "โหมดผู้กล้า (เข้าร่าง)"; $("bSel").innerHTML = ic("move") + "เลือกหน่วย"; $("bBag").innerHTML = ic("bag") + "กระเป๋า"; $("bHome").innerHTML = ic("home") + "กลับเมือง";
 window.addEventListener("resize", resize);
 resize(); fit();
 (location.protocol.startsWith("http") ? fetch("/api/ping", { cache: "no-store" }).then(r => r.ok && r.text()).then(t => t === "ok") : Promise.resolve(false)).catch(() => false).then(login);

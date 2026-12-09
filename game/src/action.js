@@ -14,6 +14,7 @@ const HABITAT = {
   [T.SNOW]: ["golem", "wolf"], [T.MOUNT]: ["golem", "goblin"],
 };
 
+const HARD_HP = 1.5, HARD_DMG = 1.6;               // ความยากของสัตว์ประหลาดทั่วไป (เดิม 1 และ 1.2)
 export function createAction(sim) {
   let seed = (sim.world.seed ^ 0x5bd1e995) | 0;
   return {
@@ -95,8 +96,8 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   const kinds = CAVE_KINDS[idx % 3], lvl = inst ? inst.lvl : floor * 2 + Math.floor(T0 / 2);
   if (inst) { const B = inst.boss, hp = Math.round(B.hp); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: 24.5, y: 6.5, hp, max: hp, elite: true, dmg: B.dmg, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name }); }
   for (let i = 1; i < rooms.length - 1; i++) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
-    const r = rooms[i], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < 0.2, hp = Math.round(def.hp * (1 + 0.35 * (lvl - 1)) * (elite ? 2.2 : 1));
-    a.monsters.push({ id: a.nextId++, kind, lvl, x: r.x + (rnd() - 0.5) * (r.w - 2) + 0.5, y: r.y + (rnd() - 0.5) * (r.h - 2) + 0.5, hp, max: hp, elite, dmg: def.dmg * 1.2 * (1 + 0.3 * (lvl - 1)) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
+    const r = rooms[i], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < 0.2, hp = Math.round(def.hp * HARD_HP * (1 + 0.35 * (lvl - 1)) * (elite ? 2.2 : 1));
+    a.monsters.push({ id: a.nextId++, kind, lvl, x: r.x + (rnd() - 0.5) * (r.w - 2) + 0.5, y: r.y + (rnd() - 0.5) * (r.h - 2) + 0.5, hp, max: hp, elite, dmg: def.dmg * HARD_DMG * (1 + 0.3 * (lvl - 1)) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
   }
 }
 export function leaveCave(a) {
@@ -138,9 +139,9 @@ function spawn(a) {
   if (!kinds) return;
   const kind = kinds[Math.floor(a.rand() * kinds.length)], def = MONSTERS[kind], ring = Math.floor((cd - WILD) / 22), lvl = 1 + ring + Math.floor((threat(a.sim) - 1) * Math.min(1, 0.25 + ring * 0.25) / 2);   // ยิ่งไกลเมืองและยิ่งนานยิ่งโหด
   const cz = cursed(a.sim, x | 0, y | 0);
-  const elite = a.rand() < (cz ? 0.3 : 0.12);                    // จ่าฝูง: ถึกและแรงกว่า ให้ของมากกว่า
-  const lv2 = lvl + (cz ? 3 : 0), hp = Math.round(def.hp * (1 + 0.35 * (lv2 - 1)) * (elite ? 2.2 : 1));
-  a.monsters.push({ id: a.nextId++, kind, lvl, x, y, hp, max: hp, elite, dmg: def.dmg * 1.2 * (1 + 0.3 * (lvl - 1)) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
+  const elite = a.rand() < (cz ? 0.35 : 0.18);                    // จ่าฝูง: ถึกและแรงกว่า ให้ของมากกว่า
+  const lv2 = lvl + (cz ? 3 : 0), hp = Math.round(def.hp * HARD_HP * (1 + 0.4 * (lv2 - 1)) * (elite ? 2.4 : 1));
+  a.monsters.push({ id: a.nextId++, kind, lvl, x, y, hp, max: hp, elite, dmg: def.dmg * HARD_DMG * (1 + 0.3 * (lvl - 1)) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
 }
 
 function hit(a, m, dmg, kx, ky) {
@@ -435,7 +436,13 @@ export function update(a, dt, input) {
     for (const m of a.monsters) { const d = Math.hypot(m.x - u.x, m.y - u.y); if (m.hp > 0 && d < bd && Math.hypot(m.x - p.x, m.y - p.y) < 12) { bd = d; tm = m; } }
     const gx = tm ? tm.x : p.x, gy = tm ? tm.y : p.y, dx = gx - u.x, dy = gy - u.y, d = Math.hypot(dx, dy) || 1;
     if (d > 30) { u.x = p.x; u.y = p.y; }
-    else if (d > (tm ? 1 : 2.2)) { moveBy(a, u, dx / d * u.speed * dt, dy / d * u.speed * dt); u.dirX = dx < 0 ? -1 : 1; }
+    else if (d > (tm ? 1 : 2.2)) {
+      const ox = u.x, oy = u.y, st = u.speed * dt; moveBy(a, u, dx / d * st, dy / d * st); u.dirX = dx < 0 ? -1 : 1;
+      if (Math.hypot(u.x - ox, u.y - oy) < st * 0.35) {            // ติดซอกหรือติดน้ำ: เลี่ยงออกข้าง ถ้ายังติดอยู่ก็กลับมาข้างตัวผู้กล้า
+        u.stuck = (u.stuck || 0) + dt; const sd = (u.id || i) % 2 ? 1 : -1; moveBy(a, u, -dy / d * st * sd, dx / d * st * sd);
+        if (u.stuck > 1.2) { const bx = p.x - a.face.x * 0.9, by = p.y - a.face.y * 0.9; if (walkable(a, bx, by)) { u.x = bx; u.y = by; } else { u.x = p.x; u.y = p.y; } u.stuck = 0; a.events.push({ type: "dark", x: u.x, y: u.y }); }
+      } else if (u.stuck > 0) u.stuck = Math.max(0, u.stuck - dt * 2);
+    }
     else if (tm && u.cd <= 0) { u.cd = 1; u.lunge = 0.25; hit(a, tm, u.dmg * (a.buff.domain > 0 && u.tint === "shadow" ? 1.5 : 1), dx / d, dy / d); }
     if (u.lunge > 0) u.lunge -= dt;
   }
