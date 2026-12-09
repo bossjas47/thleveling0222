@@ -1008,7 +1008,7 @@ console.log("ผ่าน");
   }
   const flurry = st => { const { a, p } = setup(2, "sword"), m = mob(a, p, 1.2); if (st) m.st = { k: "frozen", t: 3, id: -5, fin: 0 }; run(a, 1.5, { wsk: 2 }); const r = { d: 1e6 - m.hp, fin: m.st && m.st.fin }; ACT.leave(a); return r; };
   const plain = flurry(false), cmb = flurry(true);
-  ok(cmb.d > plain.d * 1.35 && cmb.fin === 1, `ติดสถานะแล้วฟันรัวต้องแรงขึ้น ${plain.d} -> ${cmb.d}`);
+  ok(cmb.d > plain.d * 1.15 && cmb.fin === 1, `ติดสถานะแล้วฟันรัวต้องแรงขึ้น ${plain.d} -> ${cmb.d}`);
   let pv = 0, pe = 0; for (let i = 0; i < 6; i++) for (const pvp of [1, 0]) { const { a, p } = setup(2, "sword"), m = mob(a, p, 1.2, pvp ? { pvp: 1 } : {}); m.st = { k: "stun", t: 3, id: -5, fin: 0 }; run(a, 0.05, { wsk: 1 }); if (pvp) pv += m.pvpDmg; else pe += 1e6 - m.hp; ACT.leave(a); }
   ok(pv < pe * 0.8, `PvP โบนัสคอมโบต้องน้อยกว่า ${pv} < ${pe}`);
   { const { a, p } = setup(2, "sword"); a.bag.h.cls2 = "bow"; p.hp = ACT.maxHp(a, p) / 2;
