@@ -9,6 +9,7 @@ import { RANKS, RANK_MAX, gearUp, cleanFx } from "../src/gear.js";
 import { MAT_DAY, LOOT_IRON, LOOT_ESS, salvageAll } from "../src/blade.js";
 import { allied } from "../src/society.js";
 import { weekNow } from "../src/weekly.js";
+import { seasonNow } from "../src/season.js";
 import { createSim, step, command, serializeSim, restoreSim, simHash, applyHero, hashTiles } from "../src/sim.js";
 
 const TICK_MS = 1000;            // 1 วินาทีจริง = 1 นาทีเกม
@@ -17,7 +18,7 @@ const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหล�
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss",
+const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss",
   "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft", "assault", "townSpec", "champion", "miracle", "ship", "sail", "marry", "divorce", "muster", "heir", "dig", "arm", "stance", "patrol", "unpatrol", "rally", "mount", "ferry", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "spy", "counterspy", "fedCreate", "fedInvite", "fedJoin", "fedLeave", "propose", "vote", "road", "route", "routeEnd", "sellLux", "law", "learnSpell", "cast", "expedition", "ruinLoot", "guardSlay", "runMob"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
@@ -110,10 +111,11 @@ export class World extends DurableObject {
   // ใช้คำสั่งกับโลกตัวจริง แล้วให้ทุกเครื่องใช้คำสั่งเดียวกันในลำดับเดียวกัน
   apply(cmd, by, seq) {
     const r = command(this.sim, cmd); this.cast({ type: "cmd", cmd, by, seq });
-    if (cmd.type === "wkClaim" && r && r.ok && r.gold) for (const p of Object.values(this.players)) if (p.nation === by) p.credit = (p.credit || 0) + r.gold;   // ทองรางวัลกิจกรรมเข้ากระเป๋าได้
+    if (r && r.ok && (cmd.type === "mkBuy" || cmd.type === "mkTake")) for (const p of Object.values(this.players)) if (p.nation === by) { if (cmd.type === "mkBuy") p.debit = (p.debit || 0) + r.price; else p.credit = (p.credit || 0) + r.gold; }   // ตลาด: หักทองผู้ซื้อ เติมทองผู้ขาย
+    if ((cmd.type === "wkClaim" || cmd.type === "ssClaim") && r && r.ok && r.gold) for (const p of Object.values(this.players)) if (p.nation === by) p.credit = (p.credit || 0) + r.gold;   // ทองรางวัลกิจกรรมเข้ากระเป๋าได้
   }
   // กิจกรรมโลกรายสัปดาห์: เวลาจริงขึ้นสัปดาห์ใหม่ (จันทร์ 00:00 เวลาไทย) สั่งทุกเครื่องเริ่มธีมใหม่พร้อมกัน
-  weekCheck() { const R = this.sim.realm, n = weekNow(Date.now()); if (R && (!R.wk || R.wk.n < n)) this.apply({ type: "wkStart", n, nation: 0 }, -1); }
+  weekCheck() { const R = this.sim.realm, n = weekNow(Date.now()); if (R && (!R.wk || R.wk.n < n)) this.apply({ type: "wkStart", n, nation: 0 }, -1); const sn = seasonNow(Date.now()); if (R && (!R.ss || R.ss.n < sn)) this.apply({ type: "ssStart", n: sn, nation: 0 }, -1); }
   sendInit(ws, c) {
     this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), chat: this.chat, save: c.name && this.players[c.name] ? this.players[c.name].save || null : null, grant: c.name && this.players[c.name] && this.players[c.name].grant || 0 });
   }
@@ -127,7 +129,7 @@ export class World extends DurableObject {
     if (num(h.max)) o.max = clamp(Math.round(h.max), 1, 200000);
     if (num(h.hp)) o.hp = clamp(Math.round(h.hp), 0, o.max || 200000);
     if (num(h.lvl) && h.lvl > (p.lvl || 1) && now - (c.lvlAt || 0) > 1500) {
-      const pl = this.players[c.name], had = Math.max(pl && pl.save && pl.save.bag && pl.save.bag.h ? Math.min(99, (pl.save.bag.h.lvls || 0) + 1) : 1, (pl && (pl.grant || pl.lvOk)) || 0);   // เลเวลที่เคยไปถึงแล้วกู้คืนได้ทันที
+      const pl = this.players[c.name], had = Math.max(pl && pl.save && pl.save.bag && pl.save.bag.h ? Math.min(200, (pl.save.bag.h.lvls || 0) + 1) : 1, (pl && (pl.grant || pl.lvOk)) || 0);   // เลเวลที่เคยไปถึงแล้วกู้คืนได้ทันที
       o.lvl = h.lvl <= had ? Math.floor(h.lvl) : (p.lvl || 1) + 1; c.lvlAt = now;
     }
     if (num(h.xp)) o.xp = clamp(h.xp, 0, 1e6);
@@ -137,29 +139,31 @@ export class World extends DurableObject {
     if (Array.isArray(h.cv) && h.cv.length === 3 && h.cv.every(num)) o.cv = [Math.floor(h.cv[0]), clamp(h.cv[1], 0, 84), clamp(h.cv[2], 0, 84)];      // ตำแหน่งในถ้ำของปาร์ตี้ ให้เพื่อนเห็นกัน
     return o;
   }
+  cleanItem(it, MAXL) {                           // ตรวจอุปกรณ์หนึ่งชิ้น (ใช้ทั้งตอนเก็บกระเป๋าและตอนวางขายในตลาด)
+    const K = RANKS.map(r => r.k), int = (v, lo, hi) => clamp(Math.floor(Number(v) || 0), lo, hi);
+    if (!it || typeof it !== "object" || !["weapon", "helm", "armor", "gloves", "boots", "charm"].includes(it.slot)) return null;
+    gearUp(it);                                   // ของรุ่นเก่า (ความหายาก 5 ขั้น) แปลงเป็นแรงค์ก่อนตรวจ
+    const q = int(it.q, 0, RANK_MAX), lvl = int(it.lvl, 1, MAXL), k = K[q] * (1 + lvl * 0.25), o = { id: int(it.id, 0, 1e9), slot: it.slot, q, lvl, name: String(it.name || "").slice(0, 40) };
+    if (it.slot === "weapon") { o.atk = int(it.atk, 0, Math.round(2.65 * k)); const df = int(it.def, 0, Math.round(0.5 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (df) o.def = df; if (hp) o.hp = hp; } else if (it.slot === "armor") { o.def = int(it.def, 0, Math.round(k)); o.hp = int(it.hp, 0, Math.round(6 * k)); } else if (it.slot !== "charm") { const at = int(it.atk, 0, Math.round(k)), df = int(it.def, 0, Math.round(0.6 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (at) o.atk = at; if (df) o.def = df; if (hp) o.hp = hp; } else { o.hp = int(it.hp, 0, Math.round(10 * k)); o.atk = int(it.atk, 0, Math.round(0.8 * k)); }
+    if (Number.isInteger(it.craft)) o.craft = int(it.craft, 0, 89);
+    if (it.up) o.up = int(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; if (Number.isInteger(it.set)) o.set = int(it.set, 0, 9);   // ตีบวก อัญมณี ชุดเซ็ต ต้องอยู่ครบ
+    return cleanFx(it, o);                        // ประเภท ค่าเสริมตามแรงค์ (ไม่เกินเพดาน)
+  }
   // กระเป๋าที่เครื่องผู้เล่นส่งมาเก็บ: ทองเพิ่มได้ไม่เกินที่หาได้จริงตามเวลา ของแต่ละชิ้นต้องอยู่ในช่วงที่เกมสุ่มให้ได้
   cleanSave(d, c, pl) {
     if (!d || typeof d !== "object") return null;
     const top = this.sim.people.reduce((a, q) => (q.nation === c.nation && q.alive && q.lvl > a ? q.lvl : a), 1), now = Date.now();
     const b = d.bag && typeof d.bag === "object" ? d.bag : {}, old = pl.save && pl.save.bag ? pl.save.bag : null, int = (v, lo, hi) => clamp(Math.floor(Number(v) || 0), lo, hi);
-    const mins = clamp((now - (pl.saveAt || now)) / 60000, 2, 30), room = (old ? old.gold || 0 : 200) + (pl.credit || 0) + Math.round(mins * (80 + 50 * top));
+    const mins = clamp((now - (pl.saveAt || now)) / 60000, 2, 30), room = (old ? old.gold || 0 : 200) + (pl.credit || 0) - (pl.debit || 0) + Math.round(mins * (80 + 50 * top));
     const K = RANKS.map(r => r.k), MAXL = Math.max(top + 12, 20, ((old && old.h && old.h.lvls) || 0) + 13);   // นับเลเวลสะสมของผู้เล่นด้วย: หลังโลกรีเซ็ตร่างใหม่เลเวล 1 ของเดิมต้องไม่ถูกบีบ
-    const item = it => {
-      if (!it || typeof it !== "object" || !["weapon", "helm", "armor", "gloves", "boots", "charm"].includes(it.slot)) return null;
-      gearUp(it);                                   // ของรุ่นเก่า (ความหายาก 5 ขั้น) แปลงเป็นแรงค์ก่อนตรวจ
-      const q = int(it.q, 0, RANK_MAX), lvl = int(it.lvl, 1, MAXL), k = K[q] * (1 + lvl * 0.25), o = { id: int(it.id, 0, 1e9), slot: it.slot, q, lvl, name: String(it.name || "").slice(0, 40) };
-      if (it.slot === "weapon") { o.atk = int(it.atk, 0, Math.round(2.65 * k)); const df = int(it.def, 0, Math.round(0.5 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (df) o.def = df; if (hp) o.hp = hp; } else if (it.slot === "armor") { o.def = int(it.def, 0, Math.round(k)); o.hp = int(it.hp, 0, Math.round(6 * k)); } else if (it.slot !== "charm") { const at = int(it.atk, 0, Math.round(k)), df = int(it.def, 0, Math.round(0.6 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (at) o.atk = at; if (df) o.def = df; if (hp) o.hp = hp; } else { o.hp = int(it.hp, 0, Math.round(10 * k)); o.atk = int(it.atk, 0, Math.round(0.8 * k)); }
-      if (Number.isInteger(it.craft)) o.craft = int(it.craft, 0, 89);
-      if (it.up) o.up = int(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; if (Number.isInteger(it.set)) o.set = int(it.set, 0, 9);   // ตีบวก อัญมณี ชุดเซ็ต ต้องอยู่ครบ
-      return cleanFx(it, o);                        // ประเภท ค่าเสริมตามแรงค์ (ไม่เกินเพดาน)
-    };
+    const item = it => this.cleanItem(it, MAXL);
     const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), mpots: int(b.mpots, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 40).map(item).filter(Boolean), eq: {} };
     // ความก้าวหน้าสมาคมนักล่าและสัตว์เลี้ยง: เก็บตามที่ส่งมา (จำกัดขนาด) ถ้าไม่ส่งมาให้คงของเดิม
     const keep = (v, max) => { try { const j = JSON.stringify(v); return j && j.length < max ? JSON.parse(j) : null; } catch { return null; } };
     const h = b.h && typeof b.h === "object" ? keep(b.h, 24000) : null; if (h) bag.h = h; else if (old && old.h) bag.h = old.h;
     if (b.pet && typeof b.pet === "object" && typeof b.pet.kind === "string") bag.pet = { kind: b.pet.kind.slice(0, 16), lvl: int(b.pet.lvl, 1, MAXL + 20), max: int(b.pet.max, 1, 1e6), dmg: clamp(Number(b.pet.dmg) || 1, 1, 1e5) };
     for (const slot of ["weapon", "off", "helm", "armor", "gloves", "boots", "charm", "charm2"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === (slot === "charm2" ? "charm" : slot === "off" ? "weapon" : slot) && (slot !== "off" || it.ty === 12)) bag.eq[slot] = it; }   // มือรองรับเฉพาะดาบสั้น
-    pl.saveAt = now; pl.credit = 0;
+    pl.saveAt = now; pl.credit = 0; pl.debit = 0;
     // ลูกน้องถาวร: ทหารเงา ศพคืนชีพ โกเลม แมลงสาบ (เก็บเฉพาะค่าที่ใช้ และจำกัดจำนวน)
     const SUM = ["shadow", "undead", "golem", "roach", "fire"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 400).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
       const o = { sum: SUM.includes(u.sum) ? u.sum : "shadow", kind: u.kind.slice(0, 16), name: String(u.name || "").slice(0, 40), max: int(u.max, 1, 2e5), dmg: clamp(Number(u.dmg) || 1, 1, 2e4), speed: clamp(Number(u.speed) || 2.5, 0.5, 8) };
@@ -203,6 +207,8 @@ export class World extends DurableObject {
     }
     if (cmd.type === "withdraw" && pl) { const a = Math.floor(Number(cmd.amt) || 0); if (a >= 1 && this.sim.nations[c.nation].gold >= a) pl.credit = (pl.credit || 0) + a; }   // ทองที่ถอนจากคลังเข้ากระเป๋า เซิร์ฟเวอร์รู้เอง
     if (cmd.type === "slay" && !hero) return false;
+    if (cmd.type === "mkSell") { cmd.it = this.cleanItem(cmd.it, 213); cmd.price = clamp(Math.floor(Number(cmd.price) || 0), 1, 1e8); }   // ตลาด: ของต้องผ่านการตรวจค่า
+    if (cmd.type === "mkBuy") { const mk = this.sim.realm && this.sim.realm.mk, L = mk && mk.list.find(l => l.id === Math.floor(Number(cmd.id))), g = pl && pl.save && pl.save.bag ? pl.save.bag.gold || 0 : 0; if (L && g < L.price) cmd.poor = 1; else delete cmd.poor; }
     if (cmd.type === "raise") { const sl = pl && pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.sl; cmd.sk = clamp(Math.floor(Number(cmd.sk) || 0), 0, Array.isArray(sl) ? clamp(Math.floor(Number(sl[0]) || 1), 1, 10) : 1); }   // เลเวลสกัดเงาไม่เกินที่เซฟไว้
     if (cmd.type === "comeback") { if (!pl || pl.cb || !(pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.lvls >= 1)) return false; pl.cb = 1; }   // คนละครั้ง เฉพาะผู้เล่นที่มีความก้าวหน้าเดิม
     return true;

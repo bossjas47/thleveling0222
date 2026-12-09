@@ -2,6 +2,7 @@
 // คำนวณจากรหัสโลกล้วน ๆ ทุกเครื่องได้ผลตรงกัน ไม่ต้องบันทึก
 import { CFG } from "./config.js";
 import { T, hash } from "./world.js";
+import { seasonRep } from "./season.js";
 
 export const RSIZE = 64;
 export const SURFACE = {
@@ -91,7 +92,8 @@ export function regionCommand(s, nat, cmd) {
     nat.gems -= k; return { ok: true, n: k };
   }
   if (cmd.type === "hunter") {                       // ประกาศระดับนักล่าของผู้เล่นให้ทั้งห้องเห็น
-    nat.hunter = { rep: Math.max(0, Math.min(999999, Math.floor(cmd.rep || 0))), title: String(cmd.title || "").slice(0, 4) };
+    nat.hunter = { rep: Math.max(0, Math.min(999999, Math.floor(cmd.rep || 0))), title: String(cmd.title || "").slice(0, 4), fr: Math.max(0, Math.min(3, Math.floor(Number(cmd.fr) || 0))), st: String(cmd.st || "").slice(0, 28), lv: Math.max(0, Math.min(200, Math.floor(Number(cmd.lv) || 0))) };
+    seasonRep(s, nat, nat.hunter.rep);
     return { ok: true };
   }
   if (cmd.type === "sellGems") {

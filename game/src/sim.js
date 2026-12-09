@@ -21,6 +21,8 @@ import { rollEvents, stepBeasts, castCurse, sendTroops, news, spawnBeasts } from
 import { maxHp as bldMax, raidPylon } from "./realm.js";
 import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBirth, allied, takeUnits, relate, assignHomes } from "./society.js";
 import { weekStart, weekCommand, wkFarm } from "./weekly.js";
+import { seasonStart, seasonCommand } from "./season.js";
+import { marketCommand } from "./market.js";
 import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, farmMul, knows, rulerRank, bound, win, mendB } from "./realm.js";
 import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
 
@@ -667,7 +669,8 @@ export function step(s) {
 /* ---------- คำสั่งจากผู้เล่น ----------
    ทุกคำสั่งระบุประเทศของผู้สั่งและถูกตรวจสิทธิ์ที่นี่ เพื่อให้เซิร์ฟเวอร์ใช้ฟังก์ชันเดียวกันได้ภายหลัง */
 export function command(s, cmd) {
-  if (cmd.type === "wkStart") return weekStart(s, cmd.n, news);           // เริ่มกิจกรรมโลกสัปดาห์ใหม่: เซิร์ฟเวอร์สั่งเท่านั้น
+  if (cmd.type === "wkStart") return weekStart(s, cmd.n, news);
+  if (cmd.type === "ssStart") return seasonStart(s, cmd.n, news);         // เริ่มฤดูกาลใหม่: เซิร์ฟเวอร์สั่งเท่านั้น           // เริ่มกิจกรรมโลกสัปดาห์ใหม่: เซิร์ฟเวอร์สั่งเท่านั้น
   const nat = s.nations[cmd.nation], n = s.world.n;
   if (!nat) return fail("ไม่พบประเทศ");
   if (nat.dormant && cmd.type !== "join") return fail("ประเทศนี้ยังไม่เกิด");
@@ -867,7 +870,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 const BEAST_EL = { fire: 1, frost: 1, venom: 1, shock: 1, dark: 1 };
@@ -878,7 +881,7 @@ export function applyHero(s, p, h) {
   const n = s.world.n;
   if (num(h.x) && num(h.y)) { p.x = Math.max(1, Math.min(n - 2, h.x)); p.y = Math.max(1, Math.min(n - 2, h.y)); }
   if (num(h.hp)) p.hp = h.hp;
-  if (num(h.lvl)) p.lvl = Math.max(1, Math.min(99, Math.floor(h.lvl)));
+  if (num(h.lvl)) p.lvl = Math.max(1, Math.min(200, Math.floor(h.lvl)));   // เพดานเลเวลร่าง = LV_CAP ใน hunter.js
   if (num(h.xp)) p.xp = Math.max(0, h.xp);
 }
 // ลายนิ้วมือของสถานะ ใช้ตรวจว่าโลกบนเครื่องผู้เล่นยังตรงกับเซิร์ฟเวอร์

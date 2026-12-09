@@ -71,6 +71,7 @@ export const MOUNTS = {
   shwyrm: { name: "เงาพญามังกรเกล็ดชาด", desc: "พาหนะเงา บินข้ามน้ำและภูเขาได้ เร็วที่สุด", speed: 1.65, swim: true, climb: true, art: "redwyrm", shade: 1, from: "redwyrm", ms: 0.78, lift: 13 },
   shbear: { name: "เงาพญาหมีหินผา", desc: "พาหนะเงา วิ่งแรง ปีนข้ามภูเขาได้", speed: 1.55, climb: true, art: "rockbear", shade: 1, from: "rockbear", ms: 0.8, lift: 9 },
 };
+MOUNTS.sswolf = { name: "หมาป่าสุริยัน", desc: "พาหนะรางวัลอันดับ 1 ของฤดูกาล วิ่งเร็วมาก ข้ามน้ำได้ มีรัศมีทอง", speed: 1.62, swim: true, art: "wolf", season: 1 };   // ซื้อไม่ได้
 export const SHADE_MOUNT = { redwyrm: "shwyrm", rockbear: "shbear" };      // ชนิดบอส → พาหนะเงา
 export function mountGrant(bag, kind) {                                    // ได้พาหนะฟรี (สกัดเงา): คืน true ถ้าเป็นตัวใหม่
   const h = HX(bag), m = mountOf(bag); if (!MOUNTS[kind]) return false;
@@ -82,7 +83,7 @@ export const mountDef = bag => { const m = mountOf(bag); return m ? MOUNTS[m.kin
 export const mountSpeed = (L, kind) => (MOUNTS[kind] || MOUNTS.wolf).speed + 0.06 * (L - 1);
 export const mountCost = L => 2 * L;                // ขนนกฟ้า
 export function mountBuy(bag, kind = "wolf") {
-  const h = HX(bag), D = MOUNTS[kind], m = mountOf(bag); if (!D || D.shade || (m && m.own.includes(kind)) || bag.gold < D.price || (h.feather || 0) < D.feather) return false;
+  const h = HX(bag), D = MOUNTS[kind], m = mountOf(bag); if (!D || D.shade || D.season || (m && m.own.includes(kind)) || bag.gold < D.price || (h.feather || 0) < D.feather) return false;
   bag.gold -= D.price; h.feather = (h.feather || 0) - D.feather;
   if (m) { m.own.push(kind); m.kind = kind; } else h.mount = { lvl: 1, kind, own: [kind] };
   return true;

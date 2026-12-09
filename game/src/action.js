@@ -9,7 +9,7 @@ import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
 import { cursed } from "./peril.js";
 import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, mountGrant, SHADE_MOUNT, MOUNTS, weatherOf, WEATHER, crewOf } from "./extra.js";
-import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire } from "./hunter.js";
+import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CAP } from "./hunter.js";
 import { RANKS, makeGear, typeFor, rollRank, gearSync, fxLines, spOf, extraScore, gearBonus, isShort } from "./gear.js";
 import { WSK, WS_REQ, SWAP_CD, wskDef, STATUS, PATH_ST, ST_CC, ST_TIME, COMBO_K, CHAIN_K, pvpK } from "./wskill.js";
 import * as BL from "./blade.js";
@@ -409,7 +409,8 @@ export function hit(a, m, dmg, kx, ky) {
     give(a, rollItem(a, m.lvl, m.elite ? "elite" : "common"));
   }
   else if (r < 0.175 && a.cave) { a.bag.mpots = (a.bag.mpots || 0) + 1; say(a, p.x, p.y - 1.6, "ได้ยารีมานา", "#7fb8ff"); }   // ยารีมานา 3.5% (ในด่าน)
-  while (p.xp >= xpNeed(p.lvl)) {
+  if (p.lvl >= LV_CAP) p.xp = Math.min(p.xp, xpNeed(p.lvl) - 1);
+  while (p.lvl < LV_CAP && p.xp >= xpNeed(p.lvl)) {
     p.xp -= xpNeed(p.lvl); p.lvl++; p.hp = maxHp(a, p); H(a.bag).lvls++; a.mp = manaMax(a.bag, p.lvl);
     a.events.push({ type: "levelup", x: p.x, y: p.y });
     say(a, p.x, p.y - 2, `เลเวลอัป! เลเวล ${p.lvl} · แต้มสกิล +1`, "#ffe27a");
@@ -607,7 +608,7 @@ function attack(a) {
 }
 
 function skill(a) {
-  const p = a.hero, c = CLASSES[p.cls], sk = c.skill, SL = skLv(a.bag, CLS), dmg = power(a, p) * sk.power * skillPower(a.sim.nations[p.nation], CLS) * (sk.type === "heal" || sk.type === "guard" ? 1 : skPow(SL) * M(a, p).skill * mxPow(a.bag, CLS));
+  const p = a.hero, c = CLASSES[p.cls], sk = clsDef(p.cls, a.bag), SL = skLv(a.bag, CLS), dmg = power(a, p) * sk.power * skillPower(a.sim.nations[p.nation], CLS) * (sk.type === "heal" || sk.type === "guard" ? 1 : skPow(SL) * M(a, p).skill * mxPow(a.bag, CLS));
   const tgt = nearest(a, Math.max(sk.radius, 7));
   if (tgt && sk.type !== "heal" && sk.type !== "guard" && sk.type !== "spin") { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
   const dir = Math.atan2(a.face.y, a.face.x);
@@ -640,6 +641,11 @@ function skill(a) {
       break;
     }
   }
+  if (sk.tier >= 3) a.seq.push({ t: 0.35, cx: a.ctx, f: () => {          // อาชีพขั้น 3: คลื่นพลังซ้ำรอบตัว (ท่าไม้ตาย)
+    const h = a.hero; if (!h) return;
+    if (sk.type === "heal") { a.guard = Math.max(a.guard, 0.6); a.events.push({ type: "form", x: h.x, y: h.y, size: 1.4 }); return; }
+    sweep(a, h.x, h.y, sk.radius + 1.2, dmg * (sk.type === "guard" ? 0.15 : 0.6)); a.events.push({ type: "blast", x: h.x, y: h.y - 0.3, size: sk.radius + 1.2 });
+  } });
 }
 
 // สกิลประจำสาย ช่อง i = 0..3 (ร่างอสูร/ร่างมังกรใช้ชุดสกิลของร่าง ระดับร่วมกับช่องเดียวกัน) คืน false ถ้าใช้ไม่สำเร็จ (ไม่เสียมานาและไม่ติดพัก)
@@ -839,7 +845,7 @@ export function special(a) {
 // ข้อมูลช่องสกิลสำหรับหน้าจอ: ชื่อ ระดับ มานา และเวลาพัก
 export function slotInfo(a, i) {
   const p = a.hero; if (!p) return null;
-  const L = skLv(a.bag, i), def = i === CLS ? clsDef(p.cls) : skDef(p.nation, i, a.form);
+  const L = skLv(a.bag, i), def = i === CLS ? clsDef(p.cls, a.bag) : skDef(p.nation, i, a.form);
   const mp = costOf(a, i, def, L);
   return { def, L, mp, cd: i === CLS ? a.skillCd : (a.form ? a.fcd : a.pcd)[i], open: L > 0 };
 }
@@ -917,7 +923,7 @@ function tryCast(a, i) {
   const p = a.hero, L = skLv(a.bag, i); if (!L) return false;
   const cds = a.form ? a.fcd : a.pcd;
   if (i === CLS ? a.skillCd > 0 : cds[i] > 0) return false;
-  const def = i === CLS ? clsDef(p.cls) : skDef(p.nation, i, a.form); if (!def) return false;
+  const def = i === CLS ? clsDef(p.cls, a.bag) : skDef(p.nation, i, a.form); if (!def) return false;
   const flow = 1 - (gearBonus(a.bag).sp.flow || 0), cost = Math.round(costOf(a, i, def, L) * flow), bm = brMods(a.bag, i, def.type), cat = catOf(def.type);
   if (a.mp < cost) { if (!(a.mpSay > a.now)) { a.mpSay = a.now + 1.2; say(a, p.x, p.y - 2.3, "มานาไม่พอ", "#7fb8ff"); } return false; }
   if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; }

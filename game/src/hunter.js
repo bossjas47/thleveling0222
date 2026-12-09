@@ -37,7 +37,52 @@ export const ADV = {
   assassin: [A("เงามรณะ", "คริติคอล +20%", { crit: 0.2 }), A("นักฆ่าพายุ", "เร็ว +12% โจมตี +18%", { speed: 1.12, atk: 1.18 })],
   dual:     [A("ระบำคู่ใบมีด", "เร็ว +12% คริติคอล +12%", { speed: 1.12, crit: 0.12 }), A("ราชันย์ดาบคู่", "โจมตี +22% ชีวิต +10%", { atk: 1.22, hp: 1.1 })],
 };
-export const ADV_LVL = 20;
+export const ADV_LVL = 20, ADV_LV2 = 50, ADV_LV3 = 100, LV_CAP = 200;
+// เลื่อนขั้นต่อ: ขั้น 2 (เลเวล 50) และขั้น 3 (เลเวล 100) แตกต่อจากสายที่เลือกในขั้นแรก · [อาชีพ] = [[สาย 1 ขั้น 2, ขั้น 3], [สาย 2 ขั้น 2, ขั้น 3]]
+const NAMES2 = {
+  sword:    [["แม่ทัพดาบ", "ขุนศึกดาบสุริยัน"], ["นักดาบไร้เงา", "ปรมาจารย์ดาบพันคม"]],
+  saber:    [["กระบี่วายุ", "เทพกระบี่พายุคลั่ง"], ["องครักษ์เงาจันทร์", "แม่ทัพกระบี่ราชวัง"]],
+  great:    [["ผู้ทลายป้อม", "ผู้ผ่าภูผา"], ["ยักษ์ทองแดง", "ยักษ์นิรันดร์"]],
+  shield:   [["กำแพงมีชีวิต", "ปราการพันปี"], ["อัศวินแสงอรุณ", "ผู้พิทักษ์แห่งรุ่งอรุณ"]],
+  fighter:  [["หมัดอัสนี", "หมัดฟ้าถล่ม"], ["กายวชิระ", "ร่างเพชรอมตะ"]],
+  bow:      [["พรานอินทรี", "พรานเทพนภา"], ["ธนูพันลูก", "ธนูพิฆาตดารา"]],
+  mage:     [["มหาเวท", "จอมปราชญ์อัคนีดารา"], ["เวทศึกเหล็ก", "ขุนพลมนตรา"]],
+  healer:   [["มหานักบุญ", "ผู้ประทานชีวิต"], ["ผู้พิพากษาสวรรค์", "ตุลาการแห่งแสง"]],
+  assassin: [["เงาไร้เสียง", "มัจจุราชเงา"], ["พายุใบมีด", "เทพพายุสังหาร"]],
+  dual:     [["ระบำใบมีดจันทรา", "ระบำพันใบมีด"], ["จักรพรรดิดาบคู่", "เทพสงครามดาบคู่"]],
+};
+// สกิลอาชีพร่างใหม่ตามขั้น: ขั้น 2 แรงขึ้น วงกว้างขึ้น · ขั้น 3 เพิ่มคลื่นพลังซ้ำหลังร่าย (ท่าไม้ตาย)
+export const CLS_EVO = {
+  sword: ["พายุฟันหมุน", "วงจักรพันดาบ"], saber: ["แทงทะลวงสายฟ้า", "ประกายกระบี่พันลี้"], great: ["ผ่าปฐพีแยก", "ทลายพสุธา"],
+  shield: ["โล่ศิลาเหล็ก", "ป้อมปราการแสง"], fighter: ["หมัดทะลวงอัสนี", "หมัดฟ้าถล่มดิน"], bow: ["ห่าธนูห้าดอก", "ฝนธนูดารา"],
+  mage: ["ระเบิดเวทคู่", "อุกกาบาตมนตรา"], healer: ["ฟื้นพลังศักดิ์สิทธิ์", "พรแห่งชีวิต"], assassin: ["พริบตาเงา", "พริบตามรณะ"], dual: ["กากบาทพายุ", "กากบาทพันคม"],
+};
+const KDESC = { atk: "โจมตี", hp: "ชีวิต", speed: "เร็ว", crit: "คริติคอล", taken: "รับความเสียหาย", cd: "สกิลไวขึ้น" };
+function tierOf(m, k) {                                  // ขั้นถัดไปได้ค่าตามธีมเดิมของสาย ขั้น 2 = 80% ขั้น 3 = 120% ของขั้นแรก
+  const o = {}, d = [];
+  for (const key in m) {
+    if (!KDESC[key]) continue;
+    if (key === "crit") { o.crit = +(m.crit * k).toFixed(3); d.push(`${KDESC.crit} +${Math.round(o.crit * 100)}%`); }
+    else if (key === "taken" || key === "cd") { o[key] = +(1 - (1 - m[key]) * k).toFixed(3); d.push(key === "cd" ? `${KDESC.cd} ${Math.round((1 - o[key]) * 100)}%` : `${KDESC.taken} −${Math.round((1 - o[key]) * 100)}%`); }
+    else { o[key] = +(1 + (m[key] - 1) * k).toFixed(3); d.push(`${KDESC[key]} +${Math.round((o[key] - 1) * 100)}%`); }
+  }
+  return { o, d: d.join(" ") };
+}
+export const ADV2 = {};
+for (const cls in NAMES2) ADV2[cls] = NAMES2[cls].map((pair, b) => pair.map((name, t) => {
+  const base = ADV[cls][b], { o, d } = tierOf(base, t ? 1.2 : 0.8);
+  return { ...o, name, desc: `${d} · สกิลอาชีพเป็น "${CLS_EVO[cls][t]}"${t ? " มีคลื่นพลังซ้ำ" : ""}` };
+}));
+export const advTier = (bag, cls) => { const h = H(bag); return !h.adv[cls] ? 0 : Math.max(1, Math.min(3, (h.adt && h.adt[cls]) || 1)); };
+export const advNext = (bag, cls) => { const h = H(bag), t = advTier(bag, cls); return t >= 1 && t < 3 && ADV2[cls] ? ADV2[cls][h.adv[cls] - 1][t - 1] : null; };
+export const advNextLv = t => (t === 1 ? ADV_LV2 : t === 2 ? ADV_LV3 : ADV_LVL);
+export const advName = (bag, cls) => { const h = H(bag), t = advTier(bag, cls); return !t ? "" : t === 1 || !ADV2[cls] ? ADV[cls][h.adv[cls] - 1].name : ADV2[cls][h.adv[cls] - 1][t - 2].name; };
+// สกิลอาชีพที่ใช้จริงตามขั้น (ฟื้น/ตั้งโล่ขึ้นน้อยกว่าสกิลโจมตี)
+export function clsSkill(bag, cls) {
+  const base = (CLASSES[cls] || CLASSES.sword).skill, t = bag ? advTier(bag, cls) : 0; if (t < 2) return base;
+  const soft = base.type === "heal" || base.type === "guard", k = t === 2 ? (soft ? 1.12 : 1.3) : (soft ? 1.25 : 1.6);
+  return { ...base, name: CLS_EVO[cls] ? CLS_EVO[cls][t - 2] : base.name, power: +(base.power * k).toFixed(3), radius: +(base.radius * (t === 2 ? 1.15 : 1.3)).toFixed(2), cd: +(base.cd * (t === 3 ? 0.85 : 1)).toFixed(2), tier: t };
+}
 export const SETS = [
   { name: "นักล่าเงา", desc: "คริติคอล +8% (2 ชิ้น) / +16% (3 ชิ้น)", crit: 0.08 },
   { name: "ผู้พิทักษ์", desc: "รับความเสียหาย −10% (2 ชิ้น) / −20% (3 ชิ้น)", taken: 0.1 },
@@ -126,11 +171,18 @@ const setCount = bag => { const c = [0, 0, 0, 0]; for (const s in bag.eq || {}) 
 const setK = (bag, i) => { const c = setCount(bag)[i]; return c >= 3 ? 2 : c >= 2 ? 1 : 0; };
 export const setsWorn = bag => setCount(bag).map((c, i) => (c >= 2 ? `${SETS[i].name} ${c} ชิ้น` : "")).filter(Boolean);
 const adv = (h, cls) => (h.adv[cls] ? ADV[cls][h.adv[cls] - 1] : null);
+function advSum(h, cls) {                              // รวมค่าทุกขั้นที่เลื่อนแล้ว (บวกกันก่อนแล้วค่อยคูณ)
+  const a = adv(h, cls); if (!a) return {};
+  const t = Math.min(3, (h.adt && h.adt[cls]) || 1), all = [a]; for (let i = 0; i < t - 1 && ADV2[cls]; i++) all.push(ADV2[cls][h.adv[cls] - 1][i]);
+  const o = { atk: 1, hp: 1, speed: 1, crit: 0, taken: 1, cd: 1 };
+  for (const x of all) { if (x.atk) o.atk += x.atk - 1; if (x.hp) o.hp += x.hp - 1; if (x.speed) o.speed += x.speed - 1; if (x.crit) o.crit += x.crit; if (x.taken) o.taken -= 1 - x.taken; if (x.cd) o.cd -= 1 - x.cd; }
+  return o;
+}
 export const advOf = (bag, cls) => adv(H(bag), cls);
 
 // ตัวคูณทั้งหมดที่ตัวเกมหลักเรียกใช้
 export function mods(bag, cls) {
-  const h = H(bag), a = adv(h, cls) || {}, ach = Math.min(16, h.got.length) * 0.005, king = setK(bag, 3) * SETS[3].all;
+  const h = H(bag), a = advSum(h, cls), ach = Math.min(16, h.got.length) * 0.005, king = setK(bag, 3) * SETS[3].all;
   // โบนัสทุกแหล่งบวกรวมกันก่อนแล้วค่อยคูณครั้งเดียว (เดิมคูณทบกันทุกชั้นจนพลังพุ่งเกินสัตว์ประหลาด)
   const E = k => eff(h.st[k] || 0), G = gearBonus(bag);          // G = ค่าเสริมและคุณสมบัติพิเศษจากอุปกรณ์ตามแรงค์
   return {
@@ -189,6 +241,7 @@ export const titleName = id => { const a = ACH.find(a => a.id === id); return a 
 /* ---------- คำสั่งฝั่งผู้เล่น (แก้ bag ตรง ๆ) ---------- */
 export function addStat(bag, k) { const h = H(bag); if (!STATS[k] || statLeft(h) < 1 || false) return false; h.st[k]++; return true; }
 export function learn(bag, id) { const h = H(bag), n = TREE[id]; if (!n || skillLeft(h) < 1 || sk(h, id) >= 3 || (n.need && !sk(h, n.need))) return false; h.sk[id] = sk(h, id) + 1; return true; }
+export function advanceUp(bag, cls, lvl) { const h = H(bag), t = advTier(bag, cls); if (!ADV2[cls] || t < 1 || t >= 3 || lvl < advNextLv(t)) return false; if (!h.adt) h.adt = {}; h.adt[cls] = t + 1; return true; }
 export function advance(bag, cls, lvl, i) { const h = H(bag); if (!ADV[cls] || h.adv[cls] || lvl < ADV_LVL || !(i === 0 || i === 1)) return false; h.adv[cls] = i + 1; return true; }
 export function upgrade(bag, it, roll) {
   const h = H(bag), up = it.up || 0; if (up >= MAX_UP) return { ok: false, error: "ตีบวกถึงขีดสุดแล้ว" };

@@ -3,7 +3,7 @@
 // ไม่แตะ DOM ใช้ได้ทั้งในเกมและในชุดทดสอบ
 import { CLASSES, PATHS } from "./config.js";
 import { gearBonus } from "./gear.js";
-import { H, rankOf, eff } from "./hunter.js";
+import { H, rankOf, eff, clsSkill } from "./hunter.js";
 
 export const SK_MAX = 10, CLS = 4, SLOTS5 = [0, 1, 2, 3, CLS];
 export const SK_REQ = [1, 3, 6, 10, 1];                    // เลเวลจักรพรรดิที่ปลดช่อง 0..3 และสกิลอาชีพ
@@ -134,7 +134,7 @@ export function skDef(nation, i, form) {
   const P = PATHS[nation]; if (!P) return null;
   return form && P.form ? P.form.skills[i] : P.skills[i];
 }
-export const clsDef = cls => (CLASSES[cls] || CLASSES.sword).skill;
+export const clsDef = (cls, bag) => (bag ? clsSkill(bag, cls) : (CLASSES[cls] || CLASSES.sword).skill);
 export const CLS_MP = 15;
 export const formReq = nation => (PATHS[nation] && PATHS[nation].form ? PATHS[nation].form.lvl : 0);
 export const formOpen = (bag, nation) => !!(PATHS[nation] && PATHS[nation].form) && empLv(H(bag)) >= formReq(nation);

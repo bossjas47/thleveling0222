@@ -1478,3 +1478,57 @@ console.log("ผ่าน");
   { const { a, p } = hero(0, 40); a.rand = () => 0.01; a.corpses.push({ x: p.x + 1, y: p.y, kind: "bloodknight", lvl: 40, max: 9e4, dmg: 300, t: 30, boss: true }); cast(a, 0); ok(!ACT.gensOf(a.bag).length, "สายอื่นไม่ได้ขุนพลเงา"); ACT.leave(a); }
   console.log("ชุด 2: ขุนพลเงา 3 ตน ท่าเฉพาะ ฟื้น/ปลด · ร่างราชันย์ · ก้าวเงา (ไปหาทหาร/กลับเมือง): ผ่าน");
 }
+
+// ---------- ชุด 3: เลื่อนขั้นอาชีพ 50/100 · เลเวล 200 · ฤดูกาลและอันดับ · ตลาดผู้เล่น ----------
+{
+  const HN = await import("../src/hunter.js"), SK = await import("../src/skills.js"), SS = await import("../src/season.js"), MK = await import("../src/market.js");
+  const { generateWorld } = await import("../src/world.js"), { createSim, command, applyHero } = await import("../src/sim.js"), ACT = await import("../src/action.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  // เลื่อนขั้น
+  const b = {}; ok(!HN.advanceUp(b, "sword", 60), "ยังไม่เลือกขั้นแรกต้องเลื่อนขั้น 2 ไม่ได้");
+  ok(HN.advance(b, "sword", 20, 1) && HN.advTier(b, "sword") === 1, "ขั้นแรกที่เลเวล 20");
+  const m1 = HN.mods(b, "sword"); ok(!HN.advanceUp(b, "sword", 49), "ขั้น 2 ต้องเลเวล 50");
+  ok(HN.advanceUp(b, "sword", 50) && HN.advTier(b, "sword") === 2 && HN.advName(b, "sword") === "นักดาบไร้เงา", "ขั้น 2 ตามสายที่เลือก");
+  const m2 = HN.mods(b, "sword"); ok(m2.atk > m1.atk && m2.speed > m1.speed, "ขั้น 2 ค่าเพิ่ม");
+  const s2 = SK.clsDef("sword", b); ok(s2.name === "พายุฟันหมุน" && s2.power > SK.clsDef("sword").power && s2.tier === 2, "สกิลอาชีพร่างขั้น 2");
+  ok(!HN.advanceUp(b, "sword", 99) && HN.advanceUp(b, "sword", 100) && HN.advTier(b, "sword") === 3, "ขั้น 3 ที่เลเวล 100");
+  ok(!HN.advanceUp(b, "sword", 200), "สูงสุดขั้น 3"); ok(HN.mods(b, "sword").atk > m2.atk, "ขั้น 3 ค่าเพิ่ม");
+  ok(HN.advTier(b, "mage") === 0 && SK.clsDef("mage", b).name === "ระเบิดเวท", "อาชีพอื่นไม่ติดขั้น");
+  for (const c in HN.ADV) ok(HN.ADV2[c] && HN.ADV2[c].every(br => br.length === 2 && br.every(t => t.name && t.desc && !/NaN|undefined/.test(t.desc))), `ตารางขั้น 2/3 ของ ${c} ครบ`);
+  // ท่าไม้ตายขั้น 3: คลื่นพลังซ้ำ
+  { const s = createSim(generateWorld()), a = ACT.createAction(s); for (const k of ["onSlay", "onInst", "onSkill"]) a[k] = () => {};
+    const p = s.people.find(q => q.alive && q.nation === 0 && !q.controlled && !q.cls && !q.shade); p.cls = "sword"; p.lvl = 120; ACT.enter(a, p); a.bag = b; HN.H(b).as = { 3: 1 };
+    const seq0 = a.seq.length; a.skillCd = 0; a.mp = 999; ACT.update(a, 1 / 30, { mx: 0, my: 0, skill: true }); ok(a.skillCd > 0 && a.seq.length > seq0, "สกิลอาชีพขั้น 3 ต้องมีคลื่นพลังซ้ำ"); ACT.leave(a); }
+  // เพดานเลเวล 200
+  { const s = createSim(generateWorld()), p = s.people.find(q => q.alive && q.nation === 0); applyHero(s, p, { lvl: 150 }); ok(p.lvl === 150, "เลเวลเกิน 99 ได้"); applyHero(s, p, { lvl: 260 }); ok(p.lvl === 200, "เพดาน 200"); }
+  // ฤดูกาล
+  { const s = createSim(generateWorld()); s.nations[0].player = true; s.nations[2].player = true; s.nations[3].player = true;
+    ok(command(s, { type: "ssStart", n: 5, nation: 0 }).ok && s.realm.ss.n === 5, "เริ่มฤดูกาล");
+    command(s, { type: "hunter", nation: 0, rep: 100 }); command(s, { type: "hunter", nation: 0, rep: 400 });
+    command(s, { type: "hunter", nation: 2, rep: 50 }); command(s, { type: "hunter", nation: 2, rep: 900 }); command(s, { type: "hunter", nation: 3, rep: 10 }); command(s, { type: "hunter", nation: 3, rep: 20 });
+    ok(s.realm.ss.pts[0] === 300 && s.realm.ss.pts[2] === 850 && s.realm.ss.pts[3] === 10, `แต้มฤดูกาลนับจากที่เพิ่ม (${s.realm.ss.pts})`);
+    ok(SS.ssRank(s.realm.ss).map(r => r.id).join() === "2,0,3", "เรียงอันดับ");
+    ok(command(s, { type: "ssClaim", nation: 2 }).ok === false, "ฤดูกาลยังไม่จบรับรางวัลไม่ได้");
+    command(s, { type: "ssStart", n: 4, nation: 0 }); ok(s.realm.ss.n === 5, "ย้อนฤดูกาลไม่ได้");
+    command(s, { type: "ssStart", n: 6, nation: 0 }); ok(s.realm.ssPrev.n === 5 && s.realm.ss.pts.every(x => !x), "ขึ้นฤดูกาลใหม่ แต้มเริ่มใหม่");
+    const r2 = command(s, { type: "ssClaim", nation: 2 }); ok(r2.ok && r2.place === 0 && r2.gold === SS.SS_REWARD[0].gold, "อันดับ 1 รับรางวัล");
+    ok(!command(s, { type: "ssClaim", nation: 2 }).ok, "รับซ้ำไม่ได้"); ok(command(s, { type: "ssClaim", nation: 3 }).place === 2, "อันดับ 3");
+    ok(!command(s, { type: "ssClaim", nation: 4 }).ok, "ไม่มีแต้มไม่มีรางวัล");
+    command(s, { type: "hunter", nation: 0, rep: 450 }); ok(s.realm.ss.pts[0] === 50, "ฤดูกาลใหม่นับต่อจากแต้มเดิม"); }
+  // ตลาด
+  { const s = createSim(generateWorld()), it = { id: 7, slot: "weapon", q: 5, lvl: 30, name: "ดาบทดสอบ", atk: 100, ty: 0 };
+    ok(!command(s, { type: "mkSell", nation: 0, it: null, price: 10 }).ok, "ของไม่ผ่านการตรวจขายไม่ได้");
+    const r1 = command(s, { type: "mkSell", nation: 0, it, price: 10000 }); ok(r1.ok && MK.mkOf(s).list.length === 1, "วางขาย");
+    ok(!command(s, { type: "mkBuy", nation: 0, id: r1.id, price: 10000 }).ok, "ซื้อของตัวเองไม่ได้");
+    ok(!command(s, { type: "mkBuy", nation: 1, id: r1.id, price: 999 }).ok, "ราคาไม่ตรงซื้อไม่ได้");
+    ok(!command(s, { type: "mkBuy", nation: 1, id: r1.id, price: 10000, poor: 1 }).ok, "ทองไม่พอซื้อไม่ได้");
+    const r2 = command(s, { type: "mkBuy", nation: 1, id: r1.id, price: 10000 }); ok(r2.ok && r2.it.name === "ดาบทดสอบ" && r2.price === 10000 && !MK.mkOf(s).list.length, "ซื้อสำเร็จ");
+    ok(!command(s, { type: "mkBuy", nation: 2, id: r1.id, price: 10000 }).ok, "ขายไปแล้วซื้อซ้ำไม่ได้");
+    ok(MK.mkOf(s).box[0].gold === 9500, "คนขายได้เงินหลังหัก 5%");
+    const r3 = command(s, { type: "mkTake", nation: 0 }); ok(r3.ok && r3.gold === 9500 && MK.mkOf(s).box[0].gold === 0, "รับเงิน"); ok(!command(s, { type: "mkTake", nation: 0 }).ok, "รับซ้ำไม่ได้");
+    for (let i = 0; i < MK.MK_PER; i++) ok(command(s, { type: "mkSell", nation: 3, it: { ...it, id: i }, price: 5 }).ok, "วางได้ถึงเพดาน");
+    ok(!command(s, { type: "mkSell", nation: 3, it, price: 5 }).ok, "เกินเพดานต่อคน");
+    const L = MK.mkOf(s).list[0]; ok(!command(s, { type: "mkCancel", nation: 1, id: L.id }).ok, "ถอนของคนอื่นไม่ได้");
+    const r4 = command(s, { type: "mkCancel", nation: 3, id: L.id }); ok(r4.ok && r4.it && MK.mkOf(s).list.length === MK.MK_PER - 1, "ถอนของตัวเอง"); }
+  console.log("ชุด 3: เลื่อนขั้นอาชีพ 3 ขั้น + สกิลร่างใหม่ · เลเวล 200 · ฤดูกาล/อันดับ/รางวัล · ตลาดผู้เล่น ✔");
+}
