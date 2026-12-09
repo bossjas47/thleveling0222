@@ -1,6 +1,6 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
-import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, MONSTERS, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, counter, beats } from "./config.js";
-import { lv, rulerRank, knows, questState, giftText, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, maxHp as bldMaxHp } from "./realm.js";
+import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, MONSTERS, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, counter, beats } from "./config.js";
+import { lv, rulerRank, knows, questState, giftText, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp } from "./realm.js";
 import { generateWorld, tileRGB, hash, T } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
 import { buildSprites, TOOL, DECOR } from "./sprites.js";
@@ -668,7 +668,7 @@ const adv = id => { const k = counter(me, id); return k > 1 ? `<span class="up2"
 const KEY = {
   city: () => { const nat = sim.nations[me]; return sub + Object.entries(BUILD).map(([k, d]) => (nat.wood >= d.wood && nat.stone >= (d.stone || 0) && nat.gold >= (d.gold || 0) ? 1 : 0)).join("") + sim.buildings.length + sim.buildings.reduce((a, b) => a + (b.nation === me ? (b.type === "gone" ? 1 : lv(b) * 7 + (b.hp !== undefined ? 3 : 0)) : 0), 0) + rulerRank(nat) + Object.keys(nat.tech).length + (sub === "up" ? Math.floor(nat.gold / 20) + ":" + Math.floor(nat.wood / 10) + ":" + Math.floor(nat.stone / 10) : ""); },
   people: () => sub + sim.nations[me].pop + ":" + Math.floor(sim.t / 90),
-  army: () => { const nat = sim.nations[me]; return sub + nat.troops + ":" + sim.beasts.filter(b => b.from === me).length + (nat.curseAt > sim.t ? Math.ceil((nat.curseAt - sim.t) / 60) : 0) + sim.pacts.length + rankCounts(nat) + Math.floor(nat.arms) + ":" + Math.round(nat.hold) + sim.beasts.reduce((a, b) => a + (b.world ? Math.ceil(b.hp / b.max * 50) + (b.aid[me] ? 100 : 0) : 0), 0) + sim.realm.lord.join(""); },
+  army: () => { const nat = sim.nations[me]; return sub + (sub === "path" ? plv(nat) + ":" + Math.floor(nat.gold / 10) : "") + nat.troops + ":" + sim.beasts.filter(b => b.from === me).length + (nat.curseAt > sim.t ? Math.ceil((nat.curseAt - sim.t) / 60) : 0) + sim.pacts.length + rankCounts(nat) + Math.floor(nat.arms) + ":" + Math.round(nat.hold) + sim.beasts.reduce((a, b) => a + (b.world ? Math.ceil(b.hp / b.max * 50) + (b.aid[me] ? 100 : 0) : 0), 0) + sim.realm.lord.join(""); },
   diplo: () => JSON.stringify(sim.pacts) + sim.proposals.length + sim.envoys.length + sim.nations.map(q => q.pop + q.troops + (q.online ? "o" : "")).join() + sim.rel.reduce((a, b) => a + Math.round(b), 0) + sim.realm.lord.join(""),
   policy: () => { const nat = sim.nations[me]; return sub + (sub === "quest" ? nat.renown + ":" + Math.floor(sim.t / 120) : sub === "tech" ? Math.floor(nat.rp) + nat.study + Object.keys(nat.tech).length : sub === "court" ? JSON.stringify(nat.office) + Math.floor(sim.t / 240) : sub === "season" ? sim.nations.map(q => q.glory).join() + sim.realm.season + !!sim.realm.winner + Math.floor(sim.t / 240) : "" + Math.round(nat.gold / 10) + nat.tax + nat.smith + nat.policy + nat.autoBuild + nat.happy + act.bag.gold); },
   trade: () => tradeKey(),
@@ -743,6 +743,12 @@ function openTab(k, s) {
     pills([["units", "หน่วยพิเศษ"], ["path", "สายและสกิล"]]);
     const U = P.unit;
     if (sub === "path") {
+      const L = plv(nat), full = L >= PATH_MAX, c1 = full ? 0 : pathCost(L + 1); let c10 = 0, n10 = 0; for (let i = L + 1; i <= Math.min(PATH_MAX, L + 10); i++) { c10 += pathCost(i); n10++; }
+      const up = note("good", `${ic("up")}ขั้นสาย ${L}/${PATH_MAX} · ${PATH_TIERS[Math.floor(L / 10)]}`, `<span class="bar"><i style="width:${L}%"></i></span>ตอนนี้: ${Object.entries(PATH_UP[me]).map(([k, v]) => `${PATH_UP_TEXT[k]} +${(L * v).toFixed(1)}%`).join(" · ")} · ร่างที่สิง +${(L * 0.3).toFixed(1)}% · ค่ายเก็บหน่วยเพิ่ม ${Math.floor(L / 10)}<br>ทุกขั้นเพิ่ม ${Object.entries(PATH_UP[me]).map(([k, v]) => `${PATH_UP_TEXT[k]} ${v}%`).join(" · ")} · ทุก 10 ขั้นได้ฉายาใหม่และค่ายเก็บหน่วยพิเศษเพิ่ม 1 · ขั้นสายติดตัวข้ามฤดูกาล `);
+      const ug = el("div", "grp");
+      ug.appendChild(btn(full ? "เต็ม 100 ขั้นแล้ว" : `${ic("up")}ขึ้น 1 ขั้น · ${ic("gold")}${c1}`, () => order({ type: "pathUp", nation: me, n: 1 }, say(r => `ขั้นสาย ${r.lv} แล้ว`)), { on: true, off: full || nat.gold < c1 }));
+      if (!full) ug.appendChild(btn(`${ic("up")}ขึ้น ${n10} ขั้น · ${ic("gold")}${c10}`, () => order({ type: "pathUp", nation: me, n: 10 }, say(r => `ขึ้น ${r.n} ขั้น เป็นขั้นสาย ${r.lv} แล้ว`)), { off: nat.gold < c1 }));
+      up.appendChild(ug);
       note("good", `เผ่า${P.race}`, P.passive); note("bad", "จุดอ่อน", P.weak);
       P.skills.forEach((sk, i) => note("", `${ic("skill")}สกิล ${i + 1} · ${sk.name}`, `${sk.desc} (พัก ${sk.cd} วินาที)`));
       if (P.noBirth) note("good", "ปลุกเงาเป็นประชากร", "เงามีลูกไม่ได้ สิงร่างออกไปล่าสัตว์ประหลาด แล้วใช้สกิล 1 สกัดเงาใกล้ซากที่เพิ่งล้ม เงาทุกตนที่สกัดสำเร็จจะกลับเมืองไปเป็นประชากร (วันละไม่เกิน 8 ตน ต้องมีบ้านว่าง)");
@@ -837,7 +843,7 @@ function openTab(k, s) {
       note("", "ชนะได้ 3 ทาง", `สร้างมหาวิหารเสร็จก่อนใคร · มีเมืองขึ้น ${VASSALS_TO_WIN} ประเทศพร้อมกัน · เกียรติยศสูงสุดเมื่อครบ ${SEASON_YEARS} ปี — จบแล้วทุกประเทศเริ่มใหม่พร้อมกัน ของในกระเป๋าผู้ปกครองยังอยู่`);
       hd("อันดับเกียรติยศ (คิดใหม่ทุกวัน: ประชากร บารมี กองทัพ เมืองขึ้น วิทยาการ ระดับอาคาร)");
       const wp = o => { const w = sim.buildings.find(b => b.nation === o.id && b.kind === "wonder" && b.type !== "gone"); return w ? ` · มหาวิหาร ${w.type === "site" ? Math.floor(w.progress / BUILD.wonder.work * 100) + "%" : "เสร็จ"}` : ""; };
-      [...sim.nations].sort((a, b) => b.glory - a.glory).forEach((o, i) => note(o.id === me ? "good" : "", `${i + 1}. <i style="background:${o.color}"></i> ${o.name}`, `${ic("glory")}${o.glory} · ${RULER[rulerRank(o)].name} · เมืองขึ้น ${vassalsOf(sim, o.id)}${wp(o)}`));
+      [...sim.nations].sort((a, b) => b.glory - a.glory).forEach((o, i) => note(o.id === me ? "good" : "", `${i + 1}. <i style="background:${o.color}"></i> ${o.name}`, `${ic("glory")}${o.glory} · ${RULER[rulerRank(o)].name} · ขั้นสาย ${plv(o)} · เมืองขึ้น ${vassalsOf(sim, o.id)}${wp(o)}`));
       if (R.hall.length) { hd("ทำเนียบผู้ชนะ"); for (const h of [...R.hall].reverse()) note("", `ฤดูกาลที่ ${h.season}`, `${sim.nations[h.nation].name} — ${h.how}`); }
     }
   } else if (k === "policy") {
@@ -978,7 +984,7 @@ function renderCard(force) {
       <dt>เผ่า</dt><dd>${PATHS[nat.id].race}</dd><dt>${PATHS[nat.id].unit.name}</dt><dd>${nat.troops} หน่วย${nat.troops ? " · " + RANKS.map((r, i) => [r, rankCounts(nat)[i]]).filter(x => x[1]).map(x => x[0] + " " + x[1]).join(" ") : ""}</dd><dt>ความสุข</dt><dd>${nat.happy}/100</dd><dt>สัญญา</dt><dd>${sim.nations.filter(o => o.id !== nat.id && allied(sim, o.id, nat.id)).map(o => o.name + (leagued(sim, o.id, nat.id) ? " (พันธมิตร)" : "")).join(" · ") || "ไม่มี"}</dd>
       <dt>คลัง</dt><dd>${Math.floor(nat.gold)} ทอง</dd><dt>หิน · เหล็ก</dt><dd>${Math.floor(nat.stone)} · ${Math.floor(nat.iron)}</dd>
       <dt>ของประจำสาย</dt><dd style="grid-column:2 / -1">${GOODS["s" + nat.id].name} ${Math.floor(nat["s" + nat.id])}</dd>
-      <dt>ยศ · เกียรติยศ</dt><dd>${RULER[rulerRank(nat)].name} · ${nat.glory}</dd><dt>เมืองหลวง</dt><dd>มั่นคง ${Math.round(nat.hold)}/100${lordOf(sim, nat.id) >= 0 ? ` · เมืองขึ้นของ${sim.nations[lordOf(sim, nat.id)].name}` : ""}</dd>
+      <dt>ยศ · เกียรติยศ</dt><dd>${RULER[rulerRank(nat)].name} · ${nat.glory} · ขั้นสาย ${plv(nat)}</dd><dt>เมืองหลวง</dt><dd>มั่นคง ${Math.round(nat.hold)}/100${lordOf(sim, nat.id) >= 0 ? ` · เมืองขึ้นของ${sim.nations[lordOf(sim, nat.id)].name}` : ""}</dd>
       <dt>ผู้ปกครอง</dt><dd style="grid-column:2 / -1">${ruler(nat)}</dd></dl>`;
     if (me >= 0 && nat.id !== me) {
       const mine = sim.nations[me], wait = mine.curseAt > sim.t ? Math.ceil((mine.curseAt - sim.t) / 60) : 0, C = PATHS[me].curse;

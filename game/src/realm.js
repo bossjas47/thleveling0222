@@ -1,6 +1,6 @@
 // อาณาจักร: ฤดูกาลและเงื่อนไขชนะ ภารกิจกับยศผู้ปกครอง วิทยาการ การอัปเกรดสิ่งก่อสร้าง ขุนนาง การล้อมเมืองและเมืองขึ้น บอสโลก
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง (ให้ผลซ้ำเดิมได้)
-import { CFG, PATHS, BUILD, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, MONSTERS, counter } from "./config.js";
+import { CFG, PATHS, BUILD, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, MONSTERS, counter, PATH_MAX, PATH_UP, PATH_TIERS } from "./config.js";
 import { relate, allied, relOf, unitBonus, vetBonus, moodAll } from "./society.js";
 import { passable } from "./world.js";
 
@@ -15,11 +15,15 @@ export function recountCap(s, nat) { let c = CFG.CAPITAL_CAP; for (const b of s.
 export const knows = (nat, t) => !!(nat.tech && nat.tech[t]);
 export function rulerRank(nat) { let r = 0; for (let i = 0; i < RULER.length; i++) if ((nat.renown || 0) >= RULER[i].at) r = i; return r; }
 export const office = (nat, post) => (nat.ob && nat.ob[post]) || 1;
-export const taxMul = nat => (knows(nat, "coinage") ? 1.15 : 1) * office(nat, "treasurer");
-export const warMul = nat => (knows(nat, "tactics") ? 1.15 : 1) * office(nat, "general");
-export function troopCap(s, nat) { const u = PATHS[nat.id].unit; let c = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "camp") c += u.cap + lv(b) - 1; return c; }
+export const plv = nat => nat.plv || 0;
+export const pathCost = L => Math.round(10 + 3 * L + 0.05 * L * L);          // ทองที่ใช้ขึ้นเป็นขั้น L
+export const pathBonus = (nat, k) => 1 + plv(nat) * (PATH_UP[nat.id][k] || 0) / 100;
+export const heroMul = nat => 1 + plv(nat) * 0.003;                          // ร่างที่สิงแรงและอึดขึ้นตามขั้นสาย
+export const taxMul = nat => (knows(nat, "coinage") ? 1.15 : 1) * office(nat, "treasurer") * pathBonus(nat, "tax");
+export const warMul = nat => (knows(nat, "tactics") ? 1.15 : 1) * office(nat, "general") * pathBonus(nat, "war");
+export function troopCap(s, nat) { const u = PATHS[nat.id].unit; let c = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "camp") c += u.cap + lv(b) - 1; return c ? c + Math.floor(plv(nat) / 10) : 0; }
 export const wellCap = (nat, b) => 20 + 10 * (lv(b) - 1) + (knows(nat, "irrigation") ? 10 : 0);
-export const farmMul = (nat, b) => (1 + 0.25 * (lv(b) - 1)) * (knows(nat, "farming") ? 1.2 : 1);
+export const farmMul = (nat, b) => (1 + 0.25 * (lv(b) - 1)) * (knows(nat, "farming") ? 1.2 : 1) * pathBonus(nat, "farm");
 export const lordOf = (s, id) => s.realm.lord[id];
 export const vassalsOf = (s, id) => s.realm.lord.reduce((k, l) => k + (l === id), 0);
 export const bound = (s, a, b) => s.realm.lord[a] === b || s.realm.lord[b] === a;      // เจ้ากับเมืองขึ้น ตีกันไม่ได้
@@ -77,7 +81,7 @@ function contexts(s) {
 }
 export function questState(s, nat) { const c = contexts(s)[nat.id]; return QUESTS.map(q => { const [cur, goal] = q.test(s, nat, c); return { q, cur: Math.min(cur, goal), goal, done: !!nat.done[q.id] }; }); }
 export function glory(s, nat, c) {
-  return Math.round(nat.pop + (nat.renown || 0) * 2 + nat.troops * 3 + c.vassals * 60 + c.techs * 10 + c.lvSum * 4 + Math.min(40, nat.gold / 100));
+  return Math.round(nat.pop + (nat.renown || 0) * 2 + nat.troops * 3 + c.vassals * 60 + c.techs * 10 + c.lvSum * 4 + Math.min(40, nat.gold / 100) + plv(nat) * 2);
 }
 
 /* ---------- เริ่มต้นและรับโลกที่บันทึกไว้ก่อนมีระบบนี้ ---------- */
@@ -85,7 +89,7 @@ export function initRealm(s) { s.realm = null; migrateRealm(s); }
 export function migrateRealm(s) {
   if (!s.realm) s.realm = { season: 1, t0: s.t, winner: null, hall: [], lord: [-1, -1, -1, -1, -1, -1, -1], lordUntil: [0, 0, 0, 0, 0, 0, 0], bossAt: s.t + 3 * DAY };
   for (const nat of s.nations) {
-    const d = { renown: 0, done: {}, tech: {}, rp: 0, study: null, office: {}, ob: {}, hold: 100, bread: 0, bake: 0, wins: 0, bossKills: 0, glory: 0, wk: 1, siegeAt: 0, cold: false };
+    const d = { renown: 0, done: {}, tech: {}, rp: 0, study: null, office: {}, ob: {}, hold: 100, bread: 0, bake: 0, wins: 0, bossKills: 0, glory: 0, wk: 1, siegeAt: 0, cold: false, plv: 0 };
     for (const k in d) if (nat[k] === undefined) nat[k] = d[k];
     recountCap(s, nat);
   }
@@ -125,7 +129,7 @@ export function stepRealm(s, api) {
     }
     nat.ob = ob;
     // ตัวคูณงานรวมของประเทศ: วิทยาการ เสนาบดี สมบัติมังกร ไฟมอด
-    nat.wk = (knows(nat, "craft") ? 1.08 : 1) * office(nat, "steward") * (PATHS[nat.id].hoard ? 1 + Math.min(0.3, Math.floor(nat.gold / 100) * 0.02) : 1) * (nat.cold ? 0.85 : 1);
+    nat.wk = pathBonus(nat, "work") * (knows(nat, "craft") ? 1.08 : 1) * office(nat, "steward") * (PATHS[nat.id].hoard ? 1 + Math.min(0.3, Math.floor(nat.gold / 100) * 0.02) : 1) * (nat.cold ? 0.85 : 1);
     if (!nat.player && s.t % 240 === 0) aiRealm(s, api, nat);
   }
   // บอสโลก
@@ -140,6 +144,7 @@ function aiRealm(s, api, nat) {
     let best = null; for (const p of s.people) if (p.alive && p.nation === nat.id && p.cls && !p.undead && !used.has(p.id) && (s.t - p.born) / year >= 16 && (!best || (p.lvl || 1) > (best.lvl || 1))) best = p;
     if (best) { nat.office[post] = best.id; used.add(best.id); }
   }
+  if (s.t % DAY === 0 && plv(nat) < PATH_MAX && nat.gold >= pathCost(plv(nat) + 1) + 400) { nat.gold -= pathCost(plv(nat) + 1); nat.plv = plv(nat) + 1; }
   if (s.t % DAY === 0 && nat.gold > 150) {
     const b = s.buildings.find(q => q.nation === nat.id && UPGRADABLE[q.type] && q.type !== "wall" && lv(q) < (knows(nat, "architecture") ? 3 : 2) && rulerRank(nat) >= lv(q));
     if (b) { const c = upCost(b); if (nat.wood >= c.wood + 40 && nat.stone >= c.stone && nat.gold >= c.gold + 100) upgrade(s, nat, b, c); }
@@ -312,6 +317,14 @@ export function realmCommand(s, nat, cmd, api) {
       for (const k in nat.office) if (nat.office[k] === p.id) delete nat.office[k];
       nat.office[cmd.post] = p.id; p.mood = Math.min(100, p.mood + 15);
       return { ok: true };
+    }
+    case "pathUp": {                                  // อัปเกรดขั้นสาย ทีละขั้นหรือหลายขั้นเท่าที่ทองพอ
+      if (plv(nat) >= PATH_MAX) return fail("ขั้นสายเต็ม 100 แล้ว");
+      let n = Math.max(1, Math.min(10, Math.floor(Number(cmd.n) || 1))), did = 0;
+      while (n-- > 0 && plv(nat) < PATH_MAX && nat.gold >= pathCost(plv(nat) + 1)) { nat.gold -= pathCost(plv(nat) + 1); nat.plv = plv(nat) + 1; did++; }
+      if (!did) return fail(`ทองไม่พอ ต้องใช้ ${pathCost(plv(nat) + 1)} ทอง`);
+      if (nat.player && Math.floor(nat.plv / 10) > Math.floor((nat.plv - did) / 10)) api.news(s, nat, "quest", `สายของเราถึงขั้น ${nat.plv} ได้ฉายา "${PATH_TIERS[Math.floor(nat.plv / 10)]}" ค่ายเก็บหน่วยพิเศษได้เพิ่ม 1`, nat.cx, nat.cy, "ขั้นสายสูงขึ้น", "good");
+      return { ok: true, lv: nat.plv, n: did };
     }
     case "rebel": {                                   // เมืองขึ้นกู้เอกราช
       const lord = R.lord[nat.id]; if (lord < 0) return fail("ไม่ได้เป็นเมืองขึ้นของใคร");

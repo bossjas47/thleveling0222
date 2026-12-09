@@ -565,12 +565,12 @@ function stepCamps(s) {
 const API = { news, addPerson, rand, kill, logEvent, ageYears, ringSearch, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
 // เริ่มฤดูกาลใหม่: ทุกประเทศกลับไปเริ่มต้นพร้อมกัน เวลาเดินต่อ ผู้เล่นยังครองประเทศเดิม ทำเนียบผู้ชนะยังอยู่
 function resetSeason(s) {
-  const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online]), dirty = s.dirty, events = s.events;
+  const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), dirty = s.dirty, events = s.events;
   for (let i = 0; i < w.base.length; i++) if (w.tile[i] !== w.base[i]) { w.tile[i] = w.base[i]; dirty.push(i); }
   const f = createSim(w, { t: s.t, rng: (w.seed ^ Math.imul(R0.season + 1, 0x9e3779b1)) | 0 || 1, nextId: s.nextId });
   Object.assign(s, f); s.dirty = dirty; s.events = events;
   s.realm.season = R0.season + 1; s.realm.hall = R0.hall;
-  s.nations.forEach((q, i) => { q.player = flags[i][0]; q.online = flags[i][1]; });
+  s.nations.forEach((q, i) => { q.player = flags[i][0]; q.online = flags[i][1]; q.plv = flags[i][2]; });
   s.events.push({ type: "season" });
   for (const q of s.nations) if (q.player) news(s, q, "quest", `ฤดูกาลที่ ${s.realm.season} เริ่มแล้ว ทุกประเทศเริ่มต้นใหม่พร้อมกัน`, q.cx, q.cy, "โลกใหม่", "good");
 }

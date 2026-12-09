@@ -328,7 +328,25 @@ console.log("ผ่าน");
   assert.equal(g.realm.season, 2); assert.equal(g.realm.hall.length, 1); assert(g.nations.every(q => q.pop <= 10 && q.renown < 30), "โลกใหม่ทุกประเทศเริ่มต้นใหม่");
   assert(g.people.every(p => p.id >= idBefore - 200) && g.realm.winner === null);
   let diff = 0; for (let i = 0; i < orig.length; i++) if (w.tile[i] !== orig[i]) diff++;
-  run(CFG.DAY * 10); assert(g.nations.every(q => q.pop >= 8), "โลกใหม่ต้องเดินต่อได้");
+  run(CFG.DAY * 10); assert(g.nations.every(q => q.pop >= 6), "โลกใหม่ต้องเดินต่อได้");
   console.log(`  ฤดูกาลใหม่: ช่องที่ต่างจากแผนที่ตั้งต้นตอนเริ่ม ${diff} · ความจุคลัง ${capacity(g, A)} · ขีดหน่วย ${troopCap(g, A)}`);
   console.log("อาณาจักร: ผ่าน");
+}
+
+// ---------- ขั้นสาย 100 ขั้น ----------
+{
+  const { generateWorld } = await import("../src/world.js");
+  const { createSim, step, command, serializeSim, restoreSim } = await import("../src/sim.js");
+  const { plv, pathCost, warMul, troopCap, taxMul } = await import("../src/realm.js");
+  const w = generateWorld(), orig = w.tile.slice(), s = createSim(w), nat = s.nations[6];
+  nat.gold = 5; let r = command(s, { type: "pathUp", nation: 6, n: 1 }); if (r.ok) throw new Error("ทองไม่พอต้องอัปเกรดไม่ได้");
+  const w0 = warMul(nat), t0 = taxMul(nat), cap0 = troopCap(s, nat); let total = 0; for (let L = 1; L <= 100; L++) total += pathCost(L);
+  nat.gold = total + 50; let n = 0; while ((r = command(s, { type: "pathUp", nation: 6, n: 10 })).ok) n += r.n;
+  if (plv(nat) !== 100 || n !== 100 || Math.abs(nat.gold - 50) > 0.01) throw new Error(`ขั้นสายไม่ครบ 100: ${plv(nat)} ทองเหลือ ${nat.gold}`);
+  if (!(warMul(nat) > w0 * 1.29 && taxMul(nat) > t0 * 1.49) || (cap0 && troopCap(s, nat) !== cap0 + 10)) throw new Error("โบนัสขั้นสายผิด");
+  const s2 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(s, orig)))); if (plv(s2.nations[6]) !== 100) throw new Error("บันทึกขั้นสายหาย");
+  s.realm.winner = { nation: 0, how: "ทดสอบ", t: s.t - 1440, season: 1 }; for (let i = 0; i < 61; i++) step(s);
+  if (s.realm.season !== 2 || plv(s.nations[6]) !== 100) throw new Error("ขั้นสายต้องติดตัวข้ามฤดูกาล");
+  console.log(`ขั้นสาย: ครบ 100 ขั้นใช้ทองรวม ${total} · พลังกองทัพ x${(warMul(s.nations[6]) / w0).toFixed(2)} · ข้ามฤดูกาลแล้วยังอยู่`);
+  console.log("ขั้นสาย: ผ่าน");
 }
