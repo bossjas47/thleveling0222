@@ -39,9 +39,10 @@ export function news(s, nat, key, text, x = nat.cx, y = nat.cy, title = EVENTS[k
 
 export function spawnBeasts(s, api, nat, kind, count, lvl) {
   const n = s.world.n;
-  for (let tries = 0; tries < 40; tries++) {
-    const ux = api.rand(s) * 2 - 1, uy = api.rand(s) * 2 - 1, ul = hyp(ux, uy) || 1, d = CFG.TERRITORY + 8, x = nat.cx + ux / ul * d, y = nat.cy + uy / ul * d;
+  for (let tries = 0; tries < 120; tries++) {
+    const ux = api.rand(s) * 2 - 1, uy = api.rand(s) * 2 - 1, ul = hyp(ux, uy) || 1, d = CFG.TERRITORY + 8 - (tries > 40 ? (tries - 40) * 0.25 : 0), x = nat.cx + ux / ul * d, y = nat.cy + uy / ul * d;
     if (!(x > 1 && y > 1 && x < n - 1 && y < n - 1) || !passable(s.world.tile[(y | 0) * n + (x | 0)])) continue;
+    if (tries < 90) { let clear = true; for (let k = 1; k < 16 && clear; k++) { const lx = x + (nat.cx + 0.5 - x) * k / 16, ly = y + (nat.cy + 0.5 - y) * k / 16; clear = passable(s.world.tile[(ly | 0) * n + (lx | 0)]); } if (!clear) continue; }     // เลือกจุดที่เดินตรงเข้าเมืองได้ก่อน ฝูงจะได้ไม่ติดน้ำหรือภูเขา
     const def = MONSTERS[kind];
     for (let i = 0; i < count; i++) {
       const hp = Math.round(def.hp * (1 + 0.35 * (lvl - 1)));

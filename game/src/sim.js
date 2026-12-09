@@ -305,10 +305,11 @@ function buildJob(s, p, nat, forced) {
   if (!sites.length && nat.autoBuild && !nat.player && nat.pop >= 9) {            // ประเทศไร้ผู้เล่นสร้างเหมืองหิน ตลาด โรงตีเหล็กเอง
     const has = k => s.buildings.some(b => b.nation === nat.id && b.kind === k && b.type !== "gone");
     const wells = s.buildings.reduce((k, b) => k + (b.nation === nat.id && b.kind === "well" && b.type !== "gone"), 0);
-    const want = nat.thirsty && has("quarry") && wells < Math.ceil((nat.pop - 15) / 20) ? "well" : !has("quarry") ? "quarry" : !has("market") ? "market" : !has("mine") ? "mine" : nat.iron >= 4 && !has("smith") ? "smith" : nat.food > 250 && !has("bakery") ? "bakery" : nat.stone >= 60 && !has("academy") ? "academy" : null, def = want && BUILD[want];
-    if (def && nat.wood >= def.wood + 20 && nat.stone >= (def.stone || 0)) {
-      const i = ringSearch(s, nat.cx, nat.cy, 5, want === "mine" ? 26 : 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0 && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
-      if (i >= 0) { nat.wood -= def.wood; nat.stone -= def.stone || 0; sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; }
+    const want = nat.thirsty && has("quarry") && wells < Math.ceil((nat.pop - 15) / 20) ? "well" : !has("quarry") ? "quarry" : !has("market") ? "market" : !has("mine") ? "mine" : nat.iron >= 4 && !has("smith") ? "smith" : nat.food > 250 && !has("bakery") ? "bakery" : nat.stone >= 60 && !has("academy") ? "academy" : nat.gold >= 200 && !has("temple") ? "temple" : nat.gold >= 300 && !nat.noPort && !has("port") ? "port" : null, def = want && BUILD[want];
+    if (def && nat.wood >= def.wood + 20 && nat.stone >= (def.stone || 0) && nat.gold >= (def.gold || 0)) {
+      const i = ringSearch(s, nat.cx, nat.cy, 5, want === "mine" || want === "port" ? 26 : 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0 && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
+      if (i >= 0) { nat.wood -= def.wood; nat.stone -= def.stone || 0; nat.gold -= def.gold || 0; sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; }
+      else if (want === "port") nat.noPort = true;   // ไม่มีชายฝั่งในเขตแดน เลิกหา
     }
   }
   if (!sites.length || (!forced && nat.jc.build >= sites.length * 2)) return false;

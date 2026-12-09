@@ -13,7 +13,8 @@ const adult = (s, p) => (s.t - p.born) / YEAR >= CFG.ADULT_AGE;
 export const lifeMax = p => (30 + (p.cls ? 30 + (p.lvl || 1) * 8 : 0)) * (p.champ ? 2.5 : 1);
 export const lifeOf = p => (p.life === undefined ? lifeMax(p) : p.life);
 // แม่ทัพตีแรง 2 เท่า และนักสู้ที่อยู่ใกล้แม่ทัพของตัวเอง (6 ช่อง) ตีแรงขึ้น 25%
-const dmgOf = (s, p) => (p.cls ? 6 + (p.lvl || 1) * 2 : 2) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 : s.people.some(q => q.champ && q.alive && q.nation === p.nation && hyp(q.x - p.x, q.y - p.y) <= 6) ? 1.25 : 1);
+const dmgOf = (s, p) => (p.cls ? 6 + (p.lvl || 1) * 2 : 2) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 * (p.champ === 2 && lifeOf(p) < lifeMax(p) / 2 ? 1.6 : 1) : aura(s, p));
+function aura(s, p) { let k = 1; for (const q of s.people) if (q.champ && q.alive && q.nation === p.nation && hyp(q.x - p.x, q.y - p.y) <= 6) k = Math.max(k, q.champ === 3 ? 1.45 : 1.25); return k; }
 const inLand = (s, nat, x, y) => hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY || s.buildings.some(b => b.nation === nat.id && b.town && b.type !== "gone" && hyp(x - b.x, y - b.y) <= 18);
 
 function targetOf(s, a) {
@@ -23,7 +24,7 @@ function targetOf(s, a) {
 }
 // คนถูกทำร้าย: หักพลังชีวิต ตายเมื่อหมด คืน true ถ้าตาย
 export function wound(s, api, t, dmg, cause) {
-  t.life = lifeOf(t) - dmg; t.hurtAt = s.t;
+  t.life = lifeOf(t) - dmg * (t.champ === 1 ? 0.6 : 1); t.hurtAt = s.t;
   s.events.push({ type: "clash", x: t.x, y: t.y });
   if (t.life > 0) return false;
   api.kill(s, t, cause); return true;
@@ -68,7 +69,7 @@ export function stepAssault(s, p, api) {
       api.news(s, nat, "war", `ทหารของเราทำลาย${name}ของ${foe.name}สำเร็จ`, t.x, t.y, "ทำลายอาคารสำเร็จ", "good");
     } else alarm(s, api, foe, nat, `ทหารของ${nat.name}กำลังทุบ${t.town ? "เมืองรอง" : BUILD[t.kind].name}ของเรา`, t.x, t.y);
   } else {
-    const d0 = Math.min(t.hp, dmg); t.hp -= d0;
+    const d0 = Math.min(t.hp, dmg * (p.champ === 4 ? 2 : 1)); t.hp -= d0;
     if (t.world) t.hit[nat.id] = (t.hit[nat.id] || 0) + d0;
     s.events.push({ type: "clash", x: t.x, y: t.y });
     if (t.hp <= 0) { t.hp = 0; t.gone = true; if (p.cls) p.xp = (p.xp || 0) + 5; }

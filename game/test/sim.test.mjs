@@ -506,16 +506,16 @@ console.log("ผ่าน");
   bld("port", 5, 5); for (let i = 0; i < 3; i++) if (!command(s, { type: "ship", nation: 1 }).ok) throw new Error("ต่อเรือไม่ได้"); if (command(s, { type: "ship", nation: 1 }).ok || A.ships !== 3) throw new Error("ท่าเรือเดียวมีเรือได้ 3 ลำ");
   const bf = B.food; B.ships = 0; r = command(s, { type: "sail", nation: 1, kind: "raid", target: 2 }); if (!r.ok || A.ships !== 0 || saga(s).fleets.length !== 1) throw new Error("ออกเรือปล้นไม่ได้ " + r.error);
   if (command(s, { type: "sail", nation: 1, kind: "hunt" }).ok) throw new Error("กองเรือยังไม่กลับ ต้องออกซ้ำไม่ได้");
-  const fa = A.gold; for (let h = 0; h < 200 && saga(s).fleets.length; h++) run(60);
-  if (saga(s).fleets.length || A.ships !== 3) throw new Error("กองเรือต้องกลับถึงท่าพร้อมเรือครบ " + JSON.stringify(saga(s).fleets));
-  r = command(s, { type: "sail", nation: 1, kind: "hunt" }); if (!r.ok) throw new Error("ออกล่าสมบัติไม่ได้"); for (let h = 0; h < 60 && saga(s).fleets.length; h++) run(60); if (saga(s).fleets.length || A.ships < 2) throw new Error("ล่าสมบัติแล้วต้องกลับมา");
+  const fa = A.gold; const mine = () => saga(s).fleets.some(f => f.from === 1 && f.kind !== "trade"); for (let h = 0; h < 200 && mine(); h++) run(60);
+  if (mine() || A.ships < 1) throw new Error("กองเรือต้องกลับถึงท่าพร้อมเรือครบ " + JSON.stringify(saga(s).fleets));
+  r = command(s, { type: "sail", nation: 1, kind: "hunt" }); if (!r.ok) throw new Error("ออกล่าสมบัติไม่ได้"); for (let h = 0; h < 200 && mine(); h++) run(60); if (mine()) throw new Error("ล่าสมบัติแล้วต้องกลับมา");
   // ราชวงศ์: เกี่ยวดอง ห้ามตีกัน หย่า ผลัดแผ่นดิน
   s.rel[1 * 7 + 3] = s.rel[3 * 7 + 1] = 0; if (command(s, { type: "marry", nation: 1, target: 3 }).ok) throw new Error("ความสัมพันธ์ไม่ถึงต้องเกี่ยวดองไม่ได้");
   s.rel[1 * 7 + 3] = s.rel[3 * 7 + 1] = 20; if (!command(s, { type: "marry", nation: 1, target: 3 }).ok || !wed(s, 1, 3)) throw new Error("เกี่ยวดองไม่ได้");
   A.troops = 2; A.units = [0, 0]; if (command(s, { type: "attack", nation: 1, target: 3, count: 1 }).ok) throw new Error("เกี่ยวดองกันอยู่ต้องยกทัพไม่ได้");
   const s2 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(s, orig)))); if (!wed(s2, 1, 3) || s2.nations[1].ships !== A.ships || !s2.people.some(p => p.champ)) throw new Error("บันทึกมหากาพย์แล้วโหลดกลับไม่ตรง");
   if (!command(s, { type: "divorce", nation: 1 }).ok || wed(s, 1, 3)) throw new Error("หย่าไม่ได้");
-  A.crownAt = s.t - 20 * YEAR; const g0 = A.gen; while (s.t % 1440 !== 1) run(1); if (A.gen !== g0 + 1 || A.legacy < 1) throw new Error("ครบรัชกาลต้องผลัดแผ่นดิน");
+  A.crownAt = s.t - 20 * YEAR; const g0 = A.gen; run(1440); if (A.gen !== g0 + 1 || A.legacy < 1) throw new Error("ครบรัชกาลต้องผลัดแผ่นดิน");
   // ภัยพิบัติปลายฤดูกาล
   s.realm.t0 -= 40 * YEAR; run(61); const gate = s.beasts.find(b => b.gate); if (!gate || !saga(s).cata) throw new Error("ถึงปีที่ 40 ประตูอสูรต้องเปิด");
   run(1440 + 60); const demons = s.beasts.filter(b => b.kind === "demon").length; if (!demons || saga(s).cata.wave < 1) throw new Error("ต้องมีฝูงอสูรบุก");
@@ -525,4 +525,39 @@ console.log("ผ่าน");
   const w0 = saga(s).cata.wave; run(3 * 1440); if (saga(s).cata.wave !== w0) throw new Error("ประตูปิดแล้วต้องไม่มีระลอกใหม่");
   console.log(`มหากาพย์: แม่ทัพพลังชีวิต ${lifeMax(men[0])} · ปล้นทางทะเลได้ทอง ${Math.round(A.gold - fa)} อาหารเป้าหมาย ${Math.round(bf)} → ${Math.round(B.food)} · รุ่นที่ ${A.gen} · ฝูงอสูร ${demons} ตัว ระลอก ${w0} · เกียรติยศภัยพิบัติ ${A.cataPts}`);
   console.log("มหากาพย์: ผ่าน");
+}
+{
+  const { generateWorld } = await import("../src/world.js");
+  const { createSim, step, command, slay } = await import("../src/sim.js");
+  const { CLASSES, CFG, PATHS } = await import("../src/config.js");
+  const { saga, CHAMP_SKILLS, DEITIES } = await import("../src/saga.js");
+  const w = generateWorld(), s = createSim(w), A = s.nations[1], run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
+  run(61 + 180); const cls = Object.keys(CLASSES)[0], YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4, bld = (nation, type, x, y) => { const b = { id: s.buildings.length, nation, type, kind: type, x, y, progress: 0, growth: 0, worker: 0, gone: false }; s.buildings.push(b); return b; };
+  Object.assign(A, { gold: 5000, wood: 2000 });
+  // สกิลแม่ทัพและกองประจำตัว
+  const men = s.people.filter(p => p.nation === 1 && p.alive && (s.t - p.born) / YEAR >= 16).slice(0, 6); men.forEach((p, i) => { p.cls = cls; p.lvl = 4; p.x = A.cx + 3 + i * 0.5; p.y = A.cy + 4; p.path = null; p.state = "idle"; });
+  if (!command(s, { type: "champion", nation: 1, person: men[0].id, skill: 2 }).ok || men[0].champ !== 3 || CHAMP_SKILLS.length !== 4) throw new Error("เลือกสกิลแม่ทัพไม่ได้");
+  if (men.slice(1).filter(p => p.lead === men[0].id).length !== 5) throw new Error("แต่งตั้งแล้วต้องได้กองประจำตัว");
+  men.slice(1).forEach(p => { p.x = A.cx - 9; p.y = A.cy - 9; }); command(s, { type: "move", nation: 1, person: men[0].id, x: A.cx, y: A.cy + 3 });
+  if (men.slice(1).filter(p => p.order >= 0).length !== 5) throw new Error("กองประจำตัวต้องตามคำสั่งแม้อยู่ไกล");
+  const rm = command(s, { type: "muster", nation: 1, person: men[0].id }); if (!rm.ok || rm.n !== 5) throw new Error("เกณฑ์กองใหม่ผิด " + JSON.stringify(rm));
+  // เทพประจำสาย
+  if (DEITIES.length !== 7) throw new Error("ต้องมีเทพ 7 องค์"); bld(1, "temple", 3, 3); A.faith = 300; const t0 = A.troops, g0 = A.gold, f0 = A.food, pp = s.people.length;
+  const rd = command(s, { type: "miracle", nation: 1, kind: "divine" }); if (!rd.ok || A.faith !== 160) throw new Error("ขอพรเทพไม่ได้ " + rd.error);
+  if (!(A.troops > t0 || A.gold > g0 || A.food > f0 || s.people.length > pp || A.arms > 0 || A.hold >= 100)) throw new Error("พรเทพต้องมีผล (" + PATHS[1].id + ")");
+  // เกาะสมบัติและเรือค้า
+  const S = saga(s); if (S.isles.length !== 4 || S.isles.some(q => w.tile[q.y * w.n + q.x] > 1)) throw new Error("เกาะสมบัติต้องอยู่กลางน้ำ");
+  bld(1, "port", 5, 5); bld(2, "port", 7, 7); A.ships = 2; if (!command(s, { type: "sail", nation: 1, kind: "hunt" }).ok || S.fleets[0].isle === undefined) throw new Error("ล่าสมบัติต้องมุ่งไปเกาะ");
+  while (s.t % 1440 !== 1) run(1); if (!S.fleets.some(f => f.kind === "trade" && f.from === 1)) throw new Error("ต้องมีเรือค้าออกจากท่า");
+  for (let h = 0; h < 300 && S.fleets.some(f => f.from === 1 && f.kind !== "trade"); h++) run(60); if (A.ships < 1) throw new Error("กองเรือล่าสมบัติต้องกลับ");
+  // ทายาทตัวจริง
+  const h1 = s.people.find(p => p.id === A.heir && p.alive); if (!h1) throw new Error("ต้องมีทายาทเป็นคนจริง");
+  const kid = s.people.find(p => p.nation === 1 && p.alive && p.id !== h1.id && !p.undead); if (!command(s, { type: "heir", nation: 1, person: kid.id }).ok || A.heir !== kid.id) throw new Error("เปลี่ยนทายาทไม่ได้");
+  slay(s, kid.id, "ทดสอบ"); while (s.t % 1440 !== 1) run(1); if (A.heir === kid.id || !A.heir) throw new Error("ทายาทตายต้องตั้งคนใหม่");
+  const h2 = s.people.find(p => p.id === A.heir); A.crownAt = s.t - 20 * YEAR; A.happy = 80; run(1440); if (!h2.royal || A.gen < 2) throw new Error("ทายาทต้องขึ้นครอง");
+  // ประตูยังเปิด เสียเกียรติยศทุกระลอก
+  s.realm.t0 -= 40 * YEAR; run(61); A.cataPts = 0; A.pop = Math.max(A.pop, 6); run(1440 + 60); if (!(S.cata && S.cata.wave >= 1)) throw new Error("ต้องมีระลอกอสูร");
+  if (!s.nations.some(q => (q.cataPts || 0) < 0)) throw new Error("ประตูยังเปิดต้องเสียเกียรติยศ");
+  console.log(`มหากาพย์ 2: แม่ทัพสกิล ${CHAMP_SKILLS[2].name} กอง 5 คน · ${DEITIES[1].name} · เกาะ ${S.isles.map(q => q.name).join(" ")} · ทายาท ${h2.name} ขึ้นครองเป็นองค์ที่ ${A.gen}`);
+  console.log("มหากาพย์ 2: ผ่าน");
 }
