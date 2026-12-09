@@ -678,6 +678,7 @@ function partyAsk(tag, key, solo) {                 // ออนไลน์: �
   const others = openRuns().filter(r => r.leader !== me);
   choose(tag === "tower" ? `หอคอยนิรันดร์ ชั้น ${key}` : "เข้าเกต", "ปาร์ตี้: บอสใช้พลังชีวิตก้อนเดียวกัน ถึกขึ้น 70% ต่อเพื่อน 1 คน ทุกคนได้รางวัลและเห็นกันในถ้ำ", [
     { html: "<b>เข้าคนเดียว</b>", fn: solo },
+    ...(tag === "tower" && HN.H(act.bag).tower > 1 ? [{ html: `<b>เลือกชั้นอื่น</b><span>ปลดถึงชั้น ${HN.H(act.bag).tower} · ลงชั้นที่ผ่านแล้วได้</span>`, fn: () => towerPick() }] : []),
     { html: "<b>เปิดปาร์ตี้ให้เพื่อนเข้าร่วม</b><span>เพื่อนกดปุ่มร่วมปาร์ตี้จากที่ไหนก็ได้</span>", fn: () => order({ type: "runOpen", nation: me, tag, key }, x => { if (!x.ok) return toast(x.error, "bad"); if (!act.hero || act.cave) return; party.pend = party.unack = 0; party.last = null; if (tag === "tower") enterTower(key, x.id); else { const g = peril(sim).gates.find(g => g.id === key); if (g) enterGate(g, x.id); } toast("เปิดปาร์ตี้แล้ว รอเพื่อนเข้ามาได้เลย", "good"); }) },
     ...others.map(r => ({ html: `<b>ร่วมปาร์ตี้ของ${sim.nations[r.leader].name}</b><span>${runName(r)} · ${r.members.length} คน</span>`, fn: () => joinRun(r) }))], () => {});
 }
@@ -730,7 +731,8 @@ document.getElementById("cave").onclick = () => {
     const g = peril(sim).gates.find(g => Math.hypot(g.x + 0.5 - h.x, g.y + 0.5 - h.y) < 4); if (!g) return;
     partyAsk("gate", g.id, () => enterGate(g, 0));
   } else if (e_cave_text().startsWith("เข้าหอคอย")) {
-    const f = towerFloor(); partyAsk("tower", f, () => enterTower(f, 0));
+    const f = towerFloor(); if (!net && HN.H(act.bag).tower > 1) return choose(`หอคอยนิรันดร์ ชั้น ${f}`, "", [{ html: `<b>เข้าชั้น ${f}</b>`, fn: () => enterTower(f, 0) }, { html: "<b>เลือกชั้นอื่น</b><span>ลงชั้นที่ผ่านแล้วได้</span>", fn: () => towerPick() }], () => {});
+    partyAsk("tower", f, () => enterTower(f, 0));
   } else {
     const F = frontier(sim), i = F.dungeons.findIndex(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4);
     if (i < 0) {                                     // ท่าเรือและเกาะสมบัติ
@@ -1273,7 +1275,8 @@ let lostTroops = 0, lostAt = 0;
 act.onTroop = k => { lostTroops += k; };
 function flushLoss(all) { const t = performance.now(); while (lostTroops > 0 && me >= 0 && (all || t - lostAt > 1000)) { const k = Math.min(5, lostTroops); lostTroops -= k; lostAt = t; order({ type: "heroLoss", nation: me, n: k }, () => {}); if (!all) break; } }
 // ชั้นหอคอยถัดไป: ใช้ค่าที่สูงกว่าระหว่างกระเป๋ากับสถิติของประเทศที่เก็บในโลก (กระเป๋าหายก็ไม่ต้องเริ่มชั้น 1 ใหม่)
-function towerFloor() { const h = HN.H(act.bag), f = Math.max(h.tower || 1, me >= 0 ? (sim.nations[me].tower || 0) + 1 : 1); h.tower = f; return f; }
+function towerFloor() { const h = HN.H(act.bag), top = Math.max(1, Math.floor(h.tower || 1)); return Math.max(1, Math.min(top, Math.floor(h.twSel || top))); }      // ชั้นของตัวเอง (ไม่นับปาร์ตี้ที่ไปช่วยคนอื่น) เลือกลงชั้นที่ผ่านแล้วได้
+function towerPick(back) { const h = HN.H(act.bag), top = Math.max(1, Math.floor(h.tower || 1)), cur = towerFloor(), L = []; for (let f = top; f >= 1; f--) L.push({ html: `<b>ชั้น ${f}${f === top ? " (ชั้นใหม่ล่าสุด)" : ""}${f === cur ? " ✓" : ""}</b>`, fn: () => { h.twSel = f; saveBag(); $("cave")._t = null; toast(`เลือกหอคอยชั้น ${f}`); if (back) back(); } }); choose("เลือกชั้นหอคอย", `ปลดถึงชั้น ${top} แล้ว · ลงชั้นที่ผ่านแล้วได้ทุกเมื่อ`, L, () => {}); }
 const bldHit = { id: -1, dmg: 0, at: 0, err: 0 };
 act.onBld = (b, dmg) => {
   const now = performance.now(); if (bldHit.id !== b.id) { bldHit.id = b.id; bldHit.dmg = 0; }
@@ -1284,10 +1287,10 @@ act.onInst = inst => {                               // ล้มบอสขอ
   if (!inst) return; const h = HN.H(act.bag);
   if (instExtra(inst, h)) { saveBag(); sfx("level"); return; }
   { const bk = inst.tag === "gate" ? (inst.rank >= 2 ? 2 : 1) : inst.tag === "tower" && inst.floor % 5 === 0 ? 1 : 0; if (inst.tag === "gate") h.gates = (h.gates || 0) + 1; if (bk) { h.spb = (h.spb || 0) + bk; toast(`ได้ตำราสกิล: แต้มสกิล +${bk}`, "good"); } }
-  if (inst.run) { order({ type: "runClear", nation: me, id: inst.run }, () => {}); if (inst.tag === "tower") { const f = inst.floor, g = 10 + f * 6; h.tower = Math.max(h.tower || 1, f + 1); act.bag.gold += g; h.rep += 3 + Math.floor(f / 5); if (f % 10 === 0) h.gems += 2; toast(`ปาร์ตี้ผ่านหอคอยชั้น ${f} ได้ทอง ${g}${f % 10 === 0 ? " และอัญมณี 2 เม็ด" : ""}`, "good"); } else { h.rep += 20 + inst.rank * 20; h.gems += inst.rank >= 2 ? 1 : 0; toast(`ปาร์ตี้เคลียร์เกตระดับ ${GATE_RANKS[inst.rank]} สำเร็จ · แต้มสมาคม +${20 + inst.rank * 20}`, "good"); } saveBag(); sfx("level"); return; }
+  if (inst.run) { order({ type: "runClear", nation: me, id: inst.run }, () => {}); if (inst.tag === "tower") { const f = inst.floor, g = 10 + f * 6; if (f === towerFloor()) { if (f >= (h.tower || 1)) h.tower = f + 1; h.twSel = f + 1; } act.bag.gold += g; h.rep += 3 + Math.floor(f / 5); if (f % 10 === 0) h.gems += 2; toast(`ปาร์ตี้ผ่านหอคอยชั้น ${f} ได้ทอง ${g}${f % 10 === 0 ? " และอัญมณี 2 เม็ด" : ""}`, "good"); } else { h.rep += 20 + inst.rank * 20; h.gems += inst.rank >= 2 ? 1 : 0; toast(`ปาร์ตี้เคลียร์เกตระดับ ${GATE_RANKS[inst.rank]} สำเร็จ · แต้มสมาคม +${20 + inst.rank * 20}`, "good"); } saveBag(); sfx("level"); return; }
   if (inst.tag === "ruin") { h.rep += 30; order({ type: "ruinLoot", nation: me, ruin: inst.ruin }, r => toast(r.ok ? `${r.text} · แต้มสมาคม +30` : r.error, r.ok ? "good" : "bad")); }
   else if (inst.tag === "gate") { h.rep += 20 + inst.rank * 20; h.gems += inst.rank >= 2 ? 1 : 0; order({ type: "gateClear", nation: me, id: inst.id }, r => toast(r.ok ? `เคลียร์เกตระดับ ${GATE_RANKS[r.rank]} คลังได้ทอง ${r.gold} แก่นดันเจี้ยน ${r.ess} · แต้มสมาคม +${20 + inst.rank * 20}` : r.error, r.ok ? "good" : "bad")); }
-  else if (inst.tag === "tower") { const f = inst.floor, g = 10 + f * 6; h.tower = f + 1; act.bag.gold += g; h.rep += 3 + Math.floor(f / 5); if (f % 10 === 0) h.gems += 2; toast(`ผ่านหอคอยชั้น ${f} ได้ทอง ${g}${f % 10 === 0 ? " และอัญมณี 2 เม็ด" : ""} · กดออกจากถ้ำแล้วเข้าใหม่เพื่อขึ้นชั้น ${f + 1}`, "good"); order({ type: "towerTop", nation: me, floor: f }, () => {}); }
+  else if (inst.tag === "tower") { const f = inst.floor, g = 10 + f * 6; h.tower = Math.max(h.tower || 1, f + 1); h.twSel = f + 1; act.bag.gold += g; h.rep += 3 + Math.floor(f / 5); if (f % 10 === 0) h.gems += 2; toast(`ผ่านหอคอยชั้น ${f} ได้ทอง ${g}${f % 10 === 0 ? " และอัญมณี 2 เม็ด" : ""} · กดออกจากถ้ำแล้วเข้าใหม่เพื่อขึ้นชั้น ${f + 1}`, "good"); order({ type: "towerTop", nation: me, floor: f }, () => {}); }
   saveBag(); sfx("level");
 };
 act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause });
