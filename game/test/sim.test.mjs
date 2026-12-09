@@ -685,3 +685,46 @@ console.log("ผ่าน");
   console.log(`สมาคมนักล่า: ตีบวก +10 ใช้ ${n} ครั้ง · ฉายาที่ได้ ${h.got.length}`);
   console.log("สมาคมนักล่า: ผ่าน");
 }
+
+// ---------- ภัยของโลก: เกตจัดระดับ หอคอย คำสาป ภัยธรรมชาติ กักโรค กลไกบอส ----------
+{
+  const { passable } = await import("../src/world.js"); const PR = await import("../src/peril.js"), ACT = await import("../src/action.js"), HN = await import("../src/hunter.js");
+  const w = generateWorld(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); }, run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
+  command(s, { type: "join", nation: 5 }); const A = s.nations[5], P = PR.peril(s);
+  run(1440 * 8); ok(P.gates.length >= 1 && P.gates.every(g => g.rank >= 0 && g.rank <= 5 && passable(w.tile[g.y * w.n + g.x])), "ต้องมีเกตเปิด");
+  const g0 = P.gates[0], gold0 = A.gold, c = command(s, { type: "gateClear", nation: 5, id: g0.id });
+  ok(c.ok && A.gold === gold0 + 60 * (g0.rank + 1) && !P.gates.includes(g0) && !command(s, { type: "gateClear", nation: 5, id: g0.id }).ok, "เคลียร์เกตผิด");
+  // เกตหมดเวลา → แตกเป็นฝูงบุก
+  P.gates.push({ id: 999, x: A.cx + 40, y: A.cy, rank: 2, until: s.t + 30 }); const nb = s.beasts.length; run(120);
+  ok(!P.gates.some(g => g.id === 999) && s.beasts.length >= nb + 7, "เกตแตกต้องมีฝูงบุก");
+  // หอคอย
+  ok(command(s, { type: "towerTop", nation: 5, floor: 10 }).floor === 10 && A.tower === 10 && command(s, { type: "towerTop", nation: 5, floor: 4 }).floor === 10 && command(s, { type: "towerTop", nation: 5, floor: 999 }).floor === 100, "หอคอยผิด");
+  // คำสาปและเสาชำระ
+  ok(!PR.cursed(s, 2, 2), "ยังไม่ถึงเวลาต้องไม่มีคำสาป"); P.curse = 40;
+  ok(PR.cursed(s, 10, 200) && !PR.cursed(s, 100, 200), "เขตสาปผิด");
+  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "pillar", type: "pillar", x: 12, y: 200 }); ok(!PR.cursed(s, 10, 200) && PR.cursed(s, 10, 260), "เสาชำระต้องกันคำสาป");
+  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "house", type: "house", x: 5, y: 300 }); const hp0 = A.happy; PR.dailyPeril(s, { rand: () => 0.99, news() {}, maxHp: () => 100 });
+  ok(A.cursedB === 1 && A.happy < hp0, "สิ่งก่อสร้างในเขตสาปต้องมีผล"); s.buildings.length -= 2;
+  // ภัยธรรมชาติ
+  A.food = 400; A.wood = 400; let seq = [0.001, 0.3]; const d0 = A.disasters || 0; A.bornAt = undefined; A.online = true;
+  PR.dailyPeril(s, { rand: () => 0.001, news() {}, maxHp: () => 100 }); ok((A.disasters || 0) === d0 + 1 && s.buildings.some(b => b.nation === 5 && b.hp === 40), "ภัยธรรมชาติต้องเกิดและทำสิ่งก่อสร้างเสียหาย"); for (const q of s.nations) q.plague = 0;
+  // โรคระบาด กักโรค โรงพยาบาล
+  ok(!command(s, { type: "quarantine", nation: 5 }).ok, "ไม่มีโรคต้องกักไม่ได้"); A.plague = s.t + 5 * 1440;
+  ok(command(s, { type: "quarantine", nation: 5 }).on === true, "กักโรคไม่ได้"); PR.dailyPeril(s, { rand: () => 0.99, news() {}, maxHp: () => 100 }); ok(A.plagueK === 0.5, "กักโรคต้องลดคนตาย");
+  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "hospital", type: "hospital", x: A.cx + 3, y: A.cy + 3 }); PR.dailyPeril(s, { rand: () => 0.99, news() {}, maxHp: () => 100 }); ok(A.plagueK === 0.25, "โรงพยาบาลต้องลดคนตาย");
+  command(s, { type: "quarantine", nation: 5 }); const B = s.nations.find(q => q !== A && !q.dormant && Math.hypot(q.cx - A.cx, q.cy - A.cy) < 160);
+  if (B) { B.plague = 0; B.immune = 0; PR.dailyPeril(s, { rand: () => 0.01, news() {}, maxHp: () => 100 }); ok(B.plague > s.t, "ไม่กักโรคต้องแพร่ไปประเทศใกล้เคียง"); }
+  s.buildings.pop();
+  // ถ้ำเฉพาะตัวและกลไกบอส
+  const a = ACT.createAction(s), p = s.people.find(q => q.nation === 5 && q.alive && !q.child); p.cls = "sword"; p.lvl = 30; p.xp = 0; a.onSlay = () => {}; ACT.enter(a, p); let won = null; a.onInst = i => { won = i; };
+  ACT.enterCave(a, 501, 1, "หอคอย", { tag: "tower", floor: 1, lvl: 1, boss: { kind: "dgboss", name: "ผู้เฝ้า", hp: 300, dmg: 5 } });
+  const boss = a.monsters.find(m => m.inst); ok(boss && a.cave.inst.tag === "tower", "ถ้ำเฉพาะตัวต้องมีบอส");
+  p.x = boss.x; p.y = boss.y + 1.2; p.hp = 1e6; const inp = { mx: 0, my: 0 }; let haz = 0, adds = 0;
+  for (let i = 0; i < 400 && a.hero; i++) { ACT.update(a, 0.05, inp); haz = Math.max(haz, a.hazards.length); }
+  ok(haz >= 1, "บอสต้องทุบพื้นมีวงเตือน"); boss.hp = boss.max * 0.4; const mc = a.monsters.length; ACT.update(a, 0.05, inp); ok(a.monsters.length === mc + 3 && boss.called, "เลือดครึ่งต้องเรียกลูกสมุน");
+  boss.hp = boss.max * 0.2; ACT.update(a, 0.05, inp); ok(boss.rage, "เลือดน้อยต้องคลั่ง");
+  boss.hp = 1; a.face = { x: 0, y: -1 }; for (let i = 0; i < 200 && !won; i++) ACT.update(a, 0.05, { mx: 0, my: 0, attack: true });
+  ok(won && won.tag === "tower" && a.cave.won && HN.H(a.bag).bosses >= 1, "ล้มบอสถ้ำเฉพาะตัวต้องแจ้งผล");
+  console.log(`ภัยของโลก: เกต ${P.gates.length} · คำสาปลึก ${P.curse}`);
+  console.log("ภัยของโลก: ผ่าน");
+}

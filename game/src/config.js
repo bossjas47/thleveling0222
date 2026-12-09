@@ -69,7 +69,9 @@ Object.assign(BUILD, {
   gate:     { name: "ประตูเมือง", wood: 12, stone: 4, work: 90, fence: true, desc: "เหมือนกำแพง แต่เปิดให้ประเทศที่มีสนธิสัญญากับเราผ่านได้" },
 });
 BUILD.shaft = { name: "เหมืองลึก", wood: 60, stone: 40, gold: 60, work: 900, rank: 1, desc: "ขุดแร่ใต้ดินของพื้นที่ (ต้องสำรวจก่อน): เหล็ก ทอง อัญมณี ผลึกเวท หรือถ่านหิน พื้นที่ละ 2 แห่ง" };
-export const WORKS = ["tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft"];
+BUILD.pillar = { name: "เสาชำระ", wood: 40, stone: 80, gold: 80, work: 900, rank: 1, desc: "กันแผ่นดินต้องสาปในรัศมี 22 ช่อง และทุกต้นชะลอคำสาปทั้งโลก ครบ 6 ต้นคำสาปเริ่มถอย" };
+BUILD.hospital = { name: "โรงพยาบาล", wood: 60, stone: 40, gold: 50, work: 800, rank: 1, desc: "ลดคนตายจากโรคระบาดครึ่งหนึ่ง (2 หลังเหลือ 30%) และโรคแพร่เข้ามายากขึ้น" };
+export const WORKS = ["tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft", "pillar", "hospital"];
 // ยศผู้ปกครอง: ได้จากบารมี (ทำภารกิจสำเร็จ) ยศสูงขึ้นปลดล็อกสิ่งก่อสร้างและการอัปเกรด
 export const RULER = [{ name: "ผู้ใหญ่บ้าน", at: 0 }, { name: "เจ้าเมือง", at: 30 }, { name: "เจ้าแคว้น", at: 80 }, { name: "ราชา", at: 160 }, { name: "จักรพรรดิ", at: 300 }];
 export const SEASON_YEARS = 60;       // ฤดูกาลหนึ่งยาว 60 ปีในเกม (ราว 4–8 วันจริง) ครบแล้วประเทศที่เกียรติยศสูงสุดชนะ

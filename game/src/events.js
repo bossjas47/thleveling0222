@@ -134,7 +134,7 @@ const HANDLERS = {
 export function rollEvents(s, api, year) {
   for (const nat of s.nations) {
     if (nat.plague > s.t) {                           // โรคระบาดกำลังเดิน
-      for (const p of s.people) if (p.alive && p.nation === nat.id && !p.controlled && api.rand(s) < 0.045) api.kill(s, p, "โรคระบาด");
+      for (const p of s.people) if (p.alive && p.nation === nat.id && !p.controlled && api.rand(s) < 0.045 * (nat.plagueK === undefined ? 1 : nat.plagueK)) api.kill(s, p, "โรคระบาด");
     } else if (nat.plague) { nat.plague = 0; news(s, nat, "plague", "โรคระบาดสงบลงแล้ว", nat.cx, nat.cy, "โรคระบาดสงบ", "good"); }
     if (nat.drought && nat.drought <= s.t) nat.drought = 0;
     if (nat.frost && nat.frost <= s.t) nat.frost = 0;

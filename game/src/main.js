@@ -9,6 +9,7 @@ import { frontier, POINT_KINDS, DUNGEON_FLOORS, townLimit, threat } from "./fron
 import { TOWN_SPECS, lifeMax } from "./war.js";
 import { gradeRGB } from "./grade.js";
 import * as HN from "./hunter.js";
+import { peril, cursed, pillars, GATE_RANKS, GATE_COLORS, gateLvl, GATE_DAYS, TOWER_TOP, PILLAR_R, CURSE_START } from "./peril.js";
 import { regions, regionAt, SURFACE, UNDER, SURVEY_COST, surveyed, RSIZE } from "./region.js";
 import { corps, STANCES, MOUNT_COST, MERC_COST, MERC_DAYS, itemValue } from "./corps.js";
 import { saga, MIRACLES, CATA_YEAR, CHAMP_COST, SHIP_COST, CHAMP_SKILLS, DEITIES, POWERS, consortOf, champsOf, champLimit, spouseOf, portOf } from "./saga.js";
@@ -274,6 +275,12 @@ function draw(c) {
       ctx.fillStyle = nat.hold < 35 ? "#e0432e" : "#e8c44a"; ctx.fillRect(px - bw / 2, py + 2, bw * nat.hold / 100, 5 * dpr);
     }
   }
+  { const P = peril(sim), D = P.curse;                  // แผ่นดินต้องสาป: แถบม่วงจากขอบแผนที่ · วงของเสาชำระ
+    if (D > 0 && !act.cave) { const pulse = 0.3 + 0.05 * Math.sin(performance.now() / 700); ctx.fillStyle = `rgba(70,14,96,${pulse})`;
+      const R4 = (x, y, w, h) => ctx.fillRect(SX(x), SY(y), w * cam.s, h * cam.s);
+      R4(0, 0, n, D); R4(0, n - D, n, D); R4(0, D, D, n - 2 * D); R4(n - D, D, D, n - 2 * D);
+      ctx.strokeStyle = "rgba(200,120,255,.55)"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(SX(D), SY(D), (n - 2 * D) * cam.s, (n - 2 * D) * cam.s);
+      for (const b of pillars(sim)) if (vis(b.x, b.y, PILLAR_R)) { ctx.strokeStyle = "rgba(127,224,255,.6)"; ctx.fillStyle = "rgba(127,224,255,.08)"; ctx.beginPath(); ctx.arc(SX(b.x + 0.5), SY(b.y + 0.5), PILLAR_R * cam.s, 0, 6.283); ctx.fill(); ctx.stroke(); } } }
   if (cam.s < 9 * dpr) { ctx.save(); ctx.font = `${Math.round(11 * dpr)}px system-ui`; ctx.textAlign = "center";       // ซูมออก: ชื่อของเด่นประจำพื้นที่
     for (const R of regions(sim.world)) { if (!R.surface || !vis(R.x, R.y, RSIZE / 2) || !explored(R.x, R.y)) continue; const t = SURFACE[R.surface].name + (me >= 0 && surveyed(sim.nations[me], R.id) && R.under ? " · " + UNDER[R.under].name : ""), px = SX(R.x), py = SY(R.y);
       ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.strokeText(t, px, py); ctx.fillStyle = "rgba(232,226,200,.8)"; ctx.fillText(t, px, py); }
@@ -284,6 +291,7 @@ function draw(c) {
     for (const q of saga(sim).isles) if (vis(q.x, q.y, 4) && explored(q.x, q.y)) put(frontierArt("isle", "#e0432e"), q.x, q.y, `${q.name}${q.ready > sim.t ? " (ถูกขุดแล้ว)" : " · มีสมบัติ"}`, "#ffe27a");
     if (detail) for (const b of sim.buildings) if (b.type === "port" && vis(b.x, b.y, 4)) { let w = fishSpot.get(b.id); if (w === undefined) { w = null; for (let r = 2; r < 6 && !w; r++) for (let a = 0; a < 16 && !w; a++) { const x = Math.round(b.x + Math.cos(a * 0.39) * r), y = Math.round(b.y + Math.sin(a * 0.39) * r); if (x >= 0 && y >= 0 && x < n && y < n && world.tile[y * n + x] <= T.WATER) w = [x, y]; } fishSpot.set(b.id, w); }
       if (w) { const k = cam.s / 16, x = SX(w[0] + 0.5 + Math.sin(nowF / 2600 + b.id) * 0.8), y = SY(w[1] + 0.6) + Math.round(Math.sin(nowF / 500 + b.id) * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x - 5 * k, y - 2 * k, 10 * k, 3 * k); ctx.fillStyle = "#8a5a34"; ctx.fillRect(x - 4 * k, y - 1 * k, 8 * k, 1 * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x, y - 8 * k, 1 * k, 6 * k); ctx.fillStyle = "#f4f0e0"; ctx.fillRect(x + 1 * k, y - 8 * k, 3 * k, 4 * k); } }
+    if (!act.cave) for (const g of peril(sim).gates) if (vis(g.x, g.y, 4)) put(frontierArt("rift", GATE_COLORS[g.rank]), g.x, g.y, `เกต ${GATE_RANKS[g.rank]} · ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม.`, GATE_COLORS[g.rank]);
     F.dungeons.forEach((d, i) => { if (vis(d.x, d.y, 4) && explored(d.x, d.y)) put(frontierArt("cave", "#c79bff"), d.x, d.y - 1.2, `${d.name} ชั้น ${d.floor}`, "#d8c0ff"); });
   }
   if (squad.length && !act.hero) {                 // วงใต้เท้าหน่วยที่เลือก และกรอบที่กำลังลาก
@@ -422,6 +430,8 @@ function drawZones() {
     ctx.fillStyle = `rgba(${ZCOL[z.type]},${a})`; ctx.strokeStyle = `rgba(${ZCOL[z.type]},${a * 2.5})`; ctx.lineWidth = 2 * dpr;
     ctx.beginPath(); ctx.ellipse(cam.x + z.x * s, cam.y + z.y * s, z.r * s, z.r * s * 0.8, 0, 0, 6.283); ctx.fill(); ctx.stroke();
   }
+  for (const z of act.hazards) { const k = 1 - z.t / z.max; ctx.fillStyle = `rgba(255,40,30,${0.12 + 0.3 * k})`; ctx.strokeStyle = "rgba(255,90,60,.95)"; ctx.lineWidth = 2 * dpr;
+    ctx.beginPath(); ctx.ellipse(cam.x + z.x * s, cam.y + z.y * s, z.r * s, z.r * s * 0.8, 0, 0, 6.283); ctx.stroke(); ctx.beginPath(); ctx.ellipse(cam.x + z.x * s, cam.y + z.y * s, z.r * s * k, z.r * s * 0.8 * k, 0, 0, 6.283); ctx.fill(); }
   const h = act.hero;
   if (h && act.buff.bridge > 0) { ctx.fillStyle = "rgba(200,236,255,.85)"; ctx.beginPath(); ctx.ellipse(cam.x + h.x * s, cam.y + h.y * s, s * 0.9, s * 0.6, 0, 0, 6.283); ctx.fill(); }
   if (h && act.buff.domain > 0) { ctx.fillStyle = "rgba(30,16,70,.35)"; ctx.beginPath(); ctx.ellipse(cam.x + h.x * s, cam.y + h.y * s, s * 8, s * 6.4, 0, 0, 6.283); ctx.fill(); }
@@ -434,7 +444,7 @@ function drawCaravan(c, envoy) {                  // เกวียนสิน
   R(-5, -4, 3, 3, "#2a1c10"); R(2, -4, 3, 3, "#2a1c10"); R(-4, -3, 1, 1, "#8a6a40"); R(3, -3, 1, 1, "#8a6a40");
 }
 let gloom = null;
-const fishSpot = new Map(), FRONT = new Set(["tower", "siege", "temple", "port", "tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft"]);
+const fishSpot = new Map(), FRONT = new Set(["tower", "siege", "temple", "port", "tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft", "pillar", "hospital"]);
 // เครื่องหมายสั่งการ: ลูกศรสี่ทิศหุบเข้าหาจุดหมาย และเส้นประจากหน่วยที่เลือกไปยังจุดหมายหรือเป้าโจมตี
 const marks = [];
 function drawMarks(nowMs) {
@@ -585,13 +595,24 @@ function caveUi() {
     const nat = sim.nations[me];
     if (nat.inbox && nat.inbox.length && !claiming) { claiming = true; order({ type: "claim", nation: me }, r => { claiming = false; if (r.ok && r.items && r.items.length) { for (const it of r.items) act.bag.items.push(it); saveBag(); toast(`ได้รับของเข้ากระเป๋า: ${r.items.map(it => it.name).join(" · ")}`, "good"); } }); }
   }
-  if (h) { if (act.cave) t = act.cave.won ? "ออกจากถ้ำ (ชนะแล้ว)" : "ออกจากถ้ำ"; else { const d = frontier(sim).dungeons.find(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4), q = isleAt(h), port = portOf(sim, sim.nations[me]); if (d) t = `เข้า${d.name} ชั้น ${d.floor}`; else if (q) t = q.ready <= sim.t && Math.hypot(q.x + 0.5 - h.x, q.y + 0.5 - h.y) < 2.5 ? `ขุดสมบัติ${q.name}` : q.ready <= sim.t ? "ล่องเรือกลับ (สมบัติอยู่กลางเกาะ)" : "ล่องเรือกลับท่า"; else if (port && Math.hypot(port.x + 0.5 - h.x, port.y + 0.5 - h.y) < 4) t = "ล่องเรือไปเกาะสมบัติ"; else if (PATHS[me].noBirth && !act.swim && (sim.nations[me].callAt || 0) <= sim.t && sim.people.some(p => p.alive && p.nation === me && p.shade && Math.hypot(p.x - h.x, p.y - h.y) > 10)) t = "เรียกกองทัพเงามาที่นี่"; } }
+  const gz = h && !act.cave ? peril(sim).gates.find(g => Math.hypot(g.x + 0.5 - h.x, g.y + 0.5 - h.y) < 4) : null, tw = h && !act.cave && me >= 0 && Math.hypot(sim.nations[me].cx + 0.5 - h.x, sim.nations[me].cy + 1.5 - h.y) < 3.5;
+  if (gz) t = `เข้าเกตระดับ ${GATE_RANKS[gz.rank]} (เหลือ ${Math.max(1, Math.ceil((gz.until - sim.t) / 60))} ชม.)`;
+  else if (tw) t = (HN.H(act.bag).tower || 1) > TOWER_TOP ? "" : `เข้าหอคอยนิรันดร์ ชั้น ${HN.H(act.bag).tower || 1}`;
+  else if (h) { if (act.cave) t = act.cave.won ? "ออกจากถ้ำ (ชนะแล้ว)" : "ออกจากถ้ำ"; else { const d = frontier(sim).dungeons.find(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4), q = isleAt(h), port = portOf(sim, sim.nations[me]); if (d) t = `เข้า${d.name} ชั้น ${d.floor}`; else if (q) t = q.ready <= sim.t && Math.hypot(q.x + 0.5 - h.x, q.y + 0.5 - h.y) < 2.5 ? `ขุดสมบัติ${q.name}` : q.ready <= sim.t ? "ล่องเรือกลับ (สมบัติอยู่กลางเกาะ)" : "ล่องเรือกลับท่า"; else if (port && Math.hypot(port.x + 0.5 - h.x, port.y + 0.5 - h.y) < 4) t = "ล่องเรือไปเกาะสมบัติ"; else if (PATHS[me].noBirth && !act.swim && (sim.nations[me].callAt || 0) <= sim.t && sim.people.some(p => p.alive && p.nation === me && p.shade && Math.hypot(p.x - h.x, p.y - h.y) > 10)) t = "เรียกกองทัพเงามาที่นี่"; } }
   if (e._t !== t) { e._t = t; e.textContent = t; e.style.display = t ? "block" : "none"; }
 }
 document.getElementById("cave").onclick = () => {
   const h = act.hero; if (!h) return;
   if (act.cave) { leaveCave(act); toast("ออกจากถ้ำแล้ว"); }
-  else {
+  else if (e_cave_text().startsWith("เข้าเกต")) {
+    const g = peril(sim).gates.find(g => Math.hypot(g.x + 0.5 - h.x, g.y + 0.5 - h.y) < 4); if (!g) return;
+    enterCave(act, 100 + g.id, g.rank + 1, `เกตระดับ ${GATE_RANKS[g.rank]}`, { tag: "gate", id: g.id, rank: g.rank, lvl: gateLvl(g.rank), boss: { kind: "dgboss", name: `จ้าวเกตระดับ ${GATE_RANKS[g.rank]}`, hp: MONSTERS.dgboss.hp * (0.6 + g.rank * 0.9), dmg: MONSTERS.dgboss.dmg * (1 + g.rank * 0.45) } });
+    toast(`เกตระดับ ${GATE_RANKS[g.rank]}: จ้าวเกตอยู่ห้องในสุด ระวังวงแดงบนพื้น ออกจากวงก่อนระเบิด`);
+  } else if (e_cave_text().startsWith("เข้าหอคอย")) {
+    const f = HN.H(act.bag).tower || 1, big = f % 10 === 0;
+    enterCave(act, 500 + f, f, `หอคอยนิรันดร์ ชั้น ${f}`, { tag: "tower", floor: f, lvl: 1 + Math.floor(f * 0.7), boss: { kind: big ? "boss" : "dgboss", name: big ? `จ้าวชั้น ${f}` : `ผู้เฝ้าชั้น ${f}`, hp: MONSTERS.dgboss.hp * (0.35 + f * 0.08) * (big ? 2.2 : 1), dmg: MONSTERS.dgboss.dmg * (0.6 + f * 0.05) * (big ? 1.3 : 1) } });
+    toast(big ? `ชั้น ${f}: จ้าวชั้นรออยู่ ชนะได้ของถ้ำและอัญมณี` : `ชั้น ${f}: ล้มผู้เฝ้าชั้นเพื่อขึ้นชั้นถัดไป`);
+  } else {
     const F = frontier(sim), i = F.dungeons.findIndex(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4);
     if (i < 0) {                                     // ท่าเรือและเกาะสมบัติ
       const S = saga(sim), q = isleAt(h), port = portOf(sim, sim.nations[me]);
@@ -906,6 +927,12 @@ function openHunter(page) {
 $("bHunt").onclick = () => openHunter();
 const saveBag = () => { if (net) net.save({ bag: act.bag, army: act.army }); };
 act.onPet = () => { saveBag(); sfx("good"); };
+act.onInst = inst => {                               // ล้มบอสของเกตหรือหอคอย
+  if (!inst) return; const h = HN.H(act.bag);
+  if (inst.tag === "gate") { h.rep += 20 + inst.rank * 20; h.gems += inst.rank >= 2 ? 1 : 0; order({ type: "gateClear", nation: me, id: inst.id }, r => toast(r.ok ? `เคลียร์เกตระดับ ${GATE_RANKS[r.rank]} คลังได้ทอง ${r.gold} แก่นดันเจี้ยน ${r.ess} · แต้มสมาคม +${20 + inst.rank * 20}` : r.error, r.ok ? "good" : "bad")); }
+  else if (inst.tag === "tower") { const f = inst.floor, g = 10 + f * 6; h.tower = f + 1; act.bag.gold += g; h.rep += 3 + Math.floor(f / 5); if (f % 10 === 0) h.gems += 2; toast(`ผ่านหอคอยชั้น ${f} ได้ทอง ${g}${f % 10 === 0 ? " และอัญมณี 2 เม็ด" : ""} · กดออกจากถ้ำแล้วเข้าใหม่เพื่อขึ้นชั้น ${f + 1}`, "good"); order({ type: "towerTop", nation: me, floor: f }, () => {}); }
+  saveBag(); sfx("level");
+};
 act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause });
 function reincarnate() {                           // ร่างตาย: เลือกร่างใหม่ เลเวลเริ่มใหม่ ของอยู่ครบ
   const f = act.fallen; act.fallen = null; unpossess();
@@ -1095,6 +1122,11 @@ function openTab(k, s) {
       hd(`${ic("army")}จุดยุทธศาสตร์ 7 จุดกลางแผนที่ · ส่งคนไปยืนเฝ้า (ปุ่ม "เลือกหน่วย" แล้วสั่งเดิน) ฝ่ายที่มีกำลังมากกว่าจะยึดได้ นักสู้นับ 2 กองทัพนับ 4 · ถือไว้ได้ของทุกวันและเกียรติยศ +15`);
       for (const pt of F.points) { const o = pt.owner >= 0 ? sim.nations[pt.owner] : null, K = POINT_KINDS[pt.kind];
         const d = note(pt.owner === me ? "good" : "", `${ic(pt.kind)}${K.name} · ${explored(pt.x, pt.y) ? (o ? `<i style="background:${o.color}"></i>${o.name}` : "ยังไม่มีเจ้าของ") : "ยังไม่ได้สำรวจ"}`, `ให้${ic(pt.kind)}${K.amt} ต่อวัน · ห่างเมืองหลวง ${dist(pt.x, pt.y)} ช่อง${pt.v > 0 && pt.by >= 0 && explored(pt.x, pt.y) ? ` · ${sim.nations[pt.by].name}กำลังยึด ${Math.round(pt.v)}%` : ""} `); d.appendChild(see(pt.x, pt.y)); }
+      { const P = peril(sim), day = Math.floor((sim.t - sim.realm.t0) / CFG.DAY), ps = pillars(sim).length;
+        hd(`${ic("boss")}ภัยของโลก · เกตเปิดอยู่ ${P.gates.length} · หอคอยนิรันดร์ของเราถึงชั้น ${nat.tower || 0}/${TOWER_TOP} (เข้าได้ที่หน้าปราสาทในโหมดผู้กล้า)`);
+        for (const g of P.gates) { const d = note("bad", `เกตระดับ ${GATE_RANKS[g.rank]} · สัตว์ประหลาดเลเวล ${gateLvl(g.rank)}`, `เหลือเวลา ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม. ก่อนเกตแตกแล้วฝูงบุกประเทศที่ใกล้สุด · ห่างเมืองหลวง ${dist(g.x, g.y)} ช่อง · เคลียร์ได้ทอง ${60 * (g.rank + 1)} แก่นดันเจี้ยน ${1 + Math.floor(g.rank / 2)} `); d.appendChild(see(g.x, g.y)); }
+        note(P.curse > 0 ? "bad" : "", `แผ่นดินต้องสาป: ${P.curse > 0 ? `ลึก ${Math.round(P.curse)} ช่องจากขอบแผนที่` : `ยังไม่เริ่ม (เริ่มวันที่ ${CURSE_START} ของโลก ตอนนี้วันที่ ${day})`}`, `ลามวันละ 0.6 ช่อง เสาชำระทุกต้นในโลกชะลอ 0.1 (ตอนนี้ ${ps} ต้น ครบ 6 หยุด มากกว่านั้นถอย) · สิ่งก่อสร้างในเขตสาปทำให้ราษฎรทุกข์และอาหารเน่า${nat.cursedB ? ` · ของเราโดนอยู่ ${nat.cursedB} แห่ง` : ""} · สัตว์ประหลาดในเขตสาปแกร่งกว่าปกติ`);
+        if (nat.plague > sim.t || nat.quar) { const d = note("bad", `โรคระบาด${nat.plague > sim.t ? `ยังอยู่อีก ${Math.ceil((nat.plague - sim.t) / CFG.DAY)} วัน` : "สงบแล้ว"}${nat.quar ? " · กำลังกักโรค" : ""}`, "กักโรค: คนตายลดครึ่งและโรคไม่แพร่ไปประเทศอื่น แต่เสียทองวันละ 0.3 ต่อคนและความสุขลดวันละ 2 · โรงพยาบาลลดคนตายเพิ่มอีก "); d.appendChild(btn(nat.quar ? "เลิกกักโรค" : "สั่งกักโรค", () => order({ type: "quarantine", nation: me }, say(r => (r.on ? "เริ่มกักโรคแล้ว" : "เลิกกักโรคแล้ว"))), { cls: "mini", on: !!nat.quar })); } }
       hd(`${ic("boss")}ดันเจี้ยน 3 แห่ง แห่งละ ${DUNGEON_FLOORS} ชั้น · เข้าร่างแล้วเดินไปที่ปากถ้ำ กดปุ่ม "เข้าถ้ำ" ฝ่าสัตว์ประหลาดไปห้องในสุดเพื่อสู้ผู้เฝ้า ปราบได้ของถ้ำ 1 ชิ้น (แรงกว่าของคราฟ หาที่อื่นไม่ได้) หลายคนช่วยกันได้ รางวัลประเทศแบ่งตามความเสียหาย · แก่นดันเจี้ยนที่มี: ${nat.ess || 0} (ใช้ตีของขั้นเพชรขึ้นไป)`);
       F.dungeons.forEach((dg, i) => { const g = sim.beasts.find(b => b.dg === i);
         const d = note("", `${ic("boss")}${dg.name} · ชั้น ${dg.floor}/${DUNGEON_FLOORS}`, `${g ? `ผู้เฝ้า ลว.${g.lvl} พลังชีวิต ${Math.ceil(g.hp)}/${g.max}` : `ชั้นถัดไปเปิดในอีก ${Math.max(1, Math.ceil((dg.readyAt - sim.t) / 60))} ชม.`} · ห่างเมืองหลวง ${dist(dg.x, dg.y)} ช่อง `); d.appendChild(see(dg.x, dg.y)); });

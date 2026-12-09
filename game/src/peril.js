@@ -1,0 +1,111 @@
+// ภัยของโลก: เกตจัดระดับ E–S (มีเวลาจำกัด ไม่เคลียร์แล้วแตก) · หอคอยนิรันดร์ 100 ชั้น · แผ่นดินต้องสาปลามจากขอบแผนที่ · ภัยธรรมชาติ · โรคระบาดและการกักโรค
+import { CFG, MONSTERS, BUILD } from "./config.js";
+import { passable } from "./world.js";
+
+const DAY = CFG.DAY, hyp = Math.hypot;
+export const GATE_RANKS = ["E", "D", "C", "B", "A", "S"], GATE_COLORS = ["#9fb4c8", "#6fd08a", "#5aa8ff", "#c79bff", "#ff9a4a", "#ff4a4a"];
+export const GATE_DAYS = 3, TOWER_TOP = 100, PILLAR_R = 22, CURSE_START = 30, CURSE_MAX = 110;
+export const gateLvl = rank => 2 + rank * 4;
+export function peril(s) {
+  const R = s.realm; if (!R.peril) R.peril = { gates: [], nextGate: s.t + 2 * DAY, nextId: 1, curse: 0 };
+  return R.peril;
+}
+const awake = s => s.nations.filter(q => !q.dormant && q.pop > 0);
+const built = (s, nat, type) => s.buildings.reduce((a, b) => a + (b.nation === nat.id && b.type === type), 0);
+export const pillars = s => s.buildings.filter(b => b.type === "pillar");
+// ช่องนี้ต้องสาปไหม: ใกล้ขอบแผนที่กว่าความลึกปัจจุบัน และไม่มีเสาชำระในรัศมี
+export function cursed(s, x, y, ps) {
+  const P = s.realm && s.realm.peril; if (!P || P.curse <= 0) return false;
+  const n = s.world.n; if (Math.min(x, y, n - 1 - x, n - 1 - y) >= P.curse) return false;
+  for (const b of ps || pillars(s)) if (hyp(b.x - x, b.y - y) <= PILLAR_R) return false;
+  return true;
+}
+
+/* ---------- ทุกชั่วโมง: เกตเปิดใหม่ · เกตหมดเวลาแตกเป็นฝูงบุก ---------- */
+export function stepPeril(s, api) {
+  const P = peril(s), A = awake(s), n = s.world.n, PL = A.filter(q => q.player); if (!A.length) return;       // เกตเปิดเฉพาะใกล้ประเทศที่มีผู้เล่น
+  if (s.t >= P.nextGate) {
+    P.nextGate = s.t + (1.5 + api.rand(s)) * DAY;
+    if (PL.length && P.gates.length < 1 + PL.length) {
+      const nat = PL[Math.floor(api.rand(s) * PL.length)], th = Math.max(1, Math.floor((s.t - s.realm.t0) / (CFG.DAYS_PER_SEASON * 4 * DAY)) + 1);
+      for (let tries = 0; tries < 60; tries++) {
+        const an = api.rand(s) * 6.283, d = CFG.TERRITORY + 14 + api.rand(s) * 40, x = Math.floor(nat.cx + Math.cos(an) * d), y = Math.floor(nat.cy + Math.sin(an) * d);
+        if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || !passable(s.world.tile[y * n + x]) || s.bgrid[y * n + x] >= 0) continue;
+        if (A.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 8) || P.gates.some(g => hyp(g.x - x, g.y - y) < 12)) continue;
+        const r0 = api.rand(s), rank = Math.min(5, Math.floor(r0 * r0 * (2.2 + th * 0.6)));
+        const g = { id: P.nextId++, x, y, rank, until: s.t + GATE_DAYS * DAY };
+        P.gates.push(g);
+        for (const o of s.nations) if (o.player) api.news(s, o, "boss", `เกตระดับ ${GATE_RANKS[rank]} เปิดใกล้${nat.name} เข้าร่างผู้กล้าไปเคลียร์ภายใน ${GATE_DAYS} วัน ไม่อย่างนั้นเกตจะแตก`, x, y, "เกตเปิด", "bad");
+        break;
+      }
+    }
+  }
+  for (let i = P.gates.length - 1; i >= 0; i--) {
+    const g = P.gates[i]; if (s.t < g.until) continue;
+    P.gates.splice(i, 1);
+    let near = null, bd = 1e9; for (const q of A) { const d = hyp(q.cx - g.x, q.cy - g.y); if (d < bd) { bd = d; near = q; } }
+    if (!near || s.beasts.filter(b => b.target === near.id && !b.gone).length >= 8) continue;      // เมืองที่โดนบุกหนักอยู่แล้วไม่ซ้ำเติม
+    const kind = ["goblin", "wolf", "skeleton", "golem", "golem", "golem"][g.rank];
+    api.spawnBeasts(s, api, near, kind, 3 + g.rank * 2, gateLvl(g.rank));
+    for (const o of s.nations) if (o.player) api.news(s, o, "raid", `เกตระดับ ${GATE_RANKS[g.rank]} แตกแล้ว ฝูง${MONSTERS[kind].name} ${3 + g.rank * 2} ตัวกำลังบุก${near.name}`, g.x, g.y, "เกตแตก", "bad");
+  }
+}
+
+/* ---------- ทุกวัน: คำสาปลาม · ภัยธรรมชาติ · โรคระบาดแพร่และการกักโรค ---------- */
+export const DISASTERS = { quake: "แผ่นดินไหว", flood: "น้ำท่วม", locust: "ฝูงตั๊กแตน", blizzard: "พายุหิมะ" };
+export function dailyPeril(s, api) {
+  const P = peril(s), day = Math.floor((s.t - s.realm.t0) / DAY), ps = pillars(s);
+  if (day >= CURSE_START) P.curse = Math.max(0, Math.min(CURSE_MAX, P.curse + 0.6 - 0.1 * ps.length));
+  for (const nat of awake(s)) {
+    // คำสาป: สิ่งก่อสร้างที่อยู่ในแผ่นดินต้องสาปทำให้ราษฎรทุกข์และอาหารเน่า
+    if (P.curse > 0) {
+      let c = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type !== "gone" && cursed(s, b.x, b.y, ps)) c++;
+      nat.cursedB = c;
+      if (c) { nat.happy = Math.max(0, nat.happy - Math.min(8, c)); nat.food = Math.max(0, nat.food - 3 * c);
+        if (day % 5 === 0) api.news(s, nat, "plague", `แผ่นดินต้องสาปกลืนสิ่งก่อสร้างของเรา ${c} แห่ง ราษฎรทุกข์และอาหารเน่า สร้างเสาชำระเพื่อกันคำสาป`, nat.cx, nat.cy, "แผ่นดินต้องสาป", "bad"); }
+    }
+    // ภัยธรรมชาติ
+    const young = nat.bornAt !== undefined && s.t - nat.bornAt < 8 * DAY;
+    if (!young && nat.pop >= 8 && day > 6 && !(nat.player && !nat.online) && api.rand(s) < 0.025) {
+      const key = Object.keys(DISASTERS)[Math.floor(api.rand(s) * 4)], mine = s.buildings.filter(b => b.nation === nat.id && b.type !== "gone" && b.type !== "site" && b.type !== "capital");
+      let text = "";
+      if (key === "quake") { let k = 0; for (let i = 0; i < 4 && mine.length; i++) { const b = mine[Math.floor(api.rand(s) * mine.length)]; if (b.hp === undefined) { b.hp = Math.round(api.maxHp(nat, b) * 0.4); k++; } } text = `สิ่งก่อสร้าง ${k} แห่งเสียหายหนัก ช่างจะค่อย ๆ ซ่อม`; }
+      else if (key === "flood") { const lost = Math.round(nat.food * 0.25); nat.food -= lost; const f = mine.filter(b => b.type === "farm"); if (f.length) f[Math.floor(api.rand(s) * f.length)].hp = Math.round(api.maxHp(nat, f[0]) * 0.3); text = `น้ำพัดอาหารไป ${lost} และไร่เสียหาย`; }
+      else if (key === "locust") { const lost = Math.round(nat.food * 0.35); nat.food -= lost; text = `พืชผลถูกกินเรียบ เสียอาหาร ${lost}`; }
+      else { const lost = Math.round(nat.wood * 0.3); nat.wood -= lost; nat.happy = Math.max(0, nat.happy - 5); text = `ต้องเผาไม้ไล่หนาว เสียไม้ ${lost} ราษฎรหนาวสั่น`; }
+      nat.disasters = (nat.disasters || 0) + 1;
+      api.news(s, nat, "storm", text, nat.cx, nat.cy, DISASTERS[key], "bad");
+    }
+    // โรคระบาด: โรงพยาบาลและการกักโรคลดคนตาย · ไม่กักโรคมีโอกาสแพร่ไปประเทศใกล้เคียง
+    const hosp = Math.min(2, built(s, nat, "hospital"));
+    nat.plagueK = (nat.quar ? 0.5 : 1) * [1, 0.5, 0.3][hosp];
+    if (nat.quar) { nat.gold = Math.max(0, nat.gold - Math.ceil(nat.pop * 0.3)); nat.happy = Math.max(0, nat.happy - 2); if (!(nat.plague > s.t)) nat.quar = 0; }
+    if (nat.plague > s.t && !nat.quar) for (const o of awake(s)) {
+      if (o === nat || o.plague > s.t || o.quar || (o.immune || 0) > s.t || hyp(o.cx - nat.cx, o.cy - nat.cy) > 160) continue;
+      if (api.rand(s) < 0.12 * (built(s, o, "hospital") ? 0.5 : 1)) { o.plague = s.t + 4 * DAY; api.news(s, o, "plague", `โรคระบาดแพร่มาจาก${nat.name} สั่งกักโรคได้ที่แท็บกองทัพ ภัยของโลก`, o.cx, o.cy, "โรคระบาดแพร่มาถึง", "bad"); }
+    }
+    if (nat.plague > s.t) nat.immune = nat.plague + 10 * DAY;
+  }
+}
+
+export function perilCommand(s, nat, cmd, api) {
+  const fail = error => ({ ok: false, error }), P = peril(s);
+  if (cmd.type === "gateClear") {
+    const i = P.gates.findIndex(g => g.id === cmd.id); if (i < 0) return fail("เกตนี้ปิดไปแล้ว");
+    const g = P.gates[i], gold = 60 * (g.rank + 1), ess = 1 + Math.floor(g.rank / 2); P.gates.splice(i, 1);
+    nat.gold += gold; nat.ess = (nat.ess || 0) + ess; nat.renown = (nat.renown || 0) + g.rank + 1; nat.gatesWon = (nat.gatesWon || 0) + 1;
+    for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${nat.name}เคลียร์เกตระดับ ${GATE_RANKS[g.rank]} สำเร็จ`, g.x, g.y, "เกตปิดแล้ว", o === nat ? "good" : "");
+    return { ok: true, rank: g.rank, gold, ess };
+  }
+  if (cmd.type === "towerTop") {
+    const f = Math.max(0, Math.min(TOWER_TOP, Math.floor(cmd.floor || 0))); if (f <= (nat.tower || 0)) return { ok: true, floor: nat.tower || 0 };
+    const tens = Math.floor(f / 10) - Math.floor((nat.tower || 0) / 10); nat.tower = f;
+    if (tens > 0) { nat.renown = (nat.renown || 0) + 2 * tens; for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${nat.name}พิชิตหอคอยนิรันดร์ถึงชั้น ${f}`, nat.cx, nat.cy, "หอคอยนิรันดร์", o === nat ? "good" : ""); }
+    return { ok: true, floor: f };
+  }
+  if (cmd.type === "quarantine") {
+    if (!nat.quar && !(nat.plague > s.t)) return fail("ตอนนี้ไม่มีโรคระบาดในเมือง");
+    nat.quar = nat.quar ? 0 : 1; return { ok: true, on: !!nat.quar };
+  }
+  return null;
+}
