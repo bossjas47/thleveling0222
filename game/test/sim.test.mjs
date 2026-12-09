@@ -175,9 +175,9 @@ console.log("ผ่าน");
     s.events.length = 0; s.dirty.length = 0;
     for (const nat of s.nations) for (const g of [...GOOD_IDS, "gold"]) if (!(nat[g] >= 0) || !Number.isFinite(nat[g])) throw new Error(`วัน ${d}: ${nat.name} มี ${g} = ${nat[g]}`);
     for (const g of GOOD_IDS) { const k = price(s, g) / GOODS[g].base; if (k < 0.399 || k > 2.501) throw new Error("ราคาหลุดกรอบ: " + g); }
-    if (d % 50 === 49) goldAt.push(Math.round(s.nations.reduce((a, n) => a + n.gold, 0)));
+    if (d % 50 === 49) goldAt.push(Math.round(s.nations.reduce((a, n) => a + n.gold, 0) / s.nations.reduce((a, n) => a + n.pop, 0) * 10) / 10);   // ทองต่อหัว: แผนที่ใหญ่ขึ้นคนก็มากขึ้น ทองรวมโตตามได้
   }
-  console.log("ทองรวมของโลกทุก 50 วัน:", goldAt.join(" → "));
+  console.log("ทองต่อหัวของโลกทุก 50 วัน:", goldAt.join(" → "));
   console.log("200 วัน:", s.nations.map(n => `${n.name} คน${n.pop} ทอง${Math.round(n.gold)} หิน${Math.round(n.stone)} เหล็ก${Math.round(n.iron)} มือ${n.tools} อาวุธ${n.arms} หน่วย${n.troops}`).join(" | "));
   console.log("ราคา:", GOOD_IDS.slice(0, 7).map(g => `${GOODS[g].name} ${price(s, g).toFixed(1)}`).join(" · "));
   if (s.nations.some(n => n.pop < 4)) throw new Error("มีประเทศล่มเพราะเศรษฐกิจ");
@@ -361,7 +361,7 @@ console.log("ผ่าน");
   const { createSim, command } = await import("../src/sim.js");
   const { WEAPONS } = await import("../src/config.js");
   if (WEAPONS.length !== 90 || WEAPONS.filter(w => w.item.slot === "weapon").length !== 50 || new Set(WEAPONS.map(w => w.item.name)).size !== 90) throw new Error("ต้องมีของคราฟ 90 ชิ้น (อาวุธ 50) ชื่อไม่ซ้ำ");
-  const K = [1, 1.6, 2.4, 3.6];
+  const K = (await import("../src/gear.js")).RANKS.map(r => r.k);
   for (const w of WEAPONS) { const k = K[w.item.q] * (1 + w.item.lvl * 0.25); const B = { weapon: [2.3, 0.5, 5], armor: [0, 1, 6], charm: [0.8, 0, 10] }[w.item.slot]; if ((w.item.atk || 0) > Math.round(B[0] * k) || (w.item.def || 0) > Math.round(B[1] * k) || (w.item.hp || 0) > Math.round(B[2] * k) || w.item.lvl > 20) throw new Error(`${w.item.name} เกินเพดานที่เซิร์ฟเวอร์ยอมรับ`); }
   const s = createSim(generateWorld()), nat = s.nations[5]; Object.assign(nat, { wood: 500, iron: 500, gold: 5000, arms: 5 });
   let r = command(s, { type: "craft", nation: 5, item: 0 }); if (r.ok) throw new Error("ไม่มีโรงตีเหล็กต้องคราฟไม่ได้");
@@ -475,7 +475,7 @@ console.log("ผ่าน");
   const gm = a.monsters.find(m => m.beast && m.beast.dg === 0); if (!gm || Math.hypot(gm.x - a.cave.boss.x, gm.y - a.cave.boss.y) > 5) throw new Error("ผู้เฝ้าต้องอยู่ห้องในสุดของถ้ำ");
   hero.x = gm.x; hero.y = gm.y + 0.9; a.face.x = 0; a.face.y = -1; gm.hp = 1; inp.attack = true; hero.hp = 1e6;
   for (let i = 0; i < 80 && !a.cave.won; i++) update(a, 0.05, inp);
-  if (!a.cave.won || ![...a.bag.items, ...Object.values(a.bag.eq)].some(it => it && it.q === 4)) throw new Error("ปราบผู้เฝ้าในถ้ำต้องได้ของถ้ำ " + JSON.stringify([a.cave.won, gm.hp]));
+  if (!a.cave.won || ![...a.bag.items, ...Object.values(a.bag.eq)].some(it => it && it.q >= 4 && / ชั้น /.test(it.name))) throw new Error("ปราบผู้เฝ้าในถ้ำต้องได้ของถ้ำแรงค์ A ขึ้นไป " + JSON.stringify([a.cave.won, gm.hp]));
   run(2); if (F.dungeons[0].floor !== 2) throw new Error("ปราบผู้เฝ้าแล้วดันเจี้ยนต้องขึ้นชั้น");
   console.log(`สงครามตรง: สังหาร ${A.kills} · ทำลายอาคาร ${A.razed} · คาราวานเมืองรองถูกปล้น ${q0 - cv.qty} · ของถ้ำ ${Object.values(a.bag.eq).filter(it => it.q === 4).map(it => it.name).join()}`);
   console.log("สงครามตรง: ผ่าน");
@@ -640,7 +640,7 @@ console.log("ผ่าน");
   console.log(`โลกใหม่: ${A.name}เกิดที่ ${A.cx},${A.cy} ประชากร ${A.pop} · ${B.name}เกิดที่ ${B.cx},${B.cy} ประชากร ${B.pop}`);
   // ทรัพยากรประจำพื้นที่และแร่ใต้ดิน
   const RG = await import("../src/region.js"), rs = RG.regions(w), R0 = RG.regionAt(w, A.cx, A.cy);
-  if (rs.length !== 144 || !R0.surface || new Set(rs.map(r => r.surface)).size < 5 || new Set(rs.map(r => r.under)).size < 5) throw new Error("พื้นที่ต้องมีของเด่นหลากหลาย");
+  if (rs.length !== Math.ceil(w.n / RG.RSIZE) ** 2 || !R0.surface || new Set(rs.map(r => r.surface)).size < 5 || new Set(rs.map(r => r.under)).size < 5) throw new Error("พื้นที่ต้องมีของเด่นหลากหลาย");
   const RU = rs.filter(r => r.under).sort((a, b) => (a.x - A.cx) ** 2 + (a.y - A.cy) ** 2 - (b.x - A.cx) ** 2 - (b.y - A.cy) ** 2)[0];
   if (RG.shaftRule(s, A, RU.x, RU.y) === null) throw new Error("ยังไม่สำรวจต้องสร้างเหมืองลึกไม่ได้");
   A.gold = 100; const sv = command(s, { type: "survey", nation: 5, x: RU.x, y: RU.y });
@@ -937,4 +937,47 @@ console.log("ผ่าน");
     for (const m of pm) { m.hp = 0; } ACT.update(a, 1 / 60, idle); ok(!rb.sh && rb.brk > s.t && !a.monsters.some(m => m.pyl), "ทำลายเสาในโหมดผู้กล้าต้องทำให้เกราะแตก");
     ACT.leave(a); }
   console.log("ลูกน้อง พาหนะ รูนรูปทรง ตื่นพลังประจำสาย เรดมีกลไก: ผ่าน");
+}
+
+// ---------- อุปกรณ์ตามแรงค์ E-S ----------
+{
+  const GR = await import("../src/gear.js"), { WEAPONS, MONSTERS } = await import("../src/config.js");
+  const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const rand = GR.rng(7), caps = { weapon: [2.3, 0.5, 5], armor: [0, 1, 6], charm: [0.8, 0, 10], helm: [1, 0.6, 5], gloves: [1, 0.6, 5], boots: [1, 0.6, 5] };
+  for (let ty = 0; ty < 12; ty++) for (let q = 0; q <= 5; q++) {
+    const it = GR.makeGear(rand, ty * 10 + q, ty, q, 20), k = GR.RANKS[q].k * (1 + 20 * 0.25), C = caps[it.slot];
+    ok(it.slot === GR.TYPES[ty].slot && it.name === GR.TYPES[ty].names[q], "ชื่อและช่องต้องตามประเภท");
+    ok(Object.keys(it.fx || {}).length === GR.RANKS[q].subs, `แรงค์ ${GR.RANKS[q].id} ต้องมีค่าเสริม ${GR.RANKS[q].subs} อย่าง`);
+    ok((it.atk || 0) <= Math.round(C[0] * k) && (it.def || 0) <= Math.round(C[1] * k) && (it.hp || 0) <= Math.round(C[2] * k), `${it.name} ค่าพลังเกินเพดานเซิร์ฟเวอร์`);
+    for (const key in it.fx || {}) ok(GR.POOL[it.slot].includes(key) && it.fx[key] <= GR.affixCap(key, q), `${it.name} ค่าเสริม ${key} ผิด`);
+    ok((GR.spOf(it) !== null) === (q >= 4), "คุณสมบัติพิเศษต้องมีเฉพาะแรงค์ A S");
+    const back = GR.cleanFx(JSON.parse(JSON.stringify(it)), { slot: it.slot, q }); ok(JSON.stringify(back.fx) === JSON.stringify(it.fx) && back.ty === ty, "ของถูกต้องตรวจแล้วต้องไม่เปลี่ยน");
+  }
+  const bad = GR.cleanFx({ ty: 0, fx: { crit: 999, mp: 5, hack: 1 } }, { slot: "weapon", q: 1 }); ok(bad.fx.crit <= GR.affixCap("crit", 1) && !bad.fx.mp && !bad.fx.hack, "ค่าเสริมโกงต้องถูกตัด");
+  for (const w of WEAPONS) ok(w.item.gv === 2 && w.item.q === GR.CRAFT_RANK[w.id % 10] && w.item.ty === Math.floor(w.id / 10), "ของคราฟต้องมีแรงค์ตามขั้นวัสดุ");
+  // ของรุ่นเก่าแปลงเป็นแรงค์: ค่าพลังเดิมอยู่ครบ
+  const old = [{ id: 5, slot: "weapon", q: 3, lvl: 9, atk: 70, name: "อาวุธกลืนตะวัน" }, { id: 6, slot: "boots", q: 4, lvl: 8, def: 9, hp: 99, name: "ฝีเท้าเงามืด ชั้น 3" }, { id: 7, slot: "armor", q: 1, lvl: 2, def: 3, hp: 20, craft: 52, name: "เกราะเบา" }];
+  old.forEach(it => GR.gearUp(it));
+  ok(old[0].q === 4 && old[0].atk === 70 && old[0].gv === 2 && GR.TYPES[old[0].ty].slot === "weapon" && Object.keys(old[0].fx).length === 3, "ตำนานเก่าต้องเป็นแรงค์ A ค่าเดิม");
+  ok(old[1].q === 5 && old[1].ty === 11 && old[1].name === "ฝีเท้าเงามืด ชั้น 3", "ของถ้ำเก่าต้องเป็นแรงค์ S ชื่อเดิม");
+  ok(old[2].q === GR.CRAFT_RANK[2] && old[2].ty === 5, "ของคราฟเก่าต้องได้แรงค์ตามวัสดุ");
+  const again = JSON.stringify(old); old.forEach(it => GR.gearUp(it)); ok(JSON.stringify(old) === again, "แปลงซ้ำต้องไม่เปลี่ยน");
+  // ค่าเสริมรวมมีเพดาน · คุณสมบัติชนิดเดียวกันไม่ซ้อน
+  const bag = { eq: {} }; for (const sl of ["weapon", "helm", "armor", "gloves", "boots", "charm", "charm2"]) bag.eq[sl] = { slot: sl === "charm2" ? "charm" : sl, ty: 7, q: 5, fx: { crit: 50 } };
+  const G = GR.gearBonus(bag); ok(G.crit === 25 && G.sp.blood === GR.SPECIALS.blood.v[1], "ค่าเสริมรวมต้องมีเพดานและคุณสมบัติไม่ซ้อน");
+  // คุณสมบัติพิเศษทำงานในการต่อสู้จริง
+  const { command } = await import("../src/sim.js"), s = createSim(generateWorld()), p = s.people.find(q => q.nation === 0 && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16);
+  ok(command(s, { type: "possess", nation: 0, person: p.id, cls: "sword" }).ok, "สิงร่างเพื่อทดสอบอุปกรณ์ไม่ได้");
+  const a = ACT.createAction(s); a.onSlay = () => {}; ACT.enter(a, p); ok(Number.isFinite(p.hp) && p.hp > 0, "ร่างที่สิงต้องมีเลือด"); a.bag.eq = { weapon: GR.makeGear(GR.rng(1), 1, 0, 5, 10) };    // ดาบแรงค์ S: คมโลหิต
+  const m = { id: 99, kind: "golem", lvl: 1, x: p.x + 1, y: p.y, hp: 1e6, max: 1e6, dmg: 1, flash: 0, cd: 9, alert: 0 }; a.monsters.push(m);
+  ACT.hit(a, m, 100, 1, 0); ok(m.bleed > 0 && m.bleedD > 0, "ดาบแรงค์ S ต้องทำให้เลือดไหล");
+  const h0 = m.hp; const idle = { mx: 0, my: 0, attack: false, skill: false, potion: false, path: -1 }; for (let i = 0; i < 70; i++) ACT.update(a, 1 / 30, idle); ok(m.hp < h0, "เลือดไหลต้องลดเลือดศัตรูต่อเนื่อง");
+  a.bag.eq = { boots: GR.makeGear(GR.rng(2), 2, 11, 5, 10) }; let dodged = 0;
+  ACT.enterCave(a, 0, 1, "ถ้ำ"); a.monsters.length = 0; const hx = a.hero.x, hy = a.hero.y;
+  const g = { id: 98, kind: "golem", lvl: 1, x: hx + 0.8, y: hy, hp: 1e6, max: 1e6, dmg: 1, flash: 0, cd: 0, alert: 9 }; a.monsters.push(g);
+  for (let i = 0; i < 900 && dodged < 2; i++) { a.hero.hp = Math.max(a.hero.hp, 1e5); g.x = hx + 0.8; g.y = hy; a.hero.x = hx; a.hero.y = hy; const t = a.texts.length; ACT.update(a, 1 / 30, idle); if (a.texts.slice(t).some(x => x.text === "หลบ!")) dodged++; }
+  ok(dodged > 0, "รองเท้าแรงค์ S ต้องหลบได้บ้าง");
+  ACT.leave(a);
+  console.log(`อุปกรณ์แรงค์: 12 ประเภท × 6 แรงค์ · แปลงของเก่า · เพดานค่าเสริม · คมโลหิตและก้าวสายลม (หลบ ${dodged} ครั้ง): ผ่าน`);
 }

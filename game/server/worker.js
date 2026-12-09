@@ -5,6 +5,7 @@ import { DurableObject } from "cloudflare:workers";
 import STATIC from "./static.gen.js";
 import { CFG, NATIONS } from "../src/config.js";
 import { generateWorld } from "../src/world.js";
+import { RANKS, RANK_MAX, gearUp, cleanFx } from "../src/gear.js";
 import { allied } from "../src/society.js";
 import { createSim, step, command, serializeSim, restoreSim, simHash, applyHero, hashTiles } from "../src/sim.js";
 
@@ -128,14 +129,15 @@ export class World extends DurableObject {
     const top = this.sim.people.reduce((a, q) => (q.nation === c.nation && q.alive && q.lvl > a ? q.lvl : a), 1), now = Date.now();
     const b = d.bag && typeof d.bag === "object" ? d.bag : {}, old = pl.save && pl.save.bag ? pl.save.bag : null, int = (v, lo, hi) => clamp(Math.floor(Number(v) || 0), lo, hi);
     const mins = clamp((now - (pl.saveAt || now)) / 60000, 2, 30), room = (old ? old.gold || 0 : 200) + (pl.credit || 0) + Math.round(mins * (80 + 50 * top));
-    const K = [1, 1.6, 2.4, 3.6, 5], MAXL = Math.max(top + 12, 20, ((old && old.h && old.h.lvls) || 0) + 13);   // นับเลเวลสะสมของผู้เล่นด้วย: หลังโลกรีเซ็ตร่างใหม่เลเวล 1 ของเดิมต้องไม่ถูกบีบ
+    const K = RANKS.map(r => r.k), MAXL = Math.max(top + 12, 20, ((old && old.h && old.h.lvls) || 0) + 13);   // นับเลเวลสะสมของผู้เล่นด้วย: หลังโลกรีเซ็ตร่างใหม่เลเวล 1 ของเดิมต้องไม่ถูกบีบ
     const item = it => {
       if (!it || typeof it !== "object" || !["weapon", "helm", "armor", "gloves", "boots", "charm"].includes(it.slot)) return null;
-      const q = int(it.q, 0, 4), lvl = int(it.lvl, 1, MAXL), k = K[q] * (1 + lvl * 0.25), o = { id: int(it.id, 0, 1e9), slot: it.slot, q, lvl, name: String(it.name || "").slice(0, 40) };
+      gearUp(it);                                   // ของรุ่นเก่า (ความหายาก 5 ขั้น) แปลงเป็นแรงค์ก่อนตรวจ
+      const q = int(it.q, 0, RANK_MAX), lvl = int(it.lvl, 1, MAXL), k = K[q] * (1 + lvl * 0.25), o = { id: int(it.id, 0, 1e9), slot: it.slot, q, lvl, name: String(it.name || "").slice(0, 40) };
       if (it.slot === "weapon") { o.atk = int(it.atk, 0, Math.round(2.3 * k)); const df = int(it.def, 0, Math.round(0.5 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (df) o.def = df; if (hp) o.hp = hp; } else if (it.slot === "armor") { o.def = int(it.def, 0, Math.round(k)); o.hp = int(it.hp, 0, Math.round(6 * k)); } else if (it.slot !== "charm") { const at = int(it.atk, 0, Math.round(k)), df = int(it.def, 0, Math.round(0.6 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (at) o.atk = at; if (df) o.def = df; if (hp) o.hp = hp; } else { o.hp = int(it.hp, 0, Math.round(10 * k)); o.atk = int(it.atk, 0, Math.round(0.8 * k)); }
       if (Number.isInteger(it.craft)) o.craft = int(it.craft, 0, 89);
       if (it.up) o.up = int(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; if (Number.isInteger(it.set)) o.set = int(it.set, 0, 9);   // ตีบวก อัญมณี ชุดเซ็ต ต้องอยู่ครบ
-      return o;
+      return cleanFx(it, o);                        // ประเภท ค่าเสริมตามแรงค์ (ไม่เกินเพดาน)
     };
     const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 40).map(item).filter(Boolean), eq: {} };
     // ความก้าวหน้าสมาคมนักล่าและสัตว์เลี้ยง: เก็บตามที่ส่งมา (จำกัดขนาด) ถ้าไม่ส่งมาให้คงของเดิม

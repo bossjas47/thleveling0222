@@ -2,6 +2,7 @@
 // ช่อง 0..3 = สกิลประจำสาย (สายสัตว์ป่าและมังกรมีชุดสกิลร่างแปลงใช้ระดับร่วมกับช่องเดียวกัน) · ช่อง 4 = สกิลอาชีพ
 // ไม่แตะ DOM ใช้ได้ทั้งในเกมและในชุดทดสอบ
 import { CLASSES, PATHS } from "./config.js";
+import { gearBonus } from "./gear.js";
 import { H, rankOf, eff } from "./hunter.js";
 
 export const SK_MAX = 10, CLS = 4, SLOTS5 = [0, 1, 2, 3, CLS];
@@ -66,8 +67,8 @@ export const formReq = nation => (PATHS[nation] && PATHS[nation].form ? PATHS[na
 export const formOpen = (bag, nation) => !!(PATHS[nation] && PATHS[nation].form) && empLv(H(bag)) >= formReq(nation);
 
 // มานา: ปัญญายิ่งสูงยิ่งมาก และฟื้นเร็ว
-export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round(100 + 8 * eff(h.st.int || 0) + 2 * Math.max(0, (lvl || 1) - 1)); };
-export const manaRegen = bag => { const h = H(bag); return 3 + 0.25 * eff(h.st.int || 0); };
+export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round(100 + 8 * eff(h.st.int || 0) + 2 * Math.max(0, (lvl || 1) - 1) + gearBonus(bag).mp); };
+export const manaRegen = bag => { const h = H(bag); return (3 + 0.25 * eff(h.st.int || 0)) * (1 + gearBonus(bag).mpr / 100); };
 
 // ขีดจำกัดลูกน้องถาวรตามระดับสกิลช่องแรกของสาย
 export const SUMS = { undead: 0, shadow: 1, roach: 3, golem: 4 };

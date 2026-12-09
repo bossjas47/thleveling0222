@@ -33,6 +33,7 @@ import { ic, iconURL } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
 import { buildHeroArt, HERO } from "./heroart.js";
 import * as SK from "./skills.js";
+import * as GR from "./gear.js";
 import { buildEmperorArt, EMP } from "./emperorart.js";
 import { skillIcon } from "./skillicons.js";
 
@@ -1046,13 +1047,20 @@ function bagDiff(it) {                              // ถ้าใส่ชิ�
   for (const [k, name] of [["atk", "โจมตี"], ["def", "กันภัย"], ["hp", "ชีวิต"]]) { const d = HN.itemStat(it, k) - (cur ? HN.itemStat(cur, k) : 0); if (d) out.push(`<font color="${d > 0 ? "#7dff9a" : "#ff8a7a"}">${name} ${d > 0 ? "+" : ""}${d}</font>`); }
   return out.length ? out.join(" ") : "เท่ากับชิ้นที่ใส่";
 }
+const itemShort = it => { const sp = GR.spOf(it), n = it.fx ? Object.keys(it.fx).length : 0; return [["atk", "โจมตี"], ["def", "กันภัย"], ["hp", "ชีวิต"]].filter(([k]) => HN.itemStat(it, k)).map(([k, t]) => `${t} +${HN.itemStat(it, k)}`).concat(n ? [`ค่าเสริม ${n}`] : [], sp ? [`★${sp.name}`] : []).join(" · "); };
 function bagFix() { const B = act.bag; if (!B.eq) B.eq = {}; if (act.hero) act.hero.hp = Math.min(act.hero.hp, maxHp(act, act.hero)); saveBag(); }
 function openBag(view) {
-  const B = act.bag, line = it => `${gearIc(it)}<b style="color:${RARITY[it.q].color}">${it.name}${it.up ? ` +${it.up}` : ""}</b>`, back = { html: "<b>กลับ</b>", fn: () => openBag() };
+  GR.gearSync(act.bag); const B = act.bag, line = it => `${gearIc(it)}<b style="color:${RARITY[it.q].color}"><em class="rk r${it.q}">${RARITY[it.q].short}</em>${it.name}${it.up ? ` +${it.up}` : ""}${GR.spOf(it) ? " ★" : ""}</b>`, back = { html: "<b>กลับ</b>", fn: () => openBag() };
   if (view && view.it) {                            // หน้ารายละเอียดของชิ้นเดียว
     const it = view.it, slot = view.slot, worn = !!slot, S = HN.SETS[it.set];
     const rows = [`${KINDS[it.slot]} · ${RARITY[it.q].name} · เลเวลของ ${it.lvl}`, ...[["atk", "โจมตี"], ["def", "กันภัย"], ["hp", "ชีวิต"]].filter(([k]) => HN.itemStat(it, k)).map(([k, n]) => `${n} +${HN.itemStat(it, k)}${it.up || it.gem === k ? ` (พื้นฐาน ${it[k] || 0})` : ""}`), it.up ? `ตีบวก +${it.up} (ค่าพลัง +${it.up * 8}%)` : "ยังไม่ได้ตีบวก", it.gem ? `ฝัง${HN.GEMS[it.gem][0]}` : "ช่องอัญมณีว่าง", S ? `ชุด${S.name}: ${S.desc}` : "ไม่มีชุดเซ็ต", `ราคาขาย ${sellPrice(it)} ทอง`];
+    const sp = GR.spOf(it), T = GR.TYPES[it.ty], fx = GR.fxLines(it), info = [
+      { html: `<b><em class="rk r${it.q}">${RARITY[it.q].short}</em>ค่าเสริม ${fx.length} อย่าง</b><span>${fx.length ? fx.join(" · ") : "แรงค์ E ไม่มีค่าเสริม · แรงค์ D ขึ้นไปสุ่มได้ 1-3 อย่าง"}</span>`, off: true, fn: () => {} },
+      sp ? { html: `<b style="color:${RARITY[it.q].color}">★ ${sp.name}${sp.lv ? " (ขั้นสูง)" : ""}</b><span>${sp.text(sp.val)}</span>`, off: true, fn: () => {} }
+         : T ? { html: `<b>★ ${GR.SPECIALS[T.sp].name} (ล็อก)</b><span>${T.name}แรงค์ A ขึ้นไปจะได้: ${GR.SPECIALS[T.sp].text(GR.SPECIALS[T.sp].v[0])}</span>`, off: true, fn: () => {} } : null,
+    ].filter(Boolean);
     return choose(`${it.name}${it.up ? ` +${it.up}` : ""}`, rows.join(" · "), [
+      ...info,
       worn ? { html: "<b>ถอดออก</b><span>กลับเข้ากระเป๋า</span>", fn: () => { unequip(B, slot); bagFix(); openBag(); } }
            : { html: `<b>ใส่</b><span>${bagDiff(it)}</span>`, fn: () => { equip(B, it); bagFix(); sfx("build"); openBag(); } },
       ...(!worn && it.slot === "charm" && B.eq.charm && B.eq.charm2 ? ["charm", "charm2"].map(sl => ({ html: `<b>ใส่แทน${SLOTS[sl]}</b><span>${B.eq[sl].name}</span>`, fn: () => { equip(B, it, sl); bagFix(); openBag(); } })) : []),
@@ -1064,14 +1072,14 @@ function openBag(view) {
   const setText = Object.entries(sets).filter(e => e[1] >= 2).map(([k, c]) => `ชุด${HN.SETS[k].name} ${c} ชิ้น`).join(" · ");
   const items = [];
   if (B.pet && MONSTERS[B.pet.kind]) items.push({ html: `<b>สัตว์เลี้ยง: ${MONSTERS[B.pet.kind].name} เลเวล ${B.pet.lvl}</b><span>ออกมาสู้ข้างตัวทุกครั้งที่เข้าร่าง</span>`, off: true, fn: () => {} });
-  for (const slot in SLOTS) { const it = B.eq[slot]; items.push(it ? { html: `<small>${SLOTS[slot]}</small> ${line(it)}<span>${itemText(it)}</span>`, fn: () => openBag({ it, slot }) } : { html: `<small>${SLOTS[slot]}</small> <b style="opacity:.55">ว่าง</b><span>ยังไม่ได้ใส่</span>`, off: true, fn: () => {} }); }
+  for (const slot in SLOTS) { const it = B.eq[slot]; items.push(it ? { html: `<small>${SLOTS[slot]}</small> ${line(it)}<span>${itemShort(it)}</span>`, fn: () => openBag({ it, slot }) } : { html: `<small>${SLOTS[slot]}</small> <b style="opacity:.55">ว่าง</b><span>ยังไม่ได้ใส่</span>`, off: true, fn: () => {} }); }
   const rest = [...B.items].sort((a, b) => itemScore(b) - itemScore(a));
   if (rest.some(it => { const c = B.eq[slotOf(B, it)]; return !c || itemScore(it) > itemScore(c); })) items.push({ html: "<b>ใส่ชุดที่ดีที่สุดให้อัตโนมัติ</b><span>เลือกชิ้นคะแนนสูงสุดของทุกช่อง</span>", fn: () => { for (let g = 0; g < 40; g++) { const it = [...B.items].sort((a, b) => itemScore(b) - itemScore(a)).find(x => { const c = B.eq[slotOf(B, x)]; return !c || itemScore(x) > itemScore(c); }); if (!it) break; equip(B, it); } bagFix(); sfx("build"); openBag(); } });
   for (const it of rest) items.push({ html: `${line(it)}<span>${KINDS[it.slot]} · ${bagDiff(it)}</span>`, fn: () => openBag({ it }) });
   const junk = B.items.filter(it => it.q === 0 && !it.up);
-  if (junk.length) items.push({ html: `<b>ขายของธรรมดาทั้งหมด (${junk.length} ชิ้น)</b><span>ได้ ${junk.reduce((a, it) => a + sellPrice(it), 0)} ทอง</span>`, fn: () => { for (const it of junk) { B.items.splice(B.items.indexOf(it), 1); B.gold += sellPrice(it); } bagFix(); toast("ขายแล้ว ทองเข้ากระเป๋า"); openBag(); } });
+  if (junk.length) items.push({ html: `<b>ขายของแรงค์ E ทั้งหมด (${junk.length} ชิ้น)</b><span>ได้ ${junk.reduce((a, it) => a + sellPrice(it), 0)} ทอง</span>`, fn: () => { for (const it of junk) { B.items.splice(B.items.indexOf(it), 1); B.gold += sellPrice(it); } bagFix(); toast("ขายแล้ว ทองเข้ากระเป๋า"); openBag(); } });
   if (B.items.length) items.push({ html: `<b>ขายของที่ไม่ได้ใส่ทั้งหมด</b><span>ได้ ${B.items.reduce((a, it) => a + sellPrice(it), 0)} ทอง</span>`, fn: () => { B.gold += B.items.reduce((a, it) => a + sellPrice(it), 0); B.items.length = 0; bagFix(); toast("ขายแล้ว ทองเข้ากระเป๋า"); } });
-  choose(`ของสวมใส่และกระเป๋า (${B.items.length}/30)`, `รวมจากของที่ใส่: โจมตี +${eqStat(act, "atk")} · กันภัย +${eqStat(act, "def")} · ชีวิต +${eqStat(act, "hp")}${setText ? " · " + setText : ""} · แตะของเพื่อดูรายละเอียด ใส่ ถอด ขาย หรือตีบวก`, items, () => {});
+  choose(`ของสวมใส่และกระเป๋า (${B.items.length}/30)`, `รวมจากของที่ใส่: โจมตี +${eqStat(act, "atk")} · กันภัย +${eqStat(act, "def")} · ชีวิต +${eqStat(act, "hp")}${setText ? " · " + setText : ""}${(() => { const G = GR.gearBonus(B), f = Object.keys(GR.AFFIX).filter(k => G[k] > 0).map(k => GR.affixText(k, Math.round(G[k] * 10) / 10)), sp = Object.keys(G.sp).map(k => "★" + GR.SPECIALS[k].name); return f.length || sp.length ? " · " + [...f, ...sp].join(" · ") : ""; })()} · แตะของเพื่อดูรายละเอียด ใส่ ถอด ขาย หรือตีบวก`, items, () => {});
 }
 // ตลาดกลาง: เลือกของแล้วเลือกราคา (ไม่ต้องพิมพ์)
 function sellPick(it) {
@@ -1555,7 +1563,7 @@ function openHero(tab) {
   if (tab && HPAGE[tab]) heroTab = tab;
   guideMark("hunt");
   const B = act.bag, h = HN.H(B), p = act.hero, body = $("hmbody"), same = body._tab === heroTab, top = body.scrollTop;
-  SK.skSync(B); for (const t of HN.achieve(B)) toast(`ได้ฉายา "${t.name}"`); hunterSync();
+  SK.skSync(B); GR.gearSync(B); for (const t of HN.achieve(B)) toast(`ได้ฉายา "${t.name}"`); hunterSync();
   badges = heroBadges(); badgeAt = performance.now();
   $("hmenu").style.display = "flex"; faceInto($("hmface"), p);
   $("hmttl").innerHTML = `<b>${SK.titleOf(p.nation)} ${p.name}</b><span>เลเวลจักรพรรดิ ${SK.empLv(h)} · นักล่าระดับ ${HN.HRANKS[HN.rankOf(h)]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}</span>`;

@@ -2,30 +2,167 @@
 import { hex } from "./grade.js";
 import { paint } from "./art.js";
 
-// สีวัสดุ 10 ขั้น: ไม้ สำริด เหล็ก เหล็กกล้า เงิน ทอง มิธริล เพชร เกล็ดมังกร เทพประทาน
+// สีวัสดุของคราฟ 10 ขั้น: ไม้ สำริด เหล็ก เหล็กกล้า เงิน ทอง มิธริล เพชร เกล็ดมังกร เทพประทาน
 const MAT = ["#9a6a3a", "#c08a4a", "#7f8c9c", "#a8bccc", "#dfe8ee", "#e8c44a", "#5fd8cc", "#8ec8ff", "#d8553c", "#fff0a8"];
-const RAR = ["#b8b2a0", "#7fc0ff", "#c79bff", "#ffb23a", "#ff5ad0"];
+// สีโลหะของของที่ตกตามแรงค์ E D C B A S: สนิม เหล็ก เหล็กกล้าฟ้า เหล็กอาคมม่วง ทอง แดงสุริยะ
+const RMET = ["#8c7b66", "#a9b2ba", "#9fd0f0", "#b89cff", "#f0c850", "#ff7a5a"];
+export const RCOL = ["#b8b2a0", "#7ddc6a", "#5fb4ff", "#b98cff", "#ffb23a", "#ff4f5e"];      // สีแรงค์ (ตรงกับ RANKS ใน gear.js)
 const shade = (c, f) => "#" + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * f))).toString(16).padStart(2, "0")).join("");
 const pal = c => ({ m: hex(c), l: hex(shade(c, 1.35)), d: hex(shade(c, 0.6)) });
-const K = hex("#14120c"), WOOD = hex("#7a5230"), WOOD2 = hex("#4e3018"), GOLD = hex("#e8c44a"), STR = hex("#f4f0e0");
+const K = hex("#14120c"), WOOD = hex("#7a5230"), WOOD2 = hex("#4e3018"), GOLD = hex("#e8c44a"), GOLD2 = hex("#a87a1c"), STR = hex("#f4f0e0");
+const RUNE = hex("#c890ff"), RUBY = hex("#ff3a4a"), SAPH = hex("#4ab0ff"), EMER = hex("#4ae08a"), LEAF = hex("#58b848"), BLOOD = hex("#a01828"), RUST = hex("#6a4a30"), CLOTH = hex("#c8b48c"), DARK = hex("#2a2236"), STAR = hex("#fff6c8");
+// อัญมณีประจำแรงค์ (A ขึ้นไป)
+const gem = r => (r >= 5 ? RUBY : r >= 4 ? SAPH : EMER);
 
-// ไอคอน 16×16 ตามประเภท (ลำดับเดียวกับ WTYPES ใน config.js)
+// ไอคอน 16×16 ของ 12 ประเภท แต่ละแรงค์ (r = 0..5) รูปทรงและลวดลายต่างกัน: E ทรุดโทรม · D เรียบง่าย · C มีรายละเอียด · B ลายอาคม · A ทองและอัญมณี · S ใหญ่ เด่น และเรืองแสง
 const ICON = [
-  (p, c) => { p.line(4, 13, 12, 3, K); p.line(5, 13, 13, 3, K); p.line(5, 12, 12, 3, c.m); p.line(4, 12, 11, 3, c.l); p.px(13, 2, c.l); p.line(3, 9, 7, 13, GOLD); p.rect(2, 13, 2, 2, WOOD2); },                        // ดาบ
-  (p, c) => { p.line(4, 14, 11, 3, WOOD); p.line(5, 14, 12, 3, WOOD2); p.poly([[8, 2], [13, 1], [15, 5], [13, 9], [10, 7]], K); p.poly([[9, 3], [13, 2], [14, 5], [12, 8], [10, 6]], c.m); p.line(9, 3, 13, 2, c.l); p.line(13, 7, 14, 5, c.d); },   // ขวาน
-  (p, c) => { p.line(2, 14, 11, 5, WOOD); p.line(3, 14, 11, 6, WOOD2); p.poly([[10, 6], [10, 3], [14, 1], [13, 6]], K); p.poly([[11, 5], [11, 3], [13, 2], [12, 5]], c.m); p.px(13, 2, c.l); p.px(8, 8, c.d); p.px(7, 9, c.d); },             // หอก
-  (p, c) => { p.arc(3, 8, 8, 1.6, -1.2, 1.2, K); p.arc(3, 8, 7, 1.4, -1.15, 1.15, c.m); p.line(6, 1, 6, 15, STR); p.line(3, 8, 13, 8, WOOD); p.px(14, 8, c.l); p.px(13, 7, c.d); p.px(13, 9, c.d); },                                        // ธนู
-  (p, c) => { p.line(4, 14, 10, 6, WOOD); p.line(5, 14, 11, 6, WOOD2); p.circle(11, 4, 3.6, K); p.circle(11, 4, 2.7, c.m); p.px(10, 3, c.l); p.px(12, 5, c.d); p.px(8, 8, GOLD); p.px(9, 7, GOLD); },                                    // คทา
-  (p, c) => { p.poly([[3, 3], [6, 2], [8, 4], [10, 2], [13, 3], [14, 7], [12, 8], [12, 14], [4, 14], [4, 8], [2, 7]], K); p.poly([[4, 4], [6, 3], [8, 5], [10, 3], [12, 4], [13, 6], [11, 7], [11, 13], [5, 13], [5, 7], [3, 6]], c.m); p.line(8, 6, 8, 12, c.d); p.rect(5, 10, 6, 1, WOOD2); p.px(5, 4, c.l); p.px(6, 4, c.l); },   // เกราะหนัง
-  (p, c) => { p.poly([[2, 3], [6, 2], [8, 3], [10, 2], [14, 3], [14, 8], [12, 9], [12, 14], [4, 14], [4, 9], [2, 8]], K); p.poly([[3, 4], [6, 3], [8, 4], [10, 3], [13, 4], [13, 7], [11, 8], [11, 13], [5, 13], [5, 8], [3, 7]], c.m); p.rect(5, 5, 6, 1, c.l); p.rect(5, 9, 6, 1, c.d); p.rect(5, 11, 6, 1, c.d); p.rect(7, 6, 2, 3, c.l); p.px(3, 4, c.l); p.px(12, 4, c.l); },   // เกราะเหล็ก
-  (p, c) => { p.circle(8, 10, 5, K); p.circle(8, 10, 4.2, c.m); p.circle(8, 10, 2.4, K); p.circle(8, 10, 1.6, 0); p.poly([[6, 5], [8, 2], [10, 5], [8, 7]], K); p.poly([[7, 5], [8, 3], [9, 5], [8, 6]], c.l); p.px(5, 8, c.l); p.px(11, 12, c.d); },   // แหวน
-  (p, c) => { p.arc(8, 3, 5.5, 1.2, 0.3, 2.84, GOLD); p.poly([[8, 7], [12, 10], [8, 15], [4, 10]], K); p.poly([[8, 8], [11, 10], [8, 14], [5, 10]], c.m); p.poly([[8, 8], [8, 14], [5, 10]], c.l); p.px(9, 11, c.d); p.px(8, 6, GOLD); },         // สร้อย
+  (p, c, r) => {                                                                     // ดาบ
+    const t = r === 0 ? 10 : 13, ty = r === 0 ? 5 : 2;
+    if (r >= 5) { p.line(6, 13, 14, 3, K); p.line(5, 11, 13, 2, c.d); }
+    p.line(4, 13, t - 1, ty + 1, K); p.line(5, 13, t, ty + 1, K); p.line(5, 12, t, ty, c.m); p.line(4, 12, t - 1, ty, c.l); p.px(t, ty - (r === 0 ? 0 : 1), c.l);
+    if (r === 0) { p.px(7, 9, K); p.px(9, 7, RUST); }
+    if (r >= 2) p.line(6, 11, t - 2, ty + 2, c.d);
+    if (r >= 3) { p.px(7, 9, RUNE); p.px(9, 7, RUNE); p.px(11, 5, RUNE); }
+    if (r >= 4) { p.line(2, 9, 7, 14, GOLD); p.px(1, 8, GOLD); p.px(8, 15, GOLD); p.px(5, 11, gem(r)); }
+    else p.line(3, 9, 7, 13, r === 0 ? WOOD2 : r === 1 ? c.d : c.l);
+    p.rect(2, 13, 2, 2, r >= 4 ? BLOOD : WOOD2); if (r >= 2) p.px(1, 15, r >= 4 ? GOLD : c.l);
+  },
+  (p, c, r) => {                                                                     // ขวาน
+    p.line(4, 14, 11, 3, WOOD); p.line(5, 14, 12, 3, WOOD2);
+    if (r === 0) { p.poly([[8, 2], [13, 1], [15, 5], [13, 9], [10, 7]], K); p.poly([[9, 3], [13, 2], [14, 5], [12, 8], [10, 6]], c.m); p.line(9, 3, 13, 2, c.l); p.px(14, 5, K); p.px(13, 6, K); p.px(11, 4, RUST); p.px(12, 7, RUST); }
+    else {
+      const big = r >= 2;
+      p.poly(big ? [[8, 1], [13, 0], [15, 5], [13, 10], [10, 7]] : [[8, 2], [13, 1], [15, 5], [13, 9], [10, 7]], K);
+      p.poly(big ? [[9, 2], [13, 1], [14, 5], [12, 9], [10, 6]] : [[9, 3], [13, 2], [14, 5], [12, 8], [10, 6]], c.m);
+      p.line(9, big ? 2 : 3, 13, big ? 1 : 2, c.l); p.line(13, big ? 8 : 7, 14, 5, c.d);
+      if (r >= 2) p.line(14, 2, 14, 7, c.l);
+      if (r >= 3) { p.px(11, 4, RUNE); p.px(12, 6, RUNE); }
+      if (r >= 4) { p.poly([[9, 4], [6, 3], [5, 6], [8, 7]], K); p.poly([[8, 5], [6, 4], [6, 6], [8, 6]], c.d); p.px(10, 5, GOLD); p.px(11, 7, GOLD); }
+      if (r >= 5) { p.px(11, 5, gem(r)); p.line(15, 3, 15, 7, STAR); }
+    }
+    if (r >= 4) { p.px(5, 13, GOLD); p.px(4, 14, GOLD); }
+  },
+  (p, c, r) => {                                                                     // หอก
+    p.line(2, 14, 11, 5, r === 0 ? hex("#8a9a48") : WOOD); p.line(3, 14, 11, 6, r === 0 ? hex("#5a6a2a") : WOOD2);
+    if (r === 0) { p.px(5, 11, hex("#5a6a2a")); p.px(8, 8, hex("#5a6a2a")); }
+    const L = r >= 5 ? 0 : r >= 2 ? 0 : 1, hd = r === 0 ? hex("#d8c890") : c.l;
+    p.poly([[9, 7], [10, 3], [15, L], [12, 6]], K); p.poly([[10, 6], [11, 3], [14, L + 1], [12, 5]], r === 0 ? hex("#b8a868") : c.m); p.line(11, 4, 14, L + 1, hd); p.px(14, L + 1, STR);
+    if (r >= 2) { p.px(9, 8, RUBY); p.px(8, 9, RUBY); p.px(9, 9, BLOOD); }
+    if (r >= 3) { p.px(12, 4, RUNE); p.px(14, 3, c.l); }
+    if (r >= 4) { p.line(8, 6, 12, 8, GOLD); p.px(7, 6, GOLD); p.px(13, 8, GOLD); }
+    if (r >= 5) { p.px(15, 0, STAR); p.px(14, 2, gem(r)); p.line(10, 2, 9, 1, c.l); p.line(14, 5, 15, 6, c.l); }
+  },
+  (p, c, r) => {                                                                     // ธนู
+    const lim = r === 0 ? 1.0 : 1.2, wd = r === 0 ? hex("#8a6a42") : r >= 4 ? GOLD2 : c.d;
+    p.arc(3, 8, 8, 1.8, -lim, lim, K); p.arc(3, 8, 7, 1.4, -lim + 0.05, lim - 0.05, r === 0 ? hex("#b08a5a") : c.m); p.arc(3, 8, 6.4, 0.6, -0.9, 0.9, wd);
+    const top = r === 0 ? 2 : 1, bot = r === 0 ? 14 : 15; p.line(6, top, 6, bot, STR);
+    if (r >= 1) { p.px(5, 0, c.l); p.px(5, 15, c.l); }
+    p.line(3, 8, 13, 8, WOOD); p.px(14, 8, c.l); p.px(13, 7, c.d); p.px(13, 9, c.d); p.px(3, 7, hex("#e0e0e0")); p.px(3, 9, hex("#e0e0e0"));
+    if (r >= 3) { p.px(9, 4, RUNE); p.px(9, 12, RUNE); p.px(10, 8, RUNE); }
+    if (r >= 4) { p.px(6, 0, GOLD); p.px(6, 15, GOLD); p.px(10, 7, GOLD); p.px(10, 9, GOLD); }
+    if (r >= 5) { p.px(15, 8, STAR); p.px(15, 7, gem(r)); p.px(15, 9, gem(r)); p.px(12, 6, STAR); }
+  },
+  (p, c, r) => {                                                                     // คทา
+    p.line(4, 14, 10, 6, WOOD); p.line(5, 14, 11, 6, WOOD2);
+    if (r === 0) { p.circle(11, 5, 2.4, K); p.circle(11, 5, 1.6, WOOD); p.px(9, 9, WOOD2); p.px(12, 3, WOOD2); return; }
+    const orb = r === 1 ? c.m : r === 2 ? SAPH : r === 3 ? RUNE : r === 4 ? SAPH : DARK, R = r >= 4 ? 3.8 : 3.4;
+    if (r >= 4) { p.line(8, 7, 9, 2, GOLD); p.line(14, 6, 13, 2, GOLD); p.px(9, 1, GOLD); p.px(13, 1, GOLD); }
+    p.circle(11, 4, R, K); p.circle(11, 4, R - 0.9, orb); p.px(10, 3, STR); p.px(12, 5, r >= 5 ? RUNE : c.d);
+    if (r >= 3) { p.px(14, 1, RUNE); p.px(8, 2, RUNE); }
+    if (r >= 5) { p.px(11, 3, STAR); p.px(12, 2, STAR); p.px(10, 5, STAR); p.arc(11, 4, 5.4, 0.8, 2.6, 3.6, GOLD); }
+    p.px(8, 8, GOLD); p.px(9, 7, r >= 2 ? GOLD : WOOD2);
+  },
+  (p, c, r) => {                                                                     // เกราะเบา
+    p.poly([[3, 3], [6, 2], [8, 4], [10, 2], [13, 3], [14, 7], [12, 8], [12, 14], [4, 14], [4, 8], [2, 7]], K);
+    const body = r === 0 ? hex("#8a6a48") : r === 1 ? hex("#a07850") : r === 2 ? hex("#8a8070") : r === 5 ? hex("#4a8a3a") : c.m;
+    p.poly([[4, 4], [6, 3], [8, 5], [10, 3], [12, 4], [13, 6], [11, 7], [11, 13], [5, 13], [5, 7], [3, 6]], body); p.line(8, 6, 8, 12, shade2(r));
+    if (r === 0) { p.px(5, 13, K); p.px(10, 13, K); p.px(7, 10, RUST); }
+    if (r >= 1) p.rect(5, 10, 6, 1, WOOD2);
+    if (r >= 2) { p.line(4, 4, 6, 3, STR); p.line(10, 3, 12, 4, STR); p.px(5, 4, STR); p.px(11, 4, STR); p.px(3, 6, STR); p.px(13, 6, STR); if (r === 2) { p.px(6, 8, c.l); p.px(10, 8, c.l); p.px(6, 12, c.l); p.px(10, 12, c.l); } }
+    if (r >= 3) { for (const [x, y] of [[6, 7], [10, 7], [6, 9], [10, 9], [7, 12], [9, 12]]) p.px(x, y, RUNE); }
+    if (r >= 4) { p.px(8, 10, GOLD); p.line(6, 8, 6, 9, GOLD2); p.line(10, 8, 10, 9, GOLD2); }
+    if (r >= 5) { p.px(8, 7, gem(r)); p.px(4, 5, LEAF); p.px(12, 5, LEAF); p.px(3, 6, LEAF); p.px(13, 6, LEAF); }
+    p.px(5, 4, r >= 4 ? GOLD : c.l);
+  },
+  (p, c, r) => {                                                                     // เกราะหนัก
+    p.poly([[2, 3], [6, 2], [8, 3], [10, 2], [14, 3], [14, 8], [12, 9], [12, 14], [4, 14], [4, 9], [2, 8]], K);
+    p.poly([[3, 4], [6, 3], [8, 4], [10, 3], [13, 4], [13, 7], [11, 8], [11, 13], [5, 13], [5, 8], [3, 7]], r === 3 ? hex("#4a4458") : c.m);
+    p.rect(5, 5, 6, 1, c.l); p.rect(5, 9, 6, 1, c.d); p.rect(5, 11, 6, 1, c.d);
+    if (r === 0) { p.px(9, 6, c.d); p.px(6, 10, RUST); p.px(10, 12, RUST); }
+    if (r >= 2) { p.px(6, 7, STR); p.px(10, 7, STR); p.px(6, 12, c.l); p.px(10, 12, c.l); }
+    if (r >= 3) { p.line(8, 5, 8, 12, RUNE); }
+    if (r >= 4) { p.rect(2, 3, 3, 3, GOLD2); p.rect(12, 3, 3, 3, GOLD2); p.px(3, 4, GOLD); p.px(13, 4, GOLD); p.rect(5, 13, 6, 1, GOLD); }
+    if (r >= 5) { p.circle(8, 7, 1.8, GOLD); p.px(8, 7, gem(r)); p.px(1, 3, STAR); p.px(15, 3, STAR); }
+  },
+  (p, c, r) => {                                                                     // แหวน
+    const band = r === 0 ? hex("#b8703a") : r === 1 ? hex("#d8dce0") : r >= 4 ? GOLD : c.m;
+    p.circle(8, 10, 5, K); p.circle(8, 10, 4.2, band); p.circle(8, 10, 2.4, K); p.circle(8, 10, 1.6, 0); p.px(5, 8, STR); p.px(11, 12, shade2(r));
+    if (r === 0) return;
+    const g = r === 1 ? hex("#a0e0ff") : r === 2 ? RUBY : r === 3 ? BLOOD : gem(r);
+    const big = r >= 3;
+    p.poly(big ? [[5, 5], [8, 1], [11, 5], [8, 7]] : [[6, 5], [8, 2], [10, 5], [8, 7]], K); p.poly(big ? [[6, 5], [8, 2], [10, 5], [8, 6]] : [[7, 5], [8, 3], [9, 5], [8, 6]], g); p.px(8, 3, STR);
+    if (r >= 4) { p.px(5, 6, GOLD); p.px(11, 6, GOLD); p.px(8, 0, GOLD); }
+    if (r >= 5) { p.px(3, 3, STAR); p.px(13, 3, STAR); p.px(8, 0, STAR); }
+  },
+  (p, c, r) => {                                                                     // สร้อย
+    const ch = r === 0 ? hex("#b8906a") : r === 1 ? hex("#d8dce0") : GOLD;
+    if (r === 0) { p.arc(8, 3, 5.5, 0.8, 0.3, 2.84, hex("#6a5038")); for (let i = 0; i < 6; i++) { const a = 0.45 + i * 0.45, x = Math.round(8 + Math.cos(a) * 5.5), y = Math.round(3 + Math.sin(a) * 5.5); p.rect(x - 1, y - 1, 2, 2, K); p.px(x - 1, y - 1, i % 2 ? CLOTH : hex("#c08a5a")); } p.circle(8, 11, 2.6, K); p.circle(8, 11, 1.8, hex("#c08a5a")); p.px(7, 10, CLOTH); return; }
+    p.arc(8, 3, 5.5, 1.2, 0.3, 2.84, ch);
+    const g = r === 1 ? c.m : r === 2 ? DARK : r === 3 ? SAPH : r === 4 ? GOLD : RUBY;
+    if (r === 3) { p.poly([[5, 7], [11, 7], [11, 11], [8, 14], [5, 11]], K); p.poly([[6, 8], [10, 8], [10, 11], [8, 13], [6, 11]], c.m); p.line(8, 8, 8, 12, SAPH); }
+    else if (r >= 5) { p.circle(6.5, 9.5, 2.4, K); p.circle(9.5, 9.5, 2.4, K); p.poly([[4, 10], [12, 10], [8, 15]], K); p.circle(6.5, 9.5, 1.6, g); p.circle(9.5, 9.5, 1.6, g); p.poly([[5, 10], [11, 10], [8, 13]], g); p.px(6, 9, STR); p.px(2, 8, STAR); p.px(14, 8, STAR); }
+    else { p.poly([[8, 7], [12, 10], [8, 15], [4, 10]], K); p.poly([[8, 8], [11, 10], [8, 14], [5, 10]], g); p.poly([[8, 8], [8, 14], [5, 10]], r === 2 ? hex("#4a3a5a") : c.l); p.px(9, 11, c.d); }
+    p.px(8, 6, r >= 4 ? STAR : GOLD);
+    if (r === 4) { p.px(3, 6, STAR); p.px(13, 6, STAR); }
+  },
+  (p, c, r) => {                                                                     // หมวก
+    if (r === 0) { p.poly([[3, 12], [3, 7], [6, 4], [10, 4], [13, 7], [13, 12]], K); p.poly([[4, 11], [4, 7], [6, 5], [10, 5], [12, 7], [12, 11]], hex("#8a6a48")); p.line(4, 10, 12, 10, WOOD2); p.px(9, 6, RUST); return; }
+    if (r === 3) { p.arc(8, 9, 5.5, 1.6, Math.PI * 1.05, Math.PI * 1.95, LEAF); for (const [x, y] of [[3, 7], [5, 4], [8, 3], [11, 4], [13, 7]]) p.px(x, y, hex("#88e070")); p.px(8, 3, RUNE); p.circle(8, 10, 1.2, RUNE); return; }
+    if (r >= 4) {
+      const band = r >= 5 ? GOLD : hex("#3a3644");
+      p.poly([[2, 13], [2, 6], [5, 9], [8, 3], [11, 9], [14, 6], [14, 13]], K); p.poly([[3, 12], [3, 8], [5, 10], [8, 5], [11, 10], [13, 8], [13, 12]], band);
+      p.rect(3, 11, 11, 1, r >= 5 ? GOLD2 : hex("#1e1a26")); p.px(8, 8, gem(r)); p.px(4, 9, r >= 5 ? RUBY : RUNE); p.px(12, 9, r >= 5 ? RUBY : RUNE);
+      if (r >= 5) { p.px(8, 2, STAR); p.px(2, 5, STAR); p.px(14, 5, STAR); p.px(8, 4, STAR); }
+      return;
+    }
+    p.poly([[3, 12], [3, 6], [6, 3], [10, 3], [13, 6], [13, 12], [10, 12], [10, 9], [6, 9], [6, 12]], K); p.poly([[4, 11], [4, 7], [6, 4], [10, 4], [12, 7], [12, 11], [11, 11], [11, 8], [5, 8], [5, 11]], c.m);
+    p.line(6, 4, 10, 4, c.l); p.px(12, 9, c.d); p.px(4, 9, c.l);
+    if (r >= 2) { p.line(8, 8, 8, 11, c.d); p.line(8, 1, 8, 3, RUBY); p.px(7, 2, RUBY); }
+  },
+  (p, c, r) => {                                                                     // ถุงมือ
+    const body = r === 0 ? CLOTH : r === 1 ? hex("#8a5a34") : c.m;
+    p.poly([[4, 14], [4, 7], [5, 3], [7, 3], [7, 6], [8, 2], [10, 2], [10, 6], [11, 4], [13, 5], [12, 10], [12, 14]], K);
+    p.poly([[5, 13], [5, 8], [6, 4], [6, 8], [8, 7], [9, 3], [9, 8], [11, 6], [12, 6], [11, 10], [11, 13]], body);
+    p.rect(5, 11, 7, 1, r === 0 ? hex("#8a7a5a") : c.d); p.px(6, 5, c.l); p.px(9, 4, c.l);
+    if (r === 0) { p.px(8, 9, hex("#8a7a5a")); p.px(10, 12, K); }
+    if (r >= 2) { p.px(6, 8, STR); p.px(9, 8, STR); p.px(11, 8, STR); }
+    if (r >= 3) { p.line(7, 9, 9, 10, RUNE); p.line(9, 10, 8, 12, RUNE); }
+    if (r >= 4) { p.rect(5, 12, 7, 2, GOLD2); p.px(8, 12, gem(r)); p.px(13, 3, STAR); p.px(14, 5, hex("#9fe8ff")); }
+    if (r >= 5) { p.px(3, 9, STAR); p.px(2, 6, hex("#9fe8ff")); p.px(13, 8, STAR); p.px(14, 1, hex("#9fe8ff")); }
+  },
+  (p, c, r) => {                                                                     // รองเท้า
+    if (r === 0) { p.poly([[3, 12], [13, 12], [14, 14], [3, 14]], K); p.rect(4, 12, 9, 2, hex("#d8c070")); p.line(5, 6, 7, 12, hex("#b8a058")); p.line(9, 6, 8, 12, hex("#b8a058")); p.px(6, 13, hex("#8a7a3a")); return; }
+    const body = r === 1 ? hex("#7a4a28") : r === 3 ? DARK : c.m;
+    p.poly([[4, 2], [9, 2], [9, 9], [14, 11], [14, 14], [4, 14]], K); p.poly([[5, 3], [8, 3], [8, 10], [13, 12], [13, 13], [5, 13]], body);
+    p.line(5, 3, 5, 12, r === 3 ? RUNE : c.l); p.rect(5, 13, 9, 1, WOOD2); p.rect(5, 5, 3, 1, c.d);
+    if (r >= 2) { p.rect(5, 8, 3, 1, WOOD); p.px(7, 8, GOLD); }
+    if (r >= 4) { p.poly([[9, 3], [12, 1], [11, 4], [14, 3], [11, 6], [9, 6]], K); p.poly([[9, 4], [11, 2], [10, 4], [13, 3.6], [10, 5.4]], r >= 5 ? GOLD : hex("#e8f4ff")); }
+    if (r >= 5) { p.px(6, 6, gem(r)); p.px(15, 2, STAR); p.px(13, 0, STAR); p.rect(5, 13, 9, 1, GOLD2); }
+  },
 ];
-ICON.push(
-  (p, c) => { p.poly([[3, 12], [3, 6], [6, 3], [10, 3], [13, 6], [13, 12], [10, 12], [10, 9], [6, 9], [6, 12]], K); p.poly([[4, 11], [4, 7], [6, 4], [10, 4], [12, 7], [12, 11], [11, 11], [11, 8], [5, 8], [5, 11]], c.m); p.line(6, 4, 10, 4, c.l); p.line(8, 1, 8, 3, GOLD); p.px(12, 9, c.d); p.px(4, 9, c.d); },   // หมวก
-  (p, c) => { p.poly([[4, 14], [4, 7], [5, 3], [7, 3], [7, 6], [8, 2], [10, 2], [10, 6], [11, 4], [13, 5], [12, 10], [12, 14]], K); p.poly([[5, 13], [5, 8], [6, 4], [6, 8], [8, 7], [9, 3], [9, 8], [11, 6], [12, 6], [11, 10], [11, 13]], c.m); p.rect(5, 11, 7, 1, c.d); p.px(6, 5, c.l); p.px(9, 4, c.l); },   // ถุงมือ
-  (p, c) => { p.poly([[4, 2], [9, 2], [9, 9], [14, 11], [14, 14], [4, 14]], K); p.poly([[5, 3], [8, 3], [8, 10], [13, 12], [13, 13], [5, 13]], c.m); p.line(5, 3, 5, 12, c.l); p.rect(5, 13, 9, 1, WOOD2); p.rect(5, 5, 3, 1, c.d); },   // รองเท้า
-);
+function shade2(r) { return r >= 4 ? GOLD2 : WOOD2; }
+// แสงรอบตัวของแรงค์ B ขึ้นไป: เส้นขอบสีแรงค์ 1 ช่องรอบรูป (A S เข้มขึ้นและมีประกาย)
+function glow(cv, r) {
+  if (r < 3) return cv;
+  const W = cv.width, H = cv.height, g = cv.getContext("2d"), src = g.getImageData(0, 0, W, H), d = src.data, out = g.createImageData(W, H), o = out.data;
+  const col = RCOL[r], cr = parseInt(col.slice(1, 3), 16), cg = parseInt(col.slice(3, 5), 16), cb = parseInt(col.slice(5, 7), 16), al = r >= 5 ? 200 : r >= 4 ? 150 : 100;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4; if (d[i + 3] > 0) { o[i] = d[i]; o[i + 1] = d[i + 1]; o[i + 2] = d[i + 2]; o[i + 3] = d[i + 3]; continue; }
+    let near = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H && d[(Y * W + X) * 4 + 3] > 0) near = true; }
+    if (near) { o[i] = cr; o[i + 1] = cg; o[i + 2] = cb; o[i + 3] = al; }
+  }
+  g.putImageData(out, 0, 0); return cv;
+}
 // เครื่องยิงหิน 2 จังหวะ (ภาพหน่วยที่เดินไปกับกองทัพ)
 export function catapultArt() {
   const W = 30, H = 24, T1 = hex("#8a5c34"), T2 = hex("#5c3a1e"), S1 = hex("#9aa0a8"), S2 = hex("#6a7078");
@@ -36,29 +173,33 @@ export function catapultArt() {
     p.circle(o + 8, 20, 3.4, K); p.circle(o + 8, 20, 2.4, T2); p.px(o + 8, 20, GOLD); p.circle(o + 22, 20, 3.4, K); p.circle(o + 22, 20, 2.4, T2); p.px(o + 22, 20, GOLD); } });
   return { img, white: img, shadow: img, w: W, h: H };
 }
-const SLOT_ICON = { weapon: 0, armor: 6, charm: 8, helm: 9, gloves: 10, boots: 11 };
+const OLD_SLOT_ICON = { weapon: 0, armor: 6, charm: 8, helm: 9, gloves: 10, boots: 11 };
 const icons = {};
-// รูปไอคอนของของชิ้นหนึ่ง: ของคราฟใช้ประเภทและสีวัสดุ ของที่ตกจากสัตว์ประหลาดใช้รูปตามช่องและสีความหายาก
+// รูปไอคอนของของชิ้นหนึ่ง: ประเภท (ty) × แรงค์ (q) · ของคราฟใช้สีวัสดุ ของที่ตกใช้สีโลหะตามแรงค์
 export function gearIconURL(it) {
-  const crafted = Number.isInteger(it.craft), t = crafted ? Math.floor(it.craft / 10) : SLOT_ICON[it.slot] ?? 0, col = crafted ? MAT[it.craft % 10] : RAR[it.q] || RAR[0], key = t + col;
-  if (!icons[key]) icons[key] = paint(16, 16, p => ICON[t](p, pal(col))).toDataURL();
+  const crafted = Number.isInteger(it.craft), t = Number.isInteger(it.ty) && ICON[it.ty] ? it.ty : crafted ? Math.floor(it.craft / 10) : OLD_SLOT_ICON[it.slot] ?? 0;
+  const r = Math.max(0, Math.min(5, it.q | 0)), col = crafted ? MAT[it.craft % 10] : RMET[r], key = `${t}:${r}:${col}`;
+  if (!icons[key]) icons[key] = glow(paint(16, 16, p => ICON[t](p, pal(col), r)), r).toDataURL();
   return icons[key];
 }
-export const gearIc = (it, size = 28) => `<img class="gi" src="${gearIconURL(it)}" width="${size}" height="${size}" alt="">`;
+export const gearIc = (it, size = 28) => `<img class="gi gr${Math.max(0, Math.min(5, it.q | 0))}" src="${gearIconURL(it)}" width="${size}" height="${size}" alt="">`;
 
-// ภาพอาวุธในมือของร่างที่สิง (ด้ามอยู่ล่าง ปลายชี้ขึ้น) เฉพาะอาวุธคราฟ
+// ภาพอาวุธในมือของร่างที่สิง (ด้ามอยู่ล่าง ปลายชี้ขึ้น): ดาบ ขวาน หอก ธนู คทา · แรงค์ A ขึ้นไปมีทองและอัญมณี
 const HELD = [
-  [7, 18, (p, c) => { p.rect(2, 0, 3, 13, K); p.rect(3, 0, 1, 13, c.m); p.rect(2, 1, 1, 12, c.l); p.px(3, 0, c.l); p.rect(1, 13, 5, 1, GOLD); p.rect(3, 14, 1, 3, WOOD2); p.px(3, 17, GOLD); }],
-  [9, 20, (p, c) => { p.rect(4, 2, 1, 18, WOOD); p.poly([[5, 1], [8, 0], [8, 9], [5, 8]], K); p.poly([[5, 2], [7, 1], [7, 8], [5, 7]], c.m); p.line(7, 1, 7, 8, c.l); p.poly([[3, 2], [0, 3], [0, 6], [3, 7]], K); p.rect(1, 4, 2, 2, c.d); }],
-  [5, 26, (p, c) => { p.rect(2, 6, 1, 20, WOOD); p.poly([[2, 0], [4, 4], [2, 7], [0, 4]], K); p.rect(2, 1, 1, 5, c.m); p.px(1, 4, c.l); p.px(3, 4, c.d); p.px(2, 8, GOLD); }],
-  [9, 19, (p, c) => { p.arc(0, 9.5, 8, 1.6, -1.25, 1.25, c.m); p.arc(0, 9.5, 7, 1, -1.2, 1.2, c.d); p.line(3, 1.5, 3, 17.5, STR); p.px(7, 9, c.l); p.px(7, 10, c.l); }],
-  [7, 22, (p, c) => { p.rect(3, 6, 1, 16, WOOD); p.circle(3.5, 3.5, 3.2, K); p.circle(3.5, 3.5, 2.4, c.m); p.px(3, 2, c.l); p.px(4, 4, c.d); p.px(2, 6, GOLD); p.px(4, 6, GOLD); }],
+  [7, 18, (p, c, r) => { p.rect(2, 0, 3, 13, K); p.rect(3, 0, 1, 13, c.m); p.rect(2, 1, 1, 12, c.l); p.px(3, 0, c.l); if (r >= 3) { p.px(3, 4, RUNE); p.px(3, 8, RUNE); } p.rect(1, 13, 5, 1, r >= 4 ? GOLD : c.d); p.rect(3, 14, 1, 3, WOOD2); p.px(3, 17, r >= 4 ? gem(r) : GOLD); }],
+  [9, 20, (p, c, r) => { p.rect(4, 2, 1, 18, WOOD); p.poly([[5, 1], [8, 0], [8, 9], [5, 8]], K); p.poly([[5, 2], [7, 1], [7, 8], [5, 7]], c.m); p.line(7, 1, 7, 8, c.l); if (r >= 4) { p.poly([[3, 2], [0, 3], [0, 6], [3, 7]], K); p.rect(1, 4, 2, 2, c.d); p.px(5, 4, GOLD); } if (r >= 3) p.px(6, 5, RUNE); }],
+  [5, 26, (p, c, r) => { p.rect(2, 6, 1, 20, WOOD); p.poly([[2, 0], [4, 4], [2, 7], [0, 4]], K); p.rect(2, 1, 1, 5, c.m); p.px(1, 4, c.l); p.px(3, 4, c.d); p.px(2, 8, r >= 2 ? RUBY : GOLD); if (r >= 4) { p.px(1, 7, GOLD); p.px(3, 7, GOLD); } }],
+  [9, 19, (p, c, r) => { p.arc(0, 9.5, 8, 1.6, -1.25, 1.25, c.m); p.arc(0, 9.5, 7, 1, -1.2, 1.2, c.d); p.line(3, 1.5, 3, 17.5, STR); p.px(7, 9, c.l); p.px(7, 10, r >= 4 ? GOLD : c.l); if (r >= 3) { p.px(5, 4, RUNE); p.px(5, 15, RUNE); } }],
+  [7, 22, (p, c, r) => { p.rect(3, 6, 1, 16, WOOD); p.circle(3.5, 3.5, 3.2, K); p.circle(3.5, 3.5, 2.4, r === 0 ? WOOD : r === 3 ? RUNE : r >= 5 ? DARK : r >= 2 ? SAPH : c.m); p.px(3, 2, STR); p.px(4, 4, c.d); p.px(2, 6, GOLD); p.px(4, 6, GOLD); if (r >= 5) p.px(4, 3, STAR); }],
 ];
 const held = {};
 export function heldSprite(it) {
-  if (!it || !Number.isInteger(it.craft) || it.craft >= 50) return null;
-  if (!held[it.craft]) { const [w, h, fn] = HELD[Math.floor(it.craft / 10)]; held[it.craft] = paint(w, h, p => fn(p, pal(MAT[it.craft % 10]))); }
-  return held[it.craft];
+  if (!it) return null;
+  const crafted = Number.isInteger(it.craft), t = Number.isInteger(it.ty) ? it.ty : crafted ? Math.floor(it.craft / 10) : -1;
+  if (!(t >= 0 && t < 5)) return null;
+  const r = Math.max(0, Math.min(5, it.q | 0)), col = crafted ? MAT[it.craft % 10] : RMET[r], key = `${t}:${r}:${col}`;
+  if (!held[key]) { const [w, h, fn] = HELD[t]; held[key] = glow(paint(w, h, p => fn(p, pal(col), r)), r >= 5 ? 5 : 0); }
+  return held[key];
 }
 
 // ภาพอาคารแนวหน้า: หอคอยป้องกัน โรงเครื่องยิงหิน เมืองรอง (สีธงตามประเทศ) และธงจุดยุทธศาสตร์ ปากถ้ำดันเจี้ยน

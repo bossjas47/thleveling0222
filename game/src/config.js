@@ -1,4 +1,5 @@
 // ค่าคงที่ของเกมทั้งหมดอยู่ที่นี่ ปรับสมดุลได้จากไฟล์เดียว
+import { CRAFT_RANK, craftAffixes } from "./gear.js";
 export const CFG = {
   SEED: 20261208,
   N: 960,
@@ -168,8 +169,9 @@ export const WTYPES = [
 export const WTIERS = [["ไม้", 0, 0], ["สำริด", 0, 0], ["เหล็ก", 0, 0], ["เหล็กกล้า", 1, 1], ["เงิน", 1, 1], ["ทอง", 1, 2], ["มิธริล", 2, 2], ["เพชร", 2, 3], ["เกล็ดมังกร", 3, 3], ["เทพประทาน", 3, 4]].map(([name, q, rank]) => ({ name, q, rank }));
 export const WEAPONS = [];
 WTYPES.forEach((ty, i) => WTIERS.forEach((tr, j) => {
-  const t = j + 1, lvl = t * 2, k = [1, 1.6, 2.4, 3.6][tr.q] * (1 + lvl * 0.25), item = { slot: ty.slot, q: tr.q, lvl, name: `${ty.name}${tr.name}`, craft: i * 10 + j };
+  const t = j + 1, lvl = t * 2, k = [1, 1.6, 2.4, 3.6][tr.q] * (1 + lvl * 0.25), q = CRAFT_RANK[j], item = { slot: ty.slot, q, ty: i, gv: 2, lvl, name: `${ty.name}${tr.name}`, craft: i * 10 + j };
   for (const s of ["atk", "def", "hp"]) if (ty[s]) item[s] = Math.round(k * ty[s]);
+  const fx = craftAffixes(i * 10 + j, ty.slot, q); if (Object.keys(fx).length) item.fx = fx;     // ค่าเสริมของคราฟคงที่ตามรหัสของ
   const cost = ty.slot === "charm" ? { stone: 3 * j, gold: 15 * t * t, arms: 0 } : { wood: 2 * t + 4, iron: (ty.slot === "armor" ? 4 : 3) * j, gold: 10 * t * t, arms: ty.slot === "weapon" && t >= 6 ? 1 : 0 };
   if (t >= 8) cost.ess = [2, 4, 8][t - 8];          // สามขั้นบนสุดต้องใช้แก่นดันเจี้ยน
   WEAPONS.push({ id: i * 10 + j, type: i, tier: t, rank: tr.rank, item, cost });

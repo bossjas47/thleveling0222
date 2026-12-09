@@ -1,6 +1,7 @@
 // กองทัพขั้นสูง: ท่าที ลาดตระเวน จุดรวมพล ม้า เรือขนทหาร · กองทัพเงา · ตลาดประมูลและทหารรับจ้าง · คอกสัตว์
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
 import { CFG, MONSTERS, PATHS, CLASSES, WEAPONS } from "./config.js";
+import { gearUp, cleanFx, RANK_MAX } from "./gear.js";
 import { T, passable } from "./world.js";
 import { saga, route, portOf } from "./saga.js";
 import { raidLvl } from "./frontier.js";
@@ -28,10 +29,11 @@ function cleanItem(it) {
   if (!it || typeof it !== "object") return null;
   if (Number.isInteger(it.craft) && WEAPONS[it.craft]) { const o = { ...WEAPONS[it.craft].item }; if (it.up > 0) o.up = ci(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; return o; }
   if (!["weapon", "helm", "armor", "gloves", "boots", "charm"].includes(it.slot)) return null;
-  const o = { slot: it.slot, q: ci(it.q, 0, 4), lvl: ci(it.lvl, 1, 60), name: String(it.name || "ของ").replace(/[<>&]/g, "").slice(0, 40) };
+  it = gearUp({ ...it });
+  const o = { slot: it.slot, q: ci(it.q, 0, RANK_MAX), lvl: ci(it.lvl, 1, 60), name: String(it.name || "ของ").replace(/[<>&]/g, "").slice(0, 40) };
   for (const k of ["atk", "def", "hp"]) if (num(it[k]) && it[k] > 0) o[k] = Math.min(5000, Math.round(it[k]));
   if (it.up > 0) o.up = ci(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; if (Number.isInteger(it.set)) o.set = ci(it.set, 0, 9);      // ตีบวก อัญมณี ชุดเซ็ต ติดไปกับของ
-  return o;
+  return cleanFx(it, o);
 }
 
 /* ---------- ทุกชั่วโมง ---------- */

@@ -1,6 +1,7 @@
 // สมาคมนักล่า: ความก้าวหน้าของผู้เล่นเอง (ติดตัวข้ามร่าง เก็บใน bag.h)
 // ระดับนักล่า E–S · ภารกิจสมาคมรายวันและค่าหัว · แต้มสถานะ · ผังสกิล · คลาสขั้นสูง · ชุดเซ็ต ตีบวก อัญมณี · ฉายาและความสำเร็จ
 import { CFG, CLASSES, MONSTERS } from "./config.js";
+import { gearBonus } from "./gear.js";
 import { hash } from "./world.js";
 
 export const HRANKS = ["E", "D", "C", "B", "A", "S"], HRANK_REP = [0, 100, 300, 700, 1500, 3000];
@@ -125,19 +126,19 @@ export const advOf = (bag, cls) => adv(H(bag), cls);
 export function mods(bag, cls) {
   const h = H(bag), a = adv(h, cls) || {}, ach = Math.min(16, h.got.length) * 0.005, king = setK(bag, 3) * SETS[3].all;
   // โบนัสทุกแหล่งบวกรวมกันก่อนแล้วค่อยคูณครั้งเดียว (เดิมคูณทบกันทุกชั้นจนพลังพุ่งเกินสัตว์ประหลาด)
-  const E = k => eff(h.st[k] || 0);
+  const E = k => eff(h.st[k] || 0), G = gearBonus(bag);          // G = ค่าเสริมและคุณสมบัติพิเศษจากอุปกรณ์ตามแรงค์
   return {
-    atk: 1 + 0.012 * E("str") + 0.04 * sk(h, "edge") + ((a.atk || 1) - 1) + king + ach + 0.02 * rankOf(h),
-    hp: 1 + 0.018 * E("vit") + ((a.hp || 1) - 1) + king + ach,
-    speed: 1 + 0.005 * Math.min(30, h.st.agi) + ((a.speed || 1) - 1),
-    crit: Math.min(0.5, 0.002 * E("agi") + 0.004 * E("per") + 0.03 * sk(h, "crit") + (a.crit || 0) + setK(bag, 0) * SETS[0].crit),
-    critMul: 1.5 + 0.01 * E("per"),
+    atk: 1 + 0.012 * E("str") + 0.04 * sk(h, "edge") + ((a.atk || 1) - 1) + king + ach + 0.02 * rankOf(h) + G.atk / 100,
+    hp: 1 + 0.018 * E("vit") + ((a.hp || 1) - 1) + king + ach + G.hpp / 100,
+    speed: 1 + 0.005 * Math.min(30, h.st.agi) + ((a.speed || 1) - 1) + G.swift / 100,
+    crit: Math.min(0.5, 0.002 * E("agi") + 0.004 * E("per") + 0.03 * sk(h, "crit") + (a.crit || 0) + setK(bag, 0) * SETS[0].crit + G.crit / 100),
+    critMul: 1.5 + 0.01 * E("per") + G.cdmg / 100,
     exec: 1 + 0.1 * sk(h, "exec"),
-    taken: Math.max(0.5, 1 - 0.002 * E("vit") - 0.04 * sk(h, "skin") - (1 - (a.taken || 1)) - setK(bag, 1) * SETS[1].taken),
-    leech: 0.02 * sk(h, "leech"),
-    cd: Math.max(0.5, 1 - 0.004 * E("int") - 0.05 * sk(h, "haste") - (1 - (a.cd || 1)) - setK(bag, 2) * SETS[2].cd),
+    taken: Math.max(0.5, 1 - 0.002 * E("vit") - 0.04 * sk(h, "skin") - (1 - (a.taken || 1)) - setK(bag, 1) * SETS[1].taken - G.tough / 100),
+    leech: 0.02 * sk(h, "leech") + G.leech / 100,
+    cd: Math.max(0.5, 1 - 0.004 * E("int") - 0.05 * sk(h, "haste") - (1 - (a.cd || 1)) - setK(bag, 2) * SETS[2].cd - G.haste / 100 - (G.sp.focus || 0)),
     skill: 1 + 0.015 * E("int"),
-    potion: 1 + 0.15 * sk(h, "brew"), xp: 1 + 0.08 * sk(h, "wise"), gold: 1 + 0.01 * E("per"),
+    potion: 1 + 0.15 * sk(h, "brew"), xp: 1 + 0.08 * sk(h, "wise") + G.xp / 100, gold: 1 + 0.01 * E("per") + G.gold / 100, sp: G.sp,
     second: sk(h, "second") ? [0, 180, 120, 60][sk(h, "second")] : 0,
   };
 }
