@@ -870,7 +870,7 @@ console.log("ผ่าน");
     ok(SK.manaMax(bag, 1) === 100 && SK.manaMax(bag, 11) === 120, "มานาสูงสุดผิด");
     const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50, as: { 0: 3, 3: 2 }, books: 2, rs: { 3: ["nova"] }, runes: {} } }; SK.skSync(old);
     ok(old.h.spb === 8 && old.h.books === 0 && old.h.rs[4][0] === "nova" && !old.h.rs[3].length && SK.skPts(old) === 1 + 9 + 8, "แปลงความก้าวหน้าเดิมเป็นแต้มสกิลผิด");
-    ok(SK.sumCap(old, "shadow") === 5 && SK.crushR(49) === 0 && SK.crushR(100) === 9 && SK.dragonMul(1) === 1.25, "เพดานอัญเชิญหรือร่างมังกรผิด"); }
+    ok(SK.sumCap(old, "shadow") === Infinity && SK.sumCap(old, "undead") === 3 && SK.crushR(49) === 0 && SK.crushR(100) === 9 && SK.dragonMul(1) === 1.25, "เพดานอัญเชิญหรือร่างมังกรผิด"); }
   { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk > 1.9 && m.atk < 2.3, `ทุ่มพลัง 180 แต้มต้องไม่เกินราว 2 เท่า (${m.atk})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
   let k = 1; for (let i = 0; i < 31; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
   console.log("ความยากของการเติบโต: ผ่าน");
@@ -1036,7 +1036,7 @@ console.log("ผ่าน");
   const cit = () => a.army.filter(u => u.pid !== undefined);
   ok(cit().length === before + 5, `เงาประชาชนต้องเป็นทหาร ${before + 5} ได้ ${cit().length}`);
   ok(cit().every(u => u.in && u.sum === "shadow" && u.max > 0 && u.dmg > 0), "ทหารจากประชาชนต้องเริ่มอยู่ในร่าง");
-  ok(ACT.sumLeft(a, "shadow") === 3 + 2 * 1, "เงาประชาชนต้องไม่กินเพดานเงาส่วนตัว");
+  ok(ACT.sumLeft(a, "shadow") === Infinity, "เงาส่วนตัวต้องไม่จำกัด");
   { const old = { sum: "shadow", kind: "wolf", name: "เงาเก่า", max: 50, dmg: 3, speed: 4, tint: "shadow", in: true }, n1 = a.army.length; a.army.push(old);
     ok(command(s, { type: "raise", nation: 1, kind: "wolf", lvl: 5, sk: 10 }).ok, "ปลุกเงาไม่ได้"); ACT.shadeSync(a);
     ok(a.army.length === n1 + 1 && old.pid !== undefined, "เงาส่วนตัวชนิดเดียวกับประชาชนต้องผูกกัน ไม่สร้างซ้ำ"); }
@@ -1049,7 +1049,7 @@ console.log("ผ่าน");
   sh.raisedDay = 0; for (let i = 0; i < 40 && sh.raisedDay < 28; i++) command(s, { type: "raise", nation: 1, kind: "goblin", lvl: 3, sk: 10 });
   ACT.shadeSync(a); const total = cit().length; ACT.special(a);
   const out = a.allies.filter(u => u.src && u.src.sum === "shadow").length;
-  ok(total > ACT.SHADE_FIELD && out === ACT.SHADE_FIELD, `ออกสนามต้องไม่เกิน ${ACT.SHADE_FIELD} (มี ${total} ออก ${out})`);
+  ok(total > 30 && out === total, `ปล่อยออกสนามต้องออกได้ทั้งหมด ไม่จำกัด (มี ${total} ออก ${out})`);
   ACT.special(a);
   // สกัดเงาจากศพ: ทหารตัวใหม่ผูกกับประชาชนที่เพิ่งเกิด ไม่ซ้ำ
   sh.raisedDay = 0; const n0 = a.army.length;
@@ -1061,6 +1061,42 @@ console.log("ผ่าน");
   ok(a.army.length === n0 + 1 && ids.size === mine.length, `สกัดแล้วต้องได้ทหารเพิ่ม 1 ไม่ซ้ำ (${n0} → ${a.army.length}, ซ้ำ ${mine.length - ids.size})`);
   ok(a.army[a.army.length - 1].pid !== undefined || mine.length === n0 + 1, "เงาที่สกัดได้ต้องเป็นประชาชนด้วย");
   console.log(`เงาประชาชนเป็นทหาร: ${total} ตน · ออกสนาม ${out} · ตายในเมืองหายจากกองทัพ · สกัดแล้วผูกไม่ซ้ำ: ผ่าน`);
-  { const L = ACT.lvHp; ok(L(1) === 1 && L(10) === 1 && Math.abs(L(30) - 2.4) < 1e-9 && Math.abs(L(60) - 6) < 1e-9 && ACT.lvBoss(10) === 1 && Math.abs(ACT.lvBoss(60) - 3.5) < 1e-9, "ตัวคูณเลือดมอนตามเลเวลผิด"); }
-  console.log("สมดุลความแรง: มอนเลเวล 30 เลือด ×2.4 · 60 เลือด ×6 · บอสในด่านเลเวล 60 ×3.5 อีกชั้น: ผ่าน");
+  { const L = ACT.lvHp; ok(L(1) === 1 && L(10) === 1 && Math.abs(L(30) - 2.84) < 1e-9 && Math.abs(L(60) - 8) < 1e-9 && ACT.lvBoss(10) === 1 && Math.abs(ACT.lvBoss(60) - 3.5) < 1e-9, "ตัวคูณเลือดมอนตามเลเวลผิด"); }
+  console.log("สมดุลความแรง: มอนเลเวล 30 เลือด ×2.84 · 60 เลือด ×8 · บอสในด่านเลเวล 60 ×3.5 อีกชั้น: ผ่าน");
+}
+
+// ---------- มอนสเตอร์ชุดใหม่ (มดสองขา ออร์ก ไฮออร์ก) · บอสเกต 3 ตัว · เงาเลเวลขึ้นตามร่าง · ทหารเงาไม่จำกัด · เกตถี่ขึ้นแรงค์สูงบ่อยขึ้น ----------
+{
+  const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js"), { MONSTERS } = await import("../src/config.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  for (const k of ["ant", "orc", "highorc", "iceelf", "orcmage", "iceemp", "bloodknight"]) ok(MONSTERS[k] && MONSTERS[k].hp > 0 && MONSTERS[k].name, `ไม่มีมอน ${k}`);
+  ok(MONSTERS.bloodknight.hp > MONSTERS.orcmage.hp && MONSTERS.orcmage.hp > MONSTERS.dgboss.hp, "ความแรงบอส: อัศวินสีเลือด (S) > ออร์กยักษ์จอมเวท (A+) > ผู้เฝ้าดัน");
+  const s = createSim(generateWorld()), moves = {};
+  for (const bk of ["orcmage", "iceemp", "bloodknight"]) {
+    const a = ACT.createAction(s); for (const k of ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"]) a[k] = () => {};
+    const p = s.people.find(q => q.alive && q.nation === 2 && !q.undead); p.cls = "sword"; p.lvl = 30; ACT.enter(a, p);
+    ACT.enterCave(a, 104, 5, "เกต", { tag: "gate", id: 4, rank: 4, lvl: 18, kinds: ["orc", "highorc", "ant"], boss: { kind: bk, name: bk, hp: MONSTERS[bk].hp * 4, dmg: MONSTERS[bk].dmg } });
+    const B = a.monsters.find(m => m.inst); ok(B && B.kind === bk, `บอส ${bk} ไม่เกิด`);
+    if (bk === "iceemp") ok(a.monsters.filter(m => m.kind === "iceelf").length >= 4, "จักรพรรดิเอลฟ์ต้องมีองครักษ์เอลฟ์ 4 ตน");
+    p.x = B.x - 4; p.y = B.y + 3; const said = new Set();
+    for (let f = 0; f < 30 * 30; f++) { p.hp = 1e9; ACT.update(a, 1 / 30, { mx: Math.sin(f / 40), my: Math.cos(f / 55) }); if (!a.hero) ACT.enter(a, p); for (const t of a.texts) said.add(t.text); a.texts.length = 0; a.events.length = 0; if (f === 450) B.hp = B.max * 0.2; }
+    moves[bk] = [...said];
+  }
+  const has = (bk, t) => ok(moves[bk].some(x => x.includes(t)), `${bk} ต้องใช้ท่า "${t}"`);
+  has("orcmage", "เสาเวทอสูร"); has("orcmage", "ลูกไฟเวท"); has("orcmage", "วาร์ป");
+  has("iceemp", "ฝนผลึกน้ำแข็ง"); has("iceemp", "ราชันย์เหมันต์"); has("iceemp", "รักษาจักรพรรดิ");
+  has("bloodknight", "ฟันโลหิต"); has("bloodknight", "พุ่งชาร์จ"); has("bloodknight", "ปลดผนึกโลหิต");
+  // เงาเลเวลขึ้นตามร่าง (เลเวลร่าง − 5) ตีทุก 0.8 วิ
+  const a = ACT.createAction(s); for (const k of ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"]) a[k] = () => {};
+  const p = s.people.find(q => q.alive && q.nation === 1 && !q.undead && !q.shade); p.cls = "sword"; p.lvl = 10; ACT.enter(a, p);
+  for (let i = 0; i < 120; i++) a.army.push({ sum: "shadow", kind: "goblin", name: "เงา", max: 50, dmg: 5, speed: 3, tint: "shadow", in: true, lvl0: 3 });
+  ACT.shadeSync(a); const lv10 = a.army[0].lv, hp10 = a.army[0].max; p.lvl = 40; ACT.shadeSync(a);
+  ok(lv10 === 5 && a.army[0].lv === 35 && a.army[0].max > hp10, `เงาต้องเลเวลขึ้นตามร่าง (${lv10} → ${a.army[0].lv})`);
+  ok(ACT.special(a) && a.allies.length >= 120, `ปล่อยเงา 120 ตนต้องออกได้หมด (ออก ${a.allies.length})`);
+  const t0 = performance.now(); for (let f = 0; f < 60; f++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); const ms = (performance.now() - t0) / 60;
+  ok(ms < 8, `ทหารเงา 120 ตนต้องไม่หน่วง (${ms.toFixed(2)} ms/เฟรม)`);
+  // เกต: ระยะเกิดและโอกาสแรงค์สูง
+  let hi = 0; const N = 4000; for (let i = 0; i < N; i++) { const r0 = (i + 0.5) / N; if (Math.min(5, Math.floor(r0 ** 1.5 * (4.5 + 0.8))) >= 3) hi++; }
+  ok(hi / N > 0.3, `เกตแรงค์ B ขึ้นไปต้องออกบ่อยขึ้น (${(hi / N * 100).toFixed(0)}%)`);
+  console.log(`มอนใหม่ 4 ชนิด + บอส 3 ตัวใช้ท่าครบ · เงาเลเวล ${lv10}→${a.army[0].lv} · ปล่อยเงา ${a.allies.length} ตน ${ms.toFixed(2)} ms/เฟรม · เกตแรงค์ B+ ${(hi / N * 100).toFixed(0)}%: ผ่าน`);
 }

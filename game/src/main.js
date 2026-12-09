@@ -201,7 +201,7 @@ function draw(c) {
     for (const p of sim.people) if (p.alive && !p.aboard && ((p.state !== "sleep" && p.state !== "eat") || p === act.hero) && vis(p.x, p.y, 1)) ents.push({ y: p.y, p });
     for (const e of sim.envoys) if (vis(e.x, e.y, 2)) ents.push({ y: e.y, cv: e, envoy: true });
     for (const m of act.monsters) if (!m.pvp && vis(m.x, m.y, 2)) ents.push({ y: m.y, m });
-    for (const m of act.allies) if (vis(m.x, m.y, 2)) ents.push({ y: m.y, m, ally: true });
+    shadeLod = act.allies.length <= 60; for (const m of act.allies) if (vis(m.x, m.y, 2)) ents.push({ y: m.y, m, ally: true });
     drawZones();
     if (!act.hero) for (const m of sim.beasts) if (m.dg === undefined && vis(m.x, m.y, 2)) ents.push({ y: m.y, m });
     for (const cv of sim.caravans) if (vis(cv.x, cv.y, 2)) ents.push({ y: cv.y, cv });
@@ -398,13 +398,18 @@ function drawPeopleDots(vis) {
     if (p) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(cam.x + p.x * s - 6 * dpr, cam.y + p.y * s - 6 * dpr, 12 * dpr, 12 * dpr); }
   }
 }
+const shadeFace = new Map();                          // ทิศที่ประชาชนเงาแต่ละตนหันอยู่ (ตามทางที่เดินล่าสุด)
 function drawPerson(p, walk) {
   if (p.shade && MONSTERS[p.shade]) {                // เงาที่ปลุกขึ้นมา: ร่างเดิมของสัตว์ประหลาดตัวนั้น ในรูปเงา
     const def = MONSTERS[p.shade], A = def.art === "dragon" ? null : hart.monsters[def.art || p.shade] || hart.monsters.golem;
     if (A) {
       const q = smooth(p.id, p.x, p.y, 1050), k = cam.s / 16 * Math.min(1.2, def.scale || 1) * (p.elite ? 1.1 : 0.8), w = A.w * k, h = A.h * k, px = Math.round(cam.x + (q.x + jitter(p.id, 5)) * cam.s), py = Math.round(cam.y + (q.y + jitter(p.id, 11)) * cam.s + 2 * k), mv = p.path && p.pi < p.path.length && speed > 0;
       ctx.fillStyle = p.elite ? "rgba(150,90,255,.5)" : "rgba(60,30,120,.35)"; ctx.beginPath(); ctx.ellipse(px, py - k, w * (p.elite ? 0.6 : 0.45), (p.elite ? 4 : 2.5) * k, 0, 0, 6.283); ctx.fill();
-      ctx.save(); ctx.translate(px, py); if (p.id % 2) ctx.scale(-1, 1); ctx.globalAlpha = 0.92; ctx.drawImage(A.shadow, mv ? walk * A.w : 0, 0, A.w, A.h, -w / 2, -h, w, h); ctx.restore();
+      // ไม่ให้ยืนแข็งเป็นรูปปั้น: หันตามทางเดิน ยืนอยู่ก็ขยับตัวหายใจและลอยขึ้นลงเบาๆ มีไฟฟ้าห่อตัวแบบทหารเงา
+      const lx = shadeFace.get(p.id), dir = lx && Math.abs(q.x - lx.x) > 0.004 ? (q.x < lx.x ? -1 : 1) : lx ? lx.d : (p.id % 2 ? -1 : 1); shadeFace.set(p.id, { x: q.x, d: dir });
+      const tt = performance.now() / 1000 + p.id * 0.37, fr = mv ? walk : Math.floor(tt / 0.55) % 2, bob = Math.round(Math.sin(tt * 2.4) * 0.8 * k);
+      const sa = fxl.shadeAura(), L = sa.beds[p.id % 3], qq = Math.max(w * 1.2, cam.s) / 44; ctx.globalAlpha = 0.8; ctx.drawImage(L.canvas, px - L.ox * qq, py - L.oy * qq + 1.5 * k, L.w * qq, L.h * qq);
+      ctx.save(); ctx.translate(px, py + bob); if (dir < 0) ctx.scale(-1, 1); ctx.globalAlpha = 0.92; ctx.drawImage(A.shadow, fr * A.w, 0, A.w, A.h, -w / 2, -h, w, h); ctx.restore(); ctx.globalAlpha = 1;
       if (sel && sel.kind === "person" && sel.id === p.id) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(px - w / 2 - 3 * dpr, py - h - 3 * dpr, w + 6 * dpr, h + 6 * dpr); }
       return;
     }
@@ -451,7 +456,7 @@ function drawZones() {
     const zc = ZCOL[z.type] || "200,200,200"; ctx.fillStyle = `rgba(${zc},${a})`; ctx.strokeStyle = `rgba(${zc},${a * 2.5})`; ctx.lineWidth = 2 * dpr;
     ctx.beginPath(); ctx.ellipse(cam.x + z.x * s, cam.y + z.y * s, z.r * s, z.r * s * 0.8, 0, 0, 6.283); ctx.fill(); ctx.stroke();
   }
-  for (const z of act.hazards) { const k = 1 - z.t / z.max; ctx.fillStyle = `rgba(255,40,30,${0.12 + 0.3 * k})`; ctx.strokeStyle = "rgba(255,90,60,.95)"; ctx.lineWidth = 2 * dpr;
+  for (const z of act.hazards) { const k = 1 - z.t / z.max, c = z.col || "255,40,30"; ctx.fillStyle = `rgba(${c},${0.12 + 0.3 * k})`; ctx.strokeStyle = `rgba(${c},.95)`; ctx.lineWidth = 2 * dpr;
     ctx.beginPath(); ctx.ellipse(cam.x + z.x * s, cam.y + z.y * s, z.r * s, z.r * s * 0.8, 0, 0, 6.283); ctx.stroke(); ctx.beginPath(); ctx.ellipse(cam.x + z.x * s, cam.y + z.y * s, z.r * s * k, z.r * s * 0.8 * k, 0, 0, 6.283); ctx.fill(); }
   const h = act.hero;
   if (h && act.buff.bridge > 0) { ctx.fillStyle = "rgba(200,236,255,.85)"; ctx.beginPath(); ctx.ellipse(cam.x + h.x * s, cam.y + h.y * s, s * 0.9, s * 0.6, 0, 0, 6.283); ctx.fill(); }
@@ -590,6 +595,7 @@ function drawPylon(m) {                            // เสาพลัง: ผ
   ctx.fillStyle = "#000"; ctx.fillRect(bx - dpr, by - dpr, bw + 2 * dpr, 4 * dpr + 2 * dpr); ctx.fillStyle = col; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, m.hp) / m.max), 4 * dpr);
   ctx.font = `${Math.round(10 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3 * dpr; const tx = `เสา${EX.ELEMENTS[py.el].name}`; ctx.strokeText(tx, px, by - 4 * dpr); ctx.fillText(tx, px, by - 4 * dpr);
 }
+let shadeLod = true;                                  // ทหารเงาบนจอเยอะมาก: ตัดดวงไฟลอยออก เหลือไฟห่อตัว
 function drawMonster(m, ally) {
   if (m.pyl) return drawPylon(m);
   const def = MONSTERS[m.kind], s = cam.s, k = s / 16 * (def.scale || 1), A = def.art === "dragon" ? DRAGON_ART : hart.monsters[def.art || m.kind] || hart.monsters.golem, f = Math.floor((performance.now() + m.id * 90) / 260) % 2;
@@ -599,10 +605,15 @@ function drawMonster(m, ally) {
   if (m.lunge > 0) ctx.translate(m.dirX * 3 * k, 0);
   const st = !ally && m.st && m.st.t > 0 ? m.st.k : null;
   if (st === "air" && m.cc > 0) ctx.translate(0, -8 * k); else if (st === "down" && m.cc > 0) ctx.scale(1, 0.6);   // ลอย / ล้ม
+  const sa = ally && m.tint === "shadow" ? fxl.shadeAura() : null;
+  if (sa) { const L = sa.beds[m.id % 3], q = Math.max(w * 1.25, s * 1.1) / 44; ctx.globalAlpha = 0.9; ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q + 1.5 * k, L.w * q, L.h * q); ctx.globalAlpha = 1; }   // ไฟฟ้าห่อตัว (ข้างหลัง)
   if (m.dirX < 0) ctx.scale(-1, 1);
   ctx.drawImage(m.flash > 0 ? A.white : m.tint === "shadow" ? A.shadow : A.img, m.frozen > 0 ? 0 : f * A.w, 0, A.w, A.h, -w / 2, -h, w, h);
   if (m.frozen > 0) { ctx.fillStyle = "rgba(160,220,255,.55)"; ctx.fillRect(-w / 2, -h, w, h); }
   ctx.restore();
+  if (sa && shadeLod) { const L = sa.wisp, q = s * 0.55 / 80, t = performance.now() / 1000 + m.id * 1.7;                 // ดวงไฟวิญญาณสองดวงลอยวนรอบตัว
+    for (let j = 0; j < 2; j++) { const an = t * 1.6 + j * Math.PI, ox = Math.cos(an) * w * 0.55, oy = -h * 0.55 + Math.sin(an * 1.3) * h * 0.18 + Math.sin(t * 3 + j) * 2 * k; if (Math.sin(an) < 0) ctx.globalAlpha = 0.65;
+      ctx.drawImage(L.canvas, px + ox - L.ox * q, py + oy - L.oy * q, L.w * q, L.h * q); ctx.globalAlpha = 1; } }
   if (m.beast && m.beast.sh) { const t = performance.now() / 400, left = Math.max(0, m.beast.sh.until - sim.t); ctx.strokeStyle = `rgba(150,210,255,${0.6 + 0.3 * Math.sin(t * 3)})`; ctx.fillStyle = "rgba(120,190,255,.16)"; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.ellipse(px, py - h / 2, w * 0.62, h * 0.62, 0, 0, 6.283); ctx.fill(); ctx.stroke();
     ctx.font = `bold ${Math.round(12 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = left < 30 ? "#ff8a7a" : "#bfe2ff"; const tx = `เกราะ · เสาเหลือ ${m.beast.sh.py.filter(q => q.hp > 0).length} · ${left} วิ`; ctx.strokeText(tx, px, py - h - 16 * k); ctx.fillText(tx, px, py - h - 16 * k); }
   else if (m.beast && m.beast.brk > sim.t) { ctx.font = `bold ${Math.round(12 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = "#ffd24a"; const tx = `มึน ×1.5 · ${m.beast.brk - sim.t} วิ`; ctx.strokeText(tx, px, py - h - 16 * k); ctx.fillText(tx, px, py - h - 16 * k); }
@@ -613,7 +624,7 @@ function drawMonster(m, ally) {
   ctx.fillStyle = ally ? (m.tint === "shadow" ? "#8a6ce0" : "#5ac86a") : "#e0432e"; ctx.fillRect(bx, by, Math.max(0, bw * m.hp / m.max), 3 * k);
   ctx.font = `600 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
   ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)"; const label = ally ? m.name : `${m.elite ? "จ่าฝูง" : ""}${MONSTERS[m.kind].name} ลว.${m.lvl}`;
-  ctx.strokeText(label, px, by - 2 * dpr); ctx.fillStyle = ally ? "#b9e6a8" : m.wind > 0 ? "#ff8a7a" : "#f1e6cf"; ctx.fillText(label, px, by - 2 * dpr);
+  if (!ally || act.allies.length <= 10) { ctx.strokeText(label, px, by - 2 * dpr); ctx.fillStyle = ally ? "#b9e6a8" : m.wind > 0 ? "#ff8a7a" : "#f1e6cf"; ctx.fillText(label, px, by - 2 * dpr); }   // ทหารเยอะ: ไม่เขียนชื่อทุกตน
   if (st) { const S = STATUS[st], ty = by - 14 * dpr; ctx.font = `800 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.strokeText(S.name, px, ty); ctx.fillStyle = S.color; ctx.fillText(S.name, px, ty); }   // สถานะคอมโบ
 }
 // แถบพลังชีวิตของคนที่กำลังสู้หรือบาดเจ็บ (สงครามตรง)
@@ -640,7 +651,7 @@ function drawCave() {
   drawZones();
   const ents = [{ y: h0.y, p: h0 }];
   for (const m of act.monsters) if (!m.pvp) ents.push({ y: m.y, m });
-  for (const m of act.allies) ents.push({ y: m.y, m, ally: true });
+  shadeLod = act.allies.length <= 60; for (const m of act.allies) ents.push({ y: m.y, m, ally: true });
   const rid = C.inst && C.inst.run;                // เพื่อนร่วมปาร์ตี้ที่อยู่ในถ้ำเดียวกัน
   if (rid) for (const q of sim.people) if (q.controlled && q.alive && q.nation !== me && q.cls && q.rh && q.rh.cv && q.rh.cv[0] === rid) { const g = Object.create(q); g.x = q.rh.cv[1]; g.y = q.rh.cv[2]; ents.push({ y: g.y, p: g, mate: q }); }
   ents.sort((a, b) => a.y - b.y);
@@ -657,15 +668,21 @@ function drawCave() {
 }
 const isleAt = h => saga(sim).isles.find(q => Math.hypot(q.x + 0.5 - h.x, q.y + 0.5 - h.y) < 8 && world.tile[Math.floor(h.y) * n + Math.floor(h.x)] > T.WATER && world.tile[q.y * n + q.x] > T.WATER);
 function heroJump(x, y) { const h = act.hero; h.x = x; h.y = y; cam.x = cv.width / 2 - h.x * cam.s; cam.y = cv.height / 2 - (h.y - 0.6) * cam.s; sfx("skill"); }
+// บอสเกตตามแรงค์: A = ออร์กยักษ์จอมเวท (A+) หรือเอลฟ์จักรพรรดิน้ำแข็ง สลับกัน · S = อัศวินสีเลือด · ลูกสมุนในห้องตามบอส
+const GATE_MOBS = { orcmage: ["orc", "orc", "highorc", "ant"], iceemp: ["iceelf", "golem", "wolf"], bloodknight: ["highorc", "skeleton", "highorc", "orc"] };
+const BOSS_TIP = { orcmage: "วงเขียวคือเสาเวทกับลูกไฟ ออกจากวงก่อนลง มันจะถอยรักษาระยะ เลือดน้อยจะวาร์ปหนี", iceemp: "ฆ่าองครักษ์เอลฟ์ก่อน (มันยิงดักทางและรักษาจักรพรรดิ) วงฟ้าทำให้เดินช้า ระวังมันวาร์ปมาฟันข้างหลัง", bloodknight: "แรงค์ S: ฟันโลหิตง้างสั้นมาก ดูดเลือดฟื้นตัว พุ่งชาร์จเป็นแนววงแดง หลบด้านข้าง" };
+const gateBoss = g => g.rank >= 5 ? "bloodknight" : g.rank === 4 ? (g.id % 2 ? "iceemp" : "orcmage") : "dgboss";
 // เข้าถ้ำเฉพาะตัว: run = รหัสปาร์ตี้ (0 = เข้าคนเดียว)
 function enterGate(g, run) {
-  enterCave(act, 100 + g.id, g.rank + 1, `เกตระดับ ${GATE_RANKS[g.rank]}`, { tag: "gate", id: g.id, rank: g.rank, run, lvl: gateLvl(g.rank), boss: { kind: "dgboss", name: `จ้าวเกตระดับ ${GATE_RANKS[g.rank]}`, hp: MONSTERS.dgboss.hp * (0.6 + g.rank * 0.9), dmg: MONSTERS.dgboss.dmg * (1 + g.rank * 0.45) } });
-  toast(`เกตระดับ ${GATE_RANKS[g.rank]}: จ้าวเกตอยู่ห้องในสุด ระวังวงแดงบนพื้น ออกจากวงก่อนระเบิด`);
+  const bk = gateBoss(g);
+  enterCave(act, 100 + g.id, g.rank + 1, `เกตระดับ ${GATE_RANKS[g.rank]}`, { tag: "gate", id: g.id, rank: g.rank, run, lvl: gateLvl(g.rank), kinds: GATE_MOBS[bk], boss: { kind: bk, name: bk === "dgboss" ? `จ้าวเกตระดับ ${GATE_RANKS[g.rank]}` : `${MONSTERS[bk].name} (เกต ${GATE_RANKS[g.rank]}${bk === "orcmage" ? "+" : ""})`, hp: MONSTERS[bk].hp * (0.6 + g.rank * 0.9), dmg: MONSTERS[bk].dmg * (1 + g.rank * 0.45) } });
+  toast(bk === "dgboss" ? `เกตระดับ ${GATE_RANKS[g.rank]}: จ้าวเกตอยู่ห้องในสุด ระวังวงแดงบนพื้น ออกจากวงก่อนระเบิด` : `เกตระดับ ${GATE_RANKS[g.rank]}: ${MONSTERS[bk].name} รออยู่ห้องในสุด · ${BOSS_TIP[bk]}`);
 }
 function enterTower(f, run) {
   guideMark("tower");
   const big = f % 10 === 0;
-  enterCave(act, 500 + f, f, `หอคอยนิรันดร์ ชั้น ${f}`, { tag: "tower", floor: f, run, lvl: 1 + Math.floor(f * 0.7), boss: { kind: big ? "boss" : "dgboss", name: big ? `จ้าวชั้น ${f}` : `ผู้เฝ้าชั้น ${f}`, hp: MONSTERS.dgboss.hp * (0.35 + f * 0.08) * (big ? 2.2 : 1), dmg: MONSTERS.dgboss.dmg * (0.6 + f * 0.05) * (big ? 1.3 : 1) } });
+  const tk = big && f >= 20 ? ["orcmage", "iceemp", "bloodknight"][Math.floor(f / 10) % 3] : big ? "boss" : "dgboss";
+  enterCave(act, 500 + f, f, `หอคอยนิรันดร์ ชั้น ${f}`, { tag: "tower", floor: f, run, lvl: 1 + Math.floor(f * 0.7), kinds: GATE_MOBS[tk], boss: { kind: tk, name: big ? (tk === "boss" ? `จ้าวชั้น ${f}` : `${MONSTERS[tk].name} ชั้น ${f}`) : `ผู้เฝ้าชั้น ${f}`, hp: MONSTERS.dgboss.hp * (0.35 + f * 0.08) * (big ? 2.2 : 1), dmg: MONSTERS.dgboss.dmg * (0.6 + f * 0.05) * (big ? 1.3 : 1) } });
   toast(big ? `ชั้น ${f}: จ้าวชั้นรออยู่ ชนะได้ของถ้ำและอัญมณี` : `ชั้น ${f}: ล้มผู้เฝ้าชั้นเพื่อขึ้นชั้นถัดไป`);
 }
 /* ---------- ปาร์ตี้: บอสในถ้ำใช้เลือดก้อนเดียวกันทั้งปาร์ตี้ ---------- */
@@ -1489,7 +1506,7 @@ const SUM_KINDS = ["slime", "wolf", "goblin", "skeleton", "golem", "roach", "bos
 function sumManage(sum) {
   const h = HN.H(act.bag), noEx = h.noEx || {}, all = act.army.filter(u => u.sum === sum), cnt = k => all.filter(u => u.kind === k).length;
   const kinds = [...new Set([...SUM_KINDS.filter(k => MONSTERS[k]), ...all.map(u => u.kind)])];
-  choose(`จัดการ${SUMS[sum][0]} ${all.filter(u => u.pid === undefined).length}/${SK.sumCap(act.bag, sum)}`, sum === "shadow" ? "แตะชนิดเพื่อเปิด/ปิดการสกัด หรือถอนเงาส่วนตัว · เงาที่เป็นประชาชนเป็นทหารเสมอ ถอนที่นี่ไม่ได้" : "แตะชนิดเพื่อเปิด/ปิดการปลุก หรือถอนตัวที่มีอยู่", [
+  choose(`จัดการ${SUMS[sum][0]} ${all.filter(u => u.pid === undefined).length}${sum === "shadow" ? " (ไม่จำกัด)" : `/${SK.sumCap(act.bag, sum)}`}`, sum === "shadow" ? "แตะชนิดเพื่อเปิด/ปิดการสกัด หรือถอนเงาส่วนตัว · เงาที่เป็นประชาชนเป็นทหารเสมอ ถอนที่นี่ไม่ได้" : "แตะชนิดเพื่อเปิด/ปิดการปลุก หรือถอนตัวที่มีอยู่", [
     ...kinds.map(k => ({ html: `<b>${(MONSTERS[k] || {}).name || k}${cnt(k) ? ` ×${cnt(k)}` : ""}</b><span>${noEx[k] ? "❌ ไม่ปลุกชนิดนี้" : "✅ ปลุกชนิดนี้"}</span>`, fn: () => sumKind(sum, k) })),
     { html: "<b>กลับ</b>", fn: () => openHero("army") }], () => openHero("army"));
 }
@@ -1654,7 +1671,7 @@ const HPAGE = {
     if (sum) {
       if (sum === "shadow") shadeSync(act);
       const all = act.army.filter(u => u.sum === sum), alive = all.filter(u => !u.dead), cap2 = SK.sumCap(B, sum), inn = alive.filter(u => u.in).length, cit = all.filter(u => u.pid !== undefined).length;
-      body.appendChild(hmH(sum === "shadow" ? `${SUMS[sum][0]} ${alive.length}` : `${SUMS[sum][0]} ${alive.length}/${cap2}`, sum === "shadow" ? `ประชาชนที่เป็นเงาทุกตนเป็นทหารด้วย ${cit} ตน (ไม่จำกัด ยังทำงานในเมืองตามปกติ) · เงาส่วนตัว ${all.length - cit}/${cap2} · ออกสนามได้ครั้งละ ${SHADE_FIELD} ตน ที่เหลือรอในร่าง · ล้มในสนามคนในเมืองไม่ตาย ฟื้นด้วยสกิลคืนเงา` : SUMS[sum][1]));
+      body.appendChild(hmH(sum === "shadow" ? `${SUMS[sum][0]} ${alive.length}` : `${SUMS[sum][0]} ${alive.length}/${cap2}`, sum === "shadow" ? `ประชาชนที่เป็นเงาทุกตนเป็นทหารด้วย ${cit} ตน (ไม่จำกัด ยังทำงานในเมืองตามปกติ) · เงาส่วนตัว ${all.length - cit} (ไม่จำกัด) · ปล่อยออกสนามได้ทั้งหมดพร้อมกัน · เงาเลเวลขึ้นตามคุณ: ทุกตนอย่างน้อย Lv ${Math.max(1, (act.hero ? act.hero.lvl : 1) - 5)} (เลเวลร่าง − 5) ตีทุก 0.8 วินาที · ล้มในสนามคนในเมืองไม่ตาย ฟื้นด้วยสกิลคืนเงา` : SUMS[sum][1]));
       const names = {}; for (const u of alive) { const k = sum === "shadow" ? `เงา${(MONSTERS[u.kind] || {}).name || u.kind}` : u.name; names[k] = (names[k] || 0) + 1; }
       body.appendChild(hmCard(skillIcon(SK.skDef(p.nation, 0, null).type, p.nation), p.nation, alive.length ? `อยู่กับคุณ ${alive.length} ตน` : "ยังไม่มี", sum === "shadow" ? `<span class="lv">ในร่าง ${inn} · ล้ม ${all.length - alive.length}</span>` : "", alive.length ? Object.entries(names).map(([n2, c]) => `${n2}${c > 1 ? ` ×${c}` : ""}`).join(" · ") : `ใช้สกิล "${SK.skDef(p.nation, 0, null).name}" เพื่อเริ่มสะสม · มีได้สูงสุด ${cap2} (เพิ่มตามระดับสกิล)`, goBtn("จัดการ", () => sumManage(sum), "green")));
       { const g = el("div", "hm-grid"); body.appendChild(g); g.appendChild(hmTile(ic("auto", 28), `จัดการ${SUMS[sum][0]}`, "เลือกชนิดที่จะปลุก · ถอนตัวที่ไม่ต้องการ", () => sumManage(sum), "")); }
@@ -1909,7 +1926,7 @@ function openTab(k, s) {
         const d = note(pt.owner === me ? "good" : "", `${ic(pt.kind)}${K.name} · ${explored(pt.x, pt.y) ? (o ? `<i style="background:${o.color}"></i> ${o.name}` : "ยังไม่มีเจ้าของ") : "ยังไม่ได้สำรวจ"}`, `ให้${ic(pt.kind)}${K.amt} ต่อวัน · ห่าง ${dist(pt.x, pt.y)} ช่อง${pt.v > 0 && pt.by >= 0 && explored(pt.x, pt.y) ? ` · ${sim.nations[pt.by].name}กำลังยึด ${Math.round(pt.v)}%` : ""}`); d.appendChild(see(pt.x, pt.y)); }
       { const P = peril(sim), day = Math.floor((sim.t - sim.realm.t0) / CFG.DAY), ps = pillars(sim).length;
         sec("boss", "ภัยของโลก", `เกตแตกแล้วฝูงบุกประเทศที่ใกล้สุด · หอคอยนิรันดร์ของเราถึงชั้น ${nat.tower || 0}/${TOWER_TOP} (เข้าได้ที่หน้าปราสาทในโหมดผู้กล้า)`, chip("boss", P.gates.length, "เกตเปิดอยู่"));
-        for (const g of P.gates) { const d = note("bad", `เกตระดับ ${GATE_RANKS[g.rank]} · มอนเลเวล ${gateLvl(g.rank)}`, `แตกในอีก ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม. · ห่าง ${dist(g.x, g.y)} ช่อง · เคลียร์ได้ทอง ${60 * (g.rank + 1)} แก่นดันเจี้ยน ${1 + Math.floor(g.rank / 2)}`); d.appendChild(see(g.x, g.y)); }
+        for (const g of P.gates) { const d = note("bad", `เกตระดับ ${GATE_RANKS[g.rank]} · มอนเลเวล ${gateLvl(g.rank)}${gateBoss(g) !== "dgboss" ? ` · บอส ${MONSTERS[gateBoss(g)].name}` : ""}`, `แตกในอีก ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม. · ห่าง ${dist(g.x, g.y)} ช่อง · เคลียร์ได้ทอง ${60 * (g.rank + 1)} แก่นดันเจี้ยน ${1 + Math.floor(g.rank / 2)}`); d.appendChild(see(g.x, g.y)); }
         note(P.curse > 0 ? "bad" : "", `แผ่นดินต้องสาป: ${P.curse > 0 ? `ลึก ${Math.round(P.curse)} ช่องจากขอบ` : `เริ่มวันที่ ${CURSE_START} (ตอนนี้วันที่ ${day})`}`, `ลามวันละ 0.6 ช่อง เสาชำระทุกต้นในโลกชะลอ 0.1 (ตอนนี้ ${ps} ต้น ครบ 6 หยุด มากกว่านั้นถอย) · สิ่งก่อสร้างในเขตสาปทำให้ราษฎรทุกข์และอาหารเน่า${nat.cursedB ? ` · ของเราโดนอยู่ ${nat.cursedB} แห่ง` : ""} · สัตว์ประหลาดในเขตสาปแกร่งกว่าปกติ`);
         if (nat.plague > sim.t || nat.quar) { const d = note("bad", `โรคระบาด${nat.plague > sim.t ? `อีก ${Math.ceil((nat.plague - sim.t) / CFG.DAY)} วัน` : "สงบแล้ว"}${nat.quar ? " · กำลังกักโรค" : ""}`, "กักโรค: คนตายลดครึ่งและโรคไม่แพร่ไปประเทศอื่น แต่เสียทองวันละ 0.3 ต่อคนและความสุขลดวันละ 2 · โรงพยาบาลลดคนตายเพิ่มอีก"); d.appendChild(btn(nat.quar ? "เลิกกักโรค" : "สั่งกักโรค", () => order({ type: "quarantine", nation: me }, say(r => (r.on ? "เริ่มกักโรคแล้ว" : "เลิกกักโรคแล้ว"))), { on: !!nat.quar })); } }
       { const CV = civic(sim), trip = CV.trips.find(t => t.nation === me);

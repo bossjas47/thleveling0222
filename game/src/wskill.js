@@ -90,7 +90,7 @@ export const STATUS = {
 export const ST_CC = { frozen: 1.2, root: 1.2, down: 0.9, air: 0.9, stun: 1.0 };      // วินาทีที่ขยับไม่ได้ (บอส 40%)
 export const PATH_ST = ["curse", "root", "down", "poison", "frozen", "burn", "air"];    // สถานะที่สกิลแต่ละสายใส่ (ตามลำดับประเทศ)
 export const ST_TIME = 3;                            // หน้าต่างคอมโบหลังติดสถานะ
-export const COMBO_K = 0.3;                          // คอมโบแรงขึ้น 30% (PvP ครึ่งเดียว)
-export const CHAIN_K = [1, 1.1, 1.2, 1.3];            // ใช้สกิลต่างท่าต่อกันภายใน 3 วินาที คูณดาเมจเป็นขั้น
+export const COMBO_K = 0.2;                          // คอมโบแรงขึ้น 20% (PvP ครึ่งเดียว)
+export const CHAIN_K = [1, 1.05, 1.1, 1.2];            // ใช้สกิลต่างท่าต่อกันภายใน 3 วินาที คูณดาเมจเป็นขั้น
 export const pvpK = (k, pvp) => (pvp ? 1 + (k - 1) * 0.5 : k);
 for (const k in WSK) for (const d of WSK[k]) d.type = d.icon;      // ปุ่มบนจอใช้ type เป็นชื่อไอคอน

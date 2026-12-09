@@ -74,7 +74,7 @@ export const manaRegen = bag => { const h = H(bag); return (3 + 0.25 * eff(h.st.
 export const SUMS = { undead: 0, shadow: 1, roach: 3, golem: 4 };
 export function sumCap(bag, sum) {
   const L = skLv(bag, 0);
-  return sum === "shadow" ? 3 + 2 * L : sum === "undead" ? 2 + L : sum === "golem" ? 1 + Math.floor(L / 2) : sum === "roach" ? 2 + L : 0;
+  return sum === "shadow" ? Infinity : sum === "undead" ? 2 + L : sum === "golem" ? 1 + Math.floor(L / 2) : sum === "roach" ? 2 + L : 0;
 }
 
 // ร่างมังกร: อัปด้วยทองทีละขั้น ถึงขั้น 100

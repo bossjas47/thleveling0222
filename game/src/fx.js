@@ -28,6 +28,10 @@ import * as groundSlam from "../vendor/pixelfx/fx/impacts/ground-slam.js";
 import * as critHit from "../vendor/pixelfx/fx/impacts/crit-hit.js";
 import * as manaBurst from "../vendor/pixelfx/fx/arcane/mana-burst.js";
 import * as runeCircle from "../vendor/pixelfx/fx/arcane/rune-circle.js";
+import * as circleCast from "../vendor/pixelfx/fx/arcane/magic-circle-cast.js";
+import * as icicleFall from "../vendor/pixelfx/fx/ice/icicle-fall.js";
+import * as heavyCleave from "../vendor/pixelfx/fx/melee/heavy-cleave.js";
+import * as spiritFlame from "../vendor/pixelfx/fx/fire/spirit-flame.js";
 
 const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffe066", "#fff6c4", "#ffffff"];
 
@@ -73,6 +77,13 @@ const ACTION = {
   rally: { mod: manaBurst, lift: 8, fps: 30, k: 0.48, speed: 1.5, opts: { palette: GOLD } },
   // แนวหนามน้ำแข็งพุ่งขึ้นแล้วแตก จุดหมุนกลางแนว ครึ่งแนว ≈ size
   spikes: { mod: iceSpikes, lift: 0, dx: 86, fps: 24, k: 0.34, speed: 2.2, end: 2.3 },
+  // บอสเกต: วงเวทเขียวบนพื้นแล้วเสาแสงพุ่งขึ้น (ลงตรงกับวงเตือน ≈1 วิ) รัศมีวง ≈ size
+  pillar: { mod: circleCast, lift: 0, fps: 30, k: 0.62, speed: 1.3, skip: 0.25, end: 2.6, opts: { palette: ["#06140a", "#0c2a12", "#14501c", "#22802a", "#3cb83a", "#7cff6a", "#c8ffb0", "#f4fff0"], seed: 3 } },
+  // หินน้ำแข็งห้อยแล้วร่วงแตก (ตก ≈1 วิ) วงแตกรัศมี ≈ size
+  icicle: { mod: icicleFall, lift: 0, fps: 30, k: 1.1, end: 2.0, opts: { sky: true } },
+  // ฟันโลหิตลงพื้นข้างหน้า (หันขวา / ซ้าย) จุดหมุนที่เท้าผู้ฟัน
+  cleave: { mod: heavyCleave, lift: 0, fps: 30, k: 0.9, speed: 1.15, end: 1.5, opts: { palette: ["#14040a", "#3a0a14", "#6a101c", "#a01824", "#d42a30", "#ff5a50", "#ff9a8a", "#ffe6de"] } },
+  cleaveL: { mod: heavyCleave, lift: 0, dx: 72, fps: 30, k: 0.9, speed: 1.15, end: 1.5, opts: { palette: ["#14040a", "#3a0a14", "#6a101c", "#a01824", "#d42a30", "#ff5a50", "#ff9a8a", "#ffe6de"], flip: true, x: 140 } },
   // รากไม้พันรัดแล้วขาด
   trap: { mod: rootSnare, lift: 0, fps: 30, k: 0.8, speed: 2.2, skip: 0.1, end: 2.4 },
 };
@@ -134,11 +145,16 @@ const AURA = [
   { mod: runeCircle, scale: 0.26, dy: 0.12, opts: { palette: ["#1e0606", "#4a0c0a", "#8a1a10", "#b02a14", "#d8401c", "#f0b424", "#ffe066", "#ffffff"], seed: 13 } },
 ];
 
+// ไฟสีฟ้าของทหารเงา: กองไฟเงาสีฟ้าห่อรอบตัว (3 ชุดคนละจังหวะ) + ดวงไฟวิญญาณลอยวนรอบตัว ใช้ร่วมกันทุกตัว วาดตัวละไม่กี่ภาพ
+const BLUE = ["#020814", "#06142e", "#0a2a5a", "#1450a0", "#2a8ae0", "#5ac8ff", "#b0ecff", "#f0fcff"];
+const SHADE_BED = [3, 8, 21].map(seed => ({ mod: shadowFlames, opts: { palette: BLUE, seed } }));
+const SHADE_WISP = { mod: spiritFlame, opts: { palette: ["#020814", "#06142e", "#0a2a5a", "#1450a0", "#2a8ae0", "#5ac8ff", "#b0ecff", "#e8faff", "#ffffff"] } };
+
 export function createFxLayer() {
   const ambient = AMBIENT.map(a => a && { ...a, live: new Live(a.mod) });
   const fire = { live: new Live(campfire), scale: 0.5 };
   const weather = { snow: new Live(snow, {}, true), leaves: new Live(leaves, {}, true), fireflies: new Live(fireflies, {}, true) };
-  const bursts = [], actions = [], auras = [], auraUsed = new Set();
+  const bursts = [], actions = [], auras = [], auraUsed = new Set(), shade = { beds: null, wisp: null, used: false };
   return {
     // เอฟเฟกต์ที่ใช้กับเมืองหลวงนี้ตอนนี้ (หรือ null)
     forCapital(nationId, night) {
@@ -159,6 +175,11 @@ export function createFxLayer() {
       auraUsed.add(a.live);
       return a;
     },
+    // ไฟฟ้ารอบทหารเงา: คืน { bed(i), wisp } (Live ที่วาดแล้ว) สร้างครั้งแรกที่เรียก
+    shadeAura() {
+      if (!shade.beds) { shade.beds = SHADE_BED.map(d => new Live(d.mod, d.opts)); shade.wisp = new Live(SHADE_WISP.mod, SHADE_WISP.opts); }
+      shade.used = true; return shade;
+    },
     burst(x, y) { if (bursts.length < 12) bursts.push({ x, y, live: new Live(poof) }); },
     bursts, actions,
     // เอฟเฟกต์ต่อสู้: scale = พิกเซลจอต่อพิกเซลเอฟเฟกต์ (คูณกับขนาดช่อง), ang = หมุนตามทิศที่ฟัน
@@ -173,6 +194,7 @@ export function createFxLayer() {
       for (const l of used) l.tick(dt, 20);
       for (const l of auraUsed) if (!used.has(l)) l.tick(dt, 20);
       auraUsed.clear();
+      if (shade.used) { for (const l of shade.beds) l.tick(dt, 15); shade.wisp.tick(dt, 15); shade.used = false; }
       if (w) w.tick(dt, 12);
       for (let i = actions.length - 1; i >= 0; i--) { actions[i].live.tick(dt, actions[i].fps); if (actions[i].live.fx.done()) actions.splice(i, 1); }
       for (let i = bursts.length - 1; i >= 0; i--) { bursts[i].live.tick(dt, 30); if (bursts[i].live.fx.done()) bursts.splice(i, 1); }

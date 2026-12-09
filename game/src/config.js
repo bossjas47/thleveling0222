@@ -231,7 +231,7 @@ export const PATHS = [
              { name: "พายุหิมะ", type: "blizzard", cd: 12, mp: 35, desc: "วงพายุกว้าง 8 วินาที แช่แข็งทันที แล้วช้าลง เสียเลือดต่อเนื่อง และมีโอกาสถูกแช่แข็งซ้ำ" },
              { name: "เหมันต์นิรันดร์", type: "bridge", cd: 30, mp: 60, desc: "แช่แข็งศัตรูรอบตัวทั้งหมด 3 วินาที · 12 วินาที: รับความเสียหายลด 35% ใครตีเราถูกแช่แข็ง และเดินบนน้ำได้" }],
     curse: { name: "หนาวจัดผิดฤดู", desc: "ไร่ของเป้าหมายหยุดโต 2 วัน" } },
-  { id: "fire", race: "อสูรเพลิง", eat: 1, build: 1.5, walk: 1, forage: 1, work: 1, birth: 1, hp: 1, dmg: 1.1,
+  { id: "fire", race: "อสูรเพลิง", eat: 1, build: 1.5, walk: 1, forage: 1, work: 1, birth: 1, hp: 1, dmg: 1.0,
     passive: "ประชากรเป็นช่างฝีมือ ก่อสร้างเร็วขึ้น 50% สิ่งก่อสร้างไม่ไหม้ ฤดูร้อนทำงานเร็วขึ้น 30% กองทัพเผาอาคารศัตรูตอนล้อมเมืองได้เร็ว 2 เท่า",
     weak: "ต้องเผาไม้เป็นเชื้อเพลิงทุกวัน (1 ท่อนต่อ 10 คน) ไม้หมดแล้วไฟมอด ทำงานช้าลง 15% เช่นเดียวกับฤดูหนาว",
     skills: [{ name: "ลูกไฟ", type: "fireball", cd: 4, mp: 20, desc: "ระเบิดเป็นวง ทิ้งไฟลุกบนพื้น" },
@@ -239,8 +239,8 @@ export const PATHS = [
              { name: "เกราะเพลิง", type: "thorns", cd: 18, mp: 25, desc: "10 วินาที ใครตีเราโดนไฟสะท้อนกลับ" },
              { name: "พายุไฟจากฟ้า", type: "meteor", cd: 45, mp: 80, desc: "ไฟถล่มจากฟ้าเป็นวงใหญ่ 6 วินาที เผาป่าและสิ่งก่อสร้าง" }],
     curse: { name: "ไฟไหม้ลาม", desc: "เผาสิ่งก่อสร้างของเป้าหมาย 2 หลัง" } },
-  { id: "dragon", race: "เผ่ามังกร", eat: 1.5, old: 30, defend: 3, walk: 1, forage: 1, work: 1.2, birth: 0.75, hp: 1.5, dmg: 1.15,
-    passive: "ประชากรแข็งแรง ทำงานเก่งขึ้น 20% อายุยืนกว่าปกติ 30 ปี สู้ผู้บุกรุกเก่ง 3 เท่า หวงสมบัติ: ทองในคลังทุก 100 ทำให้ทั้งเมืองทำงานเร็วขึ้น 2% (สูงสุด 30%) ร่างที่สิงเลือดมากขึ้น 50% ตีแรงขึ้น 30%",
+  { id: "dragon", race: "เผ่ามังกร", eat: 1.5, old: 30, defend: 3, walk: 1, forage: 1, work: 1.2, birth: 0.75, hp: 1.5, dmg: 1.05,
+    passive: "ประชากรแข็งแรง ทำงานเก่งขึ้น 20% อายุยืนกว่าปกติ 30 ปี สู้ผู้บุกรุกเก่ง 3 เท่า หวงสมบัติ: ทองในคลังทุก 100 ทำให้ทั้งเมืองทำงานเร็วขึ้น 2% (สูงสุด 30%) ร่างที่สิงเลือดมากขึ้น 50% ตีแรงขึ้น 5%",
     weak: "กินอาหาร 1.5 เท่า และเกิดช้าที่สุด",
     skills: [{ name: "ลมหายใจมังกร", type: "breath", cd: 6, mp: 25, desc: "พ่นไฟเป็นกรวยกว้างไกล" },
              { name: "หางฟาด", type: "tail", cd: 6, mp: 20, desc: "ฟาดหางรอบตัว ศัตรูกระเด็น" },
@@ -270,7 +270,15 @@ const ECON = [{}, { noBirth: true, birth: 0, old: 9999 }, { smith: 0.5, hunt: 1.
 MONSTERS.catapult = { name: "เครื่องยิงหิน", hp: 320, dmg: 6, speed: 1.2, xp: 60, gold: 40, art: "catapult" };
 MONSTERS.demon = { name: "อสูรล้างโลก", hp: 70, dmg: 11, speed: 2.6, xp: 25, gold: 10, art: "demon", scale: 1.1 };
 MONSTERS.gate = { name: "ประตูอสูร", hp: 15000, dmg: 34, speed: 0, xp: 900, gold: 400, art: "golem", scale: 3.2 };
-for (const k of ["boss", "dgboss", "wboss", "gate"]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
+// ชุดใหม่: มดสองขา (เร็ว ตีถี่) ออร์ก ไฮออร์ก (ฟาดเป็นวง) องครักษ์เอลฟ์ (ยิงไกล ฉลาด) และบอสเกตระดับ A–S
+MONSTERS.ant = { name: "มดสองขา", hp: 38, dmg: 7, speed: 3.1, xp: 13, gold: 6 };
+MONSTERS.orc = { name: "ออร์ก", hp: 72, dmg: 12, speed: 2.4, xp: 22, gold: 11 };
+MONSTERS.highorc = { name: "ไฮออร์ก", hp: 130, dmg: 17, speed: 2.2, xp: 40, gold: 20, scale: 1.05 };
+MONSTERS.iceelf = { name: "องครักษ์เอลฟ์น้ำแข็ง", hp: 95, dmg: 14, speed: 3.4, xp: 45, gold: 22 };
+MONSTERS.orcmage = { name: "ออร์กยักษ์จอมเวท", hp: 2300, dmg: 44, speed: 1.3, xp: 420, gold: 230, scale: 1.05 };
+MONSTERS.iceemp = { name: "เอลฟ์จักรพรรดิน้ำแข็ง", hp: 2200, dmg: 42, speed: 2.4, xp: 460, gold: 250, scale: 1.05 };
+MONSTERS.bloodknight = { name: "อัศวินสีเลือด", hp: 3600, dmg: 56, speed: 2.5, xp: 720, gold: 400, scale: 1.05 };
+for (const k of ["boss", "dgboss", "wboss", "gate", "orcmage", "iceemp", "bloodknight"]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
 MONSTERS.rival = { name: "ผู้ปกครองศัตรู", hp: 100, dmg: 0, speed: 0, xp: 0, gold: 0, art: "golem" };
 PATHS.forEach((p, i) => {
   p.unit = UNITS[i];

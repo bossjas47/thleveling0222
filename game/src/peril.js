@@ -25,14 +25,14 @@ export function cursed(s, x, y, ps) {
 export function stepPeril(s, api) {
   const P = peril(s), A = awake(s), n = s.world.n, PL = A.filter(q => q.player); if (!A.length) return;       // เกตเปิดเฉพาะใกล้ประเทศที่มีผู้เล่น
   if (s.t >= P.nextGate) {
-    P.nextGate = s.t + (1.5 + api.rand(s)) * DAY;
-    if (PL.length && P.gates.length < 1 + PL.length) {
+    P.nextGate = s.t + (1.2 + api.rand(s) * 0.8) * DAY;
+    if (PL.length && P.gates.length < 2 + PL.length) {
       const nat = PL[Math.floor(api.rand(s) * PL.length)], th = Math.max(1, Math.floor((s.t - s.realm.t0) / (CFG.DAYS_PER_SEASON * 4 * DAY)) + 1);
       for (let tries = 0; tries < 60; tries++) {
         const an = api.rand(s) * 6.283, d = CFG.TERRITORY + 14 + api.rand(s) * 40, x = Math.floor(nat.cx + Math.cos(an) * d), y = Math.floor(nat.cy + Math.sin(an) * d);
         if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || !passable(s.world.tile[y * n + x]) || s.bgrid[y * n + x] >= 0) continue;
         if (A.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 8) || P.gates.some(g => hyp(g.x - x, g.y - y) < 12)) continue;
-        const r0 = api.rand(s), rank = Math.min(5, Math.floor(r0 * r0 * (2.2 + th * 0.6)));
+        const r0 = api.rand(s), rank = Math.min(5, Math.floor(r0 ** 1.5 * (4.5 + th * 0.8)));
         const g = { id: P.nextId++, x, y, rank, until: s.t + GATE_DAYS * DAY };
         P.gates.push(g);
         for (const o of s.nations) if (o.player) api.news(s, o, "boss", `เกตระดับ ${GATE_RANKS[rank]} เปิดใกล้${nat.name} เข้าร่างผู้กล้าไปเคลียร์ภายใน ${GATE_DAYS} วัน ไม่อย่างนั้นเกตจะแตก`, x, y, "เกตเปิด", "bad");
@@ -45,7 +45,7 @@ export function stepPeril(s, api) {
     P.gates.splice(i, 1);
     let near = null, bd = 1e9; for (const q of A) { const d = hyp(q.cx - g.x, q.cy - g.y); if (d < bd) { bd = d; near = q; } }
     if (!near || s.beasts.filter(b => b.target === near.id && !b.gone).length >= 8) continue;      // เมืองที่โดนบุกหนักอยู่แล้วไม่ซ้ำเติม
-    const kind = ["goblin", "wolf", "skeleton", "golem", "golem", "golem"][g.rank];
+    const kind = ["goblin", "ant", "orc", "golem", "highorc", "highorc"][g.rank];
     api.spawnBeasts(s, api, near, kind, 3 + g.rank * 2, gateLvl(g.rank));
     for (const o of s.nations) if (o.player) api.news(s, o, "raid", `เกตระดับ ${GATE_RANKS[g.rank]} แตกแล้ว ฝูง${MONSTERS[kind].name} ${3 + g.rank * 2} ตัวกำลังบุก${near.name}`, g.x, g.y, "เกตแตก", "bad");
   }

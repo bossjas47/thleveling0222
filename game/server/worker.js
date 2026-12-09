@@ -111,8 +111,8 @@ export class World extends DurableObject {
     if (num(h.x) && num(h.y)) {                      // กระโดดไกลเกินจริงถูกทิ้ง (ยอมตามเมื่อค้างเกิน 2 วินาที กันร่างค้างหลังเน็ตสะดุด)
       if (Math.abs(h.x - p.x) + Math.abs(h.y - p.y) < 14 || (c.miss = (c.miss || 0) + 1) > 10) { o.x = h.x; o.y = h.y; c.miss = 0; }
     }
-    if (num(h.max)) o.max = clamp(Math.round(h.max), 1, 6000);
-    if (num(h.hp)) o.hp = clamp(Math.round(h.hp), 0, o.max || 6000);
+    if (num(h.max)) o.max = clamp(Math.round(h.max), 1, 200000);
+    if (num(h.hp)) o.hp = clamp(Math.round(h.hp), 0, o.max || 200000);
     if (num(h.lvl) && h.lvl > (p.lvl || 1) && now - (c.lvlAt || 0) > 1500) {
       const pl = this.players[c.name], had = pl && pl.save && pl.save.bag && pl.save.bag.h ? Math.min(60, (pl.save.bag.h.lvls || 0) + 1) : 1;   // เลเวลที่เคยไปถึงแล้วกู้คืนได้ทันที
       o.lvl = h.lvl <= had ? Math.floor(h.lvl) : (p.lvl || 1) + 1; c.lvlAt = now;
@@ -148,9 +148,9 @@ export class World extends DurableObject {
     for (const slot of ["weapon", "helm", "armor", "gloves", "boots", "charm", "charm2"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === (slot === "charm2" ? "charm" : slot)) bag.eq[slot] = it; }
     pl.saveAt = now; pl.credit = 0;
     // ลูกน้องถาวร: ทหารเงา ศพคืนชีพ โกเลม แมลงสาบ (เก็บเฉพาะค่าที่ใช้ และจำกัดจำนวน)
-    const SUM = ["shadow", "undead", "golem", "roach"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 60).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
+    const SUM = ["shadow", "undead", "golem", "roach"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 400).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
       const o = { sum: SUM.includes(u.sum) ? u.sum : "shadow", kind: u.kind.slice(0, 16), name: String(u.name || "").slice(0, 40), max: int(u.max, 1, 2e5), dmg: clamp(Number(u.dmg) || 1, 1, 2e4), speed: clamp(Number(u.speed) || 2.5, 0.5, 8) };
-      if (typeof u.tint === "string") o.tint = u.tint.slice(0, 12); if (u.dead) o.dead = true; if (u.in) o.in = true; return o; });
+      if (typeof u.tint === "string") o.tint = u.tint.slice(0, 12); if (u.dead) o.dead = true; if (u.in) o.in = true; if (u.lvl0) o.lvl0 = int(u.lvl0, 1, 200); if (u.elite) o.elite = true; return o; });
     return { bag, army };
   }
   heroOf(nation) { return this.sim.people.find(q => q.nation === nation && q.controlled && q.alive); }
