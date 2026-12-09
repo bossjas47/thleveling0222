@@ -4,6 +4,7 @@ import { CFG, MONSTERS, CLASSES, PATHS, counter } from "./config.js";
 import { loot, armsBonus } from "./economy.js";
 import { vetBonus, gainVet, returnUnit, unitBonus, guardPower, guardXp, aidPower, moodAll, leagued } from "./society.js";
 import { passable } from "./world.js";
+import { threat, raidLvl, hasSiege } from "./frontier.js";
 import { siegeHit, stepWorldBoss, recountCap, warMul, troopCap } from "./realm.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -95,7 +96,7 @@ const HANDLERS = {
   },
   plague(s, api, nat) { if (nat.id === 3 || nat.pop < 10 || nat.plague > s.t) return false; nat.plague = s.t + 3 * DAY; news(s, nat, "plague", "โรคร้ายแพร่ในเมือง 3 วัน ผู้คนล้มป่วยและอาจเสียชีวิต"); },
   raid(s, api, nat, year) {
-    const kind = ["wolf", "goblin", "skeleton"][Math.floor(api.rand(s) * 3)], count = 3 + Math.min(5, Math.floor(nat.pop / 10)), lvl = Math.min(6, 1 + Math.floor(year / 2));
+    const kind = ["wolf", "goblin", "skeleton"][Math.floor(api.rand(s) * 3)], count = 3 + Math.min(5, Math.floor(nat.pop / 10)) + Math.min(4, Math.floor(threat(s) / 10)), lvl = raidLvl(s);
     const at = spawnBeasts(s, api, nat, kind, count, lvl); if (!at) return false;
     news(s, nat, "raid", `${MONSTERS[kind].name} ${count} ตัว (เลเวล ${lvl}) กำลังมุ่งหน้าเข้าเมือง สิงร่างออกไปสู้ หรือปล่อยให้ชาวบ้านรับมือเอง`, at[0], at[1]);
   },
@@ -121,8 +122,8 @@ const HANDLERS = {
     nat.troops--; news(s, nat, "deserter", `${PATHS[nat.id].unit.name} 1 หน่วยหนีทัพเพราะขวัญกำลังใจตกต่ำ`);
   },
   boss(s, api, nat, year) {
-    if (year < 2) return false;
-    const lvl = Math.min(6, Math.floor(year / 2)), at = spawnBeasts(s, api, nat, "boss", 1, lvl); if (!at) return false;
+    if (threat(s) < 2) return false;
+    const lvl = Math.min(24, Math.floor(threat(s) / 2)), at = spawnBeasts(s, api, nat, "boss", 1, lvl); if (!at) return false;
     news(s, nat, "boss", `${MONSTERS.boss.name} เลเวล ${lvl} กำลังเดินเข้าหาเมือง ถ้าปล่อยไว้จะเสียหายหนัก`, at[0], at[1]);
   },
 };
@@ -156,7 +157,7 @@ export function stepBeasts(s, api) {
     const nat = s.nations[b.target], def = MONSTERS[b.kind];
     const from = b.from !== undefined ? s.nations[b.from] : null;
     if (from && s.t > b.leave && !b.gone && b.hp > 0) {       // ครบเวลาแล้วถอยทัพกลับบ้าน
-      s.beasts.splice(i, 1); returnUnit(from, b.vx || 0);
+      s.beasts.splice(i, 1); if (!b.cat) returnUnit(from, b.vx || 0);
       if (!s.beasts.some(q => q.from === from.id)) { news(s, from, "war", `กองทัพที่ไปตี${nat.name}กลับถึงบ้านแล้ว`, from.cx, from.cy, "กองทัพกลับบ้าน", "good"); news(s, nat, "war", `กองทัพของ${from.name}ถอยกลับไปแล้ว`, nat.cx, nat.cy, "ศัตรูถอยทัพ", "good"); }
       continue;
     }
@@ -187,7 +188,7 @@ export function stepBeasts(s, api) {
       if (!b.until) b.until = s.t + 2 * DAY;
       const boss = b.kind === "boss";
       if (from) {                                    // กองทัพผู้เล่น: ปล้นอาหาร ไม้ ทอง ส่งกลับบ้าน (มีเพดานต่อวัน)
-        const f = loot(s, nat, "food", 8), w = loot(s, nat, "wood", 5), g = loot(s, nat, "gold", 4);
+        const k = b.cat ? 0 : 1, f = loot(s, nat, "food", 8 * k), w = loot(s, nat, "wood", 5 * k), g = loot(s, nat, "gold", 4 * k);      // เครื่องยิงหินไม่ปล้น ทุบอย่างเดียว
         from.food += f; from.wood += w; from.gold += g; from.today.loot += g; nat.today.loot -= g; b.vx = (b.vx || 0) + 0.5;     // ออกศึกได้ประสบการณ์
         siegeHit(s, api, nat, from, b);
       } else nat.food = Math.max(0, nat.food - (boss ? 8 : 2));
@@ -207,7 +208,7 @@ export function castCurse(s, api, from, to) {
   const k = counter(from.id, to.id), kt = k > 1 ? " (ได้เปรียบสาย ผลแรงขึ้น)" : k < 1 ? " (เสียเปรียบสาย ผลอ่อนลง)" : "";
   const c = PATHS[from.id].curse, title = `${from.name}ก่อเหตุ: ${c.name}`, year = Math.floor(s.t / (DAY * CFG.DAYS_PER_SEASON * 4)) + 1;
   const tell = (text, x = to.cx, y = to.cy) => { news(s, to, "curse", text, x, y, title, "bad"); news(s, from, "curse", `ก่อเหตุ "${c.name}" ใส่${to.name}สำเร็จ${kt}`, x, y, "ก่อเหตุสำเร็จ", "good"); return true; };
-  const lvl = Math.min(6, 1 + Math.floor(year / 2));
+  const lvl = raidLvl(s);
   switch (PATHS[from.id].id) {
     case "necro": { const cnt = Math.round(5 * k), at = spawnBeasts(s, api, to, "skeleton", cnt, lvl); return at ? tell(`โครงกระดูก ${cnt} ตนลุกจากดินนอกเมืองและกำลังเดินเข้ามา`, at[0], at[1]) : "หาที่ปล่อยฝูงไม่ได้"; }
     case "shadow": { const f = Math.floor(to.food * 0.15 * k), w = Math.floor(to.wood * 0.15 * k), g = Math.floor(to.gold * 0.15 * k); to.food -= f; to.wood -= w; to.gold -= g; from.food += f; from.wood += w; from.gold += g; return tell(`เงาลอบเข้าคลัง อาหาร ${f} ไม้ ${w} และทอง ${g} หายไป`); }
@@ -241,6 +242,10 @@ export function sendTroops(s, api, from, to, count, xs = []) {
   const before = s.beasts.length, at = spawnBeasts(s, api, to, kind, count, 1);
   if (!at) return "หาทางเข้าเมืองเป้าหมายไม่ได้";
   for (let i = before; i < s.beasts.length; i++) { const b = s.beasts[i]; b.from = from.id; b.leave = s.t + DAY; b.vx = xs[i - before] || 0; const q = k * unitBonus(b.vx); b.hp = b.max = Math.round(def.hp * q); b.dmg = def.dmg * q; }
+  if (hasSiege(s, from)) {                           // มีโรงเครื่องยิงหิน: เครื่องยิงหินหนึ่งคันเดินไปกับกองทัพ ยังอยู่ตราบใดกองทัพล้อมเมืองแรงขึ้น 60%
+    const c = MONSTERS.catapult, l = s.beasts[before];
+    s.beasts.push({ id: s.nextId++, kind: "catapult", lvl: 1, x: l.x - 1.5, y: l.y + 1, hp: c.hp, max: c.hp, dmg: c.dmg, target: to.id, hold: 0, gone: false, from: from.id, leave: s.t + DAY, vx: 0, cat: true });
+  }
   for (const o of s.nations) if (o.id !== to.id && o.id !== from.id && o.troops > 0 && leagued(s, o.id, to.id)) news(s, o, "war", `พันธมิตร${to.name}ถูก${from.name}ยกทัพมาตี หน่วยพิเศษของเราครึ่งหนึ่งไปช่วยป้องกัน`, to.cx, to.cy, "ส่งกำลังช่วยพันธมิตร", "good");
   const kt = k > 1 ? " ได้เปรียบสาย แกร่งขึ้น 50%" : k < 1 ? " เสียเปรียบสาย อ่อนลงหนึ่งในสาม" : "";
   news(s, to, "war", `${def.name} ${count} หน่วยของ${from.name}กำลังเดินทัพเข้ามา สิงร่างออกไปสู้ หรือให้ชาวบ้านและหน่วยพิเศษรับมือ`, at[0], at[1], `${from.name}ยกทัพมาตี`, "bad");

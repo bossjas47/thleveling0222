@@ -222,7 +222,7 @@ export function win(s, api, nat, how) {
 const wallOf = (s, nat) => s.buildings.find(b => b.nation === nat.id && b.type === "wall");
 export function siegeHit(s, api, nat, from, b) {
   const wall = wallOf(s, nat);
-  let dmg = 2 * PATHS[from.id].unit.power * unitBonus(b.vx || 0) * counter(from.id, nat.id) * warMul(from) * (hasSiege(s, from) ? 1.6 : 1);
+  let dmg = 2 * PATHS[from.id].unit.power * unitBonus(b.vx || 0) * counter(from.id, nat.id) * warMul(from) * (s.beasts.some(q => q.cat && q.from === from.id && !q.gone && q.hp > 0) ? 1.6 : 1);
   if (wall) dmg *= [0.5, 0.4, 0.3][lv(wall) - 1];
   if (knows(nat, "masonry")) dmg *= 0.7;
   nat.hold = Math.max(0, nat.hold - dmg); nat.siegeAt = s.t;
@@ -258,7 +258,7 @@ function conquer(s, api, from, nat) {
 
 /* ---------- บอสโลก: โผล่กลางแผนที่ทุก 3 วัน หลายประเทศช่วยกันปราบ แบ่งรางวัลตามความเสียหายที่ทำ ---------- */
 function spawnWorldBoss(s, api) {
-  const n = s.world.n, R = s.realm, def = MONSTERS.wboss, lvl = Math.min(8, 1 + Math.floor(seasonYear(s) / 6));
+  const n = s.world.n, R = s.realm, def = MONSTERS.wboss, lvl = Math.min(16, 1 + Math.floor(seasonYear(s) / 4));
   for (let k = 0; k < 60; k++) {
     const x = 40 + Math.floor(api.rand(s) * (n - 80)), y = 40 + Math.floor(api.rand(s) * (n - 80));
     if (!passable(s.world.tile[y * n + x]) || s.nations.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 14)) continue;

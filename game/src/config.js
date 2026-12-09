@@ -46,7 +46,7 @@ export const BUILD = {
   academy: { name: "สำนักปราชญ์", wood: 40, stone: 30, work: 480, rank: 1, desc: "มีคนประจำจึงได้แต้มวิจัย ใช้ปลดล็อกวิทยาการ" },
   wonder: { name: "มหาวิหาร", wood: 300, stone: 300, gold: 400, work: 9000, rank: 3, tech: "philosophy", desc: "สิ่งมหัศจรรย์ สร้างเสร็จก่อนใครชนะฤดูกาลทันที" },
   tower:  { name: "หอคอยป้องกัน", wood: 40, stone: 40, work: 600, rank: 1, desc: "ยิงผู้บุกรุกและกองทัพศัตรูในระยะ 7 ช่อง ชั่วโมงละครั้ง" },
-  siege:  { name: "โรงเครื่องยิงหิน", wood: 80, stone: 40, gold: 100, work: 900, rank: 2, desc: "กองทัพของเราล้อมเมืองแรงขึ้น 60%" },
+  siege:  { name: "โรงเครื่องยิงหิน", wood: 80, stone: 40, gold: 100, work: 900, rank: 2, desc: "ทุกครั้งที่ยกทัพจะมีเครื่องยิงหิน 1 คันไปด้วย ตราบที่มันยังไม่พัง กองทัพล้อมเมืองแรงขึ้น 60%" },
   town:   { name: "เมืองรอง", wood: 150, stone: 100, gold: 200, work: 2400, rank: 2, desc: "ตั้งนอกเขตแดนได้ ห่างเมืองหลวง 30 ถึง 90 ช่อง ขยายเขตแดนรัศมี 18 เก็บของได้ และเก็บภาษีเพิ่มวันละ 15" },
 };
 BUILD.mine.rank = 1; BUILD.smith.rank = 1;
@@ -219,6 +219,7 @@ const UNITS = [
 ];
 // ตัวคูณทางเศรษฐกิจของสาย: smith = ความเร็วตีเหล็ก, fuel = ไม้ต่อเครื่องมือ, fee = ค่าธรรมเนียมตลาด, keep = อาหารไม่เน่า, hunt = ทองจากการล่า, hoard = ทองในคลังเพิ่มพลัง
 const ECON = [{}, { noBirth: true, birth: 0, old: 9999 }, { smith: 0.5, hunt: 1.25 }, { fee: 0.2 }, { keep: true }, { smith: 2, fuel: 2 }, { hoard: true }];
+MONSTERS.catapult = { name: "เครื่องยิงหิน", hp: 320, dmg: 6, speed: 1.2, xp: 60, gold: 40, art: "catapult" };
 MONSTERS.rival = { name: "ผู้ปกครองศัตรู", hp: 100, dmg: 0, speed: 0, xp: 0, gold: 0, art: "golem" };
 PATHS.forEach((p, i) => {
   p.unit = UNITS[i];

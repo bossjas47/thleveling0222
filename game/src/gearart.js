@@ -4,7 +4,7 @@ import { paint } from "./art.js";
 
 // สีวัสดุ 10 ขั้น: ไม้ สำริด เหล็ก เหล็กกล้า เงิน ทอง มิธริล เพชร เกล็ดมังกร เทพประทาน
 const MAT = ["#9a6a3a", "#c08a4a", "#7f8c9c", "#a8bccc", "#dfe8ee", "#e8c44a", "#5fd8cc", "#8ec8ff", "#d8553c", "#fff0a8"];
-const RAR = ["#b8b2a0", "#7fc0ff", "#c79bff", "#ffb23a"];
+const RAR = ["#b8b2a0", "#7fc0ff", "#c79bff", "#ffb23a", "#ff5ad0"];
 const shade = (c, f) => "#" + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * f))).toString(16).padStart(2, "0")).join("");
 const pal = c => ({ m: hex(c), l: hex(shade(c, 1.35)), d: hex(shade(c, 0.6)) });
 const K = hex("#14120c"), WOOD = hex("#7a5230"), WOOD2 = hex("#4e3018"), GOLD = hex("#e8c44a"), STR = hex("#f4f0e0");
@@ -21,6 +21,16 @@ const ICON = [
   (p, c) => { p.circle(8, 10, 5, K); p.circle(8, 10, 4.2, c.m); p.circle(8, 10, 2.4, K); p.circle(8, 10, 1.6, 0); p.poly([[6, 5], [8, 2], [10, 5], [8, 7]], K); p.poly([[7, 5], [8, 3], [9, 5], [8, 6]], c.l); p.px(5, 8, c.l); p.px(11, 12, c.d); },   // แหวน
   (p, c) => { p.arc(8, 3, 5.5, 1.2, 0.3, 2.84, GOLD); p.poly([[8, 7], [12, 10], [8, 15], [4, 10]], K); p.poly([[8, 8], [11, 10], [8, 14], [5, 10]], c.m); p.poly([[8, 8], [8, 14], [5, 10]], c.l); p.px(9, 11, c.d); p.px(8, 6, GOLD); },         // สร้อย
 ];
+// เครื่องยิงหิน 2 จังหวะ (ภาพหน่วยที่เดินไปกับกองทัพ)
+export function catapultArt() {
+  const W = 30, H = 24, T1 = hex("#8a5c34"), T2 = hex("#5c3a1e"), S1 = hex("#9aa0a8"), S2 = hex("#6a7078");
+  const img = paint(W * 2, H, p => { for (let f = 0; f < 2; f++) { const o = f * W;
+    p.rect(o + 4, 15, 22, 4, K); p.rect(o + 5, 16, 20, 2, T1); p.line(o + 8, 15, o + 13, 7, K); p.line(o + 9, 15, o + 14, 7, T2); p.line(o + 20, 15, o + 15, 7, K); p.line(o + 19, 15, o + 14, 7, T2);
+    if (f) { p.line(o + 14, 8, o + 25, 3, K); p.line(o + 14, 7, o + 25, 2, T1); p.circle(o + 26, 2, 2, K); p.circle(o + 26, 2, 1, S1); }
+    else { p.line(o + 14, 8, o + 4, 5, K); p.line(o + 14, 7, o + 4, 4, T1); p.circle(o + 3, 4, 2.5, K); p.circle(o + 3, 4, 1.6, S1); p.px(o + 3, 3, S2); }
+    p.circle(o + 8, 20, 3.4, K); p.circle(o + 8, 20, 2.4, T2); p.px(o + 8, 20, GOLD); p.circle(o + 22, 20, 3.4, K); p.circle(o + 22, 20, 2.4, T2); p.px(o + 22, 20, GOLD); } });
+  return { img, white: img, shadow: img, w: W, h: H };
+}
 const SLOT_ICON = { weapon: 0, armor: 6, charm: 8 };
 const icons = {};
 // รูปไอคอนของของชิ้นหนึ่ง: ของคราฟใช้ประเภทและสีวัสดุ ของที่ตกจากสัตว์ประหลาดใช้รูปตามช่องและสีความหายาก

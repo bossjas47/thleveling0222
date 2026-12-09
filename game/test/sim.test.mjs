@@ -417,3 +417,66 @@ console.log("ผ่าน");
   console.log(`แนวหน้า: ยึด${POINT_KINDS[pt.kind].name} · ดันเจี้ยนชั้น ${F.dungeons[0].floor} · เมืองรองที่ระยะ ${Math.round(Math.hypot(tx - nat.cx, ty - nat.cy))} ช่อง · หอคอยยิง ${500 - foe.hp}`);
   console.log("แนวหน้า: ผ่าน");
 }
+{
+  const { generateWorld, passable } = await import("../src/world.js");
+  const { createSim, step, command, serializeSim, restoreSim } = await import("../src/sim.js");
+  const { frontier, threat, raidLvl } = await import("../src/frontier.js");
+  const { CLASSES, CFG } = await import("../src/config.js");
+  const { lifeMax } = await import("../src/war.js");
+  const { createAction, enter, enterCave, leaveCave, update } = await import("../src/action.js");
+  const w = generateWorld(), orig = w.tile.slice(), s = createSim(w), n = w.n, A = s.nations[1], B = s.nations[2], run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
+  run(61 + 180); const cls = Object.keys(CLASSES)[0], YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4;
+  const men = s.people.filter(p => p.nation === 1 && p.alive && (s.t - p.born) / YEAR >= 16).slice(0, 4); for (const p of men) { p.cls = cls; p.lvl = 6; p.xp = 0; }
+  const near = (x, y) => men.forEach((p, i) => { p.x = x + 1.5 + (i % 2); p.y = y + 0.5 + (i >> 1); p.path = null; p.state = "idle"; });
+  // ตีคน
+  const v = s.people.find(p => p.nation === 2 && p.alive && !p.cls && (s.t - p.born) / YEAR >= 16); near(v.x, v.y);
+  for (const p of men) { const r = command(s, { type: "assault", nation: 1, person: p.id, kind: "p", id: v.id }); if (!r.ok) throw new Error("สั่งโจมตีคนไม่ได้: " + r.error); }
+  run(120); if (v.alive || !(A.kills >= 1)) throw new Error("สั่งโจมตีแล้วเป้าหมายต้องตาย " + JSON.stringify([v.alive, v.life, A.kills, men.map(p => [p.state, p.atk])]));
+  if (men.some(p => p.atk)) throw new Error("เป้าหมายตายแล้วคำสั่งโจมตีต้องจบ");
+  // ตีอาคาร
+  const hb = s.buildings.find(b => b.nation === 2 && b.type === "house"); if (!hb) throw new Error("ประเทศเป้าหมายต้องมีบ้าน");
+  near(hb.x, hb.y); for (const p of men) { p.life = undefined; const r = command(s, { type: "assault", nation: 1, person: p.id, kind: "b", id: hb.id }); if (!r.ok) throw new Error("สั่งโจมตีอาคารไม่ได้: " + r.error); }
+  run(400); if (hb.type !== "gone") throw new Error("อาคารต้องพัง " + JSON.stringify([hb.hp, hb.type, men.map(p => [p.alive, p.state, p.atk && p.atk.k])]));
+  if (command(s, { type: "assault", nation: 1, person: men[0].id, kind: "b", id: B.capital.id }).ok) throw new Error("เมืองหลวงต้องสั่งตีตรงไม่ได้");
+  s.pacts.push([1, 2, 1]); if (command(s, { type: "assault", nation: 1, person: men[0].id, kind: "p", id: s.people.find(p => p.nation === 2 && p.alive && (s.t - p.born) / YEAR >= 16).id }).ok) throw new Error("มีสนธิสัญญาต้องตีไม่ได้"); s.pacts.pop();
+  // ตีสัตว์ประหลาด และคำสั่งเดินยกเลิกคำสั่งโจมตี
+  const alive = men.filter(p => p.alive); if (alive.length < 2) throw new Error("ทหารตายเกือบหมด");
+  const bx = A.cx + 5, by = A.cy + 5; alive.forEach((p, i) => { p.x = bx + 1 + i * 0.3; p.y = by + 0.5; p.path = null; p.state = "idle"; p.life = undefined; });
+  const foe = { id: s.nextId++, kind: "wolf", lvl: 1, x: bx + 0.5, y: by + 0.5, hp: 5000, max: 5000, dmg: 1, target: 1, hold: s.t + 1e6, gone: false }; s.beasts.push(foe);
+  for (const p of alive) if (!command(s, { type: "assault", nation: 1, person: p.id, kind: "m", id: foe.id }).ok) throw new Error("สั่งตีสัตว์ประหลาดไม่ได้");
+  run(40); if (!(foe.hp < 5000)) throw new Error("ต้องทำความเสียหายสัตว์ประหลาด");
+  command(s, { type: "move", nation: 1, person: alive[0].id, x: A.cx, y: A.cy + 3 }); run(3); if (alive[0].atk) throw new Error("สั่งเดินต้องยกเลิกคำสั่งโจมตี");
+  foe.gone = true; run(2);
+  // เครื่องยิงหินเดินไปกับกองทัพ
+  s.buildings.push({ id: s.buildings.length, nation: 1, type: "siege", kind: "siege", x: 2, y: 2, progress: 0, growth: 0, worker: 0, gone: false });
+  A.troops = 3; A.units = [0, 0, 0]; const ra = command(s, { type: "attack", nation: 1, target: 2, count: 3 }); if (!ra.ok) throw new Error("ยกทัพไม่ได้ " + ra.error);
+  if (s.beasts.filter(b => b.cat && b.from === 1).length !== 1) throw new Error("มีโรงเครื่องยิงหินต้องมีเครื่องยิงหิน 1 คันไปกับทัพ");
+  // เมืองรองเฉพาะทาง: คาราวานขนของกลับเมืองหลวง และถูกดักปล้นได้
+  const tx = A.cx + 60 < n - 5 ? A.cx + 60 : A.cx - 60, town = { id: s.buildings.length, nation: 1, type: "store", kind: "town", town: true, x: tx, y: A.cy, progress: 0, growth: 0, worker: 0, gone: false }; s.buildings.push(town);
+  if (!command(s, { type: "townSpec", nation: 1, building: town.id, spec: "iron" }).ok || command(s, { type: "townSpec", nation: 1, building: town.id, spec: "xx" }).ok) throw new Error("เลือกการผลิตเมืองรองผิด");
+  while (s.t % 1440 !== 0) run(1);
+  const cv = s.caravans.find(c => c.town && c.from === 1); if (!cv || cv.g !== "iron") throw new Error("เมืองรองต้องส่งคาราวาน");
+  const thief = s.people.find(p => p.nation === 3 && p.alive && (s.t - p.born) / YEAR >= 16); thief.cls = cls; thief.lvl = 1; thief.controlled = true;       // ยืนนิ่งกลางทาง
+  cv.x = A.cx + (tx - A.cx) * 0.75; cv.y = A.cy + 1.5; thief.x = cv.x + (A.cx < tx ? -9 : 9); thief.y = cv.y; const i0 = s.nations[3].iron, q0 = cv.qty; run(60);
+  if (!cv.raided || !(s.nations[3].iron > i0)) throw new Error("นักสู้ที่ดักอยู่ต้องปล้นคาราวานได้ " + JSON.stringify(cv));
+  thief.controlled = false; const ir = A.iron; run(12 * 60); if (s.caravans.includes(cv) || !(A.iron > ir)) throw new Error("คาราวานต้องถึงเมืองหลวง");
+  // ระดับภัย
+  if (threat(s) !== 1) throw new Error("ต้นฤดูกาลระดับภัยต้องเป็น 1"); s.realm.t0 -= 20 * YEAR; if (threat(s) !== 21 || raidLvl(s) !== 11) throw new Error("ระดับภัยต้องเพิ่มปีละ 1 " + threat(s)); s.realm.t0 += 20 * YEAR;
+  const s2 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(s, orig)))); if (!s2.buildings.some(b => b.town && b.spec === "iron")) throw new Error("บันทึกเมืองรองเฉพาะทางแล้วโหลดกลับไม่ตรง");
+  // ถ้ำดันเจี้ยน: ผังต่อถึงกัน ผู้เฝ้าอยู่ห้องใน ปราบแล้วได้ของถ้ำ ออกมากลับที่ปากถ้ำ
+  const F = frontier(s), a = createAction(s), hero = s.people.find(p => p.nation === 1 && p.alive && p.cls); hero.controlled = true; hero.lvl = 30;
+  if (!s.beasts.some(b => b.dg === 0)) throw new Error("ต้องมีผู้เฝ้าดันเจี้ยน");
+  hero.x = F.dungeons[0].x + 0.5; hero.y = F.dungeons[0].y + 1.5; const hx = hero.x, hy = hero.y; enter(a, hero); a.onSlay = () => {};
+  for (let fl = 1; fl <= 10; fl++) { enterCave(a, fl % 3, fl, "ถ้ำ"); const C = a.cave, seen = new Uint8Array(C.n * C.n), q = [Math.floor(C.exit.y) * C.n + Math.floor(C.exit.x)]; seen[q[0]] = 1;
+    while (q.length) { const i = q.pop(); for (const j of [i - 1, i + 1, i - C.n, i + C.n]) if (!seen[j] && passable(C.tile[j])) { seen[j] = 1; q.push(j); } }
+    if (!seen[Math.floor(C.boss.y) * C.n + Math.floor(C.boss.x)]) throw new Error("ผังถ้ำชั้น " + fl + " ต้องเดินถึงห้องผู้เฝ้าได้"); if (a.monsters.length < 8) throw new Error("ในถ้ำต้องมีสัตว์ประหลาด"); leaveCave(a); }
+  if (Math.abs(hero.x - hx) > 0.01 || Math.abs(hero.y - hy) > 0.01) throw new Error("ออกจากถ้ำต้องกลับมาที่ปากถ้ำ");
+  enterCave(a, 0, 1, "ถ้ำ"); a.monsters.length = 0; const inp = { mx: 0, my: 0, attack: false, skill: false, potion: false, path: -1 }; update(a, 0.05, inp);
+  const gm = a.monsters.find(m => m.beast && m.beast.dg === 0); if (!gm || Math.hypot(gm.x - a.cave.boss.x, gm.y - a.cave.boss.y) > 5) throw new Error("ผู้เฝ้าต้องอยู่ห้องในสุดของถ้ำ");
+  hero.x = gm.x; hero.y = gm.y + 0.9; a.face.x = 0; a.face.y = -1; gm.hp = 1; inp.attack = true; hero.hp = 1e6;
+  for (let i = 0; i < 80 && !a.cave.won; i++) update(a, 0.05, inp);
+  if (!a.cave.won || ![...a.bag.items, ...Object.values(a.bag.eq)].some(it => it && it.q === 4)) throw new Error("ปราบผู้เฝ้าในถ้ำต้องได้ของถ้ำ " + JSON.stringify([a.cave.won, gm.hp]));
+  run(2); if (F.dungeons[0].floor !== 2) throw new Error("ปราบผู้เฝ้าแล้วดันเจี้ยนต้องขึ้นชั้น");
+  console.log(`สงครามตรง: สังหาร ${A.kills} · ทำลายอาคาร ${A.razed} · คาราวานเมืองรองถูกปล้น ${q0 - cv.qty} · ของถ้ำ ${Object.values(a.bag.eq).filter(it => it.q === 4).map(it => it.name).join()}`);
+  console.log("สงครามตรง: ผ่าน");
+}

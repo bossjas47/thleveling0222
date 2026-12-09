@@ -3,6 +3,7 @@
 import { stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, RULER, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
+import { stepAssault, mend, warCommand, dailyTowns, ambush } from "./war.js";
 import { rollEvents, stepBeasts, castCurse, sendTroops, news } from "./events.js";
 import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBirth, allied, takeUnits, relate, assignHomes } from "./society.js";
 import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, farmMul, knows, rulerRank, bound, win } from "./realm.js";
@@ -421,8 +422,11 @@ function stepPerson(s, p, c, night) {
   }
 
   if (p.controlled) return;                        // ผู้เล่นสิงร่างอยู่ ไม่ต้องคิดเอง
+  if (p.life !== undefined) mend(s, p);
+  if (p.atk && p.order < 0) { if (stepAssault(s, p, API)) return; if (!p.alive) return; }      // คำสั่งโจมตีมาก่อนกิจวัตร
+  else if (p.state === "assault") p.state = "idle";
   if (p.order >= 0) {                              // คำสั่งเดินจากผู้เล่น
-    releaseWork(s, p); p.wait = 0;
+    releaseWork(s, p); p.wait = 0; p.atk = null;
     if (!goTo(s, p, p.order, "ordered", 60000)) p.state = "idle";
     p.order = -1;
   }
@@ -539,7 +543,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); assignHomes(s);
+  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); assignHomes(s);
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
@@ -565,7 +569,7 @@ function stepCamps(s) {
     if (b.progress >= u.every) { b.progress = 0; nat.troops++; nat.gold -= hire; logEvent(s, nat.id, `${u.building}ผลิต${u.name}เพิ่ม 1 (รวม ${nat.troops})`); }
   }
 }
-const API = { news, addPerson, rand, kill, logEvent, ageYears, ringSearch, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
+const API = { news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
 // เริ่มฤดูกาลใหม่: ทุกประเทศกลับไปเริ่มต้นพร้อมกัน เวลาเดินต่อ ผู้เล่นยังครองประเทศเดิม ทำเนียบผู้ชนะยังอยู่
 function resetSeason(s) {
   const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), dirty = s.dirty, events = s.events;
@@ -584,7 +588,7 @@ export function step(s) {
   for (let i = 0; i < people.length; i++) if (people[i].alive) stepPerson(s, people[i], c, night);
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); }
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -716,7 +720,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 

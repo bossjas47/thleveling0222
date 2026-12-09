@@ -1,13 +1,17 @@
 // แนวหน้า: จุดยุทธศาสตร์กลางแผนที่ ดันเจี้ยนหลายชั้น หอคอยป้องกัน และเมืองรอง (ไม่แตะหน้าจอ ผลซ้ำได้เสมอ)
 import { CFG, MONSTERS, PATHS } from "./config.js";
 import { passable } from "./world.js";
+import { wound } from "./war.js";
 
-const DAY = CFG.DAY, hyp = (x, y) => Math.sqrt(x * x + y * y);
+const DAY = CFG.DAY, YEAR = DAY * CFG.DAYS_PER_SEASON * 4, hyp = (x, y) => Math.sqrt(x * x + y * y);
 // จุดยุทธศาสตร์: ตำแหน่งเป็นสัดส่วนของแผนที่ ชนิดของที่ให้ต่อวัน
 export const POINT_KINDS = { gold: { name: "เหมืองทอง", amt: 40 }, iron: { name: "สายแร่เหล็ก", amt: 12 }, stone: { name: "เหมืองหินใหญ่", amt: 20 }, food: { name: "ทุ่งอุดม", amt: 80 }, wood: { name: "ป่าโบราณ", amt: 50 } };
 const POINTS = [[0.5, 0.5, "gold"], [0.32, 0.5, "iron"], [0.68, 0.5, "stone"], [0.5, 0.32, "food"], [0.5, 0.68, "wood"], [0.36, 0.36, "iron"], [0.64, 0.64, "gold"]];
 const DUNGEONS = [[0.24, 0.3, "ถ้ำเขี้ยวหิน"], [0.76, 0.3, "อุโมงค์ลืมแสง"], [0.5, 0.84, "สุสานใต้พิภพ"]];
 export const DUNGEON_FLOORS = 10, TOWN_RADIUS = 18, TOWER_RANGE = 7;
+// ระดับภัย: เพิ่มปีละ 1 ตลอดฤดูกาล สัตว์ประหลาดทั้งโลกแกร่งขึ้นตาม (ฝูงบุกเมือง จอมอสูร บอสโลก ผู้เฝ้าดันเจี้ยน และสัตว์ป่านอกเมือง)
+export const threat = s => Math.max(1, Math.floor((s.t - s.realm.t0) / YEAR) + 1);
+export const raidLvl = s => Math.min(24, 1 + Math.floor(threat(s) / 2));
 export const townLimit = rank => Math.max(0, rank - 1);              // เจ้าแคว้น 1 เมือง ราชา 2 จักรพรรดิ 3
 export const hasSiege = (s, nat) => s.buildings.some(b => b.nation === nat.id && b.type === "siege");
 
@@ -29,7 +33,7 @@ export function frontier(s) {
   };
   return R.fr;
 }
-const guardianHp = floor => Math.round(MONSTERS.dgboss.hp * (1 + 0.6 * (floor - 1)));
+const guardianHp = (s, floor) => Math.round(MONSTERS.dgboss.hp * (1 + 0.6 * (floor - 1)) * (1 + 0.04 * (threat(s) - 1)));
 
 // ทุกชั่วโมง: ยึดจุดยุทธศาสตร์ตามกำลังคนที่ยืนอยู่ · ผู้เฝ้าดันเจี้ยนเกิดใหม่ · หอคอยยิงผู้บุกรุก
 export function stepFrontier(s, api) {
@@ -51,18 +55,21 @@ export function stepFrontier(s, api) {
   }
   F.dungeons.forEach((d, idx) => {
     if (s.t < d.readyAt || s.beasts.some(b => b.dg === idx)) return;
-    const hp = guardianHp(d.floor), def = MONSTERS.dgboss;
-    s.beasts.push({ id: s.nextId++, kind: "dgboss", lvl: d.floor + 1, x: d.x + 0.5, y: d.y + 0.5, hp, max: hp, dmg: def.dmg * (1 + 0.3 * (d.floor - 1)), target: -1, world: true, dg: idx, hold: 0, gone: false, until: 1e12, hit: {}, aid: {} });
+    const hp = guardianHp(s, d.floor), def = MONSTERS.dgboss;
+    s.beasts.push({ id: s.nextId++, kind: "dgboss", lvl: d.floor + 1, x: d.x + 0.5, y: d.y + 0.5, hp, max: hp, dmg: def.dmg * (1 + 0.3 * (d.floor - 1)) * (1 + 0.02 * (threat(s) - 1)), target: -1, world: true, dg: idx, hold: 0, gone: false, until: 1e12, hit: {}, aid: {} });
   });
   for (const b of s.buildings) {                    // หอคอย: ยิงผู้บุกรุกหรือกองทัพศัตรูที่เข้ามาในระยะ ชั่วโมงละครั้ง
     if (b.type !== "tower") continue;
     const t = s.beasts.find(q => !q.world && !q.gone && q.hp > 0 && q.target === b.nation && hyp(q.x - b.x, q.y - b.y) <= TOWER_RANGE);
-    if (t) { t.hp -= 30 * (b.lv || 1); s.events.push({ type: "siege", x: Math.floor(t.x), y: Math.floor(t.y) }); }
+    if (t) { t.hp -= 30 * (b.lv || 1); s.events.push({ type: "siege", x: Math.floor(t.x), y: Math.floor(t.y) }); continue; }
+    const foe = s.people.find(q => q.alive && q.atk && q.atk.n === b.nation && !q.controlled && hyp(q.x - b.x, q.y - b.y) <= TOWER_RANGE);      // ทหารศัตรูที่บุกเข้ามาตี
+    if (foe) wound(s, api, foe, 30 * (b.lv || 1), `ถูกหอคอยของ${s.nations[b.nation].name}ยิง`);
   }
 }
 // ทุกวัน: จุดที่ถือไว้ให้ของ · เมืองรองเก็บภาษีเพิ่ม · ประเทศที่ระบบคุมออกไปยึดจุดว่างใกล้ตัว
 export function dailyFrontier(s, api) {
-  const F = frontier(s);
+  const F = frontier(s), T = threat(s);
+  if (T > 1 && T % 5 === 0 && F.said !== T) { F.said = T; for (const o of s.nations) if (o.player) api.news(s, o, "raid", `เวลาผ่านไป สัตว์ประหลาดทั่วโลกแกร่งขึ้น ระดับภัยตอนนี้ ${T} ของที่ตกและประสบการณ์ก็มากขึ้นตาม`, o.cx, o.cy, `ระดับภัย ${T}`, "bad"); }
   for (const nat of s.nations) nat.pts = 0;
   for (const pt of F.points) if (pt.owner >= 0) { const nat = s.nations[pt.owner], K = POINT_KINDS[pt.kind]; nat[pt.kind] += K.amt; nat.pts++; if (pt.kind === "gold" && nat.today) nat.today.loot += K.amt; }
   for (const b of s.buildings) if (b.town) { const nat = s.nations[b.nation]; nat.gold += 15; if (nat.today) nat.today.tax += 15; }

@@ -132,6 +132,7 @@
   #pad #bAtk { grid-column:span 2; width:auto; min-width:131px; height:64px; font-size:17px; font-weight:700; background:linear-gradient(#b8402b,#7a2014); box-shadow:inset 1px 1px 0 #e88a72, inset -1px -1px 0 #4a120a; }
   #pad button small { display:block; font-size:10.5px; font-weight:400; color:var(--dim); }
   #leave { position:absolute; right:8px; top:8px; display:none; }
+  #cave { position:absolute; right:8px; top:100px; display:none; min-height:40px; padding:4px 14px; font-size:14px; z-index:3; }
   #enter { position:absolute; right:8px; bottom:8px; display:none; min-height:40px; padding:4px 14px; font-size:14px; z-index:3; } #enter img { vertical-align:-3px; }
   .ptrack { display:grid; grid-template-columns:repeat(10,1fr); gap:3px; margin:6px 0; } .ptrack button { min-height:20px; padding:0; font-size:10px; line-height:1; background:#1c1d17; border:1px solid var(--line); color:var(--dim); box-shadow:none; }
   .ptrack .got { background:linear-gradient(#ffd76a,#b98a2a); color:#2a2208; } .ptrack .next { outline:2px solid #fff6c8; } .ptrack .mile { border-color:#ffd76a; font-weight:bold; } .pinfo { margin:2px 0 6px; font-size:12.5px; color:var(--text); }
@@ -153,6 +154,7 @@
     <div id="feed"></div>
     <div id="hud"><div id="hudname"></div><div class="bar" id="hpbar"><div></div></div><div id="hudhp"></div><div class="bar" id="xpbar"><div></div></div><div id="hudbag"></div></div>
     <button id="leave">กลับโหมดปกครอง</button>
+    <button id="cave" aria-pressed="true"></button>
     <button id="enter" aria-pressed="true">โหมดผู้กล้า</button>
     <button id="bSel" aria-pressed="false">เลือกหน่วย</button>
     <div id="squadbar"><span id="squadtext"></span><button id="sqFight">นักสู้ทั้งหมด</button><button id="sqClear">ยกเลิก</button></div>

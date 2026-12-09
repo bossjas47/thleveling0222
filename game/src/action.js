@@ -3,6 +3,7 @@
 import { CFG, CLASSES, MONSTERS, PATHS } from "./config.js";
 import { T, passable } from "./world.js";
 import { heroMul, skillPower, skillCd, perk } from "./realm.js";
+import { threat } from "./frontier.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
 const HABITAT = {
@@ -26,7 +27,8 @@ export function createAction(sim) {
 
 // ของสวมใส่เป็นชิ้น: 3 ช่อง (อาวุธ เกราะ เครื่องราง) ตกจากสัตว์ประหลาด ยิ่งเลเวลสูงยิ่งดี
 export const SLOTS = { weapon: "อาวุธ", armor: "เกราะ", charm: "เครื่องราง" };
-export const RARITY = [{ name: "ธรรมดา", color: "#d9d3bd", k: 1 }, { name: "ชั้นดี", color: "#7fc0ff", k: 1.6 }, { name: "หายาก", color: "#c79bff", k: 2.4 }, { name: "ตำนาน", color: "#ffb23a", k: 3.6 }];
+export const RARITY = [{ name: "ธรรมดา", color: "#d9d3bd", k: 1 }, { name: "ชั้นดี", color: "#7fc0ff", k: 1.6 }, { name: "หายาก", color: "#c79bff", k: 2.4 }, { name: "ตำนาน", color: "#ffb23a", k: 3.6 }, { name: "ของถ้ำ", color: "#ff5ad0", k: 5 }];
+const RELIC_NAMES = { weapon: "เขี้ยวผู้เฝ้า", armor: "เกราะใต้พิภพ", charm: "ดวงแก่นถ้ำ" };
 const ITEM_NAMES = { weapon: ["คมเขี้ยว", "เหล็กกล้า", "ผ่าพายุ", "กลืนตะวัน"], armor: ["หนังฟอก", "เกล็ดเหล็ก", "ผู้พิทักษ์", "เปลือกมังกร"], charm: ["ลูกปัดไม้", "ตราเงิน", "ดวงตาโบราณ", "หัวใจดวงดาว"] };
 export const eqStat = (a, key) => { let v = 0; for (const slot in SLOTS) { const it = a.bag.eq && a.bag.eq[slot]; if (it) v += it[key] || 0; } return v; };
 function rollItem(a, lvl) {
@@ -34,6 +36,19 @@ function rollItem(a, lvl) {
   const it = { id: a.nextId++, slot, q, lvl, name: `${SLOTS[slot]}${ITEM_NAMES[slot][q]}` };
   if (slot === "weapon") it.atk = Math.round(2 * k); else if (slot === "armor") { it.def = Math.round(1 * k); it.hp = Math.round(6 * k); } else { it.hp = Math.round(10 * k); it.atk = Math.round(0.8 * k); }
   return it;
+}
+// ของถ้ำ: ตกจากผู้เฝ้าดันเจี้ยนเท่านั้น แรงกว่าของคราฟขั้นเดียวกัน ยิ่งชั้นลึกยิ่งแรง
+function relic(a, floor) {
+  const slot = ["weapon", "armor", "charm"][Math.floor(a.rand() * 3)], lvl = floor * 2 + 2, k = RARITY[4].k * (1 + lvl * 0.25);
+  const it = { id: a.nextId++, slot, q: 4, lvl, name: `${RELIC_NAMES[slot]} ชั้น ${floor}` };
+  if (slot === "weapon") it.atk = Math.round(2.2 * k); else if (slot === "armor") { it.def = Math.round(1 * k); it.hp = Math.round(6 * k); } else { it.hp = Math.round(10 * k); it.atk = Math.round(0.8 * k); }
+  return it;
+}
+function give(a, it) {
+  const p = a.hero, cur = a.bag.eq[it.slot];
+  if (!cur || itemScore(it) > itemScore(cur)) { if (cur) a.bag.items.push(cur); a.bag.eq[it.slot] = it; say(a, p.x, p.y - 1.9, `สวม${it.name}`, RARITY[it.q].color); }
+  else { a.bag.items.push(it); say(a, p.x, p.y - 1.9, `ได้${it.name}`, RARITY[it.q].color); }
+  if (a.bag.items.length > 12) { a.bag.items.sort((x, y) => itemScore(y) - itemScore(x)); const out = a.bag.items.pop(); a.bag.gold += 5 * (out.q + 1); }
 }
 export const itemScore = it => (it.atk || 0) * 3 + (it.def || 0) * 4 + (it.hp || 0) * 0.5;
 export const itemText = it => [it.atk ? `โจมตี +${it.atk}` : "", it.def ? `กันภัย +${it.def}` : "", it.hp ? `ชีวิต +${it.hp}` : ""].filter(Boolean).join(" · ");
@@ -54,12 +69,43 @@ export function escort(a, count) {
   const p = a.hero, kind = "troop" + p.nation, def = MONSTERS[kind];
   for (let i = 0; i < count; i++) addAlly(a, kind, def.name, p.x + Math.cos(i * 2.1 + 1) * 1.6, p.y + Math.sin(i * 2.1 + 1) * 1.6, def.hp, def.dmg, def.speed + 0.4, Infinity, def.tint);
 }
-export function leave(a) { a.hero = null; a.allies.length = 0; a.zones.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
+/* ---------- ถ้ำดันเจี้ยน: แผนที่แยก 48×48 สร้างจากเลขดันเจี้ยนและชั้น ทุกคนเห็นผังเดียวกัน ผู้เฝ้าอยู่ห้องในสุด ---------- */
+const CAVE_N = 48, CAVE_KINDS = [["goblin", "wolf", "golem"], ["slime", "skeleton", "goblin"], ["skeleton", "skeleton", "golem"]];
+export function enterCave(a, idx, floor, name) {
+  const p = a.hero, n = CAVE_N, tile = new Uint8Array(n * n).fill(T.PEAK), T0 = threat(a.sim);
+  let seed = (idx * 7919 + floor * 104729 + 12345) | 0;
+  const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), seed | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const dig = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x > 0 && y > 0 && x < n - 1 && y < n - 1) tile[y * n + x] = T.GRASS; };
+  const rooms = [{ x: 24, y: 43, w: 5, h: 4 }];
+  for (let i = 0; i < 5; i++) rooms.push({ x: 8 + Math.floor(rnd() * 32), y: 36 - i * 6 + Math.floor(rnd() * 3), w: 5 + Math.floor(rnd() * 4), h: 4 + Math.floor(rnd() * 3) });
+  rooms.push({ x: 24, y: 6, w: 11, h: 8 });
+  rooms.forEach((r, i) => {
+    dig(r.x - (r.w >> 1), r.y - (r.h >> 1), r.w, r.h);
+    if (i) { const q = rooms[i - 1]; dig(Math.min(q.x, r.x), q.y, Math.abs(q.x - r.x) + 2, 2); dig(r.x, Math.min(q.y, r.y), 2, Math.abs(q.y - r.y) + 2); }
+  });
+  for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
+  a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.corpses.length = 0;
+  a.cave = { n, tile, idx, floor, name, back: { x: p.x, y: p.y }, exit: { x: 24.5, y: 44.5 }, boss: { x: 24.5, y: 6.5 }, won: false };
+  p.x = 24.5; p.y = 43.5; a.allies.forEach((u, i) => { u.x = 23.5 + (i % 3); u.y = 44.5; });
+  const kinds = CAVE_KINDS[idx % 3], lvl = floor * 2 + Math.floor(T0 / 2);
+  for (let i = 1; i < rooms.length - 1; i++) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
+    const r = rooms[i], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < 0.2, hp = Math.round(def.hp * (1 + 0.35 * (lvl - 1)) * (elite ? 2.2 : 1));
+    a.monsters.push({ id: a.nextId++, kind, lvl, x: r.x + (rnd() - 0.5) * (r.w - 2) + 0.5, y: r.y + (rnd() - 0.5) * (r.h - 2) + 0.5, hp, max: hp, elite, dmg: def.dmg * 1.2 * (1 + 0.3 * (lvl - 1)) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
+  }
+}
+export function leaveCave(a) {
+  const c = a.cave; if (!c) return;
+  if (a.hero) { a.hero.x = c.back.x; a.hero.y = c.back.y; a.allies.forEach(u => { u.x = c.back.x; u.y = c.back.y; }); }
+  for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
+  a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.corpses.length = 0; a.cave = null;
+}
+export function leave(a) { if (a.cave) leaveCave(a); a.hero = null; a.allies.length = 0; a.zones.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
 
 function walkable(a, x, y, hero) {
-  const n = a.sim.world.n;
+  const w = a.cave || a.sim.world, n = w.n;
   if (!(x >= 0 && y >= 0 && x < n && y < n)) return false;
-  const t = a.sim.world.tile[(y | 0) * n + (x | 0)];
+  const t = w.tile[(y | 0) * n + (x | 0)];
+  if (a.cave) return passable(t);
   if (hero && (a.buff.wyrm > 0 || (a.buff.bridge > 0 && t <= T.WATER))) return true;   // ร่างมังกรบินได้ทุกที่ สะพานน้ำแข็งเดินบนน้ำได้
   return passable(t);
 }
@@ -69,20 +115,21 @@ function capitalDist(a, x, y) {
   return d;
 }
 function moveBy(a, o, dx, dy, wildOnly) {
-  const ok = (x, y) => walkable(a, x, y, o === a.hero) && (!wildOnly || capitalDist(a, x, y) > WILD - 2);
+  const ok = (x, y) => walkable(a, x, y, o === a.hero) && (!wildOnly || a.cave || capitalDist(a, x, y) > WILD - 2);
   if (ok(o.x + dx, o.y)) o.x += dx;
   if (ok(o.x, o.y + dy)) o.y += dy;
 }
 const say = (a, x, y, text, color) => a.texts.push({ x, y, text, color, t: 0 });
 
 function spawn(a) {
+  if (a.cave) return;                               // ในถ้ำมีสัตว์ประหลาดประจำห้องอยู่แล้ว ไม่เกิดเพิ่ม
   const h = a.hero, ang = a.rand() * 6.283, d = 12 + a.rand() * 9, x = h.x + Math.cos(ang) * d, y = h.y + Math.sin(ang) * d;
   if (!walkable(a, x, y)) return;
   const cd = capitalDist(a, x, y);
   if (cd < WILD) return;
   const kinds = HABITAT[a.sim.world.tile[(y | 0) * a.sim.world.n + (x | 0)]];
   if (!kinds) return;
-  const kind = kinds[Math.floor(a.rand() * kinds.length)], def = MONSTERS[kind], lvl = 1 + Math.floor((cd - WILD) / 22);
+  const kind = kinds[Math.floor(a.rand() * kinds.length)], def = MONSTERS[kind], ring = Math.floor((cd - WILD) / 22), lvl = 1 + ring + Math.floor((threat(a.sim) - 1) * Math.min(1, 0.25 + ring * 0.25) / 2);   // ยิ่งไกลเมืองและยิ่งนานยิ่งโหด
   const elite = a.rand() < 0.12;                    // จ่าฝูง: ถึกและแรงกว่า ให้ของมากกว่า
   const hp = Math.round(def.hp * (1 + 0.35 * (lvl - 1)) * (elite ? 2.2 : 1));
   a.monsters.push({ id: a.nextId++, kind, lvl, x, y, hp, max: hp, elite, dmg: def.dmg * 1.2 * (1 + 0.3 * (lvl - 1)) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
@@ -105,6 +152,7 @@ function hit(a, m, dmg, kx, ky) {
   say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), crit ? "#ffd24a" : "#ffffff");
   a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx) });
   if (m.hp > 0) return;
+  if (m.beast && m.beast.dg !== undefined && a.cave) { a.cave.won = true; a.bag.potions += 2; give(a, relic(a, a.cave.floor)); a.events.push({ type: "levelup", x: p.x, y: p.y }); }   // ผู้เฝ้าล้ม: ของถ้ำหนึ่งชิ้น
   const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, gold = Math.round(def.gold * ek * m.lvl * (0.7 + a.rand() * 0.6) * (PATHS[a.hero.nation].hunt || 1));
   a.events.push({ type: "poof", x: m.x, y: m.y });
   a.corpses.push({ x: m.x, y: m.y, kind: m.kind, lvl: m.lvl, max: m.max, dmg: m.dmg, t: 30 });
@@ -116,10 +164,7 @@ function hit(a, m, dmg, kx, ky) {
   else if (r < 0.16 && a.bag.weapon < 9) { a.bag.weapon++; say(a, p.x, p.y - 1.6, `ได้อาวุธดีขึ้น (+${a.bag.weapon})`, "#ffd24a"); }
   else if (r < 0.2 && a.bag.armor < 9) { a.bag.armor++; say(a, p.x, p.y - 1.6, `ได้เกราะดีขึ้น (+${a.bag.armor})`, "#8fd0ff"); }
   else if (r < 0.34) {                               // ของสวมใส่เป็นชิ้น: ดีกว่าที่ใส่อยู่ก็ใส่ให้เลย กระเป๋าเก็บได้ 12 ชิ้น
-    const it = rollItem(a, m.lvl), cur = a.bag.eq[it.slot];
-    if (!cur || itemScore(it) > itemScore(cur)) { if (cur) a.bag.items.push(cur); a.bag.eq[it.slot] = it; say(a, p.x, p.y - 1.9, `สวม${it.name}`, RARITY[it.q].color); }
-    else { a.bag.items.push(it); say(a, p.x, p.y - 1.9, `ได้${it.name}`, RARITY[it.q].color); }
-    if (a.bag.items.length > 12) { a.bag.items.sort((x, y) => itemScore(y) - itemScore(x)); const out = a.bag.items.pop(); a.bag.gold += 5 * (out.q + 1); }
+    give(a, rollItem(a, m.lvl));
   }
   while (p.xp >= xpNeed(p.lvl)) {
     p.xp -= xpNeed(p.lvl); p.lvl++; p.hp = maxHp(a, p);
@@ -310,7 +355,7 @@ export function update(a, dt, input) {
   if (!p.alive) { a.fallen = { name: p.name, lvl: p.lvl, by: null }; leave(a); return; }   // ตายจากเหตุอื่น เช่น อดอาหารหรือแก่
   const c = CLASSES[p.cls];
   for (let i = 0; i < 3; i++) a.pcd[i] -= dt;
-  for (const k in a.buff) if (a.buff[k] > 0) { a.buff[k] -= dt; if (k === "bridge" && a.buff[k] <= 0 && !passable(a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)])) a.buff[k] = 0.3; }   // สะพานไม่หายกลางน้ำ
+  for (const k in a.buff) if (a.buff[k] > 0) { a.buff[k] -= dt; if (k === "bridge" && a.buff[k] <= 0 && !a.cave && !passable(a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)])) a.buff[k] = 0.3; }   // สะพานไม่หายกลางน้ำ
   for (let i = a.corpses.length - 1; i >= 0; i--) if ((a.corpses[i].t -= dt) <= 0) a.corpses.splice(i, 1);
   a.atkCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt;
 
@@ -338,7 +383,7 @@ export function update(a, dt, input) {
       if (s.burn) a.zones.push({ type: "fire", x: m.x, y: m.y, r: 2, life: 4, max: 4, dps: s.burn, tick: 0 });
       if (s.splash) { sweep(a, m.x, m.y, s.splash, s.dmg); a.events.push({ type: "blast", x: m.x, y: m.y, size: s.splash }); } else hit(a, m, s.dmg, s.vx / d, s.vy / d);
     }
-    if (m || s.life <= 0 || !walkable(a, s.x, s.y + 0.4) && a.sim.world.tile[((s.y + 0.4) | 0) * a.sim.world.n + (s.x | 0)] >= T.MOUNT) a.shots.splice(i, 1);
+    if (m || s.life <= 0 || !walkable(a, s.x, s.y + 0.4) && (a.cave || a.sim.world.tile[((s.y + 0.4) | 0) * a.sim.world.n + (s.x | 0)] >= T.MOUNT)) a.shots.splice(i, 1);
   }
 
   // สัตว์ประหลาด
@@ -366,9 +411,10 @@ export function update(a, dt, input) {
     if (u.lunge > 0) u.lunge -= dt;
   }
   // ฝูงที่บุกเมือง (มาจากตัวจำลอง) เข้ามาอยู่ในการต่อสู้เมื่ออยู่ใกล้
-  for (const b of a.sim.beasts) if (!b.wrapped && !b.dead && !b.gone && b.hp > 0 && Math.hypot(b.x - p.x, b.y - p.y) < 30) {
-    b.wrapped = true;
-    a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: b.x, y: b.y, hp: b.hp, max: b.max, dmg: b.dmg, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });
+  if (a.cave && (p.x < 0 || p.y < 0 || p.x >= CAVE_N || p.y >= CAVE_N || !passable(a.cave.tile[(p.y | 0) * CAVE_N + (p.x | 0)]))) { p.x = 24.5; p.y = 43.5; }   // ซิงก์ใหม่กลางถ้ำ: กลับไปยืนปากทาง
+  for (const b of a.sim.beasts) if (!b.wrapped && !b.dead && !b.gone && b.hp > 0 && (a.cave ? b.dg === a.cave.idx : b.dg === undefined && Math.hypot(b.x - p.x, b.y - p.y) < 30)) {
+    b.wrapped = true; const at = a.cave ? a.cave.boss : b;
+    a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: at.x, y: at.y, hp: b.hp, max: b.max, dmg: b.dmg, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });
   }
   a.spawnIn -= dt;
   if (a.spawnIn <= 0) { a.spawnIn = 0.4; if (a.monsters.length < 10) spawn(a); }
@@ -384,11 +430,11 @@ export function update(a, dt, input) {
     if (b && (b.gone || b.hp <= 0) && m.hp > 0) m.hp = 0;                    // ชาวบ้านปราบไปแล้ว
     if (b && b.world && b.hp < m.hp) { const d0 = m.hp - b.hp; m.hp -= d0; if (m.rep !== undefined) m.rep -= d0; }     // บอสโลก: คนอื่นตีไปแล้วเท่าไร ตามให้ตรง
     const credit = () => { const d0 = b.hp - Math.max(0, m.hp); if (d0 > 0) { b.hit[p.nation] = (b.hit[p.nation] || 0) + d0; b.hp -= d0; } b.hold = a.sim.t + 3; };   // เล่นคนเดียว: นับความเสียหายที่เราทำกับบอสโลก
-    if (m.hp <= 0 || heroD > 34) { if (b) { b.wrapped = false; if (m.hp <= 0) { b.dead = true; if (a.onBeast) a.onBeast(b, m, true); else if (b.world) { credit(); b.hp = 0; b.gone = true; } else { b.hp = 0; b.gone = true; } } } a.monsters.splice(i, 1); continue; }
+    if (m.hp <= 0 || heroD > 34 && !a.cave) { if (b) { b.wrapped = false; if (m.hp <= 0) { b.dead = true; if (a.onBeast) a.onBeast(b, m, true); else if (b.world) { credit(); b.hp = 0; b.gone = true; } else { b.hp = 0; b.gone = true; } } } a.monsters.splice(i, 1); continue; }
     if (b) {
-      if (heroD > SIGHT + 3) { m.x = b.x; m.y = b.y; m.hp = Math.min(m.hp, b.hp); continue; }   // ยังไกล ให้ตัวจำลองพาเดิน
+      if (heroD > SIGHT + 3) { if (!a.cave) { m.x = b.x; m.y = b.y; } m.hp = Math.min(m.hp, b.hp); continue; }   // ยังไกล ให้ตัวจำลองพาเดิน
       if (a.onBeast) a.onBeast(b, m, false); else if (b.world) credit(); else { b.hold = a.sim.t + 3; b.x = m.x; b.y = m.y; b.hp = m.hp; }
-      if (b.world) { const lx = m.x - b.x, ly = m.y - b.y, ld = Math.hypot(lx, ly); if (ld > 4) { m.x = b.x + lx / ld * 4; m.y = b.y + ly / ld * 4; } }   // บอสโลกไม่ออกห่างจากจุดเกิด
+      if (b.world) { const o = a.cave ? a.cave.boss : b, lx = m.x - o.x, ly = m.y - o.y, ld = Math.hypot(lx, ly); if (ld > 4) { m.x = o.x + lx / ld * 4; m.y = o.y + ly / ld * 4; } }   // บอสโลกไม่ออกห่างจากจุดเกิด
     }
     m.flash -= dt; m.cd -= dt;
     if (m.kx || m.ky) { moveBy(a, m, m.kx * dt, m.ky * dt); m.kx *= 0.8; m.ky *= 0.8; if (Math.abs(m.kx) + Math.abs(m.ky) < 0.2) m.kx = m.ky = 0; }

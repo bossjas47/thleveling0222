@@ -88,7 +88,7 @@ function stepCaravans(s, api) {
     const c = s.caravans[i], to = s.nations[c.to], dx = to.cx + 0.5 - c.x, dy = to.cy + 1.5 - c.y, d = Math.sqrt(dx * dx + dy * dy);
     if (d < 1.5) {
       to[c.g] += c.qty; s.caravans.splice(i, 1);
-      api.news(s, to, "trade", `คาราวานจาก${s.nations[c.from].name}มาถึง ได้${GOODS[c.g] ? GOODS[c.g].name : "ทอง"} ${Math.floor(c.qty)}`, to.cx, to.cy, "คาราวานมาถึง", "good");
+      api.news(s, to, "trade", `คาราวานจาก${c.town ? "เมืองรอง" : s.nations[c.from].name}มาถึง ได้${GOODS[c.g] ? GOODS[c.g].name : "ทอง"} ${Math.floor(c.qty)}`, to.cx, to.cy, "คาราวานมาถึง", "good");
       continue;
     }
     const sp = Math.min(d, knows(s.nations[c.from], "logistics") ? 13 : 9); c.x += dx / d * sp; c.y += dy / d * sp;     // เรียกชั่วโมงละครั้ง
