@@ -82,7 +82,7 @@ export const skillLeft = h => Math.floor(h.lvls / 2) + rankOf(h) * 2 - Object.va
 // ช่อง 0..2 = สกิลประจำสาย · ช่อง 3 = สกิลอาชีพ · ปลดแล้วติดตัวผู้เล่นข้ามร่าง
 const towerDone = (h, n) => Math.max(h.tower || 1, ((n && n.tower) || 0) + 1) - 1;
 export const AS_REQ = {
-  3: { lvl: 3, text: "ล่าสัตว์ประหลาดครบ 15 ตัว", have: h => [h.kills, 15] },
+  3: { lvl: 1, text: "ได้ตั้งแต่เริ่มเล่น", have: () => [1, 1] },      // สกิลอาชีพมีให้ใช้ตั้งแต่แรก ผู้เล่นใหม่จะได้ไม่เจอปุ่มล็อกทั้งแถว
   0: { lvl: 8, text: "ล้มตัวหัวหน้า 3 ตัว", have: h => [h.elites, 3] },
   1: { lvl: 16, text: "ผ่านหอคอยนิรันดร์ชั้น 5", have: (h, n) => [towerDone(h, n), 5] },
   2: { lvl: 26, text: "ปิดเกต 1 ครั้ง หรือร่วมปราบบอสโลก 1 ครั้ง", have: (h, n) => [(h.gates || 0) + (n ? (n.gatesWon || 0) + (n.bossKills || 0) : 0), 1] },

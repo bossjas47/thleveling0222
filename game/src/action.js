@@ -5,7 +5,7 @@ import { T, passable } from "./world.js";
 import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
 import { cursed } from "./peril.js";
-import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountSpeed, weatherOf, WEATHER } from "./extra.js";
+import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, weatherOf, WEATHER, crewOf, crewAdd, crewXp, crewStats } from "./extra.js";
 import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, asLv, asPow, asCd, asSync, asUse, tire, AS_REQ } from "./hunter.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
@@ -55,7 +55,7 @@ const instMod = a => (a.cave && a.cave.inst && a.cave.inst.mod) || "";
 const M = (a, p) => {
   const m = mods(a.bag, p.cls);
   if (a.buff.awake > 0) { m.atk *= awakePow(awakeLv(a.bag)); m.speed *= 1.2; m.cd *= 0.7; }
-  if (a.mounted) m.speed *= mountSpeed(mountOf(a.bag) ? mountOf(a.bag).lvl : 1);
+  if (a.mounted) { const mt = mountOf(a.bag); m.speed *= mt ? mountSpeed(mt.lvl, mt.kind) : 1.5; }
   if (outdoor(a)) { const w = weatherOf(a.sim), W = WEATHER[w]; if (W.safe && !W.safe.includes(p.nation)) { if (w === "blizzard") m.speed *= 0.85; else if (w === "acid") m.taken *= 1.1; else if (w === "fog") m.crit -= 0.1; else if (w === "heat") m.potion *= 0.75; } }
   if (instMod(a) === "glass") { m.atk *= 1.3; m.taken *= 1.5; }
   const G = a.sim.realm && a.sim.realm.grand; if (G) for (const r of G.relics) if (r.owner === p.nation) { if (r.id === 0) m.atk *= 1.1; else if (r.id === 1) m.taken *= 0.9; else m.cd *= 0.9; }
@@ -99,6 +99,7 @@ export function enter(a, person) {
   if (!(person.hp > 0)) person.hp = maxHp(a, person);
   a.atkCd = a.skillCd = a.guard = a.swing = 0; a.pcd = [0, 0, 0]; a.buff = {}; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0;
   a.allies = a.army.map((u, i) => ({ ...u, x: person.x + Math.cos(i * 2.1) * 1.5, y: person.y + Math.sin(i * 2.1) * 1.5, hp: u.max, life: Infinity, cd: 0, flash: 0, dirX: 1, src: u }));
+  crewOf(a.bag).forEach((c, i) => { if (!c.on || !MONSTERS[c.kind]) return; const st = crewStats(c, MONSTERS[c.kind], !!BOSSY[c.kind]); Object.assign(addAlly(a, c.kind, `${MONSTERS[c.kind].name} ${"★".repeat(c.star)} ลว.${c.lvl}`, person.x + Math.cos(i * 2.1 + 1) * 1.8, person.y + Math.sin(i * 2.1 + 1) * 1.8, st.hp, st.dmg, (MONSTERS[c.kind].speed || 3) + 1.2, Infinity), { crew: c.id }); });
   const pet = a.bag.pet; if (pet && MONSTERS[pet.kind]) Object.assign(addAlly(a, pet.kind, `สัตว์เลี้ยง ${MONSTERS[pet.kind].name}`, person.x - 1, person.y + 0.6, Math.round(pet.max * 1.5), pet.dmg * 1.2, MONSTERS[pet.kind].speed + 1.2, Infinity), { pet: true });
 }
 // หน่วยพิเศษจากค่ายประจำสายเดินตามผู้ปกครองออกไปสู้ (สูงสุด count หน่วย อยู่จนกว่าจะออกจากร่าง)
@@ -145,6 +146,7 @@ function walkable(a, x, y, hero) {
   if (!(x >= 0 && y >= 0 && x < n && y < n)) return false;
   const t = w.tile[(y | 0) * n + (x | 0)];
   if (a.cave) return passable(t);
+  if (hero && a.mounted && mountDef(a.bag) && mountDef(a.bag).climb) return true;   // พาหนะปีนเขา
   if (hero && t <= T.WATER) return true;             // ผู้กล้าว่ายน้ำได้ (ช้าลง และสู้ไม่ได้ระหว่างว่าย)
   if (hero && (a.buff.wyrm > 0 || (a.buff.bridge > 0 && t <= T.WATER))) return true;   // ร่างมังกรบินได้ทุกที่ สะพานน้ำแข็งเดินบนน้ำได้
   return passable(t);
@@ -185,7 +187,7 @@ function hit(a, m, dmg, kx, ky) {
   if (!m.pvp && m.hp < m.max * 0.3) dmg = Math.round(dmg * hm.exec);
   if (a.el && !m.pvp) {                              // ธาตุ: ติดสถานะ หรือชนกับธาตุเดิมเกิดปฏิกิริยา
     if (m.el && m.elU < a.now) m.el = null;
-    let k = outdoor(a) && WEATHER[weatherOf(a.sim)].el === a.el ? 1.2 : 1; const had = m.el, rx = applyEl(m, a.el); m.elU = a.now + 6;
+    let k = outdoor(a) && WEATHER[weatherOf(a.sim)].el === a.el ? 1.2 : 1; const had = m.el, rx = applyEl(m, a.el); m.elU = a.now + 6; m.lel = a.el;
     if (rx) { k *= REACT_MUL; say(a, m.x, m.y - 1.5, rx, ELEMENTS[a.el].color); if (a.el === "shock" || had === "shock") m.cd = Math.max(m.cd, 1.2); a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 0.8 }); }
     dmg = Math.round(dmg * k);
   }
@@ -202,9 +204,14 @@ function hit(a, m, dmg, kx, ky) {
   m.hp -= dmg; m.flash = 0.14; m.kx = kx * (m.elite ? 2 : 5); m.ky = ky * (m.elite ? 2 : 5);
   for (const o of a.monsters) if (o !== m && !o.pvp && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) < (p.lvl <= 3 ? 3.5 : 7)) o.alert = 6;     // ตีตัวหนึ่ง ทั้งฝูงรู้ตัว
   say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), crit ? "#ffd24a" : "#ffffff");
-  a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx) });
+  a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx), crit, el: a.el });
   if (m.hp > 0) return;
   const guardian = !!(a.cave && (m.inst || (m.beast && m.beast.dg !== undefined)));
+  if (!m.beast && MONSTERS[m.kind] && ((m.inst && a.rand() < 0.2) || (!m.inst && m.elite && a.rand() < 0.1))) {      // จับเป็นลูกน้อง
+    const r = crewAdd(a.bag, m.kind, m.lvl);
+    if (!r.full) { say(a, p.x, p.y - 3.4, r.dup ? `${MONSTERS[m.kind].name} ดาวขึ้นเป็น ${r.c.star}` : `ได้ลูกน้อง ${MONSTERS[m.kind].name}`, "#ffd24a"); if (a.onCrew) a.onCrew(r); }
+  }
+  for (const c of crewXp(a.bag, 2 + m.lvl * 2)) say(a, p.x, p.y - 3, `${MONSTERS[c.kind].name} เลเวล ${c.lvl}`, "#9fe8ff");
   if (guardian || (m.elite && a.rand() < 0.06)) { const id = addRune(a.bag, a.rand()); say(a, p.x, p.y - 2.6, `ได้${RUNES[id].name}`, "#9fe8ff"); }
   if (m.inst && a.cave) { a.cave.won = true; a.bag.potions += 1; a.events.push({ type: "levelup", x: p.x, y: p.y }); if (a.onInst) a.onInst(a.cave.inst); }
   else if (guardian) { a.cave.won = true; a.bag.potions += 2; give(a, relic(a, a.cave.floor)); a.events.push({ type: "levelup", x: p.x, y: p.y }); }   // ผู้เฝ้าล้ม: ของถ้ำหนึ่งชิ้น
@@ -264,8 +271,32 @@ function nearest(a, range) {
 }
 const shoot = (a, ang, dmg, c, kind) => a.shots.push({ x: a.hero.x, y: a.hero.y - 0.4, vx: Math.cos(ang) * c.atk.speed, vy: Math.sin(ang) * c.atk.speed, life: c.atk.range / c.atk.speed, dmg, splash: c.atk.splash || 0, kind });
 
+// ท่าเปิดร่างตื่นพลังประจำสาย
+function awakeBurst(a, p) {
+  const n = p.nation, pw = power(a, p); a.el = PATH_EL[n];
+  if (n === 0) for (let k = 0; k < 3; k++) addAlly(a, "skeleton", "ทหารโครงกระดูกตื่นพลัง", p.x + Math.cos(k * 2.1) * 1.6, p.y + Math.sin(k * 2.1) * 1.6, 80 + p.lvl * 16, 10 + p.lvl * 3, 3.4, 25, "shadow");
+  else if (n === 1) { a.buff.hunt = AWAKE_TIME; sweep(a, p.x, p.y, 4, pw * 1.5); }
+  else if (n === 2) { p.hp = Math.min(maxHp(a, p), p.hp + Math.round(maxHp(a, p) * 0.35)); a.buff.frenzy = AWAKE_TIME; }
+  else if (n === 3) a.zones.push({ type: "toxic", x: p.x, y: p.y, r: 5, life: 12, max: 12, dps: pw * 0.5, tick: 0 });
+  else if (n === 4) { for (const m of a.monsters) if (!m.inst && Math.hypot(m.x - p.x, m.y - p.y) < 7) m.frozen = 4; a.zones.push({ type: "frost", x: p.x, y: p.y, r: 6, life: 8, max: 8, dps: pw * 0.2, tick: 0, slow: 1 }); }
+  else if (n === 5) a.zones.push({ type: "meteor", x: p.x, y: p.y, r: 5, life: 6, max: 6, dps: pw * 0.9, tick: 0 });
+  else sweep(a, p.x, p.y, 6, pw * 2.5);
+  for (let k = 0; k < 6; k++) a.events.push({ type: "blast", x: p.x + Math.cos(k * 1.05) * 2.6, y: p.y + Math.sin(k * 1.05) * 2.6, size: 1.8 });
+  a.events.push({ type: "blast", x: p.x, y: p.y, size: 3 });
+}
+// สกิลธาตุทิ้งสนามธาตุไว้บนพื้น และมีผลกับสิ่งแวดล้อมตรงนั้น
+function field(a, p) {
+  const el = a.el; if (!el) return;
+  const t = nearest(a, 8), x = t ? t.x : p.x + a.face.x * 2, y = t ? t.y : p.y + a.face.y * 2, pw = power(a, p);
+  const tl = a.cave ? T.GRASS : a.sim.world.tile[(y | 0) * a.sim.world.n + (x | 0)], near = (k) => { if (a.cave) return false; const w = a.sim.world; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const X = (p.x | 0) + dx, Y = (p.y | 0) + dy; if (X >= 0 && Y >= 0 && X < w.n && Y < w.n && w.tile[Y * w.n + X] <= k) return true; } return false; };
+  if (el === "fire") { const wood = tl === T.FOREST; a.zones.push({ type: "fire", x, y, r: wood ? 3 : 2, life: wood ? 8 : 4, max: wood ? 8 : 4, dps: pw * 0.25, tick: 0, env: 1 }); if (wood) say(a, x, y - 1.6, "ไฟลามป่า", "#ff8a3c"); }
+  else if (el === "frost") { a.zones.push({ type: "frost", x, y, r: 2.4, life: 5, max: 5, dps: pw * 0.1, tick: 0, slow: 1, env: 1 }); if (near(T.WATER)) { a.buff.bridge = Math.max(a.buff.bridge || 0, 8); say(a, p.x, p.y - 2.2, "น้ำกลายเป็นน้ำแข็ง", "#8fd8ff"); } }
+  else if (el === "venom") { const gr = tl === T.GRASS || tl === T.FOREST; a.zones.push({ type: "toxic", x, y, r: 2.2, life: gr ? 8 : 5, max: gr ? 8 : 5, dps: pw * 0.2, tick: 0, env: 1 }); }
+  else if (el === "shock") { const wet = near(T.WATER) || weatherOf(a.sim) === "acid"; if (wet) { sweep(a, x, y, 4, pw * 0.5); say(a, x, y - 1.6, "ไฟฟ้าลัดน้ำ", "#ffe45c"); } a.zones.push({ type: "shock", x, y, r: wet ? 4 : 2, life: 1.2, max: 1.2, dps: 0, tick: 9, env: 1 }); }
+  else if (el === "dark") a.zones.push({ type: "dark", x, y, r: 2.4, life: 5, max: 5, dps: pw * 0.15, tick: 0, slow: 1, env: 1 });
+}
 function attack(a) {
-  a.el = null; a.mounted = false;
+  a.el = a.buff.awake > 0 ? PATH_EL[a.hero.nation] : null; a.mounted = false;
   const p = a.hero, c = CLASSES[p.cls], k = c.atk, tgt = nearest(a, k.kind === "shot" ? k.range : k.range + 1.2);
   if (tgt) { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
   const dir = Math.atan2(a.face.y, a.face.x);
@@ -406,7 +437,7 @@ function hurtHero(a, m) {
   p.hp -= dmg; a.calm = 0; a.hurt = 0.25; a.mounted = false; if (!(a.buff.awake > 0)) a.rage = Math.min(100, a.rage + 5);
   say(a, p.x, p.y - 1.2, `-${dmg}`, "#ff6a5a");
   if (p.hp > 0) return;
-  a.fallen = { name: p.name, lvl: p.lvl, by: MONSTERS[m.kind].name }; a.fallen.lost = Math.floor(a.bag.gold * 0.1); a.bag.gold -= a.fallen.lost;      // ตายเสียทองที่พก 10%
+  a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by: MONSTERS[m.kind].name }; a.fallen.lost = Math.floor(a.bag.gold * 0.1); a.bag.gold -= a.fallen.lost;      // ตายเสียทองที่พก 10%
   a.events.push({ type: "poof", x: p.x, y: p.y });
   a.onSlay(p.id, `ถูก${MONSTERS[m.kind].name}สังหาร`);
   a.army.splice(0, Math.ceil(a.army.length / 2));                 // ร่างตาย ทหารเงาสลายครึ่งหนึ่ง
@@ -424,7 +455,7 @@ export function strike(a, raw, by) {
   p.hp -= dmg; a.calm = 0; a.hurt = 0.25; a.mounted = false; if (!(a.buff.awake > 0)) a.rage = Math.min(100, a.rage + 5);
   say(a, p.x, p.y - 1.2, `-${dmg}`, "#ff6a5a");
   if (p.hp > 0) return;
-  a.fallen = { name: p.name, lvl: p.lvl, by }; a.fallen.lost = Math.floor(a.bag.gold * 0.1); a.bag.gold -= a.fallen.lost;
+  a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by }; a.fallen.lost = Math.floor(a.bag.gold * 0.1); a.bag.gold -= a.fallen.lost;
   a.events.push({ type: "poof", x: p.x, y: p.y });
   a.onSlay(p.id, `ถูก${by}สังหาร`);
   a.army.splice(0, Math.ceil(a.army.length / 2));
@@ -436,7 +467,7 @@ export function update(a, dt, input) {
   for (let i = a.texts.length - 1; i >= 0; i--) { const t = a.texts[i]; t.t += dt; if (t.t > 1.1) a.texts.splice(i, 1); }
   const p = a.hero;
   if (!p) return;
-  if (!p.alive) { a.fallen = { name: p.name, lvl: p.lvl, by: null }; leave(a); return; }   // ตายจากเหตุอื่น เช่น อดอาหารหรือแก่
+  if (!p.alive) { a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by: null }; leave(a); return; }   // ตายจากเหตุอื่น เช่น อดอาหารหรือแก่
   const c = CLASSES[p.cls];
   for (let i = 0; i < 3; i++) a.pcd[i] -= dt;
   for (const k in a.buff) if (a.buff[k] > 0) { a.buff[k] -= dt; if (k === "bridge" && a.buff[k] <= 0 && !a.cave && !passable(a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)])) a.buff[k] = 0.3; }   // สะพานไม่หายกลางน้ำ
@@ -444,7 +475,10 @@ export function update(a, dt, input) {
   a.atkCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt; if (a.second > 0) a.second -= dt;
 
   a.now += dt; if (a.cave) { a.cave.time = (a.cave.time || 0) + dt; a.mounted = false; if (instMod(a) === "bleed" && p.hp > 1) p.hp = Math.max(1, p.hp - maxHp(a, p) * 0.01 * dt); }
-  a.swim = !a.cave && !(a.buff.wyrm > 0) && !(a.buff.bridge > 0) && a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)] <= T.WATER;
+  { const md = mountDef(a.bag), tl = a.cave ? T.GRASS : a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)];
+    if (md && md.climb && !a.cave && !a.mounted && tl > T.WATER && !passable(tl)) a.mounted = true;      // ยืนอยู่บนเขา ต้องอยู่บนหลังพาหนะต่อ
+    a.ride = a.mounted && md ? md : null; }
+  a.swim = !a.cave && !(a.ride && a.ride.swim) && !(a.buff.wyrm > 0) && !(a.buff.bridge > 0) && a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)] <= T.WATER;
   if (a.swim) { input = { ...input, attack: false, skill: false, path: -1 }; a.mounted = false; }
   const len = Math.hypot(input.mx, input.my);
   a.moving = len > 0.15;
@@ -454,16 +488,20 @@ export function update(a, dt, input) {
     if (a.swing <= 0) { a.face.x = input.mx / len; a.face.y = input.my / len; }
   }
   if (input.attack && a.atkCd <= 0) attack(a);
-  if (!a.bag.h || !a.bag.h.as) asSync(a.bag, p.lvl, a.sim.nations[p.nation]);
-  if (input.awake && a.rage >= 100 && !(a.buff.awake > 0)) { a.rage = 0; a.buff.awake = AWAKE_TIME; say(a, p.x, p.y - 2.4, "ตื่นพลัง!", "#ffe9a0"); a.events.push({ type: "levelup", x: p.x, y: p.y }); }
+  if (!a.bag.h || !a.bag.h.as || !a.bag.h.as[3]) asSync(a.bag, p.lvl, a.sim.nations[p.nation]);
+  if (input.awake && a.rage >= 100 && !(a.buff.awake > 0)) { a.rage = 0; a.buff.awake = AWAKE_TIME; say(a, p.x, p.y - 2.4, "ตื่นพลัง!", "#ffe9a0"); a.events.push({ type: "levelup", x: p.x, y: p.y }); awakeBurst(a, p); }
   const cast = (i, cd) => {                          // ผลของรูนหลังใช้สกิลช่อง i: พักสั้นลง เสียงสะท้อน ฟื้นเลือด
     const r = a.rm; a.rm = null; a.mounted = false; cd *= r.cd;
     if (r.echo && a.rand() < r.echo) { cd = 0.4; say(a, p.x, p.y - 2.2, "เสียงสะท้อน", "#9fe8ff"); }
     if (r.vamp) p.hp = Math.min(maxHp(a, p), p.hp + Math.round(maxHp(a, p) * r.vamp));
+    if (r.split) { const t = nearest(a, 8) || p, d = power(a, p) * 0.35; for (let k = 0; k < 3; k++) { const x = t.x + Math.cos(k * 2.09 + a.now) * 1.6, y = t.y + Math.sin(k * 2.09 + a.now) * 1.6; sweep(a, x, y, 1.7, d); a.events.push({ type: "blast", x, y, size: 1.5 }); } }
+    if (r.nova) { sweep(a, p.x, p.y, 3.3, power(a, p) * 0.6); for (const m of a.monsters) { const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 1; if (d < 3.5 && !m.inst) { m.kx = dx / d * 9; m.ky = dy / d * 9; } } a.events.push({ type: "blast", x: p.x, y: p.y, size: 3 }); }
+    field(a, p);
     train(a, i); return cd;
   };
-  if (input.skill && a.skillCd <= 0 && skillOpen(a, 3)) { a.rm = runeMods(a.bag, 3); a.el = a.rm.el; skill(a); a.skillCd = cast(3, a.skillCd); }
-  if (input.path >= 0 && a.pcd[input.path] <= 0 && skillOpen(a, input.path) && (a.rm = runeMods(a.bag, input.path), a.el = a.rm.el || PATH_EL[p.nation], true)) { if (pathSkill(a, input.path)) a.pcd[input.path] = cast(input.path, PATHS[p.nation].skills[input.path].cd * skillCd(a.sim.nations[p.nation], input.path) * M(a, p).cd * asCd(asLv(a.bag, input.path))); else a.rm = null; }
+  const pre = () => { if (a.rm.pull) { for (const m of a.monsters) { const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy); if (m.hp > 0 && !m.inst && d > 1.6 && d < 5.5) moveBy(a, m, -dx * (1 - 1.5 / d), -dy * (1 - 1.5 / d)); } a.events.push({ type: "dark", x: p.x, y: p.y }); } };
+  if (input.skill && a.skillCd <= 0 && skillOpen(a, 3)) { a.rm = runeMods(a.bag, 3); a.el = a.rm.el; pre(); skill(a); a.skillCd = cast(3, a.skillCd); }
+  if (input.path >= 0 && a.pcd[input.path] <= 0 && skillOpen(a, input.path) && (a.rm = runeMods(a.bag, input.path), a.el = a.rm.el || PATH_EL[p.nation], pre(), true)) { if (pathSkill(a, input.path)) a.pcd[input.path] = cast(input.path, PATHS[p.nation].skills[input.path].cd * skillCd(a.sim.nations[p.nation], input.path) * M(a, p).cd * asCd(asLv(a.bag, input.path))); else a.rm = null; }
   if (input.potion && a.bag.potions > 0 && p.hp < maxHp(a, p) && instMod(a) !== "nopot") { a.bag.potions--; const amt = Math.round(maxHp(a, p) * (perk(a.sim.nations[p.nation], 60) ? 0.75 : 0.5) * M(a, p).potion); p.hp = Math.min(maxHp(a, p), p.hp + amt); say(a, p.x, p.y - 1.2, `+${amt}`, "#7dff9a"); a.events.push({ type: "heal", x: p.x, y: p.y }); }
   if (a.calm > 5) p.hp = Math.min(maxHp(a, p), p.hp + maxHp(a, p) * (perk(a.sim.nations[p.nation], 30) ? 0.06 : 0.03) * dt);
 
@@ -521,6 +559,7 @@ export function update(a, dt, input) {
   }
   // ฝูงที่บุกเมือง (มาจากตัวจำลอง) เข้ามาอยู่ในการต่อสู้เมื่ออยู่ใกล้
   if (a.cave && (p.x < 0 || p.y < 0 || p.x >= CAVE_N || p.y >= CAVE_N || !passable(a.cave.tile[(p.y | 0) * CAVE_N + (p.x | 0)]))) { p.x = 24.5; p.y = 43.5; }   // ซิงก์ใหม่กลางถ้ำ: กลับไปยืนปากทาง
+  for (const m of a.monsters) if (m.beast && m.beast.rx && m.beast.rx !== m.rxSeen) { m.rxSeen = m.beast.rx; say(a, m.x, m.y - 3, "ปฏิกิริยาร่วม! ×1.5", "#ffd24a"); a.events.push({ type: "blast", x: m.x, y: m.y, size: 3 }); }
   for (const b of a.sim.beasts) if (!b.wrapped && !b.dead && !b.gone && b.hp > 0 && (a.cave ? !a.cave.inst && b.dg === a.cave.idx : b.dg === undefined && Math.hypot(b.x - p.x, b.y - p.y) < 30)) {
     b.wrapped = true; const at = a.cave ? a.cave.boss : b;
     a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: at.x, y: at.y, hp: b.hp, max: b.max, dmg: b.dmg * (b.world || b.dg !== undefined ? 1 : 2), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });

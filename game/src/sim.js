@@ -802,7 +802,12 @@ export function command(s, cmd) {
       const b = s.beasts.find(q => q.id === cmd.id);
       if (!b) return fail("ไม่พบเป้าหมาย");
       if (b.world) {                                 // บอสโลก: หลายคนตีพร้อมกัน จึงรายงานเป็นความเสียหายที่เพิ่ม
-        const d = num(cmd.dmg) ? Math.max(0, Math.min(b.hp, cmd.dmg)) : 0;
+        let d = num(cmd.dmg) ? Math.max(0, cmd.dmg) : 0;
+        if (BEAST_EL[cmd.el]) {                        // ธาตุจากต่างอาณาจักรมาเจอกันบนบอสโลก: ปฏิกิริยาร่วม แรง 1.5 เท่า
+          if (b.el && b.el !== cmd.el && b.elBy !== nat.id && s.t - b.elT <= 8) { d = Math.round(d * 1.5); b.el = null; b.rx = s.t; }
+          else { b.el = cmd.el; b.elBy = nat.id; b.elT = s.t; }
+        }
+        d = Math.min(b.hp, d);
         b.hp -= d; b.hit[nat.id] = (b.hit[nat.id] || 0) + d; b.hold = s.t + 3;
         if (b.hp <= 0) { b.hp = 0; b.gone = true; }
         return { ok: true };
@@ -817,6 +822,7 @@ export function command(s, cmd) {
   return grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
+const BEAST_EL = { fire: 1, frost: 1, venom: 1, shock: 1, dark: 1 };
 
 const num = v => typeof v === "number" && Number.isFinite(v);
 // สถานะร่างที่ผู้เล่นสิงอยู่ (ไม่กระทบการจำลอง เพราะร่างที่ถูกสิงไม่ถูกตัวจำลองขยับ)

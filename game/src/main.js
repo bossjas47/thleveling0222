@@ -10,6 +10,7 @@ import { TOWN_SPECS, lifeMax } from "./war.js";
 import { gradeRGB } from "./grade.js";
 import * as HN from "./hunter.js";
 import * as EX from "./extra.js";
+import { createJuice } from "./juice.js";
 import { grand, RELICS as GRELICS, WONDERS, WONDER_PARTS } from "./grand.js";
 import { civic, roadPlan, LUX, LAWS, LAW_MAX, law, CLASSES3, SPELLS, knowsSpell, manaCap, RELICS, routeMax, routeIncome, LEARN_ESS } from "./civic.js";
 import { ENGINES, eng, morale, moraleName, war2, ransomCost, SUPPLY_RANGE } from "./siege.js";
@@ -51,6 +52,7 @@ const act = createAction(sim), hart = buildHeroArt(NATIONS);
 const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, awake: false, path: -1 }, keys = new Set();
 let stick = null;                        // จอยสติ๊กลอย: { id, x0, y0, x, y } หน่วยพิกเซลจอ
 const fxl = createFxLayer();
+const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
@@ -435,9 +437,10 @@ function drawPerson(p, walk) {
 
 /* ---------- โหมดสิงร่าง: วาดตัวเอก สัตว์ประหลาด ลูกธนู และตัวเลข ---------- */
 // วงพลังค้างพื้น และแผ่นน้ำแข็งใต้เท้าตอนใช้สะพานน้ำแข็ง
-const ZCOL = { toxic: "120,220,60", frost: "150,215,255", fire: "255,120,40", meteor: "255,90,30" };
+const ZCOL = { toxic: "120,220,60", frost: "150,215,255", fire: "255,120,40", meteor: "255,90,30", shock: "255,228,92", dark: "120,70,220" };
 function drawZones() {
   const s = cam.s;
+  juice.drawDecals(ctx, cam);
   for (const z of act.zones) {
     const a = Math.min(1, z.life / 1.5) * (0.2 + 0.06 * Math.sin(performance.now() / 180));
     ctx.fillStyle = `rgba(${ZCOL[z.type]},${a})`; ctx.strokeStyle = `rgba(${ZCOL[z.type]},${a * 2.5})`; ctx.lineWidth = 2 * dpr;
@@ -516,7 +519,7 @@ function drawHero(p, A) {
     ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 12 * k, 13 * k, 17 * k, 0, 0, 6.283); ctx.fill();
   }
   if (p === act.hero && act.buff.awake > 0) { const pu = 0.25 + 0.12 * Math.sin(now / 90); ctx.fillStyle = `rgba(255,233,160,${pu})`; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 12 * k, 15 * k, 20 * k, 0, 0, 6.283); ctx.fill(); ctx.strokeStyle = sim.nations[p.nation].color; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s, 12 * k, 5 * k, 0, 0, 6.283); ctx.stroke(); }
-  if (p === act.hero && act.mounted) { const MA = hart.monsters.wolf, mw = MA.w * k * 1.25, mh = MA.h * k * 1.25, mf = A.moving ? Math.floor(now / 130) % 2 : 0; ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 5 * k)); if (flip) ctx.scale(-1, 1); ctx.drawImage(MA.img, mf * MA.w, 0, MA.w, MA.h, -mw / 2, -mh, mw, mh); ctx.restore(); }
+  if (p === act.hero && act.mounted) { const MA = hart.monsters[EX.mountDef(act.bag) ? EX.mountDef(act.bag).art : "wolf"] || hart.monsters.wolf, mw = MA.w * k * 1.25, mh = MA.h * k * 1.25, mf = A.moving ? Math.floor(now / 130) % 2 : 0; ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 5 * k)); if (flip) ctx.scale(-1, 1); ctx.drawImage(MA.img, mf * MA.w, 0, MA.w, MA.h, -mw / 2, -mh, mw, mh); ctx.restore(); }
   const f = A.moving ? 1 + (Math.floor(now / 140) % 2) : 0, w = HERO.w * k, h = HERO.h * k;
   const swim = !(p === act.hero && act.cave) && !(A.buff.bridge > 0) && world.tile[Math.floor(p.y) * n + Math.floor(p.x)] <= T.WATER;
   if (swim) { const rx = Math.round(cam.x + p.x * s), ry = Math.round(cam.y + p.y * s + 2 * k), g = (now / 500) % 1; ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - g)})`; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.ellipse(rx, ry, (8 + 8 * g) * k, (3 + 3 * g) * k, 0, 0, 6.283); ctx.stroke(); ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.ellipse(rx, ry, 7 * k, 2.5 * k, 0, 0, 6.283); ctx.stroke(); }
@@ -712,6 +715,7 @@ document.getElementById("cave").onclick = () => {
 };
 function drawShotsAndTexts() {
   const s = cam.s, k = s / 16;
+  juice.draw(ctx, cam, cv.width, cv.height);
   for (const sh of act.shots) {
     const im = hart.shots[sh.kind] || hart.shots.bow;
     ctx.save(); ctx.translate(Math.round(cam.x + sh.x * s), Math.round(cam.y + sh.y * s)); ctx.rotate(Math.atan2(sh.vy, sh.vx));
@@ -1042,8 +1046,21 @@ function openHunter(page) {
     if (page === "form") { const L = EX.awakeLv(B), mt = EX.mountOf(B);
       return choose("ร่างตื่นพลังและพาหนะ", `ตื่นพลัง: ตีศัตรูและโดนตีจะสะสมเกจ เต็ม 100% แล้วกดปุ่ม "ตื่นพลัง" ได้ ${EX.AWAKE_TIME} วินาที โจมตีแรงขึ้น เร็วขึ้น 20% พักสกิลสั้นลง 30% · พาหนะ: ขี่แล้วเดินทางเร็วขึ้น ลงเองเมื่อโจมตี ใช้สกิล หรือโดนตี ขี่ในถ้ำไม่ได้ · ผลึกใต้พิภพ ${h.shard || 0} · ขนนกฟ้า ${h.feather || 0}`, [
         { html: `<b>ร่างตื่นพลัง ขั้น ${L}/${EX.AWAKE_MAX}</b><span>โจมตี ×${EX.awakePow(L).toFixed(2)}${L < EX.AWAKE_MAX ? ` · อัปเป็นขั้น ${L + 1}: ผลึกใต้พิภพ ${EX.awakeCost(L)} (ได้จากโลกใต้พิภพ)` : " · สูงสุดแล้ว"}</span>`, off: L >= EX.AWAKE_MAX || (h.shard || 0) < EX.awakeCost(L), fn: () => { if (EX.awakeUp(B)) { toast(`ร่างตื่นพลังเป็นขั้น ${L + 1}`); sfx("level"); } re("form")(); } },
-        mt ? { html: `<b>พาหนะ: หมาป่าศึก ขั้น ${mt.lvl}/${EX.MOUNT_MAX}</b><span>เร็ว ×${EX.mountSpeed(mt.lvl).toFixed(2)}${mt.lvl < EX.MOUNT_MAX ? ` · อัปเป็นขั้น ${mt.lvl + 1}: ขนนกฟ้า ${EX.mountCost(mt.lvl)} (ได้จากเกาะลอยฟ้า)` : " · สูงสุดแล้ว"}</span>`, off: mt.lvl >= EX.MOUNT_MAX || (h.feather || 0) < EX.mountCost(mt.lvl), fn: () => { if (EX.mountUp(B)) { toast(`พาหนะเป็นขั้น ${mt.lvl}`); sfx("level"); } re("form")(); } }
-           : { html: "<b>ซื้อพาหนะ: หมาป่าศึก</b><span>" + EX.MOUNT_PRICE + " ทอง · เดินทางเร็วขึ้น 50%</span>", off: B.gold < EX.MOUNT_PRICE, fn: () => { if (EX.mountBuy(B)) { toast("ได้หมาป่าศึกแล้ว กดปุ่ม \"ขี่พาหนะ\" ทางซ้ายของจอ", "good"); sfx("coin"); } re("form")(); } }, back]); }
+        ...(mt ? [{ html: `<b>อัปพาหนะ ขั้น ${mt.lvl}/${EX.MOUNT_MAX}</b><span>ทุกตัวเร็วขึ้น · ${mt.lvl < EX.MOUNT_MAX ? `อัปเป็นขั้น ${mt.lvl + 1}: ขนนกฟ้า ${EX.mountCost(mt.lvl)} (ได้จากเกาะลอยฟ้า)` : "สูงสุดแล้ว"}</span>`, off: mt.lvl >= EX.MOUNT_MAX || (h.feather || 0) < EX.mountCost(mt.lvl), fn: () => { if (EX.mountUp(B)) { toast(`พาหนะเป็นขั้น ${mt.lvl}`); sfx("level"); } re("form")(); } }] : []),
+        ...Object.keys(EX.MOUNTS).map(k => { const D = EX.MOUNTS[k], own = mt && mt.own.includes(k);
+          return own ? { html: `<b>${mt.kind === k ? "✔ " : ""}${D.name}</b><span>${D.desc} · เร็ว ×${EX.mountSpeed(mt.lvl, k).toFixed(2)}${mt.kind === k ? " · ใช้อยู่" : " · แตะเพื่อเปลี่ยนมาขี่ตัวนี้"}</span>`, off: mt.kind === k, fn: () => { EX.mountPick(B, k); act.mounted = false; re("form")(); } }
+            : { html: `<b>ซื้อ ${D.name}</b><span>${D.desc} · ${D.price} ทอง${D.feather ? ` + ขนนกฟ้า ${D.feather}` : ""}</span>`, off: B.gold < D.price || (h.feather || 0) < D.feather, fn: () => { if (EX.mountBuy(B, k)) { toast(`ได้${D.name}แล้ว กดปุ่ม "ขี่พาหนะ" ทางซ้ายของจอ`, "good"); sfx("coin"); } re("form")(); } }; }),
+        back]); }
+    if (page === "crew") { const L = EX.crewOf(B), got = EX.crewCollect(B, day); if (got.n) { toast(`ลูกน้อง ${got.n} ตัวกลับจากหาของ ได้ ${got.gold} ทอง`, "good"); sfx("coin"); }
+      return choose(`ลูกน้องสะสม ${L.length}/${EX.CREW_MAX}`, `ล้มตัวหัวหน้า (โอกาส 10%) หรือผู้เฝ้าดันเจี้ยน (20%) เพื่อจับเป็นลูกน้อง อยู่กับคุณถาวรแม้เปลี่ยนร่าง · ได้ชนิดซ้ำดาวจะขึ้น (สูงสุด ${EX.STAR_MAX} ดาว) · พาออกรบได้ ${EX.TEAM_MAX} ตัว ตัวที่ออกรบได้ประสบการณ์ · ตัวที่เหลือส่งไปหาของได้ 1 วัน · การจัดทีมมีผลตอนเข้าร่างครั้งถัดไป`, [
+        ...L.map(c => { const D = MONSTERS[c.kind], st = EX.crewStats(c, D, c.kind === "boss" || c.kind === "dgboss" || c.kind === "wboss"); return { html: `<b>${c.on ? "⚔ " : c.away ? "… " : ""}${D.name} ${"★".repeat(c.star)} ลว.${c.lvl}</b><span>พลังชีวิต ${st.hp} · โจมตี ${Math.round(st.dmg)} · ${c.away ? (day >= c.away ? "กลับมาแล้ว" : "ไปหาของ กลับพรุ่งนี้") : c.on ? "อยู่ในทีมออกรบ" : "พักอยู่"}</span>`, fn: () => openHunter("crew:" + c.id) }; }),
+        ...(L.length ? [] : [{ html: "<b>ยังไม่มีลูกน้อง</b><span>ออกไปล้มตัวหัวหน้า (ตัวที่มีชื่อสีทอง) ดู</span>", off: true, fn: () => {} }]), back]); }
+    if (page && page.startsWith("crew:")) { const c = EX.crewOf(B).find(q => q.id === +page.slice(5)); if (!c) return openHunter("crew"); const D = MONSTERS[c.kind];
+      return choose(`${D.name} ${"★".repeat(c.star)} ลว.${c.lvl}`, `ประสบการณ์ ${c.xp}/${EX.crewNeed(c)}`, [
+        { html: `<b>${c.on ? "ให้พัก" : "พาออกรบ"}</b><span>${c.on ? "ออกจากทีม" : `ทีมมีได้ ${EX.TEAM_MAX} ตัว`}</span>`, off: !!c.away || (!c.on && EX.crewOf(B).filter(q => q.on).length >= EX.TEAM_MAX), fn: () => { EX.crewToggle(B, c.id); re("crew")(); } },
+        { html: "<b>ส่งไปหาของ 1 วัน</b><span>กลับมาพร้อมทองและประสบการณ์</span>", off: !!c.away, fn: () => { EX.crewSend(B, c.id, day); toast(`${D.name}ออกไปหาของแล้ว`); re("crew")(); } },
+        { html: "<b>ปล่อยไป</b><span>เอาคืนไม่ได้</span>", off: !!c.away, fn: () => choose(`ปล่อย${D.name}ไปจริงไหม`, "เอาคืนไม่ได้", [{ html: "<b>ปล่อย</b>", fn: () => { EX.crewFree(B, c.id); re("crew")(); } }, { html: "<b>ไม่ปล่อย</b>", fn: () => openHunter("crew") }]) },
+        { html: "<b>กลับ</b>", fn: () => openHunter("crew") }]); }
     if (page === "realm") return choose("ประตูมิติ", "แดนพิเศษนอกแผนที่ ลงได้ทีละชั้น ล้มผู้เฝ้าแล้วชั้นถัดไปจะเปิด · โลกใต้พิภพให้ผลึกใต้พิภพ (อัปร่างตื่นพลัง) · เกาะลอยฟ้าให้ขนนกฟ้า (อัปพาหนะ) · ทั้งสองที่ผู้เฝ้าดรอปรูน", [
       { html: `<b>โลกใต้พิภพ ชั้น ${h.deep || 1}</b><span>ศัตรูเลเวล ${8 + (h.deep || 1) * 2} · ร่างต้องเลเวล 8 ขึ้นไป</span>`, off: !hero || !!act.cave || hero.lvl < 8, fn: () => enterRealm("deep") },
       { html: `<b>เกาะลอยฟ้า ชั้น ${h.sky || 1}</b><span>ศัตรูเลเวล ${14 + (h.sky || 1) * 2} · ร่างต้องเลเวล 14 ขึ้นไป</span>`, off: !hero || !!act.cave || hero.lvl < 14, fn: () => enterRealm("sky") }, back]);
@@ -1079,7 +1096,8 @@ function openHunter(page) {
     { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
     { html: `<b>ผังสกิล</b><span>เหลือ ${HN.skillLeft(h)} แต้ม · 3 สาย 9 สกิล</span>`, fn: () => openHunter("tree") },
     { html: `<b>รูนสลักสกิล</b><span>เปลี่ยนธาตุและผลของสกิล · มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน</span>`, fn: () => openHunter("rune") },
-    { html: `<b>ร่างตื่นพลังและพาหนะ</b><span>ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? "พาหนะขั้น " + EX.mountOf(B).lvl : "ยังไม่มีพาหนะ"}</span>`, fn: () => openHunter("form") },
+    { html: `<b>ร่างตื่นพลังและพาหนะ</b><span>ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name + " ขั้น " + EX.mountOf(B).lvl : "ยังไม่มีพาหนะ"}</span>`, fn: () => openHunter("form") },
+    { html: `<b>ลูกน้องสะสม</b><span>มี ${EX.crewOf(B).length}/${EX.CREW_MAX} ตัว · ออกรบ ${EX.crewOf(B).filter(c => c.on).length}/${EX.TEAM_MAX}</span>`, fn: () => openHunter("crew") },
     { html: `<b>ประตูมิติ</b><span>โลกใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}</span>`, fn: () => openHunter("realm") },
     { html: `<b>ท้าทายประจำวัน</b><span>${EX.dailyMod(sim.world.seed, Math.floor(sim.t / CFG.DAY)).name}${h.dc && h.dc.d === Math.floor(sim.t / CFG.DAY) ? ` · ดีที่สุด ${h.dc.best.toFixed(1)} วิ` : " · ยังไม่ได้ทำวันนี้"}</span>`, fn: () => openHunter("daily") },
     { html: `<b>ซากปริศนา</b><span>${EX.puzzleReady(B, Math.floor(sim.t / CFG.DAY)) ? "จำลำดับสัญลักษณ์ ได้รูน · วันละครั้ง" : "วันนี้ไขไปแล้ว"}</span>`, off: !EX.puzzleReady(B, Math.floor(sim.t / CFG.DAY)), fn: () => puzzleStart() },
@@ -1174,7 +1192,7 @@ function changePath() {
 function unrule() { me = -1; $("ctl").style.display = "none"; $("res").innerHTML = ""; $("res")._h = ""; $("nname").innerHTML = ""; $("nname")._h = ""; pickNation(); }
 $("flag").onclick = () => { if (me >= 0 && !act.hero) grandMenu(); };
 $("bAwk").onclick = () => { input.awake = true; setTimeout(() => { input.awake = false; }, 150); };
-$("bMount").onclick = () => { if (!act.hero || act.cave || act.swim || !EX.mountOf(act.bag)) return; act.mounted = !act.mounted; };
+$("bMount").onclick = () => { if (!act.hero || act.cave || !EX.mountOf(act.bag) || (act.swim && !EX.mountDef(act.bag).swim)) return; act.mounted = !act.mounted; };
 act.onSkill = (nm, L) => { toast(L ? `${nm} ชำนาญขึ้นเป็นระดับ ${L}` : `ปลดล็อกสกิล "${nm}" แล้ว · ใช้บ่อย ๆ ระดับจะขึ้นเอง`, "good"); saveBag(); sfx("level"); };
 // ชั้นหอคอยถัดไป: ใช้ค่าที่สูงกว่าระหว่างกระเป๋ากับสถิติของประเทศที่เก็บในโลก (กระเป๋าหายก็ไม่ต้องเริ่มชั้น 1 ใหม่)
 function towerFloor() { const h = HN.H(act.bag), f = Math.max(h.tower || 1, me >= 0 ? (sim.nations[me].tower || 0) + 1 : 1); h.tower = f; return f; }
@@ -1198,7 +1216,7 @@ act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause 
 function reincarnate() {                           // ร่างตาย: เลือกร่างใหม่ เลเวลเริ่มใหม่ ของอยู่ครบ
   const f = act.fallen; act.fallen = null; unpossess();
   act.texts.length = 0; focusNation(sim.nations[me]); sel = null; renderCard();   // กลับมาดูเมืองของตัวเอง ไม่ค้างอยู่ในหมอกตรงจุดที่ตาย
-  const adults = sim.people.filter(q => q.alive && q.nation === me && ageYears(sim, q) >= CFG.ADULT_AGE).sort((a, b) => (b.lvl || 0) - (a.lvl || 0)).slice(0, 12);
+  const adults = sim.people.filter(q => q.alive && q.id !== f.id && q.nation === me && ageYears(sim, q) >= CFG.ADULT_AGE).sort((a, b) => (b.lvl || 0) - (a.lvl || 0)).slice(0, 12);
   if (!adults.length) return newHero();
   choose(`${f.name} สิ้นชีพ`, `${f.by ? `ถูก${f.by}สังหาร` : "ร่างนี้ตายแล้ว"}ตอนเลเวล ${f.lvl} · เลือกร่างใหม่เพื่อจุติ เลเวลต้องเก็บใหม่${f.lost ? ` เสียทองที่พก ${f.lost}` : ""} · สกิลที่ปลดแล้ว ยา อาวุธ และเกราะอยู่ครบ`,
     adults.map(q => ({ html: `<b>${q.name}</b><span>${q.sex === "M" ? "ชาย" : "หญิง"} ${Math.floor(ageYears(sim, q))} ปี${q.cls ? ` · ${CLASSES[q.cls].name} ลว.${q.lvl}` : ""}</span>`, fn: () => possess(q) })),
@@ -1950,8 +1968,15 @@ function frameBody(now) {
     if (net && act.hero && now - heroAt > 200) { heroAt = now; net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
     const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร
     for (const e of act.events) sfx(e.type === "slash" ? "swing" : e.type === "hit" ? "hit" : e.type === "levelup" ? "level" : e.type === "poof" ? "kill" : "skill");
-    if (act.hurt > 0.2) sfx("hurt");
-    for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.42, e.type === "slash" || e.type === "hit" ? e.ang : 0);
+    if (act.hurt > 0.2) { sfx("hurt"); juice.hurt(); }
+    for (const e of act.events) {
+      if (e.type === "blast") juice.blast(e.x, e.y, e.size || 1, e.el || act.el);
+      else if (e.type === "hit") juice.hit(e.x, e.y, e.ang, e.el, e.crit);
+      else if (e.type === "poof") juice.poof(e.x, e.y);
+      else if (e.type === "levelup") juice.levelup(e.x, e.y);
+      else if (e.type === "dark") juice.blast(e.x, e.y, 0.8, "dark");
+    }
+    for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, e.type === "slash" || e.type === "hit" ? e.ang : 0);
     act.events.length = 0;
     const h = act.hero;
     if (h) { const tx = cv.width / 2 - h.x * cam.s, ty = cv.height / 2 - (h.y - 0.6) * cam.s; cam.x += (tx - cam.x) * Math.min(1, dt * 8); cam.y += (ty - cam.y) * Math.min(1, dt * 8); renderHud(); }
@@ -1974,7 +1999,9 @@ function frameBody(now) {
   sim.events.length = 0;
   const lk = cv.clientWidth + "x" + cv.clientHeight;
   if (lk !== layoutKey) { layoutKey = lk; const ow = cv.width, oh = cv.height; resize(); if (ow > 0 && started) { cam.x += (cv.width - ow) / 2; cam.y += (cv.height - oh) / 2; } }
-  draw(c);
+  juice.tick(dt, act.hero ? act.zones : null);
+  const sh = act.hero ? juice.offset(14 * dpr) : [0, 0]; cam.x += sh[0]; cam.y += sh[1];
+  try { draw(c); } finally { cam.x -= sh[0]; cam.y -= sh[1]; }
   if (now - uiAt > 250) { uiAt = now; renderUI(c); }
 }
 // ถ้ามีข้อผิดพลาดในเฟรมใด เกมต้องไม่ค้างทั้งจอ: แจ้งข้อความให้เห็นแล้วเดินเฟรมต่อไป
@@ -2064,7 +2091,7 @@ function startNet(room, name, pin) {
     beastAt.set(b.id, now);
     if (b.world) {                                 // บอสโลก: ส่งเฉพาะความเสียหายที่เราทำเพิ่ม เพราะหลายคนตีพร้อมกัน
       const d = Math.round((m.rep === undefined ? b.hp : m.rep) - Math.max(0, m.hp)); if (d <= 0 && !dead) return;
-      m.rep = Math.max(0, m.hp); return net.order({ type: "beast", id: b.id, dmg: Math.max(0, d) });
+      m.rep = Math.max(0, m.hp); const el = m.lel; m.lel = null; return net.order(el ? { type: "beast", id: b.id, dmg: Math.max(0, d), el } : { type: "beast", id: b.id, dmg: Math.max(0, d) });
     }
     net.order(dead ? { type: "beast", id: b.id, gone: true } : { type: "beast", id: b.id, x: +m.x.toFixed(2), y: +m.y.toFixed(2), hp: Math.round(m.hp) });
   };
@@ -2096,4 +2123,4 @@ $("leave").innerHTML = ic("leave") + "กลับโหมดปกครอง
 window.addEventListener("resize", resize);
 resize(); fit();
 (location.protocol.startsWith("http") ? fetch("/api/ping", { cache: "no-store" }).then(r => r.ok && r.text()).then(t => t === "ok") : Promise.resolve(false)).catch(() => false).then(login);
-window.__game = { sim, cam, act, input, possess, focusNation, command: c => order(c), get net() { return net; }, get me() { return me; } };
+window.__game = { EX, HN, sim, cam, act, input, possess, focusNation, command: c => order(c), get net() { return net; }, get me() { return me; } };

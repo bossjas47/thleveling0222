@@ -140,7 +140,7 @@ export class World extends DurableObject {
     const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 40).map(item).filter(Boolean), eq: {} };
     // ความก้าวหน้าสมาคมนักล่าและสัตว์เลี้ยง: เก็บตามที่ส่งมา (จำกัดขนาด) ถ้าไม่ส่งมาให้คงของเดิม
     const keep = (v, max) => { try { const j = JSON.stringify(v); return j && j.length < max ? JSON.parse(j) : null; } catch { return null; } };
-    const h = b.h && typeof b.h === "object" ? keep(b.h, 6000) : null; if (h) bag.h = h; else if (old && old.h) bag.h = old.h;
+    const h = b.h && typeof b.h === "object" ? keep(b.h, 24000) : null; if (h) bag.h = h; else if (old && old.h) bag.h = old.h;
     if (b.pet && typeof b.pet === "object" && typeof b.pet.kind === "string") bag.pet = { kind: b.pet.kind.slice(0, 16), lvl: int(b.pet.lvl, 1, MAXL + 20), max: int(b.pet.max, 1, 1e6), dmg: clamp(Number(b.pet.dmg) || 1, 1, 1e5) };
     for (const slot of ["weapon", "helm", "armor", "gloves", "boots", "charm", "charm2"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === (slot === "charm2" ? "charm" : slot)) bag.eq[slot] = it; }
     pl.saveAt = now; pl.credit = 0;
@@ -160,6 +160,7 @@ export class World extends DurableObject {
     if (cmd.type === "beast") {                      // ความเสียหายต่อผู้บุกรุกต่อครั้งมีเพดานตามเลเวล
       if (!hero) return false;
       const b = this.sim.beasts.find(q => q.id === cmd.id), cap = 150 + 80 * lvl;
+      if (typeof cmd.el !== "string" || cmd.el.length > 8) delete cmd.el;
       if (b && b.world) { delete cmd.gone; delete cmd.hp; delete cmd.x; delete cmd.y; cmd.dmg = clamp(Math.round(Number(cmd.dmg) || 0), 0, cap); if (cmd.dmg < 1) return false; }
       else delete cmd.dmg;
       if (b && !b.world) { if (cmd.gone && b.hp > cap) { delete cmd.gone; cmd.hp = b.hp - cap; } else if (num(cmd.hp)) cmd.hp = Math.max(cmd.hp, b.hp - cap); }

@@ -852,8 +852,8 @@ console.log("ผ่าน");
   ok(ACT.xpNeed(1) === 60 && ACT.xpNeed(10) > 4000, "เส้นประสบการณ์ผิด");
   ok(ACT.gapK(10, 10) === 1 && ACT.gapK(10, 7) === 0.75 && ACT.gapK(30, 1) === 0.1 && ACT.gapK(5, 20) === 1.5, "ตัวคูณตามเลเวลมอนผิด");
   const bag = { gold: 0, items: [], eq: {} }, h = HN.H(bag);
-  ok(HN.asSync(bag, 1, null).length === 0 && !HN.asLv(bag, 3), "ผู้เล่นใหม่ต้องยังไม่มีสกิล");
-  h.kills = 15; ok(HN.asSync(bag, 2, null).length === 0, "เลเวลไม่ถึงต้องยังล็อก"); ok(HN.asSync(bag, 3, null)[0] === 3 && HN.asLv(bag, 3) === 1, "ปลดสกิลอาชีพไม่ได้");
+  ok(HN.asSync(bag, 1, null)[0] === 3 && HN.asLv(bag, 3) === 1 && !HN.asLv(bag, 0), "ผู้เล่นใหม่ต้องได้สกิลอาชีพทันที และสกิลสายยังล็อก");
+  h.kills = 15; ok(HN.asSync(bag, 7, null).length === 0, "เลเวลไม่ถึงต้องยังล็อก");
   h.elites = 3; HN.asSync(bag, 8, null); ok(HN.asLv(bag, 0) === 1 && !HN.asLv(bag, 1), "ปลดสกิลสาย 1 ผิด");
   HN.asSync(bag, 30, { tower: 5, bossKills: 1 }); ok(HN.asLv(bag, 1) === 1 && HN.asLv(bag, 2) === 1, "ปลดสกิลสาย 2 3 ผิด");
   ok(!HN.asUp(bag, 3), "ความชำนาญไม่ถึงต้องยังไม่ขึ้นระดับ"); let up = 0; for (let k = 0; k < 30; k++) up = HN.asUse(bag, 3) || up;
@@ -864,4 +864,52 @@ console.log("ผ่าน");
   const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50 } }; HN.asSync(old, 4, null); ok(HN.asLv(old, 3) === 1 && HN.asLv(old, 0) === 1 && !HN.asLv(old, 1), "ผู้เล่นเก่าต้องได้ช่องตามเลเวล");
   let k = 1; for (let i = 0; i < 31; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
   console.log("ความยากของการเติบโต: ผ่าน");
+}
+
+// ---------- ลูกน้องสะสม พาหนะ รูนรูปทรง ร่างตื่นพลังประจำสาย ปฏิกิริยาร่วมบนบอสโลก ----------
+{
+  const ACT = await import("../src/action.js"), EX = await import("../src/extra.js");
+  const { generateWorld, T, passable } = await import("../src/world.js");
+  const { createSim, step, command, slay } = await import("../src/sim.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const s = createSim(generateWorld()); for (let i = 0; i < 1440 * 3; i++) step(s);
+  // ลูกน้อง
+  const bag0 = { gold: 0, items: [], eq: {} };
+  ok(!EX.crewAdd(bag0, "wolf", 4).dup && EX.crewAdd(bag0, "wolf", 9).dup && EX.crewOf(bag0)[0].star === 2 && EX.crewOf(bag0)[0].lvl === 9, "ลูกน้องชนิดซ้ำต้องดาวขึ้น");
+  for (const k of ["slime", "goblin", "skeleton"]) EX.crewAdd(bag0, k, 3); ok(EX.crewOf(bag0).filter(c => c.on).length === EX.TEAM_MAX, "ทีมออกรบต้องไม่เกิน 3");
+  ok(EX.crewSend(bag0, 1, 5) && !EX.crewToggle(bag0, 1) && EX.crewCollect(bag0, 5).n === 0 && EX.crewCollect(bag0, 6).n === 1 && bag0.gold > 0, "ส่งลูกน้องไปหาของผิด");
+  // พาหนะ
+  bag0.gold = 5000; bag0.h.feather = 9; ok(EX.mountBuy(bag0, "wolf") && EX.mountBuy(bag0, "slime") && EX.mountBuy(bag0, "golem") && !EX.mountBuy(bag0, "golem") && EX.mountOf(bag0).kind === "golem" && EX.mountPick(bag0, "slime") && EX.mountDef(bag0).swim, "ซื้อและเลือกพาหนะผิด");
+  { const old = { gold: 0, items: [], eq: {}, h: { mount: { lvl: 3 } } }; ok(EX.mountOf(old).kind === "wolf" && EX.mountSpeed(3, "wolf") > EX.mountSpeed(3, "golem"), "พาหนะเซฟเก่าต้องเป็นหมาป่า"); }
+  ok(EX.runeMods({ h: { rs: { 3: ["split", "nova"] }, runes: {} } }, 3).split && EX.runeMods({ h: { rs: { 3: ["pull"] }, runes: {} } }, 3).pull, "รูนรูปทรงผิด");
+  // ร่างตื่นพลัง + รูน + สนามธาตุ ทุกสาย ต้องไม่พัง
+  for (let nid = 0; nid < 7; nid++) {
+    const p = s.people.find(q => q.nation === nid && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16);
+    ok(command(s, { type: "possess", nation: nid, person: p.id, cls: "sword" }).ok, "สิงร่างไม่ได้");
+    const a = ACT.createAction(s); a.onSlay = (id, c) => slay(s, id, c); a.bag.h = { as: { 0: 5, 1: 5, 2: 5, 3: 5 }, lvls: 30, st: { str: 20, vit: 40, agi: 0, int: 0, per: 0 }, rs: { 3: ["split", "nova"], 0: ["pull", "frost"], 1: ["shock"], 2: ["venom"] }, runes: {}, crew: [{ id: 1, kind: "wolf", lvl: 5, xp: 0, star: 2, on: 1, away: 0 }], crewId: 1, mount: { lvl: 1, kind: "golem", own: ["golem", "slime"] } };
+    ACT.enter(a, p); ok(a.allies.some(u => u.crew === 1), "ลูกน้องต้องออกมาตอนเข้าร่าง");
+    const nat = s.nations[nid]; p.hp = 1e6;
+    for (let d = 34; d < 90 && Math.hypot(p.x - nat.cx, p.y - nat.cy) < 33; d++) for (let an = 0; an < 6.28; an += 0.3) { const x = nat.cx + Math.cos(an) * d, y = nat.cy + Math.sin(an) * d, t = s.world.tile[(y | 0) * s.world.n + (x | 0)]; if (t >= 2 && t <= 8) { p.x = x; p.y = y; break; } }
+    const mk = (elite) => a.monsters.push({ id: a.nextId++, kind: "goblin", lvl: 5, x: p.x + 1.5, y: p.y, hp: 4000, max: 4000, dmg: 1, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, elite });
+    mk(false); a.rage = 100;
+    const inp = { mx: 0, my: 0, attack: false, skill: false, path: -1, potion: false, awake: true };
+    ACT.update(a, 1 / 60, inp); ok(a.buff.awake > 0, "ตื่นพลังไม่ติด"); inp.awake = false;
+    for (let i = 0; i < 60 * 12 && a.hero; i++) { p.hp = 1e6; inp.skill = i % 90 === 0; inp.path = i % 90 === 30 ? (i / 90 | 0) % 3 : -1; inp.attack = i % 20 === 0; if (i % 90 === 0) { a.skillCd = 0; a.pcd = [0, 0, 0]; if (a.monsters.length < 2) mk(false); } ACT.update(a, 1 / 60, inp); a.events.length = 0; }
+    ok(a.hero, "ร่างต้องยังอยู่"); ok(a.zones.length > 0 || a.dealt > 0, `สาย ${nid}: สกิลต้องทำอะไรสักอย่าง (ว่ายน้ำ ${a.swim} ศัตรู ${a.monsters.length} พักสกิล ${a.skillCd})`);
+    // จับลูกน้องจากตัวหัวหน้า
+    const r0 = a.rand; a.rand = () => 0.01; mk(true); ACT.finish(a, a.monsters[a.monsters.length - 1]); a.rand = r0; ok(EX.crewOf(a.bag).some(c => c.kind === "goblin"), "ล้มตัวหัวหน้าต้องมีโอกาสได้ลูกน้อง");
+    // โกเลมปีนเขา สไลม์ข้ามน้ำ
+    const w = s.world, find = f => { for (let r = 1; r < 300; r++) for (let k = 0; k < 64; k++) { const x = Math.round(p.x + Math.cos(k / 64 * 6.283) * r), y = Math.round(p.y + Math.sin(k / 64 * 6.283) * r); if (x > 2 && y > 2 && x < w.n - 2 && y < w.n - 2 && f(w.tile[y * w.n + x])) return [x + 0.5, y + 0.5]; } return null; };
+    a.monsters.length = 0; a.zones.length = 0; const idle = { mx: 0, my: 0, attack: false, skill: false, path: -1 };
+    const mt = find(t => t >= T.MOUNT); if (mt) { [p.x, p.y] = mt; ACT.update(a, 1 / 60, idle); ok(a.mounted, "อยู่บนเขาต้องขี่โกเลมอยู่"); }
+    const wt = find(t => t <= T.WATER); if (wt) { EX.mountPick(a.bag, "slime"); a.mounted = false; a.buff = {}; [p.x, p.y] = wt; ACT.update(a, 1 / 60, idle); ok(a.swim, "ลงน้ำต้องว่าย"); a.mounted = true; ACT.update(a, 1 / 60, idle); ok(!a.swim && a.mounted, "ขี่สไลม์ต้องไม่ว่ายน้ำ"); }
+    ACT.leave(a); command(s, { type: "release", nation: nid });
+  }
+  // ปฏิกิริยาร่วมบนบอสโลก
+  const b = { id: s.nextId++, kind: "wboss", lvl: 5, x: 10, y: 10, hp: 100000, max: 100000, dmg: 1, target: -1, world: true, hold: 0, gone: false, until: s.t + 9999, hit: {} }; s.beasts.push(b);
+  command(s, { type: "beast", nation: 0, id: b.id, dmg: 100, el: "fire" }); ok(b.hp === 99900 && b.el === "fire", "ธาตุต้องติดบอส");
+  command(s, { type: "beast", nation: 0, id: b.id, dmg: 100, el: "frost" }); ok(b.hp === 99800 && b.el === "frost", "ธาตุของประเทศเดียวกันต้องไม่เกิดปฏิกิริยาร่วม");
+  command(s, { type: "beast", nation: 1, id: b.id, dmg: 100, el: "shock" }); ok(b.hp === 99650 && !b.el && b.rx === s.t, "ต่างประเทศต่างธาตุต้องแรง 1.5 เท่า");
+  command(s, { type: "beast", nation: 1, id: b.id, dmg: 100, el: "bogus" }); ok(b.hp === 99550, "ธาตุปลอมต้องไม่มีผล");
+  console.log("ลูกน้อง พาหนะ รูนรูปทรง ตื่นพลังประจำสาย: ผ่าน");
 }
