@@ -1,0 +1,146 @@
+// สมาคมนักล่า: ความก้าวหน้าของผู้เล่นเอง (ติดตัวข้ามร่าง เก็บใน bag.h)
+// ระดับนักล่า E–S · ภารกิจสมาคมรายวันและค่าหัว · แต้มสถานะ · ผังสกิล · คลาสขั้นสูง · ชุดเซ็ต ตีบวก อัญมณี · ฉายาและความสำเร็จ
+import { CFG, CLASSES, MONSTERS } from "./config.js";
+import { hash } from "./world.js";
+
+export const HRANKS = ["E", "D", "C", "B", "A", "S"], HRANK_REP = [0, 100, 300, 700, 1500, 3000];
+export const STATS = { str: ["พลัง", "โจมตี +2% ต่อแต้ม"], vit: ["กาย", "พลังชีวิต +3% ต่อแต้ม"], agi: ["ว่องไว", "ความเร็ว +1% ต่อแต้ม (สูงสุด 30)"], luk: ["โชค", "คริติคอล +0.5% และทองจากการล่า +2% ต่อแต้ม"] };
+export const TREE = {
+  edge:  { name: "คมกล้า", branch: "สายคม", desc: "โจมตี +6% ต่อขั้น" },
+  crit:  { name: "จุดตาย", branch: "สายคม", need: "edge", desc: "คริติคอล +5% ต่อขั้น" },
+  exec:  { name: "ปลิดชีพ", branch: "สายคม", need: "crit", desc: "ศัตรูที่เลือดต่ำกว่า 30% โดนแรงขึ้น 15% ต่อขั้น" },
+  skin:  { name: "ผิวเหล็ก", branch: "สายเกราะ", desc: "รับความเสียหายน้อยลง 5% ต่อขั้น" },
+  leech: { name: "ดูดกลืน", branch: "สายเกราะ", need: "skin", desc: "ฟื้นเลือด 2% ของความเสียหายที่ทำ ต่อขั้น" },
+  second:{ name: "ลมหายใจสุดท้าย", branch: "สายเกราะ", need: "leech", desc: "รอดจากการโจมตีถึงตาย 1 ครั้ง เหลือเลือด 30% (พัก 180/120/60 วินาที)" },
+  haste: { name: "ร่ายไว", branch: "สายเวท", desc: "สกิลคลาสคูลดาวน์เร็วขึ้น 6% ต่อขั้น" },
+  brew:  { name: "ปรุงยา", branch: "สายเวท", need: "haste", desc: "ยาฟื้นพลังแรงขึ้น 15% ต่อขั้น" },
+  wise:  { name: "ปราชญ์", branch: "สายเวท", need: "brew", desc: "ประสบการณ์ +10% ต่อขั้น" },
+};
+// คลาสขั้นสูง: ร่างเลเวล 20 ขึ้นไปเลือกได้ 1 ใน 2 ต่อคลาส เลือกแล้วติดตัวผู้เล่นตลอดกับคลาสนั้น
+const A = (name, desc, m) => ({ name, desc, ...m });
+export const ADV = {
+  sword:    [A("อัศวินดาบ", "โจมตี +15% ชีวิต +15%", { atk: 1.15, hp: 1.15 }), A("จอมดาบพเนจร", "โจมตี +30% เร็ว +8%", { atk: 1.3, speed: 1.08 })],
+  saber:    [A("นักดาบสายลม", "เร็ว +15% คริติคอล +10%", { speed: 1.15, crit: 0.1 }), A("กระบี่ราชองครักษ์", "โจมตี +20% ชีวิต +10%", { atk: 1.2, hp: 1.1 })],
+  great:    [A("ผู้ทลายกำแพง", "โจมตี +35%", { atk: 1.35 }), A("ยักษ์เหล็ก", "ชีวิต +30% รับความเสียหาย −10%", { hp: 1.3, taken: 0.9 })],
+  shield:   [A("ปราการ", "ชีวิต +35% รับความเสียหาย −15%", { hp: 1.35, taken: 0.85 }), A("อัศวินศักดิ์สิทธิ์", "ชีวิต +15% โจมตี +20%", { hp: 1.15, atk: 1.2 })],
+  fighter:  [A("หมัดเทพ", "โจมตี +25% คริติคอล +8%", { atk: 1.25, crit: 0.08 }), A("นักสู้เหล็กไหล", "ชีวิต +25% เร็ว +8%", { hp: 1.25, speed: 1.08 })],
+  bow:      [A("พรานเหยี่ยว", "คริติคอล +15% โจมตี +10%", { crit: 0.15, atk: 1.1 }), A("นักแม่นธนูหลวง", "โจมตี +28%", { atk: 1.28 })],
+  mage:     [A("จอมเวท", "โจมตี +30% สกิลไวขึ้น 10%", { atk: 1.3, cd: 0.9 }), A("นักเวทศึก", "ชีวิต +30% โจมตี +12%", { hp: 1.3, atk: 1.12 })],
+  healer:   [A("นักบุญ", "ชีวิต +25% สกิลไวขึ้น 20%", { hp: 1.25, cd: 0.8 }), A("ผู้พิพากษา", "โจมตี +30%", { atk: 1.3 })],
+  assassin: [A("เงามรณะ", "คริติคอล +20%", { crit: 0.2 }), A("นักฆ่าพายุ", "เร็ว +12% โจมตี +18%", { speed: 1.12, atk: 1.18 })],
+};
+export const ADV_LVL = 20;
+export const SETS = [
+  { name: "นักล่าเงา", desc: "คริติคอล +8% (2 ชิ้น) / +16% (3 ชิ้น)", crit: 0.08 },
+  { name: "ผู้พิทักษ์", desc: "รับความเสียหาย −10% (2 ชิ้น) / −20% (3 ชิ้น)", taken: 0.1 },
+  { name: "จอมเวท", desc: "สกิลคลาสไวขึ้น 12% (2 ชิ้น) / 24% (3 ชิ้น)", cd: 0.12 },
+  { name: "ราชันย์", desc: "โจมตีและชีวิต +6% (2 ชิ้น) / +12% (3 ชิ้น)", all: 0.06 },
+];
+export const GEMS = { atk: ["ทับทิม", "โจมตี"], hp: ["ไพลิน", "ชีวิต"], def: ["มรกต", "กันภัย"] };
+export const MAX_UP = 10, UP_CHANCE = [1, 1, 1, 0.9, 0.85, 0.75, 0.65, 0.55, 0.5, 0.4];
+export const upPrice = it => 15 * ((it.up || 0) + 1) * (it.q + 1);
+export const gemBonus = (it, key) => (it.gem !== key ? 0 : key === "atk" ? 3 + Math.round((it.lvl || 1) * 0.8) : key === "hp" ? 15 + (it.lvl || 1) * 4 : 2 + Math.round((it.lvl || 1) * 0.4));
+export const itemStat = (it, key) => Math.round((it[key] || 0) * (1 + 0.08 * (it.up || 0))) + gemBonus(it, key);
+
+export const ACH = [
+  { id: "k1", name: "นักล่าฝึกหัด", desc: "ล่าสัตว์ประหลาด 25 ตัว", ok: h => h.kills >= 25 },
+  { id: "k2", name: "ผู้กวาดล้าง", desc: "ล่าสัตว์ประหลาด 300 ตัว", ok: h => h.kills >= 300 },
+  { id: "k3", name: "หายนะของฝูงอสูร", desc: "ล่าสัตว์ประหลาด 1500 ตัว", ok: h => h.kills >= 1500 },
+  { id: "e1", name: "ผู้ล้มจ่าฝูง", desc: "ล้มตัวหัวหน้า 10 ตัว", ok: h => h.elites >= 10 },
+  { id: "e2", name: "เพชฌฆาตจ่าฝูง", desc: "ล้มตัวหัวหน้า 80 ตัว", ok: h => h.elites >= 80 },
+  { id: "b1", name: "ผู้พิชิตถ้ำ", desc: "ล้มผู้เฝ้าดันเจี้ยน 1 ตน", ok: h => h.bosses >= 1 },
+  { id: "b2", name: "จ้าวแห่งใต้พิภพ", desc: "ล้มผู้เฝ้าดันเจี้ยน 12 ตน", ok: h => h.bosses >= 12 },
+  { id: "f1", name: "ผู้หยั่งลึก", desc: "ผ่านดันเจี้ยนถึงชั้น 5", ok: h => h.floors >= 5 },
+  { id: "g1", name: "เศรษฐีนักล่า", desc: "ได้ทองจากการล่ารวม 2000", ok: h => h.goldWon >= 2000 },
+  { id: "u1", name: "ช่างตีบวก", desc: "ตีบวกของถึง +5", ok: h => h.maxUp >= 5 },
+  { id: "u2", name: "ผู้ครอบครองของ +10", desc: "ตีบวกของถึง +10", ok: h => h.maxUp >= 10 },
+  { id: "q1", name: "คนของสมาคม", desc: "ทำภารกิจสมาคมสำเร็จ 10 ครั้ง", ok: h => h.quests >= 10 },
+  { id: "r1", name: "นักล่าระดับ B", desc: "ขึ้นถึงระดับ B", ok: h => rankOf(h) >= 3 },
+  { id: "r2", name: "นักล่าระดับ S", desc: "ขึ้นถึงระดับ S", ok: h => rankOf(h) >= 5 },
+  { id: "a1", name: "ผู้ก้าวข้ามขีดจำกัด", desc: "เลือกคลาสขั้นสูง", ok: h => Object.keys(h.adv).length >= 1 },
+  { id: "l1", name: "ผู้ตื่นรู้", desc: "เลเวลอัปรวม 30 ครั้ง", ok: h => h.lvls >= 30 },
+];
+
+export function H(bag) {
+  if (!bag.h) bag.h = {};
+  const h = bag.h, d = { rep: 0, kills: 0, elites: 0, bosses: 0, floors: 0, goldWon: 0, maxUp: 0, lvls: 0, quests: 0, gems: 0, title: "" };
+  for (const k in d) if (h[k] === undefined) h[k] = d[k];
+  if (!h.st) h.st = { str: 0, vit: 0, agi: 0, luk: 0 }; if (!h.sk) h.sk = {}; if (!h.adv) h.adv = {}; if (!h.got) h.got = []; if (!h.q) h.q = { day: -1, list: [] };
+  return h;
+}
+export const rankOf = h => { let r = 0; for (let i = 0; i < HRANK_REP.length; i++) if (h.rep >= HRANK_REP[i]) r = i; return r; };
+export const statLeft = h => h.lvls * 2 + rankOf(h) * 5 - (h.st.str + h.st.vit + h.st.agi + h.st.luk);
+export const skillLeft = h => Math.floor(h.lvls / 2) + rankOf(h) * 2 - Object.values(h.sk).reduce((a, b) => a + b, 0);
+const sk = (h, id) => h.sk[id] || 0;
+const setCount = bag => { const c = [0, 0, 0, 0]; for (const s in bag.eq || {}) { const it = bag.eq[s]; if (it && it.set !== undefined) c[it.set]++; } return c; };
+const setK = (bag, i) => { const c = setCount(bag)[i]; return c >= 3 ? 2 : c >= 2 ? 1 : 0; };
+export const setsWorn = bag => setCount(bag).map((c, i) => (c >= 2 ? `${SETS[i].name} ${c} ชิ้น` : "")).filter(Boolean);
+const adv = (h, cls) => (h.adv[cls] ? ADV[cls][h.adv[cls] - 1] : null);
+export const advOf = (bag, cls) => adv(H(bag), cls);
+
+// ตัวคูณทั้งหมดที่ตัวเกมหลักเรียกใช้
+export function mods(bag, cls) {
+  const h = H(bag), a = adv(h, cls) || {}, ach = Math.min(16, h.got.length) * 0.01, king = setK(bag, 3) * SETS[3].all;
+  return {
+    atk: (1 + 0.02 * h.st.str) * (1 + 0.06 * sk(h, "edge")) * (a.atk || 1) * (1 + king) * (1 + ach) * (1 + 0.02 * rankOf(h)),
+    hp: (1 + 0.03 * h.st.vit) * (a.hp || 1) * (1 + king) * (1 + ach),
+    speed: (1 + 0.01 * Math.min(30, h.st.agi)) * (a.speed || 1),
+    crit: 0.005 * h.st.luk + 0.05 * sk(h, "crit") + (a.crit || 0) + setK(bag, 0) * SETS[0].crit,
+    exec: 1 + 0.15 * sk(h, "exec"),
+    taken: (1 - 0.05 * sk(h, "skin")) * (a.taken || 1) * (1 - setK(bag, 1) * SETS[1].taken),
+    leech: 0.02 * sk(h, "leech"),
+    cd: (1 - 0.06 * sk(h, "haste")) * (a.cd || 1) * (1 - setK(bag, 2) * SETS[2].cd),
+    potion: 1 + 0.15 * sk(h, "brew"), xp: 1 + 0.1 * sk(h, "wise"), gold: 1 + 0.02 * h.st.luk,
+    second: sk(h, "second") ? [0, 180, 120, 60][sk(h, "second")] : 0,
+  };
+}
+
+/* ---------- ภารกิจสมาคมรายวัน + ค่าหัว ---------- */
+const KINDS = ["slime", "wolf", "goblin", "skeleton", "golem"];
+export const bountyKind = (seed, day) => KINDS[Math.floor(hash(day, 91, seed) * KINDS.length)];
+export function quests(bag, seed, t) {
+  const h = H(bag), day = Math.floor(t / CFG.DAY);
+  if (h.q.day !== day) {
+    const r = rankOf(h), list = [];
+    for (let i = 0; i < 3; i++) {
+      const v = hash(day, i, seed + 5), ty = ["kill", "kind", "elite", "gold", "boss"][(Math.floor(hash(day, 9, seed + 5) * 4) + i) % (r >= 1 ? 5 : 4)];
+      const need = ty === "kill" ? 8 + r * 4 + Math.floor(v * 6) : ty === "kind" ? 4 + r * 2 + Math.floor(v * 3) : ty === "elite" ? 1 + Math.floor(r / 2) + Math.floor(v * 2) : ty === "gold" ? 40 + r * 40 + Math.floor(v * 40) : 1;
+      const kind = KINDS[Math.floor(v * KINDS.length)];
+      list.push({ ty, kind, need, have: 0, done: 0, gold: Math.round((ty === "boss" ? 120 : ty === "elite" ? 60 : 35) * (1 + r * 0.5)), rep: ty === "boss" ? 60 : ty === "elite" ? 40 : 25 });
+    }
+    h.q = { day, list };
+  }
+  return h.q.list;
+}
+export const questText = q => (q.ty === "kill" ? `ล่าสัตว์ประหลาด ${q.need} ตัว` : q.ty === "kind" ? `ล่า${MONSTERS[q.kind].name} ${q.need} ตัว` : q.ty === "elite" ? `ล้มตัวหัวหน้า ${q.need} ตัว` : q.ty === "gold" ? `หาทองจากการล่า ${q.need}` : "ล้มผู้เฝ้าดันเจี้ยน 1 ตน");
+export function claimQuest(bag, i) {
+  const h = H(bag), q = h.q.list[i]; if (!q || q.done || q.have < q.need) return null;
+  q.done = 1; bag.gold += q.gold; h.rep += q.rep; h.quests++; return q;
+}
+// เรียกเมื่อสัตว์ประหลาดตาย คืนแต้มสมาคมที่ได้
+export function onKill(bag, seed, t, m, gold, guardian, floor) {
+  const h = H(bag), list = quests(bag, seed, t); let rep = m.elite ? 5 : 1;
+  h.kills++; h.goldWon += gold; if (m.elite) h.elites++;
+  if (guardian) { h.bosses++; h.floors = Math.max(h.floors, floor || 1); rep += 25; }
+  const bounty = m.kind === bountyKind(seed, Math.floor(t / CFG.DAY)); if (bounty) rep += 2;
+  for (const q of list) { if (q.done) continue; if (q.ty === "kill" || (q.ty === "kind" && q.kind === m.kind) || (q.ty === "elite" && m.elite) || (q.ty === "boss" && guardian)) q.have++; else if (q.ty === "gold") q.have += gold; }
+  h.rep += rep; return { rep, bounty };
+}
+// ตรวจความสำเร็จใหม่ คืนรายชื่อที่เพิ่งได้
+export function achieve(bag) { const h = H(bag), out = []; for (const a of ACH) if (!h.got.includes(a.id) && a.ok(h)) { h.got.push(a.id); out.push(a); if (!h.title) h.title = a.id; } return out; }
+export const titleName = id => { const a = ACH.find(a => a.id === id); return a ? a.name : ""; };
+
+/* ---------- คำสั่งฝั่งผู้เล่น (แก้ bag ตรง ๆ) ---------- */
+export function addStat(bag, k) { const h = H(bag); if (!STATS[k] || statLeft(h) < 1 || (k === "agi" && h.st.agi >= 30)) return false; h.st[k]++; return true; }
+export function learn(bag, id) { const h = H(bag), n = TREE[id]; if (!n || skillLeft(h) < 1 || sk(h, id) >= 3 || (n.need && !sk(h, n.need))) return false; h.sk[id] = sk(h, id) + 1; return true; }
+export function advance(bag, cls, lvl, i) { const h = H(bag); if (!ADV[cls] || h.adv[cls] || lvl < ADV_LVL || !(i === 0 || i === 1)) return false; h.adv[cls] = i + 1; return true; }
+export function upgrade(bag, it, roll) {
+  const h = H(bag), up = it.up || 0; if (up >= MAX_UP) return { ok: false, error: "ตีบวกถึงขีดสุดแล้ว" };
+  const c = upPrice(it); if (bag.gold < c) return { ok: false, error: `ต้องใช้ทอง ${c}` };
+  bag.gold -= c;
+  if (roll < UP_CHANCE[up]) { it.up = up + 1; h.maxUp = Math.max(h.maxUp, it.up); return { ok: true, win: true, up: it.up }; }
+  if (up >= 8) it.up = up - 1;
+  return { ok: true, win: false, up: it.up || 0 };
+}
+export function socket(bag, it, key) { const h = H(bag); if (!GEMS[key] || h.gems < 1) return false; h.gems--; it.gem = key; return true; }
+export const reset = bag => { const h = H(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.st = { str: 0, vit: 0, agi: 0, luk: 0 }; h.sk = {}; return true; };

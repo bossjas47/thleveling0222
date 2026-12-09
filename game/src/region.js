@@ -86,6 +86,14 @@ export function regionCommand(s, nat, cmd) {
     nat.gold -= SURVEY_COST; if (!nat.survey) nat.survey = {}; nat.survey[R.id] = 1;
     return { ok: true, under: R.under, name: R.under ? UNDER[R.under].name : "" };
   }
+  if (cmd.type === "gemOut") {                       // เบิกอัญมณีจากคลังให้ผู้กล้าไปฝังของ
+    const k = Math.min(nat.gems || 0, Math.max(1, Math.floor(cmd.n || 1))); if (k < 1) return fail("คลังไม่มีอัญมณี");
+    nat.gems -= k; return { ok: true, n: k };
+  }
+  if (cmd.type === "hunter") {                       // ประกาศระดับนักล่าของผู้เล่นให้ทั้งห้องเห็น
+    nat.hunter = { rep: Math.max(0, Math.min(999999, Math.floor(cmd.rep || 0))), title: String(cmd.title || "").slice(0, 4) };
+    return { ok: true };
+  }
   if (cmd.type === "sellGems") {
     const k = Math.min(nat.gems || 0, Math.max(1, Math.floor(cmd.n || 1))); if (k < 1) return fail("ไม่มีอัญมณี");
     nat.gems -= k; nat.gold += 60 * k; nat.renown = (nat.renown || 0) + k; return { ok: true, n: k, gold: 60 * k };

@@ -653,3 +653,35 @@ console.log("ผ่าน");
   console.log(`  พื้นที่เมืองหลวง: ${RG.SURFACE[R0.surface].name} · ใกล้สุดมี${RG.UNDER[RU.under].name}`);
   console.log("โลกใหม่: ผ่าน");
 }
+
+// ---------- สมาคมนักล่า: ระดับ ภารกิจ แต้มสถานะ ผังสกิล คลาสขั้นสูง ชุดเซ็ต ตีบวก อัญมณี ฉายา ----------
+{
+  const HN = await import("../src/hunter.js"), ACT = await import("../src/action.js");
+  const w = generateWorld(), s = createSim(w), a = ACT.createAction(s), ok = (c, m) => { if (!c) throw new Error(m); };
+  const p = s.people.find(q => q.nation === 5 && q.alive); p.cls = "sword"; p.lvl = 1; p.xp = 0; a.onSlay = () => {}; ACT.enter(a, p);
+  const h = HN.H(a.bag), hp0 = ACT.maxHp(a, p);
+  ok(HN.rankOf(h) === 0 && HN.statLeft(h) === 0 && !HN.addStat(a.bag, "str") && !HN.learn(a.bag, "edge"), "เริ่มต้นต้องไม่มีแต้ม");
+  h.lvls = 10; ok(HN.statLeft(h) === 20 && HN.skillLeft(h) === 5, "แต้มจากเลเวลผิด");
+  ok(!HN.learn(a.bag, "crit") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "crit"), "ผังสกิลต้องเรียนตามลำดับ");
+  for (let i = 0; i < 5; i++) HN.addStat(a.bag, "vit");
+  ok(ACT.maxHp(a, p) > hp0 * 1.14 && HN.mods(a.bag, "sword").atk > 1.05 && HN.mods(a.bag, "sword").crit >= 0.05, "แต้มและสกิลต้องมีผล");
+  ok(!HN.advance(a.bag, "sword", 19, 0) && HN.advance(a.bag, "sword", 20, 1) && !HN.advance(a.bag, "sword", 30, 0) && HN.mods(a.bag, "sword").atk > 1.3 && HN.mods(a.bag, "bow").atk < 1.1, "คลาสขั้นสูงผิด");
+  // ภารกิจและค่าหัว
+  const qs = HN.quests(a.bag, w.seed, s.t); ok(qs.length === 3 && HN.claimQuest(a.bag, 0) === null, "ภารกิจต้องมี 3 และยังรับไม่ได้");
+  const q0 = qs[0]; q0.have = q0.need; const g0 = a.bag.gold, r0 = h.rep; ok(HN.claimQuest(a.bag, 0) && a.bag.gold === g0 + q0.gold && h.rep === r0 + q0.rep && !HN.claimQuest(a.bag, 0), "รับรางวัลภารกิจผิด");
+  const k0 = h.kills; HN.onKill(a.bag, w.seed, s.t, { kind: "wolf", elite: true }, 10, false, 0); ok(h.kills === k0 + 1 && h.elites === 1 && h.goldWon === 10, "นับการล่าผิด");
+  ok(HN.quests(a.bag, w.seed, s.t + 1440) !== qs, "วันใหม่ต้องได้ภารกิจใหม่");
+  h.rep = 3000; ok(HN.rankOf(h) === 5 && HN.HRANKS[5] === "S", "ระดับ S ผิด");
+  // ตีบวก อัญมณี ชุด
+  const it = { slot: "weapon", q: 2, lvl: 3, atk: 10, name: "ทดสอบ", set: 0 }; a.bag.gold = 1e6; let n = 0;
+  while ((it.up || 0) < 10 && n++ < 3000) HN.upgrade(a.bag, it, a.rand());
+  ok(it.up === 10 && HN.itemStat(it, "atk") === 18 && !HN.upgrade(a.bag, it, 0).ok, "ตีบวกถึง +10 ผิด");
+  ok(!HN.socket(a.bag, it, "atk"), "ไม่มีอัญมณีต้องฝังไม่ได้"); h.gems = 1; ok(HN.socket(a.bag, it, "atk") && HN.itemStat(it, "atk") > 18 && h.gems === 0, "ฝังอัญมณีผิด");
+  a.bag.eq = { weapon: it, armor: { slot: "armor", q: 1, lvl: 1, def: 1, hp: 5, set: 0 } }; const c2 = HN.mods(a.bag, "sword").crit;
+  a.bag.eq.charm = { slot: "charm", q: 1, lvl: 1, hp: 5, set: 0 }; ok(Math.abs(HN.mods(a.bag, "sword").crit - c2 - 0.08) < 1e-9 && HN.setsWorn(a.bag).length === 1, "โบนัสชุดผิด");
+  const got = HN.achieve(a.bag).map(t => t.id); ok(got.includes("u2") && got.includes("r2") && got.includes("a1") && h.title && HN.achieve(a.bag).length === 0, "ฉายาผิด");
+  ok(command(s, { type: "hunter", nation: 5, rep: h.rep, title: h.title }).ok && s.nations[5].hunter.rep === 3000, "ประกาศระดับผิด");
+  s.nations[5].gems = 3; const go = command(s, { type: "gemOut", nation: 5, n: 9 }); ok(go.ok && go.n === 3 && s.nations[5].gems === 0, "เบิกอัญมณีผิด");
+  console.log(`สมาคมนักล่า: ตีบวก +10 ใช้ ${n} ครั้ง · ฉายาที่ได้ ${h.got.length}`);
+  console.log("สมาคมนักล่า: ผ่าน");
+}

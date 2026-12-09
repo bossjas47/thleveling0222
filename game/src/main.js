@@ -8,6 +8,7 @@ import { gearIc, heldSprite, frontierArt, catapultArt } from "./gearart.js";
 import { frontier, POINT_KINDS, DUNGEON_FLOORS, townLimit, threat } from "./frontier.js";
 import { TOWN_SPECS, lifeMax } from "./war.js";
 import { gradeRGB } from "./grade.js";
+import * as HN from "./hunter.js";
 import { regions, regionAt, SURFACE, UNDER, SURVEY_COST, surveyed, RSIZE } from "./region.js";
 import { corps, STANCES, MOUNT_COST, MERC_COST, MERC_DAYS, itemValue } from "./corps.js";
 import { saga, MIRACLES, CATA_YEAR, CHAMP_COST, SHIP_COST, CHAMP_SKILLS, DEITIES, POWERS, consortOf, champsOf, champLimit, spouseOf, portOf } from "./saga.js";
@@ -819,7 +820,7 @@ function possess(p) {
     if (Math.hypot(p.x - home.cx - 0.5, p.y - home.cy - 0.5) < 1.6) { p.x = home.cx + 0.5; p.y = home.cy + 2.4; }
     lastHero = p.id; enter(act, p); escort(act, Math.min(3, sim.nations[me].troops)); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
-    $("hud").style.display = "block"; $("pad").style.display = "grid"; $("leave").style.display = "block"; $("bBag").style.display = "block"; $("hint").style.display = "block";
+    $("hud").style.display = "block"; $("pad").style.display = "grid"; $("leave").style.display = "block"; $("bBag").style.display = "block"; $("bHunt").style.display = "block"; $("hint").style.display = "block";
     setTimeout(() => { $("hint").style.display = "none"; }, 6000);
     cam.s = Math.max(cam.s, 34 * dpr);
     toast(`สิงร่าง ${p.name} · ออกนอกเขตแดนเพื่อล่าสัตว์ประหลาด`);
@@ -834,7 +835,7 @@ function unpossess() {
   const h = act.hero;
   if (h && h.alive && !act.cave && world.tile[Math.floor(h.y) * n + Math.floor(h.x)] <= T.WATER) return toast("กำลังว่ายน้ำอยู่ ขึ้นฝั่งก่อนจึงออกจากร่างได้");
   order({ type: "release", nation: me, h: h && h.alive ? heroState(h) : undefined }); saveBag(); leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; input.attack = input.skill = false; input.path = -1;
-  for (const id of ["hud", "pad", "leave", "hint", "bBag"]) $(id).style.display = "none";
+  for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt"]) $(id).style.display = "none";
   for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1);
   $("ctl").style.display = "block"; $("feed").style.display = "flex";
 }
@@ -869,6 +870,40 @@ function openBag() {
   choose("กระเป๋า", "สามช่องบนคือของที่ใส่อยู่ ของตกจากสัตว์ประหลาด ยิ่งเลเวลสูงยิ่งดี", items, () => {});
 }
 $("bBag").onclick = openBag;
+// สมาคมนักล่า: ระดับ ภารกิจ แต้มสถานะ ผังสกิล คลาสขั้นสูง ตีบวก ฝังอัญมณี ฉายา อันดับ
+let hunterSent = -1;
+function hunterSync() { const h = HN.H(act.bag); if (me >= 0 && hunterSent !== h.rep + h.title) { hunterSent = h.rep + h.title; order({ type: "hunter", nation: me, rep: h.rep, title: h.title }, () => {}); } }
+function openHunter(page) {
+  const B = act.bag, h = HN.H(B), r = HN.rankOf(h), hero = act.hero, back = { html: "<b>กลับ</b>", fn: () => openHunter() }, re = pg => () => { saveBag(); openHunter(pg); };
+  for (const t of HN.achieve(B)) toast(`ได้ฉายา "${t.name}"`);
+  hunterSync();
+  if (page === "stat") return choose(`แต้มสถานะ · เหลือ ${HN.statLeft(h)}`, "ได้ 2 แต้มทุกครั้งที่เลเวลอัป และ 5 แต้มเมื่อเลื่อนระดับนักล่า ติดตัวข้ามร่าง", [...Object.entries(HN.STATS).map(([k, v]) => ({ html: `<b>${v[0]} ${h.st[k]}</b><span>${v[1]}</span>`, off: HN.statLeft(h) < 1, fn: () => { HN.addStat(B, k); if (hero) hero.hp = Math.min(hero.hp, maxHp(act, hero)); re("stat")(); } })), { html: "<b>ล้างแต้มและสกิลทั้งหมด</b><span>100 ทอง</span>", off: B.gold < 100, fn: () => { HN.reset(B); re("stat")(); } }, back]);
+  if (page === "tree") return choose(`ผังสกิล · เหลือ ${HN.skillLeft(h)} แต้ม`, "ได้ 1 แต้มทุก 2 เลเวลอัป และ 2 แต้มเมื่อเลื่อนระดับ สกิลละ 3 ขั้น ต้องเรียนสกิลก่อนหน้าในสายเดียวกันก่อน", [...Object.entries(HN.TREE).map(([k, n]) => ({ html: `<b>${n.branch} · ${n.name} ${h.sk[k] || 0}/3</b><span>${n.desc}${n.need && !h.sk[n.need] ? ` · ต้องเรียน${HN.TREE[n.need].name}ก่อน` : ""}</span>`, off: HN.skillLeft(h) < 1 || (h.sk[k] || 0) >= 3 || (n.need && !h.sk[n.need]), fn: () => { HN.learn(B, k); re("tree")(); } })), back]);
+  if (page === "adv") { const cls = hero ? hero.cls : null, cur = cls ? HN.advOf(B, cls) : null;
+    return choose("คลาสขั้นสูง", !hero ? "ต้องอยู่ในร่างผู้กล้า" : cur ? `${CLASSES[cls].name} ของคุณเป็น "${cur.name}" แล้ว (${cur.desc})` : `ร่างคลาส${CLASSES[cls].name}เลเวล ${HN.ADV_LVL} ขึ้นไปเลือกได้ 1 ทาง เลือกแล้วเปลี่ยนไม่ได้ และติดตัวคุณกับคลาสนี้ตลอด · ตอนนี้เลเวล ${hero.lvl}`,
+      [...(hero && !cur ? HN.ADV[cls].map((a, i) => ({ html: `<b>${a.name}</b><span>${a.desc}</span>`, off: hero.lvl < HN.ADV_LVL, fn: () => { if (HN.advance(B, cls, hero.lvl, i)) { toast(`เลื่อนเป็น${a.name}แล้ว`); sfx("level"); hero.hp = maxHp(act, hero); } re()(); } })) : []), back]); }
+  if (page === "title") return choose("ฉายาและความสำเร็จ", `ได้แล้ว ${h.got.length}/${HN.ACH.length} · ทุกความสำเร็จเพิ่มโจมตีและชีวิต 1% · แตะฉายาที่ได้แล้วเพื่อใช้แสดง`, [...HN.ACH.map(a => ({ html: `<b>${h.got.includes(a.id) ? (h.title === a.id ? "● " : "") + a.name : "???"}</b><span>${a.desc}</span>`, off: !h.got.includes(a.id), fn: () => { h.title = a.id; re("title")(); } })), back]);
+  if (page === "rank") return choose("อันดับนักล่าในโลกนี้", "นับจากแต้มสมาคมของผู้เล่นแต่ละประเทศ", [...sim.nations.filter(q => !q.dormant && q.hunter).sort((a, b) => b.hunter.rep - a.hunter.rep).map((q, i) => ({ html: `<b>${i + 1}. ${q.name} · ระดับ ${HN.HRANKS[HN.rankOf(q.hunter)]}</b><span>แต้มสมาคม ${q.hunter.rep}${q.hunter.title ? ` · "${HN.titleName(q.hunter.title)}"` : ""}</span>`, off: true, fn: () => {} })), back]);
+  if (page === "forge") { const all = [...Object.values(B.eq).filter(Boolean), ...B.items];
+    return choose(`ตีบวกและฝังอัญมณี · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, "ตีบวกเพิ่มค่าของ 8% ต่อขั้น ถึง +10 · ตั้งแต่ +3 มีโอกาสพลาด และตั้งแต่ +8 พลาดแล้วลด 1 ขั้น · อัญมณีได้จากตัวหัวหน้า ผู้เฝ้าดันเจี้ยน และเหมืองลึก", [...all.map(it => ({ html: `${gearIc(it)}<b style="color:${RARITY[it.q].color}">${it.name}</b><span>${itemText(it)}</span>`, fn: () => openHunter({ it }) })),
+      ...(me >= 0 && sim.nations[me].gems ? [{ html: `<b>เบิกอัญมณีจากคลังประเทศ</b><span>ในคลังมี ${sim.nations[me].gems} เม็ด</span>`, fn: () => order({ type: "gemOut", nation: me, n: sim.nations[me].gems }, x => { if (x.ok) h.gems += x.n; re("forge")(); }) }] : []), back]); }
+  if (page && page.it) { const it = page.it, up = it.up || 0, again = () => { if (hero) hero.hp = Math.min(hero.hp, maxHp(act, hero)); saveBag(); openHunter({ it }); };
+    return choose(`${it.name}`, `${itemText(it)} · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, [
+      { html: up >= HN.MAX_UP ? "<b>ตีบวกถึง +10 แล้ว</b>" : `<b>ตีบวกเป็น +${up + 1}</b><span>${HN.upPrice(it)} ทอง · โอกาสสำเร็จ ${Math.round(HN.UP_CHANCE[up] * 100)}%</span>`, off: up >= HN.MAX_UP || B.gold < HN.upPrice(it), fn: () => { const x = HN.upgrade(B, it, act.rand()); toast(!x.ok ? x.error : x.win ? `สำเร็จ! เป็น +${x.up}` : `พลาด เหลือ +${x.up}`); sfx(x.win ? "build" : "error"); again(); } },
+      ...Object.entries(HN.GEMS).map(([k, g]) => ({ html: `<b>ฝัง${g[0]}</b><span>${g[1]} +${HN.gemBonus({ ...it, gem: k }, k)}${it.gem ? " (แทนเม็ดเดิม)" : ""} · ใช้อัญมณี 1 เม็ด</span>`, off: h.gems < 1 || it.gem === k, fn: () => { HN.socket(B, it, k); sfx("good"); again(); } })),
+      { html: "<b>กลับ</b>", fn: () => openHunter("forge") }]); }
+  const qs = HN.quests(B, sim.world.seed, sim.t), next = HN.HRANK_REP[r + 1], bk = HN.bountyKind(sim.world.seed, Math.floor(sim.t / CFG.DAY)), sets = HN.setsWorn(B);
+  choose(`สมาคมนักล่า · ระดับ ${HN.HRANKS[r]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}`, `แต้มสมาคม ${h.rep}${next ? ` (ระดับถัดไป ${next})` : " (สูงสุด)"} · ล่าไปแล้ว ${h.kills} ตัว · ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50% แต้ม +2)${sets.length ? " · ชุด: " + sets.join(", ") : ""} · ระดับยิ่งสูงโจมตียิ่งแรง (+2% ต่อระดับ)`, [
+    ...qs.map((q, i) => ({ html: `<b>${q.done ? "✔ " : ""}ภารกิจ: ${HN.questText(q)}</b><span>${q.done ? "รับรางวัลแล้ว" : `${Math.min(q.have, q.need)}/${q.need} · รางวัล ${q.gold} ทอง แต้มสมาคม ${q.rep}${q.have >= q.need ? " · แตะเพื่อรับ" : ""}`}</span>`, off: q.done || q.have < q.need, fn: () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); sfx("coin"); } re()(); } })),
+    { html: `<b>แต้มสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} กาย ${h.st.vit} ว่องไว ${h.st.agi} โชค ${h.st.luk}</span>`, fn: () => openHunter("stat") },
+    { html: `<b>ผังสกิล</b><span>เหลือ ${HN.skillLeft(h)} แต้ม · 3 สาย 9 สกิล</span>`, fn: () => openHunter("tree") },
+    { html: `<b>คลาสขั้นสูง</b><span>${hero ? (HN.advOf(B, hero.cls) ? HN.advOf(B, hero.cls).name : `เลือกได้เมื่อร่างเลเวล ${HN.ADV_LVL}`) : "ต้องอยู่ในร่างผู้กล้า"}</span>`, fn: () => openHunter("adv") },
+    { html: `<b>ตีบวกและฝังอัญมณี</b><span>ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}</span>`, fn: () => openHunter("forge") },
+    { html: `<b>ฉายาและความสำเร็จ</b><span>${h.got.length}/${HN.ACH.length}</span>`, fn: () => openHunter("title") },
+    { html: `<b>อันดับนักล่า</b><span>ดูระดับของผู้เล่นทุกประเทศ</span>`, fn: () => openHunter("rank") },
+  ], () => {});
+}
+$("bHunt").onclick = () => openHunter();
 const saveBag = () => { if (net) net.save({ bag: act.bag, army: act.army }); };
 act.onPet = () => { saveBag(); sfx("good"); };
 act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause });
@@ -904,7 +939,7 @@ window.addEventListener("keyup", e => {
 function renderHud() {
   const p = act.hero; if (!p) return;
   const c = CLASSES[p.cls], mh = maxHp(act, p);
-  $("hudname").innerHTML = `<b>${p.name}</b> · ${c.name} เลเวล <b>${p.lvl}</b>`;
+  { const hh = HN.H(act.bag), av = HN.advOf(act.bag, p.cls), left = HN.statLeft(hh) + HN.skillLeft(hh); $("hudname").innerHTML = `<b>[${HN.HRANKS[HN.rankOf(hh)]}] ${p.name}</b> · ${av ? av.name : c.name} เลเวล <b>${p.lvl}</b>${hh.title ? ` · ${HN.titleName(hh.title)}` : ""}`; $("bHunt").textContent = left > 0 ? `สมาคม (${left})` : "สมาคม"; }
   $("hpbar").firstChild.style.width = Math.max(0, p.hp / mh * 100) + "%";
   { const t = `${ic("heart")}${Math.ceil(p.hp)} / ${mh}`; if ($("hudhp")._t !== t) { $("hudhp")._t = t; $("hudhp").innerHTML = t; } }
   $("xpbar").firstChild.style.width = p.xp / xpNeed(p.lvl) * 100 + "%";
@@ -1501,7 +1536,7 @@ function frame(now) {
 }
 // ฤดูกาลใหม่: โลกถูกสร้างใหม่ในตัวจำลองแล้ว ล้างสิ่งที่หน้าจอจำไว้
 function seasonReset() {
-  if (act.hero) { leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; for (const id of ["hud", "pad", "leave", "hint", "bBag"]) $(id).style.display = "none"; $("ctl").style.display = "block"; $("feed").style.display = "flex"; }
+  if (act.hero) { leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt"]) $(id).style.display = "none"; $("ctl").style.display = "block"; $("feed").style.display = "flex"; }
   sel = null; renderCard(); roadKey = ""; smoothMap.clear(); setMode(null);
   if (me >= 0) { focusNation(sim.nations[me]); sel = null; renderCard(); toast(`ฤดูกาลที่ ${sim.realm.season} เริ่มแล้ว`); seenSave(); }
 }
