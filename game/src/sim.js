@@ -1,5 +1,6 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
+import { stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, RULER, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 import { rollEvents, stepBeasts, castCurse, sendTroops, news } from "./events.js";
@@ -212,7 +213,7 @@ function dropTile(s, p) {
 }
 export function inTerritory(s, nat, x, y) {
   if (hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY) return true;
-  return s.buildings.some(b => b.nation === nat.id && b.type === "store" && hyp(x - b.x, y - b.y) <= CFG.STORE_RADIUS);
+  return s.buildings.some(b => b.nation === nat.id && b.type === "store" && hyp(x - b.x, y - b.y) <= (b.town ? TOWN_RADIUS : CFG.STORE_RADIUS));
 }
 
 // ช่องบ้านของคนนี้ (ไม่มีบ้านก็อาศัยเมืองหลวง)
@@ -310,7 +311,7 @@ function buildJob(s, p, nat, forced) {
   }
   if (!sites.length || (!forced && nat.jc.build >= sites.length * 2)) return false;
   const site = sites[nat.jc.build % sites.length];
-  if (!goTo(s, p, site.y * n + site.x, "go")) return false;
+  if (!goTo(s, p, site.y * n + site.x, "go", site.kind === "town" ? 60000 : undefined)) return false;
   setJob(s, p, "build"); p.bld = site.id;
   return true;
 }
@@ -480,6 +481,7 @@ function stepPerson(s, p, c, night) {
         b.progress += TRAITS[p.trait].work * workRate(s, p, c.season) * (PATHS[p.nation].build || 1);
         if (b.progress >= BUILD[b.kind].work) {
           b.type = b.kind; b.progress = 0;
+          if (b.kind === "town") { b.type = "store"; b.town = true; }      // เมืองรองทำหน้าที่โกดังด้วย และขยายเขตแดนกว้างกว่า
           if (b.kind === "house") recountCap(s, nat);
           if (b.kind === "wonder") win(s, API, nat, "สร้างมหาวิหารสำเร็จ");
           logEvent(s, nat.id, `สร้าง${BUILD[b.kind].name}เสร็จ`);
@@ -537,7 +539,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); assignHomes(s);
+  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); assignHomes(s);
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
@@ -582,7 +584,7 @@ export function step(s) {
   for (let i = 0; i < people.length; i++) if (people[i].alive) stepPerson(s, people[i], c, night);
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); }
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -599,7 +601,12 @@ export function command(s, cmd) {
       const i = y * n + x;
       if (!buildable(s.world.tile[i])) return fail("พื้นตรงนี้สร้างไม่ได้");
       if (s.bgrid[i] >= 0) return fail("มีสิ่งก่อสร้างอยู่แล้ว");
-      if (!inTerritory(s, nat, x, y)) return fail("อยู่นอกเขตแดน");
+      if (cmd.kind === "town") {                     // เมืองรอง: ตั้งนอกเขตแดนได้ แต่ต้องไม่ไกลเกินและไม่รุกเขตใคร
+        const d = hyp(x - nat.cx, y - nat.cy), have = s.buildings.filter(b => b.nation === nat.id && b.kind === "town" && b.type !== "gone").length;
+        if (have >= townLimit(rulerRank(nat))) return fail(have ? "ยศตอนนี้มีเมืองรองได้เท่านี้ เลื่อนยศเพื่อเพิ่ม" : `ต้องมียศ "${RULER[2].name}" ก่อน`);
+        if (d < 30 || d > 90) return fail("เมืองรองต้องห่างเมืองหลวง 30 ถึง 90 ช่อง");
+        if (s.nations.some(o => o.id !== nat.id && inTerritory(s, o, x, y))) return fail("อยู่ในเขตแดนของประเทศอื่น");
+      } else if (!inTerritory(s, nat, x, y)) return fail("อยู่นอกเขตแดน");
       if (nat.wood < def.wood) return fail(`ไม้ไม่พอ ต้องใช้ ${def.wood}`);
       if (def.stone && nat.stone < def.stone) return fail(`หินไม่พอ ต้องใช้ ${def.stone}`);
       if (def.gold && nat.gold < def.gold) return fail(`ทองไม่พอ ต้องใช้ ${def.gold}`);

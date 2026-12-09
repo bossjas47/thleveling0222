@@ -218,7 +218,7 @@ export function econCommand(s, nat, cmd, api) {
       const w = WEAPONS[cmd.item | 0]; if (!w || !Number.isInteger(cmd.item)) return fail("ไม่มีอาวุธชิ้นนี้");
       if (!s.buildings.some(b => b.nation === nat.id && b.type === "smith")) return fail("ต้องมีโรงตีเหล็กก่อน");
       if (rulerRank(nat) < w.rank) return fail(`ต้องมียศ${RULER[w.rank].name}ขึ้นไป`);
-      for (const k in w.cost) if (nat[k] < w.cost[k]) return fail(`${GOODS[k] ? GOODS[k].name : "ทอง"}ไม่พอ ต้องใช้ ${w.cost[k]}`);
+      for (const k in w.cost) if (nat[k] < w.cost[k]) return fail(`${k === "ess" ? "แก่นดันเจี้ยน" : GOODS[k] ? GOODS[k].name : "ทอง"}ไม่พอ ต้องใช้ ${w.cost[k]}`);
       for (const k in w.cost) nat[k] -= w.cost[k];
       nat.today.upkeep -= w.cost.gold;
       return { ok: true, id: w.id };

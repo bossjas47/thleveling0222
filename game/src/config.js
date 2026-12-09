@@ -45,6 +45,9 @@ export const BUILD = {
   bakery: { name: "โรงอบขนมปัง", wood: 25, stone: 10, work: 300, rank: 1, desc: "อบอาหาร 3 กับไม้ 1 เป็นขนมปัง 2 ก้อน ขนมปัง 1 ก้อนอิ่มเท่าอาหาร 2 และคนมีความสุขขึ้น" },
   academy: { name: "สำนักปราชญ์", wood: 40, stone: 30, work: 480, rank: 1, desc: "มีคนประจำจึงได้แต้มวิจัย ใช้ปลดล็อกวิทยาการ" },
   wonder: { name: "มหาวิหาร", wood: 300, stone: 300, gold: 400, work: 9000, rank: 3, tech: "philosophy", desc: "สิ่งมหัศจรรย์ สร้างเสร็จก่อนใครชนะฤดูกาลทันที" },
+  tower:  { name: "หอคอยป้องกัน", wood: 40, stone: 40, work: 600, rank: 1, desc: "ยิงผู้บุกรุกและกองทัพศัตรูในระยะ 7 ช่อง ชั่วโมงละครั้ง" },
+  siege:  { name: "โรงเครื่องยิงหิน", wood: 80, stone: 40, gold: 100, work: 900, rank: 2, desc: "กองทัพของเราล้อมเมืองแรงขึ้น 60%" },
+  town:   { name: "เมืองรอง", wood: 150, stone: 100, gold: 200, work: 2400, rank: 2, desc: "ตั้งนอกเขตแดนได้ ห่างเมืองหลวง 30 ถึง 90 ช่อง ขยายเขตแดนรัศมี 18 เก็บของได้ และเก็บภาษีเพิ่มวันละ 15" },
 };
 BUILD.mine.rank = 1; BUILD.smith.rank = 1;
 // ยศผู้ปกครอง: ได้จากบารมี (ทำภารกิจสำเร็จ) ยศสูงขึ้นปลดล็อกสิ่งก่อสร้างและการอัปเกรด
@@ -119,6 +122,7 @@ export const MONSTERS = {
   skeleton: { name: "โครงกระดูก",   hp: 44, dmg: 9,  speed: 2.4, xp: 14, gold: 7 },
   golem:    { name: "โกเลมน้ำแข็ง", hp: 90, dmg: 14, speed: 1.6, xp: 30, gold: 14 },
   boss:     { name: "จอมอสูรน้ำแข็ง", hp: 520, dmg: 20, speed: 1.9, xp: 160, gold: 120, art: "golem", scale: 1.8 },
+  dgboss:   { name: "ผู้เฝ้าดันเจี้ยน", hp: 900, dmg: 20, speed: 1.5, xp: 220, gold: 90, art: "skeleton", scale: 2.2 },
   wboss:    { name: "อสูรบรรพกาล", hp: 2600, dmg: 26, speed: 1.4, xp: 500, gold: 260, art: "golem", scale: 2.6 },
 };
 
@@ -139,6 +143,7 @@ WTYPES.forEach((ty, i) => WTIERS.forEach((tr, j) => {
   const t = j + 1, lvl = t * 2, k = [1, 1.6, 2.4, 3.6][tr.q] * (1 + lvl * 0.25), item = { slot: ty.slot, q: tr.q, lvl, name: `${ty.name}${tr.name}`, craft: i * 10 + j };
   for (const s of ["atk", "def", "hp"]) if (ty[s]) item[s] = Math.round(k * ty[s]);
   const cost = ty.slot === "charm" ? { stone: 3 * j, gold: 15 * t * t, arms: 0 } : { wood: 2 * t + 4, iron: (ty.slot === "armor" ? 4 : 3) * j, gold: 10 * t * t, arms: ty.slot === "weapon" && t >= 6 ? 1 : 0 };
+  if (t >= 8) cost.ess = [2, 4, 8][t - 8];          // สามขั้นบนสุดต้องใช้แก่นดันเจี้ยน
   WEAPONS.push({ id: i * 10 + j, type: i, tier: t, rank: tr.rank, item, cost });
 }));
 // ขั้นสาย: อัปเกรดได้ 100 ขั้น แต่ละขั้นเพิ่มโบนัสเล็กน้อยตามจุดเด่นของสาย (ร้อยละต่อขั้น) และติดตัวข้ามฤดูกาล

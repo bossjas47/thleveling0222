@@ -1,5 +1,6 @@
 // อาณาจักร: ฤดูกาลและเงื่อนไขชนะ ภารกิจกับยศผู้ปกครอง วิทยาการ การอัปเกรดสิ่งก่อสร้าง ขุนนาง การล้อมเมืองและเมืองขึ้น บอสโลก
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง (ให้ผลซ้ำเดิมได้)
+import { dungeonCleared, hasSiege } from "./frontier.js";
 import { CFG, PATHS, BUILD, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, MONSTERS, counter, PATH_MAX, PATH_UP, PATH_TIERS } from "./config.js";
 import { relate, allied, relOf, unitBonus, vetBonus, moodAll } from "./society.js";
 import { passable } from "./world.js";
@@ -87,7 +88,7 @@ function contexts(s) {
 }
 export function questState(s, nat) { const c = contexts(s)[nat.id]; return QUESTS.map(q => { const [cur, goal] = q.test(s, nat, c); return { q, cur: Math.min(cur, goal), goal, done: !!nat.done[q.id] }; }); }
 export function glory(s, nat, c) {
-  return Math.round(nat.pop + (nat.renown || 0) * 2 + nat.troops * 3 + c.vassals * 60 + c.techs * 10 + c.lvSum * 4 + Math.min(40, nat.gold / 100) + plv(nat) * 2);
+  return Math.round(nat.pop + (nat.renown || 0) * 2 + nat.troops * 3 + c.vassals * 60 + c.techs * 10 + c.lvSum * 4 + Math.min(40, nat.gold / 100) + plv(nat) * 2 + (nat.pts || 0) * 15 + (nat.dgClears || 0) * 3);
 }
 
 /* ---------- เริ่มต้นและรับโลกที่บันทึกไว้ก่อนมีระบบนี้ ---------- */
@@ -95,7 +96,7 @@ export function initRealm(s) { s.realm = null; migrateRealm(s); }
 export function migrateRealm(s) {
   if (!s.realm) s.realm = { season: 1, t0: s.t, winner: null, hall: [], lord: [-1, -1, -1, -1, -1, -1, -1], lordUntil: [0, 0, 0, 0, 0, 0, 0], bossAt: s.t + 3 * DAY };
   for (const nat of s.nations) {
-    const d = { renown: 0, done: {}, tech: {}, rp: 0, study: null, office: {}, ob: {}, hold: 100, bread: 0, bake: 0, wins: 0, bossKills: 0, glory: 0, wk: 1, siegeAt: 0, cold: false, plv: 0 };
+    const d = { renown: 0, done: {}, tech: {}, rp: 0, study: null, office: {}, ob: {}, hold: 100, bread: 0, bake: 0, wins: 0, bossKills: 0, glory: 0, wk: 1, siegeAt: 0, cold: false, plv: 0, ess: 0, pts: 0, dgClears: 0 };
     for (const k in d) if (nat[k] === undefined) nat[k] = d[k];
     recountCap(s, nat);
   }
@@ -139,7 +140,7 @@ export function stepRealm(s, api) {
     if (!nat.player && s.t % 240 === 0) aiRealm(s, api, nat);
   }
   // บอสโลก
-  if (s.t >= R.bossAt && !s.beasts.some(b => b.world)) spawnWorldBoss(s, api);
+  if (s.t >= R.bossAt && !s.beasts.some(b => b.world && b.dg === undefined)) spawnWorldBoss(s, api);
   // ชนะด้วยการครองเมืองขึ้น
   for (const nat of s.nations) if (ctx[nat.id].vassals >= VASSALS_TO_WIN) return win(s, api, nat, `ครองเมืองขึ้น ${VASSALS_TO_WIN} ประเทศ`);
 }
@@ -221,7 +222,7 @@ export function win(s, api, nat, how) {
 const wallOf = (s, nat) => s.buildings.find(b => b.nation === nat.id && b.type === "wall");
 export function siegeHit(s, api, nat, from, b) {
   const wall = wallOf(s, nat);
-  let dmg = 2 * PATHS[from.id].unit.power * unitBonus(b.vx || 0) * counter(from.id, nat.id) * warMul(from);
+  let dmg = 2 * PATHS[from.id].unit.power * unitBonus(b.vx || 0) * counter(from.id, nat.id) * warMul(from) * (hasSiege(s, from) ? 1.6 : 1);
   if (wall) dmg *= [0.5, 0.4, 0.3][lv(wall) - 1];
   if (knows(nat, "masonry")) dmg *= 0.7;
   nat.hold = Math.max(0, nat.hold - dmg); nat.siegeAt = s.t;
@@ -271,6 +272,7 @@ function spawnWorldBoss(s, api) {
 }
 // เรียกจาก stepBeasts ทุกนาทีเกม แทนการเดินเข้าเมือง
 export function stepWorldBoss(s, api, b, i) {
+  if (b.dg !== undefined) { if (b.gone || b.hp <= 0) { s.beasts.splice(i, 1); dungeonCleared(s, api, b); } return; }   // ผู้เฝ้าดันเจี้ยน: สู้ด้วยร่างที่สิงเท่านั้น
   const R = s.realm, def = MONSTERS.wboss;
   if (b.gone || b.hp <= 0) {
     s.beasts.splice(i, 1); R.bossAt = s.t + 3 * DAY;
@@ -340,7 +342,7 @@ export function realmCommand(s, nat, cmd, api) {
       return { ok: true };
     }
     case "bossAid": {
-      const b = s.beasts.find(q => q.world && !q.gone); if (!b) return fail("ตอนนี้ไม่มีบอสโลก");
+      const b = s.beasts.find(q => q.world && q.dg === undefined && !q.gone); if (!b) return fail("ตอนนี้ไม่มีบอสโลก");
       if (nat.troops < 1) return fail("ยังไม่มีหน่วยพิเศษ");
       if (b.aid[nat.id]) { delete b.aid[nat.id]; return { ok: true, on: false }; }
       b.aid[nat.id] = 1; return { ok: true, on: true };

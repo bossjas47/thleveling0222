@@ -45,3 +45,27 @@ export function heldSprite(it) {
   if (!held[it.craft]) { const [w, h, fn] = HELD[Math.floor(it.craft / 10)]; held[it.craft] = paint(w, h, p => fn(p, pal(MAT[it.craft % 10]))); }
   return held[it.craft];
 }
+
+// ภาพอาคารแนวหน้า: หอคอยป้องกัน โรงเครื่องยิงหิน เมืองรอง (สีธงตามประเทศ) และธงจุดยุทธศาสตร์ ปากถ้ำดันเจี้ยน
+const ST = ["#3c3f48", "#5c606c", "#80848f", "#a6aab4", "#c8ccd4"].map(hex), ROOF = ["#5a1c12", "#8a3020", "#b84a2c", "#d86a40"].map(hex), TIM = ["#3a2412", "#5e3b24", "#8a5a34", "#b07c48"].map(hex);
+const frontCache = {};
+export function frontierArt(kind, color) {
+  const key = kind + color; if (frontCache[key]) return frontCache[key];
+  const F = hex(color), FD = hex(shade(color, 0.6));
+  const draw = {
+    tower: [32, 52, p => { p.rect(9, 16, 14, 34, K); p.rect(10, 17, 12, 32, ST[2]); p.rect(10, 17, 3, 32, ST[3]); p.rect(19, 17, 3, 32, ST[1]); for (let y = 22; y < 48; y += 6) for (let x = 11 + (y % 12 ? 0 : 3); x < 21; x += 6) p.rect(x, y, 3, 1, ST[1]);
+      p.rect(7, 11, 18, 6, K); p.rect(8, 12, 16, 4, ST[3]); for (const x of [7, 12, 17, 22]) { p.rect(x, 7, 4, 5, K); p.rect(x + 1, 8, 2, 4, ST[3]); } p.rect(14, 26, 4, 6, K); p.rect(15, 27, 2, 4, hex("#ffd76a")); p.rect(13, 42, 6, 8, K); p.rect(14, 43, 4, 7, TIM[1]);
+      p.rect(15, 0, 1, 8, K); p.poly([[16, 0], [23, 2], [16, 5]], FD); p.poly([[16, 1], [21, 2], [16, 4]], F); }],
+    siege: [44, 42, p => { p.rect(4, 22, 36, 18, K); p.rect(5, 23, 34, 16, TIM[1]); for (let x = 7; x < 38; x += 5) p.rect(x, 23, 1, 16, TIM[0]); p.poly([[2, 23], [22, 10], [42, 23]], K); p.poly([[5, 22], [22, 12], [39, 22]], ROOF[1]); p.poly([[5, 22], [22, 12], [22, 22]], ROOF[2]);
+      p.rect(17, 28, 10, 12, K); p.rect(18, 29, 8, 11, hex("#1c1408")); p.line(8, 20, 34, 3, K); p.line(8, 19, 34, 2, TIM[3]); p.line(8, 21, 34, 4, TIM[2]); p.circle(35, 3, 3, K); p.circle(35, 3, 2, ST[3]); p.rect(6, 18, 5, 5, K); p.rect(7, 19, 3, 3, ST[1]);
+      p.circle(10, 39, 3, K); p.circle(10, 39, 2, TIM[2]); p.circle(34, 39, 3, K); p.circle(34, 39, 2, TIM[2]); p.rect(30, 26, 6, 5, FD); p.rect(31, 27, 4, 3, F); }],
+    town: [48, 56, p => { p.rect(6, 28, 36, 26, K); p.rect(7, 29, 34, 24, ST[3]); p.rect(7, 29, 8, 24, ST[4]); p.rect(33, 29, 8, 24, ST[2]); for (let y = 33; y < 52; y += 5) for (let x = 9 + (y % 10 ? 0 : 3); x < 39; x += 7) p.rect(x, y, 4, 1, ST[2]);
+      p.poly([[3, 29], [24, 14], [45, 29]], K); p.poly([[6, 28], [24, 16], [42, 28]], ROOF[1]); p.poly([[6, 28], [24, 16], [24, 28]], ROOF[2]); p.rect(19, 4, 10, 14, K); p.rect(20, 5, 8, 13, ST[3]); p.rect(20, 5, 2, 13, ST[4]); p.poly([[17, 6], [24, 0], [31, 6]], K); p.poly([[19, 5], [24, 1], [29, 5]], ROOF[2]);
+      p.rect(22, 9, 4, 5, K); p.rect(23, 10, 2, 3, hex("#ffd76a")); p.rect(19, 40, 10, 14, K); p.rect(20, 41, 8, 13, TIM[1]); p.rect(24, 41, 1, 13, TIM[0]); for (const x of [10, 34]) { p.rect(x, 36, 5, 7, K); p.rect(x + 1, 37, 3, 5, hex("#ffd76a")); }
+      p.rect(38, 8, 1, 21, K); p.poly([[39, 8], [47, 11], [39, 15]], FD); p.poly([[39, 9], [45, 11], [39, 14]], F); }],
+    flag: [20, 28, p => { p.ellipse(10, 25, 8, 3, K); p.ellipse(10, 25, 7, 2, ST[2]); p.rect(9, 2, 2, 23, K); p.rect(9, 2, 1, 22, TIM[3]); p.poly([[11, 2], [20, 6], [11, 11]], K); p.poly([[11, 3], [18, 6], [11, 10]], F); p.poly([[11, 3], [18, 6], [11, 6]], FD); p.px(9, 1, hex("#ffd76a")); p.px(10, 1, hex("#ffd76a")); }],
+    cave: [36, 30, p => { p.poly([[1, 29], [5, 12], [13, 4], [24, 3], [32, 11], [35, 29]], K); p.poly([[3, 28], [7, 13], [14, 6], [23, 5], [30, 12], [33, 28]], ST[1]); p.poly([[7, 13], [14, 6], [23, 5], [18, 10], [9, 16]], ST[3]); p.poly([[10, 28], [12, 17], [18, 12], [24, 17], [26, 28]], K);
+      p.poly([[13, 28], [14, 19], [18, 15], [22, 19], [23, 28]], hex("#1a0a24")); p.px(16, 21, F); p.px(20, 21, F); p.px(16, 22, hex("#ffffff")); p.px(20, 22, hex("#ffffff")); p.rect(5, 20, 2, 5, TIM[2]); p.px(5, 18, hex("#ffb23a")); p.px(6, 19, hex("#ff7a2c")); p.rect(29, 20, 2, 5, TIM[2]); p.px(29, 18, hex("#ffb23a")); p.px(30, 19, hex("#ff7a2c")); }],
+  }[kind];
+  return (frontCache[key] = paint(draw[0], draw[1], draw[2]));
+}

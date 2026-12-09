@@ -98,7 +98,7 @@ console.log("ผ่าน");
   console.log("เหตุการณ์ 120 วัน:", JSON.stringify(seen), "ฝูงมากสุด", maxBeasts, "ประชากร", s.nations.map(n => n.pop).join("/"));
   if (Object.keys(seen).length < 8) throw new Error("เหตุการณ์เกิดน้อยชนิดเกินไป");
   for (const n of s.nations) if (!Number.isFinite(n.food + n.wood) || n.food < 0 || n.pop < 4) throw new Error("ประเทศพังเพราะเหตุการณ์: " + n.name);
-  if (s.beasts.length > 30) throw new Error("ฝูงสัตว์ประหลาดค้างสะสม");
+  if (s.beasts.length > 36) throw new Error("ฝูงสัตว์ประหลาดค้างสะสม");
   console.log("เหตุการณ์สุ่ม: ผ่าน");
 }
 
@@ -309,11 +309,11 @@ console.log("ผ่าน");
   B.troops = 3; B.gold = 200; assert.equal(cmd({ type: "rebel" }, 2).ok, true); assert.equal(g.realm.lord[2], -1);
   // บอสโลก
   g.realm.bossAt = g.t; run(60);
-  const boss = g.beasts.find(b => b.world); assert(boss, "บอสโลกต้องเกิด");
+  const boss = g.beasts.find(b => b.world && b.dg === undefined); assert(boss, "บอสโลกต้องเกิด");
   A.troops = 8; assert.equal(cmd({ type: "bossAid" }).ok, true);
   assert.equal(cmd({ type: "beast", id: boss.id, dmg: 100 }).ok, true);
-  const gold0 = A.gold; let k = 0; while (g.beasts.some(b => b.world) && k++ < 200) { A.troops = 8; run(60); }
-  assert(!g.beasts.some(b => b.world) && A.bossKills === 1 && A.gold > gold0, "ปราบบอสโลกแล้วต้องได้รางวัล");
+  const gold0 = A.gold; let k = 0; while (g.beasts.some(b => b.world && b.dg === undefined) && k++ < 200) { A.troops = 8; run(60); }
+  assert(!g.beasts.some(b => b.world && b.dg === undefined) && A.bossKills === 1 && A.gold > gold0, "ปราบบอสโลกแล้วต้องได้รางวัล");
   // บันทึกและโหลด
   const snap = JSON.parse(JSON.stringify(serializeSim(g, orig))), g2 = restoreSim(generateWorld(), snap);
   assert.equal(g2.realm.season, 1); assert.equal(g2.nations[5].tech.tactics, 1); assert.equal(g2.nations[5].popCap, A.popCap);
@@ -368,10 +368,52 @@ console.log("ผ่าน");
   s.buildings.push({ id: s.nextId++, nation: 5, type: "smith", kind: "smith", x: 1, y: 1 });
   r = command(s, { type: "craft", nation: 5, item: 0 }); if (!r.ok || r.id !== 0 || nat.gold !== 4990 || nat.wood !== 494) throw new Error("คราฟดาบไม้ผิด " + JSON.stringify(r));
   r = command(s, { type: "craft", nation: 5, item: 19 }); if (r.ok) throw new Error("ขั้นสูงสุดต้องติดยศ");
-  nat.renown = 999; r = command(s, { type: "craft", nation: 5, item: 19 }); if (!r.ok || nat.arms !== 4) throw new Error("ยศถึงแล้วต้องคราฟได้ " + JSON.stringify(r));
+  nat.renown = 999; nat.ess = 8; r = command(s, { type: "craft", nation: 5, item: 19 }); if (!r.ok || nat.arms !== 4) throw new Error("ยศถึงแล้วต้องคราฟได้ " + JSON.stringify(r));
   nat.gold = 5; if (command(s, { type: "craft", nation: 5, item: 1 }).ok || command(s, { type: "craft", nation: 5, item: 177 }).ok) throw new Error("ทองไม่พอหรือรหัสผิดต้องคราฟไม่ได้");
   nat.gold = 500; nat.stone = 50; for (const id of [50, 61, 72, 80]) { r = command(s, { type: "craft", nation: 5, item: id }); if (!r.ok) throw new Error("คราฟเกราะ/เครื่องรางไม่ได้ " + id + JSON.stringify(r)); }
   console.log(`คราฟ: 90 ชิ้น · ${WEAPONS[59].item.name} กันภัย +${WEAPONS[59].item.def || 0} ชีวิต +${WEAPONS[59].item.hp} · ${WEAPONS[89].item.name} ชีวิต +${WEAPONS[89].item.hp}`);
   console.log(`คราฟอาวุธ: 50 ชิ้น เบาสุด ${WEAPONS[0].item.name} โจมตี +${WEAPONS[0].item.atk} · แรงสุด ${WEAPONS[19].item.name} โจมตี +${WEAPONS[19].item.atk}`);
   console.log("คราฟอาวุธ: ผ่าน");
+}
+
+// ---------- แนวหน้า: จุดยุทธศาสตร์ ดันเจี้ยน หอคอย เมืองรอง ----------
+{
+  const { generateWorld } = await import("../src/world.js");
+  const { createSim, step, command, serializeSim, restoreSim } = await import("../src/sim.js");
+  const { frontier, POINT_KINDS, townLimit } = await import("../src/frontier.js");
+  const { WEAPONS } = await import("../src/config.js");
+  const w = generateWorld(), orig = w.tile.slice(), s = createSim(w), nat = s.nations[5], n = w.n, run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
+  run(61); const F = frontier(s);
+  if (F.points.length !== 7 || F.dungeons.length !== 3) throw new Error("ต้องมีจุดยุทธศาสตร์ 7 และดันเจี้ยน 3");
+  // ยึดจุด: ให้นักสู้ของเราไปยืนที่จุดแรก
+  const pt = F.points[0], men = s.people.filter(p => p.nation === 5 && p.alive).slice(0, 4);
+  for (let h = 0; h < 12 && pt.owner !== 5; h++) { for (const p of men) { p.x = pt.x + 0.5; p.y = pt.y + 0.5; p.path = null; p.state = "ordered"; } run(60); }
+  if (pt.owner !== 5) throw new Error("ยืนเฝ้าแล้วต้องยึดจุดได้ " + JSON.stringify(pt));
+  const g0 = nat[pt.kind]; while (s.t % 1440 !== 0) run(1);
+  if (!(nat.pts >= 1)) throw new Error("ถือจุดแล้วต้องนับ pts");
+  // ดันเจี้ยน: ปราบผู้เฝ้าแล้วขึ้นชั้นและได้แก่น
+  const gd = s.beasts.find(b => b.dg === 0); if (!gd) throw new Error("ต้องมีผู้เฝ้าดันเจี้ยน");
+  nat.ess = 0; const hero = s.people.find(p => p.nation === 5 && p.alive && p.cls); hero.controlled = true;
+  let r = command(s, { type: "beast", nation: 5, id: gd.id, dmg: gd.hp }); run(2);
+  if (F.dungeons[0].floor !== 2 || !(nat.ess >= 1) || s.beasts.some(b => b.dg === 0)) throw new Error("ปราบผู้เฝ้าแล้วต้องขึ้นชั้น 2 ได้แก่น " + JSON.stringify([F.dungeons[0], nat.ess, r]));
+  run(12 * 60 + 61); const g2 = s.beasts.find(b => b.dg === 0); if (!g2 || g2.max <= gd.max) throw new Error("ชั้นถัดไปต้องมีผู้เฝ้าที่แกร่งขึ้น");
+  hero.controlled = false;
+  // คราฟขั้นสูงต้องใช้แก่น
+  s.buildings.push({ id: s.nextId++, nation: 5, type: "smith", kind: "smith", x: 1, y: 1 }); Object.assign(nat, { wood: 900, iron: 900, stone: 900, gold: 9000, arms: 9, renown: 999, ess: 0 });
+  if (command(s, { type: "craft", nation: 5, item: 7 }).ok) throw new Error("ขั้นเพชรต้องใช้แก่นดันเจี้ยน"); nat.ess = 2; if (!command(s, { type: "craft", nation: 5, item: 7 }).ok || nat.ess !== 0) throw new Error("มีแก่นแล้วต้องคราฟได้");
+  // เมืองรอง: ยศ ระยะ และเขตแดนใหม่
+  if (townLimit(1) !== 0 || townLimit(4) !== 3) throw new Error("ขีดเมืองรองผิด");
+  let tx = -1, ty = -1, err = ""; outer: for (let d = 34; d < 88; d += 3) for (let a = 0; a < 16; a++) { const x = Math.round(nat.cx + Math.cos(a * 0.39) * d), y = Math.round(nat.cy + Math.sin(a * 0.39) * d); const q = command(s, { type: "build", nation: 5, kind: "town", x, y }); if (q.ok) { tx = x; ty = y; break outer; } err = q.error; }
+  if (tx < 0) throw new Error("ต้องตั้งเมืองรองได้: " + err);
+  if (command(s, { type: "build", nation: 5, kind: "house", x: tx + 3, y: ty }).ok) throw new Error("เมืองรองยังไม่เสร็จ เขตแดนต้องยังไม่ขยาย");
+  const tb = s.buildings[s.bgrid[ty * n + tx]]; tb.progress = 1e9; tb.type = "store"; tb.town = true;      // ข้ามเวลาก่อสร้าง
+  let ok2 = false; for (let dx = 3; dx < 12 && !ok2; dx++) for (let dy = -6; dy <= 6 && !ok2; dy += 3) ok2 = command(s, { type: "build", nation: 5, kind: "house", x: tx + dx, y: ty + dy }).ok;
+  if (!ok2) throw new Error("เมืองรองเสร็จแล้วต้องสร้างในเขตของมันได้");
+  // หอคอยยิงผู้บุกรุก
+  const twr = { id: s.nextId++, nation: 5, type: "tower", kind: "tower", x: nat.cx + 6, y: nat.cy + 6, lv: 1 }; s.buildings.push(twr);
+  const foe = { id: s.nextId++, kind: "wolf", lvl: 1, x: twr.x + 2, y: twr.y, hp: 500, max: 500, dmg: 1, target: 5, hold: s.t + 1e6, gone: false }; s.beasts.push(foe);
+  run(61); if (!(foe.hp < 500)) throw new Error("หอคอยต้องยิงผู้บุกรุก");
+  const s2 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(s, orig)))); if (frontier(s2).points[0].owner !== 5 || frontier(s2).dungeons[0].floor !== 2 || !s2.buildings.some(b => b.town)) throw new Error("บันทึกแนวหน้าหาย");
+  console.log(`แนวหน้า: ยึด${POINT_KINDS[pt.kind].name} · ดันเจี้ยนชั้น ${F.dungeons[0].floor} · เมืองรองที่ระยะ ${Math.round(Math.hypot(tx - nat.cx, ty - nat.cy))} ช่อง · หอคอยยิง ${500 - foe.hp}`);
+  console.log("แนวหน้า: ผ่าน");
 }
