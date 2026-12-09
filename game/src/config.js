@@ -265,7 +265,7 @@ const UNITS = [
   { building: "คอกสัตว์ศึก",   name: "สัตว์ศึก",       every: 480,  cap: 4, power: 1.0, art: "wolf", scale: 1.2 },
   { building: "รังแมลง",       name: "แมลงนักรบ",     every: 240,  cap: 6, power: 0.6, art: "slime" },
   { building: "หอธนูน้ำแข็ง",  name: "พลธนูน้ำแข็ง",  every: 600,  cap: 3, power: 1.1, art: "golem", scale: 0.7 },
-  { building: "เตาหลอมอสูร",   name: "อสูรเพลิง",     every: 480,  cap: 4, power: 1.0, art: "goblin", scale: 1.15 },
+  { building: "เตาหลอมอสูร",   name: "อสูรเพลิง",     every: 480,  cap: 4, power: 1.0, art: "firesoldier", scale: 0.95 },
   { building: "รังไข่มังกร",   name: "มังกรรุ่นเยาว์", every: 2880, cap: 1, power: 3.0, art: "dragon", scale: 0.8 },
 ];
 // ตัวคูณทางเศรษฐกิจของสาย: smith = ความเร็วตีเหล็ก, fuel = ไม้ต่อเครื่องมือ, fee = ค่าธรรมเนียมตลาด, keep = อาหารไม่เน่า, hunt = ทองจากการล่า, hoard = ทองในคลังเพิ่มพลัง
@@ -281,7 +281,19 @@ MONSTERS.iceelf = { name: "องครักษ์เอลฟ์น้ำแ�
 MONSTERS.orcmage = { name: "ออร์กยักษ์จอมเวท", hp: 2300, dmg: 44, speed: 1.3, xp: 420, gold: 230, scale: 1.05 };
 MONSTERS.iceemp = { name: "เอลฟ์จักรพรรดิน้ำแข็ง", hp: 2200, dmg: 42, speed: 2.4, xp: 460, gold: 250, scale: 1.05 };
 MONSTERS.bloodknight = { name: "อัศวินสีเลือด", hp: 3600, dmg: 56, speed: 2.5, xp: 720, gold: 400, scale: 1.05 };
-for (const k of ["boss", "dgboss", "wboss", "gate", "orcmage", "iceemp", "bloodknight"]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
+// ชุดเกตชั้นลึก (หอคอยชั้น 101–200): ออกแบบใหม่ทั้งหมด
+MONSTERS.hound = { name: "หมาป่านรก", hp: 85, dmg: 14, speed: 3.7, xp: 30, gold: 14 };
+MONSTERS.lancer = { name: "ปีศาจทหารหอก", hp: 120, dmg: 18, speed: 2.6, xp: 38, gold: 18 };
+MONSTERS.spider = { name: "แมงมุมพิษยักษ์", hp: 90, dmg: 12, speed: 3.0, xp: 32, gold: 15, scale: 1.05 };
+MONSTERS.naga = { name: "นาคานักรบ", hp: 150, dmg: 16, speed: 2.4, xp: 44, gold: 22 };
+MONSTERS.wraith = { name: "ภูตเวทมืด", hp: 80, dmg: 16, speed: 3.0, xp: 46, gold: 24 };
+MONSTERS.archmage = { name: "มหาจอมเวทอเวจี", hp: 2600, dmg: 46, speed: 1.6, xp: 800, gold: 450, scale: 1.05 };
+MONSTERS.stormknight = { name: "อัศวินทมิฬอสนี", hp: 3400, dmg: 64, speed: 3.6, xp: 950, gold: 520, scale: 1.05 };
+MONSTERS.spiderq = { name: "ราชินีแมงมุมพิษ", hp: 3800, dmg: 48, speed: 2.1, xp: 820, gold: 460, scale: 1.05 };
+MONSTERS.magmatitan = { name: "ยักษ์ลาวาโบราณ", hp: 5200, dmg: 60, speed: 1.2, xp: 880, gold: 480, scale: 1.1 };
+MONSTERS.nagaking = { name: "ราชานาคาเกล็ดดำ", hp: 4200, dmg: 52, speed: 1.8, xp: 860, gold: 470, scale: 1.05 };
+export const DEEP_BOSSES = ["archmage", "stormknight", "spiderq", "magmatitan", "nagaking"];
+for (const k of ["boss", "dgboss", "wboss", "gate", "orcmage", "iceemp", "bloodknight", ...DEEP_BOSSES]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
 MONSTERS.rival = { name: "ผู้ปกครองศัตรู", hp: 100, dmg: 0, speed: 0, xp: 0, gold: 0, art: "golem" };
 PATHS.forEach((p, i) => {
   p.unit = UNITS[i];

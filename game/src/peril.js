@@ -1,11 +1,23 @@
-// ภัยของโลก: เกตจัดระดับ E–S (มีเวลาจำกัด ไม่เคลียร์แล้วแตก) · หอคอยนิรันดร์ 100 ชั้น · แผ่นดินต้องสาปลามจากขอบแผนที่ · ภัยธรรมชาติ · โรคระบาดและการกักโรค
-import { CFG, MONSTERS, BUILD } from "./config.js";
+// ภัยของโลก: เกตจัดระดับ E–S (มีเวลาจำกัด ไม่เคลียร์แล้วแตก) · หอคอยนิรันดร์ 200 ชั้น · แผ่นดินต้องสาปลามจากขอบแผนที่ · ภัยธรรมชาติ · โรคระบาดและการกักโรค
+import { CFG, MONSTERS, BUILD, DEEP_BOSSES } from "./config.js";
 import { passable } from "./world.js";
 import { weekAdd, is } from "./weekly.js";
 
 const DAY = CFG.DAY, hyp = Math.hypot;
 export const GATE_RANKS = ["E", "D", "C", "B", "A", "S"], GATE_COLORS = ["#9fb4c8", "#6fd08a", "#5aa8ff", "#c79bff", "#ff9a4a", "#ff4a4a"];
-export const GATE_DAYS = 3, TOWER_TOP = 100, PILLAR_R = 22, CURSE_START = 30, CURSE_MAX = 110;
+export const GATE_DAYS = 3, TOWER_TOP = 200, PILLAR_R = 22, CURSE_START = 30, CURSE_MAX = 110;
+// บอสเกต/หอคอยและลูกสมุนในห้อง
+export const GATE_MOBS = { orcmage: ["orc", "orc", "highorc", "ant"], iceemp: ["iceelf", "golem", "wolf"], bloodknight: ["highorc", "skeleton", "highorc", "orc"],
+  archmage: ["wraith", "wraith", "lancer"], stormknight: ["lancer", "hound", "lancer"], spiderq: ["spider", "spider", "hound"], magmatitan: ["hound", "lancer", "golem"], nagaking: ["naga", "naga", "spider"] };
+export const DEEP_K = { archmage: [0.85, 1.1], stormknight: [0.9, 1.35], spiderq: [1, 1], magmatitan: [1.3, 1.1], nagaking: [1.1, 1] };   // ตัวคูณ [เลือด, ดาเมจ] ของบอสชั้นลึก
+// สเปกชั้นหอคอย: ชั้น 101–200 = ภัยชั้นลึก บอสชุดใหม่ทุก 5 ชั้น (หมุน 5 ตัว) ชั้น 200 คืออัศวินทมิฬอสนีร่างสมบูรณ์ · เลเวลโตช้าลงหลังชั้น 100
+export function towerSpec(f) {
+  const big = f % 10 === 0, deep = f > 100, mid = deep && !big && f % 5 === 0, top = f >= TOWER_TOP;
+  const tk = top ? "stormknight" : deep && (big || mid) ? DEEP_BOSSES[Math.floor(f / 5) % 5] : big && f >= 20 ? ["orcmage", "iceemp", "bloodknight"][Math.floor(f / 10) % 3] : big ? "boss" : "dgboss";
+  const lvl = deep ? 71 + Math.floor((f - 100) * 0.4) : 1 + Math.floor(f * 0.7), fk = deep ? 8.35 + (f - 100) * 0.04 : 0.35 + f * 0.08, dk = deep ? 5.6 + (f - 100) * 0.025 : 0.6 + f * 0.05, K = DEEP_K[tk] || [1, 1];
+  const kinds = GATE_MOBS[tk] || (deep ? GATE_MOBS[DEEP_BOSSES[f % 5]] : undefined);
+  return { big, deep, mid, top, tk, lvl, kinds, hp: MONSTERS.dgboss.hp * fk * (big ? 2.2 : mid ? 1.5 : 1) * (top ? 1.6 : 1) * K[0], dmg: MONSTERS.dgboss.dmg * dk * (big ? 1.3 : mid ? 1.15 : 1) * (top ? 1.2 : 1) * K[1] };
+}
 export const gateLvl = rank => 2 + rank * 4;
 export function peril(s) {
   const R = s.realm; if (!R.peril) R.peril = { gates: [], nextGate: s.t + 2 * DAY, nextId: 1, curse: 0 };

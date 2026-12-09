@@ -705,7 +705,7 @@ console.log("ผ่าน");
   P.gates.push({ id: 999, x: A.cx + 40, y: A.cy, rank: 2, until: s.t + 30 }); s.beasts.length = 0; const nb = 0; run(120);
   ok(!P.gates.some(g => g.id === 999) && s.beasts.length >= nb + 7, "เกตแตกต้องมีฝูงบุก");
   // หอคอย
-  ok(command(s, { type: "towerTop", nation: 5, floor: 10 }).floor === 10 && A.tower === 10 && command(s, { type: "towerTop", nation: 5, floor: 4 }).floor === 10 && command(s, { type: "towerTop", nation: 5, floor: 999 }).floor === 100, "หอคอยผิด");
+  ok(command(s, { type: "towerTop", nation: 5, floor: 10 }).floor === 10 && A.tower === 10 && command(s, { type: "towerTop", nation: 5, floor: 4 }).floor === 10 && command(s, { type: "towerTop", nation: 5, floor: 999 }).floor === 200, "หอคอยผิด");
   // คำสาปและเสาชำระ
   ok(!PR.cursed(s, 2, 2), "ยังไม่ถึงเวลาต้องไม่มีคำสาป"); P.curse = 40;
   ok(PR.cursed(s, 10, 200) && !PR.cursed(s, 100, 200), "เขตสาปผิด");
@@ -1159,4 +1159,53 @@ console.log("ผ่าน");
     ok(rp.ok && !b.broken && b.hp === undefined && foe.popCap === cap0 && foe.gold === gold0, "เจ้าของซ่อมฟรีได้เต็มหลอด");
     h.controlled = false; }
   console.log(`แขนงสกิล+ชำนาญ · กิจกรรม${th.name} ${w.prog}/${w.need} · ดาบคู่ ${Math.round(d2.d)} (ดาบ ${Math.round(dS.d)} แอสซาซิน ${Math.round(dA.d)}) · เดินผ่านไม่ตีบ้าน · อาคารพังแล้วซ่อมฟรี: ผ่าน`);
+}
+
+// ---------- ชุดภัยชั้นลึก: มอนใหม่ 5 บอสใหม่ 5 (มีจอมเวท อัศวินเร็วแรง) · หอคอยชั้น 101–200 · ท่าพิเศษดาบคู่ · ทหารสายไฟ ----------
+{
+  const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js"), { MONSTERS, DEEP_BOSSES, PATHS } = await import("../src/config.js");
+  const { towerSpec, TOWER_TOP } = await import("../src/peril.js"), { passable } = await import("../src/world.js"), { BEASTS } = await import("../src/beastart.js"), HN = await import("../src/hunter.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const MOBS = ["hound", "lancer", "spider", "naga", "wraith"];
+  for (const k of [...MOBS, ...DEEP_BOSSES, "firesoldier"]) ok(BEASTS[k], `ไม่มีภาพ ${k}`);
+  for (const k of [...MOBS, ...DEEP_BOSSES]) ok(MONSTERS[k] && MONSTERS[k].hp > 0 && MONSTERS[k].name, `ไม่มีมอน ${k}`);
+  ok(DEEP_BOSSES.length === 5 && DEEP_BOSSES.includes("archmage") && DEEP_BOSSES.includes("stormknight"), "ต้องมีบอสจอมเวทและอัศวิน");
+  ok(MONSTERS.stormknight.dmg >= Math.max(...DEEP_BOSSES.map(k => MONSTERS[k].dmg)) && MONSTERS.stormknight.speed >= Math.max(...DEEP_BOSSES.map(k => MONSTERS[k].speed)), "อัศวินทมิฬอสนีต้องแรงและเร็วสุดในชุด");
+  ok(MONSTERS.troop5.art === "firesoldier" && PATHS[5].unit.art === "firesoldier", "ทหารสายไฟต้องใช้ภาพอสูรเพลิงชุดใหม่");
+  ok(TOWER_TOP === 200, "หอคอยต้องมี 200 ชั้น");
+  const T100 = towerSpec(100), T101 = towerSpec(101), T150 = towerSpec(150), T200 = towerSpec(200), seen = new Set();
+  for (let f = 101; f <= 200; f++) { const t = towerSpec(f); ok(t.kinds && t.kinds.every(k => MOBS.includes(k) || k === "golem"), `ชั้น ${f} ต้องใช้มอนชั้นลึก`); if (DEEP_BOSSES.includes(t.tk)) seen.add(t.tk); ok(t.hp > 0 && t.dmg > 0 && t.lvl >= 71 && t.lvl <= 112, `ชั้น ${f} ค่าเพี้ยน`); }
+  ok(seen.size === 5 && T200.tk === "stormknight" && T200.top, "ชั้น 101–200 ต้องหมุนบอสครบ 5 ตัว ชั้น 200 คืออัศวินทมิฬอสนี");
+  ok(T101.hp > towerSpec(99).hp && T150.hp > T101.hp && T200.hp < T100.hp * 4, `เลือดบอสต้องโตต่อเนื่องแต่ไม่ระเบิด (100:${Math.round(T100.hp)} 200:${Math.round(T200.hp)})`);
+  ok(towerSpec(50).tk === "orcmage" || towerSpec(50).tk === "iceemp" || towerSpec(50).tk === "bloodknight", "ชั้น 1–100 ต้องเหมือนเดิม");
+  // บอสใหม่ใช้ท่าครบ
+  const s = createSim(generateWorld()), moves = {}, hooks = a => { for (const k of ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"]) a[k] = () => {}; };
+  for (const bk of DEEP_BOSSES) {
+    const a = ACT.createAction(s); hooks(a);
+    const p = s.people.find(q => q.alive && q.nation === 2 && !q.undead); p.cls = "sword"; p.lvl = 90; ACT.enter(a, p);
+    ACT.enterCave(a, 600, 150, "หอ", { tag: "tower", floor: 150, lvl: 91, kinds: towerSpec(150).kinds, boss: { kind: bk, name: bk, hp: MONSTERS[bk].hp * 40, dmg: MONSTERS[bk].dmg } });
+    const B = a.monsters.find(m => m.inst); ok(B && B.kind === bk, `บอส ${bk} ไม่เกิด`); for (const m of a.monsters) m.dmg = 1;
+    p.x = B.x - 4; p.y = B.y + 3; const said = new Set();
+    for (let f = 0; f < 30 * 40; f++) { p.hp = 1e9; ACT.update(a, 1 / 30, { mx: Math.sin(f / 40) * 0.6, my: Math.cos(f / 55) * 0.6 }); if (!a.hero) ACT.enter(a, p); for (const t of a.texts) said.add(t.text); a.texts.length = 0; a.events.length = 0;
+      if (f === 600) B.hp = B.max * 0.45; if (f === 900) B.hp = B.max * 0.2;
+      if (f % 60 === 0 && f > 300) for (const [ox, oy] of [[-2, 1], [2, 1], [-2, -1], [2, -1], [0, 2], [0, -2]]) { const x = B.x + ox, y = B.y + oy; if (passable(a.cave.tile[(y | 0) * a.cave.n + (x | 0)])) { p.x = x; p.y = y; break; } } }
+    moves[bk] = [...said];
+  }
+  const has = (bk, t) => ok(moves[bk].some(x => x.includes(t)), `${bk} ต้องใช้ท่า "${t}"`);
+  has("archmage", "ลูกแก้วอเวจี"); has("archmage", "ลำแสงอเวจี"); has("archmage", "วาร์ป"); has("archmage", "ฝนอุกกาบาตอเวจี");
+  has("stormknight", "ฟันสายฟ้าสามจังหวะ"); has("stormknight", "ฟ้าผ่ารอบกาย"); has("stormknight", "ปลดพันธนาการอสนี"); has("stormknight", "อสนีพันสาย");
+  has("spiderq", "ใยพิษ"); has("spiderq", "ฝนพิษ"); has("spiderq", "วางไข่"); has("spiderq", "ติดพิษ");
+  has("magmatitan", "ธรณีลาวาแยก"); has("magmatitan", "หินลาวา");
+  has("nagaking", "คลื่นยักษ์"); has("nagaking", "น้ำวนดูด"); has("nagaking", "หางกวาด");
+  // ท่าพิเศษดาบคู่
+  const a = ACT.createAction(s); hooks(a);
+  const p = s.people.find(q => q.alive && q.nation === 2 && !q.undead); p.cls = "sword"; p.lvl = 40; ACT.enter(a, p); HN.H(a.bag).cls2 = "dual";
+  ACT.enterCave(a, 602, 40, "หอ", { tag: "tower", floor: 40, lvl: 30, kinds: ["orc"], boss: { kind: "dgboss", name: "x", hp: 1e7, dmg: 1 } });
+  const said = new Set(), grab = () => { for (const t of a.texts) said.add(t.text); a.texts.length = 0; a.events.length = 0; };
+  const L = a.monsters.filter(m => !m.inst).slice(0, 3); L.forEach((m, i) => { m.x = p.x + 2.5; m.y = p.y + (i - 1) * 0.6; m.hp = m.max = 1e6; m.dmg = 5; });
+  ok(ACT.swapWeapon(a) && p.cls === "dual", "สลับเข้าดาบคู่ไม่ได้"); grab();
+  for (let f = 0; f < 30 * 12; f++) { p.hp = 1e9; L.forEach((m, i) => { if (f % 30 === 0) { m.x = p.x + 1; m.y = p.y + (i - 1) * 0.5; } }); if (f === 200) L.forEach(m => m.hp = m.max * 0.1); ACT.update(a, 1 / 30, { mx: 0, my: 0, attack: true }); grab(); }
+  for (let f = 0; f < 30 * 20; f++) { p.hp = 1e9; L.forEach((m, i) => { m.hp = m.max; if (f % 15 === 0) { m.x = p.x + 0.8; m.y = p.y + (i - 1) * 0.4; } }); ACT.update(a, 1 / 30, { mx: 0, my: 0 }); grab(); }
+  for (const t of ["ชักดาบคู่!", "พายุคมคู่!", "ปิดฉาก!", "ปัดป้อง!"]) ok(said.has(t), `ดาบคู่ต้องมีท่าพิเศษ ${t}`);
+  console.log(`ภัยชั้นลึก: มอน ${MOBS.length} บอส ${DEEP_BOSSES.length} · หอคอย ${TOWER_TOP} ชั้น (บอสชั้น 100 ${Math.round(T100.hp)} → 200 ${Math.round(T200.hp)}) · ท่าพิเศษดาบคู่ 4 ท่า ผ่าน`);
 }
