@@ -285,7 +285,7 @@ export function hit(a, m, dmg, kx, ky) {
   a.dealt += dmg;
   if (cx && cx.ls && p.hp > 0) { const mh = maxHp(a, p), g = Math.min(dmg * cx.ls, mh * 0.12 - (cx.lsAcc || 0)); if (g >= 1) { cx.lsAcc = (cx.lsAcc || 0) + g; p.hp = Math.min(mh, p.hp + g); } }   // แขนงดูดวิญญาณ
   if (m.pvp) {                                       // คู่ต่อสู้เป็นผู้เล่นอีกคน: ส่งความเสียหายไปให้เครื่องเขาตัดสิน ไม่ฆ่าที่นี่
-    m.pvpDmg = (m.pvpDmg || 0) + dmg; m.flash = 0.14;
+    if (a.byAlly) dmg = Math.max(1, Math.round(dmg * PVP_ALLY)); m.pvpDmg = (m.pvpDmg || 0) + dmg; m.flash = 0.14;
     say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), "#ffb0a0");
     a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx) });
     return;
@@ -575,7 +575,7 @@ function pathSkill(a, i) {
   const zone = (type, x, y, r, life, dps, extra) => a.zones.push({ type, x, y, r, life, max: life, dps, tick: 0, ...extra });
   const fail = t => { if (!a.echoing) say(a, p.x, p.y - 1.4, t, "#b9b4d8"); return false; };
   const ev = (type, x, y, size, ang) => a.events.push({ type, x, y, size: size && rk !== 1 && type !== "slash" && type !== "crit" ? size * rk : size, ang });
-  const foes = r => a.monsters.filter(m => m.hp > 0 && !m.pvp && !m.pyl && Math.hypot(m.x - p.x, m.y - p.y) < r * rk);
+  const foes = r => a.monsters.filter(m => m.hp > 0 && !m.pyl && Math.hypot(m.x - p.x, m.y - p.y) < r * rk);
   const knock = (m, k) => { if (m.inst || m.beast || BOSSY[m.kind]) return; const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 1; m.kx = dx / d * k; m.ky = dy / d * k; };
   a.swing = 0.3; a.calm = 0;
   switch (sk.type) {
@@ -804,9 +804,10 @@ function hurtHero(a, m) {
 // ถูกผู้เล่นอีกคนโจมตี (โหมดหลายคน) raw = ความเสียหายก่อนหักเกราะ
 // บอสของปาร์ตี้ถูกเพื่อนปิดฉาก: ให้ตายตามขั้นตอนปกติ (ของตก นับสถิติ เรียก onInst)
 export function finish(a, m) { const d = a.dealt; m.hp = 1; hit(a, m, 1e9, 0, 0); a.dealt = d; }
+export const PVP_K = 0.8, PVP_ALLY = 0.35;      // ความเสียหายผู้เล่นต่อผู้เล่น · ลูกน้องตีผู้เล่นได้ 35%
 export function strike(a, raw, by) {
   const p = a.hero; if (!p || !p.alive) return;
-  let dmg = Math.max(1, Math.round(raw * 0.6 - a.bag.armor - eqStat(a, "def")));        // ผู้เล่นสู้กันเอง ความเสียหายเหลือ 60% ไม่ให้จบในดาบเดียว
+  let dmg = Math.max(1, Math.round(Math.max(raw * 0.25, raw * PVP_K - (a.bag.armor + eqStat(a, "def")) * 0.3)));   // ผู้เล่นสู้กันเอง: เกราะหักแค่ส่วนหนึ่ง (เดิมหักตรง ๆ จนเหลือ 1–2% ของเลือดต่อครั้ง)
   if (a.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.2));
   if (a.form === "dragon" || a.buff.scales > 0 || a.buff.stealth > 0) dmg = Math.ceil(dmg * 0.5);
   p.hp -= dmg; a.calm = 0; a.hurt = 0.25; a.mounted = false; if (!(a.buff.awake > 0)) a.rage = Math.min(100, a.rage + 5);
@@ -1314,7 +1315,7 @@ export function update(a, dt, input) {
     if (u.life <= 0) { a.events.push({ type: "dark", x: u.x, y: u.y }); a.allies.splice(i, 1); continue; }
     let tm = null, tb = null, bd = rng;
     u.rt = (u.rt || 0) - dt; if (u.rt > 0 && u.tm && u.tm.hp > 0 && liveM.has(u.tm)) tm = u.tm; else {   // หาเป้าใหม่เป็นช่วงๆ (ทหารเยอะมากไม่หน่วง)              // เลือกเป้า: ตัวที่กำลังรุมผู้กล้าก่อน แล้วตัวที่เลือดใกล้หมด แล้วตัวใกล้สุด · คำสั่งบุก: ไกลขึ้น ตีผู้เล่นศัตรูและสิ่งก่อสร้างด้วย
-    if (ord !== "retreat") for (const m of a.monsters) { if (m.hp <= 0 || (m.pvp && ord !== "attack")) continue; const d = Math.hypot(m.x - u.x, m.y - u.y), dh = Math.hypot(m.x - p.x, m.y - p.y); if (d >= rng || dh >= far) continue; const sc = d - (dh < 2 ? 2.5 : 0) - (m.hp < m.max * 0.35 ? 2 : 0); if (sc < bd) { bd = sc; tm = m; } }
+    if (ord !== "retreat") for (const m of a.monsters) { if (m.hp <= 0) continue; const d = Math.hypot(m.x - u.x, m.y - u.y), dh = Math.hypot(m.x - p.x, m.y - p.y); if (d >= rng || dh >= far) continue; const sc = d - (dh < 2 ? 2.5 : 0) - (m.hp < m.max * 0.35 ? 2 : 0); if (sc < bd) { bd = sc; tm = m; } }
     u.tm = tm; u.rt = a.allies.length > 30 ? 0.3 + (i % 7) * 0.03 : 0.12; }
     if (!tm && bl.length) { let bb = 10; for (const b of bl) { const d = Math.hypot(b.x + 0.5 - u.x, b.y + 0.5 - u.y); if (d < bb) { bb = d; tb = b; } } }
     const hz = a.hazards.find(z => Math.hypot(z.x - u.x, z.y - u.y) < z.r + 0.3);      // ยืนอยู่ในวงเตือนของบอส: วิ่งออกก่อน

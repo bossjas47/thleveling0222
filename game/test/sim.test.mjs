@@ -1352,3 +1352,21 @@ console.log("ผ่าน");
     for (let i = 0; i < 5; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 0 }); ok(!EX.mountOf(a.bag), "สายอื่นปลุกศพมังกรไม่ได้พาหนะ"); ACT.leave(a); }
   console.log("ดันเจี้ยนลานกว้าง 67×67 · บอสมังกร/หมีสุ่มชั้น 70–200 · สายเงาสกัดเป็นพาหนะ: ผ่าน");
 }
+// ---------- PvP: ทหารเงาตีผู้บุกรุกที่เป็นผู้เล่น · สกิลสายโดนผู้เล่น · ดาเมจต่อครั้งพอให้หลอดลดเห็นได้ ----------
+{
+  const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const s = createSim(generateWorld());
+  const hero = (nation, lvl) => { const a = ACT.createAction(s); for (const k of ["onSlay", "onRaise", "onInst", "onSkill"]) a[k] = () => {}; const p = s.people.find(q => q.alive && q.nation === nation && !q.controlled); p.cls = "sword"; p.lvl = lvl; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: lvl }; ACT.enter(a, p); a.mp = 999; a.spawnIn = 1e9; return { a, p }; };
+  const rival = (a, p, dx) => { const m = { id: 100099, kind: "rival", lvl: 30, x: p.x + dx, y: p.y, hp: 3000, max: 3000, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pvp: 99 }; a.monsters.push(m); return m; };
+  { const { a, p } = hero(1, 30), m = rival(a, p, 3); a.order = "follow";
+    for (let k = 0; k < 4; k++) a.allies.push({ x: p.x + 2, y: p.y + 0.5, hp: 500, max: 500, dmg: 80, speed: 3, life: 99, cd: 0, flash: 0, tint: "shadow", kind: "skeleton", name: "เงา", rng: 1.2 });
+    for (let i = 0; i < 90; i++) { p.hp = 1e9; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); }
+    ok(m.pvpDmg > 0, `ทหารเงาต้องตีผู้เล่นที่บุกมา (ได้ ${m.pvpDmg || 0})`); ACT.leave(a); }
+  { const { a, p } = hero(1, 30), m = rival(a, p, 1.5); a.face.x = 1; a.face.y = 0;
+    ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 1 }); for (let i = 0; i < 10; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 });
+    ok(m.pvpDmg > 0, "หนามเงา (สกิลสาย) ต้องโดนผู้เล่นที่อยู่ใกล้"); ACT.leave(a); }
+  { const { a, p } = hero(2, 40), mh = ACT.maxHp(a, p), h0 = p.hp = mh; ACT.strike(a, 170, "x"); const d = h0 - p.hp;
+    ok(d >= mh * 0.025, `ตีผู้เล่นครั้งหนึ่งต้องลดเลือดให้เห็น (${d}/${mh})`); ACT.leave(a); }
+  console.log("PvP: ทหารเงาตีผู้บุกรุก · สกิลสายโดนผู้เล่น · ดาเมจเห็นผล: ผ่าน");
+}
