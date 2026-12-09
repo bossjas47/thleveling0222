@@ -782,6 +782,7 @@ export function command(s, cmd) {
       if (p.undead) return fail("สิงร่างโครงกระดูกไม่ได้");
       if (ageYears(s, p) < CFG.ADULT_AGE) return fail("เด็กยังสิงร่างไม่ได้");
       if (!p.cls) { if (!CLASSES[cmd.cls]) return fail("ต้องเลือกอาชีพก่อน"); p.cls = cmd.cls; p.lvl = 1; p.xp = 0; p.hp = -1; }
+      if (p.shade) delete p.shade;                   // เงาสัตว์ประหลาดที่ถูกสิง คืนรูปเป็นคน
       for (const q of s.people) if (q.nation === nat.id && q.controlled) q.controlled = false;
       releaseWork(s, p);
       if (p.carry) { nat[p.carry.kind] += p.carry.amt; p.carry = null; }

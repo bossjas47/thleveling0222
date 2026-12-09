@@ -393,6 +393,7 @@ function pathSkill(a, i) {
   if (tgt) { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
   const dir = Math.atan2(a.face.y, a.face.x), fx = a.face.x, fy = a.face.y;
   const near = (x, y, r) => a.corpses.filter(c => Math.hypot(c.x - x, c.y - y) < r);
+  const noEx = H(a.bag).noEx || {}, want = (x, y, r) => near(x, y, r).filter(c => !noEx[c.kind]);      // ชนิดที่ตั้งไว้ว่าไม่ปลุก ข้ามไป
   const zone = (type, x, y, r, life, dps, extra) => a.zones.push({ type, x, y, r, life, max: life, dps, tick: 0, ...extra });
   const fail = t => { say(a, p.x, p.y - 1.4, t, "#b9b4d8"); return false; };
   const ev = (type, x, y, size, ang) => a.events.push({ type, x, y, size, ang });
@@ -402,7 +403,7 @@ function pathSkill(a, i) {
   switch (sk.type) {
     /* ---------- เนโครแมนเซอร์ ---------- */
     case "raise": {
-      const cs = near(p.x, p.y, 6); if (!cs.length) return fail("ไม่มีศพให้ปลุก");
+      const cs = want(p.x, p.y, 6); if (!cs.length) return fail(near(p.x, p.y, 6).length ? "ศพรอบตัวเป็นชนิดที่ตั้งไว้ว่าไม่ปลุก" : "ไม่มีศพให้ปลุก");
       let n = 0;
       for (const c of cs) {
         if (sumLeft(a, "undead") <= 0) { say(a, c.x, c.y - 0.8, "ปลุกได้เต็มจำนวนแล้ว อัปสกิลเพื่อเพิ่ม", "#b9b4d8"); break; }
@@ -423,7 +424,7 @@ function pathSkill(a, i) {
     }
     /* ---------- เงา ---------- */
     case "extract": {
-      const cs = near(p.x, p.y, 5); if (!cs.length) return fail("ไม่มีเงาให้สกัด");
+      const cs = want(p.x, p.y, 5); if (!cs.length) return fail(near(p.x, p.y, 5).length ? "ศพรอบตัวเป็นชนิดที่ตั้งไว้ว่าไม่สกัด" : "ไม่มีเงาให้สกัด");
       for (const c of cs) {
         a.corpses.splice(a.corpses.indexOf(c), 1);
         const ch = Math.max(0.05, Math.min(0.95, 0.85 - 0.15 * (c.lvl - p.lvl) + 0.02 * L)) * (c.boss ? 0.3 : 1);   // ยิ่งเก่งกว่าเรายิ่งติดยาก

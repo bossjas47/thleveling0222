@@ -1462,6 +1462,24 @@ const closeHero = () => { $("hmenu").style.display = "none"; };
 const toPage = pg => () => { closeHero(); openHunter(pg); };
 const hmH = (t, small) => el("div", "hm-h", `${t}${small ? ` <small>${small}</small>` : ""}`);
 const goBtn = (label, fn, cls = "", off = false) => btn(label, fn || (() => {}), { cls: "hm-go " + cls, off });
+// จัดการลูกน้องจากศพ: ตั้งว่าจะปลุกชนิดไหน และถอนตัวที่ไม่ต้องการออกให้มีที่ว่าง
+const SUM_KINDS = ["slime", "wolf", "goblin", "skeleton", "golem", "roach", "boss", "dgboss", "wboss", "demon"];
+function sumManage(sum) {
+  const h = HN.H(act.bag), noEx = h.noEx || {}, all = act.army.filter(u => u.sum === sum), cnt = k => all.filter(u => u.kind === k).length;
+  const kinds = [...new Set([...SUM_KINDS.filter(k => MONSTERS[k]), ...all.map(u => u.kind)])];
+  choose(`จัดการ${SUMS[sum][0]} ${all.length}/${SK.sumCap(act.bag, sum)}`, "แตะชนิดเพื่อเปิด/ปิดการปลุก หรือถอนตัวที่มีอยู่", [
+    ...kinds.map(k => ({ html: `<b>${(MONSTERS[k] || {}).name || k}${cnt(k) ? ` ×${cnt(k)}` : ""}</b><span>${noEx[k] ? "❌ ไม่ปลุกชนิดนี้" : "✅ ปลุกชนิดนี้"}</span>`, fn: () => sumKind(sum, k) })),
+    { html: "<b>กลับ</b>", fn: () => openHero("army") }], () => openHero("army"));
+}
+function sumKind(sum, k) {
+  const h = HN.H(act.bag), noEx = h.noEx || (h.noEx = {}), L = act.army.filter(u => u.sum === sum && u.kind === k), nm = (MONSTERS[k] || {}).name || k;
+  const drop = n => { let c = 0; for (const u of L.slice(0, n)) { const i = act.army.indexOf(u); if (i < 0) continue; act.army.splice(i, 1); for (let j = act.allies.length - 1; j >= 0; j--) if (act.allies[j].src === u) act.allies.splice(j, 1); c++; } saveBag(); toast(`ถอน${nm} ${c} ตนแล้ว`, "good"); sumManage(sum); };
+  choose(`${nm}${L.length ? ` ×${L.length}` : ""}`, "", [
+    { html: `<b>${noEx[k] ? "เปิดการปลุกชนิดนี้" : "ไม่ปลุกชนิดนี้"}</b><span>${noEx[k] ? "สกิลจะปลุกศพชนิดนี้ได้อีก" : "สกิลจะข้ามศพชนิดนี้ไป"}</span>`, fn: () => { if (noEx[k]) delete noEx[k]; else noEx[k] = 1; saveBag(); sumManage(sum); } },
+    ...(L.length ? [{ html: "<b>ถอน 1 ตน</b><span>ถอนแล้วเอาคืนไม่ได้</span>", fn: () => drop(1) }] : []),
+    ...(L.length > 1 ? [{ html: `<b>ถอนทั้งหมด ${L.length} ตน</b><span>ถอนแล้วเอาคืนไม่ได้</span>`, fn: () => choose(`ถอน${nm}ทั้งหมด ${L.length} ตน?`, "เอาคืนไม่ได้", [{ html: "<b>ถอนทั้งหมด</b>", fn: () => drop(L.length) }, { html: "<b>ไม่ถอน</b>", fn: () => sumManage(sum) }], () => sumManage(sum)) }] : []),
+    { html: "<b>กลับ</b>", fn: () => sumManage(sum) }], () => sumManage(sum));
+}
 function hmCard(src, pal, title, sub, desc, go) {
   const c = el("div", "hm-card"), [c1, c2] = PCOL[pal] || PCOL[7];
   c.innerHTML = `<i class="gi" style="--c1:${c1};--c2:${c2}"><img src="${src}" alt=""></i><div><b>${title}</b>${sub || ""}</div>`;
@@ -1537,6 +1555,7 @@ const HPAGE = {
       body.appendChild(hmH(`${SUMS[sum][0]} ${alive.length}/${cap2}`, SUMS[sum][1]));
       const names = {}; for (const u of alive) names[u.name] = (names[u.name] || 0) + 1;
       body.appendChild(hmCard(skillIcon(SK.skDef(p.nation, 0, null).type, p.nation), alive.length ? `อยู่กับคุณ ${alive.length} ตน` : "ยังไม่มี", sum === "shadow" ? `<span class="lv">ในร่าง ${inn} · ล้ม ${all.length - alive.length}</span>` : "", alive.length ? Object.entries(names).map(([n2, c]) => `${n2}${c > 1 ? ` ×${c}` : ""}`).join(" · ") : `ใช้สกิล "${SK.skDef(p.nation, 0, null).name}" เพื่อเริ่มสะสม · มีได้สูงสุด ${cap2} (เพิ่มตามระดับสกิล)`, null));
+      { const g = el("div", "hm-grid"); body.appendChild(g); g.appendChild(hmTile(ic("auto", 28), `จัดการ${SUMS[sum][0]}`, "เลือกชนิดที่จะปลุก · ถอนตัวที่ไม่ต้องการ", () => sumManage(sum), "")); }
     }
   },
   adv(body, B, h, p) {
