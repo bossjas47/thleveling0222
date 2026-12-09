@@ -124,7 +124,8 @@ export class World extends DurableObject {
     const item = it => {
       if (!it || typeof it !== "object" || !["weapon", "armor", "charm"].includes(it.slot)) return null;
       const q = int(it.q, 0, 3), lvl = int(it.lvl, 1, MAXL), k = K[q] * (1 + lvl * 0.25), o = { id: int(it.id, 0, 1e9), slot: it.slot, q, lvl, name: String(it.name || "").slice(0, 40) };
-      if (it.slot === "weapon") { o.atk = int(it.atk, 0, Math.round(2.3 * k)); const df = int(it.def, 0, Math.round(0.5 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (df) o.def = df; if (hp) o.hp = hp; if (Number.isInteger(it.craft)) o.craft = int(it.craft, 0, 49); } else if (it.slot === "armor") { o.def = int(it.def, 0, Math.round(k)); o.hp = int(it.hp, 0, Math.round(6 * k)); } else { o.hp = int(it.hp, 0, Math.round(10 * k)); o.atk = int(it.atk, 0, Math.round(0.8 * k)); }
+      if (it.slot === "weapon") { o.atk = int(it.atk, 0, Math.round(2.3 * k)); const df = int(it.def, 0, Math.round(0.5 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (df) o.def = df; if (hp) o.hp = hp; } else if (it.slot === "armor") { o.def = int(it.def, 0, Math.round(k)); o.hp = int(it.hp, 0, Math.round(6 * k)); } else { o.hp = int(it.hp, 0, Math.round(10 * k)); o.atk = int(it.atk, 0, Math.round(0.8 * k)); }
+      if (Number.isInteger(it.craft)) o.craft = int(it.craft, 0, 89);
       return o;
     };
     const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 13).map(item).filter(Boolean), eq: {} };

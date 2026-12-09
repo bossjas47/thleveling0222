@@ -53,6 +53,8 @@
   #feed div { background:rgba(20,21,15,.84); border-left:2px solid var(--line); padding:1px 8px; max-width:100%; }
   #toast { position:absolute; left:50%; bottom:78px; transform:translateX(-50%); background:rgba(20,21,15,.96); border:1px solid var(--gold); color:var(--gold); padding:5px 14px; display:none; pointer-events:none; white-space:nowrap; max-width:94%; overflow:hidden; text-overflow:ellipsis; z-index:3; }
   #modebar, #news, #hud { position:absolute; background:rgba(30,32,26,.96); border:1px solid var(--lo); box-shadow:inset 1px 1px 0 var(--hi), 0 6px 16px #000a; }
+  #squadbar { position:absolute; left:8px; right:8px; top:8px; display:none; align-items:center; gap:6px; padding:4px 4px 4px 10px; font-size:13px; background:rgba(30,32,26,.96); border:1px solid var(--lo); z-index:2; } #squadbar span { flex:1; } #squadbar button { min-height:32px; padding:2px 9px; font-size:12.5px; }
+  #bSel { position:absolute; right:8px; bottom:56px; display:none; min-height:40px; padding:4px 14px; font-size:14px; z-index:3; }
   #modebar { left:8px; right:8px; top:8px; display:none; align-items:center; gap:10px; padding:4px 4px 4px 12px; }
   #modetext { flex:1; }
   #news { left:8px; right:8px; top:8px; display:none; gap:10px; align-items:center; padding:0 6px 0 0; z-index:2; }
@@ -103,6 +105,7 @@
   .bcard .go { grid-column:1 / -1; text-align:center; min-height:34px; padding:3px; background:linear-gradient(#6a5f34,#4a4224); color:#f3e7b8; box-shadow:inset 1px 1px 0 #a8985c, inset -1px -1px 0 #2e2812; }
   .bcard.locked .pic { filter:grayscale(1) brightness(.6); } .bcard.locked b { color:var(--dim); }
   .nw .bar { display:block; height:8px; margin:4px 0; background:#1c1d17; border:1px solid var(--line); } .nw .bar i { display:block; height:100%; background:linear-gradient(#ffd76a,#b98a2a); }
+  img.gi { image-rendering:pixelated; vertical-align:middle; margin-right:6px; float:left; } .grp img.gi { float:none; margin-right:4px; vertical-align:-5px; }
   .chatin { display:flex; gap:5px; } .chatin input { flex:1; min-width:0; min-height:36px; padding:4px 9px; font:inherit; font-size:14px; color:var(--text); background:#1c1d17; border:1px solid var(--line); }
   .pcard, .ncard { display:flex; flex-wrap:wrap; align-items:center; gap:4px 9px; padding:5px 7px; background:var(--p3); border:1px solid var(--lo); box-shadow:inset 1px 1px 0 #ffffff14; }
   .pcard .face { width:40px; height:56px; object-fit:contain; image-rendering:pixelated; background:#23261d; border:1px solid var(--line); flex:none; }
@@ -151,6 +154,8 @@
     <div id="hud"><div id="hudname"></div><div class="bar" id="hpbar"><div></div></div><div id="hudhp"></div><div class="bar" id="xpbar"><div></div></div><div id="hudbag"></div></div>
     <button id="leave">กลับโหมดปกครอง</button>
     <button id="enter" aria-pressed="true">โหมดผู้กล้า</button>
+    <button id="bSel" aria-pressed="false">เลือกหน่วย</button>
+    <div id="squadbar"><span id="squadtext"></span><button id="sqFight">นักสู้ทั้งหมด</button><button id="sqClear">ยกเลิก</button></div>
     <button id="bBag">กระเป๋า</button>
     <div id="hint">ลากนิ้วบนจอเพื่อเดิน · คีย์บอร์ด: WASD เดิน, Space โจมตี, 1 2 3 สกิลสาย, 4 สกิลอาชีพ, Q ยา</div>
     <div id="pad"><button id="bSk" class="sk cls"></button><button id="bS0" class="sk"></button><button id="bS1" class="sk"></button><button id="bS2" class="sk"></button><button id="bPot">ยา<small id="potn"></small></button><button id="bAtk">โจมตี</button></div>

@@ -183,10 +183,10 @@ function goTo(s, p, ti, state, cap) {
   p.path = path; p.pi = 0; p.target = ti; p.state = state;
   return true;
 }
-function follow(s, p) {
+function follow(s, p, mul = 1) {
   if (!p.path) return true;
   const n = s.world.n;
-  let sp = CFG.WALK * PATHS[p.nation].walk;
+  let sp = CFG.WALK * PATHS[p.nation].walk * mul;
   while (sp > 0 && p.pi < p.path.length) {
     const i = p.path[p.pi], tx = i % n + 0.5, ty = ((i / n) | 0) + 0.5;
     const dx = tx - p.x, dy = ty - p.y, d = hyp(dx, dy);
@@ -282,7 +282,8 @@ function chooseJob(s, p, season) {
   if (postJob(s, p, nat)) return;
   if (nat.wood < (30 + nat.pop * 2) * (nat.policy === "wood" ? 4 : 1)) return woodJob(s, p);
   if (nat.foodDays < (nat.policy === "food" ? 25 : 12)) return foodJob(s, p, nat, season);
-  stroll(s, p, nat, true);                       // ของพอแล้ว เดินเล่นพักผ่อน
+  if (nat.wood < 220) return woodJob(s, p);      // ของจำเป็นพอแล้วก็ยังสะสมไม้ต่อ ไม่ยืนว่าง
+  stroll(s, p, nat, true);                       // ของเหลือเฟือแล้ว เดินเล่นพักผ่อน
 }
 
 function buildJob(s, p, nat, forced) {
@@ -421,10 +422,10 @@ function stepPerson(s, p, c, night) {
   if (p.controlled) return;                        // ผู้เล่นสิงร่างอยู่ ไม่ต้องคิดเอง
   if (p.order >= 0) {                              // คำสั่งเดินจากผู้เล่น
     releaseWork(s, p); p.wait = 0;
-    if (!goTo(s, p, p.order, "ordered")) p.state = "idle";
+    if (!goTo(s, p, p.order, "ordered", 60000)) p.state = "idle";
     p.order = -1;
   }
-  if (p.state === "ordered") { if (follow(s, p)) { p.state = "idle"; p.wait = 120; } return; }
+  if (p.state === "ordered") { if (follow(s, p, 1.8)) { p.state = "idle"; p.wait = 180; } return; }      // รีบเดินตามคำสั่ง ถึงแล้วยืนเฝ้า 3 ชั่วโมง
   const routine = !p.undead && !PATHS[p.nation].sleepless, hr = c.hour;
   if (p.state === "sleep") { if (!night && (hr > 5 || c.minute >= (p.id % 4) * 15)) p.state = "idle"; return; }   // ตื่นไม่พร้อมกัน
   if (night && p.state !== "gohome" && routine) {

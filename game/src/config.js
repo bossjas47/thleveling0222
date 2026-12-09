@@ -5,7 +5,7 @@ export const CFG = {
   SEA: 0.45,
   DAY: 1440,              // นาทีในเกมต่อวัน (1 นาทีในเกม = 1 วินาทีจริงที่ความเร็ว 1×)
   DAYS_PER_SEASON: 2,     // 1 ปี = 8 วันในเกม
-  WALK: 0.3,              // ช่องต่อนาทีในเกม (18 ช่องต่อชั่วโมง)
+  WALK: 0.5,              // ช่องต่อนาทีในเกม (30 ช่องต่อชั่วโมง) · เดินตามคำสั่งผู้เล่นเร็วกว่านี้ 1.8 เท่า
   START_POP: 8,
   START_FOOD: 80,
   START_WOOD: 30,
@@ -124,19 +124,22 @@ export const MONSTERS = {
 
 // 7 สาย (ลำดับตรงกับ NATIONS): พลังติดตัวประเทศ สกิลผู้ปกครอง 3 ท่า (ใช้ตอนสิงร่าง) และเหตุการณ์ที่ก่อใส่ประเทศอื่น
 // ตัวเลขพลังติดตัว: eat = กินอาหารกี่เท่า, walk/forage/work = ตัวคูณ, birth = ตัวคูณโอกาสเกิด, hp/dmg = ตัวคูณของร่างที่สิง
-// อาวุธคราฟ 50 ชิ้น = 5 ประเภท × 10 ขั้นวัสดุ ตีที่โรงตีเหล็กจากของในคลัง เข้ากระเป๋าผู้ปกครอง
-// ตัวคูณของประเภท: atk คูณพลังโจมตีฐาน, def/hp คูณค่ากันภัย/พลังชีวิตฐาน · ขั้นวัสดุกำหนดความหายาก (q) เลเวลของ และยศที่ต้องมี
+// ของคราฟ 90 ชิ้น = 9 ประเภท × 10 ขั้นวัสดุ (อาวุธ 5 ประเภท 50 ชิ้น · เกราะ 2 ประเภท · เครื่องราง 2 ประเภท) ตีที่โรงตีเหล็กจากของในคลัง เข้ากระเป๋าผู้ปกครอง
+// atk/def/hp = ค่าต่อหน่วยความแรง k ของขั้นนั้น · ขั้นวัสดุกำหนดความหายาก (q) เลเวลของ และยศที่ต้องมี · รหัสของ = ประเภท × 10 + ขั้น
 export const WTYPES = [
-  { name: "ดาบ", atk: 1, def: 0, hp: 0, desc: "โจมตีสมดุล" }, { name: "ขวาน", atk: 1.15, def: 0, hp: 0, desc: "โจมตีแรงที่สุด" },
-  { name: "หอก", atk: 0.85, def: 0.5, hp: 0, desc: "โจมตีพร้อมกันภัย" }, { name: "ธนู", atk: 0.9, def: 0, hp: 3, desc: "โจมตีและเพิ่มพลังชีวิตเล็กน้อย" },
-  { name: "คทา", atk: 0.8, def: 0, hp: 5, desc: "โจมตีเบาแต่พลังชีวิตมาก" },
+  { slot: "weapon", name: "ดาบ", atk: 2, def: 0, hp: 0, desc: "โจมตีสมดุล" }, { slot: "weapon", name: "ขวาน", atk: 2.3, def: 0, hp: 0, desc: "โจมตีแรงที่สุด" },
+  { slot: "weapon", name: "หอก", atk: 1.7, def: 0.5, hp: 0, desc: "โจมตีพร้อมกันภัย" }, { slot: "weapon", name: "ธนู", atk: 1.8, def: 0, hp: 3, desc: "โจมตีและเพิ่มพลังชีวิตเล็กน้อย" },
+  { slot: "weapon", name: "คทา", atk: 1.6, def: 0, hp: 5, desc: "โจมตีเบาแต่พลังชีวิตมาก" },
+  { slot: "armor", name: "เกราะหนัง", atk: 0, def: 0.6, hp: 6, desc: "พลังชีวิตมาก กันภัยปานกลาง" }, { slot: "armor", name: "เกราะแผ่น", atk: 0, def: 1, hp: 3.5, desc: "กันภัยสูงสุด" },
+  { slot: "charm", name: "แหวน", atk: 0.8, def: 0, hp: 4, desc: "เพิ่มโจมตี" }, { slot: "charm", name: "สร้อย", atk: 0.3, def: 0, hp: 10, desc: "เพิ่มพลังชีวิตมาก" },
 ];
 export const WTIERS = [["ไม้", 0, 0], ["สำริด", 0, 0], ["เหล็ก", 0, 0], ["เหล็กกล้า", 1, 1], ["เงิน", 1, 1], ["ทอง", 1, 2], ["มิธริล", 2, 2], ["เพชร", 2, 3], ["เกล็ดมังกร", 3, 3], ["เทพประทาน", 3, 4]].map(([name, q, rank]) => ({ name, q, rank }));
 export const WEAPONS = [];
 WTYPES.forEach((ty, i) => WTIERS.forEach((tr, j) => {
-  const t = j + 1, lvl = t * 2, k = [1, 1.6, 2.4, 3.6][tr.q] * (1 + lvl * 0.25), item = { slot: "weapon", q: tr.q, lvl, name: `${ty.name}${tr.name}`, atk: Math.round(2 * k * ty.atk), craft: i * 10 + j };
-  if (ty.def) item.def = Math.round(k * ty.def); if (ty.hp) item.hp = Math.round(k * ty.hp);
-  WEAPONS.push({ id: i * 10 + j, type: i, tier: t, rank: tr.rank, item, cost: { wood: 2 * t + 4, iron: 3 * j, gold: 10 * t * t, arms: t >= 6 ? 1 : 0 } });
+  const t = j + 1, lvl = t * 2, k = [1, 1.6, 2.4, 3.6][tr.q] * (1 + lvl * 0.25), item = { slot: ty.slot, q: tr.q, lvl, name: `${ty.name}${tr.name}`, craft: i * 10 + j };
+  for (const s of ["atk", "def", "hp"]) if (ty[s]) item[s] = Math.round(k * ty[s]);
+  const cost = ty.slot === "charm" ? { stone: 3 * j, gold: 15 * t * t, arms: 0 } : { wood: 2 * t + 4, iron: (ty.slot === "armor" ? 4 : 3) * j, gold: 10 * t * t, arms: ty.slot === "weapon" && t >= 6 ? 1 : 0 };
+  WEAPONS.push({ id: i * 10 + j, type: i, tier: t, rank: tr.rank, item, cost });
 }));
 // ขั้นสาย: อัปเกรดได้ 100 ขั้น แต่ละขั้นเพิ่มโบนัสเล็กน้อยตามจุดเด่นของสาย (ร้อยละต่อขั้น) และติดตัวข้ามฤดูกาล
 export const PATH_MAX = 100;

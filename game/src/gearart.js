@@ -1,0 +1,47 @@
+// รูปร่างของอาวุธ เกราะ เครื่องราง: ไอคอน 16×16 และภาพอาวุธในมือ สีตามขั้นวัสดุ วาดด้วยโค้ด
+import { hex } from "../vendor/pixelfx/core/index.js";
+import { paint } from "./art.js";
+
+// สีวัสดุ 10 ขั้น: ไม้ สำริด เหล็ก เหล็กกล้า เงิน ทอง มิธริล เพชร เกล็ดมังกร เทพประทาน
+const MAT = ["#9a6a3a", "#c08a4a", "#7f8c9c", "#a8bccc", "#dfe8ee", "#e8c44a", "#5fd8cc", "#8ec8ff", "#d8553c", "#fff0a8"];
+const RAR = ["#b8b2a0", "#7fc0ff", "#c79bff", "#ffb23a"];
+const shade = (c, f) => "#" + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * f))).toString(16).padStart(2, "0")).join("");
+const pal = c => ({ m: hex(c), l: hex(shade(c, 1.35)), d: hex(shade(c, 0.6)) });
+const K = hex("#14120c"), WOOD = hex("#7a5230"), WOOD2 = hex("#4e3018"), GOLD = hex("#e8c44a"), STR = hex("#f4f0e0");
+
+// ไอคอน 16×16 ตามประเภท (ลำดับเดียวกับ WTYPES ใน config.js)
+const ICON = [
+  (p, c) => { p.line(4, 13, 12, 3, K); p.line(5, 13, 13, 3, K); p.line(5, 12, 12, 3, c.m); p.line(4, 12, 11, 3, c.l); p.px(13, 2, c.l); p.line(3, 9, 7, 13, GOLD); p.rect(2, 13, 2, 2, WOOD2); },                        // ดาบ
+  (p, c) => { p.line(4, 14, 11, 3, WOOD); p.line(5, 14, 12, 3, WOOD2); p.poly([[8, 2], [13, 1], [15, 5], [13, 9], [10, 7]], K); p.poly([[9, 3], [13, 2], [14, 5], [12, 8], [10, 6]], c.m); p.line(9, 3, 13, 2, c.l); p.line(13, 7, 14, 5, c.d); },   // ขวาน
+  (p, c) => { p.line(2, 14, 11, 5, WOOD); p.line(3, 14, 11, 6, WOOD2); p.poly([[10, 6], [10, 3], [14, 1], [13, 6]], K); p.poly([[11, 5], [11, 3], [13, 2], [12, 5]], c.m); p.px(13, 2, c.l); p.px(8, 8, c.d); p.px(7, 9, c.d); },             // หอก
+  (p, c) => { p.arc(3, 8, 8, 1.6, -1.2, 1.2, K); p.arc(3, 8, 7, 1.4, -1.15, 1.15, c.m); p.line(6, 1, 6, 15, STR); p.line(3, 8, 13, 8, WOOD); p.px(14, 8, c.l); p.px(13, 7, c.d); p.px(13, 9, c.d); },                                        // ธนู
+  (p, c) => { p.line(4, 14, 10, 6, WOOD); p.line(5, 14, 11, 6, WOOD2); p.circle(11, 4, 3.6, K); p.circle(11, 4, 2.7, c.m); p.px(10, 3, c.l); p.px(12, 5, c.d); p.px(8, 8, GOLD); p.px(9, 7, GOLD); },                                    // คทา
+  (p, c) => { p.poly([[3, 3], [6, 2], [8, 4], [10, 2], [13, 3], [14, 7], [12, 8], [12, 14], [4, 14], [4, 8], [2, 7]], K); p.poly([[4, 4], [6, 3], [8, 5], [10, 3], [12, 4], [13, 6], [11, 7], [11, 13], [5, 13], [5, 7], [3, 6]], c.m); p.line(8, 6, 8, 12, c.d); p.rect(5, 10, 6, 1, WOOD2); p.px(5, 4, c.l); p.px(6, 4, c.l); },   // เกราะหนัง
+  (p, c) => { p.poly([[2, 3], [6, 2], [8, 3], [10, 2], [14, 3], [14, 8], [12, 9], [12, 14], [4, 14], [4, 9], [2, 8]], K); p.poly([[3, 4], [6, 3], [8, 4], [10, 3], [13, 4], [13, 7], [11, 8], [11, 13], [5, 13], [5, 8], [3, 7]], c.m); p.rect(5, 5, 6, 1, c.l); p.rect(5, 9, 6, 1, c.d); p.rect(5, 11, 6, 1, c.d); p.rect(7, 6, 2, 3, c.l); p.px(3, 4, c.l); p.px(12, 4, c.l); },   // เกราะเหล็ก
+  (p, c) => { p.circle(8, 10, 5, K); p.circle(8, 10, 4.2, c.m); p.circle(8, 10, 2.4, K); p.circle(8, 10, 1.6, 0); p.poly([[6, 5], [8, 2], [10, 5], [8, 7]], K); p.poly([[7, 5], [8, 3], [9, 5], [8, 6]], c.l); p.px(5, 8, c.l); p.px(11, 12, c.d); },   // แหวน
+  (p, c) => { p.arc(8, 3, 5.5, 1.2, 0.3, 2.84, GOLD); p.poly([[8, 7], [12, 10], [8, 15], [4, 10]], K); p.poly([[8, 8], [11, 10], [8, 14], [5, 10]], c.m); p.poly([[8, 8], [8, 14], [5, 10]], c.l); p.px(9, 11, c.d); p.px(8, 6, GOLD); },         // สร้อย
+];
+const SLOT_ICON = { weapon: 0, armor: 6, charm: 8 };
+const icons = {};
+// รูปไอคอนของของชิ้นหนึ่ง: ของคราฟใช้ประเภทและสีวัสดุ ของที่ตกจากสัตว์ประหลาดใช้รูปตามช่องและสีความหายาก
+export function gearIconURL(it) {
+  const crafted = Number.isInteger(it.craft), t = crafted ? Math.floor(it.craft / 10) : SLOT_ICON[it.slot] ?? 0, col = crafted ? MAT[it.craft % 10] : RAR[it.q] || RAR[0], key = t + col;
+  if (!icons[key]) icons[key] = paint(16, 16, p => ICON[t](p, pal(col))).toDataURL();
+  return icons[key];
+}
+export const gearIc = (it, size = 28) => `<img class="gi" src="${gearIconURL(it)}" width="${size}" height="${size}" alt="">`;
+
+// ภาพอาวุธในมือของร่างที่สิง (ด้ามอยู่ล่าง ปลายชี้ขึ้น) เฉพาะอาวุธคราฟ
+const HELD = [
+  [7, 18, (p, c) => { p.rect(2, 0, 3, 13, K); p.rect(3, 0, 1, 13, c.m); p.rect(2, 1, 1, 12, c.l); p.px(3, 0, c.l); p.rect(1, 13, 5, 1, GOLD); p.rect(3, 14, 1, 3, WOOD2); p.px(3, 17, GOLD); }],
+  [9, 20, (p, c) => { p.rect(4, 2, 1, 18, WOOD); p.poly([[5, 1], [8, 0], [8, 9], [5, 8]], K); p.poly([[5, 2], [7, 1], [7, 8], [5, 7]], c.m); p.line(7, 1, 7, 8, c.l); p.poly([[3, 2], [0, 3], [0, 6], [3, 7]], K); p.rect(1, 4, 2, 2, c.d); }],
+  [5, 26, (p, c) => { p.rect(2, 6, 1, 20, WOOD); p.poly([[2, 0], [4, 4], [2, 7], [0, 4]], K); p.rect(2, 1, 1, 5, c.m); p.px(1, 4, c.l); p.px(3, 4, c.d); p.px(2, 8, GOLD); }],
+  [9, 19, (p, c) => { p.arc(0, 9.5, 8, 1.6, -1.25, 1.25, c.m); p.arc(0, 9.5, 7, 1, -1.2, 1.2, c.d); p.line(3, 1.5, 3, 17.5, STR); p.px(7, 9, c.l); p.px(7, 10, c.l); }],
+  [7, 22, (p, c) => { p.rect(3, 6, 1, 16, WOOD); p.circle(3.5, 3.5, 3.2, K); p.circle(3.5, 3.5, 2.4, c.m); p.px(3, 2, c.l); p.px(4, 4, c.d); p.px(2, 6, GOLD); p.px(4, 6, GOLD); }],
+];
+const held = {};
+export function heldSprite(it) {
+  if (!it || !Number.isInteger(it.craft) || it.craft >= 50) return null;
+  if (!held[it.craft]) { const [w, h, fn] = HELD[Math.floor(it.craft / 10)]; held[it.craft] = paint(w, h, p => fn(p, pal(MAT[it.craft % 10]))); }
+  return held[it.craft];
+}
