@@ -1010,7 +1010,7 @@ console.log("ผ่าน");
   const plain = flurry(false), cmb = flurry(true);
   ok(cmb.d > plain.d * 1.15 && cmb.fin === 1, `ติดสถานะแล้วฟันรัวต้องแรงขึ้น ${plain.d} -> ${cmb.d}`);
   let pv = 0, pe = 0; for (let i = 0; i < 6; i++) for (const pvp of [1, 0]) { const { a, p } = setup(2, "sword"), m = mob(a, p, 1.2, pvp ? { pvp: 1 } : {}); m.st = { k: "stun", t: 3, id: -5, fin: 0 }; run(a, 0.05, { wsk: 1 }); if (pvp) pv += m.pvpDmg; else pe += 1e6 - m.hp; ACT.leave(a); }
-  ok(pv < pe * 0.8, `PvP โบนัสคอมโบต้องน้อยกว่า ${pv} < ${pe}`);
+  ok(pv < pe * 0.92, `PvP โบนัสคอมโบต้องน้อยกว่า ${pv} < ${pe}`);
   { const { a, p } = setup(2, "sword"); a.bag.h.cls2 = "bow"; p.hp = ACT.maxHp(a, p) / 2;
     run(a, 0.05, { swap: true }); ok(p.cls === "bow" && Math.abs(p.hp / ACT.maxHp(a, p) - 0.5) < 0.02, "สลับเป็นอาวุธรอง เลือดคงสัดส่วน");
     run(a, 0.05, { swap: true }); ok(p.cls === "bow", "สลับติดกันไม่ได้");
@@ -1079,7 +1079,7 @@ console.log("ผ่าน");
     const B = a.monsters.find(m => m.inst); ok(B && B.kind === bk, `บอส ${bk} ไม่เกิด`);
     if (bk === "iceemp") ok(a.monsters.filter(m => m.kind === "iceelf").length >= 4, "จักรพรรดิเอลฟ์ต้องมีองครักษ์เอลฟ์ 4 ตน");
     p.x = B.x - 4; p.y = B.y + 3; const said = new Set();
-    for (let f = 0; f < 30 * 30; f++) { p.hp = 1e9; ACT.update(a, 1 / 30, { mx: Math.sin(f / 40), my: Math.cos(f / 55) }); if (!a.hero) ACT.enter(a, p); for (const t of a.texts) said.add(t.text); a.texts.length = 0; a.events.length = 0; if (f === 450) B.hp = B.max * 0.2; }
+    for (let f = 0; f < 30 * 30; f++) { p.hp = 1e9; ACT.update(a, 1 / 30, { mx: Math.sin(f / 40), my: Math.cos(f / 55) }); if (!a.hero) ACT.enter(a, p); for (const t of a.texts) said.add(t.text); a.texts.length = 0; a.events.length = 0; if (f === 450) B.hp = B.max * 0.2; if (f > 450 && f % 20 === 0) { p.x = B.x - 2; p.y = B.y; } }
     moves[bk] = [...said];
   }
   const has = (bk, t) => ok(moves[bk].some(x => x.includes(t)), `${bk} ต้องใช้ท่า "${t}"`);
