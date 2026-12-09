@@ -24,7 +24,7 @@ import { GOODS, GOOD_IDS, TAXES, SMITH, SHOP, price, capacity, hasMarket, feastC
 import { ECO } from "./art.js";
 import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
-import { createAction, enter, leave, escort, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat } from "./action.js";
+import { createAction, enter, leave, escort, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded } from "./society.js";
 import { ic } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
@@ -1040,6 +1040,7 @@ function openHunter(page) {
       { html: "<b>กลับ</b>", fn: () => openHunter("forge") }]); }
   const qs = HN.quests(B, sim.world.seed, sim.t), next = HN.HRANK_REP[r + 1], bk = HN.bountyKind(sim.world.seed, Math.floor(sim.t / CFG.DAY)), sets = HN.setsWorn(B);
   choose(`สมาคมนักล่า · ระดับ ${HN.HRANKS[r]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}`, `แต้มสมาคม ${h.rep}${next ? ` (ระดับถัดไป ${next})` : " (สูงสุด)"} · ล่าไปแล้ว ${h.kills} ตัว · ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50% แต้ม +2)${sets.length ? " · ชุด: " + sets.join(", ") : ""} · ระดับยิ่งสูงโจมตียิ่งแรง (+2% ต่อระดับ)`, [
+    ...(h.lvls >= 1 && !h.cb ? [{ html: `<b>รับของชดเชยการรีเซ็ตโลก</b><span>${hero ? `กู้เลเวลร่างนี้เป็น ${Math.max(hero.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · ตำราสกิล 2 เล่ม · ${PATHS[me].unit.name} 3 หน่วยและเสบียงให้เมือง · รับได้ครั้งเดียว` : "ต้องอยู่ในร่างผู้กล้า"}</span>`, off: !hero, fn: () => comeback() }] : []),
     ...qs.map((q, i) => ({ html: `<b>${q.done ? "✔ " : ""}ภารกิจ: ${HN.questText(q)}</b><span>${q.done ? "รับรางวัลแล้ว" : `${Math.min(q.have, q.need)}/${q.need} · รางวัล ${q.gold} ทอง แต้มสมาคม ${q.rep}${q.have >= q.need ? " · แตะเพื่อรับ" : ""}`}</span>`, off: q.done || q.have < q.need, fn: () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); } re()(); } })),
     { html: `<b>แต้มสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} กาย ${h.st.vit} ว่องไว ${h.st.agi} ปัญญา ${h.st.int} สัมผัส ${h.st.per}</span>`, fn: () => openHunter("stat") },
     { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
@@ -1053,6 +1054,25 @@ function openHunter(page) {
 $("bHunt").onclick = () => openHunter();
 const saveBag = () => { if (net) net.save({ bag: act.bag, army: act.army }); };
 act.onPet = () => { saveBag(); sfx("good"); };
+// ของชดเชยผู้เล่นเก่า: เลเวลที่เคยไปถึง (นับจากเลเวลอัปสะสมที่ติดตัว) ของ ทอง ตำรา และหน่วยพิเศษให้เมือง
+function comeback() {
+  const hero = act.hero, h = HN.H(act.bag); if (!hero || h.cb || h.lvls < 1) return;
+  h.cb = 1; const L = Math.max(hero.lvl, Math.min(60, h.lvls + 1));
+  hero.lvl = L; hero.xp = 0; HN.asSync(act.bag, L, sim.nations[me]); hero.hp = maxHp(act, hero);
+  const got = giftItems(act, L, 3); act.bag.gold += 250; h.books = (h.books || 0) + 2;
+  if (net) net.order({ type: "comeback", nation: me }); else command(sim, { type: "comeback", nation: me });
+  saveBag(); sfx("level"); toast(`กู้เลเวลเป็น ${L} · ได้ของ ${got.length} ชิ้น ทอง 250 ตำรา 2 เล่ม และ${PATHS[me].unit.name} 3 หน่วย`, "good"); openHunter();
+}
+// แตะธงมุมซ้ายบน: เปลี่ยนสาย (สละประเทศนี้ให้ปกครองตัวเอง แล้วเลือกสายที่ยังว่าง)
+function changePath() {
+  if (me < 0) return;
+  if (act.hero) return toast("ออกจากร่างผู้กล้าก่อน");
+  choose(`เปลี่ยนสายจาก${sim.nations[me].name}`, "ประเทศนี้จะกลับไปปกครองตัวเอง (บ้านเมืองยังอยู่ คนอื่นมาเลือกต่อได้) แล้วคุณเลือกสายที่ยังว่างได้ใหม่ · ตัวละคร กระเป๋า และความก้าวหน้านักล่าติดตัวไปด้วย", [
+    { html: "<b>ยืนยันเปลี่ยนสาย</b><span>ไปหน้าเลือกประเทศ</span>", fn: () => { if (net) net.unclaim(); else { command(sim, { type: "leave", nation: me }); unrule(); } } },
+    { html: "<b>ยกเลิก</b>", fn: () => {} }]);
+}
+function unrule() { me = -1; $("ctl").style.display = "none"; $("res").innerHTML = ""; $("res")._h = ""; $("nname").innerHTML = ""; $("nname")._h = ""; pickNation(); }
+$("flag").onclick = changePath;
 act.onSkill = (nm, L) => { toast(L ? `${nm} ชำนาญขึ้นเป็นระดับ ${L}` : `ปลดล็อกสกิล "${nm}" แล้ว · ใช้บ่อย ๆ ระดับจะขึ้นเอง`, "good"); saveBag(); sfx("level"); };
 // ชั้นหอคอยถัดไป: ใช้ค่าที่สูงกว่าระหว่างกระเป๋ากับสถิติของประเทศที่เก็บในโลก (กระเป๋าหายก็ไม่ต้องเริ่มชั้น 1 ใหม่)
 function towerFloor() { const h = HN.H(act.bag), f = Math.max(h.tower || 1, me >= 0 ? (sim.nations[me].tower || 0) + 1 : 1); h.tower = f; return f; }
@@ -1074,6 +1094,7 @@ act.onInst = inst => {                               // ล้มบอสขอ
 act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause });
 function reincarnate() {                           // ร่างตาย: เลือกร่างใหม่ เลเวลเริ่มใหม่ ของอยู่ครบ
   const f = act.fallen; act.fallen = null; unpossess();
+  act.texts.length = 0; focusNation(sim.nations[me]); sel = null; renderCard();   // กลับมาดูเมืองของตัวเอง ไม่ค้างอยู่ในหมอกตรงจุดที่ตาย
   const adults = sim.people.filter(q => q.alive && q.nation === me && ageYears(sim, q) >= CFG.ADULT_AGE).sort((a, b) => (b.lvl || 0) - (a.lvl || 0)).slice(0, 12);
   if (!adults.length) return newHero();
   choose(`${f.name} สิ้นชีพ`, `${f.by ? `ถูก${f.by}สังหาร` : "ร่างนี้ตายแล้ว"}ตอนเลเวล ${f.lvl} · เลือกร่างใหม่เพื่อจุติ เลเวลต้องเก็บใหม่${f.lost ? ` เสียทองที่พก ${f.lost}` : ""} · สกิลที่ปลดแล้ว ยา อาวุธ และเกราะอยู่ครบ`,
@@ -1921,6 +1942,7 @@ function startNet(room, name, pin) {
       else if (first) pickNation();
       if (!first) toast("ซิงก์โลกกับเซิร์ฟเวอร์แล้ว");
     },
+    unclaimed() { unrule(); },
     claimed(m) { if (m.ok) { rule(m.nation); toast("เริ่มปกครองแล้ว เพื่อนเข้าห้องเดียวกันด้วยรหัสห้องนี้"); incarnate(); } else pickNation("ประเทศนั้นมีคนเลือกไปแล้ว เลือกประเทศอื่น"); },
     players() { if ($("pick").style.display !== "none" && me < 0) pickNation(); },
     cmd() {},

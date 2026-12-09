@@ -735,6 +735,16 @@ export function command(s, cmd) {
       nat.player = true; nat.online = cmd.online !== false;
       if (nat.dormant) awaken(s, nat);
       return { ok: true };
+    case "leave":                                    // ผู้เล่นสละประเทศ (ไปเลือกสายอื่น): ประเทศกลับไปปกครองตัวเอง
+      nat.player = false; nat.online = false;
+      for (const q of s.people) if (q.nation === nat.id && q.controlled) q.controlled = false;
+      return { ok: true };
+    case "comeback": {                               // ของชดเชยผู้เล่นเก่าหลังโลกถูกรีเซ็ต: หน่วยพิเศษ 3 และเสบียงตั้งตัว
+      if (nat.dormant) return fail("ยังไม่ได้ตั้งประเทศ");
+      nat.troops += 3; if (nat.units) nat.units.push(0, 0, 0); nat.gold += 300; nat.food += 150; nat.wood += 150;
+      logEvent(s, nat.id, `ผู้ปกครองเก่ากลับมา ได้${PATHS[nat.id].unit.name} 3 หน่วยและเสบียงตั้งตัว`);
+      return { ok: true };
+    }
     case "attack": {                                 // ยกทัพหน่วยพิเศษไปตีประเทศอื่น
       const tgt = s.nations[cmd.target], count = Math.floor(cmd.count || nat.troops);
       if (!tgt || tgt.id === nat.id) return fail("เลือกประเทศเป้าหมายไม่ถูกต้อง");

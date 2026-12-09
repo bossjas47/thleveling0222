@@ -68,7 +68,7 @@ export const ACH = [
 ];
 
 export function H(bag) {
-  if (!bag.h) bag.h = {};
+  if (!bag.h) bag.h = { cb: 1 };                    // กระเป๋าใหม่ไม่มีสิทธิ์รับของชดเชยการรีเซ็ตโลก (เฉพาะผู้เล่นที่มีความก้าวหน้าอยู่ก่อน)
   const h = bag.h, d = { rep: 0, kills: 0, elites: 0, bosses: 0, floors: 0, goldWon: 0, maxUp: 0, lvls: 0, quests: 0, gems: 0, title: "" };
   for (const k in d) if (h[k] === undefined) h[k] = d[k];
   if (!h.st || h.st.int === undefined) h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; if (!h.sk) h.sk = {}; if (!h.adv) h.adv = {}; if (!h.got) h.got = []; if (!h.q) h.q = { day: -1, list: [] };

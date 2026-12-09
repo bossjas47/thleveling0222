@@ -36,6 +36,7 @@ export function createNet(sim, on) {
     if (m.type === "denied") { net.closed = true; return on.kicked(m.text); }
     if (m.type === "error") return on.down(m.text);
     if (m.type === "players") { net.players = m.players; return on.players(); }
+    if (m.type === "unclaimed") { net.nation = -1; return on.unclaimed && on.unclaimed(); }
     if (m.type === "claimed") { if (m.ok) net.nation = m.nation; else net.players = m.players; return on.claimed(m); }
     if (net.syncing) return;                       // ข้อความก่อนสถานะชุดใหม่มาถึง รวมอยู่ในสถานะนั้นแล้ว
     if (m.type === "tick") {
@@ -58,6 +59,7 @@ export function createNet(sim, on) {
   // ส่งคำสั่งไปเซิร์ฟเวอร์ cb ได้ผลลัพธ์เมื่อคำสั่งถูกใช้กับโลกจริงแล้ว
   net.order = (cmd, cb) => { const seq = net.seq++; if (cb) net.waiting.set(seq, cb); send({ type: "cmd", cmd, seq }); };
   net.claim = nation => send({ type: "claim", nation });
+  net.unclaim = () => send({ type: "unclaim" });
   net.hero = h => send({ type: "hero", h });
   net.pvp = (to, dmg) => send({ type: "pvp", to, dmg });
   net.save = data => send({ type: "save", data });

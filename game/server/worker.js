@@ -14,7 +14,7 @@ const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหล�
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "newHero", "release", "curse", "attack", "slay", "beast",
+const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "newHero", "comeback", "release", "curse", "attack", "slay", "beast",
   "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft", "assault", "townSpec", "champion", "miracle", "ship", "sail", "marry", "divorce", "muster", "heir", "dig", "arm", "stance", "patrol", "unpatrol", "rally", "mount", "ferry", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "spy", "counterspy", "fedCreate", "fedInvite", "fedJoin", "fedLeave", "propose", "vote", "road", "route", "routeEnd", "sellLux", "law", "learnSpell", "cast", "expedition", "ruinLoot"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
@@ -112,7 +112,10 @@ export class World extends DurableObject {
     }
     if (num(h.max)) o.max = clamp(Math.round(h.max), 1, 6000);
     if (num(h.hp)) o.hp = clamp(Math.round(h.hp), 0, o.max || 6000);
-    if (num(h.lvl) && h.lvl > (p.lvl || 1) && now - (c.lvlAt || 0) > 1500) { o.lvl = (p.lvl || 1) + 1; c.lvlAt = now; }
+    if (num(h.lvl) && h.lvl > (p.lvl || 1) && now - (c.lvlAt || 0) > 1500) {
+      const pl = this.players[c.name], had = pl && pl.save && pl.save.bag && pl.save.bag.h ? Math.min(60, (pl.save.bag.h.lvls || 0) + 1) : 1;   // เลเวลที่เคยไปถึงแล้วกู้คืนได้ทันที
+      o.lvl = h.lvl <= had ? Math.floor(h.lvl) : (p.lvl || 1) + 1; c.lvlAt = now;
+    }
     if (num(h.xp)) o.xp = clamp(h.xp, 0, 1e6);
     for (const k of ["fx", "fy"]) if (num(h[k])) o[k] = clamp(h[k], -1, 1);
     o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0;
@@ -125,7 +128,7 @@ export class World extends DurableObject {
     const top = this.sim.people.reduce((a, q) => (q.nation === c.nation && q.alive && q.lvl > a ? q.lvl : a), 1), now = Date.now();
     const b = d.bag && typeof d.bag === "object" ? d.bag : {}, old = pl.save && pl.save.bag ? pl.save.bag : null, int = (v, lo, hi) => clamp(Math.floor(Number(v) || 0), lo, hi);
     const mins = clamp((now - (pl.saveAt || now)) / 60000, 2, 30), room = (old ? old.gold || 0 : 200) + (pl.credit || 0) + Math.round(mins * (80 + 50 * top));
-    const K = [1, 1.6, 2.4, 3.6, 5], MAXL = Math.max(top + 12, 20);
+    const K = [1, 1.6, 2.4, 3.6, 5], MAXL = Math.max(top + 12, 20, ((old && old.h && old.h.lvls) || 0) + 13);   // นับเลเวลสะสมของผู้เล่นด้วย: หลังโลกรีเซ็ตร่างใหม่เลเวล 1 ของเดิมต้องไม่ถูกบีบ
     const item = it => {
       if (!it || typeof it !== "object" || !["weapon", "helm", "armor", "gloves", "boots", "charm"].includes(it.slot)) return null;
       const q = int(it.q, 0, 4), lvl = int(it.lvl, 1, MAXL), k = K[q] * (1 + lvl * 0.25), o = { id: int(it.id, 0, 1e9), slot: it.slot, q, lvl, name: String(it.name || "").slice(0, 40) };
@@ -163,6 +166,7 @@ export class World extends DurableObject {
     }
     if (cmd.type === "withdraw" && pl) { const a = Math.floor(Number(cmd.amt) || 0); if (a >= 1 && this.sim.nations[c.nation].gold >= a) pl.credit = (pl.credit || 0) + a; }   // ทองที่ถอนจากคลังเข้ากระเป๋า เซิร์ฟเวอร์รู้เอง
     if (cmd.type === "slay" && !hero) return false;
+    if (cmd.type === "comeback") { if (!pl || pl.cb || !(pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.lvls >= 1)) return false; pl.cb = 1; }   // คนละครั้ง เฉพาะผู้เล่นที่มีความก้าวหน้าเดิม
     return true;
   }
   async hello(ws, c, m) {
@@ -206,6 +210,14 @@ export class World extends DurableObject {
         this.apply({ type: "join", nation: id, online: true }, id);
         this.send(ws, { type: "claimed", ok: true, nation: id });
         this.cast({ type: "players", players: this.taken() });
+        this.ctx.waitUntil(this.save());
+        return;
+      }
+      case "unclaim": {                              // สละประเทศเพื่อไปเลือกสายอื่น (เลือกผิด หรือหลังโลกรีเซ็ต)
+        const pl = this.players[c.name]; if (!pl || c.nation < 0) return;
+        const id = c.nation; this.apply({ type: "leave", nation: id }, id);
+        pl.nation = -1; c.nation = -1;
+        this.send(ws, { type: "unclaimed" }); this.cast({ type: "players", players: this.taken() });
         this.ctx.waitUntil(this.save());
         return;
       }

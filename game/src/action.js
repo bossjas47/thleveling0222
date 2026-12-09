@@ -56,6 +56,8 @@ function rollItem(a, lvl, cap = 1, floorQ = 0) {      // cap = ระดับ�
   if (q >= 1 && a.rand() < 0.6) it.set = Math.floor(a.rand() * SETS.length);
   return stats(it, k, 1);
 }
+// ของชดเชย: ของหายาก n ชิ้นตามเลเวล ใส่กระเป๋า
+export function gift(a, lvl, n) { const out = []; for (let i = 0; i < n && a.bag.items.length < 40; i++) { const it = rollItem(a, lvl, 2, 2); a.bag.items.push(it); out.push(it); } return out; }
 // ของถ้ำ: ตกจากผู้เฝ้าดันเจี้ยนเท่านั้น แรงกว่าของคราฟขั้นเดียวกัน ยิ่งชั้นลึกยิ่งแรง
 function relic(a, floor) {
   const slot = KLIST[Math.floor(a.rand() * KLIST.length)], lvl = floor * 2 + 2, k = RARITY[4].k * (1 + lvl * 0.25);
@@ -122,7 +124,7 @@ export function leaveCave(a) {
   for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
   a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0; a.cave = null;
 }
-export function leave(a) { if (a.cave) leaveCave(a); a.hero = null; a.allies.length = 0; a.zones.length = 0; a.hazards.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
+export function leave(a) { if (a.cave) leaveCave(a); a.hero = null; a.texts.length = 0; a.allies.length = 0; a.zones.length = 0; a.hazards.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
 
 function walkable(a, x, y, hero) {
   const w = a.cave || a.sim.world, n = w.n;
