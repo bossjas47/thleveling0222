@@ -9,6 +9,7 @@ import { cursed } from "./peril.js";
 import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, weatherOf, WEATHER, crewOf } from "./extra.js";
 import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire } from "./hunter.js";
 import { RANKS, makeGear, typeFor, rollRank, gearSync, fxLines, spOf, extraScore, gearBonus } from "./gear.js";
+import { WSK, WS_REQ, SWAP_CD, wskDef, STATUS, PATH_ST, ST_CC, ST_TIME, COMBO_K, CHAIN_K, pvpK } from "./wskill.js";
 import { skSync, skLv, skPow, skCdK, skMp, skDef, clsDef, CLS, CLS_MP, formOpen, manaMax, manaRegen, sumCap, dragonLv, dragonMul, crushR, SK_REQ, empLv } from "./skills.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
@@ -23,7 +24,7 @@ export function createAction(sim) {
   let seed = (sim.world.seed ^ 0x5bd1e995) | 0;
   return {
     sim, hero: null, monsters: [], shots: [], texts: [], events: [],
-    allies: [], army: [], corpses: [], zones: [], hazards: [], pcd: [0, 0, 0, 0], fcd: [0, 0, 0, 0], buff: {}, mp: 100, form: null, formCd: 0, order: "follow", stored: 0, razeAcc: {}, razeAt: 0,   // พลังประจำสาย: พวกพ้อง ทหารเงาที่เก็บไว้ ศพ วงพลัง คูลดาวน์ บัฟ
+    allies: [], army: [], corpses: [], zones: [], hazards: [], pcd: [0, 0, 0, 0], fcd: [0, 0, 0, 0], wcd: {}, seq: [], castN: 0, chain: { step: 0, t: -9, last: "" }, hitN: 0, cmbT: 0, finT: 0, finName: "", lockT: 0, swapCd: 0, wcls: null, base: null, ctx: null, buff: {}, mp: 100, form: null, formCd: 0, order: "follow", stored: 0, razeAcc: {}, razeAt: 0,   // พลังประจำสาย: พวกพ้อง ทหารเงาที่เก็บไว้ ศพ วงพลัง คูลดาวน์ บัฟ
     bag: { gold: 0, potions: 2, weapon: 0, armor: 0, items: [], eq: {} },   // ของติดตัวผู้เล่น อยู่ครบแม้เปลี่ยนร่าง
     rage: 0, mounted: false, now: 0, el: null, rm: null,   // เกจตื่นพลัง ขี่พาหนะ นาฬิกา ธาตุและรูนของท่าที่กำลังใช้
     face: { x: 1, y: 0 }, moving: false, swing: 0, atkCd: 0, skillCd: 0, guard: 0, calm: 0, hurt: 0, spawnIn: 0,
@@ -102,7 +103,7 @@ export function enter(a, person) {
   if (!(person.hp > 0)) person.hp = maxHp(a, person);
   skSync(a.bag); gearSync(a.bag); a.mp = manaMax(a.bag, person.lvl); a.form = null; a.formCd = 0; a.order = "follow"; a.razeAcc = {};
   a.atkCd = a.skillCd = a.guard = a.swing = 0; a.pcd = [0, 0, 0, 0]; a.fcd = [0, 0, 0, 0]; a.buff = {}; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0;
-  a.allies = [];
+  a.allies = []; a.seq.length = 0; a.wcls = a.base = a.ctx = null; a.lockT = a.swapCd = a.hitN = 0; a.chain = { step: 0, t: -9, last: "" };
   a.army.forEach((u, i) => { if (!u.sum) u.sum = u.tint === "shadow" ? "shadow" : "undead"; if (!u.dead && !u.in && MONSTERS[u.kind]) fieldUnit(a, u, person.x + Math.cos(i * 2.1) * 1.5, person.y + Math.sin(i * 2.1) * 1.5); });
   { const L = crewOf(a.bag), back = L.length * 30 + (a.bag.pet ? 30 : 0); if (back) { a.bag.gold += back; L.length = 0; delete a.bag.pet; say(a, person.x, person.y - 2.4, `ระบบลูกน้องและสัตว์เลี้ยงปิดแล้ว คืนทอง ${back}`, "#ffd24a"); } }   // ไม่มีมอนเป็นพวกแล้ว
 }
@@ -146,7 +147,7 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   }
   if (inst && inst.mod === "fierce") for (const m of a.monsters) m.dmg *= 1.35;
 }
-export function leaveCave(a) {
+export function leaveCave(a) { a.seq.length = 0;
   const c = a.cave; if (!c) return;
   let back = 0; for (const u of a.army) if (u.sum === "shadow" && u.dead) { u.dead = false; u.in = true; back++; }      // เงาที่ล้มในถ้ำกลับเข้าร่างตอนออก
   if (back && a.hero) say(a, a.hero.x, a.hero.y - 2.4, `เงาที่ล้ม ${back} ตน กลับเข้าร่างแล้ว`, "#b9a8ff");
@@ -154,7 +155,7 @@ export function leaveCave(a) {
   for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
   a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0; a.cave = null;
 }
-export function leave(a) { if (a.cave) leaveCave(a); a.hero = null; a.texts.length = 0; a.allies.length = 0; a.zones.length = 0; a.hazards.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
+export function leave(a) { if (a.hero && a.wcls) a.hero.cls = a.base; a.wcls = a.base = a.ctx = null; a.seq.length = 0; if (a.cave) leaveCave(a); a.hero = null; a.texts.length = 0; a.allies.length = 0; a.zones.length = 0; a.hazards.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
 
 function walkable(a, x, y, hero) {
   const w = a.cave || a.sim.world, n = w.n;
@@ -198,8 +199,20 @@ function spawn(a) {
 export function hit(a, m, dmg, kx, ky) {
   const p = a.hero;
   dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2)));
-  const hm = M(a, p), crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg = Math.round(dmg * hm.critMul);
+  const hm = M(a, p); let crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg = Math.round(dmg * hm.critMul);
   const sp = hm.sp || {};
+  const cx = a.proc ? null : a.ctx;                  // สกิลที่กำลังตี: ใส่สถานะ · สกิลอาวุธใส่ตัวที่ติดสถานะจากท่าอื่น = คอมโบ
+  if (cx) {
+    if (cx.crit && !crit) { crit = true; dmg = Math.round(dmg * hm.critMul); }
+    if (cx.exec && !m.pvp && m.hp < m.max * 0.3) dmg = Math.round(dmg * cx.exec);
+    if (!cx.ally) { a.hitN = a.now < a.cmbT ? a.hitN + 1 : 1; a.cmbT = a.now + 2.5; }
+    if (cx.w) {
+      dmg = Math.round(dmg * pvpK(CHAIN_K[a.chain.step] || 1, m.pvp));
+      const st = m.st; if (st && st.t > 0 && st.id !== cx.id) { dmg = Math.round(dmg * pvpK(1 + COMBO_K, m.pvp)); if (!st.fin) dmg = Math.round(dmg * finisher(a, m, st, dmg)); }
+    }
+    if (cx.st && !m.pyl) setSt(a, m, cx, dmg);
+  }
+  if (a.buff.stealth > 0 && !a.proc && !a.byAlly) { a.buff.stealth = 0; dmg = Math.round(dmg * (m.pvp ? 1.75 : 2.5)); say(a, m.x, m.y - 2, "ลอบสังหาร!", "#c79bff"); }
   if (sp.cleave && !m.pvp && (m.elite || m.beast || m.inst || BOSSY[m.kind])) dmg = Math.round(dmg * (1 + sp.cleave));          // ขวาน: ผ่าเกราะ
   if (sp.bleed && !a.proc && !m.pvp && !m.pyl) { m.bleed = 3; m.bleedD = Math.max(1, Math.round(dmg * sp.bleed / 3)); }         // ดาบ: เลือดไหล 3 วินาที
   if (crit && sp.blood && p.hp > 0) p.hp = Math.min(maxHp(a, p), p.hp + Math.round(maxHp(a, p) * sp.blood));                    // แหวน: คริแล้วฟื้นชีวิต
@@ -224,7 +237,7 @@ export function hit(a, m, dmg, kx, ky) {
     a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx) });
     return;
   }
-  m.hp -= dmg; m.flash = 0.14; m.kx = kx * (m.elite ? 2 : 5); m.ky = ky * (m.elite ? 2 : 5);
+  m.hp -= dmg; m.flash = 0.14; { const kb = (m.elite ? 2 : 5) * (cx && cx.kb && !m.inst && !BOSSY[m.kind] && !m.beast ? 2.4 : 1); m.kx = kx * kb; m.ky = ky * kb; }
   for (const o of a.monsters) if (o !== m && !o.pvp && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) < (p.lvl <= 3 ? 3.5 : 7)) o.alert = 6;     // ตีตัวหนึ่ง ทั้งฝูงรู้ตัว
   say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), crit ? "#ffd24a" : "#ffffff");
   a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx), crit, el: a.el });
@@ -309,6 +322,24 @@ const shoot = (a, ang, dmg, c, kind) => a.shots.push({ x: a.hero.x, y: a.hero.y 
 // ท่าเปิดร่างตื่นพลังประจำสาย
 // แช่แข็ง: บอสและผู้เฝ้าติดสั้นกว่าปกติ จะได้ไม่ถูกล็อกจนขยับไม่ได้
 function freeze(m, t) { if (m.pvp || m.pyl) return; m.frozen = Math.max(m.frozen || 0, t * (BOSSY[m.kind] || m.beast || m.inst ? 0.4 : 1)); }
+// สถานะจากสกิล (หน้าต่างคอมโบ ST_TIME วินาที) · cc = ขยับไม่ได้ (บอส 40% · มีช่วงกันติดซ้ำ · ไม่ใช้กับผู้เล่น)
+function setSt(a, m, cx, dmg) {
+  const s = m.st; if (s && s.id === cx.id) s.t = ST_TIME; else m.st = { k: cx.st, t: ST_TIME, id: cx.id, fin: 0 };
+  if (cx.cc > 0 && !m.pvp && !(m.ccImm > a.now)) { const t = cx.cc * (BOSSY[m.kind] || m.beast || m.inst ? 0.4 : 1); m.cc = Math.max(m.cc || 0, t); m.ccImm = a.now + t + 1; }
+  if (cx.w && !m.pvp && (cx.st === "burn" || cx.st === "poison")) m.dot = { t: 3, tk: 1, d: Math.max(1, dmg * 0.2) };
+}
+// ท่าปิดคอมโบ: ครั้งแรกที่สกิลอาวุธโดนตัวที่ติดสถานะ · คืนตัวคูณดาเมจเพิ่ม
+function finisher(a, m, st, dmg) {
+  st.fin = 1; const S = STATUS[st.k], p = a.hero, pv = m.pvp;
+  say(a, m.x, m.y - 2.3, `${S.fin}!`, S.color); a.finT = a.now + 1.4; a.finName = S.fin; a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 1.3 });
+  if (st.k === "frozen" || st.k === "burn") { a.proc = true; for (const o of a.monsters) if (o !== m && o.hp > 0 && Math.hypot(o.x - m.x, o.y - m.y) < 2.6) hit(a, o, dmg * 0.6, 0, 0); a.proc = false; a.events.push({ type: st.k === "frozen" ? "frost" : "firestorm", x: m.x, y: m.y, size: 2.6 }); return pvpK(1.3, pv); }
+  if (st.k === "air") { if (!pv) m.cc = (m.cc || 0) + 0.6; return pvpK(1.3, pv); }
+  if (st.k === "poison") { if (m.dot) m.dot.d *= 2; return pvpK(1.2, pv); }
+  if (st.k === "curse") { if (p) p.hp = Math.min(maxHp(a, p), p.hp + Math.round(dmg * (pv ? 0.15 : 0.3))); return pvpK(1.3, pv); }
+  return pvpK(1.5, pv);                              // ตรึง ล้ม มึน: ตีซ้ำแรงขึ้น
+}
+// ใช้สกิลต่างท่ากันภายใน 3 วินาที ขั้นคอมโบเพิ่ม (สลับอาวุธก็นับ)
+function chainStep(a, key) { const c = a.chain; if (a.now - c.t < 3) { if (c.last !== key) c.step = Math.min(CHAIN_K.length - 1, c.step + 1); } else c.step = 0; c.t = a.now; c.last = key; }
 function awakeBurst(a, p) {
   const n = p.nation, pw = power(a, p); a.el = PATH_EL[n];
   if (n === 0) for (let k = 0; k < 3; k++) addAlly(a, "skeleton", "ทหารโครงกระดูกตื่นพลัง", p.x + Math.cos(k * 2.1) * 1.6, p.y + Math.sin(k * 2.1) * 1.6, 80 + p.lvl * 16, 10 + p.lvl * 3, 3.4, 25, "shadow");
@@ -426,9 +457,9 @@ function pathSkill(a, i) {
     case "extract": {
       const cs = want(p.x, p.y, 5); if (!cs.length) return fail(near(p.x, p.y, 5).length ? "ศพรอบตัวเป็นชนิดที่ตั้งไว้ว่าไม่สกัด" : "ไม่มีเงาให้สกัด");
       for (const c of cs) {
+        const base = Math.max(0.05, Math.min(0.95, 0.85 - 0.15 * (c.lvl - p.lvl) + 0.02 * L)), ch = c.boss ? Math.max(0.25, base * 0.6) : base;   // ยิ่งเก่งกว่าเรายิ่งติดยาก · บอสอย่างน้อย 25%
+        if (a.rand() > ch) { if (c.boss) { say(a, c.x, c.y - 0.8, `สกัดบอสไม่สำเร็จ (โอกาส ${Math.round(ch * 100)}%) ศพยังอยู่ ลองใหม่ได้`, "#b9a8ff"); continue; } a.corpses.splice(a.corpses.indexOf(c), 1); say(a, c.x, c.y - 0.8, "สกัดไม่สำเร็จ", "#8a86a8"); continue; }
         a.corpses.splice(a.corpses.indexOf(c), 1);
-        const ch = Math.max(0.05, Math.min(0.95, 0.85 - 0.15 * (c.lvl - p.lvl) + 0.02 * L)) * (c.boss ? 0.3 : 1);   // ยิ่งเก่งกว่าเรายิ่งติดยาก
-        if (a.rand() > ch) { say(a, c.x, c.y - 0.8, "สกัดไม่สำเร็จ", "#8a86a8"); continue; }
         if (a.onRaise) a.onRaise(c);                 // เงาทุกตนที่สกัดได้ ถูกส่งกลับเมืองไปเป็นประชากรด้วย (สายเงาไม่มีลูกเอง)
         if (sumLeft(a, "shadow") <= 0) { say(a, c.x, c.y - 0.8, "กองทัพเงาเต็ม ส่งกลับเมือง", "#b9a8ff"); continue; }
         recruit(a, "shadow", c, 0.85, `เงา${(MONSTERS[c.kind] || MONSTERS.skeleton).name}`, "shadow"); ev("soul", c.x, c.y, 1);
@@ -582,6 +613,7 @@ function hurtAlly(a, u, m) {
 
 function hurtHero(a, m) {
   const p = a.hero, gsp = gearBonus(a.bag).sp;
+  if (a.buff.stealth > 0) return;                     // หายตัวอยู่ ศัตรูตีไม่โดน
   if (gsp.dodge && a.rand() < gsp.dodge) { say(a, p.x, p.y - 1.2, "หลบ!", "#bfe8ff"); return; }                         // รองเท้า: ก้าวสายลม
   let dmg = Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) - a.bag.armor - eqStat(a, "def")));
   if (a.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.2));
@@ -608,7 +640,7 @@ export function strike(a, raw, by) {
   const p = a.hero; if (!p || !p.alive) return;
   let dmg = Math.max(1, Math.round(raw * 0.6 - a.bag.armor - eqStat(a, "def")));        // ผู้เล่นสู้กันเอง ความเสียหายเหลือ 60% ไม่ให้จบในดาบเดียว
   if (a.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.2));
-  if (a.form === "dragon" || a.buff.scales > 0) dmg = Math.ceil(dmg * 0.5);
+  if (a.form === "dragon" || a.buff.scales > 0 || a.buff.stealth > 0) dmg = Math.ceil(dmg * 0.5);
   p.hp -= dmg; a.calm = 0; a.hurt = 0.25; a.mounted = false; if (!(a.buff.awake > 0)) a.rage = Math.min(100, a.rage + 5);
   say(a, p.x, p.y - 1.2, `-${dmg}`, "#ff6a5a");
   if (p.hp > 0) return;
@@ -629,8 +661,13 @@ function tryCast(a, i) {
   if (a.mp < cost) { if (!(a.mpSay > a.now)) { a.mpSay = a.now + 1.2; say(a, p.x, p.y - 2.3, "มานาไม่พอ", "#7fb8ff"); } return false; }
   if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; }
   a.rm = runeMods(a.bag, i); a.el = i === CLS ? a.rm.el : a.rm.el || PATH_EL[p.nation]; pre(a);
+  const ps = PATH_ST[p.nation], cx = a.ctx = i === CLS ? { id: ++a.castN, w: 1 } : { id: ++a.castN, st: ps, cc: ps === "down" || ps === "air" || ps === "root" ? ST_CC[ps] : 0 };   // สกิลสายใส่สถานะประจำสาย · สกิลอาชีพ = สกิลอาวุธท่าแรก
+  const s0 = a.shots.length, z0 = a.zones.length;
   if (i === CLS) { skill(a); a.skillCd = castFx(a, a.skillCd); }
-  else { if (!pathSkill(a, i)) { a.rm = null; return false; } cds[i] = castFx(a, def.cd * skillCd(a.sim.nations[p.nation], i) * M(a, p).cd * skCdK(L)); }
+  else { if (!pathSkill(a, i)) { a.rm = null; a.ctx = null; return false; } cds[i] = castFx(a, def.cd * skillCd(a.sim.nations[p.nation], i) * M(a, p).cd * skCdK(L)); }
+  for (let k = s0; k < a.shots.length; k++) a.shots[k].cx = cx;
+  for (let k = z0; k < a.zones.length; k++) a.zones[k].cx = cx;
+  a.ctx = null; chainStep(a, i === CLS ? "w0" : "p" + i);
   a.mp = Math.max(0, a.mp - cost); return true;
 }
 function castFx(a, cd) {                             // ผลของรูนหลังใช้สกิล: พักสั้นลง เสียงสะท้อน ฟื้นเลือด แตกกระจาย ระเบิดวง
@@ -642,6 +679,116 @@ function castFx(a, cd) {                             // ผลของรูน
   field(a, p);
   return cd;
 }
+/* ---------- สกิลอาวุธท่า 2-5 (ท่า 1 = สกิลอาชีพ) ---------- */
+const wcdOf = (a, cls) => a.wcd[cls] || (a.wcd[cls] = [0, 0, 0, 0]);
+export function wslot(a, j) {                        // ข้อมูลปุ่มสกิลอาวุธท่า j (1..4) สำหรับหน้าจอ
+  const p = a.hero; if (!p) return null; const d = wskDef(p.cls, j); if (!d) return null;
+  return { def: d, L: Math.max(1, skLv(a.bag, CLS)), mp: d.mp, cd: wcdOf(a, p.cls)[j - 1], open: empLv(H(a.bag)) >= WS_REQ[j], req: WS_REQ[j] };
+}
+function wshot(a, ang, dmg, d, kind) {
+  const p = a.hero, wave = kind === "wave", sp = d.speed || (wave ? 14 : CLASSES[p.cls].atk.speed || 15), rng = wave ? d.r || 10 : 9;
+  a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: rng / sp, dmg, splash: 0, kind: wave ? "wave" : p.cls, pierce: d.pierce || wave ? new Set() : null, boom: d.boom || 0, heal: d.heal || 0, big: d.ult ? 1 : 0, cx: a.ctx });
+}
+function wcast(a, j) {
+  const p = a.hero, d = wskDef(p.cls, j); if (!d) return false;
+  const msg = (t, c) => { if (!(a.mpSay > a.now)) { a.mpSay = a.now + 1.2; say(a, p.x, p.y - 2.3, t, c); } return false; };
+  if (a.form) return msg("คืนร่างมนุษย์ก่อนจึงใช้สกิลอาวุธได้", "#b9b4d8");
+  if (empLv(H(a.bag)) < WS_REQ[j]) return msg(`ปลดที่เลเวลจักรพรรดิ ${WS_REQ[j]}`, "#b9b4d8");
+  const cds = wcdOf(a, p.cls); if (cds[j - 1] > 0) return false;
+  const L = Math.max(1, skLv(a.bag, CLS)), cost = Math.round(d.mp * (1 - (gearBonus(a.bag).sp.flow || 0)));
+  if (a.mp < cost) return msg("มานาไม่พอ", "#7fb8ff");
+  if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; }
+  if (d.kind === "chain" && !nearest(a, d.r)) return msg("ไม่มีศัตรูในระยะ", "#b9b4d8");
+  a.rm = runeMods(a.bag, CLS); a.el = a.rm.el; pre(a);
+  const nat = a.sim.nations[p.nation], base = power(a, p) * (d.pw || 0) * skillPower(nat, CLS) * skPow(L) * M(a, p).skill;
+  a.ctx = { id: ++a.castN, w: 1, st: d.st, cc: d.cc || 0, crit: d.crit, exec: d.exec, kb: d.kb };
+  chainStep(a, "w" + j); a.swing = 0.3; a.calm = 0;
+  doW(a, d, base);
+  say(a, p.x, p.y - 1.9, d.name, "#ffe9a0");
+  cds[j - 1] = castFx(a, d.cd * skillCd(nat, CLS) * M(a, p).cd * skCdK(L));
+  a.ctx = null; a.mp = Math.max(0, a.mp - cost); return true;
+}
+function doW(a, d, base) {
+  const p = a.hero, cx = a.ctx, n = d.n || 1, gap = d.gap || 0;
+  const later = (t, f) => { if (t > 0.001) a.seq.push({ t, f, cx }); else f(); };
+  const aimAt = r => { const P = a.hero, t = nearest(a, r); if (t) { const q = Math.hypot(t.x - P.x, t.y - P.y) || 1; a.face.x = (t.x - P.x) / q; a.face.y = (t.y - P.y) / q; } return t; };
+  const dir = () => Math.atan2(a.face.y, a.face.x), ev = (type, x, y, size, ang) => a.events.push({ type, x, y, size, ang });
+  const slash = (P, r) => ev("slash", P.x + a.face.x * 0.8, P.y - 0.4 + a.face.y * 0.8, r, dir());
+  const drag = (r, to) => { for (const m of a.monsters) { const dx = m.x - p.x, dy = m.y - p.y, q = Math.hypot(dx, dy); if (m.hp > 0 && !m.inst && !m.pyl && !m.pvp && !m.beast && !BOSSY[m.kind] && q > to && q < r) moveBy(a, m, -dx * (1 - to / q), -dy * (1 - to / q)); } };
+  switch (d.kind) {
+    case "arc":
+      aimAt(d.r + 2); if (d.lock) a.lockT = n * gap + 0.15;
+      for (let k = 0; k < n; k++) later(k * gap, () => { const P = a.hero; if (!P) return; if (d.lock) aimAt(d.r + 1.5); if (d.step) moveBy(a, P, a.face.x * d.step, a.face.y * d.step); sweep(a, P.x, P.y, d.r, base, dir(), d.arc); slash(P, d.r); a.swing = 0.15; });
+      if (d.fin) later(n * gap, () => { const P = a.hero; if (!P) return; const x = P.x + a.face.x * 1.3, y = P.y + a.face.y * 1.3; sweep(a, x, y, 1.9, base * d.fin); ev("blast", x, y - 0.3, 1.9); });
+      break;
+    case "circle":
+      for (let k = 0; k < n; k++) later(k * gap, () => { const P = a.hero; if (!P) return; sweep(a, P.x, P.y, d.r, base); const an = dir() + k * 1.3; ev("slash", P.x, P.y - 0.4, d.r * 1.4, an); ev("slash", P.x, P.y - 0.4, d.r * 1.4, an + Math.PI); if (n === 1) ev("blast", P.x, P.y, d.r); });
+      break;
+    case "leap": {
+      const t = aimAt(d.r), lx = t ? t.x - a.face.x * 0.8 : p.x + a.face.x * Math.min(d.r, 4), ly = t ? t.y - a.face.y * 0.8 : p.y + a.face.y * Math.min(d.r, 4);
+      const dx = lx - p.x, dy = ly - p.y, st = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.25));
+      ev("poof", p.x, p.y); for (let i = 0; i < st; i++) moveBy(a, p, dx / st, dy / st);
+      a.lockT = 0.2; later(0.12, () => { const P = a.hero; if (!P) return; sweep(a, P.x, P.y, d.ar, base); ev("blast", P.x, P.y, d.ar); });
+      break;
+    }
+    case "dash": {
+      aimAt(d.r + 1); const got = new Set();
+      for (let i = 0; i < d.r * 4; i++) { const ox = p.x, oy = p.y; moveBy(a, p, a.face.x * 0.25, a.face.y * 0.25); if (ox === p.x && oy === p.y) break; for (const m of a.monsters) if (m.hp > 0 && !got.has(m) && Math.hypot(m.x - p.x, m.y - p.y) < 1.2) { got.add(m); hit(a, m, base, a.face.x, a.face.y); } }
+      ev("slash", p.x - a.face.x, p.y - 0.4 - a.face.y, 2.4, dir());
+      break;
+    }
+    case "hop":
+      aimAt(9); ev("poof", p.x, p.y); for (let i = 0; i < d.r * 4; i++) moveBy(a, p, -a.face.x * 0.25, -a.face.y * 0.25);
+      a.lockT = 0.15;
+      later(0.12, () => { const P = a.hero; if (!P) return; aimAt(9);
+        if (d.then === "arc") { sweep(a, P.x, P.y, d.tr, base, dir(), d.tarc); slash(P, d.tr); }
+        else { const m2 = d.tn || 1; for (let k = 0; k < m2; k++) wshot(a, dir() + (k - (m2 - 1) / 2) * 0.12, base, d); } });
+      break;
+    case "chain": {
+      const done = new Set(); a.lockT = n * gap + 0.1;
+      for (let k = 0; k < n; k++) later(k * gap, () => {
+        const P = a.hero; if (!P) return; let t = null, bd = d.r;
+        for (const m of a.monsters) { if (!(m.hp > 0) || done.has(m)) continue; const q = Math.hypot(m.x - P.x, m.y - P.y); if (q < bd) { bd = q; t = m; } }
+        if (!t) for (const m of done) if (m.hp > 0) { t = m; break; }
+        if (!t) return; done.add(t);
+        const an = k * 2.4, bx = t.x + Math.cos(an) * 0.9, by = t.y + Math.sin(an) * 0.9; ev("poof", P.x, P.y);
+        if (walkable(a, bx, by)) { P.x = bx; P.y = by; } const fx = t.x - P.x, fy = t.y - P.y, fd = Math.hypot(fx, fy) || 1; a.face.x = fx / fd; a.face.y = fy / fd;
+        hit(a, t, base, a.face.x, a.face.y); ev("slash", t.x, t.y - 0.4, 2, dir());
+      });
+      break;
+    }
+    case "shot": aimAt(9); for (let k = 0; k < n; k++) wshot(a, dir() + (k - (n - 1) / 2) * (d.spread || 0), base, d); break;
+    case "wave": { aimAt(d.r || 10); const a0 = dir(); for (let k = 0; k < n; k++) later(k * gap, () => { if (a.hero) { wshot(a, a0, base, d, "wave"); a.swing = 0.15; } }); break; }
+    case "rain": {
+      const t = aimAt(9), x = t ? t.x : p.x + a.face.x * 4, y = t ? t.y : p.y + a.face.y * 4, fx = d.icon === "meteor" ? "firestorm" : d.st === "root" ? "trap" : "blast";
+      for (let k = 0; k < n; k++) later(k * gap, () => { if (!a.hero) return; const jx = n > 1 ? (a.rand() - 0.5) * d.r : 0, jy = n > 1 ? (a.rand() - 0.5) * d.r : 0; sweep(a, x + jx, y + jy, d.r, base); ev(fx, x + jx, y + jy, d.r); });
+      break;
+    }
+    case "pull":
+      drag(d.r, 1); ev("dark", p.x, p.y, 2);
+      later(0.25, () => { const P = a.hero; if (!P) return; sweep(a, P.x, P.y, d.ar, base); ev("blast", P.x, P.y, d.ar); });
+      break;
+    case "guard":
+      a.guard = Math.max(a.guard, d.t); if (d.reflect) a.buff.thorns = Math.max(a.buff.thorns || 0, d.t);
+      if (d.taunt) { drag(d.taunt, 1.4); later(0.15, () => { const P = a.hero; if (!P) return; sweep(a, P.x, P.y, 3, base); ev("blast", P.x, P.y, 3); }); }
+      else { sweep(a, p.x, p.y, 2, base); ev("blast", p.x, p.y, 1.6); }
+      break;
+    case "heal":
+      if (d.r && d.pw) { sweep(a, p.x, p.y, d.r, base); ev("blast", p.x, p.y, d.r); }
+      for (let k = 0; k < n; k++) later(k * gap, () => { const P = a.hero; if (!P) return; const mh = maxHp(a, P), amt = Math.round(mh * d.heal); P.hp = Math.min(mh, P.hp + amt); say(a, P.x, P.y - 1.2, `+${amt}`, "#7dff9a"); ev("heal", P.x, P.y); for (const u of a.allies) if (d.all || Math.hypot(u.x - P.x, u.y - P.y) < 6) u.hp = d.all ? u.max : Math.min(u.max, u.hp + u.max * d.heal); });
+      break;
+    case "stealth": a.buff.stealth = d.t; ev("poof", p.x, p.y); for (const m of a.monsters) if (!m.pvp) m.alert = 0; break;
+  }
+}
+// สลับอาวุธหลัก (อาชีพของร่าง) กับอาวุธรองที่เลือกไว้ · เลือดคงสัดส่วน · ออกจากร่างแล้วร่างกลับเป็นอาวุธเดิม
+export function swapWeapon(a) {
+  const p = a.hero; if (!p || a.swapCd > 0) return false; const h = H(a.bag), base = a.base || p.cls, alt = h.cls2 && CLASSES[h.cls2] && h.cls2 !== base ? h.cls2 : null;
+  if (!alt && !a.wcls) { say(a, p.x, p.y - 2.2, "ยังไม่ได้เลือกอาวุธรอง (เมนู > สกิล)", "#b9b4d8"); return false; }
+  const r = Math.max(0, p.hp) / maxHp(a, p);
+  if (a.wcls) { p.cls = a.base; a.wcls = a.base = null; } else { a.base = p.cls; p.cls = a.wcls = alt; }
+  p.hp = Math.max(1, Math.round(r * maxHp(a, p))); a.swapCd = SWAP_CD; a.atkCd = 0; a.form = a.form === "beast" ? null : a.form; chainStep(a, "s" + p.cls);
+  say(a, p.x, p.y - 2.2, `สลับเป็น${CLASSES[p.cls].name}`, "#ffe9a0"); a.events.push({ type: "form", x: p.x, y: p.y, size: 1 }); return true;
+}
 function pre(a) { const p = a.hero; if (a.rm.pull) { for (const m of a.monsters) { const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy); if (m.hp > 0 && !m.inst && !m.pyl && d > 1.6 && d < 5.5) moveBy(a, m, -dx * (1 - 1.5 / d), -dy * (1 - 1.5 / d)); } a.events.push({ type: "dark", x: p.x, y: p.y }); } }
 // input: { mx, my (-1..1), attack, skill, potion, path: 0..3 | -1, alt (แปลงร่าง/เก็บเงา), awake }
 export function update(a, dt, input) {
@@ -652,6 +799,8 @@ export function update(a, dt, input) {
   const c = CLASSES[p.cls];
   { const am = input.aim, L = am ? Math.hypot(am.x, am.y) : 0; a.aim = L > 0.01 && Number.isFinite(L) ? { x: am.x / L, y: am.y / L } : null; }
   for (let i = 0; i < 4; i++) { a.pcd[i] -= dt; a.fcd[i] -= dt; }
+  for (const k in a.wcd) for (let i = 0; i < 4; i++) a.wcd[k][i] -= dt;
+  a.swapCd -= dt; a.lockT -= dt; if (a.wcls && p.cls !== a.wcls) p.cls = a.wcls;      // อาวุธรองที่สลับอยู่
   a.formCd -= dt; a.stored = a.fell = 0; for (const u of a.army) { if (u.in && !u.dead) a.stored++; if (u.dead) a.fell++; }
   { const mx = manaMax(a.bag, p.lvl);                // มานา: ฟื้นตามปัญญา (นอกการต่อสู้เร็ว 2 เท่า) · ร่างมังกรกินมานาต่อเนื่อง
     if (a.form === "dragon") { a.mp -= 2 * (1 - dragonLv(a.bag) / 200) * dt; if (a.mp <= 0) { a.mp = 0; a.form = null; a.formCd = 2; say(a, p.x, p.y - 2.4, "มานาหมด คืนร่างมนุษย์", "#7fb8ff"); a.events.push({ type: "form", x: p.x, y: p.y, size: 1.5 }); } }
@@ -666,9 +815,9 @@ export function update(a, dt, input) {
     if (md && md.climb && !a.cave && !a.mounted && tl > T.WATER && !passable(tl)) a.mounted = true;      // ยืนอยู่บนเขา ต้องอยู่บนหลังพาหนะต่อ
     a.ride = a.mounted && md ? md : null; }
   a.swim = !a.cave && !(a.ride && a.ride.swim) && a.form !== "dragon" && !(a.buff.bridge > 0) && a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)] <= T.WATER;
-  if (a.swim) { input = { ...input, attack: false, skill: false, path: -1, alt: false }; a.mounted = false; if (a.form === "beast") a.form = null; }
+  if (a.swim) { input = { ...input, attack: false, skill: false, path: -1, alt: false, wsk: 0 }; a.mounted = false; if (a.form === "beast") a.form = null; }
   const len = Math.hypot(input.mx, input.my);
-  a.moving = len > 0.15;
+  a.moving = len > 0.15 && !(a.lockT > 0);          // ท่ารัวและวาร์ป: ยืนนิ่งจนจบท่า
   if (a.moving) {
     const k = Math.min(1, len) / len, sp = (a.swim ? 0.55 : 1) * c.speed * M(a, p).speed * (a.guard > 0 ? 0.6 : 1) * (a.buff.frenzy > 0 ? 1.4 : 1) * dt;
     moveBy(a, p, input.mx * k * sp, input.my * k * sp);
@@ -679,6 +828,9 @@ export function update(a, dt, input) {
   if (input.alt) special(a);
   if (input.skill) tryCast(a, CLS);
   if (input.path >= 0 && input.path < 4) tryCast(a, input.path);
+  if (input.wsk > 0 && input.wsk < 5) wcast(a, input.wsk);
+  if (input.swap) swapWeapon(a);
+  for (let i = 0; i < a.seq.length; i++) { const q = a.seq[i]; if ((q.t -= dt) > 0) continue; a.seq.splice(i--, 1); a.ctx = q.cx; q.f(); a.ctx = null; if (!a.hero) return; }   // จังหวะถัดไปของท่าต่อเนื่อง
   if (input.potion && a.bag.potions > 0 && p.hp < maxHp(a, p) && instMod(a) !== "nopot") { a.bag.potions--; const amt = Math.round(maxHp(a, p) * (perk(a.sim.nations[p.nation], 60) ? 0.75 : 0.5) * M(a, p).potion); p.hp = Math.min(maxHp(a, p), p.hp + amt); say(a, p.x, p.y - 1.2, `+${amt}`, "#7dff9a"); a.events.push({ type: "heal", x: p.x, y: p.y }); }
   if (a.calm > 5) p.hp = Math.min(maxHp(a, p), p.hp + maxHp(a, p) * (perk(a.sim.nations[p.nation], 30) ? 0.06 : 0.03) * dt);
   { const rg = gearBonus(a.bag).sp.regen; if (rg && p.hp > 0) p.hp = Math.min(maxHp(a, p), p.hp + maxHp(a, p) * rg * dt); }      // เกราะเบา: ฟื้นชีวิตตลอดเวลา
@@ -688,20 +840,22 @@ export function update(a, dt, input) {
     const s = a.shots[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     let m = null;
     for (const q of a.monsters) if (q.hp > 0 && !(s.pierce && s.pierce.has(q)) && Math.hypot(q.x - s.x, q.y - 0.4 - s.y) < (s.pierce ? 0.9 : 0.65)) { m = q; break; }
-    if (m && s.pierce) { s.pierce.add(m); hit(a, m, s.dmg, 0, 0); freeze(m, s.freeze); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); m = null; }
+    a.ctx = s.cx || null;
+    if (m && s.pierce) { s.pierce.add(m); const v = Math.hypot(s.vx, s.vy) || 1; hit(a, m, s.dmg, s.vx / v, s.vy / v); if (s.freeze) { freeze(m, s.freeze); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); } if (s.boom) { sweep(a, m.x, m.y, s.boom, s.dmg * 0.6); a.events.push({ type: "blast", x: m.x, y: m.y, size: s.boom }); } if (s.heal && a.hero) { const mh = maxHp(a, a.hero); a.hero.hp = Math.min(mh, a.hero.hp + Math.round(mh * s.heal)); } m = null; }
     if (m) {
       const d = Math.hypot(s.vx, s.vy);
       if (s.stun) { freeze(m, s.stun); a.zones.push({ type: "toxic", x: m.x, y: m.y, r: 1.4, life: 5, max: 5, dps: s.poison || 0, tick: 0 }); a.events.push({ type: "poison", x: m.x, y: m.y, size: 1.4 }); }
       if (s.burn) a.zones.push({ type: "fire", x: m.x, y: m.y, r: 2, life: 4, max: 4, dps: s.burn, tick: 0 });
       if (s.splash) { sweep(a, m.x, m.y, s.splash, s.dmg); a.events.push({ type: "blast", x: m.x, y: m.y, size: s.splash }); } else hit(a, m, s.dmg, s.vx / d, s.vy / d);
     }
+    a.ctx = null;
     if (m || s.life <= 0 || !walkable(a, s.x, s.y + 0.4) && (a.cave || a.sim.world.tile[((s.y + 0.4) | 0) * a.sim.world.n + (s.x | 0)] >= T.MOUNT)) a.shots.splice(i, 1);
   }
 
   // สัตว์ประหลาด
   // วงพลังค้างพื้น: พิษ พายุหิมะ ไฟ และฝนเพลิง
   for (let i = a.zones.length - 1; i >= 0; i--) {
-    const z = a.zones[i]; z.life -= dt; z.tick -= dt;
+    const z = a.zones[i]; z.life -= dt; z.tick -= dt; a.ctx = z.cx || null;
     if (z.tick <= 0) {
       z.tick = z.type === "meteor" ? 0.3 : 0.5;
       if (z.type === "meteor") { const an = a.rand() * 6.283, d = Math.sqrt(a.rand()) * z.r, x = z.x + Math.cos(an) * d, y = z.y + Math.sin(an) * d; sweep(a, x, y, 1.6, z.dps); a.events.push({ type: "firestorm", x, y, size: 1.6 }); }
@@ -709,7 +863,7 @@ export function update(a, dt, input) {
     }
     if (z.root) for (const m of a.monsters) if (m.hp > 0 && !m.pvp && !m.pyl && !z.used.has(m) && Math.hypot(m.x - z.x, m.y - z.y) < z.r) { z.used.add(m); freeze(m, z.root); hit(a, m, z.dmg, 0, 0); a.events.push({ type: "trap", x: m.x, y: m.y, size: 1.2 }); }
     if (z.slow) for (const m of a.monsters) if (Math.hypot(m.x - z.x, m.y - z.y) < z.r) { m.slow = 0.6; if (z.chill && !(m.frozen > 0) && a.rand() < dt * 0.25) freeze(m, 1); }
-    if (z.life <= 0) a.zones.splice(i, 1);
+    a.ctx = null; if (z.life <= 0) a.zones.splice(i, 1);
   }
   for (let i = a.hazards.length - 1; i >= 0; i--) {     // วงเตือนของบอส: ครบเวลาแล้วระเบิด ใครยังอยู่ในวงโดนเต็ม ๆ
     const z = a.hazards[i]; z.t -= dt; if (z.t > 0) continue;
@@ -737,7 +891,7 @@ export function update(a, dt, input) {
         if (u.stuck > 1.2) { const bx = p.x - a.face.x * 0.9, by = p.y - a.face.y * 0.9; if (walkable(a, bx, by)) { u.x = bx; u.y = by; } else { u.x = p.x; u.y = p.y; } u.stuck = 0; a.events.push({ type: "dark", x: u.x, y: u.y }); }
       } else if (u.stuck > 0) u.stuck = Math.max(0, u.stuck - dt * 2);
     }
-    else if (tm && u.cd <= 0) { u.cd = 1; u.lunge = 0.25; hit(a, tm, u.dmg * (a.buff.domain > 0 && u.tint === "shadow" ? 1.5 : 1), dx / d, dy / d); }
+    else if (tm && u.cd <= 0) { u.cd = 1; u.lunge = 0.25; a.byAlly = true; a.ctx = u.src && p.nation <= 1 ? { id: -1, st: PATH_ST[p.nation], cc: 0, ally: 1 } : null; hit(a, tm, u.dmg * (a.buff.domain > 0 && u.tint === "shadow" ? 1.5 : 1), dx / d, dy / d); a.ctx = null; a.byAlly = false; }
     else if (tb && u.cd <= 0) { u.cd = 1; u.lunge = 0.25; a.razeAcc[tb.id] = (a.razeAcc[tb.id] || 0) + Math.round(u.dmg); if (a.rand() < 0.3) a.events.push({ type: "hit", x: tb.x + 0.5, y: tb.y + 0.3, ang: Math.atan2(dy, dx) }); }
     if (u.lunge > 0) u.lunge -= dt;
   }
@@ -766,6 +920,7 @@ export function update(a, dt, input) {
       if (!py || py.hp <= 0 || m.hp <= 0 || B.gone) { if (m.hp > 0 || !py) a.events.push({ type: "blast", x: m.x, y: m.y, size: 2 }); a.monsters.splice(i, 1); }
       continue;
     }
+    if (m.st && (m.st.t -= dt) <= 0) m.st = null;
     if (m.pvp) { m.flash -= dt; continue; }           // ร่างของผู้เล่นอื่น: เครื่องเขาเป็นคนขยับ
     let tu = null, td = Math.hypot(p.x - m.x, p.y - m.y);       // เป้าหมาย = ตัวที่ใกล้สุดระหว่างผู้ปกครองกับพวกพ้อง
     const heroD = td;
@@ -795,7 +950,9 @@ export function update(a, dt, input) {
       if (!m.rage && m.hp < m.max * 0.25) { m.rage = true; m.dmg *= 1.4; say(a, m.x, m.y - 2.4, "คลั่ง!", "#ff4a3a"); a.events.push({ type: "blast", x: m.x, y: m.y, size: 2 }); }
     }
     if (m.kx || m.ky) { moveBy(a, m, m.kx * dt, m.ky * dt); m.kx *= 0.8; m.ky *= 0.8; if (Math.abs(m.kx) + Math.abs(m.ky) < 0.2) m.kx = m.ky = 0; }
+    if (m.dot && m.hp > 0) { m.dot.t -= dt; m.dot.tk -= dt; if (m.dot.tk <= 0) { m.dot.tk = 1; a.proc = true; hit(a, m, m.dot.d, 0, 0); a.proc = false; } if (m.dot.t <= 0) m.dot = null; if (m.hp <= 0) continue; }   // ไฟ/พิษจากสกิลอาวุธ
     if (m.frozen > 0) { m.frozen -= dt; continue; }
+    if (m.cc > 0) { m.cc -= dt; m.wind = 0; continue; }   // มึน ล้ม ลอย ตรึง
     if (!m.fled && !m.elite && !b && !m.inst && m.kind === "goblin" && m.hp < m.max * 0.25) { m.fled = 1; m.fear = 1.6; say(a, m.x, m.y - 1.2, "หนี!", "#c8d0a0"); }      // ก็อบลินเลือดน้อยถอยไปตั้งหลัก
     const spd = def.speed * (m.elite ? 1.15 : 1) * (m.slow > 0 ? 0.5 : 1) * (m.kind === "wolf" && d > 2 && d < 5 ? 1.45 : 1);      // หมาป่าพุ่งเข้าใส่ตอนระยะกลาง if (m.alert > 0) m.alert -= dt; if (m.slow > 0) m.slow -= dt;
     if (m.fear > 0) { m.fear -= dt; moveBy(a, m, -dx / d * spd * dt, -dy / d * spd * dt, !b); m.dirX = dx < 0 ? 1 : -1; continue; }

@@ -987,3 +987,35 @@ console.log("ผ่าน");
   ACT.leave(a);
   console.log(`อุปกรณ์แรงค์: 12 ประเภท × 6 แรงค์ · แปลงของเก่า · เพดานค่าเสริม · คมโลหิตและก้าวสายลม (หลบ ${dodged} ครั้ง): ผ่าน`);
 }
+
+// สกิลอาวุธ 5 ท่า · คอมโบ · สลับอาวุธ · PvP ครึ่ง · สกัดเงาบอสลองซ้ำได้
+{
+  const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js");
+  const { CLASSES } = await import("../src/config.js"), W = await import("../src/wskill.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const s = createSim(generateWorld()), I = (o = {}) => ({ mx: 0, my: 0, attack: false, skill: false, potion: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false, ...o });
+  const setup = (nation, cls) => { const a = ACT.createAction(s); a.onSlay = () => {}; const p = s.people.find(q => q.alive && q.nation === nation && !q.controlled); p.cls = cls; p.lvl = 20; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: 20 }; ACT.enter(a, p); a.mp = 999; p.hp = ACT.maxHp(a, p); a.spawnIn = 1e9; return { a, p }; };
+  const mob = (a, p, dx, extra = {}) => { const m = { id: a.nextId++, kind: "golem", lvl: 1, x: p.x + dx, y: p.y, hp: 1e6, max: 1e6, dmg: 0, cd: 9, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ...extra }; a.monsters.push(m); return m; };
+  const run = (a, t, inp) => { for (let k = 0; k < t / 0.05; k++) { ACT.update(a, 0.05, k === 0 ? I(inp) : I()); if (!a.hero) break; } };
+  let n = 0;
+  for (const cls of Object.keys(CLASSES)) for (let j = 1; j < 5; j++) {
+    const { a, p } = setup(2, cls), m = mob(a, p, 1.2), d = W.WSK[cls][j - 1];
+    run(a, 2.5, { wsk: j }); n++;
+    ok(a.hero && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(m.hp) && a.wcd[cls][j - 1] > 0, `${cls} ท่า ${j + 1} ใช้ไม่ได้`);
+    ok(1e6 - m.hp > 0 || d.kind === "stealth" || (d.kind === "heal" && !d.pw), `${cls} ท่า ${j + 1} ${d.name} ต้องทำดาเมจ`);
+    ACT.leave(a);
+  }
+  const flurry = st => { const { a, p } = setup(2, "sword"), m = mob(a, p, 1.2); if (st) m.st = { k: "frozen", t: 3, id: -5, fin: 0 }; run(a, 1.5, { wsk: 2 }); const r = { d: 1e6 - m.hp, fin: m.st && m.st.fin }; ACT.leave(a); return r; };
+  const plain = flurry(false), cmb = flurry(true);
+  ok(cmb.d > plain.d * 1.35 && cmb.fin === 1, `ติดสถานะแล้วฟันรัวต้องแรงขึ้น ${plain.d} -> ${cmb.d}`);
+  let pv = 0, pe = 0; for (let i = 0; i < 6; i++) for (const pvp of [1, 0]) { const { a, p } = setup(2, "sword"), m = mob(a, p, 1.2, pvp ? { pvp: 1 } : {}); m.st = { k: "stun", t: 3, id: -5, fin: 0 }; run(a, 0.05, { wsk: 1 }); if (pvp) pv += m.pvpDmg; else pe += 1e6 - m.hp; ACT.leave(a); }
+  ok(pv < pe * 0.8, `PvP โบนัสคอมโบต้องน้อยกว่า ${pv} < ${pe}`);
+  { const { a, p } = setup(2, "sword"); a.bag.h.cls2 = "bow"; p.hp = ACT.maxHp(a, p) / 2;
+    run(a, 0.05, { swap: true }); ok(p.cls === "bow" && Math.abs(p.hp / ACT.maxHp(a, p) - 0.5) < 0.02, "สลับเป็นอาวุธรอง เลือดคงสัดส่วน");
+    run(a, 0.05, { swap: true }); ok(p.cls === "bow", "สลับติดกันไม่ได้");
+    ACT.leave(a); ok(p.cls === "sword", "ออกจากร่างแล้วร่างกลับเป็นอาวุธเดิม"); }
+  { const { a, p } = setup(2, "sword"); a.bag.h.lvls = 1; ok(!ACT.wslot(a, 4).open && ACT.wslot(a, 1).open, "ท่า 5 ปลดตามเลเวลจักรพรรดิ"); ACT.leave(a); }
+  { const { a, p } = setup(1, "sword"); a.corpses.push({ x: p.x + 1, y: p.y, kind: "boss", lvl: 40, max: 5000, dmg: 50, t: 30, boss: true }); a.rand = () => 0.999;
+    run(a, 0.1, { path: 0 }); ok(a.corpses.some(c => c.boss), "สกัดบอสพลาด ศพต้องยังอยู่ให้ลองใหม่"); ACT.leave(a); }
+  console.log(`สกิลอาวุธ: ${n} ท่าใช้ได้ · คอมโบ ${Math.round(plain.d)} → ${Math.round(cmb.d)} · PvP ครึ่ง · สลับอาวุธ · สกัดบอสลองซ้ำ: ผ่าน`);
+}
