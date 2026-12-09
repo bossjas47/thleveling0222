@@ -7,7 +7,7 @@ import { buildSprites, TOOL, DECOR } from "./sprites.js";
 import { gearIc, heldSprite, frontierArt, catapultArt } from "./gearart.js";
 import { frontier, POINT_KINDS, DUNGEON_FLOORS, townLimit, threat } from "./frontier.js";
 import { TOWN_SPECS, lifeMax } from "./war.js";
-import { saga, MIRACLES, CATA_YEAR, CHAMP_COST, SHIP_COST, CHAMP_SKILLS, DEITIES, champsOf, champLimit, spouseOf, portOf } from "./saga.js";
+import { saga, MIRACLES, CATA_YEAR, CHAMP_COST, SHIP_COST, CHAMP_SKILLS, DEITIES, POWERS, consortOf, champsOf, champLimit, spouseOf, portOf } from "./saga.js";
 import { buildArt, HOUSE, STORE, CASTLE, CAMP, WONDER } from "./art.js";
 import { createNet } from "./net.js";
 import { GOODS, GOOD_IDS, TAXES, SMITH, SHOP, price, capacity, hasMarket, feastCost, nameOf as dealName } from "./economy.js";
@@ -514,16 +514,28 @@ function drawCave() {
   const boss = act.monsters.find(m => m.beast), t = `${C.name} ชั้น ${C.floor} · ${C.won ? "ผู้เฝ้าล้มแล้ว" : boss ? "ผู้เฝ้าอยู่ห้องในสุดทางเหนือ" : "ผู้เฝ้ายังไม่กลับมา"}`;
   ctx.textBaseline = "top"; ctx.strokeText(t, W / 2, 52 * dpr); ctx.fillStyle = "#e6d4ff"; ctx.fillText(t, W / 2, 52 * dpr);
 }
+const isleAt = h => saga(sim).isles.find(q => Math.hypot(q.x + 0.5 - h.x, q.y + 0.5 - h.y) < 8 && world.tile[Math.floor(h.y) * n + Math.floor(h.x)] > T.WATER && world.tile[q.y * n + q.x] > T.WATER);
+function heroJump(x, y) { const h = act.hero; h.x = x; h.y = y; cam.x = cv.width / 2 - h.x * cam.s; cam.y = cv.height / 2 - (h.y - 0.6) * cam.s; sfx("skill"); }
 function caveUi() {
   const e = $("cave"), h = act.hero; let t = "";
-  if (h) { if (act.cave) t = act.cave.won ? "ออกจากถ้ำ (ชนะแล้ว)" : "ออกจากถ้ำ"; else { const d = frontier(sim).dungeons.find(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4); if (d) t = `เข้า${d.name} ชั้น ${d.floor}`; } }
+  if (h) { if (act.cave) t = act.cave.won ? "ออกจากถ้ำ (ชนะแล้ว)" : "ออกจากถ้ำ"; else { const d = frontier(sim).dungeons.find(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4), q = isleAt(h), port = portOf(sim, sim.nations[me]); if (d) t = `เข้า${d.name} ชั้น ${d.floor}`; else if (q) t = q.ready <= sim.t && Math.hypot(q.x + 0.5 - h.x, q.y + 0.5 - h.y) < 2.5 ? `ขุดสมบัติ${q.name}` : q.ready <= sim.t ? "ล่องเรือกลับ (สมบัติอยู่กลางเกาะ)" : "ล่องเรือกลับท่า"; else if (port && Math.hypot(port.x + 0.5 - h.x, port.y + 0.5 - h.y) < 4) t = "ล่องเรือไปเกาะสมบัติ"; } }
   if (e._t !== t) { e._t = t; e.textContent = t; e.style.display = t ? "block" : "none"; }
 }
 document.getElementById("cave").onclick = () => {
   const h = act.hero; if (!h) return;
   if (act.cave) { leaveCave(act); toast("ออกจากถ้ำแล้ว"); }
   else {
-    const F = frontier(sim), i = F.dungeons.findIndex(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4); if (i < 0) return;
+    const F = frontier(sim), i = F.dungeons.findIndex(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4);
+    if (i < 0) {                                     // ท่าเรือและเกาะสมบัติ
+      const S = saga(sim), q = isleAt(h), port = portOf(sim, sim.nations[me]);
+      if (q && q.ready <= sim.t && Math.hypot(q.x + 0.5 - h.x, q.y + 0.5 - h.y) < 2.5) order({ type: "dig", nation: me, isle: S.isles.indexOf(q) }, r => { if (r.ok) { act.bag.potions += 2; sfx("skill"); } toast(r.ok ? `ขุดเจอหีบสมบัติ คลังได้ทอง ${r.gold} แก่นดันเจี้ยน 1 และได้ยา 2 ขวด` : r.error, r.ok ? "good" : "bad"); });
+      else if (q) { const b = port || { x: sim.nations[me].cx, y: sim.nations[me].cy }, sp = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [0, 2], [2, 0]].find(([dx, dy]) => world.tile[(b.y + dy) * n + b.x + dx] > T.WATER && world.tile[(b.y + dy) * n + b.x + dx] < T.MOUNT) || [0, 1]; heroJump(b.x + sp[0] + 0.5, b.y + sp[1] + 0.5); toast("กลับถึงท่าแล้ว"); }
+      else if (port && Math.hypot(port.x + 0.5 - h.x, port.y + 0.5 - h.y) < 4) {
+        if (!S.carved) return toast("เกาะยังไม่โผล่พ้นน้ำ รอสักครู่");
+        choose("ล่องเรือไปเกาะไหน", "เกาะมีสัตว์ประหลาดเฝ้า หีบสมบัติอยู่กลางเกาะ ขุดได้ทอง 200 กับแก่นดันเจี้ยน 1 สมบัติกลับมาทุก 3 วัน และกองเรือของประเทศอื่นก็แย่งขุดได้", S.isles.map(q => ({ html: `<b>${q.name}</b><span>${q.ready > sim.t ? `ถูกขุดไปแล้ว อีก ${Math.ceil((q.ready - sim.t) / CFG.DAY)} วันสมบัติกลับมา` : "มีสมบัติ"}</span>`, fn: () => { heroJump(q.x + 0.5, q.y + 3.5); toast(`ขึ้นฝั่ง${q.name}แล้ว เดินไปกลางเกาะเพื่อขุดสมบัติ`); } })), () => {});
+      }
+      return;
+    }
     enterCave(act, i, F.dungeons[i].floor, F.dungeons[i].name);
     toast(sim.beasts.some(b => b.dg === i && !b.gone) ? "ผู้เฝ้าอยู่ห้องในสุดทางทิศเหนือ ปราบได้ของถ้ำ 1 ชิ้น" : "ผู้เฝ้าชั้นนี้ยังไม่กลับมา แต่ล่าสัตว์ประหลาดในถ้ำได้");
   }
@@ -1023,12 +1035,13 @@ function openTab(k, s) {
     if (sub === "faith") {
       saga(sim); const temples = sim.buildings.filter(b => b.nation === me && b.type === "temple").length, sp = spouseOf(sim, me), YR = CFG.DAY * CFG.DAYS_PER_SEASON * 4, left = Math.max(0, Math.ceil(nat.reign - (sim.t - nat.crownAt) / YR));
       hd(`${ic("quest")}ศรัทธา ${Math.floor(nat.faith)}/300 · ${temples ? `วิหาร ${temples} แห่ง ได้ศรัทธาวันละ ${temples * 6 + Math.floor(nat.pop / 10)}` : "ยังไม่มีวิหาร สร้างได้จากแท็บเมือง"}`);
-      if (temples) { hd(`เทพประจำสาย: ${DEITIES[me].name}`); for (const k in MIRACLES) { const M = MIRACLES[k]; if (M.target) continue; const d = note(nat.faith >= M.cost ? "good" : "", `${k === "divine" ? `พรของ${DEITIES[me].name}` : M.name} · ศรัทธา ${M.cost}`, (k === "divine" ? DEITIES[me].desc : M.desc) + " "); d.appendChild(btn("ขอปาฏิหาริย์", () => order({ type: "miracle", nation: me, kind: k }, say(r => r.text)), { cls: "mini", off: nat.faith < M.cost })); }
+      if (temples) { hd(`เทพประจำสาย: ${DEITIES[me].name}`); POWERS[me].forEach((P, i) => { const d = note(nat.faith >= P[1] ? "good" : "", `${DEITIES[me].name}: ${P[0]} · ศรัทธา ${P[1]}`, P[2] + " "); d.appendChild(btn("ขอพร", () => order({ type: "miracle", nation: me, kind: "divine", power: i }, say(r => r.text)), { cls: "mini", off: nat.faith < P[1] })); });
+        for (const k in MIRACLES) { const M = MIRACLES[k]; if (M.target || k === "divine") continue; const d = note(nat.faith >= M.cost ? "good" : "", `${M.name} · ศรัทธา ${M.cost}`, M.desc + " "); d.appendChild(btn("ขอปาฏิหาริย์", () => order({ type: "miracle", nation: me, kind: k }, say(r => r.text)), { cls: "mini", off: nat.faith < M.cost })); }
         hd(`${MIRACLES.preach.name} · ศรัทธา ${MIRACLES.preach.cost} · ${MIRACLES.preach.desc}`);
         grp(sim.nations.filter(o => o.id !== me).map(o => [`<i style="background:${o.color}"></i>${o.name} (${o.pop} คน)`, () => order({ type: "miracle", nation: me, kind: "preach", target: o.id }, say(r => r.text)), undefined, nat.faith < MIRACLES.preach.cost])); }
       hd(`${ic("crown")}ราชวงศ์ · ผู้ปกครององค์ที่ ${nat.gen} · อีกราว ${left} ปีจะผลัดแผ่นดิน (ความสุขต่ำกว่า 40 ตอนนั้นจะเกิดศึกชิงบัลลังก์) · มรดกสะสม ${nat.legacy}: ฤดูกาลหน้าเริ่มด้วยทอง +${Math.min(500, 50 * nat.legacy)} บารมี +${Math.min(100, 10 * nat.legacy)}`);
       { const h = nat.heir ? sim.people.find(p => p.id === nat.heir && p.alive) : null; const d = note(h ? "good" : "", h ? `ทายาท: ${h.name} · อายุ ${Math.floor(ageYears(sim, h))} ปี${h.cls ? ` · ${CLASSES[h.cls].name} เลเวล ${h.lvl || 1}` : ""}` : "ยังไม่มีทายาท (ราชสำนักจะเลือกให้ในวันถัดไป)", "ทายาทเป็นคนจริงในเมือง มีเครื่องหมายสีม่วงเหนือหัว ถ้ารอดถึงวันผลัดแผ่นดินจะขึ้นครองอย่างราบรื่น บารมีเพิ่มตามเลเวล (สูงสุด +10) ถ้าตายก่อนจะเกิดศึกชิงบัลลังก์ · เปลี่ยนทายาทได้โดยแตะคนบนแผนที่แล้วกด ตั้งเป็นทายาท "); if (h) d.appendChild(btn(ic("world"), () => { lookAt(Math.floor(h.x), Math.floor(h.y)); closeSheet(); }, { cls: "mini" })); }
-      if (sp >= 0) { const o = sim.nations[sp], d = note("good", `เกี่ยวดองกับ <i style="background:${o.color}"></i>${o.name}`, "ทั้งสองประเทศได้ทองวันละ 10 และโจมตีกันไม่ได้ ทุกครั้งที่ผลัดแผ่นดินความสัมพันธ์ +10 "); d.appendChild(btn("หย่า (ความสัมพันธ์ −40)", () => order({ type: "divorce", nation: me }, say("หย่าขาดแล้ว")), { cls: "mini" })); }
+      if (sp >= 0) { const o = sim.nations[sp], c = consortOf(sim, me, sp), d = note("good", `เกี่ยวดองกับ <i style="background:${o.color}"></i>${o.name}`, `${c ? `คู่อภิเษก: ${c.name} อยู่ในเมืองเรา (มีเครื่องหมายราชวงศ์) ` : "คู่อภิเษกกำลังเดินทางมา "}· ทั้งสองประเทศได้ทองวันละ 10 และโจมตีกันไม่ได้ · ผลัดแผ่นดินราบรื่นได้บารมีเพิ่ม +3 · ถ้าคู่อภิเษกฝ่ายใดสิ้นชีวิต พันธะสิ้นสุดทันที ต้องคุ้มครองให้ดี `); if (c) d.appendChild(btn(ic("world"), () => { lookAt(Math.floor(c.x), Math.floor(c.y)); closeSheet(); }, { cls: "mini" })); d.appendChild(btn("หย่า (ความสัมพันธ์ −40)", () => order({ type: "divorce", nation: me }, say("หย่าขาดแล้ว")), { cls: "mini" })); }
       else { hd("อภิเษกสมรสข้ามประเทศ: สินสอด 100 ทอง · ประเทศที่ระบบคุมต้องมีความสัมพันธ์ +10 ขึ้นไป · ผู้เล่นต้องมีสนธิสัญญากันก่อน"); grp(sim.nations.filter(o => o.id !== me && spouseOf(sim, o.id) < 0).map(o => [`<i style="background:${o.color}"></i>${o.name}`, () => order({ type: "marry", nation: me, target: o.id }, say("ราชวงศ์เกี่ยวดองกันแล้ว")), undefined, nat.gold < 100])); }
     } else
     if (sub === "quest") {

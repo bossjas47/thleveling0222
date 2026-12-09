@@ -530,7 +530,7 @@ console.log("ผ่าน");
   const { generateWorld } = await import("../src/world.js");
   const { createSim, step, command, slay } = await import("../src/sim.js");
   const { CLASSES, CFG, PATHS } = await import("../src/config.js");
-  const { saga, CHAMP_SKILLS, DEITIES } = await import("../src/saga.js");
+  const { saga, CHAMP_SKILLS, DEITIES, POWERS, route, portOf, consortOf, wed } = await import("../src/saga.js");
   const w = generateWorld(), s = createSim(w), A = s.nations[1], run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
   run(61 + 180); const cls = Object.keys(CLASSES)[0], YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4, bld = (nation, type, x, y) => { const b = { id: s.buildings.length, nation, type, kind: type, x, y, progress: 0, growth: 0, worker: 0, gone: false }; s.buildings.push(b); return b; };
   Object.assign(A, { gold: 5000, wood: 2000 });
@@ -546,14 +546,31 @@ console.log("ผ่าน");
   const rd = command(s, { type: "miracle", nation: 1, kind: "divine" }); if (!rd.ok || A.faith !== 160) throw new Error("ขอพรเทพไม่ได้ " + rd.error);
   if (!(A.troops > t0 || A.gold > g0 || A.food > f0 || s.people.length > pp || A.arms > 0 || A.hold >= 100)) throw new Error("พรเทพต้องมีผล (" + PATHS[1].id + ")");
   // เกาะสมบัติและเรือค้า
-  const S = saga(s); if (S.isles.length !== 4 || S.isles.some(q => w.tile[q.y * w.n + q.x] > 1)) throw new Error("เกาะสมบัติต้องอยู่กลางน้ำ");
+  const S = saga(s); if (S.isles.length !== 4 || false) throw new Error("ต้องมีเกาะ 4 เกาะ");
+  run(61); if (!S.carved || S.isles.some(q => w.tile[q.y * w.n + q.x] <= 1 || w.tile[(q.y + 3) * w.n + q.x] <= 1)) throw new Error("เกาะสมบัติต้องเป็นแผ่นดินเดินได้");
   bld(1, "port", 5, 5); bld(2, "port", 7, 7); A.ships = 2; if (!command(s, { type: "sail", nation: 1, kind: "hunt" }).ok || S.fleets[0].isle === undefined) throw new Error("ล่าสมบัติต้องมุ่งไปเกาะ");
   while (s.t % 1440 !== 1) run(1); if (!S.fleets.some(f => f.kind === "trade" && f.from === 1)) throw new Error("ต้องมีเรือค้าออกจากท่า");
   for (let h = 0; h < 300 && S.fleets.some(f => f.from === 1 && f.kind !== "trade"); h++) run(60); if (A.ships < 1) throw new Error("กองเรือล่าสมบัติต้องกลับ");
+  // เรือต้องอ้อมแผ่นดิน: ทุกจุดผ่านระหว่างทาง (ยกเว้นปลายทาง) อยู่บนน้ำ และเส้นตรงระหว่างจุดไม่ตัดแผ่นดิน
+  { const pa = S.isles[0], pb = S.isles[1], R = route(s, pa.x + 0.5, pa.y + 0.5, pb.x + 0.5, pb.y + 0.5), wet = (x, y) => w.tile[Math.floor(y) * w.n + Math.floor(x)] <= 1;
+    if (R.length < 6) throw new Error("ต้องหาเส้นทางเรือได้ " + R.length);
+    for (let i = 0; i + 3 < R.length - 2; i += 2) for (let k = 0; k <= 20; k++) if (!wet(R[i] + (R[i + 2] - R[i]) * k / 20, R[i + 1] + (R[i + 3] - R[i + 1]) * k / 20)) throw new Error("เส้นทางเรือตัดแผ่นดิน"); }
+  // ขุดสมบัติด้วยตัวเอง
+  { const iq = S.isles[3]; iq.ready = 0; if (command(s, { type: "dig", nation: 1, isle: 3 }).ok) throw new Error("ไม่ได้เข้าร่างต้องขุดไม่ได้");
+    const hp = s.people.find(p => p.nation === 1 && p.alive && p.cls); hp.controlled = true; const g1 = A.gold; if (!command(s, { type: "dig", nation: 1, isle: 3 }).ok || A.gold !== g1 + 200 || !(iq.ready > s.t)) throw new Error("ขุดสมบัติไม่ได้");
+    if (command(s, { type: "dig", nation: 1, isle: 3 }).ok) throw new Error("ขุดซ้ำต้องไม่ได้"); hp.controlled = false; }
+  // พลังเทพ 3 อย่าง
+  if (POWERS.length !== 7 || POWERS.some(P => P.length !== 3)) throw new Error("เทพต้องมีพลังองค์ละ 3");
+  for (const id of [0, 1, 2, 3, 4, 5, 6]) for (const pw of [1, 2]) { const N = s.nations[id]; if (!s.buildings.some(b => b.nation === id && b.type === "temple")) bld(id, "temple", 9, 9); N.faith = 300; const r2 = command(s, { type: "miracle", nation: id, kind: "divine", power: pw }); if (!r2.ok || N.faith !== 300 - POWERS[id][pw][1]) throw new Error(`พลังเทพ ${id}/${pw} ผิด ${r2.error}`); }
+  // คู่อภิเษกตัวจริง
+  { for (const x of [...S.wed]) command(s, { type: "divorce", nation: x[0] }); if (s.people.some(p => p.alive && p.consort)) throw new Error("หย่าแล้วคู่อภิเษกต้องกลับบ้าน");
+    s.rel[1 * 7 + 4] = s.rel[4 * 7 + 1] = 30; A.gold += 200; if (!command(s, { type: "marry", nation: 1, target: 4 }).ok) throw new Error("เกี่ยวดองไม่ได้");
+    const c1 = consortOf(s, 1, 4), c4 = consortOf(s, 4, 1); if (!c1 || !c4 || !c1.royal) throw new Error("ต้องมีคู่อภิเษกตัวจริงทั้งสองเมือง");
+    slay(s, c1.id, "ทดสอบ"); while (s.t % 1440 !== 1) run(1); if (wed(s, 1, 4) || consortOf(s, 4, 1)) throw new Error("คู่อภิเษกตายพันธะต้องสิ้นสุด"); }
   // ทายาทตัวจริง
   const h1 = s.people.find(p => p.id === A.heir && p.alive); if (!h1) throw new Error("ต้องมีทายาทเป็นคนจริง");
   const kid = s.people.find(p => p.nation === 1 && p.alive && p.id !== h1.id && !p.undead); if (!command(s, { type: "heir", nation: 1, person: kid.id }).ok || A.heir !== kid.id) throw new Error("เปลี่ยนทายาทไม่ได้");
-  slay(s, kid.id, "ทดสอบ"); while (s.t % 1440 !== 1) run(1); if (A.heir === kid.id || !A.heir) throw new Error("ทายาทตายต้องตั้งคนใหม่");
+  slay(s, kid.id, "ทดสอบ"); run(2); while (s.t % 1440 !== 1) run(1); if (A.heir === kid.id || !A.heir) throw new Error("ทายาทตายต้องตั้งคนใหม่");
   const h2 = s.people.find(p => p.id === A.heir); A.crownAt = s.t - 20 * YEAR; A.happy = 80; run(1440); if (!h2.royal || A.gen < 2) throw new Error("ทายาทต้องขึ้นครอง");
   // ประตูยังเปิด เสียเกียรติยศทุกระลอก
   s.realm.t0 -= 40 * YEAR; run(61); A.cataPts = 0; A.pop = Math.max(A.pop, 6); run(1440 + 60); if (!(S.cata && S.cata.wave >= 1)) throw new Error("ต้องมีระลอกอสูร");

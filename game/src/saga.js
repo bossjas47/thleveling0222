@@ -19,6 +19,16 @@ export const MIRACLES = {
 };
 
 MIRACLES.divine = { name: "ปาฏิหาริย์ประจำเทพ", cost: 140, desc: "พลังเฉพาะของเทพประจำสาย" };
+// พลังของเทพองค์ละ 3 อย่าง: [ชื่อ, ศรัทธา, คำอธิบาย] ลำดับแรกคือพรเดิม
+export const POWERS = [
+  [["ปลุกกระดูก", 140, "โครงกระดูกแรงงาน 4 ตน อยู่ 1 ปี"], ["เก็บเกี่ยววิญญาณ", 110, "ได้แก่นดันเจี้ยน 2"], ["พิธีอมตะ", 90, "ผู้ปกครองอายุยืนขึ้น รัชกาลยืดออก 3 ปี"]],
+  [["กองทัพเงา", 140, "ทหารเงา 3 หน่วยเข้าประจำการทันที"], ["ลอบสังหาร", 110, "ผู้บุกรุกตัวที่แข็งแกร่งที่สุดที่ตีเมืองเราตายทันที"], ["ล้วงคลัง", 120, "ขโมยทอง 10% (สูงสุด 200) จากประเทศที่รวยที่สุดที่ไม่ได้ผูกพันกับเรา"]],
+  [["ฝูงสัตว์ส่งเสบียง", 140, "อาหาร ประชากร × 5 และหน่วยพิเศษ +2"], ["เลียแผล", 70, "นักสู้ทุกคนฟื้นพลังชีวิตเต็ม"], ["ป่าคืนชีพ", 80, "ได้ไม้ ประชากร × 6"]],
+  [["โรคร้าย", 140, "ผู้บุกรุกทุกตัวที่ตีเมืองเราเสียพลังชีวิต 60%"], ["ยาถอนพิษ", 80, "ความสุข +10 และนักสู้ทุกคนฟื้นพลังชีวิตเต็ม"], ["ส่งออกโรค", 130, "ประเทศที่ความสัมพันธ์กับเราแย่ที่สุดเสียอาหาร 20%"]],
+  [["แช่แข็ง", 140, "แช่แข็งผู้บุกรุก 6 ชั่วโมง และความมั่นคงเมืองหลวง +30"], ["คลังน้ำแข็ง", 80, "ได้อาหาร ประชากร × 4"], ["กำแพงน้ำแข็ง", 110, "เกราะคุ้มเมือง 3 วัน"]],
+  [["เตาเทพ", 140, "ได้อาวุธ 6 และเครื่องมือ 6"], ["เพลิงชำระ", 100, "ผู้บุกรุกทุกตัวที่ตีเมืองเราเสียพลังชีวิต 250"], ["เตาหลวง", 90, "ได้เหล็ก 60 และหิน 60"]],
+  [["มังกรคายสมบัติ", 140, "ได้ทอง 250"], ["ลมหายใจมังกร", 160, "พ่นไฟใส่บอสโลกหรือประตูอสูร ความเสียหาย 1,500 นับเป็นของเรา"], ["เกล็ดมังกร", 100, "ความมั่นคงเมืองหลวง +40 และเกราะคุ้มเมือง 1 วัน"]],
+];
 // แม่ทัพแต่ละคนมีสกิลติดตัว 1 อย่าง (p.champ = ลำดับ + 1)
 export const CHAMP_SKILLS = [{ name: "โล่เหล็ก", desc: "รับความเสียหายน้อยลง 40%" }, { name: "คลั่งศึก", desc: "พลังชีวิตต่ำกว่าครึ่ง โจมตีแรงขึ้น 60%" }, { name: "ผู้นำทัพ", desc: "นักสู้ในกองตีแรงขึ้น 45% (ปกติ 25%)" }, { name: "นักล่าอสูร", desc: "ตีสัตว์ประหลาดแรง 2 เท่า" }];
 // เทพประจำสาย 7 องค์ (ลำดับเดียวกับ PATHS) แต่ละองค์มีปาฏิหาริย์เฉพาะ
@@ -33,6 +43,41 @@ function isleSpot(s, fx, fy) {
   for (let r = 0; r < 80; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; if (sea(cx + dx, cy + dy)) return [cx + dx, cy + dy]; }
   return [cx, cy];
 }
+// ถมเกาะสมบัติให้เป็นแผ่นดินจริง (ทำครั้งเดียว ในจังหวะของตัวจำลอง เพื่อให้ทุกเครื่องตรงกัน)
+function carve(s, S) {
+  const w = s.world, n = w.n;
+  for (const q of S.isles) for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+    const x = q.x + dx, y = q.y + dy; if (x < 2 || y < 2 || x >= n - 2 || y >= n - 2) continue;
+    const i = y * n + x, d = hyp(dx, dy) + ((x * 7 + y * 13) % 5) * 0.3; if (w.tile[i] > T.WATER) continue;
+    const k = d < 2.6 ? T.GRASS : d < 5.2 ? T.BEACH : -1; if (k < 0) continue;
+    w.tile[i] = k; s.dirty.push(i);
+  }
+  S.carved = 1;
+}
+// เส้นทางเดินเรือ: หาทางบนตารางน้ำหยาบ (ช่องละ 4×4) เพื่ออ้อมแผ่นดิน คืนจุดผ่าน [x, y, x, y, ...]
+const G = 4;
+export function route(s, x0, y0, x1, y1) {
+  const w = s.world, n = w.n, m = n / G | 0, sea = new Uint8Array(m * m);
+  for (let cy = 0; cy < m; cy++) for (let cx = 0; cx < m; cx++) { let ok = 1; for (let dy = 0; dy < G && ok; dy++) for (let dx = 0; dx < G; dx++) if (w.tile[(cy * G + dy) * n + cx * G + dx] > T.WATER) { ok = 0; break; } sea[cy * m + cx] = ok; }
+  const near = (x, y) => { const cx = Math.min(m - 1, Math.max(0, x / G | 0)), cy = Math.min(m - 1, Math.max(0, y / G | 0)); for (let r = 0; r < 24; r++) { let b = -1, bd = 1e9; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const X = cx + dx, Y = cy + dy; if (X < 0 || Y < 0 || X >= m || Y >= m || !sea[Y * m + X]) continue; const d = hyp(X * G + 2 - x, Y * G + 2 - y); if (d < bd) { bd = d; b = Y * m + X; } } if (b >= 0) return b; } return -1; };
+  const a = near(x0, y0), b = near(x1, y1), end = [x1, y1];
+  if (a < 0 || b < 0) return end;
+  const prev = new Int32Array(m * m).fill(-1), q = new Int32Array(m * m); let h = 0, t = 0; q[t++] = b; prev[b] = b;
+  while (h < t && prev[a] < 0) {
+    const c = q[h++], cx = c % m, cy = c / m | 0;
+    for (let k = 0; k < 8; k++) { const dx = [1, -1, 0, 0, 1, 1, -1, -1][k], dy = [0, 0, 1, -1, 1, -1, 1, -1][k], X = cx + dx, Y = cy + dy; if (X < 0 || Y < 0 || X >= m || Y >= m) continue; const j = Y * m + X; if (!sea[j] || prev[j] >= 0) continue; if (dx && dy && (!sea[cy * m + X] || !sea[Y * m + cx])) continue; prev[j] = c; q[t++] = j; }
+  }
+  if (prev[a] < 0) return end;
+  const out = []; let c = a, lx = 9, ly = 9, px = a % m, py = a / m | 0; out.push(px * G + 2, py * G + 2);
+  while (c !== b) { c = prev[c]; const X = c % m, Y = c / m | 0, dx = X - px, dy = Y - py; if (dx === lx && dy === ly) out.length -= 2; out.push(X * G + 2, Y * G + 2); lx = dx; ly = dy; px = X; py = Y; }
+  out.push(x1, y1); return out;
+}
+export const consortOf = (s, host, home) => s.people.find(p => p.alive && p.nation === host && p.consort === home + 1);
+function sendConsort(s, api, host, home) {
+  const F = host.id < home.id, u = api.addPerson(s, host.id, host.cx + 0.5, host.cy + 1.5, F ? "F" : "M", s.t - 20 * YEAR, 0, 0);
+  u.name = `${F ? "เจ้าหญิง" : "เจ้าชาย"}แห่ง${home.name}`; u.consort = home.id + 1; u.royal = true; return u;
+}
+function sendHome(s, api, p) { const home = s.nations[p.consort - 1]; api.release(s, p); p.consort = 0; p.royal = false; p.nation = home.id; p.home = -1; p.spouse = 0; p.x = home.cx + 0.5; p.y = home.cy + 1.5; p.state = "idle"; p.path = null; p.atk = null; if (p.carry) p.carry = null; }
 export function saga(s) {
   const R = s.realm;
   if (!R.saga) R.saga = { cata: null, fleets: [], wed: [], nextFleet: 1 };
@@ -58,11 +103,13 @@ export function band(s, p, fn) {
 
 /* ---------- ทุกชั่วโมง: กองเรือแล่น · ภัยพิบัติปลายฤดูกาล ---------- */
 export function stepSaga(s, api) {
-  const S = saga(s);
+  const S = saga(s); if (!S.carved) carve(s, S);
   for (let i = S.fleets.length - 1; i >= 0; i--) {
-    const f = S.fleets[i], dx = f.tx - f.x, dy = f.ty - f.y, d = hyp(dx, dy), from = s.nations[f.from];
-    if (d > 12) { f.x += dx / d * 12; f.y += dy / d * 12; continue; }
-    f.x = f.tx; f.y = f.ty;
+    const f = S.fleets[i], from = s.nations[f.from];
+    if (!f.path) f.path = route(s, f.x, f.y, f.tx, f.ty);
+    for (let step = 12; step > 0 && f.path.length;) { const dx = f.path[0] - f.x, dy = f.path[1] - f.y, d = hyp(dx, dy); if (d <= step) { f.x = f.path[0]; f.y = f.path[1]; f.path.splice(0, 2); step -= d; } else { f.x += dx / d * step; f.y += dy / d * step; step = 0; } }
+    if (f.path.length) continue;
+    f.path = null;
     if (f.kind === "trade") {                        // เรือค้า: ไปถึงท่าคู่ค้าแล้วกลับ นำทองกลับมา
       if (f.back) { from.gold += f.cargo.gold; if (from.today) from.today.tax += f.cargo.gold; S.fleets.splice(i, 1); }
       else { const port = portOf(s, from) || { x: from.cx, y: from.cy }; f.back = true; f.tx = port.x + 0.5; f.ty = port.y + 0.5; }
@@ -146,6 +193,7 @@ export function dailySaga(s, api) {
     const temples = s.buildings.reduce((a, b) => a + (b.nation === nat.id && b.type === "temple" ? (b.lv || 1) : 0), 0);
     if (temples) nat.faith = Math.min(FAITH_MAX, nat.faith + temples * 6 + Math.floor(nat.pop / 10));
     if (!nat.player && nat.faith >= 60 && nat.foodDays < 3) miracle(s, api, nat, "manna");
+    if (!nat.player && nat.faith >= 280 && temples) { const k = Math.floor(s.t / DAY) % 3; if (POWERS[nat.id][k][0] !== "ล้วงคลัง" && POWERS[nat.id][k][0] !== "ส่งออกโรค") miracle(s, api, nat, "divine", null, k); }
     if (!nat.player && nat.faith >= 120 && s.beasts.filter(b => b.target === nat.id && !b.gone).length >= 3) miracle(s, api, nat, "smite");
     // ทายาท: คนจริงในเมือง ถ้าตายราษฎรเสียขวัญและต้องตั้งคนใหม่
     let heir = nat.heir ? s.people.find(p => p.id === nat.heir && p.alive && p.nation === nat.id) : null;
@@ -172,16 +220,49 @@ export function dailySaga(s, api) {
         const g = Math.floor(nat.gold * 0.2), t = Math.floor(nat.troops / 3); nat.gold -= g; nat.troops -= t; if (nat.units) nat.units.length = Math.min(nat.units.length, nat.troops);
         for (const p of s.people) if (p.nation === nat.id && !p.controlled) p.wait = Math.max(p.wait, 480);
         api.news(s, nat, "revolt", `ผู้ปกครององค์ก่อนสิ้นแล้ว ${heir ? "ราษฎรไม่พอใจ" : "ไม่มีทายาท"}จึงเกิดศึกชิงบัลลังก์ เสียทอง ${g}${t ? ` หน่วยพิเศษ ${t} หน่วย` : ""} ทั้งเมืองหยุดงาน 8 ชั่วโมง · องค์ที่ ${nat.gen} ขึ้นครองแล้ว`, nat.cx, nat.cy, "ศึกชิงบัลลังก์", "bad");
-      } else { nat.renown = (nat.renown || 0) + 5; moodAll(s, nat, 5); api.news(s, nat, "jubilee", `${heir.name} ขึ้นครองราชย์เป็นองค์ที่ ${nat.gen} อย่างราบรื่น บารมี +${5 + Math.min(10, heir.lvl || 0)} มรดกราชวงศ์สะสม ${nat.legacy} (ฤดูกาลหน้าเริ่มด้วยทองและบารมีเพิ่ม)`, nat.cx, nat.cy, "ผลัดแผ่นดิน", "good"); }
+      } else { nat.renown = (nat.renown || 0) + 5 + (s.people.some(p => p.alive && p.nation === nat.id && p.consort) ? 3 : 0); moodAll(s, nat, 5); api.news(s, nat, "jubilee", `${heir.name} ขึ้นครองราชย์เป็นองค์ที่ ${nat.gen} อย่างราบรื่น บารมี +${5 + Math.min(10, heir.lvl || 0)} มรดกราชวงศ์สะสม ${nat.legacy} (ฤดูกาลหน้าเริ่มด้วยทองและบารมีเพิ่ม)`, nat.cx, nat.cy, "ผลัดแผ่นดิน", "good"); }
       const sp = spouseOf(s, nat.id); if (sp >= 0) relate(s, nat.id, sp, 10);
     }
   }
-  for (const w of S.wed) for (const id of w) { const nat = s.nations[id]; nat.gold += 10; if (nat.today) nat.today.tax += 10; }     // สินสมรส
+  for (let i = S.wed.length - 1; i >= 0; i--) {      // คู่อภิเษกเป็นคนจริง: แต่ละฝ่ายส่งเชื้อพระวงศ์ไปอยู่อีกเมือง ถ้าคนใดสิ้นชีวิตพันธะสิ้นสุด
+    const w = S.wed[i], A = s.nations[w[0]], B = s.nations[w[1]];
+    if (!w[2]) { sendConsort(s, api, A, B); sendConsort(s, api, B, A); w[2] = 1; }
+    const ca = consortOf(s, A.id, B.id), cb = consortOf(s, B.id, A.id);
+    if (!ca || !cb) {
+      S.wed.splice(i, 1); if (ca) sendHome(s, api, ca); if (cb) sendHome(s, api, cb);
+      for (const [o, p] of [[A, B], [B, A]]) { moodAll(s, o, -5); api.news(s, o, "nobles", `คู่อภิเษกระหว่างเรากับ${p.name}สิ้นชีวิตแล้ว พันธะราชวงศ์สิ้นสุด สินสมรสวันละ 10 ทองหมดไป และกลับมาโจมตีกันได้ ความสุข −5`, o.cx, o.cy, "สิ้นคู่อภิเษก", "bad"); }
+      continue;
+    }
+    for (const nat of [A, B]) { nat.gold += 10; if (nat.today) nat.today.tax += 10; }     // สินสมรส
+  }
   // ประเทศที่ระบบคุมยกย่องนักสู้เก่งสุดเป็นแม่ทัพ
   for (const nat of s.nations) if (!nat.player && nat.gold >= CHAMP_COST + 300 && champsOf(s, nat.id).length < 1) { const c = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.undead && adult(s, p)).sort((a, b) => (b.lvl || 1) - (a.lvl || 1))[0]; if (c) { c.champ = true; nat.gold -= CHAMP_COST; } }
 }
-function miracle(s, api, nat, kind, tgt) {
-  const M = MIRACLES[kind]; nat.faith -= M.cost;
+function miracle(s, api, nat, kind, tgt, pw = 0) {
+  const M = MIRACLES[kind]; nat.faith -= kind === "divine" ? POWERS[nat.id][pw][1] : M.cost;
+  if (kind === "divine" && pw > 0) {
+    const id = PATHS[nat.id].id, P = POWERS[nat.id][pw], foes = s.beasts.filter(b => b.target === nat.id && !b.world && !b.gone && b.hp > 0);
+    const heal = () => { for (const p of s.people) if (p.nation === nat.id && p.alive && p.life !== undefined) p.life = undefined; };
+    const hurt = (b, d) => { b.hp -= d; if (b.hp <= 0) { b.hp = 0; b.gone = true; } s.events.push({ type: "siege", x: Math.floor(b.x), y: Math.floor(b.y) }); };
+    let extra = "";
+    if (id === "necro") { if (pw === 1) nat.ess = (nat.ess || 0) + 2; else nat.reign += 3; }
+    else if (id === "shadow") {
+      if (pw === 1) { const b = foes.sort((x, y) => y.max - x.max || x.id - y.id)[0]; if (b) hurt(b, b.hp); extra = b ? "" : " (ไม่มีผู้บุกรุกอยู่)"; }
+      else { const o = s.nations.filter(o => o.id !== nat.id && !bound(s, nat.id, o.id) && !wed(s, nat.id, o.id) && !allied(s, nat.id, o.id) && !(o.player && !o.online)).sort((x, y) => y.gold - x.gold || x.id - y.id)[0], g = o ? Math.min(200, Math.floor(o.gold * 0.1)) : 0; if (o) { o.gold -= g; nat.gold += g; relate(s, nat.id, o.id, -10); api.news(s, o, "strike", `สายลับเงาของ${nat.name}ล้วงคลังเรา เสียทอง ${g}`, o.cx, o.cy, "ถูกล้วงคลัง", "bad"); } extra = o ? ` ได้ทอง ${g} จาก${o.name}` : " (ไม่มีเป้าหมาย)"; }
+    }
+    else if (id === "beast") { if (pw === 1) heal(); else nat.wood += nat.pop * 6; }
+    else if (id === "plague") {
+      if (pw === 1) { moodAll(s, nat, 10); heal(); }
+      else { const o = s.nations.filter(o => o.id !== nat.id && !bound(s, nat.id, o.id) && !wed(s, nat.id, o.id) && !allied(s, nat.id, o.id) && !(o.player && !o.online)).sort((x, y) => relOf(s, nat.id, x.id) - relOf(s, nat.id, y.id) || x.id - y.id)[0], f = o ? Math.floor(o.food * 0.2) : 0; if (o) { o.food -= f; relate(s, nat.id, o.id, -15); api.news(s, o, "strike", `โรคระบาดจาก${nat.name}ทำเสบียงเราเน่า เสียอาหาร ${f}`, o.cx, o.cy, "เสบียงติดโรค", "bad"); } extra = o ? ` ${o.name}เสียอาหาร ${f}` : " (ไม่มีเป้าหมาย)"; }
+    }
+    else if (id === "ice") { if (pw === 1) nat.food += nat.pop * 4; else nat.aegis = Math.max(nat.aegis || 0, s.t) + 3 * DAY; }
+    else if (id === "fire") { if (pw === 1) for (const b of foes) hurt(b, 250); else { nat.iron = (nat.iron || 0) + 60; nat.stone = (nat.stone || 0) + 60; } }
+    else {
+      if (pw === 1) { const b = s.beasts.filter(b => b.world && !b.gone && b.hp > 0).sort((x, y) => (y.gate ? 1 : 0) - (x.gate ? 1 : 0) || x.id - y.id)[0]; if (b) { const d = Math.min(b.hp, 1500); b.hp -= d; b.hit[nat.id] = (b.hit[nat.id] || 0) + d; if (b.hp <= 0) { b.hp = 0; b.gone = true; } s.events.push({ type: "siege", x: Math.floor(b.x), y: Math.floor(b.y) }); } extra = b ? "" : " (ตอนนี้ไม่มีบอสโลกหรือประตูอสูร)"; }
+      else { nat.hold = Math.min(100, (nat.hold || 0) + 40); nat.aegis = Math.max(nat.aegis || 0, s.t) + DAY; }
+    }
+    return `${DEITIES[nat.id].name}ประทาน "${P[0]}": ${P[2]}${extra}`;
+  }
   if (kind === "divine") {
     const id = PATHS[nat.id].id;
     if (id === "necro") { for (let i = 0; i < 4; i++) { const u = api.addPerson(s, nat.id, nat.cx + 0.5, nat.cy + 1.5, "M", s.t - 20 * YEAR, 0, 0); u.name = "โครงกระดูกของมรณเทพ"; u.undead = true; u.expire = s.t + YEAR; } }
@@ -241,7 +322,8 @@ export function sagaCommand(s, nat, cmd, api) {
     case "miracle": {
       const M = MIRACLES[cmd.kind]; if (!M) return fail("ไม่รู้จักปาฏิหาริย์นี้");
       if (!count(s, nat, "temple")) return fail("ต้องมีวิหารก่อน");
-      if (nat.faith < M.cost) return fail(`ศรัทธาไม่พอ ต้องใช้ ${M.cost}`);
+      const pw = cmd.kind === "divine" && POWERS[nat.id][cmd.power] ? cmd.power : 0, cost = cmd.kind === "divine" ? POWERS[nat.id][pw][1] : M.cost;
+      if (nat.faith < cost) return fail(`ศรัทธาไม่พอ ต้องใช้ ${cost}`);
       let tgt = null;
       if (M.target) {
         tgt = s.nations[cmd.target]; if (!tgt || tgt.id === nat.id) return fail("เลือกประเทศเป้าหมายไม่ถูกต้อง");
@@ -250,7 +332,7 @@ export function sagaCommand(s, nat, cmd, api) {
         if (bound(s, nat.id, tgt.id) || wed(s, nat.id, tgt.id)) return fail("ประเทศที่ผูกพันกันอยู่เผยแผ่ใส่กันไม่ได้");
       }
       if (cmd.kind === "aegis" && nat.aegis > s.t) return fail("เกราะคุ้มเมืองยังทำงานอยู่");
-      return { ok: true, text: miracle(s, api, nat, cmd.kind, tgt) };
+      return { ok: true, text: miracle(s, api, nat, cmd.kind, tgt, pw) };
     }
     case "ship": {
       const np = count(s, nat, "port"); if (!np) return fail("ต้องมีท่าเรือก่อน");
@@ -278,6 +360,14 @@ export function sagaCommand(s, nat, cmd, api) {
       nat.ships = 0; S.fleets.push(f);
       return { ok: true, n: f.n };
     }
+    case "dig": {                                    // ผู้เล่นเข้าร่างล่องเรือไปขุดสมบัติบนเกาะเอง
+      const q = S.isles[cmd.isle]; if (!q) return fail("ไม่พบเกาะ");
+      if (!portOf(s, nat)) return fail("ต้องมีท่าเรือก่อน");
+      if (!s.people.some(p => p.alive && p.nation === nat.id && p.controlled)) return fail("ต้องเข้าร่างไปขุดเอง");
+      if (q.ready > s.t) return fail(`สมบัติถูกขุดไปแล้ว จะกลับมาในอีก ${Math.ceil((q.ready - s.t) / DAY)} วัน`);
+      q.ready = s.t + 3 * DAY; nat.gold += 200; nat.ess = (nat.ess || 0) + 1;
+      return { ok: true, gold: 200 };
+    }
     case "marry": {
       const to = s.nations[cmd.target]; if (!to || to.id === nat.id) return fail("เลือกประเทศไม่ถูกต้อง");
       if (spouseOf(s, nat.id) >= 0) return fail("ราชวงศ์เราเกี่ยวดองกับประเทศอื่นอยู่แล้ว ต้องหย่าก่อน");
@@ -285,14 +375,16 @@ export function sagaCommand(s, nat, cmd, api) {
       if (bound(s, nat.id, to.id)) return fail("เจ้าประเทศราชกับเมืองขึ้นเกี่ยวดองกันไม่ได้");
       if (to.player ? !allied(s, nat.id, to.id) : relOf(s, nat.id, to.id) < 10) return fail(to.player ? "ต้องมีสนธิสัญญากับผู้เล่นคนนั้นก่อน จึงถือว่าเขายินยอม" : "ความสัมพันธ์ยังไม่ดีพอ (ต้อง +10 ขึ้นไป) ส่งของขวัญก่อน");
       if (nat.gold < 100) return fail("ต้องมีสินสอด 100 ทอง");
-      nat.gold -= 100; to.gold += 100; S.wed.push([nat.id, to.id]); relate(s, nat.id, to.id, 30);
+      nat.gold -= 100; to.gold += 100; S.wed.push([nat.id, to.id, 1]); relate(s, nat.id, to.id, 30);
+      sendConsort(s, api, nat, to); sendConsort(s, api, to, nat);
       api.news(s, to, "jubilee", `ราชวงศ์เราเกี่ยวดองกับ${nat.name}แล้ว ได้สินสอด 100 ทอง ทั้งสองประเทศได้ทองวันละ 10 และโจมตีกันไม่ได้จนกว่าจะหย่า`, to.cx, to.cy, "อภิเษกสมรส", "good");
-      api.news(s, nat, "jubilee", `ราชวงศ์เราเกี่ยวดองกับ${to.name}แล้ว ทั้งสองประเทศได้ทองวันละ 10 และโจมตีกันไม่ได้จนกว่าจะหย่า`, nat.cx, nat.cy, "อภิเษกสมรส", "good");
+      api.news(s, nat, "jubilee", `ราชวงศ์เราเกี่ยวดองกับ${to.name}แล้ว เชื้อพระวงศ์ของแต่ละฝ่ายย้ายไปอยู่อีกเมือง ทั้งสองประเทศได้ทองวันละ 10 และโจมตีกันไม่ได้ ตราบที่คู่อภิเษกทั้งสองยังมีชีวิตและยังไม่หย่า`, nat.cx, nat.cy, "อภิเษกสมรส", "good");
       return { ok: true };
     }
     case "divorce": {
       const sp = spouseOf(s, nat.id); if (sp < 0) return fail("ไม่ได้เกี่ยวดองกับใคร");
       S.wed = S.wed.filter(w => w[0] !== nat.id && w[1] !== nat.id); relate(s, nat.id, sp, -40);
+      for (const p of s.people) if (p.alive && p.consort && ((p.nation === nat.id && p.consort === sp + 1) || (p.nation === sp && p.consort === nat.id + 1))) sendHome(s, api, p);
       api.news(s, s.nations[sp], "nobles", `${nat.name}ประกาศหย่าขาดจากราชวงศ์เรา`, nat.cx, nat.cy, "ราชวงศ์แตกหัก", "bad");
       return { ok: true };
     }
