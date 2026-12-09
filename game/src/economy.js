@@ -1,9 +1,9 @@
 // ระบบเศรษฐกิจ: ของ 3 ชั้น คลังทอง ภาษี ค่าเลี้ยงดู ตลาดกลางที่ราคาขึ้นลง การค้าระหว่างประเทศด้วยคาราวาน
 // ไม่แตะหน้าจอ และให้ผลซ้ำเดิมได้ (เป็นส่วนหนึ่งของตัวจำลอง)
-import { CFG, PATHS, BUILD } from "./config.js";
+import { CFG, PATHS, BUILD, WEAPONS, RULER } from "./config.js";
 import { T } from "./world.js";
 import { relate } from "./society.js";
-import { lvMul, lv, knows, taxMul } from "./realm.js";
+import { lvMul, lv, knows, taxMul, rulerRank } from "./realm.js";
 
 const DAY = CFG.DAY;
 export const SPEC = ["ผงกระดูก", "ผลึกเงา", "หนังสัตว์", "สมุนไพรพิษ", "ผลึกน้ำแข็ง", "ถ่านเพลิง", "เกล็ดมังกร"];
@@ -13,7 +13,7 @@ export const GOODS = {
   wood:  { name: "ไม้", base: 2, target: 400 },
   stone: { name: "หิน", base: 3, target: 300 },
   iron:  { name: "เหล็ก", base: 6, target: 150 },
-  tools: { name: "เครื่องมือ", base: 20, target: 40 },
+  tools: { name: "เครื่องมือ", base: 20, target: 60 },
   med:   { name: "ยา", base: 15, target: 40 },
   arms:  { name: "อาวุธ", base: 30, target: 30 },
   bread: { name: "ขนมปัง", base: 3, target: 200 },
@@ -122,7 +122,7 @@ export function stepEconomy(s, api) {
       const other = GOOD_IDS.find(g => GOODS[g].spec !== undefined && GOODS[g].spec !== nat.id && nat[g] >= 1);
       const need = Math.ceil(nat.adults / 3) + 4, wantArms = nat.smith === "arms" || (nat.smith === "auto" && nat.tools >= need);
       if (wantArms && other && nat.iron >= 3 && nat.arms < cap) { nat.iron -= 3; nat[other] -= 1; nat.arms += 1; nat.forge -= 2; }
-      else if (nat.smith !== "arms" && (nat.smith === "tools" || nat.tools < need) && nat.iron >= 2 && nat.wood >= (P.fuel || 1) && nat.tools < cap) { nat.iron -= 2; nat.wood -= P.fuel || 1; nat.tools += 1; nat.forge -= 1; }
+      else if (nat.smith !== "arms" && (nat.smith === "tools" || nat.tools < need) && nat.iron >= 2 && nat.wood >= (P.fuel || 1) && nat.tools < cap) { nat.iron -= 2; nat.wood -= P.fuel || 1; nat.tools += 2; nat.forge -= 1; }
       else { nat.forge = Math.min(nat.forge, 1); break; }
     }
     // กระท่อมหมอ: ยา = อาหาร 3 + สมุนไพรพิษ 1
@@ -177,7 +177,7 @@ export function dailyEconomy(s, api) {
       if (nat.troops > 0) { nat.troops--; api.news(s, nat, "trade", `คลังไม่พอจ่ายค่าเลี้ยงดู ${P.unit.name} 1 หน่วยทิ้งกองทัพไป`, nat.cx, nat.cy, "ทองไม่พอเลี้ยงกองทัพ", "bad"); }
     }
     if (nat.gold > 2000) { const leak = (nat.gold - 2000) * 0.03; nat.gold -= leak; T_.upkeep -= leak; }      // คลังใหญ่เกินไปรั่วไหลวันละ 3% ของส่วนที่เกิน 2,000
-    if (nat.tools > 0) nat.tools = Math.max(0, nat.tools - Math.ceil(nat.adults / 10));           // เครื่องมือสึกหรอ
+    if (nat.tools > 0) nat.tools = Math.max(0, nat.tools - Math.ceil(nat.adults / 16));           // เครื่องมือสึกหรอ
     const cap = capacity(s, nat);
     if (!P.keep && nat.food > cap) nat.food -= (nat.food - cap) * 0.1;                              // อาหารเกินความจุเน่า
     nat.arms = Math.min(nat.arms, cap);
@@ -214,6 +214,15 @@ export function econCommand(s, nat, cmd, api) {
     case "feast": if (s.t < (nat.feastAt || 0)) return fail(`ฉลองได้อีกครั้งใน ${Math.ceil((nat.feastAt - s.t) / 60)} ชั่วโมงในเกม`); return feast(s, nat) ? { ok: true } : fail(`ทองไม่พอ ต้องใช้ ${feastCost(nat)}`);
     case "withdraw": { const a = qtyOf(cmd.amt); if (a < 1) return fail("จำนวนทองไม่ถูกต้อง"); if (nat.gold < a) return fail("ทองในคลังไม่พอ"); nat.gold -= a; return { ok: true, amt: a }; }
     case "deposit": { const a = qtyOf(cmd.amt); if (a < 1 || a > 100000) return fail("ฝากไม่ได้ จำนวนไม่ถูกต้องหรือครบโควตาฝากของวันนี้แล้ว"); nat.gold += a; return { ok: true, amt: a }; }
+    case "craft": {                                   // ตีอาวุธ 1 ใน 50 ชิ้นที่โรงตีเหล็ก ของเข้ากระเป๋าผู้ปกครอง
+      const w = WEAPONS[cmd.item | 0]; if (!w || !Number.isInteger(cmd.item)) return fail("ไม่มีอาวุธชิ้นนี้");
+      if (!s.buildings.some(b => b.nation === nat.id && b.type === "smith")) return fail("ต้องมีโรงตีเหล็กก่อน");
+      if (rulerRank(nat) < w.rank) return fail(`ต้องมียศ${RULER[w.rank].name}ขึ้นไป`);
+      for (const k in w.cost) if (nat[k] < w.cost[k]) return fail(`${GOODS[k] ? GOODS[k].name : "ทอง"}ไม่พอ ต้องใช้ ${w.cost[k]}`);
+      for (const k in w.cost) nat[k] -= w.cost[k];
+      nat.today.upkeep -= w.cost.gold;
+      return { ok: true, id: w.id };
+    }
     case "shop": {                                    // ร้านผู้กล้า: จ่ายจากคลังประเทศ lvl = ระดับของที่มีอยู่ตอนนี้
       const it = SHOP[cmd.item]; if (!it) return fail("ไม่มีของชิ้นนี้ขาย");
       if (!hasMarket(s, nat)) return fail("ต้องสร้างตลาดก่อน");

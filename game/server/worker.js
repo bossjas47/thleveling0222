@@ -15,7 +15,7 @@ const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู�
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
 const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "release", "curse", "attack", "slay", "beast",
-  "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp"]);
+  "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`seven-realms\n${name}\n${pin}`));
@@ -120,11 +120,11 @@ export class World extends DurableObject {
     const top = this.sim.people.reduce((a, q) => (q.nation === c.nation && q.alive && q.lvl > a ? q.lvl : a), 1), now = Date.now();
     const b = d.bag && typeof d.bag === "object" ? d.bag : {}, old = pl.save && pl.save.bag ? pl.save.bag : null, int = (v, lo, hi) => clamp(Math.floor(Number(v) || 0), lo, hi);
     const mins = clamp((now - (pl.saveAt || now)) / 60000, 2, 30), room = (old ? old.gold || 0 : 200) + (pl.credit || 0) + Math.round(mins * (80 + 50 * top));
-    const K = [1, 1.6, 2.4, 3.6], MAXL = top + 12;
+    const K = [1, 1.6, 2.4, 3.6], MAXL = Math.max(top + 12, 20);
     const item = it => {
       if (!it || typeof it !== "object" || !["weapon", "armor", "charm"].includes(it.slot)) return null;
       const q = int(it.q, 0, 3), lvl = int(it.lvl, 1, MAXL), k = K[q] * (1 + lvl * 0.25), o = { id: int(it.id, 0, 1e9), slot: it.slot, q, lvl, name: String(it.name || "").slice(0, 40) };
-      if (it.slot === "weapon") o.atk = int(it.atk, 0, Math.round(2 * k)); else if (it.slot === "armor") { o.def = int(it.def, 0, Math.round(k)); o.hp = int(it.hp, 0, Math.round(6 * k)); } else { o.hp = int(it.hp, 0, Math.round(10 * k)); o.atk = int(it.atk, 0, Math.round(0.8 * k)); }
+      if (it.slot === "weapon") { o.atk = int(it.atk, 0, Math.round(2.3 * k)); const df = int(it.def, 0, Math.round(0.5 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (df) o.def = df; if (hp) o.hp = hp; if (Number.isInteger(it.craft)) o.craft = int(it.craft, 0, 49); } else if (it.slot === "armor") { o.def = int(it.def, 0, Math.round(k)); o.hp = int(it.hp, 0, Math.round(6 * k)); } else { o.hp = int(it.hp, 0, Math.round(10 * k)); o.atk = int(it.atk, 0, Math.round(0.8 * k)); }
       return o;
     };
     const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 13).map(item).filter(Boolean), eq: {} };

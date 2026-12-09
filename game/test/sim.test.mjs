@@ -354,3 +354,22 @@ console.log("ผ่าน");
     if (Math.abs(skillPower(N, 3) - 2 * 1.3) > 1e-9 || Math.abs(skillCd(N, 1) - 0.85 * 0.8 * 0.9) > 1e-9) throw new Error("โบนัสสายสกิลขั้น 100 ผิด"); }
   console.log("ขั้นสาย: ผ่าน");
 }
+
+// ---------- คราฟอาวุธ 50 ชิ้น ----------
+{
+  const { generateWorld } = await import("../src/world.js");
+  const { createSim, command } = await import("../src/sim.js");
+  const { WEAPONS } = await import("../src/config.js");
+  if (WEAPONS.length !== 50 || new Set(WEAPONS.map(w => w.item.name)).size !== 50) throw new Error("ต้องมีอาวุธ 50 ชิ้นชื่อไม่ซ้ำ");
+  const K = [1, 1.6, 2.4, 3.6];
+  for (const w of WEAPONS) { const k = K[w.item.q] * (1 + w.item.lvl * 0.25); if (w.item.atk > Math.round(2.3 * k) || (w.item.def || 0) > Math.round(0.5 * k) || (w.item.hp || 0) > Math.round(5 * k) || w.item.lvl > 20) throw new Error(`${w.item.name} เกินเพดานที่เซิร์ฟเวอร์ยอมรับ`); }
+  const s = createSim(generateWorld()), nat = s.nations[5]; Object.assign(nat, { wood: 500, iron: 500, gold: 5000, arms: 5 });
+  let r = command(s, { type: "craft", nation: 5, item: 0 }); if (r.ok) throw new Error("ไม่มีโรงตีเหล็กต้องคราฟไม่ได้");
+  s.buildings.push({ id: s.nextId++, nation: 5, type: "smith", kind: "smith", x: 1, y: 1 });
+  r = command(s, { type: "craft", nation: 5, item: 0 }); if (!r.ok || r.id !== 0 || nat.gold !== 4990 || nat.wood !== 494) throw new Error("คราฟดาบไม้ผิด " + JSON.stringify(r));
+  r = command(s, { type: "craft", nation: 5, item: 19 }); if (r.ok) throw new Error("ขั้นสูงสุดต้องติดยศ");
+  nat.renown = 999; r = command(s, { type: "craft", nation: 5, item: 19 }); if (!r.ok || nat.arms !== 4) throw new Error("ยศถึงแล้วต้องคราฟได้ " + JSON.stringify(r));
+  nat.gold = 5; if (command(s, { type: "craft", nation: 5, item: 1 }).ok || command(s, { type: "craft", nation: 5, item: 77 }).ok) throw new Error("ทองไม่พอหรือรหัสผิดต้องคราฟไม่ได้");
+  console.log(`คราฟอาวุธ: 50 ชิ้น เบาสุด ${WEAPONS[0].item.name} โจมตี +${WEAPONS[0].item.atk} · แรงสุด ${WEAPONS[19].item.name} โจมตี +${WEAPONS[19].item.atk}`);
+  console.log("คราฟอาวุธ: ผ่าน");
+}

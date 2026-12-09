@@ -1,5 +1,5 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
-import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, MONSTERS, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, counter, beats } from "./config.js";
+import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, MONSTERS, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, counter, beats } from "./config.js";
 import { lv, rulerRank, knows, questState, giftText, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp } from "./realm.js";
 import { generateWorld, tileRGB, hash, T } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
@@ -906,6 +906,16 @@ function openTab(k, s) {
         () => order({ type: "shop", nation: me, item: id, lvl }, x => { if (x.ok) { if (id === "potion") act.bag.potions++; else act.bag[id]++; saveBag(); sfx("coin"); } toast(x.ok ? `ได้${it.name}แล้ว` : x.error); again(); }), { off: !mk || (id !== "potion" && lvl >= 9) }));
     }
     body.appendChild(g2);
+    const hasSmith = sim.buildings.some(b => b.nation === me && b.type === "smith");
+    hd(`${ic("atk")}โรงตีอาวุธ: คราฟได้ 50 ชิ้น (5 ประเภท × 10 ขั้นวัสดุ) ใช้ของในคลัง ของเข้ากระเป๋าผู้ปกครอง${hasSmith ? "" : " · ต้องสร้างโรงตีเหล็กก่อน"}`);
+    const g3 = el("div", "grp");
+    WTYPES.forEach((ty, ti) => g3.appendChild(btn(`${ic("atk")}${ty.name}`, () => choose(`ตี${ty.name}`, `${ty.desc} · เลือกขั้นวัสดุ ยิ่งสูงยิ่งแรงและต้องมียศสูงขึ้น`, WEAPONS.filter(w => w.type === ti).map(w => {
+      const c = w.cost, lock = rulerRank(nat) < w.rank ? `ต้องมียศ${RULER[w.rank].name}` : "", can = !lock && nat.wood >= c.wood && nat.iron >= c.iron && nat.gold >= c.gold && nat.arms >= c.arms;
+      return { off: !can, html: `<b style="color:${RARITY[w.item.q].color}">${w.item.name}</b><span>${itemText(w.item)} · ไม้ ${c.wood}${c.iron ? ` เหล็ก ${c.iron}` : ""} ทอง ${c.gold}${c.arms ? " อาวุธแปรรูป 1" : ""}${lock ? ` · ${lock}` : ""}</span>`,
+        fn: () => { if (act.bag.items.length >= 12) return toast("กระเป๋าเต็ม (12 ชิ้น) ขายของที่ไม่ใช้ก่อน"); order({ type: "craft", nation: me, item: w.id }, r => { if (!r.ok) return toast(r.error); const it = { ...WEAPONS[r.id].item, id: Date.now() % 1e9 }, cur = act.bag.eq.weapon;
+          if (!cur || itemScore(it) > itemScore(cur)) { if (cur) act.bag.items.push(cur); act.bag.eq.weapon = it; toast(`ตี${it.name}สำเร็จ และสวมแล้ว`); } else { act.bag.items.push(it); toast(`ตี${it.name}สำเร็จ อยู่ในกระเป๋า`); } saveBag(); sfx("build"); again(); }); } };
+    }), () => {}), { off: !hasSmith })));
+    body.appendChild(g3);
   } else {
     pills(net ? [["mine", "ข่าวของเรา"], ["log", "บันทึกโลก"], ["chat", "แชต"]] : [["mine", "ข่าวของเรา"], ["log", "บันทึกโลก"]]);
     if (sub === "chat") {
