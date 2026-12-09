@@ -36,7 +36,7 @@ export function stepAssault(s, p, api) {
       api.release(s, p);
       let ti = Math.floor(ty) * n + Math.floor(tx);
       if (a.k === "b" || !passable(s.world.tile[ti])) ti = api.ringSearch(s, Math.floor(tx), Math.floor(ty), 1, 2, i => passable(s.world.tile[i]) && s.bgrid[i] < 0);
-      if (ti < 0 || !api.goTo(s, p, ti, "assault", 30000)) { p.atk = null; p.state = "idle"; p.wait = 30; return false; }
+      if (ti < 0 || !api.goTo(s, p, ti, "assault", 60000)) { p.atk = null; p.state = "idle"; p.wait = 30; return false; }
     }
     api.follow(s, p, 1.8);
     return true;
