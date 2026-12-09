@@ -8,6 +8,7 @@ export function fenceAt(s, i, nation) {
   const q = s.bgrid[i]; if (q < 0) return null;
   const b = s.buildings[q]; if (!b || !isFence(b.type) || b.nation === nation) return null;
   if (b.type === "gate" && nation >= 0 && allied(s, b.nation, nation)) return null;
+  if (b.type === "palisade" && nation >= 0) { const e = s.nations[nation].eng; if (e && e.ladder > 0) { e.ladder = Math.max(0, e.ladder - 0.05); return null; } }      // บันไดพาด: ปีนข้ามรั้วไม้ได้
   return b;
 }
 export function batter(s, b, dmg) {

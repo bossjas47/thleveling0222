@@ -728,3 +728,47 @@ console.log("ผ่าน");
   console.log(`ภัยของโลก: เกต ${P.gates.length} · คำสาปลึก ${P.curse}`);
   console.log("ภัยของโลก: ผ่าน");
 }
+
+// ---------- การศึกขั้นสูงและการเมือง: เครื่องล้อมเมือง เชลย ขวัญ เสบียง สายลับ สหพันธ์ สภาโลก ----------
+{
+  const SG = await import("../src/siege.js"), IN = await import("../src/intrigue.js"), { allied } = await import("../src/society.js");
+  const w = generateWorld(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); }, run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
+  command(s, { type: "join", nation: 5 }); const A = s.nations[5], B = s.nations[0], cmd = c => command(s, { nation: 5, ...c });
+  run(120); A.gold = 5000; A.wood = 5000; B.gold = 1000;
+  // เครื่องล้อมเมือง
+  ok(!cmd({ type: "engine", kind: "ram" }).ok, "ไม่มีโรงเครื่องยิงหินต้องสร้างเครื่องกระทุ้งไม่ได้");
+  ok(cmd({ type: "engine", kind: "ladder" }).ok && A.eng.ladder === 60 && SG.useEng(A, "ladder") && A.eng.ladder === 59 && !SG.useEng(A, "ram"), "บันไดพาดผิด");
+  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "siege", type: "siege", x: A.cx + 4, y: A.cy + 4 }); ok(cmd({ type: "engine", kind: "ram" }).ok && cmd({ type: "engine", kind: "tower" }).ok && A.eng.ram === 40, "เครื่องกระทุ้งผิด"); s.buildings.pop();
+  // ขวัญ
+  ok(SG.morale(A) === 60 && Math.abs(SG.moraleMul(A) - 1.04) < 1e-9, "ขวัญตั้งต้นผิด"); SG.addMorale(A, 200); ok(A.morale === 100 && Math.abs(SG.moraleMul(A) - 1.2) < 1e-9, "ขวัญสูงสุดผิด");
+  // เชลยและค่าไถ่
+  const v = s.people.find(p => p.nation === 0 && p.alive && !p.child); v.cls = "sword"; v.lvl = 4; const api = { rand: () => 0.1, kill: (s2, t) => { t.alive = false; }, news() {}, addPerson: (s2, n2, x, y, sex, born) => { const p = { id: s2.nextId++, nation: n2, x, y, sex, born, alive: true }; s2.people.push(p); return p; } };
+  ok(SG.capture(s, api, A, v) && !v.alive && SG.war2(s).prisoners.length === 1, "จับเชลยไม่ได้"); const q = SG.war2(s).prisoners[0];
+  ok(SG.ransomCost(q) === 70 && !command(s, { type: "ransom", nation: 5, id: q.id }).ok, "ค่าไถ่ผิด");
+  ok(!cmd({ type: "prisoner", id: q.id, act: "press" }).ok, "ยังไม่ครบ 3 วันต้องเกลี้ยกล่อมไม่ได้");
+  const g5 = A.gold, n0 = s.people.length; ok(command(s, { type: "ransom", nation: 0, id: q.id }).ok && A.gold === g5 + 70 && s.people.length === n0 + 1 && s.people[n0].name === v.name && s.people[n0].cls === "sword" && !SG.war2(s).prisoners.length, "ไถ่ตัวผิด");
+  // เสบียง: ทหารไกลบ้านกินอาหาร ไม่พอแล้วขวัญตก
+  const f = s.people.find(p => p.nation === 5 && p.alive && !p.child); f.cls = "sword"; f.patrol = { x: 1, y: 1 }; f.x = A.cx + 100 > w.n - 5 ? A.cx - 100 : A.cx + 100; A.food = 50; A.morale = 60;
+  SG.dailySiege(s, { ...api, wound() {} }); ok(A.farTroops === 1 && A.food === 49 && !A.noSupply, "เสบียงผิด"); A.food = 0; SG.dailySiege(s, { ...api, wound() {} }); ok(A.noSupply === 1 && A.morale < 60 && SG.moraleMul(A) < 0.75, "ขาดเสบียงต้องขวัญตก"); f.patrol = null; f.x = A.cx;
+  // สายลับ
+  A.gold = 1000; B.gold = 500; s.rngOld = null; let rr = 0.01; const realRand = Math.random;
+  const R1 = cmd({ type: "spy", target: 0, mission: "intel" }); ok(R1.ok && A.gold === 970 && !cmd({ type: "spy", target: 0, mission: "steal" }).ok, "สายลับต้องมีเวลาพัก");
+  A.spyAt = 0; const ch = IN.spyChance(s, A, B, "steal"); B.counter = 1; ok(Math.abs(ch - IN.spyChance(s, A, B, "steal") - 0.25) < 1e-9, "ต่อต้านสายลับต้องลดโอกาส"); B.counter = 0;
+  let wins = 0, tries = 0; while (wins < 1 && tries++ < 40) { A.spyAt = 0; A.gold = 1000; const r = cmd({ type: "spy", target: 0, mission: "steal" }); if (r.win) wins++; } ok(wins === 1 && B.gold < 500, "ขโมยคลังต้องสำเร็จได้");
+  ok(cmd({ type: "counterspy" }).on === true && A.counter === 1, "เปิดต่อต้านสายลับไม่ได้");
+  // สหพันธ์
+  A.gold = 1000; ok(cmd({ type: "fedCreate", name: "เหนือ<b>" }).ok && IN.fedOf(s, 5).name === "เหนือb" && !cmd({ type: "fedCreate", name: "x" }).ok, "ตั้งสหพันธ์ผิด");
+  s.rel[5 * 7 + 1] = s.rel[1 * 7 + 5] = 0; ok(!cmd({ type: "fedInvite", target: 1 }).ok, "ความสัมพันธ์ไม่ถึงต้องเชิญไม่ได้"); s.rel[5 * 7 + 1] = s.rel[1 * 7 + 5] = 40;
+  ok(cmd({ type: "fedInvite", target: 1 }).joined && IN.fedOf(s, 1) === IN.fedOf(s, 5) && allied(s, 5, 1), "เข้าสหพันธ์แล้วต้องเป็นพันธมิตร");
+  const gd = A.gold; IN.dailyIntrigue(s, { rand: () => 0.99, attack() {} }); ok(A.gold === gd + 5 - 8, "ผลประโยชน์สหพันธ์ผิด");
+  // สภาโลก: คว่ำบาตร
+  for (const o of s.nations) if (o.id !== 5 && o.id !== 2) { s.rel[o.id * 7 + 2] = s.rel[2 * 7 + o.id] = -40; }
+  const pr = cmd({ type: "propose", kind: "sanction", target: 2 }); ok(pr.ok && !cmd({ type: "propose", kind: "war", target: 3 }).ok && !command(s, { type: "vote", nation: 2, id: pr.id, yes: true }).ok, "เสนอญัตติผิด");
+  IN.stepIntrigue(s, { news() {} }); ok(IN.sanctioned(s, 2) && !IN.intrigue(s).props.length, "ญัตติคว่ำบาตรต้องผ่าน");
+  s.nations[2].player = true; ok(command(s, { type: "offer", nation: 2, to: 5, give: { food: 1 }, want: { gold: 1 } }).error.includes("คว่ำบาตร"), "ถูกคว่ำบาตรต้องค้าขายไม่ได้"); s.nations[2].player = false;
+  A.gold = 1000; const pw = cmd({ type: "propose", kind: "war", target: 2 }); ok(pw.ok, "เสนอสงครามโลกไม่ได้"); IN.stepIntrigue(s, { news() {} }); ok(IN.worldWar(s, 5, 2) && !IN.worldWar(s, 2, 5), "สงครามโลกผิด");
+  A.gold = 1000; cmd({ type: "propose", kind: "lift", target: 2 }); for (const o of s.nations) if (o.id !== 5) IN.intrigue(s).props[0].votes[o.id] = 1; IN.stepIntrigue(s, { news() {} }); ok(!IN.sanctioned(s, 2) && !IN.worldWar(s, 5, 2), "ยกเลิกมาตรการผิด");
+  ok(cmd({ type: "fedLeave" }).ok && !IN.fedOf(s, 5) && !allied(s, 5, 1), "ออกจากสหพันธ์ผิด");
+  run(1440 * 3); console.log(`การศึกขั้นสูง: ขวัญ ${Math.round(SG.morale(A))} · เชลย ${SG.war2(s).prisoners.length}`);
+  console.log("การศึกขั้นสูง: ผ่าน");
+}

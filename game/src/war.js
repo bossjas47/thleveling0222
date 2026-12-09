@@ -7,6 +7,8 @@ import { allied, relate } from "./society.js";
 import { warMul, maxHp, bound, raze, lv, rulerRank } from "./realm.js";
 import { moodAll } from "./society.js";
 import { wed, band } from "./saga.js";
+import { useEng, moraleMul, addMorale, capture } from "./siege.js";
+import { worldWar } from "./intrigue.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y), YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4;
 const adult = (s, p) => (s.t - p.born) / YEAR >= CFG.ADULT_AGE;
@@ -16,7 +18,7 @@ const gearSum = (p, k) => { let v = 0; if (p.gear) for (const slot in p.gear) { 
 export const lifeMax = p => (30 + (p.cls ? 30 + (p.lvl || 1) * 8 : 0) + gearSum(p, "hp") + gearSum(p, "def") * 2) * (p.champ ? 2.5 : 1) * (p.elite ? 1.5 : 1);
 export const lifeOf = p => (p.life === undefined ? lifeMax(p) : p.life);
 // แม่ทัพตีแรง 2 เท่า และนักสู้ที่อยู่ใกล้แม่ทัพของตัวเอง (6 ช่อง) ตีแรงขึ้น 25%
-const dmgOf = (s, p) => ((p.cls ? 6 + (p.lvl || 1) * 2 : 2) + gearSum(p, "atk") * 0.5) * (p.stance === 2 ? 1.2 : 1) * (p.mount ? 1.25 : 1) * (p.elite ? 1.5 : 1) * (1 + 0.15 * (s.nations[p.nation].armory || 0)) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 * (p.champ === 2 && lifeOf(p) < lifeMax(p) / 2 ? 1.6 : 1) : aura(s, p));
+const dmgOf = (s, p) => ((p.cls ? 6 + (p.lvl || 1) * 2 : 2) + gearSum(p, "atk") * 0.5) * (p.stance === 2 ? 1.2 : 1) * (p.mount ? 1.25 : 1) * (p.elite ? 1.5 : 1) * (1 + 0.15 * (s.nations[p.nation].armory || 0)) * moraleMul(s.nations[p.nation]) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 * (p.champ === 2 && lifeOf(p) < lifeMax(p) / 2 ? 1.6 : 1) : aura(s, p));
 function aura(s, p) { let k = 1; for (const q of s.people) if (q.champ && q.alive && q.nation === p.nation && hyp(q.x - p.x, q.y - p.y) <= 6) k = Math.max(k, q.champ === 3 ? 1.45 : 1.25); return k; }
 const inLand = (s, nat, x, y) => hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY || s.buildings.some(b => b.nation === nat.id && b.town && b.type !== "gone" && hyp(x - b.x, y - b.y) <= 18);
 
@@ -49,25 +51,28 @@ export function stepAssault(s, p, api) {
   }
   p.path = null; p.state = "assault";
   if ((s.t + p.id) % 4 !== 0) return true;
-  const dmg = dmgOf(s, p);
+  const dmg = dmgOf(s, p) * (a.n >= 0 && worldWar(s, p.nation, a.n) ? 1.2 : 1);
   if (a.k === "p") {
     const foe = s.nations[t.nation];
+    if (t.cls && lifeOf(t) <= dmg && capture(s, api, nat, t)) { p.atk = null; return true; }       // จับเป็นเชลยแทนการสังหาร
     if (!t.atk) {                                    // ผู้ถูกตี: นักสู้สู้กลับ ชาวบ้านหนีเข้าเมือง
       if (t.cls) t.atk = { k: "p", id: p.id, n: p.nation };
       else if (t.state !== "ordered") { t.order = foe.cy * n + foe.cx; }
     }
     for (const q of s.people) if (q.alive && q.nation === t.nation && q.cls && !q.atk && !q.controlled && q.state !== "sleep" && adult(s, q) && hyp(q.x - t.x, q.y - t.y) < 10) { q.atk = { k: "p", id: p.id, n: p.nation }; break; }   // เพื่อนนักสู้ใกล้ ๆ มาช่วยทีละคน
     if (wound(s, api, t, dmg, `ถูกทหารของ${nat.name}สังหาร`)) {
-      nat.kills = (nat.kills || 0) + 1; relate(s, nat.id, foe.id, -3);
+      nat.kills = (nat.kills || 0) + 1; relate(s, nat.id, foe.id, -3); addMorale(nat, 1); addMorale(foe, -1);
       if (p.cls) { p.xp = (p.xp || 0) + 10; if (p.xp >= 30 * (p.lvl || 1) && (p.lvl || 1) < 99) { p.xp = 0; p.lvl = (p.lvl || 1) + 1; } }
       alarm(s, api, foe, nat, `${t.name}ถูกทหารของ${nat.name}สังหาร`, t.x, t.y);
     }
   } else if (a.k === "b") {
     const foe = s.nations[t.nation], wall = t.kind !== "wall" && s.buildings.some(b => b.nation === foe.id && b.type === "wall");
-    t.hp = (t.hp === undefined ? maxHp(foe, t) : t.hp) - dmg * (wall ? 0.25 : 0.5);
+    const isWall = t.kind === "wall" || t.kind === "palisade" || t.kind === "gate";
+    t.hp = (t.hp === undefined ? maxHp(foe, t) : t.hp) - dmg * (wall && !useEng(nat, "tower") ? 0.25 : 0.5) * (isWall && useEng(nat, "ram") ? 2.5 : 1);
+    if ((isWall || wall) && useEng(foe, "oil")) { s.events.push({ type: "fire", x: Math.floor(p.x), y: Math.floor(p.y) }); if (wound(s, api, p, 25, `ถูกน้ำมันเดือดของ${foe.name}ราด`)) { addMorale(nat, -1); return true; } }
     s.events.push({ type: "siege", x: t.x, y: t.y });
     if (t.hp <= 0) {
-      const name = t.town ? "เมืองรอง" : BUILD[t.kind].name; raze(s, api, foe, t); relate(s, nat.id, foe.id, -6); nat.razed = (nat.razed || 0) + 1;
+      const name = t.town ? "เมืองรอง" : BUILD[t.kind].name; raze(s, api, foe, t); relate(s, nat.id, foe.id, -6); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
       api.news(s, foe, "war", `${name}ถูกทหารของ${nat.name}ทำลาย`, t.x, t.y, "อาคารถูกทำลาย", "bad");
       api.news(s, nat, "war", `ทหารของเราทำลาย${name}ของ${foe.name}สำเร็จ`, t.x, t.y, "ทำลายอาคารสำเร็จ", "good");
     } else alarm(s, api, foe, nat, `ทหารของ${nat.name}กำลังทุบ${t.town ? "เมืองรอง" : BUILD[t.kind].name}ของเรา`, t.x, t.y);
