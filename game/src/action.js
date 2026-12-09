@@ -192,6 +192,7 @@ export function hit(a, m, dmg, kx, ky) {
     if (rx) { k *= REACT_MUL; say(a, m.x, m.y - 1.5, rx, ELEMENTS[a.el].color); if (a.el === "shock" || had === "shock") m.cd = Math.max(m.cd, 1.2); a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 0.8 }); }
     dmg = Math.round(dmg * k);
   }
+  if (m.frozen > 0 && !m.pvp && PATHS[p.nation].id === "ice") { dmg = Math.round(dmg * 1.4); if (!(m.shat > a.now)) { m.shat = a.now + 1; say(a, m.x, m.y - 2, "แตกละเอียด!", "#c8f0ff"); } }
   if (m.beast && m.beast.sh) { dmg = Math.max(1, Math.round(dmg * 0.1)); if (!(m.shSay > a.now)) { m.shSay = a.now + 1.5; say(a, m.x, m.y - 3, "เกราะ! ไปทำลายเสาพลัง", "#9fd0ff"); } }
   else if (m.beast && m.beast.brk > a.sim.t) dmg = Math.round(dmg * 1.5);
   if (m.pyl) { const pe = m.pyl.b.sh && m.pyl.b.sh.py[m.pyl.k] && m.pyl.b.sh.py[m.pyl.k].el; if (a.el && a.el !== pe) dmg *= 2; else if (a.el && a.el === pe) { dmg = Math.round(dmg * 0.5); say(a, m.x, m.y - 2.6, "ธาตุเดียวกับเสา ไม่ค่อยเข้า", "#b0b0b0"); } }
@@ -276,13 +277,15 @@ function nearest(a, range) {
 const shoot = (a, ang, dmg, c, kind) => a.shots.push({ x: a.hero.x, y: a.hero.y - 0.4, vx: Math.cos(ang) * c.atk.speed, vy: Math.sin(ang) * c.atk.speed, life: c.atk.range / c.atk.speed, dmg, splash: c.atk.splash || 0, kind });
 
 // ท่าเปิดร่างตื่นพลังประจำสาย
+// แช่แข็ง: บอสและผู้เฝ้าติดสั้นกว่าปกติ จะได้ไม่ถูกล็อกจนขยับไม่ได้
+function freeze(m, t) { if (m.pvp || m.pyl) return; m.frozen = Math.max(m.frozen || 0, t * (BOSSY[m.kind] || m.beast || m.inst ? 0.4 : 1)); }
 function awakeBurst(a, p) {
   const n = p.nation, pw = power(a, p); a.el = PATH_EL[n];
   if (n === 0) for (let k = 0; k < 3; k++) addAlly(a, "skeleton", "ทหารโครงกระดูกตื่นพลัง", p.x + Math.cos(k * 2.1) * 1.6, p.y + Math.sin(k * 2.1) * 1.6, 80 + p.lvl * 16, 10 + p.lvl * 3, 3.4, 25, "shadow");
   else if (n === 1) { a.buff.hunt = AWAKE_TIME; sweep(a, p.x, p.y, 4, pw * 1.5); }
   else if (n === 2) { p.hp = Math.min(maxHp(a, p), p.hp + Math.round(maxHp(a, p) * 0.35)); a.buff.frenzy = AWAKE_TIME; }
   else if (n === 3) a.zones.push({ type: "toxic", x: p.x, y: p.y, r: 5, life: 12, max: 12, dps: pw * 0.5, tick: 0 });
-  else if (n === 4) { for (const m of a.monsters) if (!m.inst && Math.hypot(m.x - p.x, m.y - p.y) < 7) m.frozen = 4; a.zones.push({ type: "frost", x: p.x, y: p.y, r: 6, life: 8, max: 8, dps: pw * 0.2, tick: 0, slow: 1 }); }
+  else if (n === 4) { for (const m of a.monsters) if (Math.hypot(m.x - p.x, m.y - p.y) < 7) freeze(m, 4); a.zones.push({ type: "frost", x: p.x, y: p.y, r: 6, life: 8, max: 8, dps: pw * 0.2, tick: 0, slow: 1 }); }
   else if (n === 5) a.zones.push({ type: "meteor", x: p.x, y: p.y, r: 5, life: 6, max: 6, dps: pw * 0.9, tick: 0 });
   else sweep(a, p.x, p.y, 6, pw * 2.5);
   for (let k = 0; k < 6; k++) a.events.push({ type: "blast", x: p.x + Math.cos(k * 1.05) * 2.6, y: p.y + Math.sin(k * 1.05) * 2.6, size: 1.8 });
@@ -408,9 +411,9 @@ function pathSkill(a, i) {
       break;
     }
     case "parasite": { let k = 0; for (const m of a.monsters) if (m.hp > 0 && Math.hypot(m.x - p.x, m.y - p.y) < 6) { m.parasite = true; k++; a.events.push({ type: "toxic", x: m.x, y: m.y, size: 0.6 }); } if (!k) { say(a, p.x, p.y - 1.4, "ไม่มีเป้าหมาย", "#b9b4d8"); return false; } break; }
-    case "lance": a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(dir) * 18, vy: Math.sin(dir) * 18, life: 0.6, dmg: base * 2.5, splash: 0, kind: "lance", pierce: new Set(), freeze: 2 }); break;
-    case "blizzard": zone("frost", p.x + a.face.x * 2.5, p.y + a.face.y * 2.5, 4, 8, base * 0.45, { slow: true }); break;
-    case "bridge": a.buff.bridge = 10; break;
+    case "lance": for (const [o, k] of [[0, 2.6], [-0.28, 1.5], [0.28, 1.5]]) a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(dir + o) * 18, vy: Math.sin(dir + o) * 18, life: 0.6, dmg: base * k, splash: 0, kind: "lance", pierce: new Set(), freeze: 2.5 }); break;
+    case "blizzard": { const zx = tgt ? tgt.x : p.x + a.face.x * 2.5, zy = tgt ? tgt.y : p.y + a.face.y * 2.5; zone("frost", zx, zy, 5, 8, base * 0.6, { slow: true, chill: 1 }); for (const m of a.monsters) if (Math.hypot(m.x - zx, m.y - zy) < 5) freeze(m, 1.5); a.events.push({ type: "blast", x: zx, y: zy, size: 3, el: "frost" }); break; }
+    case "bridge": a.buff.bridge = 10; a.buff.icearmor = 10; sweep(a, p.x, p.y, 4, base * 1.5); for (const m of a.monsters) if (Math.hypot(m.x - p.x, m.y - p.y) < 4) freeze(m, 2); a.events.push({ type: "blast", x: p.x, y: p.y, size: 3, el: "frost" }); break;
     case "fireball": a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(dir) * 13, vy: Math.sin(dir) * 13, life: 0.7, dmg: base * 2.2, splash: 2.2, kind: "fireball", burn: base * 0.4 }); break;
     case "meteor": zone("meteor", tgt ? tgt.x : p.x + a.face.x * 4, tgt ? tgt.y : p.y + a.face.y * 4, 5, 5, base * 1.3); break;
     case "thorns": a.buff.thorns = 10; break;
@@ -436,6 +439,7 @@ function hurtHero(a, m) {
   let dmg = Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) - a.bag.armor - eqStat(a, "def")));
   if (a.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.2));
   if (a.buff.wyrm > 0) dmg = Math.ceil(dmg * 0.5);
+  if (a.buff.icearmor > 0) { dmg = Math.ceil(dmg * 0.65); freeze(m, 1.2); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); }
   { const hm = M(a, p); dmg = Math.max(1, Math.round(dmg * hm.taken)); if (dmg >= p.hp && hm.second && !(a.second > 0)) { a.second = hm.second; p.hp = Math.round(maxHp(a, p) * 0.3) + dmg; say(a, p.x, p.y - 2, "ลมหายใจสุดท้าย!", "#ffe27a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); } }
   if (a.buff.thorns > 0) { hit(a, m, power(a, p) * 1.2, 0, 0); a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 0.7 }); }
   p.hp -= dmg; a.calm = 0; a.hurt = 0.25; a.mounted = false; if (!(a.buff.awake > 0)) a.rage = Math.min(100, a.rage + 5);
@@ -514,7 +518,7 @@ export function update(a, dt, input) {
     const s = a.shots[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     let m = null;
     for (const q of a.monsters) if (q.hp > 0 && !(s.pierce && s.pierce.has(q)) && Math.hypot(q.x - s.x, q.y - 0.4 - s.y) < (s.pierce ? 0.9 : 0.65)) { m = q; break; }
-    if (m && s.pierce) { s.pierce.add(m); m.frozen = s.freeze; hit(a, m, s.dmg, 0, 0); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); m = null; }
+    if (m && s.pierce) { s.pierce.add(m); hit(a, m, s.dmg, 0, 0); freeze(m, s.freeze); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); m = null; }
     if (m) {
       const d = Math.hypot(s.vx, s.vy);
       if (s.burn) a.zones.push({ type: "fire", x: m.x, y: m.y, r: 2, life: 4, max: 4, dps: s.burn, tick: 0 });
@@ -532,7 +536,7 @@ export function update(a, dt, input) {
       if (z.type === "meteor") { const an = a.rand() * 6.283, d = Math.sqrt(a.rand()) * z.r, x = z.x + Math.cos(an) * d, y = z.y + Math.sin(an) * d; sweep(a, x, y, 1.6, z.dps); a.events.push({ type: "blast", x, y, size: 1.6 }); }
       else sweep(a, z.x, z.y, z.r, z.dps * 0.5);
     }
-    if (z.slow) for (const m of a.monsters) if (Math.hypot(m.x - z.x, m.y - z.y) < z.r) m.slow = 0.6;
+    if (z.slow) for (const m of a.monsters) if (Math.hypot(m.x - z.x, m.y - z.y) < z.r) { m.slow = 0.6; if (z.chill && !(m.frozen > 0) && a.rand() < dt * 0.25) freeze(m, 1); }
     if (z.life <= 0) a.zones.splice(i, 1);
   }
   for (let i = a.hazards.length - 1; i >= 0; i--) {     // วงเตือนของบอส: ครบเวลาแล้วระเบิด ใครยังอยู่ในวงโดนเต็ม ๆ
