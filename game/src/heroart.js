@@ -1,5 +1,5 @@
 // ภาพตัวละครตอนสิงร่าง (เห็นชุดและอาวุธตามอาชีพ) และสัตว์ประหลาด วาดด้วย Painter ของ pixelfx
-import { hex, mix, ramp } from "../vendor/pixelfx/core/index.js";
+import { hex, mix, ramp } from "./grade.js";
 import { paint } from "./art.js";
 
 const K = hex("#16121c"), SKIN = hex("#f0c39a"), SKIN2 = hex("#c98f6a"), SHADOW = hex("#10141c");

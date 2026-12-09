@@ -1,6 +1,7 @@
 // งานภาพชุดใหม่ วาดด้วยเครื่องมือของ pixelfx (Painter ชุดสีไล่ระดับ และการ dither)
 // ต้นไม้ ของประดับพื้น และสิ่งก่อสร้าง ทุกชิ้นวาดลงเฟรมแล้วแปลงเป็นแคนวาส
-import { createFrame, composite, painterFor, hex, mix, ramp, RAMP } from "../vendor/pixelfx/core/index.js";
+import { createFrame, composite, painterFor } from "../vendor/pixelfx/core/index.js";
+import { hex, mix, ramp, RAMP } from "./grade.js";
 import { NATIONS } from "./config.js";
 
 export function paint(w, h, fn) {

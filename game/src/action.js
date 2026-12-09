@@ -63,6 +63,7 @@ export function enter(a, person) {
   if (!(person.hp > 0)) person.hp = maxHp(a, person);
   a.atkCd = a.skillCd = a.guard = a.swing = 0; a.pcd = [0, 0, 0]; a.buff = {}; a.zones.length = 0; a.corpses.length = 0;
   a.allies = a.army.map((u, i) => ({ ...u, x: person.x + Math.cos(i * 2.1) * 1.5, y: person.y + Math.sin(i * 2.1) * 1.5, hp: u.max, life: Infinity, cd: 0, flash: 0, dirX: 1, src: u }));
+  const pet = a.bag.pet; if (pet && MONSTERS[pet.kind]) Object.assign(addAlly(a, pet.kind, `สัตว์เลี้ยง ${MONSTERS[pet.kind].name}`, person.x - 1, person.y + 0.6, Math.round(pet.max * 1.5), pet.dmg * 1.2, MONSTERS[pet.kind].speed + 1.2, Infinity), { pet: true });
 }
 // หน่วยพิเศษจากค่ายประจำสายเดินตามผู้ปกครองออกไปสู้ (สูงสุด count หน่วย อยู่จนกว่าจะออกจากร่าง)
 export function escort(a, count) {
@@ -157,6 +158,12 @@ function hit(a, m, dmg, kx, ky) {
   const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, gold = Math.round(def.gold * ek * m.lvl * (0.7 + a.rand() * 0.6) * (PATHS[a.hero.nation].hunt || 1));
   a.events.push({ type: "poof", x: m.x, y: m.y });
   a.corpses.push({ x: m.x, y: m.y, kind: m.kind, lvl: m.lvl, max: m.max, dmg: m.dmg, t: 30 });
+  if (a.tame && !m.beast && !m.elite && m.kind !== "boss" && !a.cave && (!a.bag.pet || m.lvl > a.bag.pet.lvl) && a.rand() < 0.08) {      // มีคอกสัตว์: จับสัตว์ประหลาดมาเป็นคู่หู (ตัวที่เลเวลสูงกว่าแทนตัวเก่า)
+    a.bag.pet = { kind: m.kind, lvl: m.lvl, max: m.max, dmg: m.dmg };
+    for (let i = a.allies.length - 1; i >= 0; i--) if (a.allies[i].pet) a.allies.splice(i, 1);
+    Object.assign(addAlly(a, m.kind, `สัตว์เลี้ยง ${def.name}`, m.x, m.y, Math.round(m.max * 1.5), m.dmg * 1.2, def.speed + 1.2, Infinity), { pet: true });
+    say(a, m.x, m.y - 1.9, `จับ${def.name}เลเวล ${m.lvl} เป็นสัตว์เลี้ยงได้!`, "#ffe27a"); if (a.onPet) a.onPet();
+  }
   if (m.parasite) for (let i = 0; i < 2; i++) addAlly(a, "slime", "แมลงปรสิต", m.x + i * 0.5, m.y, 30 + p.lvl * 6, 5 + p.lvl * 2, 3.6, 30, "#9be04a");
   a.bag.gold += gold; p.xp += def.xp * m.lvl * ek;
   say(a, m.x, m.y - 1.3, `+${def.xp * m.lvl * ek} ประสบการณ์ · +${gold} ทอง`, "#9fe08a");

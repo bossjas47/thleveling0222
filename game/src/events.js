@@ -1,3 +1,4 @@
+import { fenceAt, batter } from "./fence.js";
 // เหตุการณ์สุ่ม: ภัยพิบัติ โรคระบาด สัตว์ประหลาดบุก การเมืองภายใน และเรื่องดี ความรุนแรงระดับกลาง
 // ไม่แตะ DOM เรียกจาก sim.js ผ่าน api = { rand, kill, addPerson, logEvent, ageYears }
 import { CFG, MONSTERS, CLASSES, PATHS, counter } from "./config.js";
@@ -184,6 +185,8 @@ export function stepBeasts(s, api) {
     const dx = nat.cx + 0.5 - b.x, dy = nat.cy + 0.5 - b.y, d = hyp(dx, dy);
     if (d > 4) {
       const sp = 0.1, nx = b.x + dx / d * sp, ny = b.y + dy / d * sp;
+      const fi = (ny | 0) * n + (nx | 0), fc = s.bgrid[fi] >= 0 ? fenceAt(s, fi, from ? from.id : -1) : null;
+      if (fc) { if ((s.t + b.id) % 10 === 0) batter(s, fc, 4 + b.lvl * 2 + (b.cat ? 80 : 0)); continue; }       // ติดกำแพง ต้องพังก่อน
       if (passable(s.world.tile[(b.y | 0) * n + (nx | 0)])) b.x = nx;
       if (passable(s.world.tile[(ny | 0) * n + (b.x | 0)])) b.y = ny;
     } else if ((s.t + b.id * 7) % 60 === 0) {

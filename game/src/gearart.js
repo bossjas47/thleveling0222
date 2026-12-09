@@ -1,5 +1,5 @@
 // รูปร่างของอาวุธ เกราะ เครื่องราง: ไอคอน 16×16 และภาพอาวุธในมือ สีตามขั้นวัสดุ วาดด้วยโค้ด
-import { hex } from "../vendor/pixelfx/core/index.js";
+import { hex } from "./grade.js";
 import { paint } from "./art.js";
 
 // สีวัสดุ 10 ขั้น: ไม้ สำริด เหล็ก เหล็กกล้า เงิน ทอง มิธริล เพชร เกล็ดมังกร เทพประทาน
@@ -88,6 +88,17 @@ export function frontierArt(kind, color) {
     monument: [28, 48, p => { p.rect(3, 42, 22, 5, K); p.rect(4, 43, 20, 3, ST[3]); p.rect(6, 36, 16, 7, K); p.rect(7, 37, 14, 5, ST[4]); p.rect(7, 37, 4, 5, hex("#ffffff")); p.rect(9, 38, 10, 2, GOLD);
       p.poly([[9, 37], [11, 8], [14, 2], [17, 8], [19, 37]], K); p.poly([[10, 36], [12, 9], [14, 4], [14, 36]], ST[4]); p.poly([[14, 4], [16, 9], [18, 36], [14, 36]], ST[2]); p.px(14, 3, GOLD); p.rect(13, 14, 2, 2, F); p.rect(13, 20, 2, 2, F); p.rect(13, 26, 2, 2, F);
       p.rect(1, 40, 2, 3, hex("#5aa84a")); p.rect(25, 40, 2, 3, hex("#5aa84a")); p.px(1, 39, hex("#ff8aa0")); p.px(26, 39, hex("#ffd76a")); }],
+    ranch: [40, 32, p => { p.rect(1, 22, 38, 9, K); p.rect(2, 23, 36, 7, hex("#7aa84a")); for (let x = 4; x < 37; x += 6) p.px(x, 25 + (x % 3), hex("#5a8a3a")); for (const x of [1, 10, 19, 28, 37]) { p.rect(x, 15, 2, 9, K); p.px(x, 16, TIM[2]); p.px(x + 1, 16, TIM[2]); } p.rect(1, 18, 38, 1, TIM[1]); p.rect(1, 21, 38, 1, TIM[1]);
+      p.rect(3, 8, 12, 11, K); p.rect(4, 9, 10, 9, ROOF[1]); p.poly([[2, 9], [9, 3], [16, 9]], K); p.poly([[4, 8], [9, 5], [14, 8]], TIM[1]); p.rect(7, 13, 4, 5, K); p.rect(8, 14, 2, 4, hex("#2a1c10"));
+      p.rect(20, 23, 9, 5, K); p.rect(21, 24, 7, 3, hex("#f0ece0")); p.rect(23, 24, 2, 2, hex("#3a2c20")); p.rect(28, 22, 4, 4, K); p.rect(29, 23, 2, 2, hex("#f0ece0")); p.px(21, 28, K); p.px(27, 28, K);
+      p.rect(33, 26, 3, 3, K); p.px(34, 27, hex("#ffffff")); p.px(35, 25, ROOF[2]); p.rect(15, 27, 3, 3, K); p.px(16, 28, hex("#e8c860")); }],
+    stable: [40, 34, p => { p.rect(3, 14, 34, 19, K); p.rect(4, 15, 32, 17, TIM[2]); p.rect(4, 15, 32, 2, TIM[1]); p.poly([[0, 15], [20, 3], [40, 15]], K); p.poly([[3, 14], [20, 5], [37, 14]], hex("#c8a040")); p.poly([[3, 14], [20, 5], [20, 14]], hex("#e8c860"));
+      for (const x of [6, 17, 28]) { p.rect(x, 19, 8, 13, K); p.rect(x + 1, 20, 6, 12, hex("#2a1c10")); p.rect(x + 1, 26, 6, 1, TIM[3]); }
+      p.rect(8, 21, 4, 5, hex("#8a5a34")); p.rect(9, 20, 2, 2, hex("#8a5a34")); p.px(9, 22, K); p.px(8, 20, hex("#3a2412")); p.rect(19, 21, 4, 5, hex("#d8d0c0")); p.rect(20, 20, 2, 2, hex("#d8d0c0")); p.px(20, 22, K);
+      p.rect(18, 8, 4, 4, K); p.rect(19, 9, 2, 2, F); }],
+    palisade: [16, 24, p => { for (const x of [0, 4, 8, 12]) { p.rect(x, 6, 4, 18, K); p.rect(x + 1, 7, 2, 16, ST[2]); p.px(x + 1, 7, ST[4]); p.px(x + 2, 12 + x % 5, ST[1]); } p.rect(0, 2, 5, 5, K); p.rect(1, 3, 3, 4, ST[3]); p.rect(11, 2, 5, 5, K); p.rect(12, 3, 3, 4, ST[3]); p.rect(0, 14, 16, 1, ST[1]); p.rect(0, 22, 16, 2, ST[0]); }],
+    gate: [16, 26, p => { p.rect(0, 4, 16, 22, K); p.rect(1, 5, 14, 20, ST[2]); p.rect(1, 5, 3, 20, ST[3]); p.rect(12, 5, 3, 20, ST[3]); p.rect(3, 10, 10, 15, K); p.rect(4, 11, 8, 14, TIM[1]); p.rect(7, 11, 1, 14, TIM[0]); p.rect(4, 15, 8, 1, ST[1]); p.rect(4, 21, 8, 1, ST[1]); p.px(6, 18, hex("#ffd76a")); p.px(9, 18, hex("#ffd76a"));
+      p.rect(0, 0, 4, 5, K); p.rect(1, 1, 2, 4, ST[3]); p.rect(6, 0, 4, 5, K); p.rect(7, 1, 2, 4, ST[3]); p.rect(12, 0, 4, 5, K); p.rect(13, 1, 2, 4, ST[3]); p.rect(6, 6, 4, 3, F); }],
     temple: [40, 44, p => { p.rect(4, 38, 32, 5, K); p.rect(5, 39, 30, 3, ST[3]); p.rect(7, 16, 26, 23, K); p.rect(8, 17, 24, 21, ST[4]); for (const x of [9, 15, 21, 27]) { p.rect(x, 17, 4, 21, K); p.rect(x + 1, 17, 2, 21, ST[3]); p.px(x + 1, 18, ST[4]); }
       p.poly([[3, 17], [20, 4], [37, 17]], K); p.poly([[6, 16], [20, 6], [34, 16]], ROOF[2]); p.poly([[6, 16], [20, 6], [20, 16]], ROOF[3]); p.circle(20, 12, 2.5, K); p.circle(20, 12, 1.6, hex("#ffd76a")); p.rect(17, 28, 6, 10, K); p.rect(18, 29, 4, 9, hex("#2a1c10"));
       p.rect(19, 0, 2, 6, K); p.rect(17, 2, 6, 2, K); p.px(19, 1, hex("#ffd76a")); p.px(20, 2, hex("#ffd76a")); p.rect(1, 30, 1, 9, K); p.poly([[2, 30], [7, 32], [2, 35]], F); }],

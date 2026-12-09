@@ -13,10 +13,10 @@ const adult = (s, p) => (s.t - p.born) / YEAR >= CFG.ADULT_AGE;
 // พลังชีวิตและพลังโจมตีของคนในตัวจำลอง (ไม่ใช่ร่างที่ผู้เล่นสิง): ชาวบ้านอ่อน นักสู้แกร่งตามเลเวล
 // ของที่นักสู้สวม: p.gear = { weapon, armor, charm } เป็นรหัสของคราฟ
 const gearSum = (p, k) => { let v = 0; if (p.gear) for (const slot in p.gear) { const w = WEAPONS[p.gear[slot]]; if (w) v += w.item[k] || 0; } return v; };
-export const lifeMax = p => (30 + (p.cls ? 30 + (p.lvl || 1) * 8 : 0) + gearSum(p, "hp") + gearSum(p, "def") * 2) * (p.champ ? 2.5 : 1);
+export const lifeMax = p => (30 + (p.cls ? 30 + (p.lvl || 1) * 8 : 0) + gearSum(p, "hp") + gearSum(p, "def") * 2) * (p.champ ? 2.5 : 1) * (p.elite ? 1.5 : 1);
 export const lifeOf = p => (p.life === undefined ? lifeMax(p) : p.life);
 // แม่ทัพตีแรง 2 เท่า และนักสู้ที่อยู่ใกล้แม่ทัพของตัวเอง (6 ช่อง) ตีแรงขึ้น 25%
-const dmgOf = (s, p) => ((p.cls ? 6 + (p.lvl || 1) * 2 : 2) + gearSum(p, "atk") * 0.5) * (1 + 0.15 * (s.nations[p.nation].armory || 0)) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 * (p.champ === 2 && lifeOf(p) < lifeMax(p) / 2 ? 1.6 : 1) : aura(s, p));
+const dmgOf = (s, p) => ((p.cls ? 6 + (p.lvl || 1) * 2 : 2) + gearSum(p, "atk") * 0.5) * (p.stance === 2 ? 1.2 : 1) * (p.mount ? 1.25 : 1) * (p.elite ? 1.5 : 1) * (1 + 0.15 * (s.nations[p.nation].armory || 0)) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 * (p.champ === 2 && lifeOf(p) < lifeMax(p) / 2 ? 1.6 : 1) : aura(s, p));
 function aura(s, p) { let k = 1; for (const q of s.people) if (q.champ && q.alive && q.nation === p.nation && hyp(q.x - p.x, q.y - p.y) <= 6) k = Math.max(k, q.champ === 3 ? 1.45 : 1.25); return k; }
 const inLand = (s, nat, x, y) => hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY || s.buildings.some(b => b.nation === nat.id && b.town && b.type !== "gone" && hyp(x - b.x, y - b.y) <= 18);
 
@@ -27,7 +27,7 @@ function targetOf(s, a) {
 }
 // คนถูกทำร้าย: หักพลังชีวิต ตายเมื่อหมด คืน true ถ้าตาย
 export function wound(s, api, t, dmg, cause) {
-  t.life = lifeOf(t) - dmg * (t.champ === 1 ? 0.6 : 1); t.hurtAt = s.t;
+  t.life = lifeOf(t) - dmg * (t.champ === 1 ? 0.6 : 1) * (t.stance === 1 ? 0.75 : t.stance === 2 ? 1.2 : 1); t.hurtAt = s.t;
   s.events.push({ type: "clash", x: t.x, y: t.y });
   if (t.life > 0) return false;
   api.kill(s, t, cause); return true;

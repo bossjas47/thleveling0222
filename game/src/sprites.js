@@ -1,5 +1,6 @@
 // ภาพ pixel ทั้งหมดวาดด้วยโค้ด ไม่มีไฟล์รูป: ชุดพื้น 16×16 ตามฤดู สิ่งก่อสร้าง และตัวคน
 import { SEASONS, NATIONS } from "./config.js";
+import { gradeRGB } from "./grade.js";
 
 export const TS = 16;
 export const K = { DEEP: 0, WATER: 1, BEACH: 2, GRASS: 3, FOREST: 4, DESERT: 5, SWAMP: 6, TUNDRA: 7, SNOW: 8, MOUNT: 9, PEAK: 10, ICE: 11, SNOWFOREST: 12, MOUNTSNOW: 13 };
@@ -7,7 +8,7 @@ const NK = 14, VAR = 4, FR = 2;
 
 const css = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
 const sh = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
-const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const hex = h => gradeRGB(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16));
 function rng(seed) {
   let a = seed | 0;
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

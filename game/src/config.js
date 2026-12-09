@@ -62,7 +62,13 @@ Object.assign(BUILD, {
   bank:     { name: "ธนาคาร", wood: 20, stone: 60, gold: 150, work: 900, rank: 2, desc: "ดอกเบี้ยวันละ 2% ของทองในคลัง สูงสุด 40 ทองต่อธนาคาร" },
   monument: { name: "อนุสาวรีย์", wood: 0, stone: 120, gold: 100, work: 1200, rank: 2, desc: "บารมี +1 ทุก 3 วัน (นับแห่งเดียว) ราษฎรมีความสุขขึ้นวันละ 1" },
 });
-export const WORKS = ["tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument"];
+Object.assign(BUILD, {
+  ranch:    { name: "คอกสัตว์", wood: 40, work: 360, desc: "เลี้ยงวัวและไก่ ได้อาหารวันละ 18 ไม่ต้องใช้คนงาน · มีคอกสัตว์แล้ว ร่างที่สิงมีโอกาสจับสัตว์ประหลาดมาเป็นสัตว์เลี้ยงคู่หู" },
+  stable:   { name: "คอกม้า", wood: 60, stone: 10, gold: 40, work: 480, rank: 1, desc: "ให้นักสู้ขี่ม้าได้ 6 คนต่อคอก (คนละ 30 ทอง อาหาร 20) เดินเร็วขึ้น 50% โจมตีแรงขึ้น 25%" },
+  palisade: { name: "กำแพง (ช่อง)", wood: 0, stone: 6, work: 60, fence: true, desc: "วางต่อกันเป็นแนวได้ ขวางสัตว์ประหลาด กองทัพ และคนของประเทศอื่น ต้องพังก่อนจึงผ่านได้ คนของเราเดินผ่านได้" },
+  gate:     { name: "ประตูเมือง", wood: 12, stone: 4, work: 90, fence: true, desc: "เหมือนกำแพง แต่เปิดให้ประเทศที่มีสนธิสัญญากับเราผ่านได้" },
+});
+export const WORKS = ["tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate"];
 // ยศผู้ปกครอง: ได้จากบารมี (ทำภารกิจสำเร็จ) ยศสูงขึ้นปลดล็อกสิ่งก่อสร้างและการอัปเกรด
 export const RULER = [{ name: "ผู้ใหญ่บ้าน", at: 0 }, { name: "เจ้าเมือง", at: 30 }, { name: "เจ้าแคว้น", at: 80 }, { name: "ราชา", at: 160 }, { name: "จักรพรรดิ", at: 300 }];
 export const SEASON_YEARS = 60;       // ฤดูกาลหนึ่งยาว 60 ปีในเกม (ราว 4–8 วันจริง) ครบแล้วประเทศที่เกียรติยศสูงสุดชนะ

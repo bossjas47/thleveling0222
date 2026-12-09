@@ -592,5 +592,33 @@ console.log("ผ่าน");
     const civ = s.people.find(p => p.nation === 1 && p.alive && !p.cls); if (civ && command(s, { type: "arm", nation: 1, person: civ.id, item: 2 }).ok) throw new Error("ชาวบ้านต้องสวมไม่ได้");
     const N0 = s.nations[1]; const hp = s.people.find(p => p.nation === 1 && p.alive && p.cls); hp.controlled = true; N0.popCap = N0.pop + 5; N0.raisedDay = 0; const rr = command(s, { type: "raise", nation: 1, kind: "wolf" });
     if (PATHS[1].noBirth) { if (!rr.ok || !s.people.some(p => p.shade === "wolf")) throw new Error("เงาต้องจำร่างเดิม " + rr.error); } hp.controlled = false; }
+  // กองทัพขั้นสูง: ท่าที ลาดตระเวน ม้า เรือขนทหาร กำแพง ประมูล ทหารรับจ้าง คอกสัตว์
+  { const { corps } = await import("../src/corps.js"); const { fenceAt, batter } = await import("../src/fence.js"); const { lifeMax } = await import("../src/war.js"); const n = w.n;
+    const fs = s.people.filter(p => p.nation === 1 && p.alive && p.cls && !p.undead && !p.champ && !p.controlled).slice(0, 4); if (fs.length < 2) throw new Error("ต้องมีนักสู้สำหรับทดสอบ");
+    let r = command(s, { type: "stance", nation: 1, people: fs.map(p => p.id), stance: 2 }); if (!r.ok || fs[0].stance !== 2) throw new Error("ตั้งท่าทีไม่ได้");
+    let ptx = A.cx, pty = A.cy + 2; for (let d = 2; d < 12; d++) if (w.tile[(A.cy + d) * n + A.cx + d] >= 2 && w.tile[(A.cy + d) * n + A.cx + d] <= 8) { ptx = A.cx + d; pty = A.cy + d; break; }
+    r = command(s, { type: "patrol", nation: 1, people: [fs[0].id], x: ptx, y: pty }); if (!r.ok || !fs[0].patrol) throw new Error("ลาดตระเวนไม่ได้ " + r.error);
+    command(s, { type: "unpatrol", nation: 1, people: [fs[0].id] }); if (fs[0].patrol) throw new Error("เลิกลาดตระเวนไม่ได้");
+    bld(1, "stable", 13, 13); bld(1, "ranch", 14, 14); A.gold = 2000; A.food = Math.max(A.food, 100); r = command(s, { type: "mount", nation: 1, person: fs[1].id }); if (!r.ok || !fs[1].mount) throw new Error("ขี่ม้าไม่ได้ " + r.error);
+    r = command(s, { type: "rename", nation: 1, person: fs[1].id, name: "ขุนศึก<b>" }); if (!r.ok || fs[1].name !== "ขุนศึกb") throw new Error("ตั้งชื่อผิด " + fs[1].name);
+    // กำแพงขวางคนของประเทศอื่น และพังได้
+    const wb = bld(1, "palisade", A.cx + 6, A.cy + 6); s.bgrid[wb.y * n + wb.x] = wb.id; if (fenceAt(s, wb.y * n + wb.x, 1) || !fenceAt(s, wb.y * n + wb.x, 2) || !fenceAt(s, wb.y * n + wb.x, -1)) throw new Error("กำแพงต้องขวางคนอื่นแต่ไม่ขวางเจ้าของ");
+    batter(s, wb, 299); if (wb.type !== "palisade") throw new Error("กำแพงยังไม่ควรพัง"); batter(s, wb, 5); if (wb.type !== "gone" || s.bgrid[wb.y * n + wb.x] !== -1) throw new Error("กำแพงต้องพัง");
+    // เรือขนทหาร
+    const port = s.buildings.find(b => b.nation === 1 && b.type === "port"); S.fleets = S.fleets.filter(f => f.from !== 1 || f.kind === "trade"); A.ships = 2; for (const p of fs) { p.x = port.x + 1.5; p.y = port.y + 0.5; }
+    const iq = S.isles[0]; r = command(s, { type: "ferry", nation: 1, people: fs.map(p => p.id), x: iq.x, y: iq.y }); if (!r.ok || !fs[0].aboard || A.ships !== 1) throw new Error("ลงเรือไม่ได้ " + r.error);
+    for (let h = 0; h < 300 && fs[0].aboard; h++) run(60); if (fs[0].aboard || Math.hypot(fs[0].x - iq.x, fs[0].y - iq.y) > 6) throw new Error("ทหารต้องขึ้นฝั่งที่เกาะ " + [fs[0].x, fs[0].y, iq.x, iq.y]);
+    // ประมูล
+    if (!s.buildings.some(b => b.nation === 1 && b.type === "market")) bld(1, "market", 15, 15); const C = corps(s);
+    r = command(s, { type: "auction", nation: 1, item: { craft: 12 }, min: 50 }); if (!r.ok || C.lots.length !== 1) throw new Error("ลงประมูลไม่ได้ " + r.error);
+    if (command(s, { type: "bid", nation: 1, lot: r.id, amt: 60 }).ok) throw new Error("ประมูลของตัวเองต้องไม่ได้");
+    const B2 = s.nations[2]; B2.gold = 500; const g1 = A.gold; if (!command(s, { type: "bid", nation: 2, lot: r.id, amt: 70 }).ok || B2.gold !== 430) throw new Error("ประมูลไม่ได้");
+    C.lots[0].end = s.t + 30; C.lots[0].bidder = 2; run(61 + 60); if (C.lots.length || !B2.inbox.length || !(A.gold > g1)) throw new Error("ปิดประมูลผิด");
+    r = command(s, { type: "claim", nation: 2 }); if (!r.ok || r.items.length < 1 || B2.inbox.length) throw new Error("รับของประมูลไม่ได้");
+    // ทหารรับจ้าง
+    A.gold = 1000; r = command(s, { type: "hire", nation: 1, n: 2 }); const ms = s.people.filter(p => p.nation === 1 && p.alive && p.merc); if (!r.ok || ms.length !== 2 || A.gold !== 840) throw new Error("จ้างทหารไม่ได้ " + r.error);
+    const f0 = A.food; while (s.t % 1440 !== 1) run(1); run(1440 * 3 + 5); if (ms.some(p => p.alive)) throw new Error("ทหารรับจ้างต้องหมดสัญญา");
+    // เงาชั้นยอด
+    const sh = s.people.find(p => p.shade && p.alive); if (sh) { A.ess = 2; A.gold = 100; const m0 = lifeMax(sh); if (!command(s, { type: "shadeUp", nation: sh.nation, person: sh.id }).ok && sh.nation === 1) throw new Error("เลื่อนเงาไม่ได้"); if (sh.elite && !(lifeMax(sh) > m0)) throw new Error("เงาชั้นยอดต้องแกร่งขึ้น"); } }
   console.log("มหากาพย์ 2: ผ่าน");
 }

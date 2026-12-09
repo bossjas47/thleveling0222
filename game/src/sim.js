@@ -3,6 +3,8 @@
 import { stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, RULER, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
+import { fenceAt, batter } from "./fence.js";
+import { stepCorps, dailyCorps, corpsCommand } from "./corps.js";
 import { stepAssault, mend, warCommand, dailyTowns, ambush, dailyWorks, armCommand } from "./war.js";
 import { stepSaga, dailySaga, sagaCommand, sagaSeason, wed, band } from "./saga.js";
 import { rollEvents, stepBeasts, castCurse, sendTroops, news } from "./events.js";
@@ -189,9 +191,10 @@ function goTo(s, p, ti, state, cap) {
 function follow(s, p, mul = 1) {
   if (!p.path) return true;
   const n = s.world.n;
-  let sp = CFG.WALK * PATHS[p.nation].walk * mul;
+  let sp = CFG.WALK * PATHS[p.nation].walk * mul * (p.mount ? 1.5 : 1);
   while (sp > 0 && p.pi < p.path.length) {
     const i = p.path[p.pi], tx = i % n + 0.5, ty = ((i / n) | 0) + 0.5;
+    if (s.bgrid[i] >= 0) { const f = fenceAt(s, i, p.nation); if (f) { if (s.t % 10 === 0) batter(s, f, p.cls ? 14 : 2); return false; } }
     const dx = tx - p.x, dy = ty - p.y, d = hyp(dx, dy);
     if (d <= sp) { p.x = tx; p.y = ty; sp -= d; p.pi++; }
     else { p.x += dx / d * sp; p.y += dy / d * sp; sp = 0; }
@@ -424,6 +427,7 @@ function stepPerson(s, p, c, night) {
     else { p.hunger += 12; if (p.hunger >= 100) return kill(s, p, "อดอาหาร"); }
   }
 
+  if (p.aboard) return;                            // อยู่บนเรือขนทหาร
   if (p.controlled) return;                        // ผู้เล่นสิงร่างอยู่ ไม่ต้องคิดเอง
   if (p.life !== undefined) mend(s, p);
   if (p.atk && p.order < 0) { if (stepAssault(s, p, API)) return; if (!p.alive) return; }      // คำสั่งโจมตีมาก่อนกิจวัตร
@@ -546,7 +550,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailySaga(s, API); assignHomes(s);
+  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailySaga(s, API); assignHomes(s);
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
@@ -592,7 +596,7 @@ export function step(s) {
   for (let i = 0; i < people.length; i++) if (people[i].alive) stepPerson(s, people[i], c, night);
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); }
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -621,8 +625,8 @@ export function command(s, cmd) {
       if (def.gold && nat.gold < def.gold) return fail(`ทองไม่พอ ต้องใช้ ${def.gold}`);
       if (def.rank && rulerRank(nat) < def.rank) return fail(`ต้องมียศ "${RULER[def.rank].name}" ก่อน (ทำภารกิจเพิ่มบารมี)`);
       if (def.tech && !knows(nat, def.tech)) return fail(`ต้องค้นคว้า "${TECH[def.tech].name}" ก่อน`);
-      if (cmd.kind !== "farm") for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {      // อาคารใหญ่ต้องเว้นระยะ ไม่อย่างนั้นภาพซ้อนกัน
-        const q = s.bgrid[(y + dy) * n + x + dx]; if (q >= 0 && s.buildings[q].type !== "farm") return fail("ชิดสิ่งก่อสร้างอื่นเกินไป เว้นอย่างน้อย 1 ช่อง");
+      if (cmd.kind !== "farm" && !def.fence) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {      // อาคารใหญ่ต้องเว้นระยะ ไม่อย่างนั้นภาพซ้อนกัน
+        const q = s.bgrid[(y + dy) * n + x + dx]; if (q >= 0 && s.buildings[q].type !== "farm" && !(BUILD[s.buildings[q].kind] || {}).fence) return fail("ชิดสิ่งก่อสร้างอื่นเกินไป เว้นอย่างน้อย 1 ช่อง");
       }
       if ((cmd.kind === "market" || cmd.kind === "wall" || cmd.kind === "wonder") && s.buildings.some(b => b.nation === nat.id && b.kind === cmd.kind && b.type !== "gone")) return fail(`มี${def.name}อยู่แล้ว`);
       const rule = placeRule(s, cmd.kind, x, y); if (rule) return fail(rule);
@@ -726,7 +730,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 

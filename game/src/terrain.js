@@ -1,6 +1,6 @@
 // วาดพื้นโลกทีละก้อน (16×16 ช่อง = 256×256 พิกเซล) แบบคิดสีทีละพิกเซล แล้วเก็บไว้ใช้ซ้ำ
 // ขอบชีวภูมิโค้งตามธรรมชาติ ไล่สีแบบ dither มีแสงเงาตามความสูง หน้าผาริมน้ำ ฟองคลื่น และต้นไม้ซ้อนทับกัน
-import { ramp, RAMP } from "../vendor/pixelfx/core/index.js";
+import { groundRamp as ramp, RAMP } from "./grade.js";
 import { CFG, SEASONS } from "./config.js";
 import { T, hash, vnoise } from "./world.js";
 

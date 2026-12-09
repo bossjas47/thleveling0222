@@ -121,7 +121,11 @@ export function stepSaga(s, api) {
       api.news(s, from, "trade", f.n ? `กองเรือ ${f.n} ลำกลับถึงท่า${f.note ? " " + f.note : ""}` : "กองเรือไม่ได้กลับมาเลยสักลำ", from.cx, from.cy, "กองเรือกลับมา", f.n ? "good" : "bad");
       continue;
     }
-    if (f.kind === "raid") {
+    if (f.kind === "ferry") {                        // เรือขนทหาร: ส่งคนขึ้นฝั่งแล้วกลับท่า
+      const n = s.world.n, X = Math.floor(f.tx), Y = Math.floor(f.ty); let k = 0;
+      for (const id of f.crew || []) { const p = s.people.find(q => q.id === id && q.alive && q.aboard === f.id); if (!p) continue; let x = X, y = Y; for (; k < 200; k++) { const r = Math.ceil((Math.sqrt(k + 1) - 1) / 2), a = k * 2.4; x = X + Math.round(Math.cos(a) * r); y = Y + Math.round(Math.sin(a) * r); if (x > 0 && y > 0 && x < n - 1 && y < n - 1 && passable(s.world.tile[y * n + x])) { k++; break; } } p.aboard = 0; p.x = x + 0.5; p.y = y + 0.5; p.path = null; p.order = -1; p.state = "idle"; }
+      f.crew = []; f.note = "ส่งทหารขึ้นฝั่งแล้ว";
+    } else if (f.kind === "raid") {
       const to = s.nations[f.to], def = to.ships || 0, lostA = Math.min(f.n, Math.floor(def / 2)), lostD = Math.min(def, Math.ceil(f.n / 2));
       f.n -= lostA; to.ships = def - lostD;
       if (f.n > 0) {

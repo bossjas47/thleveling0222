@@ -36,7 +36,7 @@ export const lordOf = (s, id) => s.realm.lord[id];
 export const vassalsOf = (s, id) => s.realm.lord.reduce((k, l) => k + (l === id), 0);
 export const bound = (s, a, b) => s.realm.lord[a] === b || s.realm.lord[b] === a;      // เจ้ากับเมืองขึ้น ตีกันไม่ได้
 export const seasonYear = s => Math.floor((s.t - s.realm.t0) / YEAR) + 1;
-export const maxHp = (nat, b) => (b.kind === "wall" ? 300 : 100) * lv(b) * (knows(nat, "masonry") ? 1.5 : 1);
+export const maxHp = (nat, b) => (b.kind === "wall" || b.kind === "palisade" ? 300 : b.kind === "gate" ? 200 : 100) * lv(b) * (knows(nat, "masonry") ? 1.5 : 1);
 // ราคาอัปเกรดจากระดับปัจจุบันไประดับถัดไป
 export function upCost(b) { const d = BUILD[b.kind], k = lv(b); return { wood: Math.max(10, d.wood) * k, stone: Math.max(10, d.stone || 0) * k, gold: 20 * k }; }
 export const UPGRADABLE = { house: 1, farm: 1, store: 1, camp: 1, quarry: 1, mine: 1, smith: 1, healer: 1, well: 1, wall: 1, bakery: 1, academy: 1 };
