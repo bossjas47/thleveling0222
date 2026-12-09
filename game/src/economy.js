@@ -273,6 +273,7 @@ export const nameOf = x => `${x.g === "gold" ? "ทอง" : GOODS[x.g].name} ${
 
 // เงื่อนไขการวางสิ่งก่อสร้างเศรษฐกิจ คืนข้อความถ้าวางไม่ได้
 export function placeRule(s, kind, x, y) {
+  if (kind === "port") { const n = s.world.n; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (s.world.tile[(y + dy) * n + x + dx] <= T.WATER) return null; return "ท่าเรือต้องอยู่ติดน้ำ ห่างไม่เกิน 2 ช่อง"; }
   if (kind !== "mine") return null;
   const n = s.world.n;
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const t = s.world.tile[(y + dy) * n + x + dx]; if (t === T.MOUNT || t === T.PEAK) return null; }

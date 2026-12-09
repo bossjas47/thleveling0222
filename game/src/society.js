@@ -76,7 +76,7 @@ export function guardPower(s, nat) {
   let g = 5, heal = 0;
   for (const p of s.people) {
     if (!p.alive || p.nation !== nat.id || p.undead || p.controlled || p.state === "sleep" || (s.t - p.born) / year < CFG.ADULT_AGE) continue;
-    g += p.cls ? GUARD[p.cls] * (1 + 0.12 * ((p.lvl || 1) - 1)) : 0.25;
+    g += (p.cls ? GUARD[p.cls] * (1 + 0.12 * ((p.lvl || 1) - 1)) : 0.25) * (p.champ ? 3 : 1);
     if (p.cls === "healer") heal++;
   }
   return { power: g, safe: Math.max(0.3, 1 - 0.15 * heal) };

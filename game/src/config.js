@@ -47,6 +47,8 @@ export const BUILD = {
   wonder: { name: "มหาวิหาร", wood: 300, stone: 300, gold: 400, work: 9000, rank: 3, tech: "philosophy", desc: "สิ่งมหัศจรรย์ สร้างเสร็จก่อนใครชนะฤดูกาลทันที" },
   tower:  { name: "หอคอยป้องกัน", wood: 40, stone: 40, work: 600, rank: 1, desc: "ยิงผู้บุกรุกและกองทัพศัตรูในระยะ 7 ช่อง ชั่วโมงละครั้ง" },
   siege:  { name: "โรงเครื่องยิงหิน", wood: 80, stone: 40, gold: 100, work: 900, rank: 2, desc: "ทุกครั้งที่ยกทัพจะมีเครื่องยิงหิน 1 คันไปด้วย ตราบที่มันยังไม่พัง กองทัพล้อมเมืองแรงขึ้น 60%" },
+  temple: { name: "วิหาร", wood: 80, stone: 60, gold: 60, work: 900, rank: 1, desc: "สะสมศรัทธาวันละ 6 ต่อวิหาร (บวกประชากรทุก 10 คนอีก 1) ใช้ขอปาฏิหาริย์ที่แท็บปกครอง" },
+  port:   { name: "ท่าเรือ", wood: 120, stone: 40, gold: 80, work: 1200, rank: 1, desc: "ต้องอยู่ติดน้ำ · ประมงได้อาหารวันละ 30 · ค้าทางทะเลกับประเทศที่มีท่าเรือ · ต่อเรือรบได้ 3 ลำไว้ปล้นทางทะเลและล่าสมบัติ" },
   town:   { name: "เมืองรอง", wood: 150, stone: 100, gold: 200, work: 2400, rank: 2, desc: "ตั้งนอกเขตแดนได้ ห่างเมืองหลวง 30 ถึง 90 ช่อง ขยายเขตแดนรัศมี 18 เก็บของได้ และเก็บภาษีเพิ่มวันละ 15" },
 };
 BUILD.mine.rank = 1; BUILD.smith.rank = 1;
@@ -220,6 +222,8 @@ const UNITS = [
 // ตัวคูณทางเศรษฐกิจของสาย: smith = ความเร็วตีเหล็ก, fuel = ไม้ต่อเครื่องมือ, fee = ค่าธรรมเนียมตลาด, keep = อาหารไม่เน่า, hunt = ทองจากการล่า, hoard = ทองในคลังเพิ่มพลัง
 const ECON = [{}, { noBirth: true, birth: 0, old: 9999 }, { smith: 0.5, hunt: 1.25 }, { fee: 0.2 }, { keep: true }, { smith: 2, fuel: 2 }, { hoard: true }];
 MONSTERS.catapult = { name: "เครื่องยิงหิน", hp: 320, dmg: 6, speed: 1.2, xp: 60, gold: 40, art: "catapult" };
+MONSTERS.demon = { name: "อสูรล้างโลก", hp: 70, dmg: 11, speed: 2.6, xp: 25, gold: 10, art: "skeleton", scale: 1.25 };
+MONSTERS.gate = { name: "ประตูอสูร", hp: 15000, dmg: 34, speed: 0, xp: 900, gold: 400, art: "golem", scale: 3.2 };
 MONSTERS.rival = { name: "ผู้ปกครองศัตรู", hp: 100, dmg: 0, speed: 0, xp: 0, gold: 0, art: "golem" };
 PATHS.forEach((p, i) => {
   p.unit = UNITS[i];

@@ -5,13 +5,15 @@ import { passable } from "./world.js";
 import { armsBonus } from "./economy.js";
 import { allied, relate } from "./society.js";
 import { warMul, maxHp, bound, raze, lv } from "./realm.js";
+import { wed, band } from "./saga.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y), YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4;
 const adult = (s, p) => (s.t - p.born) / YEAR >= CFG.ADULT_AGE;
 // พลังชีวิตและพลังโจมตีของคนในตัวจำลอง (ไม่ใช่ร่างที่ผู้เล่นสิง): ชาวบ้านอ่อน นักสู้แกร่งตามเลเวล
-export const lifeMax = p => 30 + (p.cls ? 30 + (p.lvl || 1) * 8 : 0);
+export const lifeMax = p => (30 + (p.cls ? 30 + (p.lvl || 1) * 8 : 0)) * (p.champ ? 2.5 : 1);
 export const lifeOf = p => (p.life === undefined ? lifeMax(p) : p.life);
-const dmgOf = (s, p) => (p.cls ? 6 + (p.lvl || 1) * 2 : 2) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]);
+// แม่ทัพตีแรง 2 เท่า และนักสู้ที่อยู่ใกล้แม่ทัพของตัวเอง (6 ช่อง) ตีแรงขึ้น 25%
+const dmgOf = (s, p) => (p.cls ? 6 + (p.lvl || 1) * 2 : 2) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 : s.people.some(q => q.champ && q.alive && q.nation === p.nation && hyp(q.x - p.x, q.y - p.y) <= 6) ? 1.25 : 1);
 const inLand = (s, nat, x, y) => hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY || s.buildings.some(b => b.nation === nat.id && b.town && b.type !== "gone" && hyp(x - b.x, y - b.y) <= 18);
 
 function targetOf(s, a) {
@@ -139,11 +141,13 @@ export function warCommand(s, nat, cmd, api) {
     const o = s.nations[foe];
     if (allied(s, nat.id, foe)) return fail("มีสนธิสัญญาไม่รุกรานกันอยู่ ต้องฉีกก่อน");
     if (bound(s, nat.id, foe)) return fail("เจ้าประเทศราชกับเมืองขึ้นโจมตีกันไม่ได้");
+    if (wed(s, nat.id, foe)) return fail("ราชวงศ์เกี่ยวดองกันอยู่ ต้องหย่าก่อน");
     if (cmd.kind !== "m" && o.player && !o.online && inLand(s, o, x, y)) return fail("เจ้าของประเทศไม่อยู่ โจมตีในเขตแดนเขาไม่ได้ (นอกเขตแดนโจมตีได้)");
     if (cmd.kind !== "m" && s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe, -10); }
   }
   api.release(s, p);
   p.atk = { k: cmd.kind, id: cmd.id, n: foe }; p.order = -1; p.wait = 0; p.path = null;
   if (p.state === "sleep") p.state = "idle";
+  band(s, p, q => { if (!q.atk) { api.release(s, q); q.atk = { k: cmd.kind, id: cmd.id, n: foe }; q.order = -1; q.wait = 0; q.path = null; if (q.state === "sleep") q.state = "idle"; } });
   return { ok: true };
 }

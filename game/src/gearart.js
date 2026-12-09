@@ -63,6 +63,12 @@ export function frontierArt(kind, color) {
   const key = kind + color; if (frontCache[key]) return frontCache[key];
   const F = hex(color), FD = hex(shade(color, 0.6));
   const draw = {
+    temple: [40, 44, p => { p.rect(4, 38, 32, 5, K); p.rect(5, 39, 30, 3, ST[3]); p.rect(7, 16, 26, 23, K); p.rect(8, 17, 24, 21, ST[4]); for (const x of [9, 15, 21, 27]) { p.rect(x, 17, 4, 21, K); p.rect(x + 1, 17, 2, 21, ST[3]); p.px(x + 1, 18, ST[4]); }
+      p.poly([[3, 17], [20, 4], [37, 17]], K); p.poly([[6, 16], [20, 6], [34, 16]], ROOF[2]); p.poly([[6, 16], [20, 6], [20, 16]], ROOF[3]); p.circle(20, 12, 2.5, K); p.circle(20, 12, 1.6, hex("#ffd76a")); p.rect(17, 28, 6, 10, K); p.rect(18, 29, 4, 9, hex("#2a1c10"));
+      p.rect(19, 0, 2, 6, K); p.rect(17, 2, 6, 2, K); p.px(19, 1, hex("#ffd76a")); p.px(20, 2, hex("#ffd76a")); p.rect(1, 30, 1, 9, K); p.poly([[2, 30], [7, 32], [2, 35]], F); }],
+    port: [44, 40, p => { p.rect(0, 30, 44, 8, hex("#2f6f9f")); for (let x = 1; x < 44; x += 6) p.rect(x, 32 + (x % 4), 3, 1, hex("#7fc0e8")); p.rect(2, 26, 26, 4, K); p.rect(3, 27, 24, 2, TIM[2]); for (const x of [4, 12, 20, 26]) p.rect(x, 29, 2, 8, TIM[0]);
+      p.rect(4, 12, 16, 15, K); p.rect(5, 13, 14, 13, TIM[3]); p.rect(5, 13, 3, 13, TIM[2]); p.poly([[2, 13], [12, 5], [22, 13]], K); p.poly([[4, 12], [12, 7], [20, 12]], ROOF[1]); p.rect(10, 19, 4, 7, K); p.rect(11, 20, 2, 6, hex("#ffd76a"));
+      p.poly([[27, 30], [42, 30], [39, 36], [30, 36]], K); p.poly([[29, 31], [40, 31], [38, 35], [31, 35]], TIM[1]); p.rect(34, 10, 1, 21, K); p.poly([[35, 11], [43, 20], [35, 27]], K); p.poly([[35, 13], [41, 20], [35, 26]], F); p.poly([[35, 13], [38, 17], [35, 20]], FD); }],
     tower: [32, 52, p => { p.rect(9, 16, 14, 34, K); p.rect(10, 17, 12, 32, ST[2]); p.rect(10, 17, 3, 32, ST[3]); p.rect(19, 17, 3, 32, ST[1]); for (let y = 22; y < 48; y += 6) for (let x = 11 + (y % 12 ? 0 : 3); x < 21; x += 6) p.rect(x, y, 3, 1, ST[1]);
       p.rect(7, 11, 18, 6, K); p.rect(8, 12, 16, 4, ST[3]); for (const x of [7, 12, 17, 22]) { p.rect(x, 7, 4, 5, K); p.rect(x + 1, 8, 2, 4, ST[3]); } p.rect(14, 26, 4, 6, K); p.rect(15, 27, 2, 4, hex("#ffd76a")); p.rect(13, 42, 6, 8, K); p.rect(14, 43, 4, 7, TIM[1]);
       p.rect(15, 0, 1, 8, K); p.poly([[16, 0], [23, 2], [16, 5]], FD); p.poly([[16, 1], [21, 2], [16, 4]], F); }],

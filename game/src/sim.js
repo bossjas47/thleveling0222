@@ -4,6 +4,7 @@ import { stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, RULER, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 import { stepAssault, mend, warCommand, dailyTowns, ambush } from "./war.js";
+import { stepSaga, dailySaga, sagaCommand, sagaSeason, wed, band } from "./saga.js";
 import { rollEvents, stepBeasts, castCurse, sendTroops, news } from "./events.js";
 import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBirth, allied, takeUnits, relate, assignHomes } from "./society.js";
 import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, farmMul, knows, rulerRank, bound, win } from "./realm.js";
@@ -395,6 +396,7 @@ function kill(s, p, cause) {
   const nat = s.nations[p.nation];
   if (p.spouse) { const sp = s.people.find(q => q.id === p.spouse); if (sp) sp.spouse = 0; }
   if (p.undead) return;
+  if (p.champ) news(s, nat, "war", `แม่ทัพ ${p.name} เลเวล ${p.lvl || 1} เสียชีวิต (${cause})`, p.x, p.y, "สิ้นแม่ทัพ", "bad");
   nat.deaths++;
   logEvent(s, p.nation, `${p.name} เสียชีวิต (${cause}) อายุ ${Math.floor(ageYears(s, p))} ปี`);
   if (p.nation === 0 && ageYears(s, p) >= CFG.ADULT_AGE && true) {      // เนโครแมนเซอร์: ลุกเป็นโครงกระดูกแรงงาน
@@ -543,7 +545,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); assignHomes(s);
+  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailySaga(s, API); assignHomes(s);
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
@@ -572,12 +574,13 @@ function stepCamps(s) {
 const API = { news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
 // เริ่มฤดูกาลใหม่: ทุกประเทศกลับไปเริ่มต้นพร้อมกัน เวลาเดินต่อ ผู้เล่นยังครองประเทศเดิม ทำเนียบผู้ชนะยังอยู่
 function resetSeason(s) {
-  const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), dirty = s.dirty, events = s.events;
+  const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), keep = s.nations.map(q => [q.gen || 1, q.legacy || 0]), dirty = s.dirty, events = s.events;
   for (let i = 0; i < w.base.length; i++) if (w.tile[i] !== w.base[i]) { w.tile[i] = w.base[i]; dirty.push(i); }
   const f = createSim(w, { t: s.t, rng: (w.seed ^ Math.imul(R0.season + 1, 0x9e3779b1)) | 0 || 1, nextId: s.nextId });
   Object.assign(s, f); s.dirty = dirty; s.events = events;
   s.realm.season = R0.season + 1; s.realm.hall = R0.hall;
   s.nations.forEach((q, i) => { q.player = flags[i][0]; q.online = flags[i][1]; q.plv = flags[i][2]; });
+  sagaSeason(s, keep);
   s.events.push({ type: "season" });
   for (const q of s.nations) if (q.player) news(s, q, "quest", `ฤดูกาลที่ ${s.realm.season} เริ่มแล้ว ทุกประเทศเริ่มต้นใหม่พร้อมกัน`, q.cx, q.cy, "โลกใหม่", "good");
 }
@@ -588,7 +591,7 @@ export function step(s) {
   for (let i = 0; i < people.length; i++) if (people[i].alive) stepPerson(s, people[i], c, night);
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); }
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -597,6 +600,7 @@ export function step(s) {
 export function command(s, cmd) {
   const nat = s.nations[cmd.nation], n = s.world.n;
   if (!nat) return fail("ไม่พบประเทศ");
+  if ((cmd.type === "attack" || cmd.type === "curse") && wed(s, nat.id, cmd.target)) return fail("ราชวงศ์เกี่ยวดองกันอยู่ ต้องหย่าก่อน");
   switch (cmd.type) {
     case "build": {
       const def = BUILD[cmd.kind], { x, y } = cmd;
@@ -654,6 +658,7 @@ export function command(s, cmd) {
       if (!(x >= 0 && y >= 0 && x < n && y < n) || !passable(s.world.tile[y * n + x])) return fail("เดินไปตรงนั้นไม่ได้");
       p.order = y * n + x;
       if (p.state === "sleep") p.state = "idle";
+      band(s, p, q => { q.order = p.order; if (q.state === "sleep") q.state = "idle"; });
       return { ok: true };
     }
     case "join":                                     // ผู้เล่นเข้าปกครองประเทศ / ออนไลน์-ออฟไลน์
@@ -720,7 +725,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 

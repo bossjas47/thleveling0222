@@ -37,7 +37,7 @@ export function news(s, nat, key, text, x = nat.cx, y = nat.cy, title = EVENTS[k
   s.events.push({ type: "news", item });
 }
 
-function spawnBeasts(s, api, nat, kind, count, lvl) {
+export function spawnBeasts(s, api, nat, kind, count, lvl) {
   const n = s.world.n;
   for (let tries = 0; tries < 40; tries++) {
     const ux = api.rand(s) * 2 - 1, uy = api.rand(s) * 2 - 1, ul = hyp(ux, uy) || 1, d = CFG.TERRITORY + 8, x = nat.cx + ux / ul * d, y = nat.cy + uy / ul * d;
@@ -169,6 +169,7 @@ export function stepBeasts(s, api) {
     if (b.gone || b.hp <= 0) {
       s.beasts.splice(i, 1);
       nat.wins = (nat.wins || 0) + (s.beasts.some(q => q.target === nat.id) ? 0 : 1);
+      if (b.kind === "demon" && !(b.until && s.t > b.until)) nat.cataPts = (nat.cataPts || 0) + 2;      // ปราบอสูรช่วงภัยพิบัติ
       if (nat.id === 0 && !from) {                    // เนโครแมนเซอร์: ผู้บุกรุกที่ถูกปราบลุกขึ้นเป็นโครงกระดูกแรงงาน
         const u = api.addPerson(s, 0, nat.cx + 0.5, nat.cy + 1.5, "M", s.t - 20 * DAY * CFG.DAYS_PER_SEASON * 4, 0, 0);
         u.name = "โครงกระดูก" + def.name; u.undead = true; u.expire = s.t + DAY * CFG.DAYS_PER_SEASON * 4;
@@ -195,7 +196,7 @@ export function stepBeasts(s, api) {
       const g = guardPower(s, nat);                 // ชาวบ้านสู้ตามอาชีพและเลเวล หน่วยพิเศษ และกำลังเสริมจากพันธมิตร
       const winter = nat.id === 4 && Math.floor(s.t / (DAY * CFG.DAYS_PER_SEASON)) % 4 === 3 ? 2 : 1;      // น้ำแข็ง: ฤดูหนาวป้องกันเมืองเก่งขึ้น 2 เท่า
       b.hp -= (g.power * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1) + nat.troops * 7 * PATHS[nat.id].unit.power * armsBonus(nat) * vetBonus(nat) * warMul(nat) * (from ? counter(nat.id, from.id) : 1)) * winter + aidPower(s, nat);
-      if (nat.pop > 6 && api.rand(s) < (boss ? 0.12 : 0.03) * g.safe) {
+      if (nat.pop > 6 && !(nat.aegis > s.t) && api.rand(s) < (boss ? 0.12 : 0.03) * g.safe) {
         const near = s.people.filter(p => p.alive && p.nation === nat.id && !p.controlled && p.state !== "sleep" && hyp(p.x - b.x, p.y - b.y) < 8);
         if (near.length) api.kill(s, near[Math.floor(api.rand(s) * near.length)], `ถูก${def.name}ฆ่า`);
       }

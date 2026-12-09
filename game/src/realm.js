@@ -1,6 +1,7 @@
 // อาณาจักร: ฤดูกาลและเงื่อนไขชนะ ภารกิจกับยศผู้ปกครอง วิทยาการ การอัปเกรดสิ่งก่อสร้าง ขุนนาง การล้อมเมืองและเมืองขึ้น บอสโลก
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง (ให้ผลซ้ำเดิมได้)
 import { dungeonCleared, hasSiege } from "./frontier.js";
+import { stepGate } from "./saga.js";
 import { CFG, PATHS, BUILD, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, MONSTERS, counter, PATH_MAX, PATH_UP, PATH_TIERS } from "./config.js";
 import { relate, allied, relOf, unitBonus, vetBonus, moodAll } from "./society.js";
 import { passable } from "./world.js";
@@ -88,7 +89,7 @@ function contexts(s) {
 }
 export function questState(s, nat) { const c = contexts(s)[nat.id]; return QUESTS.map(q => { const [cur, goal] = q.test(s, nat, c); return { q, cur: Math.min(cur, goal), goal, done: !!nat.done[q.id] }; }); }
 export function glory(s, nat, c) {
-  return Math.round(nat.pop + (nat.renown || 0) * 2 + nat.troops * 3 + c.vassals * 60 + c.techs * 10 + c.lvSum * 4 + Math.min(40, nat.gold / 100) + plv(nat) * 2 + (nat.pts || 0) * 15 + (nat.dgClears || 0) * 3);
+  return Math.round(nat.pop + (nat.renown || 0) * 2 + nat.troops * 3 + c.vassals * 60 + c.techs * 10 + c.lvSum * 4 + Math.min(40, nat.gold / 100) + plv(nat) * 2 + (nat.pts || 0) * 15 + (nat.dgClears || 0) * 3 + (nat.cataPts || 0) + (nat.gen || 1) * 2);
 }
 
 /* ---------- เริ่มต้นและรับโลกที่บันทึกไว้ก่อนมีระบบนี้ ---------- */
@@ -225,6 +226,7 @@ export function siegeHit(s, api, nat, from, b) {
   let dmg = 2 * PATHS[from.id].unit.power * unitBonus(b.vx || 0) * counter(from.id, nat.id) * warMul(from) * (s.beasts.some(q => q.cat && q.from === from.id && !q.gone && q.hp > 0) ? 1.6 : 1);
   if (wall) dmg *= [0.5, 0.4, 0.3][lv(wall) - 1];
   if (knows(nat, "masonry")) dmg *= 0.7;
+  if (nat.aegis > s.t) dmg *= 0.3;                  // ปาฏิหาริย์เกราะคุ้มเมือง
   nat.hold = Math.max(0, nat.hold - dmg); nat.siegeAt = s.t;
   if (api.rand(s) < 0.35) {                           // ทุบอาคาร: กำแพงรับแทนก่อน
     let t = wall;
@@ -258,6 +260,7 @@ function conquer(s, api, from, nat) {
 
 /* ---------- บอสโลก: โผล่กลางแผนที่ทุก 3 วัน หลายประเทศช่วยกันปราบ แบ่งรางวัลตามความเสียหายที่ทำ ---------- */
 function spawnWorldBoss(s, api) {
+  if (s.realm.saga && s.realm.saga.cata && !s.realm.saga.cata.done) { s.realm.bossAt = s.t + DAY; return; }      // ช่วงภัยพิบัติ ประตูอสูรคือบอสของโลก
   const n = s.world.n, R = s.realm, def = MONSTERS.wboss, lvl = Math.min(16, 1 + Math.floor(seasonYear(s) / 4));
   for (let k = 0; k < 60; k++) {
     const x = 40 + Math.floor(api.rand(s) * (n - 80)), y = 40 + Math.floor(api.rand(s) * (n - 80));
@@ -272,6 +275,7 @@ function spawnWorldBoss(s, api) {
 }
 // เรียกจาก stepBeasts ทุกนาทีเกม แทนการเดินเข้าเมือง
 export function stepWorldBoss(s, api, b, i) {
+  if (b.gate) return stepGate(s, api, b, i);
   if (b.dg !== undefined) { if (b.gone || b.hp <= 0) { s.beasts.splice(i, 1); dungeonCleared(s, api, b); } return; }   // ผู้เฝ้าดันเจี้ยน: สู้ด้วยร่างที่สิงเท่านั้น
   const R = s.realm, def = MONSTERS.wboss;
   if (b.gone || b.hp <= 0) {
