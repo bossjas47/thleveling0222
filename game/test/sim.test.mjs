@@ -706,7 +706,7 @@ console.log("ผ่าน");
   s.buildings.push({ id: s.buildings.length, nation: 5, kind: "house", type: "house", x: 5, y: 300 }); const hp0 = A.happy; PR.dailyPeril(s, { rand: () => 0.99, news() {}, maxHp: () => 100 });
   ok(A.cursedB === 1 && A.happy < hp0, "สิ่งก่อสร้างในเขตสาปต้องมีผล"); s.buildings.length -= 2;
   // ภัยธรรมชาติ
-  A.food = 400; A.wood = 400; let seq = [0.001, 0.3]; const d0 = A.disasters || 0; A.bornAt = undefined; A.online = true;
+  A.food = 400; A.wood = 400; let seq = [0.001, 0.3]; const d0 = A.disasters || 0; A.bornAt = undefined; A.online = true; for (const b of s.buildings) if (b.nation === 5) delete b.hp; A.pop = Math.max(A.pop, 8);
   PR.dailyPeril(s, { rand: () => 0.001, news() {}, maxHp: () => 100 }); ok((A.disasters || 0) === d0 + 1 && s.buildings.some(b => b.nation === 5 && b.hp === 40), "ภัยธรรมชาติต้องเกิดและทำสิ่งก่อสร้างเสียหาย"); for (const q of s.nations) q.plague = 0;
   // โรคระบาด กักโรค โรงพยาบาล
   ok(!command(s, { type: "quarantine", nation: 5 }).ok, "ไม่มีโรคต้องกักไม่ได้"); A.plague = s.t + 5 * 1440;
@@ -814,4 +814,33 @@ console.log("ผ่าน");
   run(1440 * 2); ok(Number.isFinite(A.gold) && Number.isFinite(A.food) && A.mana >= 0, "ค่าต้องไม่เพี้ยน");
   console.log(`บ้านเมืองขั้นสูง: ถนน ${Object.keys(C.roads).length} ช่อง สะพาน ${C.bridges.length} · ของวิเศษ ${A.relics.map(k => CV.RELICS[k].name).join(" ")} · ชนชั้น ${JSON.stringify(A.cls3)}`);
   console.log("บ้านเมืองขั้นสูง: ผ่าน");
+}
+
+// ---------- ปาร์ตี้ ตลาดกลาง เรดบอส และ AI ----------
+{
+  const PT = await import("../src/party.js"), BR = await import("../src/brain.js"), CP = await import("../src/corps.js"), RL = await import("../src/realm.js");
+  const w = generateWorld(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); }, run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
+  command(s, { type: "join", nation: 5 }); command(s, { type: "join", nation: 2 }); const A = s.nations[5], B = s.nations[2];
+  // ปาร์ตี้หอคอย
+  const o = command(s, { type: "runOpen", nation: 5, tag: "tower", key: 3 }); ok(o.ok && PT.runs(s).length === 1, "เปิดปาร์ตี้ไม่ได้");
+  ok(command(s, { type: "runJoin", nation: 2, id: o.id }).ok && PT.runs(s)[0].members.length === 2 && Math.abs(PT.partyHp(2) - 1.7) < 1e-9, "ร่วมปาร์ตี้ผิด");
+  ok(!command(s, { type: "runHit", nation: 0, id: o.id, dmg: 50 }).ok && command(s, { type: "runHit", nation: 2, id: o.id, dmg: 120 }).ok && PT.runs(s)[0].dmg === 120 && PT.runs(s)[0].by[2] === 120, "นับความเสียหายปาร์ตี้ผิด");
+  const g0 = A.gold; ok(command(s, { type: "runClear", nation: 5, id: o.id }).ok && A.tower === 3 && B.tower === 3 && A.gold === g0 + 40 && command(s, { type: "runClear", nation: 2, id: o.id }).again, "จบปาร์ตี้ผิด");
+  run(121); ok(PT.runs(s).length === 0, "ปาร์ตี้ที่จบแล้วต้องถูกเก็บ");
+  // ตลาดกลาง: ขายทันที เก็บตีบวก
+  s.buildings.push({ id: s.buildings.length, type: "market", kind: "market", nation: 5, x: A.cx + 3, y: A.cy + 3 });
+  const it = { slot: "weapon", q: 2, lvl: 5, name: "ดาบทดสอบ", atk: 9, up: 4, gem: "atk" };
+  const a1 = command(s, { type: "auction", nation: 5, item: it, min: 80, buy: 80 }); ok(a1.ok, "ตั้งขายไม่ได้: " + a1.error);
+  B.gold = 500; const ag = A.gold, b1 = command(s, { type: "buyout", nation: 2, lot: a1.id });
+  ok(b1.ok && B.gold === 420 && A.gold === ag + 80 && B.inbox.length === 1 && B.inbox[0].up === 4 && B.inbox[0].gem === "atk" && CP.corps(s).lots.length === 0, "ซื้อทันทีผิด");
+  const a2 = command(s, { type: "auction", nation: 5, item: it, min: 50, buy: 90 }); ok(command(s, { type: "buyout", nation: 5, lot: a2.id }).back && A.inbox.length === 1, "ถอนของคืนผิด");
+  // เรดบอส: ประกาศล่วงหน้าแล้วเกิดตรงจุด รางวัลตามอันดับ
+  s.realm.bossAt = s.t + 200; run(61); ok(s.realm.bossWarn && !s.beasts.some(b => b.world && b.dg === undefined), "ต้องประกาศบอสล่วงหน้า");
+  const W = s.realm.bossWarn; run(200); const wb = s.beasts.find(b => b.world && b.dg === undefined && !b.gate); ok(wb && Math.floor(wb.x) === W.x && Math.floor(wb.y) === W.y && !s.realm.bossWarn, "บอสต้องเกิดตรงจุดที่ประกาศ");
+  wb.hit = { 5: wb.max * 0.6, 2: wb.max * 0.4 }; ok(RL.raidRank(wb)[0][0] === 5, "อันดับเรดผิด"); const gm = A.gems || 0, gb = B.gems || 0; wb.hp = 0; run(2);
+  ok((A.gems || 0) === gm + 3 && (B.gems || 0) === gb + 2, "รางวัลอันดับเรดผิด");
+  // ผู้ช่วย AI
+  ok(!BR.steward(A) && BR.steward(s.nations[0]), "ผู้ช่วย AI เปิดผิดประเทศ"); command(s, { type: "policy", nation: 5, ai: 2 }); ok(BR.steward(A) && A.ai === 2, "สลับผู้ช่วย AI ไม่ได้");
+  A.online = false; A.ai = 1; ok(BR.steward(A), "ออฟไลน์ต้องให้ AI ดูแล"); A.online = true;
+  console.log("ปาร์ตี้ ตลาดกลาง เรดบอส AI: ผ่าน");
 }

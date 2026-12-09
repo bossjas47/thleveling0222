@@ -1,0 +1,63 @@
+// ปาร์ตี้: ลงหอคอยหรือเกตด้วยกัน บอสใช้พลังชีวิตก้อนเดียวกัน (ถึกขึ้นตามจำนวนคน) ทุกคนที่อยู่ในปาร์ตี้ได้รางวัล
+import { peril, GATE_RANKS, TOWER_TOP } from "./peril.js";
+
+export const runs = s => { const R = s.realm; if (!R.runs) { R.runs = []; R.nextRun = 1; } return R.runs; };
+export const partyHp = n => 1 + 0.7 * (Math.max(1, n) - 1);
+export const runName = r => (r.tag === "tower" ? `หอคอยชั้น ${r.key}` : `เกตระดับ ${GATE_RANKS[r.rank] || "?"}`);
+
+export function stepParty(s) {                      // ทุกชั่วโมง: เก็บปาร์ตี้ที่จบแล้วหรือเงียบเกิน 4 ชั่วโมง
+  const R = runs(s);
+  for (let i = R.length - 1; i >= 0; i--) if ((R[i].done && s.t - R[i].doneAt >= 60) || s.t - R[i].at > 240) R.splice(i, 1);
+}
+
+export function partyCommand(s, nat, cmd, api) {
+  const fail = error => ({ ok: false, error }), R = runs(s), run = R.find(r => r.id === cmd.id), command = api.command;
+  switch (cmd.type) {
+    case "runOpen": {
+      const tag = cmd.tag === "gate" ? "gate" : "tower"; let key, rank = 0;
+      if (tag === "tower") { key = Math.max(1, Math.min(TOWER_TOP, Math.floor(Number(cmd.key) || 1))); }
+      else { const g = peril(s).gates.find(g => g.id === cmd.key); if (!g) return fail("เกตนี้ปิดไปแล้ว"); key = g.id; rank = g.rank; }
+      for (let i = R.length - 1; i >= 0; i--) if (R[i].leader === nat.id && !R[i].done) R.splice(i, 1);
+      for (const r of R) if (!r.done) r.members = r.members.filter(m => m !== nat.id);
+      const r = { id: s.realm.nextRun++, tag, key, rank, leader: nat.id, members: [nat.id], dmg: 0, by: {}, at: s.t, done: false, doneAt: 0 }; R.push(r);
+      for (const o of s.nations) if (o.player && o.id !== nat.id && !o.dormant) api.news(s, o, "boss", `${nat.name}เปิดปาร์ตี้${runName(r)} เข้าร่างผู้กล้าแล้วกดปุ่ม "ร่วมปาร์ตี้" เพื่อไปช่วยกันตีบอส ทุกคนได้รางวัล`, nat.cx, nat.cy, "เพื่อนเปิดปาร์ตี้", "good");
+      return { ok: true, id: r.id };
+    }
+    case "runJoin": {
+      if (!run || run.done) return fail("ปาร์ตี้นี้จบไปแล้ว");
+      if (run.members.includes(nat.id)) return { ok: true, id: run.id };
+      if (run.members.length >= 7) return fail("ปาร์ตี้เต็มแล้ว");
+      for (const r of R) if (!r.done && r !== run) r.members = r.members.filter(m => m !== nat.id);
+      run.members.push(nat.id); run.at = s.t;
+      for (const m of run.members) if (m !== nat.id && s.nations[m].player) api.news(s, s.nations[m], "boss", `${nat.name}เข้าร่วมปาร์ตี้${runName(run)}แล้ว บอสถึกขึ้นตามจำนวนคน`, nat.cx, nat.cy, "เพื่อนเข้าปาร์ตี้", "good");
+      return { ok: true, id: run.id };
+    }
+    case "runHit": {
+      if (!run || run.done || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในปาร์ตี้นี้");
+      const d = Math.max(0, Math.min(60000, Math.round(Number(cmd.dmg) || 0)));
+      run.dmg += d; run.by[nat.id] = (run.by[nat.id] || 0) + d; run.at = s.t;
+      return { ok: true };
+    }
+    case "runClear": {
+      if (!run || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในปาร์ตี้นี้");
+      if (run.done) return { ok: true, again: true };
+      run.done = true; run.doneAt = s.t;
+      const n = run.members.length;
+      if (run.tag === "gate") command(s, { type: "gateClear", nation: run.leader, id: run.key });
+      for (const m of run.members) {
+        const o = s.nations[m]; o.gold += 20 * n;
+        if (run.tag === "tower") command(s, { type: "towerTop", nation: m, floor: run.key });
+        if (o.player) api.news(s, o, "boss", `ปาร์ตี้ ${n} คนผ่าน${runName(run)}แล้ว คลังได้ทอง ${20 * n}`, o.cx, o.cy, "ปาร์ตี้สำเร็จ", "good");
+      }
+      return { ok: true };
+    }
+    case "runLeave": {
+      if (!run) return { ok: true };
+      run.members = run.members.filter(m => m !== nat.id);
+      if (!run.members.length && !run.done) R.splice(R.indexOf(run), 1);
+      else if (run.leader === nat.id && run.members.length) run.leader = run.members[0];
+      return { ok: true };
+    }
+  }
+  return null;
+}

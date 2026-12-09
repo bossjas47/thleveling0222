@@ -26,10 +26,11 @@ const place = (p, x, y) => { p.x = x + 0.5; p.y = y + 0.5; p.path = null; p.orde
 export const itemValue = it => 20 * ((it.q || 0) + 1) * (1 + (it.lvl || 1));
 function cleanItem(it) {
   if (!it || typeof it !== "object") return null;
-  if (Number.isInteger(it.craft) && WEAPONS[it.craft]) return { ...WEAPONS[it.craft].item };
-  if (!["weapon", "armor", "charm"].includes(it.slot)) return null;
+  if (Number.isInteger(it.craft) && WEAPONS[it.craft]) { const o = { ...WEAPONS[it.craft].item }; if (it.up > 0) o.up = ci(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; return o; }
+  if (!["weapon", "helm", "armor", "gloves", "boots", "charm"].includes(it.slot)) return null;
   const o = { slot: it.slot, q: ci(it.q, 0, 4), lvl: ci(it.lvl, 1, 60), name: String(it.name || "ของ").replace(/[<>&]/g, "").slice(0, 40) };
   for (const k of ["atk", "def", "hp"]) if (num(it[k]) && it[k] > 0) o[k] = Math.min(5000, Math.round(it[k]));
+  if (it.up > 0) o.up = ci(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; if (Number.isInteger(it.set)) o.set = ci(it.set, 0, 9);      // ตีบวก อัญมณี ชุดเซ็ต ติดไปกับของ
   return o;
 }
 
@@ -147,10 +148,10 @@ export function corpsCommand(s, nat, cmd, api) {
     }
     case "auction": {
       if (!has(s, nat, "market")) return fail("ต้องมีตลาดก่อน");
-      if (C.lots.filter(L => L.seller === nat.id).length >= 3) return fail("ลงประมูลพร้อมกันได้ 3 ชิ้น");
+      if (C.lots.filter(L => L.seller === nat.id).length >= 6) return fail("ตั้งขายพร้อมกันได้ 6 ชิ้น");
       const item = cleanItem(cmd.item); if (!item) return fail("ของชิ้นนี้ลงประมูลไม่ได้");
-      const L = { id: C.nextLot++, seller: nat.id, item, min: ci(cmd.min, 10, 100000), bid: 0, bidder: -1, end: s.t + DAY }; C.lots.push(L);
-      for (const o of s.nations) if (o.player && o.id !== nat.id) api.news(s, o, "trade", `${nat.name}ลงประมูล ${item.name} เริ่มที่ ${L.min} ทอง ปิดใน 1 วัน ดูได้ที่แท็บการค้า`, nat.cx, nat.cy, "ของประมูลใหม่", "");
+      const L = { id: C.nextLot++, seller: nat.id, item, min: ci(cmd.min, 10, 100000), bid: 0, bidder: -1, end: s.t + (cmd.buy ? 2 : 1) * DAY }; if (cmd.buy) { L.buy = ci(cmd.buy, 10, 1000000); L.min = Math.min(L.min, L.buy); } C.lots.push(L);
+      for (const o of s.nations) if (o.player && o.id !== nat.id) api.news(s, o, "trade", `${nat.name}ลงประมูล ${item.name} ${L.buy ? `ซื้อทันที ${L.buy} ทอง` : `เริ่มที่ ${L.min} ทอง ปิดใน 1 วัน`} ดูได้ที่แท็บการค้า`, nat.cx, nat.cy, "ของใหม่ในตลาดกลาง", "");
       return { ok: true, id: L.id };
     }
     case "bid": {
@@ -161,6 +162,16 @@ export function corpsCommand(s, nat, cmd, api) {
       if (L.bidder >= 0) { const o = s.nations[L.bidder]; o.gold += L.bid; if (o.id !== nat.id) api.news(s, o, "trade", `${nat.name}ประมูล ${L.item.name} แซงเราที่ ${amt} ทอง ทองของเราคืนมาแล้ว`, o.cx, o.cy, "ถูกประมูลแซง", "bad"); }
       nat.gold -= amt; L.bid = amt; L.bidder = nat.id; if (L.end - s.t < 60) L.end = s.t + 60;
       return { ok: true, amt };
+    }
+    case "buyout": {                                 // ตลาดกลาง: ซื้อทันทีตามราคาที่ผู้ขายตั้ง
+      const i = C.lots.findIndex(L => L.id === cmd.lot), L = C.lots[i]; if (!L) return fail("ของชิ้นนี้ขายไปแล้ว");
+      if (L.seller === nat.id) { C.lots.splice(i, 1); if (L.bidder >= 0) s.nations[L.bidder].gold += L.bid; nat.inbox.push(L.item); return { ok: true, back: true, name: L.item.name }; }   // เจ้าของถอนของคืน
+      if (!L.buy) return fail("ชิ้นนี้เปิดประมูลอย่างเดียว");
+      if (nat.gold < L.buy) return fail(`ทองในคลังไม่พอ ต้องใช้ ${L.buy}`);
+      if (L.bidder >= 0) { const o = s.nations[L.bidder]; o.gold += L.bid; if (o.id !== nat.id) api.news(s, o, "trade", `${L.item.name} ถูกซื้อทันทีไปแล้ว ทองประมูลของเราคืนมาแล้ว`, o.cx, o.cy, "ของถูกซื้อไป", ""); }
+      const seller = s.nations[L.seller]; nat.gold -= L.buy; seller.gold += L.buy; if (seller.today) seller.today.tax += L.buy; nat.inbox.push(L.item); C.lots.splice(i, 1);
+      api.news(s, seller, "trade", `${nat.name}ซื้อ ${L.item.name} ไปในราคา ${L.buy} ทอง`, seller.cx, seller.cy, "ขายของในตลาดกลางได้", "good");
+      return { ok: true, name: L.item.name, gold: L.buy };
     }
     case "claim": { const items = nat.inbox.splice(0); return { ok: true, items }; }
     case "hire": {

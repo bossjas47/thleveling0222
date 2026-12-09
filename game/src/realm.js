@@ -1,5 +1,6 @@
 // อาณาจักร: ฤดูกาลและเงื่อนไขชนะ ภารกิจกับยศผู้ปกครอง วิทยาการ การอัปเกรดสิ่งก่อสร้าง ขุนนาง การล้อมเมืองและเมืองขึ้น บอสโลก
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง (ให้ผลซ้ำเดิมได้)
+import { steward } from "./brain.js";
 import { dungeonCleared, hasSiege } from "./frontier.js";
 import { stepGate } from "./saga.js";
 import { CFG, PATHS, BUILD, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, MONSTERS, counter, PATH_MAX, PATH_UP, PATH_TIERS } from "./config.js";
@@ -138,10 +139,10 @@ export function stepRealm(s, api) {
     nat.ob = ob;
     // ตัวคูณงานรวมของประเทศ: วิทยาการ เสนาบดี สมบัติมังกร ไฟมอด
     nat.wk = pathBonus(nat, "work") * (knows(nat, "craft") ? 1.08 : 1) * office(nat, "steward") * (PATHS[nat.id].hoard ? 1 + Math.min(0.3, Math.floor(nat.gold / 100) * 0.02) : 1) * (nat.cold ? 0.85 : 1);
-    if (!nat.player && s.t % 240 === 0) aiRealm(s, api, nat);
+    if (steward(nat) && s.t % 240 === 0) aiRealm(s, api, nat);
   }
   // บอสโลก
-  if (s.t >= R.bossAt && !s.beasts.some(b => b.world && b.dg === undefined)) spawnWorldBoss(s, api);
+  if (!s.beasts.some(b => b.world && b.dg === undefined)) { if (s.t >= R.bossAt - 360) warnWorldBoss(s, api); if (s.t >= R.bossAt) spawnWorldBoss(s, api); }
   // ชนะด้วยการครองเมืองขึ้น
   for (const nat of s.nations) if (ctx[nat.id].vassals >= VASSALS_TO_WIN) return win(s, api, nat, `ครองเมืองขึ้น ${VASSALS_TO_WIN} ประเทศ`);
 }
@@ -259,20 +260,33 @@ function conquer(s, api, from, nat) {
 }
 
 /* ---------- บอสโลก: โผล่กลางแผนที่ทุก 3 วัน หลายประเทศช่วยกันปราบ แบ่งรางวัลตามความเสียหายที่ทำ ---------- */
-function spawnWorldBoss(s, api) {
-  if (s.realm.saga && s.realm.saga.cata && !s.realm.saga.cata.done) { s.realm.bossAt = s.t + DAY; return; }      // ช่วงภัยพิบัติ ประตูอสูรคือบอสของโลก
-  const n = s.world.n, R = s.realm, def = MONSTERS.wboss, lvl = Math.min(16, 1 + Math.floor(seasonYear(s) / 4));
+// เรดบอสโลก: ประกาศจุดเกิดล่วงหน้า 6 ชั่วโมงให้ทุกคนนัดกันมา พลังชีวิตเพิ่มตามจำนวนผู้เล่น รางวัลตามอันดับความเสียหาย
+function bossSpot(s, api) {
+  const n = s.world.n;
   for (let k = 0; k < 60; k++) {
     const x = 40 + Math.floor(api.rand(s) * (n - 80)), y = 40 + Math.floor(api.rand(s) * (n - 80));
-    if (!passable(s.world.tile[y * n + x]) || s.nations.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 14)) continue;
-    const hp = Math.round(def.hp * (1 + 0.5 * (lvl - 1)));
-    s.beasts.push({ id: s.nextId++, kind: "wboss", lvl, x: x + 0.5, y: y + 0.5, hp, max: hp, dmg: def.dmg * (1 + 0.25 * (lvl - 1)), target: -1, world: true, hold: 0, gone: false, until: s.t + 2 * DAY, hit: {}, aid: {} });
-    for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${def.name} เลเวล ${lvl} ปรากฏตัวกลางแผนที่ อยู่ 2 วัน สิงร่างไปสู้หรือส่งหน่วยพิเศษไปช่วยได้ที่แท็บ "กองทัพ" รางวัลแบ่งตามความเสียหายที่ทำ`, x, y, "บอสโลกปรากฏตัว", "bad");
-    R.bossAt = s.t + 5 * DAY;
-    return;
+    if (passable(s.world.tile[y * n + x]) && !s.nations.some(q => !q.dormant && hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 14)) return { x, y };
   }
-  R.bossAt = s.t + 60;
+  return null;
 }
+function warnWorldBoss(s, api) {
+  const R = s.realm; if (R.bossWarn || (R.saga && R.saga.cata && !R.saga.cata.done)) return;
+  const p = bossSpot(s, api); if (!p) return;
+  R.bossWarn = p;
+  for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${MONSTERS.wboss.name}จะปรากฏตรงจุดนี้ในอีกราว ${Math.max(1, Math.ceil((R.bossAt - s.t) / 60))} ชั่วโมง นัดเพื่อนเข้าร่างผู้กล้ามารอได้เลย อันดับ 1 ถึง 3 ได้อัญมณีและบารมี`, p.x, p.y, "เรดบอสโลกใกล้มาถึง", "");
+}
+function spawnWorldBoss(s, api) {
+  if (s.realm.saga && s.realm.saga.cata && !s.realm.saga.cata.done) { s.realm.bossAt = s.t + DAY; return; }      // ช่วงภัยพิบัติ ประตูอสูรคือบอสของโลก
+  const R = s.realm, def = MONSTERS.wboss, lvl = Math.min(16, 1 + Math.floor(seasonYear(s) / 4)), p = R.bossWarn || bossSpot(s, api), players = s.nations.filter(q => q.player && !q.dormant).length;
+  R.bossWarn = null;
+  if (!p) { R.bossAt = s.t + 60; return; }
+  const hp = Math.round(def.hp * (1 + 0.5 * (lvl - 1)) * (1 + 0.5 * Math.max(0, players - 1)));
+  s.beasts.push({ id: s.nextId++, kind: "wboss", lvl, x: p.x + 0.5, y: p.y + 0.5, hp, max: hp, dmg: def.dmg * (1 + 0.25 * (lvl - 1)), target: -1, world: true, hold: 0, gone: false, until: s.t + 2 * DAY, hit: {}, aid: {} });
+  for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${def.name} เลเวล ${lvl} ปรากฏตัวแล้ว อยู่ 2 วัน เข้าร่างผู้กล้าไปสู้หรือส่งหน่วยพิเศษไปช่วยได้ที่แท็บ "กองทัพ" รางวัลแบ่งตามความเสียหาย อันดับ 1 ถึง 3 ได้อัญมณีเพิ่ม`, p.x, p.y, "บอสโลกปรากฏตัว", "bad");
+  R.bossAt = s.t + 5 * DAY;
+}
+// อันดับความเสียหายของเรด เรียงจากมากไปน้อย
+export const raidRank = b => Object.keys(b.hit || {}).map(k => [Number(k), b.hit[k]]).filter(e => e[1] > 0).sort((a, c) => c[1] - a[1] || a[0] - c[0]);
 // เรียกจาก stepBeasts ทุกนาทีเกม แทนการเดินเข้าเมือง
 export function stepWorldBoss(s, api, b, i) {
   if (b.gate) return stepGate(s, api, b, i);
@@ -281,10 +295,12 @@ export function stepWorldBoss(s, api, b, i) {
   if (b.gone || b.hp <= 0) {
     s.beasts.splice(i, 1); R.bossAt = s.t + 3 * DAY;
     let total = 0; for (const k in b.hit) total += b.hit[k];
+    const rank = raidRank(b);
     for (const k in b.hit) {
       const nat = s.nations[k], share = b.hit[k] / Math.max(1, total); if (share < 0.05) continue;
-      const g = 50 + Math.round(200 * b.lvl * share); nat.gold += g; nat["s" + nat.id] += 3; nat.bossKills = (nat.bossKills || 0) + 1;
-      api.news(s, nat, "boss", `${def.name}ถูกปราบแล้ว เราทำความเสียหาย ${Math.round(share * 100)}% ได้ทอง ${g} และของประจำสาย 3`, b.x, b.y, "ปราบบอสโลกสำเร็จ", "good");
+      const pos = rank.findIndex(e => e[0] === nat.id), gems = [3, 2, 1][pos] || 0, ren = [3, 2, 1][pos] || 0;
+      const g = 50 + Math.round(200 * b.lvl * share); nat.gold += g; nat["s" + nat.id] += 3; nat.bossKills = (nat.bossKills || 0) + 1; nat.gems = (nat.gems || 0) + gems; nat.renown = (nat.renown || 0) + ren;
+      api.news(s, nat, "boss", `${def.name}ถูกปราบแล้ว เราได้อันดับ ${pos + 1} จาก ${rank.length} ทำความเสียหาย ${Math.round(share * 100)}% ได้ทอง ${g} ของประจำสาย 3${gems ? ` อัญมณี ${gems} เม็ด และบารมี ${ren}` : ""}`, b.x, b.y, "ปราบบอสโลกสำเร็จ", "good");
     }
     for (const o of s.nations) if (o.player && !(b.hit[o.id] > 0)) api.news(s, o, "boss", `${def.name}ถูกประเทศอื่นปราบไปแล้ว`, b.x, b.y, "บอสโลกถูกปราบ", "good");
     return;

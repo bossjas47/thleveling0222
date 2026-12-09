@@ -1,0 +1,52 @@
+// สมองของ AI: ผู้ช่วยปกครอง (คุมประเทศที่ไม่มีคนคุม หรือช่วยผู้เล่นตอนออฟไลน์/ตลอดเวลา) และลำดับสิ่งก่อสร้างตามความจำเป็น
+import { CFG, BUILD, PATHS, CLASSES } from "./config.js";
+import { rulerRank, knows } from "./realm.js";
+
+export const AI_MODES = ["ปิด", "เฉพาะตอนออฟไลน์", "ตลอดเวลา"];
+export const aiMode = nat => (nat.ai === undefined ? 1 : nat.ai);
+// ประเทศนี้ให้ AI ตัดสินใจแทนอยู่หรือไม่
+export const steward = nat => !nat.player || aiMode(nat) === 2 || (aiMode(nat) === 1 && !nat.online);
+
+const count = (s, nat, k) => s.buildings.reduce((c, b) => c + (b.nation === nat.id && b.kind === k && b.type !== "gone" ? 1 : 0), 0);
+// สิ่งก่อสร้างถัดไปที่ควรสร้าง: ไล่ตามความจำเป็นจริงของเมือง ข้ามอันที่ยศหรือวิทยาการยังไม่ถึง (ผู้เล่นต้องทำตามกติกา ประเทศ AI ล้วนได้ข้าม)
+export function nextBuild(s, nat) {
+  const has = k => count(s, nat, k) > 0, eats = PATHS[nat.id].eat > 0, raided = s.beasts.some(b => b.target === nat.id && !b.gone) || (nat.raidedAt || 0) > s.t - 6 * CFG.DAY;
+  const list = [
+    [nat.thirsty && has("quarry") && count(s, nat, "well") < Math.ceil((nat.pop - 15) / 20), "well"],
+    [!has("quarry"), "quarry"], [!has("market"), "market"], [!has("mine"), "mine"],
+    [nat.sickCount > 2 && !has("healer"), "healer"],
+    [nat.iron >= 4 && !has("smith"), "smith"],
+    [raided && count(s, nat, "tower") < 2, "tower"],
+    [eats && nat.food > 250 && !has("bakery"), "bakery"],
+    [nat.pop >= 16 && !has("sawmill"), "sawmill"],
+    [nat.happy < 50 && count(s, nat, "tavern") < 2, "tavern"],
+    [nat.stone >= 60 && !has("academy"), "academy"],
+    [(nat.food > 500 || nat.wood > 400) && !has("granary"), "granary"],
+    [nat.pop >= 20 && !has("healer"), "healer"],
+    [nat.gold >= 200 && !has("temple"), "temple"],
+    [nat.gold >= 250 && nat.pop >= 24 && !has("dojo"), "dojo"],
+    [nat.gold >= 300 && !nat.noPort && !has("port"), "port"],
+  ];
+  for (const [need, k] of list) { const d = BUILD[k]; if (!need || !d) continue; if (nat.player && ((d.rank && rulerRank(nat) < d.rank) || (d.tech && !knows(nat, d.tech)))) continue; return k; }
+  return null;
+}
+
+// ทุกวัน: ปรับนโยบายแรงงาน ภาษี ฝึกนักสู้ และกักโรค ให้ประเทศที่ AI ดูแล
+export function dailyBrain(s, api) {
+  const command = api.command;
+  const year = CFG.DAY * CFG.DAYS_PER_SEASON * 4, season = Math.floor(s.t / (CFG.DAY * CFG.DAYS_PER_SEASON)) % 4;
+  for (const nat of s.nations) {
+    if (nat.dormant || !steward(nat)) continue;
+    const eats = PATHS[nat.id].eat > 0;
+    nat.policy = eats && (nat.foodDays < 4 || (season === 2 && nat.foodDays < 14)) ? "food" : nat.wood < 25 + nat.pop ? "wood" : "balanced";
+    if (nat.happy < 35 && nat.tax !== "low") nat.tax = "low"; else if (nat.happy > 60 && nat.tax === "low") nat.tax = "normal";
+    // นักสู้: ให้มีอย่างน้อย 1 คนต่อผู้ใหญ่ 6 คน (ขั้นต่ำ 2) เลือกคนหนุ่มสาวที่ยังไม่มีอาชีพ
+    const mine = s.people.filter(p => p.alive && p.nation === nat.id && !p.undead), adults = mine.filter(p => (s.t - p.born) / year >= CFG.ADULT_AGE);
+    const fighters = adults.filter(p => p.cls).length, want = Math.max(2, Math.floor(adults.length / 6));
+    if (fighters < want && nat.gold >= 60 && adults.length >= 5) {
+      const p = adults.filter(q => !q.cls && !q.controlled && (s.t - q.born) / year < 40).sort((a, b) => b.born - a.born || a.id - b.id)[0], keys = Object.keys(CLASSES);
+      if (p) command(s, { type: "train", nation: nat.id, person: p.id, cls: keys[(fighters + nat.id) % keys.length] });
+    }
+    if (nat.plague > s.t && !nat.quar && nat.gold >= 80) command(s, { type: "quarantine", nation: nat.id });
+  }
+}

@@ -1,5 +1,6 @@
 // ระบบเศรษฐกิจ: ของ 3 ชั้น คลังทอง ภาษี ค่าเลี้ยงดู ตลาดกลางที่ราคาขึ้นลง การค้าระหว่างประเทศด้วยคาราวาน
 // ไม่แตะหน้าจอ และให้ผลซ้ำเดิมได้ (เป็นส่วนหนึ่งของตัวจำลอง)
+import { steward } from "./brain.js";
 import { CFG, PATHS, BUILD, WEAPONS, RULER } from "./config.js";
 import { T } from "./world.js";
 import { relate } from "./society.js";
@@ -138,7 +139,7 @@ export function stepEconomy(s, api) {
       if (a.sell !== undefined && nat[g] > a.sell + 1) trade(s, nat, g, -(nat[g] - a.sell));
       else if (a.buy !== undefined && nat[g] < a.buy && price(s, g) <= GOODS[g].base * 1.5) trade(s, nat, g, Math.min(10, a.buy - nat[g]));
     }
-    if (!nat.player) aiEconomy(s, nat, cap, sea);
+    if (steward(nat)) aiEconomy(s, nat, cap, sea);
   }
   stepCaravans(s, api);
 }

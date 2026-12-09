@@ -147,9 +147,9 @@ export const MONSTERS = {
   goblin:   { name: "ก็อบลิน",      hp: 36, dmg: 7,  speed: 2.8, xp: 11, gold: 6 },
   skeleton: { name: "โครงกระดูก",   hp: 44, dmg: 9,  speed: 2.4, xp: 14, gold: 7 },
   golem:    { name: "โกเลมน้ำแข็ง", hp: 90, dmg: 14, speed: 1.6, xp: 30, gold: 14 },
-  boss:     { name: "จอมอสูรน้ำแข็ง", hp: 520, dmg: 20, speed: 1.9, xp: 160, gold: 120, art: "golem", scale: 1.8 },
-  dgboss:   { name: "ผู้เฝ้าดันเจี้ยน", hp: 900, dmg: 20, speed: 1.5, xp: 220, gold: 90, art: "skeleton", scale: 2.2 },
-  wboss:    { name: "อสูรบรรพกาล", hp: 2600, dmg: 26, speed: 1.4, xp: 500, gold: 260, art: "golem", scale: 2.6 },
+  boss:     { name: "จอมอสูรน้ำแข็ง", hp: 1040, dmg: 40, speed: 1.9, xp: 160, gold: 120, art: "golem", scale: 1.8 },
+  dgboss:   { name: "ผู้เฝ้าดันเจี้ยน", hp: 1800, dmg: 40, speed: 1.5, xp: 220, gold: 90, art: "skeleton", scale: 2.2 },
+  wboss:    { name: "อสูรบรรพกาล", hp: 5200, dmg: 52, speed: 1.4, xp: 500, gold: 260, art: "golem", scale: 2.6 },
 };
 
 // 7 สาย (ลำดับตรงกับ NATIONS): พลังติดตัวประเทศ สกิลผู้ปกครอง 3 ท่า (ใช้ตอนสิงร่าง) และเหตุการณ์ที่ก่อใส่ประเทศอื่น

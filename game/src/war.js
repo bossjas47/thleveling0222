@@ -124,6 +124,29 @@ export function warCommand(s, nat, cmd, api) {
     if (!SPECS[cmd.spec]) return fail("ไม่รู้จักการผลิตนี้");
     b.spec = cmd.spec; return { ok: true };
   }
+  if (cmd.type === "heroRaze") {                      // ผู้กล้าฟันสิ่งก่อสร้างของประเทศอื่นด้วยมือ ไม่ต้องประกาศสงคราม (เว้นแต่มีสนธิสัญญา)
+    const h = s.people.find(q => q.nation === nat.id && q.controlled && q.alive), t = s.buildings[cmd.id];
+    if (!h) return fail("ต้องอยู่ในร่างผู้กล้า");
+    if (!t || t.type === "gone" || t.nation === nat.id) return fail("เลือกเป้าหมายไม่ถูกต้อง");
+    if (hyp(t.x - h.x, t.y - h.y) > 12) return fail("อยู่ไกลเกินไป");
+    const foe = s.nations[t.nation];
+    if (t.type === "capital") return fail("ปราสาทเมืองหลวงต้องใช้กองทัพล้อม (ปุ่มยกทัพ)");
+    if (allied(s, nat.id, foe.id)) return fail("มีสนธิสัญญาไม่รุกรานกันอยู่ ต้องฉีกก่อน");
+    if (bound(s, nat.id, foe.id)) return fail("เจ้าประเทศราชกับเมืองขึ้นโจมตีกันไม่ได้");
+    if (wed(s, nat.id, foe.id)) return fail("ราชวงศ์เกี่ยวดองกันอยู่ ต้องหย่าก่อน");
+    if (foe.player && !foe.online && inLand(s, foe, t.x, t.y)) return fail("เจ้าของประเทศไม่อยู่ โจมตีในเขตแดนเขาไม่ได้");
+    if (s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe.id, -10); }
+    const dmg = Math.max(1, Math.min(3000, Math.round(Number(cmd.dmg) || 0))), wall = t.kind !== "wall" && s.buildings.some(b => b.nation === foe.id && b.type === "wall");
+    t.hp = (t.hp === undefined ? maxHp(foe, t) : t.hp) - dmg * civicGuard(s, foe) * (wall ? 0.2 : 0.4);
+    s.events.push({ type: "siege", x: t.x, y: t.y });
+    if (t.hp <= 0) {
+      const name = t.town ? "เมืองรอง" : BUILD[t.kind || t.type] ? BUILD[t.kind || t.type].name : "สิ่งก่อสร้าง"; raze(s, api, foe, t); relate(s, nat.id, foe.id, -6); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
+      api.news(s, foe, "war", `${name}ถูกผู้กล้าของ${nat.name}ทำลาย`, t.x, t.y, "อาคารถูกทำลาย", "bad");
+      return { ok: true, razed: name };
+    }
+    alarm(s, api, foe, nat, `ผู้กล้าของ${nat.name}กำลังทุบ${t.town ? "เมืองรอง" : BUILD[t.kind || t.type] ? BUILD[t.kind || t.type].name : "สิ่งก่อสร้าง"}ของเรา`, t.x, t.y);
+    t.hp = Math.round(t.hp); return { ok: true, hp: t.hp };
+  }
   if (cmd.type !== "assault") return null;
   const p = s.people.find(q => q.id === cmd.person);
   if (!p || !p.alive || p.nation !== nat.id) return fail("ไม่ใช่ประชากรของคุณ");
