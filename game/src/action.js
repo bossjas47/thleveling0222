@@ -146,6 +146,8 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
     a.monsters.push({ id: a.nextId++, kind, lvl, x: r.x + (rnd() - 0.5) * (r.w - 2) + 0.5, y: r.y + (rnd() - 0.5) * (r.h - 2) + 0.5, hp, max: hp, elite, dmg: def.dmg * HARD_DMG * soft * (1 + 0.3 * (lvl - 1)) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
   }
   if (inst && inst.mod === "fierce") for (const m of a.monsters) m.dmg *= 1.35;
+  a.cave.ak = !inst ? 1 : inst.tag === "gate" ? 3 : inst.tag === "tower" ? 2 : 1;      // มอนในเกตโหด ×3 · ในหอคอยนิรันดร์ ×2 (บอส ×4 อยู่แล้วจากค่าตั้งต้น)
+  if (a.cave.ak > 1) for (const m of a.monsters) if (!m.inst) { m.hp = m.max = Math.round(m.hp * a.cave.ak); m.dmg *= a.cave.ak; }
 }
 export function leaveCave(a) { a.seq.length = 0;
   const c = a.cave; if (!c) return;
@@ -946,7 +948,7 @@ export function update(a, dt, input) {
       m.slamT = (m.slamT === undefined ? 4 : m.slamT) - dt;
       if (m.slamT <= 0) { m.slamT = m.rage ? 3.5 : 6; a.hazards.push({ x: p.x, y: p.y, r: 2.6, t: 1.3, max: 1.3, dmg: m.dmg * 1.6, m }); if (m.rage) a.hazards.push({ x: m.x, y: m.y, r: 3.6, t: 1.8, max: 1.8, dmg: m.dmg * 1.3, m }); }
       if (!m.called && m.hp < m.max * 0.5) { m.called = true; say(a, m.x, m.y - 2.4, "เรียกลูกสมุน!", "#ff9a8a"); const kd = a.cave ? CAVE_KINDS[a.cave.idx % 3][0] : "skeleton", df = MONSTERS[kd];
-        for (let j = 0; j < 3; j++) { const hp = Math.round(df.hp * HARD_HP * (1 + 0.35 * (m.lvl - 1))); a.monsters.push({ id: a.nextId++, kind: kd, lvl: m.lvl, x: m.x + Math.cos(j * 2.1) * 2, y: m.y + Math.sin(j * 2.1) * 2, hp, max: hp, dmg: df.dmg * HARD_DMG * 0.7 * (1 + 0.3 * (m.lvl - 1)), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, alert: 20 }); } }
+        for (let j = 0; j < 3; j++) { const ak = a.cave && a.cave.ak || 1, hp = Math.round(df.hp * HARD_HP * ak * (1 + 0.35 * (m.lvl - 1))); a.monsters.push({ id: a.nextId++, kind: kd, lvl: m.lvl, x: m.x + Math.cos(j * 2.1) * 2, y: m.y + Math.sin(j * 2.1) * 2, hp, max: hp, dmg: df.dmg * HARD_DMG * 0.7 * ak * (1 + 0.3 * (m.lvl - 1)), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, alert: 20 }); } }
       if (!m.rage && m.hp < m.max * 0.25) { m.rage = true; m.dmg *= 1.4; say(a, m.x, m.y - 2.4, "คลั่ง!", "#ff4a3a"); a.events.push({ type: "blast", x: m.x, y: m.y, size: 2 }); }
     }
     if (m.kx || m.ky) { moveBy(a, m, m.kx * dt, m.ky * dt); m.kx *= 0.8; m.ky *= 0.8; if (Math.abs(m.kx) + Math.abs(m.ky) < 0.2) m.kx = m.ky = 0; }

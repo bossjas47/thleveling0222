@@ -61,7 +61,7 @@ const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
-const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, cv: act.cave && act.cave.inst && act.cave.inst.run ? [act.cave.inst.run, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined });
+const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, cv: act.cave && act.cave.inst && act.cave.inst.run ? [act.cave.inst.run, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined });
 let me = -1;                             // ประเทศของผู้เล่น
 let mode = null;                         // null | { type: "build", kind } | { type: "move", person }
 
@@ -501,7 +501,7 @@ function drawShip(f) {                             // เรือรบ: เห
   R(-9, -4, 18, 5, "#14120c"); R(-8, -3, 16, 3, "#6a4a2a"); R(-7, 0, 14, 1, "#3a2412"); R(-1, -18, 2, 15, "#14120c"); R(1, -17, 8, 10, "#14120c"); R(1, -16, 7, 8, sim.nations[f.from].color); R(1, -16, 7, 1, "#fff6"); R(-8, 1, 16, 1, "#7fc0e8");
 }
 const NOBUFF = {};
-function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null }; }
+function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
 const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
@@ -552,7 +552,7 @@ function drawHero(p, A) {
   if (A.guard > 0) { ctx.strokeStyle = "rgba(160,220,255,.85)"; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.ellipse(0, -h * 0.45, w * 0.75, h * 0.62, 0, 0, 6.283); ctx.stroke(); }
   if (flip) ctx.scale(-1, 1);
   if (A.hurt > 0 && Math.floor(now / 60) % 2) ctx.globalAlpha = 0.45;
-  const th = Math.atan2(A.face.y, Math.abs(A.face.x)), cls = p.cls, cw = p === act.hero && cls !== "fighter" ? heldSprite(act.bag.eq.weapon) : null, wp = cw && (Math.floor(act.bag.eq.weapon.craft / 10) === 3) === (cls === "bow") ? cw : hart.weapons[cls], ww = wp.width * k, wh = wp.height * k;
+  const th = Math.atan2(A.face.y, Math.abs(A.face.x)), cls = A.wc || p.cls, cw = p === act.hero && cls !== "fighter" ? heldSprite(act.bag.eq.weapon) : null, wp = cw && (Math.floor(act.bag.eq.weapon.craft / 10) === 3) === (cls === "bow") ? cw : hart.weapons[cls], ww = wp.width * k, wh = wp.height * k;
   const hx = (EMP.hand[0] - EMP.w / 2) * k, hy = (EMP.hand[1] - EMP.h) * k, sw = A.swing > 0 ? 1 - Math.min(1, A.swing / 0.2) : -1;
   const weapon = () => {
     ctx.save(); ctx.translate(hx, hy);
@@ -1581,7 +1581,7 @@ const HPAGE = {
       const all = act.army.filter(u => u.sum === sum), alive = all.filter(u => !u.dead), cap2 = SK.sumCap(B, sum), inn = alive.filter(u => u.in).length;
       body.appendChild(hmH(`${SUMS[sum][0]} ${alive.length}/${cap2}`, SUMS[sum][1]));
       const names = {}; for (const u of alive) names[u.name] = (names[u.name] || 0) + 1;
-      body.appendChild(hmCard(skillIcon(SK.skDef(p.nation, 0, null).type, p.nation), alive.length ? `อยู่กับคุณ ${alive.length} ตน` : "ยังไม่มี", sum === "shadow" ? `<span class="lv">ในร่าง ${inn} · ล้ม ${all.length - alive.length}</span>` : "", alive.length ? Object.entries(names).map(([n2, c]) => `${n2}${c > 1 ? ` ×${c}` : ""}`).join(" · ") : `ใช้สกิล "${SK.skDef(p.nation, 0, null).name}" เพื่อเริ่มสะสม · มีได้สูงสุด ${cap2} (เพิ่มตามระดับสกิล)`, null));
+      body.appendChild(hmCard(skillIcon(SK.skDef(p.nation, 0, null).type, p.nation), p.nation, alive.length ? `อยู่กับคุณ ${alive.length} ตน` : "ยังไม่มี", sum === "shadow" ? `<span class="lv">ในร่าง ${inn} · ล้ม ${all.length - alive.length}</span>` : "", alive.length ? Object.entries(names).map(([n2, c]) => `${n2}${c > 1 ? ` ×${c}` : ""}`).join(" · ") : `ใช้สกิล "${SK.skDef(p.nation, 0, null).name}" เพื่อเริ่มสะสม · มีได้สูงสุด ${cap2} (เพิ่มตามระดับสกิล)`, goBtn("จัดการ", () => sumManage(sum), "green")));
       { const g = el("div", "hm-grid"); body.appendChild(g); g.appendChild(hmTile(ic("auto", 28), `จัดการ${SUMS[sum][0]}`, "เลือกชนิดที่จะปลุก · ถอนตัวที่ไม่ต้องการ", () => sumManage(sum), "")); }
     }
   },

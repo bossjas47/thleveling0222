@@ -318,7 +318,8 @@ console.log("ผ่าน");
   const boss = g.beasts.find(b => b.world && b.dg === undefined); assert(boss, "บอสโลกต้องเกิด");
   A.troops = 8; assert.equal(cmd({ type: "bossAid" }).ok, true);
   assert.equal(cmd({ type: "beast", id: boss.id, dmg: 100 }).ok, true);
-  const gold0 = A.gold; let k = 0; while (g.beasts.some(b => b.world && b.dg === undefined) && k++ < 200) { A.troops = 8; run(60); }
+  const gold0 = A.gold; let k = 0; boss.until = g.t + 8 * CFG.DAY;   // บอส ×4: ทหารช่วยตีอย่างเดียวต้องใช้เวลานานกว่าที่บอสอยู่ ทดสอบแค่ว่าล้มแล้วได้รางวัล
+  while (g.beasts.some(b => b.world && b.dg === undefined) && k++ < 200) { A.troops = 8; run(60); }
   assert(!g.beasts.some(b => b.world && b.dg === undefined) && A.bossKills === 1 && A.gold > gold0, "ปราบบอสโลกแล้วต้องได้รางวัล");
   // บันทึกและโหลด
   const snap = JSON.parse(JSON.stringify(serializeSim(g, orig))), g2 = restoreSim(generateWorld(), snap);

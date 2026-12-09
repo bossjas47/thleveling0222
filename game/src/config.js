@@ -142,6 +142,7 @@ export const CLASSES = {
   assassin: { name: "แอสซาซิน",  hp: 80,  speed: 5.4, atk: { kind: "melee", dmg: 8,  range: 1.3, arc: 0.8, cd: 0.22 }, skill: { name: "พริบตา",     type: "blink",  cd: 6,  power: 3.5, radius: 6 } },
 };
 // สัตว์ประหลาดในป่านอกเขตแดน ยิ่งไกลเมืองยิ่งเลเวลสูง
+export const BOSS_K = 4;                             // บอสทุกชนิด (จอมอสูร ผู้เฝ้าดัน บอสโลก ประตูอสูร และบอสในเกต/หอคอย) พลังชีวิตและแรงตี ×4
 export const MONSTERS = {
   slime:    { name: "สไลม์",        hp: 22, dmg: 4,  speed: 1.8, xp: 6,  gold: 2 },
   wolf:     { name: "หมาป่า",       hp: 30, dmg: 6,  speed: 3.6, xp: 9,  gold: 3 },
@@ -269,6 +270,7 @@ const ECON = [{}, { noBirth: true, birth: 0, old: 9999 }, { smith: 0.5, hunt: 1.
 MONSTERS.catapult = { name: "เครื่องยิงหิน", hp: 320, dmg: 6, speed: 1.2, xp: 60, gold: 40, art: "catapult" };
 MONSTERS.demon = { name: "อสูรล้างโลก", hp: 70, dmg: 11, speed: 2.6, xp: 25, gold: 10, art: "demon", scale: 1.1 };
 MONSTERS.gate = { name: "ประตูอสูร", hp: 15000, dmg: 34, speed: 0, xp: 900, gold: 400, art: "golem", scale: 3.2 };
+for (const k of ["boss", "dgboss", "wboss", "gate"]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
 MONSTERS.rival = { name: "ผู้ปกครองศัตรู", hp: 100, dmg: 0, speed: 0, xp: 0, gold: 0, art: "golem" };
 PATHS.forEach((p, i) => {
   p.unit = UNITS[i];

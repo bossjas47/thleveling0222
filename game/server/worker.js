@@ -3,7 +3,7 @@
 // ตัวจำลองให้ผลซ้ำเดิมได้ทุกครั้ง เครื่องผู้เล่นจึงได้โลกเดียวกันโดยไม่ต้องส่งสถานะทั้งโลกทุกวินาที
 import { DurableObject } from "cloudflare:workers";
 import STATIC from "./static.gen.js";
-import { CFG, NATIONS } from "../src/config.js";
+import { CFG, NATIONS, CLASSES } from "../src/config.js";
 import { generateWorld } from "../src/world.js";
 import { RANKS, RANK_MAX, gearUp, cleanFx } from "../src/gear.js";
 import { allied } from "../src/society.js";
@@ -120,6 +120,7 @@ export class World extends DurableObject {
     if (num(h.xp)) o.xp = clamp(h.xp, 0, 1e6);
     for (const k of ["fx", "fy"]) if (num(h[k])) o[k] = clamp(h[k], -1, 1);
     o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0; if (h.fm === 1 || h.fm === 2) o.fm = h.fm;   // ร่างแปลง: 1 อสูร 2 มังกร
+    if (typeof h.wc === "string" && Object.hasOwn(CLASSES, h.wc)) o.wc = h.wc;      // อาวุธรองที่สลับถืออยู่ (ให้เพื่อนเห็น ไม่เปลี่ยนอาชีพของร่าง)
     if (Array.isArray(h.cv) && h.cv.length === 3 && h.cv.every(num)) o.cv = [Math.floor(h.cv[0]), clamp(h.cv[1], 0, 64), clamp(h.cv[2], 0, 64)];      // ตำแหน่งในถ้ำของปาร์ตี้ ให้เพื่อนเห็นกัน
     return o;
   }
