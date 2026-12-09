@@ -549,7 +549,7 @@ export function special(a) {
   const p = a.hero; if (!p) return false; const P = PATHS[p.nation];
   if (P.id === "shadow") {
     const out = a.allies.filter(u => u.src && u.src.sum === "shadow");
-    if (out.length) { for (const u of out) { u.src.in = true; a.allies.splice(a.allies.indexOf(u), 1); a.events.push({ type: "soul", x: u.x, y: u.y, size: 1 }); } say(a, p.x, p.y - 2.4, `เก็บเงาเข้าร่าง ${out.length} ตน`, "#b9a8ff"); a.events.push({ type: "dark", x: p.x, y: p.y, size: 2 }); return true; }
+    if (out.length) { for (const u of out) { if (!a.army.includes(u.src)) a.army.push(u.src); u.src.in = true; a.allies.splice(a.allies.indexOf(u), 1); a.events.push({ type: "soul", x: u.x, y: u.y, size: 1 }); } say(a, p.x, p.y - 2.4, `เก็บเงาเข้าร่าง ${out.length} ตน`, "#b9a8ff"); a.events.push({ type: "dark", x: p.x, y: p.y, size: 2 }); return true; }
     const inn = a.army.filter(u => u.sum === "shadow" && u.in && !u.dead);
     if (!inn.length) { const fell = a.army.filter(u => u.sum === "shadow" && u.dead).length; say(a, p.x, p.y - 2, fell ? `เงาล้มอยู่ ${fell} ตน · ใช้สกิลคืนเงาเพื่อฟื้น` : "ยังไม่มีเงาในร่าง", "#b9b4d8"); return false; }
     inn.forEach((u, k) => { u.in = false; let x = p.x + Math.cos(k * 1.3) * 1.8, y = p.y + Math.sin(k * 1.3) * 1.8; if (!walkable(a, x, y)) { x = p.x; y = p.y; } const al = fieldUnit(a, u, x, y); a.events.push({ type: "soul", x: al.x, y: al.y, size: 1 }); });
@@ -574,7 +574,7 @@ function hurtAlly(a, u, m) {
   if (u.hp > 0) return;
   if (a.buff.domain > 0 && u.tint === "shadow") { u.hp = u.max; say(a, u.x, u.y - 0.8, "ฟื้นคืน", "#b9a8ff"); return; }
   a.events.push({ type: "dark", x: u.x, y: u.y });
-  if (u.src) { if (u.src.sum === "shadow") { u.src.dead = true; say(a, u.x, u.y - 0.8, "เงาล้ม (ใช้คืนเงาได้)", "#8a86a8"); } else { const k = a.army.indexOf(u.src); if (k >= 0) a.army.splice(k, 1); if (u.src.sum === "undead") say(a, u.x, u.y - 0.8, "สลายไปตลอดกาล", "#9a9a9a"); } }
+  if (u.src) { if (u.src.sum === "shadow") { if (!a.army.includes(u.src)) a.army.push(u.src); u.src.dead = true; say(a, u.x, u.y - 0.8, "เงาล้ม (ใช้คืนเงาได้)", "#8a86a8"); } else { const k = a.army.indexOf(u.src); if (k >= 0) a.army.splice(k, 1); if (u.src.sum === "undead") say(a, u.x, u.y - 0.8, "สลายไปตลอดกาล", "#9a9a9a"); } }
   if (u.troop && a.onTroop) a.onTroop(1);              // ทหารที่รวมพลมาล้มจริง ประเทศเสียกำลังพล
   a.allies.splice(a.allies.indexOf(u), 1);
 }

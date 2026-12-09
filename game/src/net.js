@@ -29,7 +29,7 @@ export function createNet(sim, on) {
     if (m.type === "init") {
       restoreInto(sim, m.snap, base);
       net.syncing = false; net.nation = m.nation; net.players = m.players;
-      const first = !net.ready; net.ready = true;
+      const first = !net.loaded; net.loaded = net.ready = true;      // เซฟโหลดครั้งเดียวต่อการเข้าเกม ต่อใหม่ตอนเน็ตหลุดไม่เขียนทับกระเป๋าและกองทัพที่อยู่ในเครื่อง
       return on.init(m, first);
     }
     if (m.type === "kicked") { net.closed = true; return on.kicked(m.text); }
