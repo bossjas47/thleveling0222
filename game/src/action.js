@@ -474,7 +474,7 @@ function pathSkill(a, i) {
     case "execute": {
       const mx = manaMax(a.bag, lvl); if (a.mp < mx * 0.5) return fail("ต้องมีมานาครึ่งหลอดขึ้นไป");
       const t = nearest(a, 3.5); if (!t) return fail("เข้าใกล้เป้าหมายก่อน");
-      const frac = a.mp / mx; a.mp = 0;
+      const frac = Math.min(1, a.mp / mx); a.mp = 0;
       const big = !!(t.inst || BOSSY[t.kind] || (t.beast && (t.beast.world || t.beast.dg !== undefined)) || t.pyl);
       const d = Math.hypot(t.x - p.x, t.y - p.y) || 1;
       if (t.pvp) hit(a, t, base * 5 * frac, (t.x - p.x) / d, (t.y - p.y) / d);
