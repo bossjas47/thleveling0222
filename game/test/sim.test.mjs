@@ -661,10 +661,10 @@ console.log("ผ่าน");
   const p = s.people.find(q => q.nation === 5 && q.alive); p.cls = "sword"; p.lvl = 1; p.xp = 0; a.onSlay = () => {}; ACT.enter(a, p);
   const h = HN.H(a.bag), hp0 = ACT.maxHp(a, p);
   ok(HN.rankOf(h) === 0 && HN.statLeft(h) === 0 && !HN.addStat(a.bag, "str") && !HN.learn(a.bag, "edge"), "เริ่มต้นต้องไม่มีแต้ม");
-  h.lvls = 10; ok(HN.statLeft(h) === 20 && HN.skillLeft(h) === 5, "แต้มจากเลเวลผิด");
+  h.lvls = 10; ok(HN.statLeft(h) === 30 && HN.skillLeft(h) === 5, "แต้มจากเลเวลผิด");
   ok(!HN.learn(a.bag, "crit") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "crit"), "ผังสกิลต้องเรียนตามลำดับ");
   for (let i = 0; i < 5; i++) HN.addStat(a.bag, "vit");
-  ok(ACT.maxHp(a, p) > hp0 * 1.14 && HN.mods(a.bag, "sword").atk > 1.05 && HN.mods(a.bag, "sword").crit >= 0.05, "แต้มและสกิลต้องมีผล");
+  ok(ACT.maxHp(a, p) > hp0 * 1.08 && HN.mods(a.bag, "sword").atk > 1.03 && HN.mods(a.bag, "sword").crit >= 0.03, "แต้มและสกิลต้องมีผล");
   ok(!HN.advance(a.bag, "sword", 19, 0) && HN.advance(a.bag, "sword", 20, 1) && !HN.advance(a.bag, "sword", 30, 0) && HN.mods(a.bag, "sword").atk > 1.3 && HN.mods(a.bag, "bow").atk < 1.1, "คลาสขั้นสูงผิด");
   // ภารกิจและค่าหัว
   const qs = HN.quests(a.bag, w.seed, s.t); ok(qs.length === 3 && HN.claimQuest(a.bag, 0) === null, "ภารกิจต้องมี 3 และยังรับไม่ได้");
@@ -675,8 +675,8 @@ console.log("ผ่าน");
   // ตีบวก อัญมณี ชุด
   const it = { slot: "weapon", q: 2, lvl: 3, atk: 10, name: "ทดสอบ", set: 0 }; a.bag.gold = 1e6; let n = 0;
   while ((it.up || 0) < 10 && n++ < 3000) HN.upgrade(a.bag, it, a.rand());
-  ok(it.up === 10 && HN.itemStat(it, "atk") === 18 && !HN.upgrade(a.bag, it, 0).ok, "ตีบวกถึง +10 ผิด");
-  ok(!HN.socket(a.bag, it, "atk"), "ไม่มีอัญมณีต้องฝังไม่ได้"); h.gems = 1; ok(HN.socket(a.bag, it, "atk") && HN.itemStat(it, "atk") > 18 && h.gems === 0, "ฝังอัญมณีผิด");
+  ok(it.up === 10 && HN.itemStat(it, "atk") === 15 && !HN.upgrade(a.bag, it, 0).ok, "ตีบวกถึง +10 ผิด");
+  ok(!HN.socket(a.bag, it, "atk"), "ไม่มีอัญมณีต้องฝังไม่ได้"); h.gems = 1; ok(HN.socket(a.bag, it, "atk") && HN.itemStat(it, "atk") > 15 && h.gems === 0, "ฝังอัญมณีผิด");
   a.bag.eq = { weapon: it, armor: { slot: "armor", q: 1, lvl: 1, def: 1, hp: 5, set: 0 } }; const c2 = HN.mods(a.bag, "sword").crit;
   a.bag.eq.charm = { slot: "charm", q: 1, lvl: 1, hp: 5, set: 0 }; ok(Math.abs(HN.mods(a.bag, "sword").crit - c2 - 0.08) < 1e-9 && HN.setsWorn(a.bag).length === 1, "โบนัสชุดผิด");
   const got = HN.achieve(a.bag).map(t => t.id); ok(got.includes("u2") && got.includes("r2") && got.includes("a1") && h.title && HN.achieve(a.bag).length === 0, "ฉายาผิด");
@@ -856,10 +856,11 @@ console.log("ผ่าน");
   h.kills = 15; ok(HN.asSync(bag, 2, null).length === 0, "เลเวลไม่ถึงต้องยังล็อก"); ok(HN.asSync(bag, 3, null)[0] === 3 && HN.asLv(bag, 3) === 1, "ปลดสกิลอาชีพไม่ได้");
   h.elites = 3; HN.asSync(bag, 8, null); ok(HN.asLv(bag, 0) === 1 && !HN.asLv(bag, 1), "ปลดสกิลสาย 1 ผิด");
   HN.asSync(bag, 30, { tower: 5, bossKills: 1 }); ok(HN.asLv(bag, 1) === 1 && HN.asLv(bag, 2) === 1, "ปลดสกิลสาย 2 3 ผิด");
-  h.lvls = 4; ok(HN.skillLeft(h) === 2 && HN.asUp(bag, 3) && HN.asLv(bag, 3) === 2 && HN.skillLeft(h) === 1, "ฝึกสกิลผิด");
-  ok(!HN.asUp(bag, 3), "ระดับ 3 ต้องใช้ตำรา"); h.books = 1; ok(HN.asUp(bag, 3) && h.books === 0 && HN.skillLeft(h) === 0, "ใช้ตำราผิด");
+  ok(!HN.asUp(bag, 3), "ความชำนาญไม่ถึงต้องยังไม่ขึ้นระดับ"); let up = 0; for (let k = 0; k < 30; k++) up = HN.asUse(bag, 3) || up;
+  ok(up === 2 && HN.asLv(bag, 3) === 2, "ใช้ครบ 30 ครั้งต้องขึ้นระดับ 2 เอง");
+  for (let k = 0; k < 80; k++) HN.asUse(bag, 3); ok(HN.asLv(bag, 3) === 2 && !HN.asUp(bag, 3), "ระดับ 3 ต้องใช้ตำรา"); h.books = 1; ok(HN.asUp(bag, 3) && h.books === 0 && HN.asLv(bag, 3) === 3, "ใช้ตำราผิด");
   ok(Math.abs(HN.asPow(1) - 0.6) < 1e-9 && Math.abs(HN.asPow(5) - 1) < 1e-9 && Math.abs(HN.asCd(5) - 1) < 1e-9, "ความแรงตามระดับผิด");
-  bag.gold = 100; HN.reset(bag); ok(HN.asLv(bag, 3) === 1 && h.books === 1 && HN.skillLeft(h) === 2, "ล้างแต้มต้องคืนตำรา");
+  { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk > 1.9 && m.atk < 2.3, `ทุ่มพลัง 180 แต้มต้องไม่เกินราว 2 เท่า (${m.atk})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
   const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50 } }; HN.asSync(old, 4, null); ok(HN.asLv(old, 3) === 1 && HN.asLv(old, 0) === 1 && !HN.asLv(old, 1), "ผู้เล่นเก่าต้องได้ช่องตามเลเวล");
   let k = 1; for (let i = 0; i < 31; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
   console.log("ความยากของการเติบโต: ผ่าน");

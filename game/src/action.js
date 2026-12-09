@@ -5,7 +5,7 @@ import { T, passable } from "./world.js";
 import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
 import { cursed } from "./peril.js";
-import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, asLv, asPow, asCd, asSync, tire, AS_REQ } from "./hunter.js";
+import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, asLv, asPow, asCd, asSync, asUse, tire, AS_REQ } from "./hunter.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
 const HABITAT = {
@@ -165,7 +165,7 @@ function spawn(a) {
 function hit(a, m, dmg, kx, ky) {
   const p = a.hero;
   dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2)));
-  const hm = M(a, p), crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg *= 2;
+  const hm = M(a, p), crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg = Math.round(dmg * hm.critMul);
   if (!m.pvp && m.hp < m.max * 0.3) dmg = Math.round(dmg * hm.exec);
   if (hm.leech && p.hp > 0) p.hp = Math.min(maxHp(a, p), p.hp + Math.max(1, Math.round(dmg * hm.leech)));
   if (a.buff.hunt > 0 && m.hp < m.max * 0.4) dmg *= 2;
@@ -254,8 +254,14 @@ function attack(a) {
   else { sweep(a, p.x, p.y, k.range, power(a, p), dir, k.arc); a.events.push({ type: "slash", x: p.x + a.face.x * 0.8, y: p.y - 0.4 + a.face.y * 0.8, ang: dir, size: k.range }); }
 }
 
+// ความชำนาญสกิล: นับเฉพาะตอนมีศัตรูอยู่ใกล้ (กดเล่นในเมืองไม่ขึ้น)
+function train(a, i) {
+  const p = a.hero; if (!a.monsters.some(m => m.hp > 0 && Math.abs(m.x - p.x) < 9 && Math.abs(m.y - p.y) < 9)) return;
+  const L = asUse(a.bag, i); if (!L) return;
+  const nm = i === 3 ? CLASSES[p.cls].skill.name : PATHS[p.nation].skills[i].name; say(a, p.x, p.y - 3.1, `${nm} ระดับ ${L}`, "#c79bff"); a.events.push({ type: "levelup", x: p.x, y: p.y }); if (a.onSkill) a.onSkill(nm, L);
+}
 function skill(a) {
-  const p = a.hero, c = CLASSES[p.cls], sk = c.skill, SL = asLv(a.bag, 3), dmg = power(a, p) * sk.power * skillPower(a.sim.nations[p.nation], 3) * (sk.type === "heal" || sk.type === "guard" ? 1 : asPow(SL));
+  const p = a.hero, c = CLASSES[p.cls], sk = c.skill, SL = asLv(a.bag, 3), dmg = power(a, p) * sk.power * skillPower(a.sim.nations[p.nation], 3) * (sk.type === "heal" || sk.type === "guard" ? 1 : asPow(SL) * M(a, p).skill);
   const tgt = nearest(a, Math.max(sk.radius, 7));
   if (tgt && sk.type !== "heal" && sk.type !== "guard" && sk.type !== "spin") { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
   const dir = Math.atan2(a.face.y, a.face.x);
@@ -286,7 +292,7 @@ function skill(a) {
 
 // สกิลประจำสาย ช่อง i = 0..2
 function pathSkill(a, i) {
-  const p = a.hero, path = PATHS[p.nation], sk = path.skills[i], base = power(a, p) * skillPower(a.sim.nations[p.nation], i) * asPow(asLv(a.bag, i));
+  const p = a.hero, path = PATHS[p.nation], sk = path.skills[i], base = power(a, p) * skillPower(a.sim.nations[p.nation], i) * asPow(asLv(a.bag, i)) * M(a, p).skill;
   const tgt = nearest(a, 9);
   if (tgt) { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
   const dir = Math.atan2(a.face.y, a.face.x);
@@ -423,8 +429,8 @@ export function update(a, dt, input) {
   }
   if (input.attack && a.atkCd <= 0) attack(a);
   if (!a.bag.h || !a.bag.h.as) asSync(a.bag, p.lvl, a.sim.nations[p.nation]);
-  if (input.skill && a.skillCd <= 0 && skillOpen(a, 3)) skill(a);
-  if (input.path >= 0 && a.pcd[input.path] <= 0 && skillOpen(a, input.path) && pathSkill(a, input.path)) a.pcd[input.path] = PATHS[p.nation].skills[input.path].cd * skillCd(a.sim.nations[p.nation], input.path) * asCd(asLv(a.bag, input.path));
+  if (input.skill && a.skillCd <= 0 && skillOpen(a, 3)) { skill(a); train(a, 3); }
+  if (input.path >= 0 && a.pcd[input.path] <= 0 && skillOpen(a, input.path) && pathSkill(a, input.path)) { a.pcd[input.path] = PATHS[p.nation].skills[input.path].cd * skillCd(a.sim.nations[p.nation], input.path) * M(a, p).cd * asCd(asLv(a.bag, input.path)); train(a, input.path); }
   if (input.potion && a.bag.potions > 0 && p.hp < maxHp(a, p)) { a.bag.potions--; const amt = Math.round(maxHp(a, p) * (perk(a.sim.nations[p.nation], 60) ? 0.75 : 0.5) * M(a, p).potion); p.hp = Math.min(maxHp(a, p), p.hp + amt); say(a, p.x, p.y - 1.2, `+${amt}`, "#7dff9a"); a.events.push({ type: "heal", x: p.x, y: p.y }); }
   if (a.calm > 5) p.hp = Math.min(maxHp(a, p), p.hp + maxHp(a, p) * (perk(a.sim.nations[p.nation], 30) ? 0.06 : 0.03) * dt);
 
