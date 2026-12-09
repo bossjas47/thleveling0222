@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แผนรีเวิร์กผังสกิล</title>
+<meta name="claude:search" content="แผนรีเวิร์กผังสกิลติดตัวของเกมเจ็ดอาณาจักร เปลี่ยนรายการ 9 สกิลเป็นแผนภูมิวิญญาณ 5 สาย 65 จุด พร้อมแก่นแท้ให้เลือกและแก่นสายเลือดของแต่ละเผ่า มีหน้าจอตัวอย่างแบบมือถือที่แตะเรียนสกิลได้จริง ตารางทุกจุด กราฟแต้ม และแผนลงมือ 4 ระยะ คล้ายผังพาสซีฟในเกม RPG">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game screen pitched to friends, then a dense design doc
+   IDEA the in-game hero sheet itself: brown leather panels, gold lettering, glowing nodes
+   PICTURE a working phone mockup of the new soul tree, tap to learn, keystone choice, undo
+   COLOUR night-brown ground #140f0b, parchment ink, gold #f0c35a, five branch colours
+   TYPE Kanit for titles, Noto Sans Thai for text
+   LAYOUT laptop: phone left, finding and key figures right; phone: title, mockup, figures */
+:root{color-scheme:dark;--bg:#140f0b;--p1:#211912;--p2:#2b2119;--p3:#36291e;--ln:#4a3a2b;--ink:#f1e6cc;--mut:#bba98a;--gold:#f0c35a;--good:#8fe08a;--bad:#ff8a7a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Kanit,"Noto Sans Thai",sans-serif;font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px);color:var(--gold)}
+h2{font-size:clamp(24px,3vw,30px);color:var(--gold);margin-bottom:12px}
+h3{font-size:19px}
+p{margin:0 0 12px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(16px,4vw)}
+.band{padding-block:clamp(28px,4vw,56px)}
+.band+.band{border-top:1px solid #2a2017}
+.first{display:grid;grid-template-columns:400px minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start;padding-top:clamp(20px,3vw,40px)}
+.lead{font-size:18px;color:var(--ink);max-width:60ch;margin-top:14px}
+.note{font-size:13px;color:var(--mut)}
+.kf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0}
+.kf div{background:var(--p1);border:1px solid var(--ln);border-radius:14px;padding:14px 16px}
+.kf b{display:block;font:600 clamp(26px,3.4vw,34px)/1.1 Kanit,sans-serif;color:var(--gold);white-space:nowrap}
+.kf span{font-size:14px;color:var(--mut)}
+.leg{display:grid;gap:6px;margin-top:14px}
+.leg div{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--p1);border-left:4px solid var(--c)}
+.leg svg{width:22px;height:22px;color:var(--c)}
+.leg b{color:var(--c)}
+.leg span{color:var(--mut);font-size:14px;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.chip{border:1px solid var(--ln);border-radius:999px;padding:4px 12px;font-size:14px;background:var(--p1)}
+/* phone */
+.phone{position:relative;height:780px;border-radius:34px;padding:10px;background:#0b0806;box-shadow:0 0 0 1px #3a2d22,0 24px 60px #000c}
+.sheet{position:relative;height:100%;border-radius:26px;overflow:hidden;background:linear-gradient(#271d15,#1d1610);border:1px solid #4a3a2b;display:flex;flex-direction:column}
+.sh-h{display:flex;align-items:center;gap:10px;padding:14px 14px 6px}
+.sh-h h3{flex:1;font-size:21px;color:var(--gold)}
+.pts{font:600 15px Kanit,sans-serif;color:#1d1408;background:var(--gold);border-radius:999px;padding:3px 12px;white-space:nowrap}
+.pts.zero{background:var(--p3);color:var(--mut)}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--ln);background:var(--p3);color:var(--ink);font:600 17px Kanit,sans-serif;cursor:pointer}
+.tools{display:flex;gap:6px;padding:4px 14px 8px;align-items:center}
+.tools button{min-height:34px;border-radius:10px;border:1px solid var(--ln);background:var(--p2);color:var(--ink);font:600 14px "Noto Sans Thai",sans-serif;padding:0 12px;cursor:pointer}
+.tools button.on{background:#4a3818;border-color:var(--gold);color:var(--gold)}
+.tools .sp{flex:1}
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:0 10px 8px;border-bottom:1px solid #3a2d22}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 4px;border-radius:12px;border:1px solid transparent;background:none;color:var(--mut);font:600 12px "Noto Sans Thai",sans-serif;cursor:pointer}
+.tab svg{width:26px;height:26px;color:var(--c)}
+.tab.on{background:var(--p3);border-color:var(--c);color:var(--ink)}
+.tab i{font-style:normal;font-size:12px;color:var(--c)}
+.tab .dot{position:absolute;top:3px;right:8px;width:9px;height:9px;border-radius:50%;background:#ff5a4a;box-shadow:0 0 0 2px #271d15}
+.tree{position:relative;flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.tree svg.ln{position:absolute;left:0;top:0;pointer-events:none}
+.rail{position:absolute;left:6px;width:44px;text-align:center;font-size:12px;line-height:1.3;color:var(--mut)}
+.rail b{display:block;font:600 18px Kanit,sans-serif;color:var(--mut)}
+.rail.ok b{color:var(--c)}
+.rail svg{width:13px;height:13px;vertical-align:-2px}
+.nd{position:absolute;transform:translate(-50%,-25px);display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;color:var(--ink);cursor:pointer;width:104px}
+.nd.k-n{transform:translate(-50%,-29px)}
+.nd.k-k,.nd.k-c{transform:translate(-50%,-35px)}
+.sh{position:relative;display:grid;place-items:center;width:50px;height:50px;background:var(--c);border-radius:50%}
+.sh::after{content:"";position:absolute;inset:3px;border-radius:inherit;clip-path:inherit;background:#1c1510}
+.sh svg{position:relative;z-index:1;width:24px;height:24px;color:var(--c)}
+.k-n .sh{width:58px;height:58px;border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.k-n .sh::after{inset:4px}
+.k-k .sh,.k-c .sh{width:70px;height:70px;border-radius:0;clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%)}
+.k-k .sh::after,.k-c .sh::after{inset:4px}
+.k-k .sh svg{width:30px;height:30px}
+.nd.lk{--c:#54473a}
+.nd.lk .sh svg{opacity:.55}
+.nd.pa .sh::after{background:color-mix(in srgb,var(--c) 28%,#1c1510)}
+.nd.fu .sh::after{background:color-mix(in srgb,var(--c) 45%,#1c1510)}
+.nd.fu .sh svg{color:#fff6dc}
+.nd.av .sh{animation:glow 1.6s ease-in-out infinite}
+@keyframes glow{50%{transform:scale(1.07)}}
+.nd.sel .nm{outline:2px solid var(--gold)}
+.pip{display:flex;gap:3px;margin-top:4px;padding:0 4px;height:9px;align-items:center;background:#221a13;border-radius:5px}
+.pip i{width:7px;height:7px;border-radius:50%;background:#4b3d30}
+.pip i.on{background:var(--c);box-shadow:0 0 6px var(--c)}
+.nm{margin-top:4px;padding:1px 6px;border-radius:6px;background:#221a13;font-size:13px;line-height:1.3;text-align:center;max-width:104px}
+.lk .nm{color:var(--mut)}
+.pick{position:absolute;transform:translate(-50%,-50%);font:600 13px Kanit,sans-serif;color:var(--gold);background:#221a13;border:1px dashed #6b5432;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.pop{position:absolute;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;border:3px solid var(--c);pointer-events:none;animation:pop .6s ease-out forwards}
+@keyframes pop{from{transform:scale(.4);opacity:1}to{transform:scale(1.5);opacity:0}}
+.sum{display:flex;gap:6px;align-items:center;overflow-x:auto;padding:8px 12px;border-top:1px solid #3a2d22;background:#1a140e;font-size:13px;white-space:nowrap;scrollbar-width:none}
+.sum>*{flex:none}
+.sum span{border-radius:999px;padding:2px 9px;background:var(--p3)}
+.sum em{font-style:normal;color:var(--mut)}
+.card{position:absolute;left:8px;right:8px;bottom:8px;max-height:72%;overflow-y:auto;background:#2e2319;border:1px solid #6b5432;border-radius:18px;padding:14px;box-shadow:0 -10px 30px #000a;z-index:5}
+.card[hidden],.modal[hidden]{display:none}
+.c-h{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.c-h .sh{flex:none;transform:scale(.8)}
+.c-h b{display:block;font:600 18px Kanit,sans-serif}
+.c-h small{color:var(--mut);font-size:13px}
+.c-h .grow{flex:1}
+.card p{font-size:15px;margin:0 0 8px}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.now{background:#1c1510;border-radius:10px;padding:8px 10px;font-size:14px;margin-bottom:8px}
+.req{list-style:none;margin:0 0 10px;padding:0;font-size:14px}
+.req li{padding:2px 0;color:var(--mut)}
+.req li.ok::before{content:"✓ ";color:var(--good)}
+.req li.no{color:var(--bad)}
+.req li.no::before{content:"✕ "}
+.btn{width:100%;min-height:46px;border-radius:12px;border:0;background:linear-gradient(#f6d27a,#d9a23e);color:#2a1b08;font:600 17px Kanit,sans-serif;cursor:pointer}
+.btn:disabled{background:#3d3127;color:var(--mut);cursor:default}
+.btn.ghost{background:var(--p3);color:var(--ink);border:1px solid var(--ln)}
+.modal{position:absolute;inset:0;background:#0009;display:grid;place-items:center;padding:16px;z-index:9}
+.modal>div{background:#2e2319;border:1px solid #8a6a3a;border-radius:18px;padding:18px;max-width:340px}
+.modal h4{font-size:20px;color:var(--gold);margin-bottom:8px}
+.modal .row{display:flex;gap:8px;margin-top:12px}
+.toast{position:absolute;left:50%;top:118px;transform:translateX(-50%);background:#000c;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:5px 14px;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none;z-index:8}
+.toast.on{opacity:1}
+.core{padding:14px}
+.core-big{display:flex;gap:14px;align-items:center;background:var(--p2);border:1px solid var(--ln);border-radius:16px;padding:12px}
+.core-big .nd{position:static;transform:none;width:84px;flex:none}
+.core-big .nm{display:none}
+.core-r{list-style:none;padding:0;margin:12px 0}
+.core-r li{display:flex;gap:10px;padding:8px 10px;border-radius:10px;font-size:14px;color:var(--mut)}
+.core-r li.on{background:#2a2015;color:var(--ink)}
+.core-r b{white-space:nowrap;color:var(--c)}
+.core-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.core-g div{background:var(--p1);border:1px solid #342819;border-radius:12px;padding:8px 10px;font-size:13px;color:var(--mut)}
+.core-g b{display:block;color:var(--ink);font-size:14px}
+/* document */
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.fig{position:relative;min-height:300px;background:var(--p1);border:1px solid var(--ln);border-radius:16px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:13px "Noto Sans Thai",sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--p1);stroke-width:4px}
+ul.pl{padding-left:20px;margin:0 0 12px}
+ul.pl li{margin-bottom:6px}
+.tbls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr));gap:24px}
+.tb h3{color:var(--c);display:flex;gap:8px;align-items:center}
+.tb h3 svg{width:22px;height:22px}
+.tb p{color:var(--mut);font-size:14px;margin:4px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mut);font-weight:600;border-bottom:1px solid var(--ln);padding:6px 6px}
+td{border-bottom:1px solid #2c221a;padding:7px 6px;vertical-align:top}
+td small{display:block;color:var(--mut);font-size:13px}
+td.t{font:600 15px Kanit,sans-serif;color:var(--c);width:34px}
+.scroll{overflow-x:auto}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.steps div{background:var(--p1);border:1px solid var(--ln);border-radius:16px;padding:16px}
+.steps b{display:block;font:600 20px Kanit,sans-serif;color:var(--gold);margin-bottom:6px}
+.steps ul{padding-left:18px;margin:0;font-size:15px}
+.dec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.dec div{background:var(--p1);border:1px solid var(--ln);border-radius:16px;padding:16px}
+.dec h3{color:var(--ink);margin-bottom:8px}
+.dec .rec{color:var(--gold)}
+.shape{display:inline-grid;place-items:center;vertical-align:middle;margin-right:6px}
+.shape .sh{transform:scale(.55);margin:-12px}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:960px){.first{grid-template-columns:minmax(0,1fr)}.phone{max-width:430px;margin:0 auto;width:100%}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.cols,.dec{grid-template-columns:minmax(0,1fr)}.phone{padding:0;border-radius:22px;height:740px;box-shadow:none}.sheet{border-radius:22px}.steps{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.nd.av .sh,.pop{animation:none}.toast{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-sword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M14.5 3.5h6v6L10 20l-6-6zM7 13l4 4M3.5 20.5l3-3"/></symbol>
+<symbol id="i-crit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+<symbol id="i-skull" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 11a7 7 0 0 1 14 0v3l-2 1v3H7v-3l-2-1z"/><circle cx="9.5" cy="11.5" r="1.6"/><circle cx="14.5" cy="11.5" r="1.6"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-8-4.6-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.4 12 20 12 20z"/></symbol>
+<symbol id="i-drop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3s6 7 6 11.5a6 6 0 0 1-12 0C6 10 12 3 12 3z"/></symbol>
+<symbol id="i-hourglass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3h10M7 21h10M8 3c0 6 8 5 8 9s-8 3-8 9M16 3c0 6-8 5-8 9s8 3 8 9"/></symbol>
+<symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5.5c3.5-1.5 6.5-1 9 1 2.5-2 5.5-2.5 9-1V19c-3.5-1.5-6.5-1-9 1-2.5-2-5.5-2.5-9-1zM12 6.5V20"/></symbol>
+<symbol id="i-wind" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h7"/></symbol>
+<symbol id="i-coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V4h13l-3 4.5 3 4.5H5"/></symbol>
+<symbol id="i-crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17h18l-1.5-10-4.5 4-3-6-3 6-4.5-4zM4 21h16"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.6-.7z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3c1 4.5 6 6 6 11a6 6 0 0 1-12 0c0-3 1.5-4.5 3-6 0 2 1 3.2 2.2 3.2C11.2 8 10.5 5.5 12 3z"/></symbol>
+<symbol id="i-snow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 4l3 2.5L15 4M9 20l3-2.5 3 2.5"/></symbol>
+<symbol id="i-gem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3.5h12L22 9 12 21.5 2 9zM2 9h20M9 3.5 12 9l3-5.5M12 9v12.5"/></symbol>
+<symbol id="i-orb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M8 12a4 4 0 0 1 4-4M12 16a4 4 0 0 0 4-4"/></symbol>
+<symbol id="i-thorn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l2 6.5 6-3-3.5 5.5 6.5 1-6.5 2 3.5 5.5-6-3L12 22l-2-6.5-6 3 3.5-5.5L1 12l6.5-2L4 4.5l6 3z"/></symbol>
+<symbol id="i-shatter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 3l-1.5 6 3 3-2 4 .5 5"/></symbol>
+<symbol id="i-combo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 19 19 5M3 13 13 3M11 21 21 11"/></symbol>
+<symbol id="i-claw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 20c1-6 3-11 7-16M10 21c1-5 3-9 7-13M14 21c1-3 2.5-6 6-9"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+</defs></svg>
+
+<div class="wrap">
+<section class="first band" id="top">
+  <div class="phone" aria-label="หน้าจอตัวอย่างแผนภูมิวิญญาณ">
+    <div class="sheet">
+      <div class="sh-h"><h3>แผนภูมิวิญญาณ</h3><span class="pts" id="pts"></span><button class="ib" id="help" aria-label="วิธีเล่น">?</button></div>
+      <div class="tools"><button id="set0" class="on">ชุด 1</button><button id="set1">ชุด 2</button><span class="sp"></span><button id="undo">ย้อน</button><button id="clr">ล้างผัง</button></div>
+      <nav class="tabs" id="tabs"></nav>
+      <div class="tree" id="tree"></div>
+      <div class="sum" id="sum"></div>
+      <div class="card" id="card" hidden></div>
+      <div class="modal" id="modal" hidden></div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+  <div>
+    <h1>รีเวิร์กผังสกิลติดตัว: แผนภูมิวิญญาณ</h1>
+    <p class="lead">ผังเดิมมี 9 สกิล รวม 27 แต้ม และเต็มตั้งแต่ราวเลเวล 45 หลังจากนั้นแต้มก็กองทิ้งไว้เฉย ๆ ผังใหม่มี 5 สาย 65 จุด กับแก่นสายเลือดของแต่ละเผ่า ใช้แต้มรวม 210 แต้ม แต่เลเวล 200 ได้แต้มแค่ราว 130 แต้ม เลยลงได้เต็มราว 3 สายจาก 5 ทุกคนต้องเลือกทางของตัวเอง</p>
+    <p class="note">หน้าจอทางซ้ายกดเล่นได้จริง แตะจุดเพื่อดูรายละเอียดแล้วกดเรียน ตัวอย่างเป็นจักรพรรดิเงา เลเวล 124 ระดับนักล่า A</p>
+    <div class="kf">
+      <div><b>9 → 65</b><span>จุดสกิลในผัง</span></div>
+      <div><b>27 → 210</b><span>แต้มที่ผังรับได้</span></div>
+      <div><b>~130</b><span>แต้มที่ได้จริงเมื่อเลเวล 200</span></div>
+      <div><b>10 + 7</b><span>แก่นแท้ให้เลือก และแก่นสายเลือดของ 7 เผ่า</span></div>
+    </div>
+    <h3>สิ่งที่เปลี่ยนในทุกบิลด์</h3>
+    <ul class="pl">
+      <li>สายใหม่ 2 สาย: <b style="color:#3cc8b4">พเนจร</b> สายความเร็ว แดช และของรางวัล กับ <b style="color:#e8b64a">จอมทัพ</b> สายทหาร เงา และปาร์ตี้</li>
+      <li>ปลายสายมี <b>แก่นแท้</b> ให้เลือก 1 ใน 2 อัน แรงมากแต่มีข้อเสีย ทั้งผังใส่ได้สูงสุด 2 อัน</li>
+      <li>กลางผังเป็น <b>แก่นสายเลือด</b> ที่เปลี่ยนสกิลประจำเผ่าของคุณ ชาวเงาจะได้ "เงาซ้อนเงา"</li>
+      <li>หน้าจอใหม่เป็นผังจริงแบบมีเส้นเชื่อม แตะดูผลตอนนี้กับขั้นถัดไป กดย้อนได้ และเก็บผังได้ 2 ชุด</li>
+    </ul>
+    <div class="leg" id="leg"></div>
+  </div>
+</section>
+
+<section class="band" id="why">
+  <div class="cols">
+    <div>
+      <h2>ผังเดิมตันตั้งแต่เลเวล 45</h2>
+      <ul class="pl">
+        <li><b>เต็มเร็วเกินไป:</b> ได้ 1 แต้มทุก 2 เลเวล บวก 2 แต้มต่อระดับนักล่า ผังรับได้แค่ 27 แต้ม เลยเต็มตั้งแต่ราวเลเวล 45 อีก 155 เลเวลที่เหลือไม่มีอะไรให้ลง</li>
+        <li><b>ไม่มีทางเลือกจริง:</b> สุดท้ายทุกคนก็ได้ครบทั้ง 9 สกิล บิลด์ของทุกคนเลยเหมือนกันหมด</li>
+        <li><b>เป็นแค่ตัวเลข %:</b> ไม่มีจุดไหนเปลี่ยนวิธีเล่น และไม่เกี่ยวกับระบบที่มีอยู่แล้ว เช่น แดช ปัดป้อง สถานะ คอมโบ ทหาร หรือแปลงร่าง</li>
+        <li><b>หน้าจอเป็นรายการยาว:</b> มองไม่เห็นว่าสายไหนต่อกับอะไร และไม่รู้ว่าเรียนแล้วได้อะไรเพิ่ม</li>
+      </ul>
+      <p class="note">ช่วงเลเวลที่ได้แต่ละระดับนักล่าเป็นค่าประมาณจากการเล่นทั่วไป</p>
+    </div>
+    <div class="fig" id="fig" role="img" aria-label="กราฟแต้มที่ได้ตามเลเวล เทียบกับแต้มที่ผังเดิมและผังใหม่รับได้"></div>
+  </div>
+</section>
+
+<section class="band" id="rules">
+  <h2>โครงสร้างผังใหม่</h2>
+  <div class="cols">
+    <div>
+      <h3 style="margin-bottom:8px">จุด 3 แบบ</h3>
+      <ul class="pl" id="shapes"></ul>
+      <h3 style="margin:16px 0 8px">กฎของผัง</h3>
+      <ul class="pl">
+        <li>แต่ละสายมี 5 ชั้น ต้องเรียนจุดที่มีเส้นต่อมาจากชั้นก่อนอย่างน้อย 1 ขั้น</li>
+        <li>แก่นแท้เลือกได้สายละ 1 อัน ทั้งผังมีได้สูงสุด 2 อัน และใช้อันละ 5 แต้ม</li>
+        <li>แก่นสายเลือดมี 3 ขั้น ขั้นละ 4 แต้ม ปลดเมื่อใช้แต้มรวม 30 แต้มขึ้นไปและเลเวล 60</li>
+        <li>ทุกอย่างในผังติดตัวผู้เล่น ไม่ว่าจะสิงร่างไหนก็ได้ผลเหมือนผังเดิม</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="margin-bottom:8px">เงื่อนไขปลดแต่ละชั้น</h3>
+      <div class="scroll"><table><thead><tr><th>ชั้น</th><th>ใช้แต้มในสายนั้น</th><th>เลเวล</th><th>มีอะไร</th></tr></thead><tbody>
+        <tr><td class="t" style="--c:var(--gold)">I</td><td>0</td><td>1</td><td>จุดเล็กพื้นฐาน 2 จุด</td></tr>
+        <tr><td class="t" style="--c:var(--gold)">II</td><td>5</td><td>20</td><td>จุดเด่นแรกของสาย</td></tr>
+        <tr><td class="t" style="--c:var(--gold)">III</td><td>12</td><td>50</td><td>กลไกเฉพาะสาย</td></tr>
+        <tr><td class="t" style="--c:var(--gold)">IV</td><td>20</td><td>90</td><td>ตัวต่อยอดบิลด์</td></tr>
+        <tr><td class="t" style="--c:var(--gold)">V</td><td>28</td><td>120</td><td>แก่นแท้ เลือก 1 ใน 2</td></tr>
+      </tbody></table></div>
+      <h3 style="margin:16px 0 8px">แต้มมาจากไหน</h3>
+      <div class="scroll"><table><thead><tr><th>แหล่ง</th><th style="text-align:right">แต้ม</th></tr></thead><tbody>
+        <tr><td>เลเวลอัป ทุก 2 เลเวล (เหมือนเดิม)</td><td style="text-align:right">สูงสุด 100</td></tr>
+        <tr><td>เลื่อนระดับนักล่า E ถึง S ระดับละ 2 (เหมือนเดิม)</td><td style="text-align:right">10</td></tr>
+        <tr><td>เลื่อนขั้นอาชีพ ขั้น 2 และขั้น 3 ครั้งละ 3 (ใหม่)</td><td style="text-align:right">6</td></tr>
+        <tr><td>หอคอยนิรันดร์ชั้น 50 100 150 200 ชั้นละ 2 (ใหม่)</td><td style="text-align:right">8</td></tr>
+        <tr><td>ปราบบอสเรดครั้งแรก 3 ตัว ตัวละ 2 (ใหม่)</td><td style="text-align:right">6</td></tr>
+        <tr><td><b>รวมที่เลเวล 200</b></td><td style="text-align:right"><b>~130</b></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="nodes">
+  <h2>ทุกจุดในผัง</h2>
+  <p class="note" style="margin-bottom:18px">ตัวเลขเป็นค่าตั้งต้น จะปรับสมดุลอีกรอบหลังเพื่อน ๆ ได้ลองเล่น</p>
+  <div class="tbls" id="tbls"></div>
+</section>
+
+<section class="band" id="blood">
+  <h2>แก่นสายเลือด 7 เผ่า</h2>
+  <p>อยู่กลางผัง เป็นจุดเดียวที่ต่างกันไปตามประเทศของผู้เล่น ขั้นละ 4 แต้ม ขั้น 3 จะเปลี่ยนกลไกของสกิลประจำเผ่า</p>
+  <div class="scroll"><table id="bloodT"><thead><tr><th>เผ่า</th><th>แก่น</th><th>ขั้น 1</th><th>ขั้น 2</th><th>ขั้น 3</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section class="band" id="ui">
+  <div class="cols">
+    <div>
+      <h2>หน้าจอใหม่ทำงานยังไง</h2>
+      <ul class="pl">
+        <li><b>แถบสายด้านบน:</b> มีตราประจำ 5 สายกับแก่นสายเลือด แต่ละอันบอกแต้มที่ลงไปแล้ว ถ้ามีจุดที่เรียนได้จะขึ้นจุดแดง</li>
+        <li><b>ผัง:</b> รางด้านซ้ายบอกชั้นและเงื่อนไข เส้นเชื่อมจะเรืองแสงเป็นสีของสายเมื่อเรียนแล้ว จุดที่เรียนได้จะเต้นเบา ๆ จุดที่ยังล็อกเป็นสีเทา</li>
+        <li><b>รูปทรงบอกชนิด:</b> วงกลมคือจุดเล็ก สี่เหลี่ยมข้าวหลามตัดคือจุดเด่น หกเหลี่ยมคือแก่นแท้ เม็ดใต้จุดบอกขั้นที่เรียนแล้ว</li>
+        <li><b>แตะเพื่อดู ไม่ใช่แตะเพื่อเรียน:</b> การ์ดด้านล่างบอกผลตอนนี้กับขั้นถัดไป บอกเงื่อนไขที่ยังขาด แล้วค่อยกดปุ่มเรียน กันแต้มหายเพราะแตะพลาด</li>
+        <li><b>แก่นแท้มีหน้ายืนยัน:</b> โชว์ข้อดีเป็นสีเขียว ข้อเสียเป็นสีแดง</li>
+        <li><b>ปุ่มย้อน:</b> ถอนจุดที่เพิ่งกดได้ฟรีจนกว่าจะปิดหน้าผัง</li>
+        <li><b>แถบสรุปด้านล่าง:</b> บอกค่ารวมที่ได้จากผัง เช่น โจมตี +23% เลื่อนดูได้</li>
+      </ul>
+    </div>
+    <div>
+      <h2>ล้างแต้ม ชุดผัง และผู้เล่นเดิม</h2>
+      <ul class="pl">
+        <li><b>คืนแต้มให้ทุกคนอัตโนมัติ</b> ตอนอัปเดต แล้วขึ้นหน้าบอกว่า "ผังใหม่มาแล้ว คืนแต้ม X แต้ม" พร้อมพาไปหน้าผัง</li>
+        <li><b>ล้างทั้งผัง:</b> ฟรี 1 ครั้งหลังอัปเดต หลังจากนั้นใช้ทอง 20 × เลเวล เช่น เลเวล 124 ใช้ 2,480 ทอง</li>
+        <li><b>ชุดผัง 2 ชุด:</b> ชุดที่ 2 ปลดเมื่อถึงระดับนักล่า B สลับได้ฟรีเมื่ออยู่นอกการต่อสู้ ทุก 60 วินาที เช่น ชุดตีบอสกับชุดฟาร์ม</li>
+        <li><b>สกิลเดิมยังอยู่:</b> ทั้ง 9 สกิลเดิมอยู่ในชั้น I ถึง III ของ 3 สายเดิม ใครอยากได้แบบเดิมก็ลงกลับได้ ส่วนปราชญ์ย้ายไปสายพเนจร</li>
+        <li><b>ได้แต้มใหม่:</b> ขึ้นแจ้งเตือน "ได้แต้มวิญญาณ +1" พร้อมจุดแดงบนปุ่มเมนู</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="plan">
+  <h2>แผนลงมือ 4 ระยะ</h2>
+  <p>ขึ้นเว็บจริงทีละระยะ เพื่อน ๆ ได้ลองตั้งแต่ระยะแรก ทุกระยะมีชุดทดสอบอัตโนมัติ</p>
+  <div class="steps">
+    <div><b>1 · ระบบผัง</b><ul><li>ข้อมูล 65 จุด และแต้มจากแหล่งใหม่</li><li>เงื่อนไขชั้น แก่นแท้ และการคืนแต้ม</li><li>จุดที่ใช้ค่าที่มีอยู่แล้ว เช่น โจมตี คริ ชีวิต มานา พักสกิล ทอง และ XP</li></ul></div>
+    <div><b>2 · หน้าจอใหม่</b><ul><li>ผังแบบมีเส้นเชื่อม แถบสาย และการ์ดรายละเอียด</li><li>หน้ายืนยันแก่นแท้ ปุ่มย้อน และแถบสรุป</li><li>เอฟเฟกต์ตอนเรียนสกิล และจุดแดงแจ้งเตือน</li></ul></div>
+    <div><b>3 · กลไกใหม่</b><ul><li>จุดเด่น เช่น เกราะแตก หนามย้อน โล่กลางศึก และไม่โดนดาเมจระหว่างแดช</li><li>แก่นแท้ 10 แบบ</li><li>แก่นสายเลือด 7 เผ่า</li></ul></div>
+    <div><b>4 · เก็บงาน</b><ul><li>ชุดผัง 2 ชุด</li><li>ปรับสมดุลจากการเล่นจริง</li><li>ทดสอบบนมือถือหลายเครื่อง</li></ul></div>
+  </div>
+</section>
+
+<section class="band" id="ask">
+  <h2>เลือก 4 ข้อนี้ก่อนเริ่ม</h2>
+  <div class="dec">
+    <div><h3>1. จำนวนสาย</h3><p class="rec">แนะนำ: 5 สาย ตามหน้านี้</p><p>อีกทาง: คง 3 สายเดิมแต่ลึกขึ้นเป็น 5 ชั้น จะทำเร็วกว่า แต่ไม่มีสายทหารกับสายความเร็ว</p></div>
+    <div><h3>2. แก่นแท้มีข้อเสีย</h3><p class="rec">แนะนำ: มีข้อเสีย</p><p>อีกทาง: ไม่มีข้อเสีย แต่ค่าลดลงครึ่งหนึ่ง จะเลือกง่ายขึ้น แต่บิลด์แต่ละแบบจะต่างกันน้อยลง</p></div>
+    <div><h3>3. ค่าล้างผัง</h3><p class="rec">แนะนำ: ทอง 20 × เลเวล และฟรีครั้งแรก</p><p>อีกทาง: ล้างฟรีเสมอเมื่ออยู่ในเมือง ลองบิลด์ได้สบาย แต่ทางเลือกจะไม่ค่อยมีน้ำหนัก</p></div>
+    <div><h3>4. ลำดับงาน</h3><p class="rec">แนะนำ: ทำครบ 4 ระยะ ขึ้นเว็บทีละระยะ</p><p>อีกทาง: ทำระยะ 1 กับ 2 ก่อน แล้วค่อยตัดสินใจเรื่องกลไกใหม่ทีหลัง</p></div>
+  </div>
+</section>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const TG = { 2: [5, 20], 3: [12, 50], 4: [20, 90], 5: [28, 120] }, RO = ["", "I", "II", "III", "IV", "V"];
+const LB = { atk: "โจมตี", crit: "คริติคอล", cdmg: "แรงคริ", boss: "ดาเมจต่อบอส", dr: "รับดาเมจ −", hp: "ชีวิต", leech: "ดูดเลือด", mp: "มานาสูงสุด", cd: "พักสกิล −", sp: "สกิลแรง", pot: "ยาแรง", mreg: "ฟื้นมานา", spd: "ความเร็ว", xp: "ประสบการณ์", gold: "ทอง", mount: "พาหนะเร็ว", loot: "ดรอปวัตถุดิบ", ahp: "ชีวิตทหาร", aatk: "โจมตีทหาร", aspd: "ทหารเร็ว" };
+const fmt = (k, v) => { v = Math.round(v * 10) / 10; return k === "dr" || k === "cd" ? `${LB[k]}${v}%` : `${LB[k]} +${v}%`; };
+const KN = { m: "จุดเล็ก", n: "จุดเด่น", k: "แก่นแท้", c: "แก่นสายเลือด" };
+const N = (t, c, k, m, n, i, d, p, fx) => ({ t, c, k, m, n, i, d, p, fx });
+const K = (c, n, i, g, b, p) => ({ t: 5, c, k: "k", m: 1, n, i, g, b, p, d: `${g} แต่${b}` });
+const BR = [
+  { id: "blade", name: "สายคม", sub: "ดาเมจ คริติคอล และปิดเกมเร็ว", col: "#ef5b4c", ic: "sword", nodes: [
+    N(1, 0, "m", 5, "คมกล้า", "sword", "โจมตี +3% ต่อขั้น", null, { atk: 3 }),
+    N(1, 2, "m", 5, "จุดตาย", "crit", "โอกาสคริติคอล +1.5% ต่อขั้น", null, { crit: 1.5 }),
+    N(2, 0, "n", 2, "ฟันต่อเนื่อง", "combo", "จังหวะสุดท้ายของคอมโบโจมตีปกติแรง +20% ต่อขั้น", [0]),
+    N(2, 1, "m", 5, "คมกริบ", "crit", "ความแรงคริติคอล +8% ต่อขั้น", [0, 2], { cdmg: 8 }),
+    N(2, 2, "n", 3, "ปลิดชีพ", "skull", "ศัตรูเลือดต่ำกว่า 30% โดนแรงขึ้น 8% ต่อขั้น", [2]),
+    N(3, 0, "n", 2, "เลือดเดือด", "heart", "เลือดหายทุก 10% โจมตี +1% ต่อขั้น (สูงสุด +18%)", [0]),
+    N(3, 1, "m", 5, "ล่าหัวหน้า", "crown", "ดาเมจต่อหัวหน้าและบอส +4% ต่อขั้น", [1], { boss: 4 }),
+    N(3, 2, "n", 1, "ฉีกเกราะ", "shatter", "ตีคริติคอลแล้วศัตรู \"เกราะแตก\" รับดาเมจ +10% นาน 4 วิ", [2]),
+    N(4, 0, "n", 2, "ชาร์จทะลวง", "bolt", "ท่าชาร์จแรง +20% และชาร์จเต็มไวขึ้น 15% ต่อขั้น", [0]),
+    N(4, 1, "m", 5, "ปราณดาบ", "sword", "โจมตี +2% ต่อขั้น", [0, 1, 2], { atk: 2 }),
+    N(4, 2, "n", 2, "ฉวยจังหวะ", "eye", "ตีศัตรูที่ล้ม มึนงง แช่แข็ง หรือถูกตรึง แรงขึ้น 12% ต่อขั้น", [2]),
+    K(0, "พันคมไร้ปรานี", "star", "ความแรงคริติคอล +60%", "โอกาสคริติคอล −10%", [0, 1]),
+    K(2, "เพชฌฆาต", "skull", "ฆ่าศัตรูแล้วโจมตี +25% นาน 4 วิ และแดชพร้อมใช้ทันที", "รับความเสียหาย +12%", [1, 2]) ] },
+  { id: "guard", name: "สายเกราะ", sub: "ทนทาน ฟื้นตัว และรอดตาย", col: "#5b9bd5", ic: "shield", nodes: [
+    N(1, 0, "m", 5, "ผิวเหล็ก", "shield", "รับความเสียหาย −2% ต่อขั้น", null, { dr: 2 }),
+    N(1, 2, "m", 5, "เลือดหนา", "heart", "พลังชีวิต +4% ต่อขั้น", null, { hp: 4 }),
+    N(2, 0, "n", 3, "ดูดกลืน", "drop", "ฟื้นเลือด 1% ของดาเมจที่ทำ ต่อขั้น", [0], { leech: 1 }),
+    N(2, 1, "m", 3, "ฟื้นตัว", "heart", "ไม่ได้สู้ 4 วิ ฟื้นเลือด 1% ต่อวินาที ต่อขั้น", [0, 2]),
+    N(2, 2, "n", 2, "ปัดป้องเหล็ก", "shield", "ปัดป้องสำเร็จฟื้นเลือด 4% และพักปัดป้องสั้นลง 15% ต่อขั้น", [2]),
+    N(3, 0, "m", 3, "หนามย้อน", "thorn", "สะท้อนดาเมจระยะประชิด 6% ต่อขั้น", [0]),
+    N(3, 1, "n", 2, "ใจเหล็ก", "gem", "โดนมึนงง แช่แข็ง ตรึง หรือล้ม สั้นลง 20% ต่อขั้น", [1]),
+    N(3, 2, "n", 3, "ลมหายใจสุดท้าย", "heart", "รอดจากการโจมตีถึงตาย 1 ครั้ง เหลือเลือด 30% (พัก 180/120/60 วิ)", [2]),
+    N(4, 0, "n", 2, "โล่กลางศึก", "shield", "เลือดต่ำกว่า 40% ได้โล่ 10% ของเลือดสูงสุด ต่อขั้น (พัก 30 วิ)", [0, 1]),
+    N(4, 1, "m", 5, "กายเหล็กไหล", "heart", "พลังชีวิต +3% ต่อขั้น", [0, 1, 2], { hp: 3 }),
+    N(4, 2, "n", 2, "ผู้คุ้มกัน", "flag", "เพื่อนปาร์ตี้ในระยะ 6 ช่อง รับความเสียหาย −5% ต่อขั้น", [1, 2]),
+    K(0, "ป้อมปราการเดินได้", "shield", "ชีวิต +35% และรับความเสียหาย −15%", "ความเร็ว −15% และแดชไม่ได้", [0, 1]),
+    K(2, "เลือดแลกเลือด", "drop", "ดูดเลือดเป็น 2 เท่า และฆ่าศัตรูฟื้นเลือด 3%", "ยาฟื้นพลังใช้ไม่ได้", [1, 2]) ] },
+  { id: "arcane", name: "สายเวท", sub: "มานา สกิล และสถานะ", col: "#a77bf0", ic: "orb", nodes: [
+    N(1, 0, "m", 5, "ธารมานา", "drop", "มานาสูงสุด +5% ต่อขั้น", null, { mp: 5 }),
+    N(1, 2, "m", 5, "ร่ายไว", "hourglass", "พักสกิล −2% ต่อขั้น", null, { cd: 2 }),
+    N(2, 0, "n", 2, "วงจรมานา", "orb", "ใช้สกิลแล้วคืนมานา 8% ของที่ใช้ ต่อขั้น", [0]),
+    N(2, 1, "m", 5, "มนตร์แรง", "star", "สกิลแรง +4% ต่อขั้น", [0, 2], { sp: 4 }),
+    N(2, 2, "m", 3, "ปรุงยา", "flask", "ยาฟื้นพลังและยามานาแรง +15% ต่อขั้น", [2], { pot: 15 }),
+    N(3, 0, "n", 2, "สะท้านธาตุ", "flame", "ติดไฟ ติดพิษ และสาปมรณะ อยู่นานขึ้น 25% ต่อขั้น", [0, 1]),
+    N(3, 1, "m", 3, "สมาธิ", "orb", "ฟื้นมานาเร็วขึ้น 10% ต่อขั้น", [1], { mreg: 10 }),
+    N(3, 2, "n", 2, "ท่าปิดฉาก", "bolt", "ท่าปิดฉากจากสถานะ เช่น แตกละเอียด ระเบิดเพลิง แรง +20% ต่อขั้น", [1, 2]),
+    N(4, 0, "n", 2, "ปลุกพลัง", "bolt", "แปลงร่างนานขึ้น 15% และตื่นพลังชาร์จไวขึ้น 15% ต่อขั้น", [0]),
+    N(4, 1, "m", 5, "มนตร์ลึก", "star", "สกิลแรง +3% ต่อขั้น", [0, 1, 2], { sp: 3 }),
+    N(4, 2, "n", 1, "เสียงสะท้อน", "hourglass", "สกิลอาชีพมีโอกาส 25% ไม่ติดพัก", [2]),
+    K(0, "เลือดเป็นมนตร์", "drop", "มานาไม่พอใช้เลือดแทน และสกิลแรง +15%", "ฟื้นมานาช้าลง 30%", [0, 1]),
+    K(2, "จิตสงบ", "orb", "ไม่โดนตี 3 วิ ฟื้นมานาเร็ว 2.5 เท่า และสกิลแรง +20%", "มานาสูงสุด −25%", [1, 2]) ] },
+  { id: "roam", name: "สายพเนจร", sub: "ความเร็ว แดช และของรางวัล", col: "#3cc8b4", ic: "wind", nodes: [
+    N(1, 0, "m", 5, "ฝีเท้าเบา", "wind", "ความเร็ว +2% ต่อขั้น", null, { spd: 2 }),
+    N(1, 2, "m", 5, "ปราชญ์", "book", "ประสบการณ์ +4% ต่อขั้น", null, { xp: 4 }),
+    N(2, 0, "n", 2, "ลมใต้ปีก", "wind", "วิ่งเร็วกินมานาน้อยลง 25% ต่อขั้น", [0]),
+    N(2, 1, "n", 2, "ก้าวพริบตา", "bolt", "แดชไกลขึ้น 15% และพักแดช −15% ต่อขั้น", [0]),
+    N(2, 2, "m", 5, "นักล่าค่าหัว", "coin", "ทองที่ได้ +4% ต่อขั้น", [2], { gold: 4 }),
+    N(3, 0, "n", 2, "หลบลม", "wind", "ระหว่างแดชไม่โดนดาเมจ 0.15 วิ ต่อขั้น", [0, 1]),
+    N(3, 1, "m", 3, "ขี่ลม", "wind", "พาหนะเร็ว +5% ต่อขั้น", [1], { mount: 5 }),
+    N(3, 2, "m", 3, "ตาเหยี่ยว", "eye", "ดรอปวัตถุดิบ +6% ต่อขั้น", [2], { loot: 6 }),
+    N(4, 0, "n", 2, "ดาบหลังแดช", "sword", "ตีแรกภายใน 1.5 วิหลังแดชแรง +25% ต่อขั้น", [0]),
+    N(4, 1, "m", 3, "นักสำรวจ", "eye", "เห็นเกต หีบ และบอสโลกบนแผนที่เล็กไกลขึ้น 20% ต่อขั้น", [1, 2]),
+    N(4, 2, "n", 2, "โชคพราน", "gem", "ของที่ดรอปมีโอกาส 3% ต่อขั้น ขึ้นแรงค์ 1 ขั้น", [2]),
+    K(0, "สายลมไร้เงา", "wind", "แดชได้ 2 ครั้งติดกัน และความเร็ว +10%", "พลังชีวิต −12%", [0, 1]),
+    K(2, "โชคนักพเนจร", "coin", "ทอง ประสบการณ์ และดรอป +25%", "โจมตี −10%", [1, 2]) ] },
+  { id: "war", name: "สายจอมทัพ", sub: "ทหาร เงา และปาร์ตี้", col: "#e8b64a", ic: "flag", nodes: [
+    N(1, 0, "m", 5, "ธงศึก", "flag", "ทหารและเงาที่เรียก ชีวิต +5% ต่อขั้น", null, { ahp: 5 }),
+    N(1, 2, "m", 5, "ปลุกใจ", "sword", "ทหารและเงาที่เรียก โจมตี +4% ต่อขั้น", null, { aatk: 4 }),
+    N(2, 0, "n", 2, "ทัพเหล็ก", "shield", "ทหารรับความเสียหาย −8% ต่อขั้น", [0]),
+    N(2, 1, "n", 2, "รวมพลไว", "hourglass", "รวมพลพักสั้นลง 20% ต่อขั้น", [0, 2]),
+    N(2, 2, "m", 3, "ทหารฝีเท้าไว", "wind", "ทหารเร็ว +6% ต่อขั้น", [2], { aspd: 6 }),
+    N(3, 0, "n", 2, "ผู้นำแนวหน้า", "crown", "ทหารในระยะ 6 ช่อง ตัวละ +0.5% โจมตีให้ฮีโร่ ต่อขั้น (สูงสุด +8%)", [0, 1]),
+    N(3, 1, "m", 3, "ไม่ทิ้งกัน", "heart", "ทหารที่ตายมีโอกาส 10% ต่อขั้น ลุกขึ้นใหม่ 1 ครั้ง", [1]),
+    N(3, 2, "n", 1, "ล่าเป้าเดียว", "crit", "ทหารรุมเป้าที่ฮีโร่ตีล่าสุด", [2]),
+    N(4, 0, "n", 2, "ฟื้นทัพ", "heart", "ทหารใกล้ฮีโร่ฟื้นเลือด 2% ต่อวินาที ต่อขั้น", [0]),
+    N(4, 1, "m", 5, "ขุนพล", "flag", "ทหารและเงาโจมตี +3% ต่อขั้น", [0, 1, 2], { aatk: 3 }),
+    N(4, 2, "n", 2, "ทัพปาร์ตี้", "crown", "เพื่อนปาร์ตี้ในระยะ 6 ช่อง โจมตี +3% ต่อขั้น", [2]),
+    K(0, "ราชันย์ไร้ดาบ", "crown", "ทหารแรง +40% และชีวิต +30%", "ฮีโร่โจมตีเอง −25%", [0, 1]),
+    K(2, "แม่ทัพหน้าศึก", "flag", "ทหารใกล้ตัวรับดาเมจแทนฮีโร่ 20% และฮีโร่โจมตี +15%", "ทหารชีวิต −20%", [1, 2]) ] },
+];
+const BLOOD = [
+  ["ผู้ปลุกวิญญาณ", "สัญญาวิญญาณ", "skull", ["โครงกระดูกที่ปลุกเกิดพร้อมโล่ 15% ของชีวิต", "ระเบิดศพแรง +25%", "ศัตรูที่ตายใกล้ตัวทิ้งวิญญาณ เก็บแล้วฟื้นมานา 5%"]],
+  ["ชาวเงา", "เงาซ้อนเงา", "moon", ["ทหารเงาโจมตี +8%", "ก้าวเงาทิ้งเงาลวงไว้ล่อศัตรู 2 วิ", "สกัดเงามีโอกาส 15% ได้เงาที่สูงขึ้น 1 ขั้น"]],
+  ["ครึ่งคนครึ่งสัตว์", "สัญชาตญาณฝูง", "claw", ["ร่างอสูรฟื้นเลือด 1% ต่อวินาที", "คำรามเรียกฝูงได้หมาป่าเพิ่ม 2 ตัว", "คริติคอลในร่างอสูร +10%"]],
+  ["ชาวแมลง", "พิษซ้อนชั้น", "drop", ["ติดพิษซ้อนได้เพิ่ม 1 ชั้น", "หมอกพิษกว้างขึ้น 20%", "ศัตรูติดพิษตายแล้วระเบิดพิษใส่รอบตัว"]],
+  ["เอลฟ์น้ำแข็ง", "หัวใจเหมันต์", "snow", ["แช่แข็งนานขึ้น 15%", "หอกน้ำแข็งทะลุเพิ่ม 1 เป้า", "ตีศัตรูที่แช่แข็งมีโอกาส 20% แตกเป็นเศษน้ำแข็งโดนรอบข้าง"]],
+  ["อสูรเพลิง", "เถ้าคุโชน", "flame", ["ติดไฟแรงขึ้น 15%", "ทหารไฟที่อัญเชิญชีวิต +25%", "ศัตรูที่ติดไฟตายแล้วระเบิดเพลิง"]],
+  ["เผ่ามังกร", "เกล็ดบรรพชน", "gem", ["ร่างมังกรนานขึ้น 15%", "รับความเสียหาย −5% ตลอดเวลา", "ลมหายใจมังกรกว้างขึ้น 25%"]],
+];
+const ME = 1;      // ตัวอย่าง: ชาวเงา
+const CORE = { id: "core", t: 0, c: 1, k: "c", m: 3, n: BLOOD[ME][1], i: BLOOD[ME][2], br: { name: "แก่นสายเลือด", col: "#c79bff", id: "core" }, d: "แก่นสายเลือดของ" + BLOOD[ME][0] };
+const ALL = [];
+for (const b of BR) b.nodes.forEach((n, x) => { n.id = b.id + x; n.br = b; ALL.push(n); });
+const byName = Object.fromEntries(ALL.map(n => [n.n, n]));
+const cost = n => (n.k === "k" ? 5 : n.k === "c" ? 4 : 1);
+const capOf = b => b.nodes.reduce((a, n) => a + (n.k === "k" ? 0 : n.m * cost(n)), 0) + 5;      // แก่นแท้นับอันเดียว
+const SAMPLE = { "คมกล้า": 5, "จุดตาย": 5, "ฟันต่อเนื่อง": 2, "คมกริบ": 5, "ปลิดชีพ": 3, "ล่าหัวหน้า": 5, "ฉีกเกราะ": 1, "ปราณดาบ": 4, "ผิวเหล็ก": 5, "เลือดหนา": 5, "ดูดกลืน": 3, "ปัดป้องเหล็ก": 2, "ลมหายใจสุดท้าย": 3, "ฟื้นตัว": 2, "ฝีเท้าเบา": 5, "ปราชญ์": 3, "ลมใต้ปีก": 2, "ก้าวพริบตา": 2, "นักล่าค่าหัว": 2, "ธารมานา": 3, "ร่ายไว": 3 };
+const S = { lvl: 124, total: 76, set: 0, sets: [Object.fromEntries(Object.entries(SAMPLE).map(([k, v]) => [byName[k].id, v])), {}], tab: "blade", sel: null, undo: [] };
+const R = () => S.sets[S.set];
+const rk = n => R()[n.id] || 0;
+const spentIn = b => b.nodes.reduce((a, n) => a + rk(n) * cost(n), 0);
+const spentAll = () => ALL.reduce((a, n) => a + rk(n) * cost(n), 0) + rk(CORE) * 4;
+const left = () => S.total - spentAll();
+const keys = () => ALL.filter(n => n.k === "k" && rk(n)).length;
+const at = (b, t, c) => b.nodes.find(n => n.t === t && n.c === c);
+function reqs(n) {
+  const out = [];
+  if (n.k === "c") { const s = spentAll() - rk(CORE) * 4; out.push([s >= 30, `ใช้แต้มรวม 30 แต้มขึ้นไป (ใช้ไป ${s})`], [S.lvl >= 60, `เลเวล 60 (ตอนนี้ ${S.lvl})`]); }
+  else if (n.t > 1) {
+    const [p, l] = TG[n.t], s = spentIn(n.br);
+    out.push([s >= p, `ชั้น ${RO[n.t]}: ใช้ ${p} แต้มใน${n.br.name} (ลงไป ${s})`], [S.lvl >= l, `เลเวล ${l} (ตอนนี้ ${S.lvl})`]);
+    const ps = n.p.map(c => at(n.br, n.t - 1, c));
+    out.push([ps.some(q => rk(q) > 0), `เรียน ${ps.map(q => q.n).join(" หรือ ")} ก่อน`]);
+  }
+  if (n.k === "k") {
+    const o = at(n.br, 5, 2 - n.c);
+    out.push([!rk(o), `ยังไม่ได้เลือก ${o.n} (เลือกได้ 1 ใน 2)`], [rk(n) > 0 || keys() < 2, `แก่นแท้ทั้งผังมีได้ 2 อัน (มี ${keys()})`]);
+  }
+  if (rk(n) >= n.m) out.push([false, "เรียนเต็มแล้ว"]);
+  else out.push([left() >= cost(n), `แต้มเหลือ ${left()} (ใช้ ${cost(n)})`]);
+  return out;
+}
+const can = n => rk(n) < n.m && reqs(n).every(r => r[0]);
+const open = n => n.k === "c" || n.t === 1 || reqs(n).slice(0, 3).every(r => r[0]);
+const use = i => `<svg aria-hidden="true"><use href="#i-${i}"/></svg>`;
+const shape = (n, extra = "") => `<span class="sh">${use(n.i)}</span>${extra}`;
+function nodeHTML(n, x, y) {
+  const r = rk(n), cls = [`k-${n.k}`, can(n) ? "av" : "", !r && !open(n) ? "lk" : "", r && r < n.m ? "pa" : "", r >= n.m ? "fu" : "", S.sel === n ? "sel" : ""].join(" ");
+  const pips = n.m > 1 ? `<span class="pip">${Array.from({ length: n.m }, (_, i) => `<i class="${i < r ? "on" : ""}"></i>`).join("")}</span>` : "";
+  return `<button class="nd ${cls}" style="--c:${n.br.col};left:${x}px;top:${y}px" data-id="${n.id}" aria-label="${n.n} ขั้น ${r}/${n.m}">${shape(n, pips)}<span class="nm">${n.n}</span></button>`;
+}
+function drawTree() {
+  const tree = $("tree");
+  if (S.tab === "core") return drawCore(tree);
+  const b = BR.find(x => x.id === S.tab), W = tree.clientWidth, rail = 50, cw = (W - rail) / 3, RH = 138, TOP = 12, H = TOP + 5 * RH + 10;
+  const X = c => rail + cw * (c + 0.5), Y = t => TOP + (t - 1) * RH + 50;
+  let lines = "", html = "";
+  for (const n of b.nodes) {
+    if (!n.p) continue;
+    for (const c of n.p) {
+      const q = at(b, n.t - 1, c), on = rk(q) > 0 && rk(n) > 0, reach = rk(q) > 0;
+      if (on) lines += `<line x1="${X(c)}" y1="${Y(n.t - 1)}" x2="${X(n.c)}" y2="${Y(n.t)}" stroke="${b.col}" stroke-opacity=".3" stroke-width="9"/>`;
+      lines += `<line x1="${X(c)}" y1="${Y(n.t - 1)}" x2="${X(n.c)}" y2="${Y(n.t)}" stroke="${on ? b.col : reach ? "#8a7458" : "#3d3127"}" stroke-width="${on ? 3 : 2}" ${on ? "" : 'stroke-dasharray="5 6"'}/>`;
+    }
+  }
+  const s = spentIn(b);
+  for (let t = 1; t <= 5; t++) {
+    const g = TG[t], ok = !g || (s >= g[0] && S.lvl >= g[1]);
+    html += `<div class="rail ${ok ? "ok" : ""}" style="--c:${b.col};top:${Y(t) - 28}px"><b>${RO[t]}</b>${g ? `${ok ? "" : use("lock")}ลว.${g[1]}<br>${g[0]} แต้ม` : "เริ่ม"}</div>`;
+  }
+  html += `<span class="pick" style="left:${X(1)}px;top:${Y(5)}px">เลือก 1 ใน 2</span>`;
+  for (const n of b.nodes) html += nodeHTML(n, X(n.c), Y(n.t));
+  tree.innerHTML = `<div style="position:relative;height:${H}px"><svg class="ln" width="${W}" height="${H}">${lines}</svg>${html}</div>`;
+}
+function drawCore(tree) {
+  const r = rk(CORE);
+  tree.innerHTML = `<div class="core" style="--c:${CORE.br.col}"><div class="core-big">${nodeHTML(CORE, 0, 0)}<div><h3>${CORE.n}</h3><p class="note" style="margin:2px 0 0">แก่นสายเลือดของ${BLOOD[ME][0]} · ขั้นละ 4 แต้ม · ปลดเมื่อใช้แต้มรวม 30 และเลเวล 60</p></div></div>
+    <ol class="core-r">${BLOOD[ME][3].map((t, i) => `<li class="${i < r ? "on" : ""}"><b>ขั้น ${i + 1}</b><span>${t}</span></li>`).join("")}</ol>
+    <h4 style="font-size:15px;color:var(--mut);margin:0 0 8px">สายเลือดของเผ่าอื่น</h4>
+    <div class="core-g">${BLOOD.filter((_, i) => i !== ME).map(x => `<div><b>${x[1]}</b>${x[0]}</div>`).join("")}</div></div>`;
+}
+function drawTabs() {
+  const tabs = [...BR.map(b => ({ id: b.id, name: b.name.replace("สาย", ""), col: b.col, ic: b.ic, s: spentIn(b), dot: b.nodes.some(can) })), { id: "core", name: "สายเลือด", col: CORE.br.col, ic: CORE.i, s: rk(CORE) * 4, dot: can(CORE) }];
+  $("tabs").innerHTML = tabs.map(t => `<button class="tab ${S.tab === t.id ? "on" : ""}" style="--c:${t.col}" data-tab="${t.id}">${t.dot ? '<span class="dot"></span>' : ""}${use(t.ic)}${t.name}<i>${t.s}</i></button>`).join("");
+}
+function drawSum() {
+  const tot = {};
+  for (const n of ALL) if (n.fx && rk(n)) for (const k in n.fx) tot[k] = (tot[k] || 0) + n.fx[k] * rk(n);
+  const ks = Object.keys(tot);
+  $("sum").innerHTML = ks.length ? `<em>ผังนี้ให้</em>${ks.map(k => `<span>${fmt(k, tot[k])}</span>`).join("")}` : "<em>ยังไม่ได้เรียนจุดไหนในชุดนี้</em>";
+  const l = left();
+  $("pts").textContent = `เหลือ ${l} แต้ม`; $("pts").classList.toggle("zero", !l);
+}
+function drawCard() {
+  const n = S.sel, card = $("card");
+  if (!n) { card.hidden = true; return; }
+  const r = rk(n), ok = can(n), rq = reqs(n);
+  let body = n.k === "k" ? `<p class="good">+ ${n.g}</p><p class="bad">− ${n.b}</p>` : n.k === "c" ? BLOOD[ME][3].map((t, i) => `<p class="${i < r ? "good" : ""}">ขั้น ${i + 1}: ${t}</p>`).join("") : `<p>${n.d}</p>`;
+  if (n.fx) body += `<div class="now">${Object.keys(n.fx).map(k => `ตอนนี้ ${r ? fmt(k, n.fx[k] * r) : "ยังไม่มี"}${r < n.m ? ` → ขั้นถัดไป ${fmt(k, n.fx[k] * (r + 1))}` : ""}`).join("<br>")}</div>`;
+  const why = rq.find(x => !x[0]);
+  card.innerHTML = `<div class="c-h" style="--c:${n.br.col}">${`<span class="k-${n.k}" style="display:grid">${shape(n)}</span>`}<div class="grow"><b>${n.n}</b><small>${KN[n.k]} · ${n.br.name}${n.t ? ` · ชั้น ${RO[n.t]}` : ""}</small></div><small>ขั้น ${r}/${n.m}</small><button class="ib" id="cx" aria-label="ปิด">×</button></div>
+    ${body}<ul class="req">${rq.map(x => `<li class="${x[0] ? "ok" : "no"}">${x[1]}</li>`).join("")}</ul>
+    <button class="btn" id="learn" ${ok ? "" : "disabled"}>${ok ? `เรียน · ${cost(n)} แต้ม` : r >= n.m ? "เรียนเต็มแล้ว" : `ยังเรียนไม่ได้: ${why ? why[1].split(" (")[0] : ""}`}</button>`;
+  card.hidden = false;
+}
+function render() { drawTabs(); drawTree(); drawSum(); drawCard(); }
+let tt = 0;
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("on"), 1600); }
+function modal(html, onOk) {
+  const m = $("modal"); m.innerHTML = `<div>${html}<div class="row"><button class="btn ghost" id="mno">ยกเลิก</button>${onOk ? '<button class="btn" id="mok">ยืนยัน</button>' : ""}</div></div>`; m.hidden = false;
+  $("mno").onclick = () => { m.hidden = true; };
+  if (onOk) $("mok").onclick = () => { m.hidden = true; onOk(); };
+}
+function learn(n) {
+  R()[n.id] = rk(n) + 1; S.undo.push({ set: S.set, id: n.id }); render(); toast(`เรียน${n.n} ขั้น ${rk(n)} แล้ว`);
+  const el = document.querySelector(`.nd[data-id="${n.id}"]`), tree = $("tree");
+  if (el && n.k !== "c") { const p = document.createElement("span"); p.className = "pop"; p.style.cssText = `--c:${n.br.col};left:${el.style.left};top:${el.style.top}`; tree.firstChild.appendChild(p); setTimeout(() => p.remove(), 700); }
+}
+const find = id => (id === "core" ? CORE : ALL.find(n => n.id === id));
+$("tabs").onclick = e => { const b = e.target.closest("[data-tab]"); if (!b) return; S.tab = b.dataset.tab; S.sel = null; $("tree").scrollTop = 0; render(); };
+$("tree").onclick = e => { const b = e.target.closest(".nd"); if (!b) return; S.sel = find(b.dataset.id); render(); };
+$("card").onclick = e => {
+  if (e.target.closest("#cx")) { S.sel = null; render(); return; }
+  if (!e.target.closest("#learn")) return;
+  const n = S.sel; if (!can(n)) return;
+  if (n.k === "k") modal(`<h4>เลือกแก่นแท้ "${n.n}"?</h4><p class="good">+ ${n.g}</p><p class="bad">− ${n.b}</p><p class="note">อีกอันใน${n.br.name}จะถูกปิดจนกว่าจะล้างผัง ใช้ 5 แต้ม</p>`, () => learn(n));
+  else learn(n);
+};
+$("undo").onclick = () => {
+  const u = S.undo.pop(); if (!u) return toast("ไม่มีอะไรให้ย้อน");
+  if (u.snap) S.sets[u.set] = u.snap; else S.sets[u.set][u.id]--;
+  S.set = u.set; $("set0").classList.toggle("on", !S.set); $("set1").classList.toggle("on", !!S.set); render(); toast("ย้อนแล้ว");
+};
+$("clr").onclick = () => {
+  const s = spentAll(); if (!s) return toast("ผังชุดนี้ว่างอยู่แล้ว");
+  modal(`<h4>ล้างผังชุดนี้?</h4><p>คืน ${s} แต้ม ใช้ ${(20 * S.lvl).toLocaleString("th-TH")} ทอง (20 × เลเวล ${S.lvl}) ครั้งแรกหลังอัปเดตฟรี</p><p class="note">ในหน้าตัวอย่างนี้กดย้อนเพื่อกลับได้</p>`, () => { S.undo.push({ set: S.set, snap: { ...R() } }); S.sets[S.set] = {}; S.sel = null; render(); toast("ล้างผังแล้ว"); });
+};
+for (const i of [0, 1]) $("set" + i).onclick = () => { S.set = i; S.sel = null; $("set0").classList.toggle("on", !i); $("set1").classList.toggle("on", !!i); render(); toast(`สลับเป็นชุด ${i + 1}`); };
+$("help").onclick = () => modal(`<h4>วิธีใช้ผัง</h4><p>แตะจุดเพื่อดูรายละเอียด แล้วกดปุ่มเรียนในการ์ด จุดที่เต้นอยู่คือจุดที่เรียนได้ตอนนี้</p><p>ชั้นถัดไปปลดเมื่อลงแต้มในสายนั้นครบ และเลเวลถึงตามรางด้านซ้าย ปลายสายเป็นแก่นแท้ เลือกได้ 1 ใน 2</p>`);
+new ResizeObserver(() => drawTree()).observe($("tree"));
+render();
+
+/* ---------- เอกสาร ---------- */
+$("shapes").innerHTML = [["m", "จุดเล็ก", "ค่าพื้นฐาน 3 ถึง 5 ขั้น ใช้ขั้นละ 1 แต้ม"], ["n", "จุดเด่น", "กลไกใหม่ที่เปลี่ยนวิธีเล่น 1 ถึง 3 ขั้น ใช้ขั้นละ 1 แต้ม"], ["k", "แก่นแท้", "เปลี่ยนบิลด์ทั้งตัว มีข้อเสีย ใช้ 5 แต้ม"]]
+  .map(([k, a, b]) => `<li style="list-style:none;margin-left:-20px"><span class="shape k-${k}" style="--c:var(--gold)"><span class="sh">${use(k === "m" ? "crit" : k === "n" ? "bolt" : "star")}</span></span><b>${a}</b> ${b}</li>`).join("");
+$("tbls").innerHTML = BR.map(b => {
+  const tot = capOf(b);
+  return `<div class="tb" style="--c:${b.col}"><h3>${use(b.ic)}${b.name}</h3><p>${b.sub} · ${b.nodes.length} จุด · ลงเต็มสายใช้ ${tot} แต้ม</p><div class="scroll"><table><thead><tr><th>ชั้น</th><th>สกิล</th><th>ผล</th></tr></thead><tbody>${b.nodes.map(n => `<tr><td class="t">${RO[n.t]}</td><td><b>${n.n}</b><small>${KN[n.k]}${n.m > 1 ? ` · ${n.m} ขั้น` : ""}</small></td><td>${n.k === "k" ? `<span class="good">${n.g}</span> แต่<span class="bad">${n.b}</span>` : n.d}</td></tr>`).join("")}</tbody></table></div></div>`;
+}).join("");
+$("leg").innerHTML = BR.map(b => `<div style="--c:${b.col}">${use(b.ic)}<p style="margin:0"><b>${b.name}</b> ${b.sub}</p><span>${capOf(b)} แต้ม</span></div>`).join("");
+$("bloodT").querySelector("tbody").innerHTML = BLOOD.map(x => `<tr><td>${x[0]}</td><td><b>${x[1]}</b></td>${x[3].map(t => `<td>${t}</td>`).join("")}</tr>`).join("");
+
+/* ---------- กราฟแต้ม ---------- */
+const rankAt = l => (l < 10 ? 0 : l < 25 ? 1 : l < 45 ? 2 : l < 70 ? 3 : l < 110 ? 4 : 5);
+const oldP = l => Math.floor((l - 1) / 2) + rankAt(l) * 2;
+const newP = l => oldP(l) + (l >= 50 ? 3 : 0) + (l >= 100 ? 3 : 0) + 2 * [60, 100, 140, 180].filter(x => l >= x).length + 2 * [60, 90, 120].filter(x => l >= x).length;
+const NEWCAP = BR.reduce((a, b) => a + capOf(b), 0) + 12;
+const fig = $("fig");
+const drawFig = () => {
+  const W = fig.clientWidth, H = fig.clientHeight, m = { l: 44, r: W < 520 ? 16 : 120, t: 22, b: 36 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const x = l => m.l + (l - 1) / 199 * iw, y = v => m.t + ih - v / 230 * ih;
+  const path = f => Array.from({ length: 200 }, (_, i) => `${i ? "L" : "M"}${x(i + 1).toFixed(1)},${y(f(i + 1)).toFixed(1)}`).join("");
+  const full = Array.from({ length: 200 }, (_, i) => i + 1).find(l => oldP(l) >= 27);
+  let s = "";
+  for (const v of [0, 50, 100, 150, 200]) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#3a2d22"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (const l of W < 520 ? [1, 100, 200] : [1, 50, 100, 150, 200]) s += `<text x="${x(l)}" y="${H - 12}" text-anchor="${l === 200 ? "end" : l === 1 ? "start" : "middle"}">ลว.${l}</text>`;
+  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(27)}" y2="${y(27)}" stroke="#ef5b4c" stroke-width="2" stroke-dasharray="6 5"/>`;
+  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(NEWCAP)}" y2="${y(NEWCAP)}" stroke="#f0c35a" stroke-width="2" stroke-dasharray="6 5"/>`;
+  s += `<path d="${path(oldP)}" fill="none" stroke="#bba98a" stroke-width="2.5"/><path d="${path(newP)}" fill="none" stroke="#f0c35a" stroke-width="3"/>`;
+  s += `<circle cx="${x(full)}" cy="${y(27)}" r="5" fill="#ef5b4c"/><text x="${x(full) + 10}" y="${y(27) - 10}" style="fill:#ff8a7a">ผังเดิมเต็มที่ลว.${full}</text>`;
+  const lx = W < 520 ? W - m.r - 4 : W - m.r + 8, an = W < 520 ? "end" : "start", dy = W < 520 ? -8 : 4;
+  s += `<text x="${lx}" y="${y(27) + 18}" text-anchor="${an}" style="fill:#ff8a7a">ผังเดิมรับ 27</text>`;
+  s += `<text x="${lx}" y="${y(NEWCAP) + dy}" text-anchor="${an}" style="fill:#f0c35a">ผังใหม่รับ ${NEWCAP}</text>`;
+  s += `<text x="${lx}" y="${y(newP(200)) - (W < 520 ? 8 : 6)}" text-anchor="${an}" style="fill:#f0c35a">ได้จริง ${newP(200)}</text>`;
+  s += `<text x="${lx}" y="${y(oldP(200)) + (W < 520 ? 18 : 16)}" text-anchor="${an}">กติกาเดิม ${oldP(200)}</text>`;
+  fig.innerHTML = `<svg>${s}</svg>`;
+};
+const figRO = new ResizeObserver(drawFig); figRO.observe(fig);
+}
+</script>
+</body>
+</html>
