@@ -14,7 +14,7 @@ const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหล�
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "release", "curse", "attack", "slay", "beast",
+const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "newHero", "release", "curse", "attack", "slay", "beast",
   "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft", "assault", "townSpec", "champion", "miracle", "ship", "sail", "marry", "divorce", "muster", "heir", "dig", "arm", "stance", "patrol", "unpatrol", "rally", "mount", "ferry", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "spy", "counterspy", "fedCreate", "fedInvite", "fedJoin", "fedLeave", "propose", "vote", "road", "route", "routeEnd", "sellLux", "law", "learnSpell", "cast", "expedition", "ruinLoot"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {

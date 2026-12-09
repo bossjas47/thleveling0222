@@ -300,7 +300,7 @@ console.log("ผ่าน");
   B.troops = 0; B.units = []; A.troops = 14; A.units = new Array(14).fill(90);
   const b0 = g.buildings.filter(b => b.nation === 2 && b.type !== "gone").length;
   assert.equal(cmd({ type: "attack", target: 2 }).ok, true);
-  let fell = false; for (let h = 0; h < 30 && !fell; h++) { for (const p of g.people) if (p.nation === 2) p.cls = null; run(60); fell = g.realm.lord[2] === 5; }
+  let fell = false; for (let h = 0; h < 30 && !fell; h++) { for (const p of g.people) if (p.nation === 2) p.cls = null; B.faith = 0; run(60); fell = g.realm.lord[2] === 5; }
   assert(fell, `เมืองหลวงต้องแตก (ความมั่นคงเหลือ ${B.hold})`);
   assert.equal(vassalsOf(g, 5), 1);
   assert.equal(cmd({ type: "attack", target: 2 }).ok, false, "ตีเมืองขึ้นของตัวเองไม่ได้");

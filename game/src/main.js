@@ -913,8 +913,10 @@ function incarnate() {
   if (me < 0 || act.hero) return;
   const ok = q => q.alive && q.nation === me && !q.undead && ageYears(sim, q) >= CFG.ADULT_AGE;
   const c = sim.people.find(q => q.id === lastHero && ok(q)) || sim.people.filter(ok).sort((a, b) => (b.cls ? 1 : 0) - (a.cls ? 1 : 0) || (b.lvl || 1) - (a.lvl || 1))[0];
-  if (c) possess(c); else toast("ยังไม่มีผู้ใหญ่ให้เข้าร่าง");
+  if (c) possess(c); else newHero();
 }
+// ไม่เหลือผู้ใหญ่ในเมือง (ร่างตายหมด): เรียกผู้กล้าคนใหม่มาแล้วเข้าร่างทันที
+function newHero() { order({ type: "newHero", nation: me }, r => { if (!r.ok) return toast(r.error, "bad"); const q = sim.people.find(x => x.id === r.person); toast("ไม่เหลือผู้ใหญ่ในเมือง ผู้กล้าคนใหม่เดินทางมาถึงแล้ว"); if (q) possess(q); }); }
 function possess(p) {
   const go = cls => {
    order({ type: "possess", nation: me, person: p.id, cls }, r => {
@@ -1073,6 +1075,7 @@ act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause 
 function reincarnate() {                           // ร่างตาย: เลือกร่างใหม่ เลเวลเริ่มใหม่ ของอยู่ครบ
   const f = act.fallen; act.fallen = null; unpossess();
   const adults = sim.people.filter(q => q.alive && q.nation === me && ageYears(sim, q) >= CFG.ADULT_AGE).sort((a, b) => (b.lvl || 0) - (a.lvl || 0)).slice(0, 12);
+  if (!adults.length) return newHero();
   choose(`${f.name} สิ้นชีพ`, `${f.by ? `ถูก${f.by}สังหาร` : "ร่างนี้ตายแล้ว"}ตอนเลเวล ${f.lvl} · เลือกร่างใหม่เพื่อจุติ เลเวลต้องเก็บใหม่${f.lost ? ` เสียทองที่พก ${f.lost}` : ""} · สกิลที่ปลดแล้ว ยา อาวุธ และเกราะอยู่ครบ`,
     adults.map(q => ({ html: `<b>${q.name}</b><span>${q.sex === "M" ? "ชาย" : "หญิง"} ${Math.floor(ageYears(sim, q))} ปี${q.cls ? ` · ${CLASSES[q.cls].name} ลว.${q.lvl}` : ""}</span>`, fn: () => possess(q) })),
     () => {});
@@ -1679,7 +1682,7 @@ function renderUI(c) {
       + cell("food", Math.round(nat.food), PATHS[me].eat === 0 ? "ไม่ต้องกิน" : `พอ ${nat.foodDays.toFixed(0)} วัน`, nat.foodDays < 3 ? "low" : "")
       + cell("wood", Math.round(nat.wood), "ไม้") + cell("stone", Math.floor(nat.stone), "หิน") + cell("iron", Math.floor(nat.iron), "เหล็ก")
       + cell("tools", Math.floor(nat.tools), "เครื่องมือ") + cell("troop", nat.troops, PATHS[me].unit.name);
-    if (net) h += cell("room", net.players.filter(p => sim.nations[p.nation].online).length, `ห้อง ${esc(net.room)}`);
+    if (net) h += cell("room", net.players.filter(p => sim.nations[p.nation] && sim.nations[p.nation].online).length, `ห้อง ${esc(net.room)}`);
     h += cell("glory", nat.glory, RULER[rulerRank(nat)].name);
     if (nat.bread >= 1) h += cell("bread", Math.floor(nat.bread), "ขนมปัง");
     const nh = nat.name + rulerRank(nat);

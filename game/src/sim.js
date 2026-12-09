@@ -99,7 +99,7 @@ export function awaken(s, nat) {
   }
   const b = nat.capital, i = cand.length ? cand[Math.floor(rand(s) * cand.length)] : b.y * n + b.x, x = i % n, y = (i / n) | 0;
   s.bgrid[b.y * n + b.x] = -1; b.x = x; b.y = y; s.bgrid[i] = b.id; nat.cx = x; nat.cy = y;
-  nat.dormant = false; nat.food = 45; nat.wood = 25; nat.bornAt = s.t;
+  nat.dormant = false; nat.food = 80; nat.wood = 60; nat.bornAt = s.t;
   const k = PATHS[nat.id].noBirth ? 4 : 3, year = DAY * CFG.DAYS_PER_SEASON * 4;
   for (let j = 0; j < k; j++) addPerson(s, nat.id, x + 0.5, y + 1.5, j % 2 ? "M" : "F", s.t - (18 + rand(s) * 8) * year, 0, 0);
   refreshStats(s, nat); assignHomes(s);
@@ -346,8 +346,9 @@ function chooseJob(s, p, season) {
   if (buildJob(s, p, nat, false)) return;
   if (postJob(s, p, nat)) return;
   if (nat.wood < (30 + nat.pop * 2) * (nat.policy === "wood" ? 4 : 1)) return woodJob(s, p);
+  if (nat.policy !== "food" && nat.foodDays >= 4 && nat.wood < 400 && nat.jc.wood / adults < 0.3) return woodJob(s, p);   // อาหารพอประทังแล้ว ต้องมีคนตัดไม้ประจำราว 3 ใน 10 ไม่อย่างนั้นไม้ค้างอยู่ที่ขั้นต่ำตลอด
   if (nat.foodDays < (nat.policy === "food" || autumn ? 25 : 12)) return foodJob(s, p, nat, season);
-  if (nat.wood < 220) return woodJob(s, p);      // ของจำเป็นพอแล้วก็ยังสะสมไม้ต่อ ไม่ยืนว่าง
+  if (nat.wood < 400) return woodJob(s, p);      // ของจำเป็นพอแล้วก็ยังสะสมไม้ต่อ ไม่ยืนว่าง
   stroll(s, p, nat, true);                       // ของเหลือเฟือแล้ว เดินเล่นพักผ่อน
 }
 
@@ -756,6 +757,13 @@ export function command(s, cmd) {
       if (r !== true) return fail(r);
       nat.curseAt = s.t + CURSE_COOLDOWN; relate(s, nat.id, tgt.id, -25);
       return { ok: true };
+    }
+    case "newHero": {                               // ไม่เหลือผู้ใหญ่ให้เข้าร่าง (ร่างตายหมด): ผู้กล้าคนใหม่เดินทางมาถึงเมือง
+      if (nat.dormant) return fail("ยังไม่ได้ตั้งประเทศ");
+      if (s.people.some(q => q.alive && q.nation === nat.id && !q.undead && ageYears(s, q) >= CFG.ADULT_AGE)) return fail("ยังมีผู้ใหญ่ให้เข้าร่างอยู่");
+      const p = addPerson(s, nat.id, nat.cx + 0.5, nat.cy + 1.5, rand(s) < 0.5 ? "M" : "F", s.t - (18 + rand(s) * 8) * DAY * CFG.DAYS_PER_SEASON * 4, 0, 0);
+      refreshStats(s, nat); assignHomes(s); logEvent(s, nat.id, `${p.name} ผู้กล้าคนใหม่เดินทางมาถึงเมือง`);
+      return { ok: true, person: p.id };
     }
     case "possess": {
       const p = s.people.find(q => q.id === cmd.person);
