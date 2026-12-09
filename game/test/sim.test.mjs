@@ -1370,3 +1370,29 @@ console.log("ผ่าน");
     ok(d >= mh * 0.025, `ตีผู้เล่นครั้งหนึ่งต้องลดเลือดให้เห็น (${d}/${mh})`); ACT.leave(a); }
   console.log("PvP: ทหารเงาตีผู้บุกรุก · สกิลสายโดนผู้เล่น · ดาเมจเห็นผล: ผ่าน");
 }
+// ---------- ทหารเงาในเมืองออกมาไล่ตีฮีโร่ผู้บุกรุก · ล้มได้ = ตายในโลกจริง · สนธิสัญญา/ประเทศตัวเองไม่โดน ----------
+{
+  const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim, command } = await import("../src/sim.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const s = createSim(generateWorld()), N1 = s.nations[1];
+  const shades = s.people.filter(q => q.alive && q.nation === 1 && !q.controlled).slice(0, 4);
+  shades.forEach((q, i) => { q.shade = "skeleton"; q.lvl = 20; q.x = N1.cx + 2 + i * 0.7; q.y = N1.cy + 1; q.path = null; });
+  const hero = (nation, x, y) => { const a = ACT.createAction(s); for (const k of ["onSlay", "onRaise", "onInst", "onSkill"]) a[k] = () => {}; const p = s.people.find(q => q.alive && q.nation === nation && !q.controlled && !q.shade); p.cls = "sword"; p.lvl = 30; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: 30 }; ACT.enter(a, p); p.controlled = true; p.x = x; p.y = y; a.mp = 999; a.spawnIn = 1e9; return { a, p }; };
+  { const { a, p } = hero(2, N1.cx + 5, N1.cy + 3); let hits = 0, slain = [];
+    a.onGuard = id => slain.push(id);
+    for (let i = 0; i < 240; i++) { p.hp = 1e6; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); if (p.hp < 1e6) hits++; }
+    const gs = a.monsters.filter(m => m.gd);
+    ok(gs.length === shades.length && gs.every(m => m.tint === "shadow" && shades.some(q => q.id === m.gd)), `ทหารเงาในเมืองต้องออกมาไล่ผู้บุกรุก (${gs.length}/${shades.length})`);
+    ok(hits >= 3, `ทหารเงาต้องตีฮีโร่ผู้บุกรุกจนเลือดลด (${hits} ครั้ง)`);
+    const g = gs[0]; g.hp = 1; for (let i = 0; i < 60 && g.hp > 0; i++) { p.hp = 1e6; p.x = g.x - 0.9; p.y = g.y; a.face.x = 1; a.face.y = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0, attack: true }); }
+    ok(g.hp <= 0 && slain.includes(g.gd), "ล้มทหารเงาแล้วต้องแจ้งให้ตายในโลกจริง");
+    const q0 = s.people.find(q => q.id === g.gd); ok(command(s, { type: "guardSlay", nation: 2, id: g.gd }).ok && !q0.alive, "คำสั่ง guardSlay ต้องฆ่าเงาตัวนั้นในโลกจริง");
+    ok(!command(s, { type: "guardSlay", nation: 2, id: p.id }).ok, "guardSlay ใช้กับคนที่ไม่ใช่เงาศัตรูไม่ได้");
+    ok(!command(s, { type: "guardSlay", nation: 1, id: shades[1].id }).ok, "guardSlay ฆ่าเงาประเทศตัวเองไม่ได้");
+    s.pacts.push([1, 2]); for (let i = 0; i < 20; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 });
+    ok(!a.monsters.some(m => m.gd), "ทำสนธิสัญญาแล้วทหารเงาต้องกลับเมือง");
+    ok(!command(s, { type: "guardSlay", nation: 2, id: shades[1].id }).ok, "guardSlay ใช้กับประเทศที่มีสนธิสัญญาไม่ได้"); s.pacts.pop(); p.controlled = false; ACT.leave(a); }
+  { const { a, p } = hero(1, N1.cx + 5, N1.cy + 3); for (let i = 0; i < 40; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(!a.monsters.some(m => m.gd), "ทหารเงาไม่ตีคนประเทศตัวเอง"); p.controlled = false; ACT.leave(a); }
+  { const { a, p } = hero(2, N1.cx + 5, N1.cy + 3); const far = { x: shades[2].x, y: shades[2].y }; shades[2].x = shades[3].x = N1.cx + 60; for (let i = 0; i < 40; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(!a.monsters.some(m => m.gd === shades[2].id), "เงาที่อยู่ไกลไม่ออกมา"); shades[2].x = far.x; p.controlled = false; ACT.leave(a); }
+  console.log("ทหารเงาในเมืองไล่ตีผู้บุกรุก · ล้มได้ตายจริง · สนธิสัญญาไม่โดน: ผ่าน");
+}

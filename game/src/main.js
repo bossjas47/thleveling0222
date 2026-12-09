@@ -201,7 +201,8 @@ function draw(c) {
   const lit = (o, wins) => { if (night > 0.2) for (const w of wins) lights.push([o[0] + w[0] * k, o[1] + w[1] * k, w[2] * k, w[3] * k]); };
   if (!detail) drawPeopleDots(vis);
   else {
-    for (const p of sim.people) if (p.alive && !p.aboard && ((p.state !== "sleep" && p.state !== "eat") || p === act.hero) && vis(p.x, p.y, 1)) ents.push({ y: p.y, p });
+    const gdHide = new Set(); for (const m of act.monsters) if (m.gd) gdHide.add(m.gd);      // ทหารเงาศัตรูที่ออกมาสู้: วาดเป็นตัวต่อสู้แทน
+    for (const p of sim.people) if (p.alive && !p.aboard && ((p.state !== "sleep" && p.state !== "eat") || p === act.hero) && !gdHide.has(p.id) && vis(p.x, p.y, 1)) ents.push({ y: p.y, p });
     for (const e of sim.envoys) if (vis(e.x, e.y, 2)) ents.push({ y: e.y, cv: e, envoy: true });
     for (const m of act.monsters) if (!m.pvp && vis(m.x, m.y, 2)) ents.push({ y: m.y, m });
     shadeLod = act.allies.length <= 60; for (const m of act.allies) if (vis(m.x, m.y, 2)) ents.push({ y: m.y, m, ally: true });
@@ -635,7 +636,7 @@ function drawMonster(m, ally) {
   if (m.lunge > 0) ctx.translate(m.dirX * 3 * k, 0);
   const st = !ally && m.st && m.st.t > 0 ? m.st.k : null;
   if (st === "air" && m.cc > 0) ctx.translate(0, -8 * k); else if (st === "down" && m.cc > 0) ctx.scale(1, 0.6);   // ลอย / ล้ม
-  const sa = ally && m.tint === "shadow" ? fxl.shadeAura() : null;
+  const sa = (ally || m.gd) && m.tint === "shadow" ? fxl.shadeAura() : null;
   if (sa) { const L = sa.beds[m.id % 3], q = Math.max(w * 1.25, s * 1.1) / 44; ctx.globalAlpha = 0.9; ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q + 1.5 * k, L.w * q, L.h * q); ctx.globalAlpha = 1; }   // ไฟฟ้าห่อตัว (ข้างหลัง)
   if (m.dirX < 0) ctx.scale(-1, 1);
   ctx.drawImage(m.flash > 0 ? A.white : m.tint === "shadow" ? A.shadow : A.img, m.frozen > 0 ? 0 : f * A.w, 0, A.w, A.h, -w / 2, -h, w, h);
@@ -653,7 +654,7 @@ function drawMonster(m, ally) {
   ctx.fillStyle = "#000"; ctx.fillRect(bx - 1, by - 1, bw + 2, 3 * k + 2);
   ctx.fillStyle = ally ? (m.tint === "shadow" ? "#8a6ce0" : "#5ac86a") : "#e0432e"; ctx.fillRect(bx, by, Math.max(0, bw * m.hp / m.max), 3 * k);
   ctx.font = `600 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-  ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)"; const label = ally ? m.name : m.wild ? `${MONSTERS[m.kind].name} ลว.${m.lvl}` : `${m.elite ? "จ่าฝูง" : ""}${MONSTERS[m.kind].name} ลว.${m.lvl}`;
+  ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)"; const label = ally ? m.name : m.gd ? `ทหารเงา${MONSTERS[m.kind].name} ลว.${m.lvl}` : m.wild ? `${MONSTERS[m.kind].name} ลว.${m.lvl}` : `${m.elite ? "จ่าฝูง" : ""}${MONSTERS[m.kind].name} ลว.${m.lvl}`;
   if (!ally || act.allies.length <= 10) { ctx.strokeText(label, px, by - 2 * dpr); ctx.fillStyle = ally ? "#b9e6a8" : m.wind > 0 ? "#ff8a7a" : "#f1e6cf"; ctx.fillText(label, px, by - 2 * dpr); }   // ทหารเยอะ: ไม่เขียนชื่อทุกตน
   if (st) { const S = STATUS[st], ty = by - 14 * dpr; ctx.font = `800 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.strokeText(S.name, px, ty); ctx.fillStyle = S.color; ctx.fillText(S.name, px, ty); }   // สถานะคอมโบ
 }
@@ -2880,8 +2881,9 @@ resize(); fit();
 (location.protocol.startsWith("http") ? fetch("/api/ping", { cache: "no-store" }).then(r => r.ok && r.text()).then(t => t === "ok") : Promise.resolve(false)).catch(() => false).then(login);
 /* ---------- กิจกรรมโลกรายสัปดาห์: ปุ่มบนจอ · หน้ากิจกรรม · นับมอนส่งเซิร์ฟเวอร์ · รับรางวัล ---------- */
 let wkAcc = 0, wkK = null, wkFlushAt = 0, wkSeen = -1, wkBtnAt = 0, wkOpenNow = false;
+act.onGuard = id => { if (me >= 0) order({ type: "guardSlay", nation: me, id }); };   // ล้มทหารเงาในเมืองศัตรู: ตายในโลกจริงด้วย
 act.onKillMob = m => {                               // มอนที่ผู้กล้าล้ม (ผู้บุกรุกในโลกนับฝั่งตัวจำลองแล้ว)
-  if (me < 0 || m.pvp || m.beast || m.pyl) return; const th = WK.themeNow(sim); if (!th) return;
+  if (me < 0 || m.pvp || m.beast || m.pyl || m.gd) return; const th = WK.themeNow(sim); if (!th) return;
   const k = th.goal.kind; if (k === "gate" || k === "food" || !WK.counts(k, m.kind)) return;
   wkK = k; wkAcc++; if (!wkFlushAt) wkFlushAt = performance.now() + 4000;
 };

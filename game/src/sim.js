@@ -807,6 +807,14 @@ export function command(s, cmd) {
       kill(s, p, String(cmd.cause || "ตายในการต่อสู้").slice(0, 60));
       return { ok: true };
     }
+    case "guardSlay": {                              // ผู้กล้าที่บุกเขตแดนล้มทหารเงาในเมืองศัตรู
+      const p = s.people.find(q => q.id === cmd.id), h = s.people.find(q => q.nation === nat.id && q.controlled && q.alive);
+      if (!h) return fail("ต้องอยู่ในร่าง");
+      if (!p || !p.alive || !p.shade || p.controlled || p.nation === nat.id || allied(s, nat.id, p.nation)) return fail("ไม่พบเป้าหมาย");
+      if (hyp(p.x - h.x, p.y - h.y) > 40) return fail("อยู่ไกลเกินไป");
+      kill(s, p, "ถูกผู้บุกรุกสังหาร");
+      return { ok: true };
+    }
     case "burn":                                     // จักรพรรดิเพลิง/มังกรเผาป่า (ป่าไหม้เป็นทุ่งโล่ง งอกคืนเองช้า ๆ) · มังกรถล่มภูเขาเป็นที่ราบ
     case "crush": {
       const h = s.people.find(q => q.nation === nat.id && q.controlled && q.alive);

@@ -3,6 +3,8 @@
 import { CFG, CLASSES, MONSTERS, PATHS, WILD_BOSSES } from "./config.js";
 import { T, passable, vnoise, hash } from "./world.js";
 import { raidPylon } from "./realm.js";
+import { allied } from "./society.js";
+import { inTerritory } from "./sim.js";
 import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
 import { cursed } from "./peril.js";
@@ -230,6 +232,25 @@ function moveBy(a, o, dx, dy, wildOnly) {
 }
 const say = (a, x, y, text, color) => a.texts.push({ x, y, text, color, t: 0 });
 
+// ทหารเงาในเมืองของประเทศศัตรู: ผู้กล้าบุกเข้าเขตแดน เงาที่อยู่ใกล้ออกมาไล่ตี (ตายที่นี่ = ตายในโลกจริงผ่าน onGuard)
+export const GUARD_R = 12, GUARD_MAX = 12;
+function guards(a, p) {
+  const S = a.sim, shades = new Map(); for (const q of S.people) if (q.alive && q.shade) shades.set(q.id, q);
+  const ok = q => q && q.alive && !q.controlled && !q.aboard && q.nation !== p.nation && !allied(S, p.nation, q.nation) && S.nations[q.nation];
+  let n = 0; const have = new Set();
+  for (let i = a.monsters.length - 1; i >= 0; i--) { const m = a.monsters[i]; if (!m.gd) continue; const q = shades.get(m.gd);
+    if (m.hp > 0 && (!ok(q) || (!inTerritory(S, S.nations[q.nation], p.x, p.y) && Math.hypot(m.x - p.x, m.y - p.y) > GUARD_R + 6))) { a.monsters.splice(i, 1); continue; }   // ตายไปแล้ว ทำสนธิสัญญา หรือผู้กล้าออกนอกเขตไปไกล: เงากลับเมือง
+    have.add(m.gd); n++; }
+  for (const q of shades.values()) {
+    if (n >= GUARD_MAX) break;
+    if (have.has(q.id) || Math.hypot(q.x - p.x, q.y - p.y) > GUARD_R || !ok(q) || !inTerritory(S, S.nations[q.nation], p.x, p.y)) continue;
+    const kind = MONSTERS[q.shade] ? q.shade : "skeleton", def = MONSTERS[kind], L = Math.max(1, q.lvl || 1), bk = BOSSY[kind] ? 0.4 : 1, el = q.elite ? 1 : 0;
+    const hp = Math.round(def.hp * HARD_HP * (1 + 0.4 * (L - 1)) * lvHp(L) * (el ? 2.4 : 1) * bk);
+    a.monsters.push({ id: 300000 + q.id, kind, lvl: L, x: q.x, y: q.y, hp, max: hp, elite: !!el, dmg: def.dmg * HARD_DMG * mDmgL(L) * (el ? 1.5 : 1) * (BOSSY[kind] ? 0.6 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, gd: q.id, tint: "shadow", title: q.name });
+    have.add(q.id); n++;
+    if (!(a.gdSay > a.now)) { a.gdSay = a.now + 8; say(a, q.x, q.y - 2, "ทหารเงาออกมาไล่ผู้บุกรุก!", "#c79bff"); }
+  }
+}
 function spawn(a) {
   if (a.cave) return;                               // ในถ้ำมีสัตว์ประหลาดประจำห้องอยู่แล้ว ไม่เกิดเพิ่ม
   const h = a.hero, ang = a.rand() * 6.283, d = 12 + a.rand() * 9, x = h.x + Math.cos(ang) * d, y = h.y + Math.sin(ang) * d;
@@ -1341,6 +1362,7 @@ export function update(a, dt, input) {
     b.wrapped = true; const at = a.cave ? a.cave.boss : b;
     a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: at.x, y: at.y, hp: b.hp, max: b.max, dmg: b.dmg * (b.world || b.dg !== undefined ? 1 : 2), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });
   }
+  if (!a.cave && a.now >= (a.gdAt || 0)) { a.gdAt = a.now + 0.5; guards(a, p); }
   for (const b of a.sim.beasts) {                    // เสาพลังของบอสที่กางเกราะ และข้อความตอนเกราะแตก
     if (!b.world || b.gone || a.cave || Math.hypot(b.x - p.x, b.y - p.y) > 30) continue;
     if (b.sh) b.sh.py.forEach((py, k) => { if (py.hp > 0 && !a.monsters.some(m => m.pyl && m.pyl.b === b && m.pyl.k === k)) a.monsters.push({ id: a.nextId++, kind: "pylon", lvl: b.lvl, x: py.x, y: py.y, hp: py.hp, max: py.max, rep: py.hp, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pyl: { b, k } }); });
@@ -1376,7 +1398,7 @@ export function update(a, dt, input) {
     if (b && (b.gone || b.hp <= 0) && m.hp > 0) m.hp = 0;                    // ชาวบ้านปราบไปแล้ว
     if (b && b.world && b.hp < m.hp) { const d0 = m.hp - b.hp; m.hp -= d0; if (m.rep !== undefined) m.rep -= d0; }     // บอสโลก: คนอื่นตีไปแล้วเท่าไร ตามให้ตรง
     const credit = () => { const d0 = b.hp - Math.max(0, m.hp); if (d0 > 0) { b.hit[p.nation] = (b.hit[p.nation] || 0) + d0; b.hp -= d0; } b.hold = a.sim.t + 3; };   // เล่นคนเดียว: นับความเสียหายที่เราทำกับบอสโลก
-    if (m.hp <= 0 || heroD > 34 && !a.cave) { if (b) { b.wrapped = false; if (m.hp <= 0) { b.dead = true; if (a.onBeast) a.onBeast(b, m, true); else if (b.world) { credit(); b.hp = 0; b.gone = true; } else { b.hp = 0; b.gone = true; } } } a.monsters.splice(i, 1); continue; }
+    if (m.hp <= 0 || heroD > 34 && !a.cave) { if (m.gd && m.hp <= 0) { if (a.onGuard) a.onGuard(m.gd); } if (b) { b.wrapped = false; if (m.hp <= 0) { b.dead = true; if (a.onBeast) a.onBeast(b, m, true); else if (b.world) { credit(); b.hp = 0; b.gone = true; } else { b.hp = 0; b.gone = true; } } } a.monsters.splice(i, 1); continue; }
     if (b) {
       if (heroD > SIGHT + 3) { if (!a.cave) { m.x = b.x; m.y = b.y; } m.hp = Math.min(m.hp, b.hp); continue; }   // ยังไกล ให้ตัวจำลองพาเดิน
       if (a.onBeast) a.onBeast(b, m, false); else if (b.world) credit(); else { b.hold = a.sim.t + 3; b.x = m.x; b.y = m.y; b.hp = m.hp; }
@@ -1412,7 +1434,7 @@ export function update(a, dt, input) {
       if (m.wind <= 0 && d < 1.5) { if (tu) hurtAlly(a, tu, m); else { hurtHero(a, m); if (!a.hero) return; } if (m.kind === "bloodknight") m.hp = Math.min(m.max, m.hp + m.dmg * 0.5); }
     } else if (tame) { /* เดินเล่นเฉยๆ */ }
     else if (d < 1.05) { if (m.cd <= 0) { m.wind = m.kind === "ant" || m.kind === "stormknight" || m.kind === "hound" ? 0.22 : 0.32; m.cd = m.kind === "ant" || m.kind === "hound" ? 0.75 : m.kind === "stormknight" ? (m.fast ? 0.45 : 0.6) : m.kind === "bloodknight" ? (m.rage ? 0.6 : 0.8) : 1.05; } }
-    else if (d < SIGHT + (b ? 3 : 0) + (m.alert > 0 ? 6 : 0)) { moveBy(a, m, ax / ad * spd * dt, ay / ad * spd * dt, !b); m.dirX = dx < 0 ? -1 : 1; }
+    else if (d < SIGHT + (b ? 3 : 0) + (m.alert > 0 ? 6 : 0) + (m.gd ? 10 : 0)) { moveBy(a, m, ax / ad * spd * dt, ay / ad * spd * dt, !b); m.dirX = dx < 0 ? -1 : 1; }
     else {
       m.wt -= dt;
       if (m.wt <= 0) { m.wt = 1.5 + a.rand() * 3; const an = a.rand() * 6.283, go = a.rand() < 0.6 ? 1 : 0; m.wx = Math.cos(an) * go; m.wy = Math.sin(an) * go; }
