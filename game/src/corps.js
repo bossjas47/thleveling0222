@@ -107,8 +107,8 @@ export function corpsCommand(s, nat, cmd, api) {
       if (p.mount) return fail("ขี่ม้าอยู่แล้ว");
       const st = s.buildings.filter(b => b.nation === nat.id && b.type === "stable").length; if (!st) return fail("ต้องมีคอกม้าก่อน");
       if (s.people.filter(q => q.alive && q.nation === nat.id && q.mount).length >= st * 6) return fail(`คอกม้า ${st} แห่งมีม้าได้ ${st * 6} ตัว`);
-      if (nat.gold < MOUNT_COST || nat.food < 20) return fail(`ต้องใช้ทอง ${MOUNT_COST} และอาหาร 20`);
-      nat.gold -= MOUNT_COST; nat.food -= 20; p.mount = 1; return { ok: true };
+      if (!nat.horseLand) { if (nat.gold < MOUNT_COST || nat.food < 20) return fail(`ต้องใช้ทอง ${MOUNT_COST} และอาหาร 20`); nat.gold -= MOUNT_COST; nat.food -= 20; }
+      p.mount = 1; return { ok: true };
     }
     case "ferry": {                                  // เรือขนทหารข้ามน้ำไปขึ้นฝั่ง
       const port = portOf(s, nat), S = saga(s); if (!port) return fail("ต้องมีท่าเรือก่อน");

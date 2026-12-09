@@ -4,6 +4,7 @@ import { stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, RULER, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 import { fenceAt, batter } from "./fence.js";
+import { dailyRegion, regionCommand, shaftRule } from "./region.js";
 import { stepCorps, dailyCorps, corpsCommand } from "./corps.js";
 import { stepAssault, mend, warCommand, dailyTowns, ambush, dailyWorks, armCommand } from "./war.js";
 import { stepSaga, dailySaga, sagaCommand, sagaSeason, wed, band } from "./saga.js";
@@ -583,7 +584,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailySaga(s, API); assignHomes(s);
+  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailySaga(s, API); assignHomes(s);
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
@@ -666,7 +667,7 @@ export function command(s, cmd) {
         const q = s.bgrid[(y + dy) * n + x + dx]; if (q >= 0 && s.buildings[q].type !== "farm" && !(BUILD[s.buildings[q].kind] || {}).fence) return fail("ชิดสิ่งก่อสร้างอื่นเกินไป เว้นอย่างน้อย 1 ช่อง");
       }
       if ((cmd.kind === "market" || cmd.kind === "wall" || cmd.kind === "wonder") && s.buildings.some(b => b.nation === nat.id && b.kind === cmd.kind && b.type !== "gone")) return fail(`มี${def.name}อยู่แล้ว`);
-      const rule = placeRule(s, cmd.kind, x, y); if (rule) return fail(rule);
+      const rule = placeRule(s, cmd.kind, x, y) || (cmd.kind === "shaft" ? shaftRule(s, nat, x, y) : null); if (rule) return fail(rule);
       nat.wood -= def.wood; nat.stone -= def.stone || 0; nat.gold -= def.gold || 0;
       startSite(s, nat, cmd.kind, x, y);
       return { ok: true };
@@ -768,7 +769,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 

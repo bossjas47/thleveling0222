@@ -92,6 +92,9 @@ export function frontierArt(kind, color) {
       p.rect(3, 8, 12, 11, K); p.rect(4, 9, 10, 9, ROOF[1]); p.poly([[2, 9], [9, 3], [16, 9]], K); p.poly([[4, 8], [9, 5], [14, 8]], TIM[1]); p.rect(7, 13, 4, 5, K); p.rect(8, 14, 2, 4, hex("#2a1c10"));
       p.rect(20, 23, 9, 5, K); p.rect(21, 24, 7, 3, hex("#f0ece0")); p.rect(23, 24, 2, 2, hex("#3a2c20")); p.rect(28, 22, 4, 4, K); p.rect(29, 23, 2, 2, hex("#f0ece0")); p.px(21, 28, K); p.px(27, 28, K);
       p.rect(33, 26, 3, 3, K); p.px(34, 27, hex("#ffffff")); p.px(35, 25, ROOF[2]); p.rect(15, 27, 3, 3, K); p.px(16, 28, hex("#e8c860")); }],
+    shaft: [36, 38, p => { p.rect(4, 24, 28, 13, K); p.rect(5, 25, 26, 11, ST[1]); p.rect(5, 25, 26, 2, ST[2]); p.rect(12, 27, 12, 10, K); p.rect(13, 28, 10, 9, hex("#0c0a10")); p.rect(13, 28, 10, 1, TIM[1]);
+      for (const x of [8, 26]) { p.rect(x, 4, 3, 22, K); p.rect(x + 1, 5, 1, 20, TIM[2]); } p.rect(7, 3, 23, 3, K); p.rect(8, 4, 21, 1, TIM[3]); p.rect(15, 6, 7, 7, K); p.rect(16, 7, 5, 5, ST[3]); p.px(18, 9, K); p.rect(18, 13, 1, 15, hex("#b8b2a0"));
+      p.rect(16, 27, 5, 4, K); p.rect(17, 28, 3, 2, TIM[3]); p.rect(26, 31, 8, 6, K); p.rect(27, 32, 6, 4, ST[0]); p.px(28, 33, hex("#e8c44a")); p.px(31, 34, hex("#7fd8ff")); p.px(29, 35, ST[3]); p.rect(2, 2, 5, 4, K); p.rect(3, 3, 3, 2, F); }],
     stable: [40, 34, p => { p.rect(3, 14, 34, 19, K); p.rect(4, 15, 32, 17, TIM[2]); p.rect(4, 15, 32, 2, TIM[1]); p.poly([[0, 15], [20, 3], [40, 15]], K); p.poly([[3, 14], [20, 5], [37, 14]], hex("#c8a040")); p.poly([[3, 14], [20, 5], [20, 14]], hex("#e8c860"));
       for (const x of [6, 17, 28]) { p.rect(x, 19, 8, 13, K); p.rect(x + 1, 20, 6, 12, hex("#2a1c10")); p.rect(x + 1, 26, 6, 1, TIM[3]); }
       p.rect(8, 21, 4, 5, hex("#8a5a34")); p.rect(9, 20, 2, 2, hex("#8a5a34")); p.px(9, 22, K); p.px(8, 20, hex("#3a2412")); p.rect(19, 21, 4, 5, hex("#d8d0c0")); p.rect(20, 20, 2, 2, hex("#d8d0c0")); p.px(20, 22, K);

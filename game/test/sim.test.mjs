@@ -638,5 +638,18 @@ console.log("ผ่าน");
   if (Math.hypot(B.cx - A.cx, B.cy - A.cy) < 40) throw new Error("จุดเกิดต้องห่างกัน");
   const p0 = B.pop; run(1440 * 2); if (B.pop > p0) throw new Error("สายเงาต้องไม่มีผู้อพยพ");
   console.log(`โลกใหม่: ${A.name}เกิดที่ ${A.cx},${A.cy} ประชากร ${A.pop} · ${B.name}เกิดที่ ${B.cx},${B.cy} ประชากร ${B.pop}`);
+  // ทรัพยากรประจำพื้นที่และแร่ใต้ดิน
+  const RG = await import("../src/region.js"), rs = RG.regions(w), R0 = RG.regionAt(w, A.cx, A.cy);
+  if (rs.length !== 64 || !R0.surface || new Set(rs.map(r => r.surface)).size < 5 || new Set(rs.map(r => r.under)).size < 5) throw new Error("พื้นที่ต้องมีของเด่นหลากหลาย");
+  const RU = rs.filter(r => r.under).sort((a, b) => (a.x - A.cx) ** 2 + (a.y - A.cy) ** 2 - (b.x - A.cx) ** 2 - (b.y - A.cy) ** 2)[0];
+  if (RG.shaftRule(s, A, RU.x, RU.y) === null) throw new Error("ยังไม่สำรวจต้องสร้างเหมืองลึกไม่ได้");
+  A.gold = 100; const sv = command(s, { type: "survey", nation: 5, x: RU.x, y: RU.y });
+  if (!sv.ok || sv.under !== RU.under || A.gold !== 75 || command(s, { type: "survey", nation: 5, x: RU.x, y: RU.y }).ok) throw new Error("สำรวจใต้ดินผิด");
+  if (RG.shaftRule(s, A, RU.x, RU.y) !== null) throw new Error("สำรวจแล้วต้องสร้างเหมืองลึกได้");
+  const key = { iron: "iron", gold: "gold", gems: "gems", crystal: "faith", coal: "tools" }[RU.under];
+  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "shaft", type: "shaft", x: RU.x, y: RU.y }); const before = A[key] || 0; RG.dailyRegion(s, {});
+  if (!((A[key] || 0) > before)) throw new Error("เหมืองลึกต้องได้แร่ " + RU.under);
+  s.buildings.pop(); A.gems = 2; const sg = command(s, { type: "sellGems", nation: 5, n: 5 }); if (!sg.ok || sg.n !== 2 || A.gems !== 0) throw new Error("ขายอัญมณีผิด");
+  console.log(`  พื้นที่เมืองหลวง: ${RG.SURFACE[R0.surface].name} · ใกล้สุดมี${RG.UNDER[RU.under].name}`);
   console.log("โลกใหม่: ผ่าน");
 }

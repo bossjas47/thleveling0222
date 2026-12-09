@@ -8,6 +8,7 @@ import { gearIc, heldSprite, frontierArt, catapultArt } from "./gearart.js";
 import { frontier, POINT_KINDS, DUNGEON_FLOORS, townLimit, threat } from "./frontier.js";
 import { TOWN_SPECS, lifeMax } from "./war.js";
 import { gradeRGB } from "./grade.js";
+import { regions, regionAt, SURFACE, UNDER, SURVEY_COST, surveyed, RSIZE } from "./region.js";
 import { corps, STANCES, MOUNT_COST, MERC_COST, MERC_DAYS, itemValue } from "./corps.js";
 import { saga, MIRACLES, CATA_YEAR, CHAMP_COST, SHIP_COST, CHAMP_SKILLS, DEITIES, POWERS, consortOf, champsOf, champLimit, spouseOf, portOf } from "./saga.js";
 import { buildArt, HOUSE, STORE, CASTLE, CAMP, WONDER } from "./art.js";
@@ -272,6 +273,10 @@ function draw(c) {
       ctx.fillStyle = nat.hold < 35 ? "#e0432e" : "#e8c44a"; ctx.fillRect(px - bw / 2, py + 2, bw * nat.hold / 100, 5 * dpr);
     }
   }
+  if (cam.s < 9 * dpr) { ctx.save(); ctx.font = `${Math.round(11 * dpr)}px system-ui`; ctx.textAlign = "center";       // ซูมออก: ชื่อของเด่นประจำพื้นที่
+    for (const R of regions(sim.world)) { if (!R.surface || !vis(R.x, R.y, RSIZE / 2) || !explored(R.x, R.y)) continue; const t = SURFACE[R.surface].name + (me >= 0 && surveyed(sim.nations[me], R.id) && R.under ? " · " + UNDER[R.under].name : ""), px = SX(R.x), py = SY(R.y);
+      ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.strokeText(t, px, py); ctx.fillStyle = "rgba(232,226,200,.8)"; ctx.fillText(t, px, py); }
+    ctx.restore(); }
   { const F = frontier(sim), kf = Math.max(1, cam.s / 16), nowF = performance.now();       // ธงจุดยุทธศาสตร์และปากถ้ำดันเจี้ยน เห็นเมื่อสำรวจถึงแล้ว
     const put = (im, wx, wy, label, col) => { const w = im.width * kf, h = im.height * kf, px = SX(wx + 0.5), py = SY(wy + 1); ctx.drawImage(im, Math.round(px - w / 2), Math.round(py - h), Math.round(w), Math.round(h)); ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(label, px, py - h - 2 * dpr); ctx.fillStyle = col; ctx.fillText(label, px, py - h - 2 * dpr); };
     for (const pt of F.points) if (vis(pt.x, pt.y, 4) && explored(pt.x, pt.y)) { const o = pt.owner >= 0 ? sim.nations[pt.owner] : null; put(frontierArt("flag", o ? o.color : "#b8b2a0"), pt.x, pt.y, `${POINT_KINDS[pt.kind].name}${o ? ` (${o.name})` : ""}${pt.v > 0 && pt.by >= 0 ? ` กำลังถูก${sim.nations[pt.by].name}ยึด ${Math.round(pt.v)}%` : ""}`, o ? o.color : "#e8e2c8"); }
@@ -428,7 +433,7 @@ function drawCaravan(c, envoy) {                  // เกวียนสิน
   R(-5, -4, 3, 3, "#2a1c10"); R(2, -4, 3, 3, "#2a1c10"); R(-4, -3, 1, 1, "#8a6a40"); R(3, -3, 1, 1, "#8a6a40");
 }
 let gloom = null;
-const fishSpot = new Map(), FRONT = new Set(["tower", "siege", "temple", "port", "tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate"]);
+const fishSpot = new Map(), FRONT = new Set(["tower", "siege", "temple", "port", "tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft"]);
 // เครื่องหมายสั่งการ: ลูกศรสี่ทิศหุบเข้าหาจุดหมาย และเส้นประจากหน่วยที่เลือกไปยังจุดหมายหรือเป้าโจมตี
 const marks = [];
 function drawMarks(nowMs) {
@@ -685,12 +690,14 @@ function boxDone() {
   }
   const x0 = (Math.min(b.x0, b.x1) - cam.x) / cam.s, x1 = (Math.max(b.x0, b.x1) - cam.x) / cam.s, y0 = (Math.min(b.y0, b.y1) - cam.y) / cam.s, y1 = (Math.max(b.y0, b.y1) - cam.y) / cam.s;
   squad = sim.people.filter(q => ownUnit(q) && q.state !== "sleep" && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1).sort((a, b) => (b.cls ? 1 : 0) - (a.cls ? 1 : 0)).slice(0, 24).map(q => q.id);
-  toast(squad.length ? `เลือก ${squad.length} คน แตะแผนที่เพื่อสั่งเดิน` : "ไม่มีคนของคุณในกรอบ"); squadBar();
+  if (squad.length) selMode = false;                 // เลือกได้แล้วเลิกโหมดลากกรอบ นิ้วเดียวกลับมาเลื่อนจอได้ แตะเพื่อสั่งเดิน
+  toast(squad.length ? `เลือก ${squad.length} คน แตะแผนที่เพื่อสั่งเดิน ลากเพื่อเลื่อนจอ` : "ไม่มีคนของคุณในกรอบ ลองลากใหม่ หรือใช้สองนิ้วเลื่อนจอ"); squadBar();
 }
 cv.addEventListener("contextmenu", e => { e.preventDefault(); if (!act.hero && me >= 0 && squad.length) { const p = local(e); squadAct((p[0] - cam.x) / cam.s, (p[1] - cam.y) / cam.s); } });
 cv.addEventListener("pointerdown", e => {
   cv.setPointerCapture(e.pointerId); const p = local(e);
   if (e.button === 2) return;
+  if (box && box.id !== e.pointerId) { ptrs.set(box.id, [box.x1, box.y1]); box = null; }        // นิ้วที่สองลงระหว่างลากกรอบ: ยกเลิกกรอบ แล้วเลื่อนและซูมด้วยสองนิ้ว
   if (!act.hero && me >= 0 && !mode && (selMode || e.shiftKey) && ptrs.size === 0) { box = { id: e.pointerId, x0: p[0], y0: p[1], x1: p[0], y1: p[1] }; return; }
   if (act.hero) { if (!stick) { stick = { id: e.pointerId, x0: p[0], y0: p[1] }; input.mx = input.my = 0; } return; } ptrs.set(e.pointerId, p); pinch = 0;
   downAt = ptrs.size === 1 ? { x: p[0], y: p[1], t: performance.now(), moved: 0 } : null;
@@ -730,6 +737,7 @@ function tap(px, py) {
     if (!build) setMode(null);
     return;
   }
+  if (squad.length && !act.hero && me >= 0) return squadAct(wx, wy);      // มีหน่วยเลือกอยู่: แตะ = สั่ง ลาก = เลื่อนจอ
   if (!explored(Math.floor(wx), Math.floor(wy))) { toast("ยังไม่ได้สำรวจ ส่งทหารไปสำรวจได้ที่แท็บกองทัพ"); return; }
   const reach = Math.max(0.8, 14 * dpr / cam.s);
   let best = null, bd = reach;
@@ -942,7 +950,7 @@ const KIND = { 1: "สนธิสัญญาไม่รุกราน", 2: "
 const adv = id => { const k = counter(me, id); return k > 1 ? `<span class="up2">ได้เปรียบ</span>` : k < 1 ? `<span class="dn2">เสียเปรียบ</span>` : "เสมอกัน"; };
 // ลายเซ็นของข้อมูลในแต่ละแผง เปลี่ยนเมื่อไรจึงวาดแผงใหม่
 const KEY = {
-  city: () => { const nat = sim.nations[me]; return sub + Object.entries(BUILD).map(([k, d]) => (nat.wood >= d.wood && nat.stone >= (d.stone || 0) && nat.gold >= (d.gold || 0) ? 1 : 0)).join("") + sim.buildings.length + sim.buildings.reduce((a, b) => a + (b.nation === me ? (b.type === "gone" ? 1 : lv(b) * 7 + (b.hp !== undefined ? 3 : 0)) : 0), 0) + rulerRank(nat) + Object.keys(nat.tech).length + (sub === "up" ? Math.floor(nat.gold / 20) + ":" + Math.floor(nat.wood / 10) + ":" + Math.floor(nat.stone / 10) : ""); },
+  city: () => { const nat = sim.nations[me]; return sub + Object.entries(BUILD).map(([k, d]) => (nat.wood >= d.wood && nat.stone >= (d.stone || 0) && nat.gold >= (d.gold || 0) ? 1 : 0)).join("") + sim.buildings.length + sim.buildings.reduce((a, b) => a + (b.nation === me ? (b.type === "gone" ? 1 : lv(b) * 7 + (b.hp !== undefined ? 3 : 0)) : 0), 0) + rulerRank(nat) + Object.keys(nat.tech).length + (sub === "land" ? Object.keys(nat.survey || {}).length + ":" + (nat.gems || 0) + ":" + (nat.gold >= SURVEY_COST) : "") + (sub === "up" ? Math.floor(nat.gold / 20) + ":" + Math.floor(nat.wood / 10) + ":" + Math.floor(nat.stone / 10) : ""); },
   people: () => sub + sim.nations[me].pop + ":" + Math.floor(sim.t / 90),
   army: () => { const nat = sim.nations[me]; return sub + (sub === "lead" ? JSON.stringify(saga(sim)) + nat.ships + ":" + Math.floor(nat.gold / 20) + champsOf(sim, me).map(p => p.id + ":" + (p.lvl || 1) + ":" + Math.round(p.life || 0)).join() + Math.floor(sim.t / 60) : "") + (sub === "front" ? JSON.stringify(frontier(sim)) + (nat.ess || 0) + Math.floor(sim.t / 30) + fog.count : "") + (sub === "path" ? plv(nat) + ":" + Math.floor(nat.gold / 10) : "") + nat.troops + ":" + sim.beasts.filter(b => b.from === me).length + (nat.curseAt > sim.t ? Math.ceil((nat.curseAt - sim.t) / 60) : 0) + sim.pacts.length + rankCounts(nat) + Math.floor(nat.arms) + ":" + Math.round(nat.hold) + sim.beasts.reduce((a, b) => a + (b.world ? Math.ceil(b.hp / b.max * 50) + (b.aid[me] ? 100 : 0) : 0), 0) + sim.realm.lord.join(""); },
   diplo: () => JSON.stringify(sim.pacts) + sim.proposals.length + sim.envoys.length + sim.nations.map(q => q.pop + q.troops + (q.online ? "o" : "")).join() + sim.rel.reduce((a, b) => a + Math.round(b), 0) + sim.realm.lord.join(""),
@@ -966,9 +974,19 @@ function openTab(k, s) {
   const say = (okText, then) => r => { toast(r.ok ? (typeof okText === "function" ? okText(r) : okText) : r.error); (then || again)(); };
 
   if (k === "city") {
-    pills([["new", "สร้างใหม่"], ["up", "อัปเกรด"]]);
+    pills([["new", "สร้างใหม่"], ["up", "อัปเกรด"], ["land", "ทรัพยากรพื้นที่"]]);
     const rk = rulerRank(nat);
-    if (sub === "up") {
+    if (sub === "land") {
+      const here = regionAt(sim.world, Math.max(0, Math.min(n - 1, Math.floor((cv.width / 2 - cam.x) / cam.s))), Math.max(0, Math.min(n - 1, Math.floor((cv.height / 2 - cam.y) / cam.s)))), home = regionAt(sim.world, nat.cx, nat.cy), d2 = R => (R.x - nat.cx) ** 2 + (R.y - nat.cy) ** 2;
+      hd(`แผ่นดินแบ่งเป็นพื้นที่ แต่ละพื้นที่มีของเด่นบนดิน 1 อย่าง และอาจมีแร่ใต้ดิน · สำรวจใต้ดินพื้นที่ละ ${ic("gold")}${SURVEY_COST} แล้วสร้างเหมืองลึกเพื่อขุด${nat.gems ? ` · มีอัญมณี ${nat.gems}` : ""}`);
+      if (nat.gems) note("good", `อัญมณี ${nat.gems} เม็ด`, "ขายได้เม็ดละ 60 ทอง และได้บารมี 1 ").appendChild(btn("ขายทั้งหมด", () => order({ type: "sellGems", nation: me, n: nat.gems }, say(r => `ขายอัญมณี ${r.n} เม็ด ได้ ${r.gold} ทอง`)), { cls: "mini" }));
+      for (const R of regions(sim.world).filter(R => R.surface).sort((a, b) => d2(a) - d2(b)).slice(0, 14)) {
+        const sv = surveyed(nat, R.id), dist = Math.round(Math.sqrt(d2(R))), tag = R === home ? " · เมืองหลวงอยู่ที่นี่" : R === here ? " · กำลังดูอยู่" : ` · ห่าง ${dist} ช่อง`;
+        const d = note(R === home ? "good" : "", `${SURFACE[R.surface].name}${sv ? " · ใต้ดิน: " + (R.under ? UNDER[R.under].name : "ไม่มีแร่") : " · ใต้ดิน: ยังไม่สำรวจ"}${tag}`, `${SURFACE[R.surface].desc}${sv && R.under ? " · " + UNDER[R.under].desc : ""} `);
+        d.appendChild(btn(ic("world"), () => { lookAt(R.x, R.y); closeSheet(); }, { cls: "mini" }));
+        if (!sv) d.appendChild(btn(`สำรวจใต้ดิน (${SURVEY_COST} ทอง)`, () => order({ type: "survey", nation: me, x: R.x, y: R.y }, say(r => r.under ? `พบ${r.name}ใต้ดิน สร้างเหมืองลึกได้` : "ใต้ดินพื้นที่นี้ไม่มีแร่")), { cls: "mini", off: nat.gold < SURVEY_COST }));
+      }
+    } else if (sub === "up") {
       hd(`${ic("up")}อัปเกรดได้ถึงระดับ 3 · ต้องมียศ${RULER[1].name}ขึ้นไป · ระดับ 3 ต้องค้นคว้า "${TECH.architecture.name}" · มี ${ic("wood")}${Math.round(nat.wood)} ${ic("stone")}${Math.floor(nat.stone)} ${ic("gold")}${Math.floor(nat.gold)}`);
       const mine = sim.buildings.filter(b => b.nation === me && UPGRADABLE[b.type]).sort((x, y) => x.type.localeCompare(y.type) || lv(y) - lv(x));
       if (!mine.length) note("", "ยังไม่มีสิ่งก่อสร้างที่อัปเกรดได้", "");
