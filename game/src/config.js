@@ -19,7 +19,7 @@ export const CFG = {
   FORAGE_WORK: 90,
   FORAGE_YIELD: 5,
   WOOD_WORK: 90,
-  WOOD_YIELD: 5,
+  WOOD_YIELD: 8,
   FOREST_HP: 5,
   ADULT_AGE: 14,
   OLD_AGE: 50,

@@ -114,7 +114,7 @@ console.log("ผ่าน");
     const p = s.people.find(q => q.nation === nid && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16);
     const r = command(s, { type: "possess", nation: nid, person: p.id, cls: "sword" });
     if (!r.ok) throw new Error(PATHS[nid].id + ": " + r.error);
-    const a = createAction(s); a.onSlay = (id, cause) => slay(s, id, cause); enter(a, p); a.bag.h = { as: { 0: 5, 1: 5, 2: 5, 3: 5 } };
+    const a = createAction(s); a.onSlay = (id, cause) => slay(s, id, cause); enter(a, p); a.bag.h = { as: { 0: 5, 1: 5, 2: 5, 3: 5 }, lvls: 30, st: { str: 20, vit: 40, agi: 0, int: 0, per: 0 } }; a.bag.potions = 30;   // ทดสอบว่าสกิลใช้ได้ ไม่ใช่ทดสอบความอยู่รอดของร่างเลเวล 1
     const nat = s.nations[nid]; let used = 0;
     // ไปยืนนอกเขตแดนแล้วกดทุกสกิลวนไป
     for (let d = 34; d < 90 && Math.hypot(p.x - nat.cx, p.y - nat.cy) < 33; d++) for (let an = 0; an < 6.28; an += 0.3) { const x = nat.cx + Math.cos(an) * d, y = nat.cy + Math.sin(an) * d, t = s.world.tile[(y | 0) * s.world.n + (x | 0)]; if (t >= 2 && t <= 8) { p.x = x; p.y = y; break; } }

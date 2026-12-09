@@ -137,7 +137,7 @@
   #enter { position:absolute; right:8px; bottom:8px; display:none; min-height:40px; padding:4px 14px; font-size:14px; z-index:3; } #enter img { vertical-align:-3px; }
   .ptrack { display:grid; grid-template-columns:repeat(10,1fr); gap:3px; margin:6px 0; } .ptrack button { min-height:20px; padding:0; font-size:10px; line-height:1; background:#1c1d17; border:1px solid var(--line); color:var(--dim); box-shadow:none; }
   .ptrack .got { background:linear-gradient(#ffd76a,#b98a2a); color:#2a2208; } .ptrack .next { outline:2px solid #fff6c8; } .ptrack .mile { border-color:#ffd76a; font-weight:bold; } .pinfo { margin:2px 0 6px; font-size:12.5px; color:var(--text); }
-  #bBag { position:absolute; right:8px; top:54px; display:none; } #bHunt { position:absolute; right:104px; top:54px; display:none; } #bHome { position:absolute; left:8px; top:236px; display:none; }
+  #bBag { position:absolute; right:8px; top:54px; display:none; } #bHunt { position:absolute; right:104px; top:54px; display:none; } #bHome { position:absolute; left:8px; top:236px; display:none; } #bMount { position:absolute; left:8px; top:282px; display:none; } #bAwk { position:absolute; left:8px; top:328px; display:none; } #bAwk:not(:disabled) { box-shadow:inset 0 0 0 2px var(--gold); color:#ffe9a0; }
   #stage > #mini { position:absolute; inset:auto; left:8px; top:100px; width:104px; height:104px; display:none; border:2px solid var(--lo); box-shadow:0 0 0 1px var(--hi), 0 4px 10px #000a; image-rendering:pixelated; z-index:3; cursor:pointer; touch-action:manipulation; }
   #guide { position:absolute; left:8px; right:8px; top:6px; display:none; background:rgba(24,26,20,.94); border:1px solid var(--gold); padding:5px 9px; font-size:12.5px; line-height:1.4; z-index:4; box-shadow:0 4px 12px #000a; }
   #guide b { color:var(--gold); display:block; } #guide span { color:var(--fg, #ddd); } #guide button { float:right; min-height:26px; padding:1px 8px; font-size:11.5px; margin:2px 0 0 8px; }
@@ -146,7 +146,7 @@
   #raid { position:absolute; left:120px; top:100px; right:8px; display:none; font-size:12px; line-height:1.35; color:#ffe9a0; background:rgba(20,22,18,.85); border:1px solid var(--lo); padding:3px 7px; pointer-events:none; z-index:3; }
   #minilab { position:absolute; left:8px; top:210px; width:108px; display:none; font-size:11.5px; text-align:center; color:var(--gold); background:rgba(20,22,18,.85); padding:1px 0; pointer-events:none; z-index:3; }
   #hint { position:absolute; left:8px; bottom:12px; right:226px; font-size:11.5px; color:var(--dim); background:rgba(20,21,15,.8); padding:3px 9px; display:none; pointer-events:none; }
-  @media (max-height:430px) { #pad button { width:52px; height:46px; } #pad #bAtk { height:48px; min-width:111px; } #bBag { right:auto; left:214px; top:8px; } #bHunt { right:auto; left:330px; top:8px; } #bHome { right:auto; left:440px; top:8px; } #stage > #mini { top:auto; bottom:8px; left:8px; width:84px; height:84px; } #minilab { top:auto; bottom:96px; width:88px; } #cave { top:54px; } #hint { display:none !important; } }   /* หน้าต่างเลือกต้องอยู่เหนือแถบหัวจอ ไม่อย่างนั้นปุ่มบนสุดกดไม่ได้บนจอเล็ก */
+  @media (max-height:430px) { #pad button { width:52px; height:46px; } #pad #bAtk { height:48px; min-width:111px; } #bBag { right:auto; left:214px; top:8px; } #bHunt { right:auto; left:330px; top:8px; } #bHome { right:auto; left:440px; top:8px; } #bMount { left:8px; top:54px; } #bAwk { left:110px; top:54px; } #stage > #mini { top:auto; bottom:8px; left:8px; width:84px; height:84px; } #minilab { top:auto; bottom:96px; width:88px; } #cave { top:54px; } #hint { display:none !important; } }   /* หน้าต่างเลือกต้องอยู่เหนือแถบหัวจอ ไม่อย่างนั้นปุ่มบนสุดกดไม่ได้บนจอเล็ก */
 </style>
 </head>
 <body>
@@ -167,7 +167,7 @@
     <button id="enter" aria-pressed="true">โหมดผู้กล้า</button>
     <button id="bSel" aria-pressed="false">เลือกหน่วย</button>
     <div id="squadbar"><span id="squadtext"></span><button id="sqFight">นักสู้ทั้งหมด</button><button id="sqClear">ยกเลิก</button><div id="squadrow"><button id="sqForm">ขบวน: กลุ่ม</button><button id="sqStance">ท่าที</button><button id="sqPatrol">ลาดตระเวน</button><button id="sqRally">รวมพล</button><button id="sqFerry">ลงเรือ</button></div></div>
-    <button id="bBag">กระเป๋า</button><button id="bHunt">สมาคม</button><button id="bHome">กลับเมือง</button><div id="guide"></div><button id="bParty">ร่วมปาร์ตี้</button><div id="raid"></div><canvas id="mini" width="104" height="104"></canvas><div id="minilab"></div>
+    <button id="bBag">กระเป๋า</button><button id="bHunt">สมาคม</button><button id="bHome">กลับเมือง</button><button id="bMount">ขี่พาหนะ</button><button id="bAwk">ตื่นพลัง</button><div id="guide"></div><button id="bParty">ร่วมปาร์ตี้</button><div id="raid"></div><canvas id="mini" width="104" height="104"></canvas><div id="minilab"></div>
     <div id="hint">ลากนิ้วบนจอเพื่อเดิน · คีย์บอร์ด: WASD เดิน, Space โจมตี, 1 2 3 สกิลสาย, 4 สกิลอาชีพ, Q ยา</div>
     <div id="pad"><button id="bSk" class="sk cls"></button><button id="bS0" class="sk"></button><button id="bS1" class="sk"></button><button id="bS2" class="sk"></button><button id="bPot">ยา<small id="potn"></small></button><button id="bAtk">โจมตี</button></div>
     <div id="login"><div id="loginbox">

@@ -9,6 +9,8 @@ import { frontier, POINT_KINDS, DUNGEON_FLOORS, townLimit, threat } from "./fron
 import { TOWN_SPECS, lifeMax } from "./war.js";
 import { gradeRGB } from "./grade.js";
 import * as HN from "./hunter.js";
+import * as EX from "./extra.js";
+import { grand, RELICS as GRELICS, WONDERS, WONDER_PARTS } from "./grand.js";
 import { civic, roadPlan, LUX, LAWS, LAW_MAX, law, CLASSES3, SPELLS, knowsSpell, manaCap, RELICS, routeMax, routeIncome, LEARN_ESS } from "./civic.js";
 import { ENGINES, eng, morale, moraleName, war2, ransomCost, SUPPLY_RANGE } from "./siege.js";
 import { intrigue, MISSIONS, spyChance, fedOf, sanctioned, PROPS, COUNTER_COST, FED_COST, PROP_COST } from "./intrigue.js";
@@ -46,7 +48,7 @@ for (let i = 0; i < n * n; i++) {
 const terrain = createTerrain(world, art, spr.decor, decorOf);
 let frameNo = 0;
 const act = createAction(sim), hart = buildHeroArt(NATIONS);
-const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, path: -1 }, keys = new Set();
+const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, awake: false, path: -1 }, keys = new Set();
 let stick = null;                        // จอยสติ๊กลอย: { id, x0, y0, x, y } หน่วยพิกเซลจอ
 const fxl = createFxLayer();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
@@ -222,6 +224,7 @@ function draw(c) {
 
   if (detail) for (const b of sim.buildings) if (b.type === "farm" && (lv(b) > 1 || b.hp !== undefined) && vis(b.x, b.y, 2)) badge(b);
   if (night > 0) { ctx.fillStyle = `rgba(8,12,44,${night})`; ctx.fillRect(0, 0, W, H); }
+  { const wt = EX.WEATHER[EX.weatherOf(sim)].tint; if (wt) { ctx.fillStyle = wt; ctx.fillRect(0, 0, W, H); } }
   { if (!gloom || gloom.w !== W || gloom.h !== H) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.hypot(W, H) * 0.62); g.addColorStop(0, "rgba(10,8,28,0)"); g.addColorStop(1, "rgba(6,4,20,.62)"); gloom = { w: W, h: H, g }; } ctx.fillStyle = gloom.g; ctx.fillRect(0, 0, W, H); }   // ขอบจอมืด บรรยากาศยุคมืด
   if (me >= 0) { fogUpdate(performance.now()); const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(fog.cv, cam.x, cam.y, n * cam.s, n * cam.s); ctx.imageSmoothingEnabled = sm; }
   ctx.fillStyle = "#ffd76a";
@@ -512,6 +515,8 @@ function drawHero(p, A) {
     ctx.fillStyle = A.buff.thorns > 0 ? "rgba(255,120,40,.35)" : A.buff.frenzy > 0 ? "rgba(255,60,40,.3)" : "rgba(255,226,120,.3)";
     ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 12 * k, 13 * k, 17 * k, 0, 0, 6.283); ctx.fill();
   }
+  if (p === act.hero && act.buff.awake > 0) { const pu = 0.25 + 0.12 * Math.sin(now / 90); ctx.fillStyle = `rgba(255,233,160,${pu})`; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 12 * k, 15 * k, 20 * k, 0, 0, 6.283); ctx.fill(); ctx.strokeStyle = sim.nations[p.nation].color; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s, 12 * k, 5 * k, 0, 0, 6.283); ctx.stroke(); }
+  if (p === act.hero && act.mounted) { const MA = hart.monsters.wolf, mw = MA.w * k * 1.25, mh = MA.h * k * 1.25, mf = A.moving ? Math.floor(now / 130) % 2 : 0; ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 5 * k)); if (flip) ctx.scale(-1, 1); ctx.drawImage(MA.img, mf * MA.w, 0, MA.w, MA.h, -mw / 2, -mh, mw, mh); ctx.restore(); }
   const f = A.moving ? 1 + (Math.floor(now / 140) % 2) : 0, w = HERO.w * k, h = HERO.h * k;
   const swim = !(p === act.hero && act.cave) && !(A.buff.bridge > 0) && world.tile[Math.floor(p.y) * n + Math.floor(p.x)] <= T.WATER;
   if (swim) { const rx = Math.round(cam.x + p.x * s), ry = Math.round(cam.y + p.y * s + 2 * k), g = (now / 500) % 1; ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - g)})`; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.ellipse(rx, ry, (8 + 8 * g) * k, (3 + 3 * g) * k, 0, 0, 6.283); ctx.stroke(); ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.ellipse(rx, ry, 7 * k, 2.5 * k, 0, 0, 6.283); ctx.stroke(); }
@@ -558,6 +563,7 @@ function drawMonster(m, ally) {
   ctx.drawImage(m.flash > 0 ? A.white : m.tint === "shadow" ? A.shadow : A.img, m.frozen > 0 ? 0 : f * A.w, 0, A.w, A.h, -w / 2, -h, w, h);
   if (m.frozen > 0) { ctx.fillStyle = "rgba(160,220,255,.55)"; ctx.fillRect(-w / 2, -h, w, h); }
   ctx.restore();
+  if (m.el && m.elU > act.now) { ctx.fillStyle = EX.ELEMENTS[m.el].color; ctx.beginPath(); ctx.arc(px + 12 * k, py - h - 4 * k, 2.6 * dpr, 0, 6.283); ctx.fill(); }
   if (m.parasite) { ctx.fillStyle = "#9be04a"; ctx.fillRect(px - 2 * dpr, py - h - 9 * k, 4 * dpr, 4 * dpr); }
   const bw = Math.round(18 * s / 16), bx = px - bw / 2, by = py - h - 5 * k;
   ctx.fillStyle = "#000"; ctx.fillRect(bx - 1, by - 1, bw + 2, 3 * k + 2);
@@ -926,7 +932,7 @@ function possess(p) {
     if (Math.hypot(p.x - home.cx - 0.5, p.y - home.cy - 0.5) < 1.6) { p.x = home.cx + 0.5; p.y = home.cy + 2.4; }
     guideMark("hero"); lastHero = p.id; enter(act, p); escort(act, Math.min(3, sim.nations[me].troops)); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
-    $("hud").style.display = "block"; $("pad").style.display = "grid"; $("leave").style.display = "block"; $("bBag").style.display = "block"; $("bHunt").style.display = "block"; $("bHome").style.display = "block"; autoHome = null; $("hint").style.display = "block";
+    $("hud").style.display = "block"; $("pad").style.display = "grid"; $("leave").style.display = "block"; $("bBag").style.display = "block"; $("bHunt").style.display = "block"; $("bHome").style.display = "block"; $("bAwk").style.display = "block"; autoHome = null; $("hint").style.display = "block";
     setTimeout(() => { $("hint").style.display = "none"; }, 6000);
     cam.s = Math.max(cam.s, 34 * dpr);
     toast(`สิงร่าง ${p.name} · ออกนอกเขตแดนเพื่อล่าสัตว์ประหลาด`);
@@ -941,7 +947,7 @@ function unpossess() {
   const h = act.hero;
   if (h && h.alive && !act.cave && world.tile[Math.floor(h.y) * n + Math.floor(h.x)] <= T.WATER) return toast("กำลังว่ายน้ำอยู่ ขึ้นฝั่งก่อนจึงออกจากร่างได้");
   order({ type: "release", nation: me, h: h && h.alive ? heroState(h) : undefined }); saveBag(); leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; input.attack = input.skill = false; input.path = -1;
-  for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt", "bHome", "mini", "minilab", "bParty", "raid"]) $(id).style.display = "none";
+  for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt", "bHome", "bAwk", "bMount", "mini", "minilab", "bParty", "raid"]) $(id).style.display = "none";
   for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1);
   $("ctl").style.display = "block"; $("feed").style.display = "flex";
 }
@@ -1024,6 +1030,33 @@ function openHunter(page) {
       [...HN.AS_ORDER.map(i => { const L = HN.asLv(B, i), q = HN.AS_REQ[i], v = q.have(h, nat), g = L ? HN.asProg(B, i) : null, full = g && g.have >= g.need;
         return L ? { html: `<b>${nm(i)} · ระดับ ${L}/${HN.AS_MAX}</b><span>แรง ${Math.round(HN.asPow(L) * 100)}% · พัก ${Math.round(HN.asCd(L) * 100)}%${g ? ` · ความชำนาญ ${g.have}/${g.need}${g.bk ? ` · ทะลวงขั้นใช้ตำรา ${g.bk} เล่ม${full ? " · แตะเพื่อทะลวง" : ""}` : ""}` : " · สูงสุดแล้ว"}</span>`, off: !full || (h.books || 0) < g.bk, fn: () => { if (HN.asUp(B, i)) { toast(`${nm(i)} เป็นระดับ ${L + 1}`); sfx("level"); } re("active")(); } }
           : { html: `<b>ล็อก · ${nm(i)}</b><span>ร่างเลเวล ${q.lvl} (ตอนนี้ ${hero ? hero.lvl : "-"}) · ${q.text} (${Math.min(v[0], v[1])}/${v[1]})</span>`, off: true, fn: () => {} }; }), back]); }
+
+  { const natH = me >= 0 ? sim.nations[me] : null, snm = i => (i === 3 ? (hero ? CLASSES[hero.cls].skill.name : "สกิลอาชีพ") : PATHS[natH ? natH.id : 0].skills[i].name), R = EX.runeBag(B), day = Math.floor(sim.t / CFG.DAY);
+    if (page === "rune") return choose("รูนสลักสกิล", "ใส่ได้สกิลละ 2 รูน (ธาตุได้อย่างเดียวต่อสกิล) · รูนตกจากผู้เฝ้าดันเจี้ยน ตัวหัวหน้า (โอกาสน้อย) ท้าทายประจำวัน และซากปริศนา · ศัตรูที่ติดธาตุหนึ่งอยู่แล้วโดนอีกธาตุจะเกิดปฏิกิริยา แรงขึ้น 50%", [
+      ...HN.AS_ORDER.filter(i => HN.asLv(B, i)).map(i => ({ html: `<b>${snm(i)}</b><span>${EX.runesOf(B, i).map(id => EX.RUNES[id].name).join(" + ") || "ยังไม่ใส่รูน"}${i !== 3 && me >= 0 && EX.PATH_EL[me] ? ` · ธาตุประจำสาย: ${EX.ELEMENTS[EX.PATH_EL[me]].name}` : ""}</span>`, fn: () => openHunter("rune:" + i) })),
+      { html: "<b>รูนในคลัง</b><span>" + (Object.keys(EX.RUNES).filter(id => R.runes[id] > 0).map(id => `${EX.RUNES[id].name} ×${R.runes[id]}`).join(" · ") || "ยังไม่มีรูน") + "</span>", off: true, fn: () => {} }, back]);
+    if (page && page.startsWith("rune:")) { const i = +page.slice(5), own = Object.keys(EX.RUNES).filter(id => R.runes[id] > 0);
+      return choose(`รูนของ ${snm(i)}`, `ตอนนี้: ${EX.runesOf(B, i).map(id => EX.RUNES[id].name).join(" + ") || "ว่าง"} · ใส่เกิน 2 อันแรกจะถูกถอดคืนคลัง`, [
+        ...own.map(id => ({ html: `<b>${EX.RUNES[id].name} ×${R.runes[id]}</b><span>${EX.RUNES[id].desc}</span>`, off: EX.runesOf(B, i).includes(id), fn: () => { EX.setRune(B, i, id); re("rune:" + i)(); } })),
+        { html: "<b>ถอดรูนทั้งหมดของสกิลนี้</b>", off: !EX.runesOf(B, i).length, fn: () => { EX.clearRunes(B, i); re("rune:" + i)(); } }, { html: "<b>กลับ</b>", fn: () => openHunter("rune") }]); }
+    if (page === "form") { const L = EX.awakeLv(B), mt = EX.mountOf(B);
+      return choose("ร่างตื่นพลังและพาหนะ", `ตื่นพลัง: ตีศัตรูและโดนตีจะสะสมเกจ เต็ม 100% แล้วกดปุ่ม "ตื่นพลัง" ได้ ${EX.AWAKE_TIME} วินาที โจมตีแรงขึ้น เร็วขึ้น 20% พักสกิลสั้นลง 30% · พาหนะ: ขี่แล้วเดินทางเร็วขึ้น ลงเองเมื่อโจมตี ใช้สกิล หรือโดนตี ขี่ในถ้ำไม่ได้ · ผลึกใต้พิภพ ${h.shard || 0} · ขนนกฟ้า ${h.feather || 0}`, [
+        { html: `<b>ร่างตื่นพลัง ขั้น ${L}/${EX.AWAKE_MAX}</b><span>โจมตี ×${EX.awakePow(L).toFixed(2)}${L < EX.AWAKE_MAX ? ` · อัปเป็นขั้น ${L + 1}: ผลึกใต้พิภพ ${EX.awakeCost(L)} (ได้จากโลกใต้พิภพ)` : " · สูงสุดแล้ว"}</span>`, off: L >= EX.AWAKE_MAX || (h.shard || 0) < EX.awakeCost(L), fn: () => { if (EX.awakeUp(B)) { toast(`ร่างตื่นพลังเป็นขั้น ${L + 1}`); sfx("level"); } re("form")(); } },
+        mt ? { html: `<b>พาหนะ: หมาป่าศึก ขั้น ${mt.lvl}/${EX.MOUNT_MAX}</b><span>เร็ว ×${EX.mountSpeed(mt.lvl).toFixed(2)}${mt.lvl < EX.MOUNT_MAX ? ` · อัปเป็นขั้น ${mt.lvl + 1}: ขนนกฟ้า ${EX.mountCost(mt.lvl)} (ได้จากเกาะลอยฟ้า)` : " · สูงสุดแล้ว"}</span>`, off: mt.lvl >= EX.MOUNT_MAX || (h.feather || 0) < EX.mountCost(mt.lvl), fn: () => { if (EX.mountUp(B)) { toast(`พาหนะเป็นขั้น ${mt.lvl}`); sfx("level"); } re("form")(); } }
+           : { html: "<b>ซื้อพาหนะ: หมาป่าศึก</b><span>" + EX.MOUNT_PRICE + " ทอง · เดินทางเร็วขึ้น 50%</span>", off: B.gold < EX.MOUNT_PRICE, fn: () => { if (EX.mountBuy(B)) { toast("ได้หมาป่าศึกแล้ว กดปุ่ม \"ขี่พาหนะ\" ทางซ้ายของจอ", "good"); sfx("coin"); } re("form")(); } }, back]); }
+    if (page === "realm") return choose("ประตูมิติ", "แดนพิเศษนอกแผนที่ ลงได้ทีละชั้น ล้มผู้เฝ้าแล้วชั้นถัดไปจะเปิด · โลกใต้พิภพให้ผลึกใต้พิภพ (อัปร่างตื่นพลัง) · เกาะลอยฟ้าให้ขนนกฟ้า (อัปพาหนะ) · ทั้งสองที่ผู้เฝ้าดรอปรูน", [
+      { html: `<b>โลกใต้พิภพ ชั้น ${h.deep || 1}</b><span>ศัตรูเลเวล ${8 + (h.deep || 1) * 2} · ร่างต้องเลเวล 8 ขึ้นไป</span>`, off: !hero || !!act.cave || hero.lvl < 8, fn: () => enterRealm("deep") },
+      { html: `<b>เกาะลอยฟ้า ชั้น ${h.sky || 1}</b><span>ศัตรูเลเวล ${14 + (h.sky || 1) * 2} · ร่างต้องเลเวล 14 ขึ้นไป</span>`, off: !hero || !!act.cave || hero.lvl < 14, fn: () => enterRealm("sky") }, back]);
+    if (page === "daily") { const md = EX.dailyMod(sim.world.seed, day), done = h.dc && h.dc.d === day;
+      return choose(`ท้าทายประจำวัน · ${md.name}`, `${md.desc} · ด่านเดียวกันทุกคนในวันนี้ จับเวลาตั้งแต่เข้าจนล้มผู้เฝ้า · ผ่านครั้งแรกของวันได้ทอง รูน 1 อัน และแต้มสมาคม 30 · เวลาจะประกาศในแชตให้เพื่อนเทียบ${done ? ` · วันนี้ทำได้ดีที่สุด ${h.dc.best.toFixed(1)} วินาที` : ""}`, [
+        { html: `<b>${done ? "ลองทำเวลาใหม่" : "เข้าท้าทาย"}</b><span>ศัตรูเลเวลเท่าร่างของคุณ</span>`, off: !hero || !!act.cave, fn: () => enterDaily() }, back]); }
+    if (page === "play") { const room = EX.betRoom(B, day), stake = s => ({ html: `<b>เดิมพัน ${s} ทอง</b>`, off: B.gold < s || room < s, fn: () => openHunter("play:" + s) });
+      return choose("ลานละเล่น", `เดิมพันได้อีก ${room} ทองในวันนี้ (วันละ ${EX.BET_CAP}) · ทอยเต๋าสูงต่ำ ชนะได้ 1.9 เท่า · แข่งพาหนะ เลือก 1 ใน 4 ชนะได้ 3.5 เท่า`, [stake(20), stake(50), stake(100), back]); }
+    if (page && page.startsWith("play:")) { const s = +page.slice(5), names = ["หมาป่าเทา", "กวางเขาเงิน", "หมูป่าเหล็ก", "นกกระจอกยักษ์"];
+      const dice = hi => () => { const d = 1 + Math.floor(Math.random() * 6), win = hi ? d >= 4 : d <= 3; if (EX.bet(B, day, s, win, 1.9)) { toast(`ทอยได้ ${d} · ${win ? `ชนะ ได้ ${Math.round(s * 1.9)} ทอง` : `แพ้ เสีย ${s} ทอง`}`, win ? "good" : "bad"); sfx(win ? "coin" : "bad"); } re("play")(); };
+      const race = k => () => { const w = Math.floor(Math.random() * 4), win = w === k; if (EX.bet(B, day, s, win, 3.5)) { toast(`${names[w]}เข้าเส้นชัย · ${win ? `ชนะ ได้ ${Math.round(s * 3.5)} ทอง` : `แพ้ เสีย ${s} ทอง`}`, win ? "good" : "bad"); sfx(win ? "coin" : "bad"); } re("play")(); };
+      return choose(`เดิมพัน ${s} ทอง`, "เลือกเกม", [{ html: "<b>ทอยเต๋า: สูง (4-6)</b>", fn: dice(true) }, { html: "<b>ทอยเต๋า: ต่ำ (1-3)</b>", fn: dice(false) }, ...names.map((nm, k) => ({ html: `<b>แข่งพาหนะ: ${nm}</b>`, fn: race(k) })), { html: "<b>กลับ</b>", fn: () => openHunter("play") }]); }
+  }
   if (page === "tree") return choose(`ผังสกิล · เหลือ ${HN.skillLeft(h)} แต้ม`, "สกิลติดตัว · ได้ 1 แต้มทุก 2 เลเวลอัป และ 2 แต้มเมื่อเลื่อนระดับ สกิลละ 3 ขั้น ต้องเรียนสกิลก่อนหน้าในสายเดียวกันก่อน", [...Object.entries(HN.TREE).map(([k, n]) => ({ html: `<b>${n.branch} · ${n.name} ${h.sk[k] || 0}/3</b><span>${n.desc}${n.need && !h.sk[n.need] ? ` · ต้องเรียน${HN.TREE[n.need].name}ก่อน` : ""}</span>`, off: HN.skillLeft(h) < 1 || (h.sk[k] || 0) >= 3 || (n.need && !h.sk[n.need]), fn: () => { HN.learn(B, k); re("tree")(); } })), back]);
   if (page === "adv") { const cls = hero ? hero.cls : null, cur = cls ? HN.advOf(B, cls) : null;
     return choose("คลาสขั้นสูง", !hero ? "ต้องอยู่ในร่างผู้กล้า" : cur ? `${CLASSES[cls].name} ของคุณเป็น "${cur.name}" แล้ว (${cur.desc})` : `ร่างคลาส${CLASSES[cls].name}เลเวล ${HN.ADV_LVL} ขึ้นไปเลือกได้ 1 ทาง เลือกแล้วเปลี่ยนไม่ได้ และติดตัวคุณกับคลาสนี้ตลอด · ตอนนี้เลเวล ${hero.lvl}`,
@@ -1045,6 +1078,12 @@ function openHunter(page) {
     { html: `<b>แต้มสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} กาย ${h.st.vit} ว่องไว ${h.st.agi} ปัญญา ${h.st.int} สัมผัส ${h.st.per}</span>`, fn: () => openHunter("stat") },
     { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
     { html: `<b>ผังสกิล</b><span>เหลือ ${HN.skillLeft(h)} แต้ม · 3 สาย 9 สกิล</span>`, fn: () => openHunter("tree") },
+    { html: `<b>รูนสลักสกิล</b><span>เปลี่ยนธาตุและผลของสกิล · มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน</span>`, fn: () => openHunter("rune") },
+    { html: `<b>ร่างตื่นพลังและพาหนะ</b><span>ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? "พาหนะขั้น " + EX.mountOf(B).lvl : "ยังไม่มีพาหนะ"}</span>`, fn: () => openHunter("form") },
+    { html: `<b>ประตูมิติ</b><span>โลกใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}</span>`, fn: () => openHunter("realm") },
+    { html: `<b>ท้าทายประจำวัน</b><span>${EX.dailyMod(sim.world.seed, Math.floor(sim.t / CFG.DAY)).name}${h.dc && h.dc.d === Math.floor(sim.t / CFG.DAY) ? ` · ดีที่สุด ${h.dc.best.toFixed(1)} วิ` : " · ยังไม่ได้ทำวันนี้"}</span>`, fn: () => openHunter("daily") },
+    { html: `<b>ซากปริศนา</b><span>${EX.puzzleReady(B, Math.floor(sim.t / CFG.DAY)) ? "จำลำดับสัญลักษณ์ ได้รูน · วันละครั้ง" : "วันนี้ไขไปแล้ว"}</span>`, off: !EX.puzzleReady(B, Math.floor(sim.t / CFG.DAY)), fn: () => puzzleStart() },
+    { html: "<b>ลานละเล่น</b><span>ทอยเต๋า แข่งพาหนะ เดิมพันทอง</span>", fn: () => openHunter("play") },
     { html: `<b>คลาสขั้นสูง</b><span>${hero ? (HN.advOf(B, hero.cls) ? HN.advOf(B, hero.cls).name : `เลือกได้เมื่อร่างเลเวล ${HN.ADV_LVL}`) : "ต้องอยู่ในร่างผู้กล้า"}</span>`, fn: () => openHunter("adv") },
     { html: `<b>ตีบวกและฝังอัญมณี</b><span>ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}</span>`, fn: () => openHunter("forge") },
     { html: `<b>ฉายาและความสำเร็จ</b><span>${h.got.length}/${HN.ACH.length}</span>`, fn: () => openHunter("title") },
@@ -1054,6 +1093,67 @@ function openHunter(page) {
 $("bHunt").onclick = () => openHunter();
 const saveBag = () => { if (net) net.save({ bag: act.bag, army: act.army }); };
 act.onPet = () => { saveBag(); sfx("good"); };
+
+/* ---------- ระบบเสริม: ประตูมิติ ท้าทายประจำวัน ปริศนา ---------- */
+function enterRealm(tag) {
+  const h = HN.H(act.bag), hero = act.hero; if (!hero || act.cave) return toast("ต้องอยู่ในร่างผู้กล้าและอยู่นอกถ้ำ");
+  const deep = tag === "deep", f = (deep ? h.deep : h.sky) || 1, lvl = (deep ? 8 : 14) + f * 2;
+  enterCave(act, (deep ? 1200 : 1501) + f, Math.min(9, f), deep ? `โลกใต้พิภพ ชั้น ${f}` : `เกาะลอยฟ้า ชั้น ${f}`, { tag, floor: f, lvl, boss: { kind: "dgboss", name: deep ? `จ้าวใต้พิภพชั้น ${f}` : `ผู้เฝ้าเกาะชั้น ${f}`, hp: MONSTERS.dgboss.hp * (0.6 + f * 0.14), dmg: MONSTERS.dgboss.dmg * (0.7 + f * 0.07) } });
+  toast(deep ? `โลกใต้พิภพชั้น ${f}: ล้มจ้าวใต้พิภพเพื่อเอาผลึก` : `เกาะลอยฟ้าชั้น ${f}: ล้มผู้เฝ้าเกาะเพื่อเอาขนนกฟ้า`);
+}
+function enterDaily() {
+  const hero = act.hero; if (!hero || act.cave) return toast("ต้องอยู่ในร่างผู้กล้าและอยู่นอกถ้ำ");
+  const day = Math.floor(sim.t / CFG.DAY), md = EX.dailyMod(sim.world.seed, day), lvl = Math.max(3, hero.lvl);
+  enterCave(act, 2000 + day, 3, `ท้าทายประจำวัน: ${md.name}`, { tag: "daily", day, mod: md.id, lvl, boss: { kind: "dgboss", name: "ผู้คุมบททดสอบ", hp: MONSTERS.dgboss.hp * (0.5 + lvl * 0.1), dmg: MONSTERS.dgboss.dmg * (0.6 + lvl * 0.05) } });
+  toast(`${md.name}: ${md.desc} · เริ่มจับเวลาแล้ว`);
+}
+function instExtra(inst, h) {                        // รางวัลของแดนพิเศษ คืน true ถ้าจัดการแล้ว
+  if (inst.tag === "deep" || inst.tag === "sky") {
+    const deep = inst.tag === "deep", f = inst.floor, n = 1 + Math.floor(f / 3), g = 20 + f * 10;
+    if (deep) { h.deep = f + 1; h.shard = (h.shard || 0) + n; } else { h.sky = f + 1; h.feather = (h.feather || 0) + n; }
+    act.bag.gold += g; h.rep += 8 + f; toast(`ผ่าน${deep ? "โลกใต้พิภพ" : "เกาะลอยฟ้า"}ชั้น ${f} · ได้${deep ? "ผลึกใต้พิภพ" : "ขนนกฟ้า"} ${n} ทอง ${g} และรูน 1 อัน`, "good"); return true;
+  }
+  if (inst.tag === "daily") {
+    const secs = (act.cave && act.cave.time) || 0, r = EX.dailyDone(act.bag, inst.day, secs), md = EX.DAILY_MODS.find(m => m.id === inst.mod);
+    if (r.first) { const g = 60 + inst.lvl * 10; act.bag.gold += g; h.rep += 30; toast(`ผ่านท้าทายประจำวันใน ${secs.toFixed(1)} วินาที · ได้ทอง ${g} รูน 1 อัน แต้มสมาคม 30`, "good"); }
+    else toast(`เวลา ${secs.toFixed(1)} วินาที · ดีที่สุดวันนี้ ${r.best.toFixed(1)} วินาที`, "good");
+    if (net) net.chat(`ผ่านท้าทายประจำวัน (${md ? md.name : ""}) ใน ${secs.toFixed(1)} วินาที`);
+    return true;
+  }
+  return false;
+}
+function puzzleStart() {
+  const B = act.bag, h = HN.H(B), day = Math.floor(sim.t / CFG.DAY);
+  if (!EX.puzzleReady(B, day)) return toast("วันนี้ไขปริศนาไปแล้ว พรุ่งนี้ (วันในเกม) มาใหม่");
+  const len = 4 + Math.min(3, HN.rankOf(h)), seq = EX.puzzle(sim.world.seed, day, h.kills % 97, len);
+  const lose = () => { saveBag(); toast("ลำดับผิด ประตูซากโบราณปิดลง พรุ่งนี้ลองใหม่", "bad"); sfx("bad"); };
+  const win = () => { const id = EX.addRune(B, Math.random()); B.gold += 40; h.rep += 30; saveBag(); sfx("level"); toast(`ไขปริศนาสำเร็จ · ได้${EX.RUNES[id].name} ทอง 40 แต้มสมาคม 30`, "good"); };
+  const ask = k => choose(`สัญลักษณ์ตัวที่ ${k + 1} จาก ${len}`, "แตะสัญลักษณ์ตามลำดับที่จำไว้ ผิดครั้งเดียวจบ", EX.GLYPHS.map((g, j) => ({ html: `<b style="font-size:24px">${g}</b>`, fn: () => (j !== seq[k] ? lose() : k + 1 === len ? win() : ask(k + 1)) })));
+  EX.puzzleMark(B, day);
+  choose("ซากปริศนา: จำลำดับสัญลักษณ์", `จำลำดับนี้ให้ได้ แล้วกดเริ่มตอบ (ได้วันละครั้ง ยิ่งระดับนักล่าสูงยิ่งยาว)`, [{ html: `<b style="font-size:26px;letter-spacing:6px">${seq.map(i => EX.GLYPHS[i]).join(" ")}</b>`, off: true, fn: () => {} }, { html: "<b>จำได้แล้ว เริ่มตอบ</b>", fn: () => ask(0) }]);
+}
+/* ---------- มหาสมบัติของโลก: สมบัติเอกและโรงประมูล สิ่งมหัศจรรย์ ทหารรับจ้าง (แตะธงมุมซ้ายบน) ---------- */
+function grandMenu(page) {
+  if (me < 0) return; const G = grand(sim), nat = sim.nations[me], back = { html: "<b>กลับ</b>", fn: () => grandMenu() }, done = pg => r => { if (!r.ok) toast(r.error, "bad"); else sfx("coin"); grandMenu(pg); };
+  if (page === "relic") { const A = G.auc;
+    return choose("สมบัติเอกและโรงประมูล", "สมบัติเอกมีชิ้นเดียวทั้งโลก ได้จากการทำความเสียหายอันดับ 1 ตอนปราบบอสโลก · เจ้าของเปิดประมูลได้ ทุกประเทศเสนอราคาด้วยทองในคลัง ปิดใน 1 วันในเกม", [
+      ...G.relics.map(r => ({ html: `<b>${GRELICS[r.id].name}</b><span>${GRELICS[r.id].desc} · ${r.owner < 0 ? "ยังไม่มีเจ้าของ" : r.owner === me ? "เป็นของคุณ · แตะเพื่อเปิดประมูล" : "เจ้าของ: " + sim.nations[r.owner].name}</span>`, off: r.owner !== me || !!A, fn: () => choose(`เปิดประมูล ${GRELICS[r.id].name}`, "เลือกราคาเริ่มต้น", [200, 500, 1000].map(m => ({ html: `<b>เริ่มที่ ${m} ทอง</b>`, fn: () => order({ type: "relicSell", nation: me, rel: r.id, min: m }, done("relic")) })).concat([back])) })),
+      ...(A ? [{ html: `<b>กำลังประมูล: ${GRELICS[A.rel].name}</b><span>ราคา ${A.bid} ทอง${A.by >= 0 ? " โดย" + sim.nations[A.by].name : " (ยังไม่มีผู้เสนอ)"} · ปิดในอีก ${Math.max(1, Math.ceil((A.end - sim.t) / 60))} ชั่วโมงเกม</span>`, off: true, fn: () => {} },
+        ...(A.seller !== me ? [0, 50, 200].map(up => { const amt = (A.by < 0 ? A.bid : A.bid + 10) + up; return { html: `<b>เสนอ ${amt} ทอง</b>`, off: nat.gold < amt, fn: () => order({ type: "relicBid", nation: me, amt }, done("relic")) }; }) : [])] : []), back]); }
+  if (page === "wonder") return choose("สิ่งมหัศจรรย์ของโลก", `แต่ละแห่งสร้างได้ประเทศเดียวทั้งโลก ใครเริ่มก่อนได้สิทธิ์ · สร้างทีละขั้น ${WONDER_PARTS} ขั้น จ่ายทรัพยากรจากคลังทีละ 1 ใน ${WONDER_PARTS}`, [
+    ...Object.entries(WONDERS).map(([key, W]) => { const w = G.wonders[key], mine = !w || w.nat === me, c = k => Math.ceil(W[k] / WONDER_PARTS);
+      return { html: `<b>${W.name}${w ? ` · ${w.done ? "สำเร็จ" : `${w.prog}/${WONDER_PARTS}`}${w.nat !== me ? " (" + sim.nations[w.nat].name + ")" : ""}` : ""}</b><span>${W.desc}${w && w.done ? "" : ` · ขั้นละ ไม้ ${c("wood")} หิน ${c("stone")} ทอง ${c("gold")}`}</span>`, off: !mine || (w && w.done) || nat.wood < c("wood") || nat.stone < c("stone") || nat.gold < c("gold"), fn: () => order({ type: "wonder", nation: me, key }, done("wonder")) }; }), back]);
+  if (page === "merc") return choose("ทหารรับจ้าง", "นักรบมีชื่อพร้อมกำลังฝีมือดี มาใหม่ทุก 3 วันในเกม · จ้างแล้วได้หน่วยพิเศษเพิ่มทันที · ประเทศอื่นซื้อตัวต่อได้ในราคาแพงกว่า 50% (เสียกำลังชุดนั้นไป)", [
+    ...G.mercs.map(m => { const price = m.boss >= 0 ? Math.round(m.cost * 1.5) : m.cost; return { html: `<b>${m.name} ${m.trait}</b><span>กำลัง ${m.pow} หน่วย · ${price} ทอง${m.boss === me ? " · เป็นคนของคุณ" : m.boss >= 0 ? " · ตอนนี้อยู่กับ" + sim.nations[m.boss].name : ""}</span>`, off: m.boss === me || nat.gold < price, fn: () => order({ type: "mercHire", nation: me, id: m.id }, done("merc")) }; }),
+    ...(G.mercs.length ? [] : [{ html: "<b>ยังไม่มีทหารรับจ้างผ่านมา</b>", off: true, fn: () => {} }]), back]);
+  const mine = G.relics.filter(r => r.owner === me).length, wn = Object.values(G.wonders).filter(w => w.nat === me && w.done).length;
+  choose(nat.name, "มหาสมบัติของโลกและการจัดการประเทศ", [
+    { html: "<b>สมบัติเอกและโรงประมูล</b><span>" + (G.auc ? "กำลังมีการประมูล · " : "") + `คุณถือ ${mine}/3 ชิ้น</span>`, fn: () => grandMenu("relic") },
+    { html: `<b>สิ่งมหัศจรรย์ของโลก</b><span>คุณสร้างเสร็จ ${wn}/3 แห่ง</span>`, fn: () => grandMenu("wonder") },
+    { html: `<b>ทหารรับจ้าง</b><span>มีให้จ้าง ${G.mercs.filter(m => m.boss !== me).length} คน</span>`, fn: () => grandMenu("merc") },
+    { html: "<b>เปลี่ยนสาย</b><span>สละประเทศนี้แล้วเลือกสายที่ยังว่าง</span>", fn: changePath },
+    { html: "<b>ปิด</b>", fn: () => {} }]);
+}
 // ของชดเชยผู้เล่นเก่า: เลเวลที่เคยไปถึง (นับจากเลเวลอัปสะสมที่ติดตัว) ของ ทอง ตำรา และหน่วยพิเศษให้เมือง
 function comeback() {
   const hero = act.hero, h = HN.H(act.bag); if (!hero || h.cb || h.lvls < 1) return;
@@ -1072,7 +1172,9 @@ function changePath() {
     { html: "<b>ยกเลิก</b>", fn: () => {} }]);
 }
 function unrule() { me = -1; $("ctl").style.display = "none"; $("res").innerHTML = ""; $("res")._h = ""; $("nname").innerHTML = ""; $("nname")._h = ""; pickNation(); }
-$("flag").onclick = changePath;
+$("flag").onclick = () => { if (me >= 0 && !act.hero) grandMenu(); };
+$("bAwk").onclick = () => { input.awake = true; setTimeout(() => { input.awake = false; }, 150); };
+$("bMount").onclick = () => { if (!act.hero || act.cave || act.swim || !EX.mountOf(act.bag)) return; act.mounted = !act.mounted; };
 act.onSkill = (nm, L) => { toast(L ? `${nm} ชำนาญขึ้นเป็นระดับ ${L}` : `ปลดล็อกสกิล "${nm}" แล้ว · ใช้บ่อย ๆ ระดับจะขึ้นเอง`, "good"); saveBag(); sfx("level"); };
 // ชั้นหอคอยถัดไป: ใช้ค่าที่สูงกว่าระหว่างกระเป๋ากับสถิติของประเทศที่เก็บในโลก (กระเป๋าหายก็ไม่ต้องเริ่มชั้น 1 ใหม่)
 function towerFloor() { const h = HN.H(act.bag), f = Math.max(h.tower || 1, me >= 0 ? (sim.nations[me].tower || 0) + 1 : 1); h.tower = f; return f; }
@@ -1084,6 +1186,7 @@ act.onBld = (b, dmg) => {
 };
 act.onInst = inst => {                               // ล้มบอสของเกตหรือหอคอย
   if (!inst) return; const h = HN.H(act.bag);
+  if (instExtra(inst, h)) { saveBag(); sfx("level"); return; }
   { const bk = inst.tag === "gate" ? (inst.rank >= 2 ? 2 : 1) : inst.tag === "tower" && inst.floor % 5 === 0 ? 1 : 0; if (inst.tag === "gate") h.gates = (h.gates || 0) + 1; if (bk) { h.books = (h.books || 0) + bk; toast(`ได้ตำราสกิล ${bk} เล่ม`, "good"); } }
   if (inst.run) { order({ type: "runClear", nation: me, id: inst.run }, () => {}); if (inst.tag === "tower") { const f = inst.floor, g = 10 + f * 6; h.tower = Math.max(h.tower || 1, f + 1); act.bag.gold += g; h.rep += 3 + Math.floor(f / 5); if (f % 10 === 0) h.gems += 2; toast(`ปาร์ตี้ผ่านหอคอยชั้น ${f} ได้ทอง ${g}${f % 10 === 0 ? " และอัญมณี 2 เม็ด" : ""}`, "good"); } else { h.rep += 20 + inst.rank * 20; h.gems += inst.rank >= 2 ? 1 : 0; toast(`ปาร์ตี้เคลียร์เกตระดับ ${GATE_RANKS[inst.rank]} สำเร็จ · แต้มสมาคม +${20 + inst.rank * 20}`, "good"); } saveBag(); sfx("level"); return; }
   if (inst.tag === "ruin") { h.rep += 30; order({ type: "ruinLoot", nation: me, ruin: inst.ruin }, r => toast(r.ok ? `${r.text} · แต้มสมาคม +30` : r.error, r.ok ? "good" : "bad")); }
@@ -1131,6 +1234,8 @@ function renderHud() {
   { const t = `${ic("heart")}${Math.ceil(p.hp)} / ${mh}`; if ($("hudhp")._t !== t) { $("hudhp")._t = t; $("hudhp").innerHTML = t; } }
   $("xpbar").firstChild.style.width = p.xp / xpNeed(p.lvl) * 100 + "%";
   const army = act.allies.length ? ` ${ic("troop")}<b>${act.allies.length}</b>` : "", hb = `${ic("gold")}<b>${act.bag.gold}</b> ${ic("atk")}<b>+${act.bag.weapon}</b> ${ic("troop")}<b>+${act.bag.armor}</b>${army}`;
+  { const b = $("bAwk"), on = act.buff.awake > 0, t = on ? `ตื่นพลัง ${Math.ceil(act.buff.awake)}` : `ตื่นพลัง ${Math.floor(act.rage)}%`; if (b._t !== t) { b._t = t; b.textContent = t; b.disabled = on || act.rage < 100; }
+    const bm = $("bMount"), show = EX.mountOf(act.bag) && !act.cave ? "block" : "none", t2 = act.mounted ? "ลงพาหนะ" : "ขี่พาหนะ"; if (bm.style.display !== show) bm.style.display = show; if (bm._t !== t2) { bm._t = t2; bm.textContent = t2; } }
   if ($("hudbag")._t !== hb) { $("hudbag")._t = hb; $("hudbag").innerHTML = hb; }
   $("potn").textContent = `เหลือ ${act.bag.potions}`;
   PATHS[p.nation].skills.forEach((sk, i) => { const b = $("bS" + i), cd = act.pcd[i], lock = !HN.asLv(act.bag, i); b.disabled = cd > 0 || lock; const t = lock ? `ล็อก ลว.${HN.AS_REQ[i].lvl}` : cd > 0 ? `${Math.ceil(cd)}` : sk.name; if (b._t !== t) { b._t = t; b.textContent = t; } });
@@ -1731,6 +1836,7 @@ function renderUI(c) {
     if (PATHS[me].noBirth && nat.pop < nat.popCap) al.push(["info:path", "เงามีลูกไม่ได้ ออกล่าแล้วสกัดเงา", "path"]);
     const props = sim.proposals.filter(p => p[1] === me).length; if (props) al.push(["info:envoy", `ทูตรอคำตอบ ${props}`, "world"]);
     if (nat.food > capacity(sim, nat) && !PATHS[me].keep) al.push(["info:food", "อาหารเกินความจุ กำลังเน่า", "trade"]);
+    { const wid = EX.weatherOf(sim); if (wid !== "clear") al.push(["info", EX.WEATHER[wid].name, "weather"]); if (grand(sim).auc) al.push(["info:trade", "ประมูลสมบัติเอก", "grand"]); }
     const inc = sim.offers.filter(o => o.from !== me && (o.to === -1 || o.to === me)).length;
     if (inc) al.push(["info:trade", `ข้อเสนอแลกเปลี่ยน ${inc}`, "trade"]);
     const ah = al.map(a => { const info = a[0].startsWith("info"), icn = info ? a[0].split(":")[1] || "info" : a[0]; return `<span class="alert ${info ? "info" : ""}" data-go="${a[2]}">${ic(icn)}${a[1]}</span>`; }).join("");
@@ -1747,7 +1853,7 @@ function renderUI(c) {
 }
 let seenAt = 0;
 
-$("alerts").onclick = e => { const go = e.target.closest(".alert")?.dataset.go; if (!go || act.hero) return; if (go === "raid" || go === "boss") { const b = sim.beasts.find(q => (go === "boss" ? q.world && q.dg === undefined : q.target === me)); if (b) lookAt(Math.floor(b.x), Math.floor(b.y)); } else openTab(...go.split(":")); };
+$("alerts").onclick = e => { const go = e.target.closest(".alert")?.dataset.go; if (!go || act.hero) return; if (go === "weather") { const W = EX.WEATHER[EX.weatherOf(sim)]; return toast(`${W.name}: ${W.desc}`); } if (go === "grand") return grandMenu("relic"); if (go === "raid" || go === "boss") { const b = sim.beasts.find(q => (go === "boss" ? q.world && q.dg === undefined : q.target === me)); if (b) lookAt(Math.floor(b.x), Math.floor(b.y)); } else openTab(...go.split(":")); };
 /* ---------- คู่มือเริ่มต้น: บอกทีละขั้นว่าต้องทำอะไรต่อ จบแล้วได้ยา 3 ขวด ---------- */
 const guide = { f: {}, off: false, at: 0, shown: -1 };
 try { const g = JSON.parse(localStorage.getItem("seven-guide") || "null"); if (g) { guide.f = g.f || {}; guide.off = !!g.off; } } catch { /* ไม่มีที่เก็บ */ }
@@ -1880,7 +1986,7 @@ function frame(now) {
 }
 // ฤดูกาลใหม่: โลกถูกสร้างใหม่ในตัวจำลองแล้ว ล้างสิ่งที่หน้าจอจำไว้
 function seasonReset() {
-  if (act.hero) { leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt", "bHome", "mini", "minilab", "bParty", "raid"]) $(id).style.display = "none"; $("ctl").style.display = "block"; $("feed").style.display = "flex"; }
+  if (act.hero) { leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; for (const id of ["hud", "pad", "leave", "hint", "bBag", "bHunt", "bHome", "bAwk", "bMount", "mini", "minilab", "bParty", "raid"]) $(id).style.display = "none"; $("ctl").style.display = "block"; $("feed").style.display = "flex"; }
   sel = null; renderCard(); roadKey = ""; smoothMap.clear(); setMode(null);
   if (me >= 0) { focusNation(sim.nations[me]); sel = null; renderCard(); toast(`ฤดูกาลที่ ${sim.realm.season} เริ่มแล้ว`); seenSave(); }
 }

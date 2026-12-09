@@ -7,6 +7,7 @@ import { steward, nextBuild, dailyBrain } from "./brain.js";
 import { stepParty, partyCommand } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand, shaftRule } from "./region.js";
+import { grand, stepGrand, dailyGrand, grandCommand } from "./grand.js";
 import { peril, stepPeril, dailyPeril, perilCommand } from "./peril.js";
 import { dailySiege, siegeCommand } from "./siege.js";
 import { stepCivic, dailyCivic, civicCommand, civicWalk } from "./civic.js";
@@ -80,7 +81,7 @@ export function createSim(world, opt = {}) {
   });
   initEconomy(s); initSociety(s); initRealm(s); assignHomes(s);
   if (opt.fresh) s.realm.fresh = 1;
-  peril(s); frontier(s);                                       // สร้างจุดยุทธศาสตร์และดันเจี้ยนตั้งแต่เกิดโลก (เดิมสร้างตอนถูกเรียกครั้งแรก ทำให้เครื่องผู้เล่นกับเซิร์ฟเวอร์ได้ไม่ตรงกัน)
+  peril(s); frontier(s); grand(s);                                       // สร้างจุดยุทธศาสตร์และดันเจี้ยนตั้งแต่เกิดโลก (เดิมสร้างตอนถูกเรียกครั้งแรก ทำให้เครื่องผู้เล่นกับเซิร์ฟเวอร์ได้ไม่ตรงกัน)
   return s;
 }
 // ปลุกประเทศที่เพิ่งมีผู้เล่นเลือก: สุ่มจุดเกิดบนแผ่นดินที่อยู่ได้ ห่างจากประเทศอื่น เริ่มจากศูนย์ มีผู้บุกเบิกไม่กี่คน
@@ -610,7 +611,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailySiege(s, API); dailyIntrigue(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
+  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyIntrigue(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
@@ -658,7 +659,7 @@ export function step(s) {
   for (let i = 0; i < people.length; i++) if (people[i].alive) stepPerson(s, people[i], c, night);
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepIntrigue(s, API); stepCivic(s, API); stepParty(s); if (s.realm.fresh) migrants(s); }
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepGrand(s, API); stepIntrigue(s, API); stepCivic(s, API); stepParty(s); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -813,7 +814,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 

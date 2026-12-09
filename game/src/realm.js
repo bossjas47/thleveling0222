@@ -6,6 +6,7 @@ import { stepGate } from "./saga.js";
 import { CFG, PATHS, BUILD, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, MONSTERS, counter, PATH_MAX, PATH_UP, PATH_TIERS } from "./config.js";
 import { relate, allied, relOf, unitBonus, vetBonus, moodAll } from "./society.js";
 import { passable } from "./world.js";
+import { grandBoss } from "./grand.js";
 
 const DAY = CFG.DAY, YEAR = DAY * CFG.DAYS_PER_SEASON * 4;
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -299,6 +300,7 @@ export function stepWorldBoss(s, api, b, i) {
     for (const k in b.hit) {
       const nat = s.nations[k], share = b.hit[k] / Math.max(1, total); if (share < 0.05) continue;
       const pos = rank.findIndex(e => e[0] === nat.id), gems = [3, 2, 1][pos] || 0, ren = [3, 2, 1][pos] || 0;
+      if (pos === 0) grandBoss(s, api, nat);
       const g = 50 + Math.round(200 * b.lvl * share); nat.gold += g; nat["s" + nat.id] += 3; nat.bossKills = (nat.bossKills || 0) + 1; nat.gems = (nat.gems || 0) + gems; nat.renown = (nat.renown || 0) + ren;
       api.news(s, nat, "boss", `${def.name}ถูกปราบแล้ว เราได้อันดับ ${pos + 1} จาก ${rank.length} ทำความเสียหาย ${Math.round(share * 100)}% ได้ทอง ${g} ของประจำสาย 3${gems ? ` อัญมณี ${gems} เม็ด และบารมี ${ren}` : ""}`, b.x, b.y, "ปราบบอสโลกสำเร็จ", "good");
     }

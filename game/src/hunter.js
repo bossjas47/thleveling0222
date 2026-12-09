@@ -108,7 +108,7 @@ export function asUp(bag, i) {
 // ใช้สกิลใส่ศัตรู 1 ครั้ง: ความชำนาญ +1 ถ้าครบและไม่ต้องใช้ตำราก็ขึ้นระดับเอง คืนระดับใหม่ (0 = ยังไม่ขึ้น)
 export function asUse(bag, i) {
   const h = H(bag), L = asLv(bag, i); if (!L || L >= AS_MAX) return 0;
-  h.asx[i] = asx(h, i) + 1; const g = asProg(bag, i);
+  const v = asx(h, i); h.asx[i] = v + 1; const g = asProg(bag, i);
   return g.have >= g.need && !g.bk && asUp(bag, i) ? L + 1 : 0;
 }
 // ล่าชนิดเดิมซ้ำในวันเดียวเกิน 30 ตัว รางวัลเหลือครึ่ง
