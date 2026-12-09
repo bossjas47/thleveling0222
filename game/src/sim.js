@@ -1,13 +1,13 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
-import { stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
+import { frontier, stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, RULER, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 import { steward, nextBuild, dailyBrain } from "./brain.js";
 import { stepParty, partyCommand } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand, shaftRule } from "./region.js";
-import { stepPeril, dailyPeril, perilCommand } from "./peril.js";
+import { peril, stepPeril, dailyPeril, perilCommand } from "./peril.js";
 import { dailySiege, siegeCommand } from "./siege.js";
 import { stepCivic, dailyCivic, civicCommand, civicWalk } from "./civic.js";
 import { sanctioned } from "./intrigue.js";
@@ -80,6 +80,7 @@ export function createSim(world, opt = {}) {
   });
   initEconomy(s); initSociety(s); initRealm(s); assignHomes(s);
   if (opt.fresh) s.realm.fresh = 1;
+  peril(s); frontier(s);                                       // สร้างจุดยุทธศาสตร์และดันเจี้ยนตั้งแต่เกิดโลก (เดิมสร้างตอนถูกเรียกครั้งแรก ทำให้เครื่องผู้เล่นกับเซิร์ฟเวอร์ได้ไม่ตรงกัน)
   return s;
 }
 // ปลุกประเทศที่เพิ่งมีผู้เล่นเลือก: สุ่มจุดเกิดบนแผ่นดินที่อยู่ได้ ห่างจากประเทศอื่น เริ่มจากศูนย์ มีผู้บุกเบิกไม่กี่คน
