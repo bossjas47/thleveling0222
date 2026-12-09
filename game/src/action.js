@@ -148,6 +148,8 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
 }
 export function leaveCave(a) {
   const c = a.cave; if (!c) return;
+  let back = 0; for (const u of a.army) if (u.sum === "shadow" && u.dead) { u.dead = false; u.in = true; back++; }      // เงาที่ล้มในถ้ำกลับเข้าร่างตอนออก
+  if (back && a.hero) say(a, a.hero.x, a.hero.y - 2.4, `เงาที่ล้ม ${back} ตน กลับเข้าร่างแล้ว`, "#b9a8ff");
   if (a.hero) { a.hero.x = c.back.x; a.hero.y = c.back.y; a.allies.forEach(u => { u.x = c.back.x; u.y = c.back.y; }); }
   for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
   a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0; a.cave = null;
@@ -549,8 +551,8 @@ export function special(a) {
     const out = a.allies.filter(u => u.src && u.src.sum === "shadow");
     if (out.length) { for (const u of out) { u.src.in = true; a.allies.splice(a.allies.indexOf(u), 1); a.events.push({ type: "soul", x: u.x, y: u.y, size: 1 }); } say(a, p.x, p.y - 2.4, `เก็บเงาเข้าร่าง ${out.length} ตน`, "#b9a8ff"); a.events.push({ type: "dark", x: p.x, y: p.y, size: 2 }); return true; }
     const inn = a.army.filter(u => u.sum === "shadow" && u.in && !u.dead);
-    if (!inn.length) { say(a, p.x, p.y - 2, "ยังไม่มีเงาในร่าง", "#b9b4d8"); return false; }
-    inn.forEach((u, k) => { u.in = false; const al = fieldUnit(a, u, p.x + Math.cos(k * 1.3) * 1.8, p.y + Math.sin(k * 1.3) * 1.8); a.events.push({ type: "soul", x: al.x, y: al.y, size: 1 }); });
+    if (!inn.length) { const fell = a.army.filter(u => u.sum === "shadow" && u.dead).length; say(a, p.x, p.y - 2, fell ? `เงาล้มอยู่ ${fell} ตน · ใช้สกิลคืนเงาเพื่อฟื้น` : "ยังไม่มีเงาในร่าง", "#b9b4d8"); return false; }
+    inn.forEach((u, k) => { u.in = false; let x = p.x + Math.cos(k * 1.3) * 1.8, y = p.y + Math.sin(k * 1.3) * 1.8; if (!walkable(a, x, y)) { x = p.x; y = p.y; } const al = fieldUnit(a, u, x, y); a.events.push({ type: "soul", x: al.x, y: al.y, size: 1 }); });
     say(a, p.x, p.y - 2.4, `ปล่อยเงา ${inn.length} ตน`, "#b9a8ff"); return true;
   }
   if (!P.form || a.formCd > 0 || a.swim) return false;
@@ -649,7 +651,7 @@ export function update(a, dt, input) {
   const c = CLASSES[p.cls];
   { const am = input.aim, L = am ? Math.hypot(am.x, am.y) : 0; a.aim = L > 0.01 && Number.isFinite(L) ? { x: am.x / L, y: am.y / L } : null; }
   for (let i = 0; i < 4; i++) { a.pcd[i] -= dt; a.fcd[i] -= dt; }
-  a.formCd -= dt; a.stored = 0; for (const u of a.army) if (u.in && !u.dead) a.stored++;
+  a.formCd -= dt; a.stored = a.fell = 0; for (const u of a.army) { if (u.in && !u.dead) a.stored++; if (u.dead) a.fell++; }
   { const mx = manaMax(a.bag, p.lvl);                // มานา: ฟื้นตามปัญญา (นอกการต่อสู้เร็ว 2 เท่า) · ร่างมังกรกินมานาต่อเนื่อง
     if (a.form === "dragon") { a.mp -= 2 * (1 - dragonLv(a.bag) / 200) * dt; if (a.mp <= 0) { a.mp = 0; a.form = null; a.formCd = 2; say(a, p.x, p.y - 2.4, "มานาหมด คืนร่างมนุษย์", "#7fb8ff"); a.events.push({ type: "form", x: p.x, y: p.y, size: 1.5 }); } }
     else a.mp = Math.min(mx, a.mp + manaRegen(a.bag) * (a.calm > 5 ? 2 : 1) * dt);

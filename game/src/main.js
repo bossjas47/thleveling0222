@@ -1406,11 +1406,11 @@ function renderHud() {
   setT($("hudmp"), "t", `มานา ${Math.floor(act.mp)} / ${mm}`, v => { $("hudmp").textContent = v; });
   $("xpbar").firstChild.style.width = Math.min(100, p.xp / xpNeed(p.lvl) * 100) + "%";
   const tr = troopsOut(act), sums = act.allies.filter(u => u.src).length;
-  setT($("hudbag"), "t", `${ic("gold")}<b>${Math.floor(B.gold)}</b>${tr ? ` ${ic("troop")}<b>${tr}</b>` : ""}${sums ? ` ${ic("skill")}<b>${sums}</b>` : ""}${act.stored ? ` · เงาในร่าง <b>${act.stored}</b>` : ""}`, v => { $("hudbag").innerHTML = v; });
+  setT($("hudbag"), "t", `${ic("gold")}<b>${Math.floor(B.gold)}</b>${tr ? ` ${ic("troop")}<b>${tr}</b>` : ""}${sums ? ` ${ic("skill")}<b>${sums}</b>` : ""}${act.stored ? ` · เงาในร่าง <b>${act.stored}</b>` : ""}${act.fell ? ` · เงาล้ม <b>${act.fell}</b>` : ""}`, v => { $("hudbag").innerHTML = v; });
   if (now - badgeAt > 1000) { badgeAt = now; badges = heroBadges(); const t = badges.char + badges.skill + badges.army + badges.adv, bd = $("bHunt").querySelector(".bd"); if (bd) { bd.style.display = t ? "" : "none"; bd.textContent = t > 99 ? "99+" : t; } }
   for (const [id, slot] of SLOT_BTN) { const inf = slotInfo(act, slot); if (inf) skBtn($(id), inf, slot === SK.CLS ? 7 : p.nation, E < SK.SK_REQ[slot] ? `ลว.${SK.SK_REQ[slot]}` : "เรียน", !SK.skWhy(B, slot)); }
   { const b = $("bSp"), P = PATHS[p.nation]; let inf = null, lockT = "";
-    if (P.id === "shadow") { const out = act.allies.some(u => u.src && u.src.sum === "shadow"); inf = { def: { type: "soul", name: out ? "เก็บเงา" : "ปล่อยเงา" }, open: true, cd: 0, mp: 0 }; }
+    if (P.id === "shadow") { const out = act.allies.some(u => u.src && u.src.sum === "shadow"); inf = { def: { type: "soul", name: out ? "เก็บเงา" : !act.stored && act.fell ? `เงาล้ม ${act.fell}` : "ปล่อยเงา" }, open: true, cd: 0, mp: 0 }; }
     else if (P.form) { inf = { def: { type: P.id === "dragon" ? "wing" : "paw", name: act.form ? "คืนร่าง" : P.form.name }, open: SK.formOpen(B, p.nation), cd: act.formCd, mp: act.form ? 0 : P.form.mp || 0, on: !!act.form }; lockT = `ลว.${SK.formReq(p.nation)}`; }
     setT(b, "show", inf ? "block" : "none", v => { b.style.display = v; });
     if (inf) skBtn(b, inf, p.nation, lockT, false); }
