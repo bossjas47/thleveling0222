@@ -146,7 +146,7 @@ export class World extends DurableObject {
       if (it.up) o.up = int(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; if (Number.isInteger(it.set)) o.set = int(it.set, 0, 9);   // ตีบวก อัญมณี ชุดเซ็ต ต้องอยู่ครบ
       return cleanFx(it, o);                        // ประเภท ค่าเสริมตามแรงค์ (ไม่เกินเพดาน)
     };
-    const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 40).map(item).filter(Boolean), eq: {} };
+    const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), mpots: int(b.mpots, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 40).map(item).filter(Boolean), eq: {} };
     // ความก้าวหน้าสมาคมนักล่าและสัตว์เลี้ยง: เก็บตามที่ส่งมา (จำกัดขนาด) ถ้าไม่ส่งมาให้คงของเดิม
     const keep = (v, max) => { try { const j = JSON.stringify(v); return j && j.length < max ? JSON.parse(j) : null; } catch { return null; } };
     const h = b.h && typeof b.h === "object" ? keep(b.h, 24000) : null; if (h) bag.h = h; else if (old && old.h) bag.h = old.h;
@@ -154,7 +154,7 @@ export class World extends DurableObject {
     for (const slot of ["weapon", "off", "helm", "armor", "gloves", "boots", "charm", "charm2"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === (slot === "charm2" ? "charm" : slot === "off" ? "weapon" : slot) && (slot !== "off" || it.ty === 12)) bag.eq[slot] = it; }   // มือรองรับเฉพาะดาบสั้น
     pl.saveAt = now; pl.credit = 0;
     // ลูกน้องถาวร: ทหารเงา ศพคืนชีพ โกเลม แมลงสาบ (เก็บเฉพาะค่าที่ใช้ และจำกัดจำนวน)
-    const SUM = ["shadow", "undead", "golem", "roach"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 400).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
+    const SUM = ["shadow", "undead", "golem", "roach", "fire"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 400).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
       const o = { sum: SUM.includes(u.sum) ? u.sum : "shadow", kind: u.kind.slice(0, 16), name: String(u.name || "").slice(0, 40), max: int(u.max, 1, 2e5), dmg: clamp(Number(u.dmg) || 1, 1, 2e4), speed: clamp(Number(u.speed) || 2.5, 0.5, 8) };
       if (typeof u.tint === "string") o.tint = u.tint.slice(0, 12); if (u.dead) o.dead = true; if (u.in) o.in = true; if (u.lvl0) o.lvl0 = int(u.lvl0, 1, 200); if (u.elite) o.elite = true; return o; });
     const f = d.fog, fog = f && typeof f.k === "string" && typeof f.d === "string" && f.d.length <= 4000 && /^[A-Za-z0-9+/=]*$/.test(f.d) ? { k: f.k.slice(0, 40), d: f.d } : pl.save && pl.save.fog ? pl.save.fog : undefined;   // แผนที่ที่สำรวจแล้ว

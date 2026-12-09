@@ -84,7 +84,7 @@ export const BR_CAT = {
   support: [["mp", "cd"], ["wave", "ward"], ["heal", "mul"]],
 };
 export const CAT_NAME = { blast: "สกิลโจมตี", summon: "สกิลอัญเชิญ", buff: "สกิลเสริมพลัง", control: "สกิลควบคุม", support: "สกิลฟื้นฟู" };
-const T_CAT = { raise: "summon", extract: "summon", knight: "summon", pack: "summon", roach: "summon", golem: "summon", revive: "summon",
+const T_CAT = { raise: "summon", extract: "summon", knight: "summon", pack: "summon", roach: "summon", golem: "summon", firesol: "summon", shspike: "control",
   hunt: "buff", frenzy: "buff", thorns: "buff", scales: "buff", domain: "buff", bridge: "buff", guard: "buff",
   howl: "control", roar: "control", parasite: "control", heal: "support" };
 export const catOf = type => T_CAT[type] || "blast";
@@ -140,15 +140,16 @@ export const formReq = nation => (PATHS[nation] && PATHS[nation].form ? PATHS[na
 export const formOpen = (bag, nation) => !!(PATHS[nation] && PATHS[nation].form) && empLv(H(bag)) >= formReq(nation);
 
 // มานา: ปัญญายิ่งสูงยิ่งมาก และฟื้นเร็ว
-export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round(100 + 8 * eff(h.st.int || 0) + 2 * Math.max(0, (lvl || 1) - 1) + gearBonus(bag).mp); };
-export const manaRegen = bag => { const h = H(bag); return (3 + 0.25 * eff(h.st.int || 0)) * (1 + gearBonus(bag).mpr / 100); };
+export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round(140 + 10 * eff(h.st.int || 0) + 3 * Math.max(0, (lvl || 1) - 1) + gearBonus(bag).mp); };
+export const manaRegen = bag => { const h = H(bag); return (4.5 + 0.32 * eff(h.st.int || 0)) * (1 + gearBonus(bag).mpr / 100); };
 
 // ขีดจำกัดลูกน้องถาวรตามระดับสกิลช่องแรกของสาย
-export const SUMS = { undead: 0, shadow: 1, roach: 3, golem: 4 };
+export const SUMS = { undead: 0, shadow: 1, roach: 3, golem: 4, fire: 5 };
+export const sumSlot = sum => (sum === "fire" ? 2 : 0);          // ช่องสกิลที่ใช้เรียกลูกน้องชนิดนี้ (ทหารไฟอยู่ช่อง 3)
 export function sumCap(bag, sum) {
-  const L = skLv(bag, 0);
+  const L = skLv(bag, sumSlot(sum));
   const more = brSum(bag, SUMS[sum]).s_cap ? 2 : 0;
-  return sum === "shadow" ? Infinity : sum === "undead" ? 2 + L + more : sum === "golem" ? 1 + Math.floor(L / 2) + more : sum === "roach" ? 2 + L + more : 0;
+  return sum === "shadow" ? Infinity : sum === "undead" ? 2 + L + more : sum === "golem" ? 1 + Math.floor(L / 2) + more : sum === "roach" ? 2 + L + more : sum === "fire" ? 2 + Math.floor(L / 2) + more : 0;
 }
 
 // ร่างมังกร: อัปด้วยทองทีละขั้น ถึงขั้น 100

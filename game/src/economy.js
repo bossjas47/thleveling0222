@@ -23,7 +23,7 @@ SPEC.forEach((name, i) => { GOODS["s" + i] = { name, base: 12, target: 20, spec:
 export const GOOD_IDS = Object.keys(GOODS);
 export const TAXES = { low: { name: "ต่ำ", rate: 0.5, birth: 1.2, work: 1 }, normal: { name: "ปกติ", rate: 1, birth: 1, work: 1 }, high: { name: "สูง", rate: 2, birth: 0.7, work: 0.85 } };
 export const SMITH = { auto: "ตามความจำเป็น", tools: "เครื่องมือ", arms: "อาวุธ" };
-export const SHOP = { potion: { name: "ยาฟื้นพลัง", gold: 15, use: "med" }, weapon: { name: "อาวุธ", gold: 40, use: "arms" }, armor: { name: "เกราะ", gold: 40, use: "arms" } };
+export const SHOP = { potion: { name: "ยาฟื้นพลัง", gold: 15, use: "med", flat: 1 }, mana: { name: "ยารีมานา", gold: 18, use: "med", flat: 1 }, weapon: { name: "อาวุธ", gold: 40, use: "arms" }, armor: { name: "เกราะ", gold: 40, use: "arms" } };
 const FEE = 0.1, MAX_TRADE = 0.2, LOOT_CAP = 0.15;
 
 export const have = (nat, g) => nat[g] || 0;
@@ -227,7 +227,7 @@ export function econCommand(s, nat, cmd, api) {
     case "shop": {                                    // ร้านผู้กล้า: จ่ายจากคลังประเทศ lvl = ระดับของที่มีอยู่ตอนนี้
       const it = SHOP[cmd.item]; if (!it) return fail("ไม่มีของชิ้นนี้ขาย");
       if (!hasMarket(s, nat)) return fail("ต้องสร้างตลาดก่อน");
-      const lvl = Math.max(0, Math.min(20, qtyOf(cmd.lvl))), cost = cmd.item === "potion" ? it.gold : it.gold * (lvl + 1);
+      const lvl = Math.max(0, Math.min(20, qtyOf(cmd.lvl))), cost = it.flat ? it.gold : it.gold * (lvl + 1);
       if (nat[it.use] < 1) return fail(`ต้องมี${GOODS[it.use].name}ในคลังอย่างน้อย 1`);
       if (nat.gold < cost) return fail(`ทองในคลังไม่พอ ต้องใช้ ${cost}`);
       nat.gold -= cost; nat[it.use] -= 1;

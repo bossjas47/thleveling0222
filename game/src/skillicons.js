@@ -47,7 +47,7 @@ const G = {
 };
 // ชนิดสกิล → รูป
 const SHAPE = {
-  raise: "skull", knight: "gate", drain: "drop", boom: "burst", extract: "soul", revive: "soul", swap: "swap", domain: "eye",
+  raise: "skull", knight: "gate", drain: "drop", boom: "burst", extract: "soul", shspike: "spikes", firesol: "fireball", swap: "swap", domain: "eye",
   pack: "paw", trap: "jaws", hunt: "cross", dart: "dart", pounce: "claw", frenzy: "drop", howl: "waves", execute: "fang",
   roach: "bug", miasma: "cloud", parasite: "spore", pandemic: "burst", golem: "golem", lance: "shard", blizzard: "cloud", bridge: "flake",
   fireball: "fireball", flame: "flame", thorns: "spikes", meteor: "meteor", breath: "flame", tail: "swoosh", roar: "waves", scales: "shield",

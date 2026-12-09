@@ -55,7 +55,7 @@ for (let i = 0; i < n * n; i++) {
 const terrain = createTerrain(world, art, spr.decor, decorOf);
 let frameNo = 0;
 const act = createAction(sim), hart = buildHeroArt(NATIONS), EA = buildEmperorArt();
-const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false }, keys = new Set();
+const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, mana: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false }, keys = new Set();
 let stick = null;                        // จอยสติ๊กลอย: { id, x0, y0, x, y } หน่วยพิกเซลจอ
 const fxl = createFxLayer();
 const juice = createJuice();
@@ -1404,6 +1404,7 @@ for (const [id, slot] of SLOT_BTN) {
 }
 $("bSp").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; const P = PATHS[act.hero.nation]; if (P.form && !SK.formOpen(act.bag, act.hero.nation)) return toast(`${P.form.name}ปลดที่เลเวลจักรพรรดิ ${SK.formReq(act.hero.nation)}`); input.alt = true; });
 $("bPot").onclick = () => { input.potion = true; };
+$("bMp").onclick = () => { input.mana = true; };
 $("bPg").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; setPage(wpage ? 0 : 1); hideTip(); });
 $("bWs").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; if (!HN.H(act.bag).cls2 && !act.wcls) { toast("เลือกอาวุธรองก่อน (เมนู > สกิล)"); return openHero("skill"); } input.swap = true; });
 $("bRally").onclick = () => rallyNow();
@@ -1424,6 +1425,7 @@ window.addEventListener("keydown", e => {
   else if (e.code === "KeyZ") $("bWs").dispatchEvent(new PointerEvent("pointerdown"));
   else if (e.code === "KeyT" || e.code === "KeyE") $("bSp").dispatchEvent(new PointerEvent("pointerdown"));
   else if (e.code === "KeyQ") input.potion = true;
+  else if (e.code === "KeyV") input.mana = true;
   else if (e.code === "KeyF") $("bAwk").click();
   else if (e.code === "KeyG") $("bMount").click();
   else if (e.code === "KeyR") rallyNow();
@@ -1443,7 +1445,7 @@ function heroUiInit() {
   $("bHome").innerHTML = ic("home", 26); $("bRally").innerHTML = `${ic("troop", 26)}<b class="bd" style="display:none"></b>`;
   $("bAwk").innerHTML = `<i class="gauge"></i>${ic("glory", 26)}`; $("bMount").innerHTML = `<img src="${skillIcon("mount")}" alt="">`;
   $("bHunt").innerHTML = `${ic("crown", 26)}เมนู<b class="bd" style="display:none"></b>`; $("leave").innerHTML = `${ic("leave", 24)}ปกครอง`;
-  $("bPot").querySelector(".ico").style.backgroundImage = `url(${iconURL("potion")})`; $("bParty")._n = -1;
+  $("bPot").querySelector(".ico").style.backgroundImage = `url(${iconURL("potion")})`; $("bMp").querySelector(".ico").style.backgroundImage = `url(${iconURL("potion")})`; $("bParty")._n = -1;
   for (const b of [...document.querySelectorAll("#pad .sk"), $("hud"), $("hudlv"), $("hudname"), $("hudhp"), $("hudmp"), $("hudbag"), $("bAwk"), $("bMount")]) for (const k of Object.keys(b)) if (k[0] === "_" && k !== "_built") b[k] = undefined;
   badgeAt = 0;
 }
@@ -1488,6 +1490,7 @@ function renderHud() {
     if (inf) skBtn(b, inf, p.nation, lockT, false); }
   setT($("bAtk"), "ic", act.form || "h", v => { $("bAtk").querySelector(".ico").style.backgroundImage = `url(${skillIcon(v === "h" ? "sword" : "claw", v === "h" ? 7 : p.nation)})`; });
   setT($("bPot"), "n", act.bag.potions, v => { $("potn").textContent = v; $("bPot").classList.toggle("lock", !v); });
+  setT($("bMp"), "n", act.bag.mpots || 0, v => { $("mpn").textContent = v; $("bMp").classList.toggle("lock", !v); });
   { const b = $("bAwk"), on = act.buff.awake > 0, g = on ? act.buff.awake / EX.AWAKE_TIME : Math.min(1, act.rage / 100);
     setT(b, "g", g.toFixed(2), v => b.style.setProperty("--g", v)); setT(b, "full", !on && act.rage >= 100 ? 1 : 0, v => b.classList.toggle("full", !!v));
     setT(b, "l", on ? `ตื่นพลัง ${Math.ceil(act.buff.awake)}` : act.rage >= 100 ? "ตื่นพลัง!" : `ตื่นพลัง ${Math.floor(act.rage)}%`, v => { b.dataset.l = v; }); }
@@ -1526,7 +1529,7 @@ let heroTab = "skill";
 const HTABS = { char: ["ตัวละคร", "crown"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], adv: ["ผจญภัย", "quest"] };
 const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a5020"], ["#14200a", "#4a6a20"], ["#0e2238", "#3a7aa8"], ["#2a0c06", "#8a3a14"], ["#2a0808", "#8a1a14"], ["#20232e", "#5a6070"]];
 const CLS_DESC = { xslash: "ฟันกากบาทสองมือใส่ข้างหน้า 2 จังหวะ (มีดาบสั้นมือรองแรงเต็ม) · ท่าพิเศษดาบคู่ (ออกเอง): ฟันต่อเนื่องครบ 6 ครั้ง = พายุคมคู่ · เป้าเลือดต่ำกว่า 20% = ปิดฉาก (แรง 2 เท่า) · โดนตีมีโอกาสปัดป้องแล้วสวนกลับ · สลับเข้าดาบคู่ = ชักดาบพุ่งฟัน", spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
-const SUMS = { undead: ["ทหารอันเดด", "ฟื้นจากศพด้วยสกิลปลุกศพ แรงเต็มเท่าตอนมีชีวิต · ตายแล้วหายไปตลอดกาล"], shadow: ["ทหารเงา", "สกัดเงาจากศพ (ศัตรูยิ่งแรงยิ่งสำเร็จยาก) · ตายแล้วใช้ \"คืนเงา\" ฟื้นได้ · ปุ่มเก็บเงาเก็บเข้าร่างได้ (โจมตี +2% ต่อเงา)"], roach: ["แมลงสาบยักษ์", "สกิลแรกเรียกครั้งละ 2 ตัว อยู่ถาวร · ถึกมากแต่ตีเบา"], golem: ["โกเลมน้ำแข็ง", "สกิลแรกเรียก 1 ตัว อยู่ถาวร · สกิลยิ่งสูงโกเลมยิ่งแรงและมีได้มากขึ้น"] };
+const SUMS = { undead: ["ทหารอันเดด", "ฟื้นจากศพด้วยสกิลปลุกศพ แรงเต็มเท่าตอนมีชีวิต · ตายแล้วหายไปตลอดกาล"], fire: ["ทหารไฟ", "สกิล \"อัญเชิญทหารไฟ\" เรียกอสูรเพลิงครั้งละ 2 ตน อยู่ถาวร ตีแล้วศัตรูติดไฟ · ตายแล้วหายไป"], shadow: ["ทหารเงา", "สกัดเงาจากศพ (ศัตรูยิ่งแรงยิ่งสำเร็จยาก) · ล้มแล้วฟื้นเองอัตโนมัติหลัง 6 วินาที หักมานาตัวละ 5 + 15% ของเลเวลเงา (ใช้เฉพาะมานาที่เกิน 20% ของหลอด) · ปุ่มเก็บเงาเก็บเข้าร่างได้ (โจมตี +2% ต่อเงา)"], roach: ["แมลงสาบยักษ์", "สกิลแรกเรียกครั้งละ 2 ตัว อยู่ถาวร · ถึกมากแต่ตีเบา"], golem: ["โกเลมน้ำแข็ง", "สกิลแรกเรียก 1 ตัว อยู่ถาวร · สกิลยิ่งสูงโกเลมยิ่งแรงและมีได้มากขึ้น"] };
 const closeHero = () => { $("hmenu").style.display = "none"; };
 const toPage = pg => () => { closeHero(); openHunter(pg); };
 const hmH = (t, small) => el("div", "hm-h", `${t}${small ? ` <small>${small}</small>` : ""}`);
@@ -1786,7 +1789,7 @@ const HPAGE = {
       const all = act.army.filter(u => u.sum === sum), alive = all.filter(u => !u.dead), cap2 = SK.sumCap(B, sum), inn = alive.filter(u => u.in).length, cit = all.filter(u => u.pid !== undefined).length;
       body.appendChild(hmH(sum === "shadow" ? `${SUMS[sum][0]} ${alive.length}` : `${SUMS[sum][0]} ${alive.length}/${cap2}`, sum === "shadow" ? `ประชาชนที่เป็นเงาทุกตนเป็นทหารด้วย ${cit} ตน (ไม่จำกัด ยังทำงานในเมืองตามปกติ) · เงาส่วนตัว ${all.length - cit} (ไม่จำกัด) · ปล่อยออกสนามได้ทั้งหมดพร้อมกัน · เงาเลเวลขึ้นตามคุณ: ทุกตนอย่างน้อย Lv ${Math.max(1, (act.hero ? act.hero.lvl : 1) - 5)} (เลเวลร่าง − 5) ตีทุก 0.8 วินาที · ล้มในสนามคนในเมืองไม่ตาย ฟื้นด้วยสกิลคืนเงา` : SUMS[sum][1]));
       const names = {}; for (const u of alive) { const k = sum === "shadow" ? `เงา${(MONSTERS[u.kind] || {}).name || u.kind}` : u.name; names[k] = (names[k] || 0) + 1; }
-      body.appendChild(hmCard(skillIcon(SK.skDef(p.nation, 0, null).type, p.nation), p.nation, alive.length ? `อยู่กับคุณ ${alive.length} ตน` : "ยังไม่มี", sum === "shadow" ? `<span class="lv">ในร่าง ${inn} · ล้ม ${all.length - alive.length}</span>` : "", alive.length ? Object.entries(names).map(([n2, c]) => `${n2}${c > 1 ? ` ×${c}` : ""}`).join(" · ") : `ใช้สกิล "${SK.skDef(p.nation, 0, null).name}" เพื่อเริ่มสะสม · มีได้สูงสุด ${cap2} (เพิ่มตามระดับสกิล)`, goBtn("จัดการ", () => sumManage(sum), "green")));
+      body.appendChild(hmCard(skillIcon(SK.skDef(p.nation, SK.sumSlot(sum), null).type, p.nation), p.nation, alive.length ? `อยู่กับคุณ ${alive.length} ตน` : "ยังไม่มี", sum === "shadow" ? `<span class="lv">ในร่าง ${inn} · ล้ม ${all.length - alive.length}</span>` : "", alive.length ? Object.entries(names).map(([n2, c]) => `${n2}${c > 1 ? ` ×${c}` : ""}`).join(" · ") : `ใช้สกิล "${SK.skDef(p.nation, 0, null).name}" เพื่อเริ่มสะสม · มีได้สูงสุด ${cap2} (เพิ่มตามระดับสกิล)`, goBtn("จัดการ", () => sumManage(sum), "green")));
       { const g = el("div", "hm-grid"); body.appendChild(g); g.appendChild(hmTile(ic("auto", 28), `จัดการ${SUMS[sum][0]}`, "เลือกชนิดที่จะปลุก · ถอนตัวที่ไม่ต้องการ", () => sumManage(sum), "")); }
     }
   },
@@ -2270,9 +2273,9 @@ function openTab(k, s) {
     sec("bag", "ร้านผู้กล้า", "จ่ายจากคลัง ของเข้ากระเป๋าผู้ปกครอง ใช้ตอนเข้าร่างผู้กล้า");
     const g2 = add(el("div", "grp"));
     for (const [id, it] of Object.entries(SHOP)) {
-      const lvl = id === "weapon" ? act.bag.weapon : id === "armor" ? act.bag.armor : 0, cost = id === "potion" ? it.gold : it.gold * (lvl + 1);
-      g2.appendChild(btn(`${ic(id === "potion" ? "potion" : id === "weapon" ? "atk" : "troop")}${it.name}${id === "potion" ? "" : " +" + (lvl + 1)} · ${ic("gold")}${cost} ${ic(it.use)}1`,
-        () => order({ type: "shop", nation: me, item: id, lvl }, x => { if (x.ok) { if (id === "potion") act.bag.potions++; else act.bag[id]++; saveBag(); sfx("coin"); } toast(x.ok ? `ได้${it.name}แล้ว` : x.error, x.ok ? "good" : "bad"); again(); }), { off: !mk ? "ต้องมีตลาด" : id !== "potion" && lvl >= 9 ? "สูงสุดแล้ว" : "" }));
+      const lvl = id === "weapon" ? act.bag.weapon : id === "armor" ? act.bag.armor : 0, cost = it.flat ? it.gold : it.gold * (lvl + 1);
+      g2.appendChild(btn(`${ic(it.flat ? "potion" : id === "weapon" ? "atk" : "troop")}${it.name}${it.flat ? "" : " +" + (lvl + 1)} · ${ic("gold")}${cost} ${ic(it.use)}1`,
+        () => order({ type: "shop", nation: me, item: id, lvl }, x => { if (x.ok) { if (id === "potion") act.bag.potions++; else if (id === "mana") act.bag.mpots = (act.bag.mpots || 0) + 1; else act.bag[id]++; saveBag(); sfx("coin"); } toast(x.ok ? `ได้${it.name}แล้ว` : x.error, x.ok ? "good" : "bad"); again(); }), { off: !mk ? "ต้องมีตลาด" : !it.flat && lvl >= 9 ? "สูงสุดแล้ว" : "" }));
     }
     const hasSmith = sim.buildings.some(b => b.nation === me && b.type === "smith");
     sec("atk", "ตีอาวุธ", `คราฟได้ 90 ชิ้น (อาวุธ 5 ประเภท เกราะ 2 เครื่องราง 2 × 10 ขั้นวัสดุ) ใช้ของในคลัง ของเข้ากระเป๋าผู้ปกครอง${hasSmith ? "" : " · ต้องสร้างโรงตีเหล็กก่อน"}`, hasSmith ? "" : tchip("ต้องมีโรงตีเหล็ก", "no"));
@@ -2554,7 +2557,7 @@ function guideTick(now) {
   guideArrow();
   if (now - guide.at < 400) return; guide.at = now;
   const i = GUIDE.findIndex(g => !g[2]());
-  if (i < 0) { guide.off = true; const first = !guide.f.done; guide.f.done = 1; guideSave(); guideAim(null); el.style.display = "none"; if (first) { act.bag.potions += 3; saveBag(); toast("จบคู่มือเริ่มต้นแล้ว ได้ยา 3 ขวด", "good"); } return; }
+  if (i < 0) { guide.off = true; const first = !guide.f.done; guide.f.done = 1; guideSave(); guideAim(null); el.style.display = "none"; if (first) { act.bag.potions += 3; act.bag.mpots = (act.bag.mpots || 0) + 2; saveBag(); toast("จบคู่มือเริ่มต้นแล้ว ได้ยา 3 ขวด", "good"); } return; }
   const G = GUIDE[i], back = i < 3 && act.hero, tip = back ? "กลับโหมดปกครองก่อน แล้วดูเมือง" : typeof G[1] === "function" ? G[1]() : G[1];       // 3 ขั้นแรกทำในโหมดปกครอง
   if (guide.shown !== i || el._t !== tip) {
     if (guide.shown >= 0 && i > guide.shown) sfx("skill");
@@ -2633,7 +2636,7 @@ function frameBody(now) {
   if (!net) while (ticks-- > 0) step(sim);
   weekTick(now);
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
-    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.skill = input.alt = input.swap = false; input.path = -1; input.wsk = 0; input.aim = null; drawMini(now); partyTick(now);
+    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = false; input.path = -1; input.wsk = 0; input.aim = null; drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
     if (net && act.hero && now - heroAt > 200) { heroAt = now; net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
     const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร

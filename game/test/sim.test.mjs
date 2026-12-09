@@ -867,7 +867,7 @@ console.log("ผ่าน");
     h.spb = 30; for (let k = 0; k < 20; k++) SK.skUp(bag, 0); ok(SK.skLv(bag, 0) === SK.SK_MAX, "ระดับต้องไม่เกิน 10");
     ok(Math.abs(SK.skPow(1) - 0.8) < 1e-9 && SK.skPow(6) > SK.skPow(5) * 1.1 && SK.skCdK(10) < SK.skCdK(9) * 0.85 && SK.skMp({ mp: 50 }, 3) === 40, "ผลตามระดับสกิลผิด");
     bag.gold = 100; ok(SK.skReset(bag) && bag.gold === 0 && SK.skLv(bag, 0) === 1 && SK.skPts(bag) === 1 + 8 + 30, "ล้างแต้มสกิลผิด");
-    ok(SK.manaMax(bag, 1) === 100 && SK.manaMax(bag, 11) === 120, "มานาสูงสุดผิด");
+    ok(SK.manaMax(bag, 1) === 140 && SK.manaMax(bag, 11) === 170, "มานาสูงสุดผิด");
     const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50, as: { 0: 3, 3: 2 }, books: 2, rs: { 3: ["nova"] }, runes: {} } }; SK.skSync(old);
     ok(old.h.spb === 8 && old.h.books === 0 && old.h.rs[4][0] === "nova" && !old.h.rs[3].length && SK.skPts(old) === 1 + 9 + 8, "แปลงความก้าวหน้าเดิมเป็นแต้มสกิลผิด");
     ok(SK.sumCap(old, "shadow") === Infinity && SK.sumCap(old, "undead") === 3 && SK.crushR(49) === 0 && SK.crushR(100) === 9 && SK.dragonMul(1) === 1.25, "เพดานอัญเชิญหรือร่างมังกรผิด"); }
@@ -1208,4 +1208,39 @@ console.log("ผ่าน");
   for (let f = 0; f < 30 * 20; f++) { p.hp = 1e9; L.forEach((m, i) => { m.hp = m.max; if (f % 15 === 0) { m.x = p.x + 0.8; m.y = p.y + (i - 1) * 0.4; } }); ACT.update(a, 1 / 30, { mx: 0, my: 0 }); grab(); }
   for (const t of ["ชักดาบคู่!", "พายุคมคู่!", "ปิดฉาก!", "ปัดป้อง!"]) ok(said.has(t), `ดาบคู่ต้องมีท่าพิเศษ ${t}`);
   console.log(`ภัยชั้นลึก: มอน ${MOBS.length} บอส ${DEEP_BOSSES.length} · หอคอย ${TOWER_TOP} ชั้น (บอสชั้น 100 ${Math.round(T100.hp)} → 200 ${Math.round(T200.hp)}) · ท่าพิเศษดาบคู่ 4 ท่า ผ่าน`);
+}
+
+// ---------- สมดุลมานา · เงาฟื้นเองหักมานา (แทนสกิลคืนเงาด้วยหนามเงา) · ยารีมานา · ทหารไฟของสายไฟ ----------
+{
+  const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js"), { PATHS } = await import("../src/config.js"), SK = await import("../src/skills.js"), { SHOP } = await import("../src/economy.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const s = createSim(generateWorld()), hooks = a => { for (const k of ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"]) a[k] = () => {}; };
+  ok(SK.manaMax({ items: [], eq: {} }, 1) >= 140 && SK.manaRegen({ items: [], eq: {} }) >= 4.5, "มานาต้องมากขึ้น");
+  ok(!PATHS[1].skills.some(k => k.type === "revive") && PATHS[1].skills[1].type === "shspike", "สกิลคืนเงาต้องถูกแทนด้วยหนามเงา");
+  ok(PATHS[5].skills[2].type === "firesol" && SHOP.mana && SHOP.mana.flat, "สายไฟต้องมีสกิลอัญเชิญทหารไฟ และร้านมียารีมานา");
+  const room = (a, idx) => { ACT.enterCave(a, idx, 30, "ถ้ำ", { tag: "tower", floor: 30, lvl: 20, kinds: ["orc"], boss: { kind: "dgboss", name: "x", hp: 1e7, dmg: 1 } }); for (const m of a.monsters) m.hp = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); };
+  { const a = ACT.createAction(s); hooks(a);
+    const p = s.people.find(q => q.alive && q.nation === 1); p.cls = "sword"; p.lvl = 50; ACT.enter(a, p); room(a, 610);
+    for (let i = 0; i < 10; i++) a.army.push({ sum: "shadow", kind: "goblin", name: "เงา", max: 50, dmg: 5, speed: 3, tint: "shadow", lvl0: 30, dead: true, deadAt: a.now });
+    ACT.shadeSync(a); const mx = SK.manaMax(a.bag, p.lvl); a.mp = mx;
+    for (let t = 0; t < 30 * 5; t++) ACT.update(a, 1 / 30, { mx: 0, my: 0 });
+    ok(a.army.filter(u => u.dead).length === 10, "เงาที่เพิ่งล้มต้องรอ 6 วินาทีก่อนฟื้น");
+    let spent = 0; const regen = SK.manaRegen(a.bag) * 2 / 30;
+    for (let t = 0; t < 30 * 10; t++) { const m0 = a.mp; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); if (a.mp < m0) spent += m0 - a.mp + regen; }
+    ok(!a.army.some(u => u.dead) && a.allies.length >= 10 && spent >= ACT.reviveCost(a.army[0]) * 9, `เงาต้องฟื้นเองครบและหักมานา (ใช้ ${Math.round(spent)})`);
+    for (const u of a.army) { u.dead = true; u.deadAt = a.now - 10; } a.allies.length = 0;
+    for (let i = 0; i < 30 * 4; i++) { a.mp = Math.min(a.mp, mx * 0.21); ACT.update(a, 1 / 30, { mx: 0, my: 0 }); }
+    ok(a.army.filter(u => u.dead).length >= 9, "มานาเหลือไม่ถึงเกณฑ์ต้องไม่ฟื้นเงา (เก็บมานาไว้ใช้สกิล)");
+    ok(Math.max(...a.army.map(u => u.dmg)) <= ACT.SHADE_DMG * 1e9 && ACT.SHADE_DMG <= 1.2 && ACT.SHADE_HP <= 2.5, "เพดานความแรงเงาต้องลดลง");
+    a.bag.mpots = 2; a.mp = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0, mana: true }); ok(a.bag.mpots === 1 && a.mp >= mx * 0.49, "ยารีมานาต้องเติมมานาครึ่งหลอด");
+    a.bag.h.sl[1] = 1; a.mp = 999; a.pcd[1] = 0; const m = { id: 77777, kind: "orc", lvl: 1, x: p.x + 2, y: p.y, hp: 1e6, max: 1e6, dmg: 1, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 }; a.monsters.push(m);
+    ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 1 }); ok(m.hp < 1e6 && m.cc > 0.5, "หนามเงาต้องตีและทำให้ศัตรูลอยขยับไม่ได้"); }
+  { const a = ACT.createAction(s); hooks(a);
+    const p = s.people.find(q => q.alive && q.nation === 5 && !q.undead); p.cls = "sword"; p.lvl = 30; ACT.enter(a, p); a.bag.h.sl[2] = 3; a.bag.h.lvls = 20; room(a, 611);
+    a.mp = 999; a.pcd[2] = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 2 });
+    ok(a.army.filter(u => u.sum === "fire").length === 2 && a.allies.filter(u => u.src && u.src.sum === "fire").length === 2 && a.buff.thorns > 0, "สายไฟต้องเรียกทหารไฟ 2 ตนพร้อมเกราะเพลิง");
+    ok(a.allies.every(u => u.kind === "troop5"), "ทหารไฟใช้ภาพอสูรเพลิง");
+    const m = { id: 88888, kind: "orc", lvl: 1, x: p.x + 1.5, y: p.y, hp: 1e6, max: 1e6, dmg: 0, cd: 99, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 }; a.monsters.push(m);
+    for (let i = 0; i < 90; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(m.hp < 1e6 && m.dot, "ทหารไฟต้องตีแล้วศัตรูติดไฟ"); }
+  console.log(`มานา ${SK.manaMax({ items: [], eq: {} }, 1)}→${SK.manaMax({ items: [], eq: {} }, 100)} (เลเวล 1→100) · เงาฟื้นเองหักมานา · ยารีมานา · ทหารไฟ ผ่าน`);
 }
