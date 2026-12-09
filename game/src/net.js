@@ -63,6 +63,7 @@ export function createNet(sim, on) {
   net.hero = h => send({ type: "hero", h });
   net.pvp = (to, dmg) => send({ type: "pvp", to, dmg });
   net.save = data => send({ type: "save", data });
+  net.grantOk = () => send({ type: "grantOk" });
   net.chat = text => send({ type: "chat", text });
   net.ping = (x, y) => send({ type: "ping", x, y });
   return net;

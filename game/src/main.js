@@ -138,7 +138,7 @@ function fit() {
 const SX = x => Math.round(cam.x + x * cam.s), SY = y => Math.round(cam.y + y * cam.s);
 
 function draw(c) {
-  if (act.cave && act.hero) return drawCave();
+  if (act.cave && act.hero) return drawCave(c);
   const W = cv.width, H = cv.height, s = cam.s, season = c.season, detail = s >= DETAIL;
   const nightNow = nightAlpha(c), glows = [];
   ctx.imageSmoothingEnabled = false;
@@ -663,10 +663,19 @@ function lifeBar(p) {
   ctx.fillStyle = "#000"; ctx.fillRect(px - 1, py - 1, bw + 2, h + 2); ctx.fillStyle = p.nation === me ? "#5ac86a" : "#e0432e"; ctx.fillRect(px, py, Math.round(bw * v), h);
 }
 // ในถ้ำดันเจี้ยน: วาดแผนที่ถ้ำแทนโลก มืดรอบตัว เห็นเฉพาะร่างเรา พวกพ้อง และสัตว์ประหลาดในถ้ำ
-function drawCave() {
+function drawCave(c) {
   const C = act.cave, W = cv.width, H = cv.height, s = cam.s, N = C.n, h0 = act.hero;
   ctx.imageSmoothingEnabled = false; ctx.fillStyle = "#07060b"; ctx.fillRect(0, 0, W, H);
   const x0 = Math.max(0, Math.floor(-cam.x / s)), x1 = Math.min(N, Math.ceil((W - cam.x) / s)), y0 = Math.max(0, Math.floor(-cam.y / s)), y1 = Math.min(N, Math.ceil((H - cam.y) / s));
+  if (C.elev) {                                   // ภูมิประเทศแบบโลกจริง: ใช้ตัววาดพื้นโลกชุดเดียวกัน วาดเป็นก้อนแล้วเก็บไว้
+    if (!C.ter) C.ter = createTerrain({ n: N, tile: C.tile, elev: C.elev, temp: C.temp }, art, spr.decor, new Int8Array(N * N).fill(-1));
+    const season = c ? c.season : 0; frameNo++;
+    for (let cy = Math.floor(y0 / CH); cy * CH < y1; cy++) for (let cx = Math.floor(x0 / CH); cx * CH < x1; cx++) {
+      const im = C.ter.get(cx, cy, season, frameNo), dx = SX(cx * CH), dy = SY(cy * CH), dw = SX(cx * CH + CH) - dx, dh = SY(cy * CH + CH) - dy;
+      if (im) ctx.drawImage(im, dx, dy, dw, dh); else { ctx.fillStyle = "#3d5a34"; ctx.fillRect(dx, dy, dw, dh); }
+    }
+    C.ter.work(season, (x0 + x1) / 2 / CH - 0.5, (y0 + y1) / 2 / CH - 0.5, 14, frameNo);
+  } else {
   const tint = ["#3a3340", "#2f3a3c", "#3c3030"][C.idx % 3], tint2 = ["#443c4c", "#384648", "#483a38"][C.idx % 3];
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const px = SX(x), py = SY(y), w = SX(x + 1) - px, h = SY(y + 1) - py, open = passable(C.tile[y * N + x]);
@@ -675,6 +684,7 @@ function drawCave() {
       if ((x * 31 + y * 17) % 11 === 0) { ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(px + (w >> 2), py + (h >> 1), w >> 2, Math.max(1, h >> 3)); }
       if (y > 0 && !passable(C.tile[(y - 1) * N + x])) { ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(px, py, w, Math.ceil(h * 0.3)); }
     } else if (y + 1 < N && passable(C.tile[(y + 1) * N + x])) { ctx.fillStyle = "#5a4f66"; ctx.fillRect(px, py, w, h); ctx.fillStyle = "#77698a"; ctx.fillRect(px, py, w, Math.ceil(h * 0.22)); ctx.fillStyle = "#3d3547"; ctx.fillRect(px + (w >> 1), py + (h >> 1), Math.max(1, w >> 3), h >> 1); }
+  }
   }
   const now = performance.now(), ex = SX(C.exit.x), ey = SY(C.exit.y), er = s * (0.55 + 0.06 * Math.sin(now / 300));
   ctx.fillStyle = "rgba(142,200,255,.35)"; ctx.beginPath(); ctx.ellipse(ex, ey, er, er * 0.55, 0, 0, 6.283); ctx.fill(); ctx.strokeStyle = "#8ec8ff"; ctx.lineWidth = 2 * dpr; ctx.stroke();
@@ -689,11 +699,11 @@ function drawCave() {
   for (const f of fxl.actions) { const q = f.scale * s / 16, L = f.live; ctx.save(); ctx.translate(Math.round(cam.x + f.x * s), Math.round(cam.y + f.y * s)); ctx.rotate(f.ang); ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q, L.w * q, L.h * q); ctx.restore(); }
   drawShotsAndTexts();
   fxl.tick(frameDt, new Set(), null);
-  const g = ctx.createRadialGradient(SX(h0.x), SY(h0.y - 0.5), s * 4, SX(h0.x), SY(h0.y - 0.5), s * 14);       // แสงคบเพลิงรอบตัว
-  g.addColorStop(0, "rgba(7,6,11,0)"); g.addColorStop(1, "rgba(7,6,11,.93)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (!C.elev) { const g = ctx.createRadialGradient(SX(h0.x), SY(h0.y - 0.5), s * 4, SX(h0.x), SY(h0.y - 0.5), s * 14);       // แสงคบเพลิงรอบตัว (ถ้ำแบบเก่า)
+    g.addColorStop(0, "rgba(7,6,11,0)"); g.addColorStop(1, "rgba(7,6,11,.93)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   ctx.font = `600 ${12 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)";
   ctx.strokeText("ทางออก", ex, ey - er); ctx.fillStyle = "#bfe0ff"; ctx.fillText("ทางออก", ex, ey - er);
-  const boss = act.monsters.find(m => m.beast), t = `${C.name} ชั้น ${C.floor} · ${C.won ? "ผู้เฝ้าล้มแล้ว" : boss ? "ผู้เฝ้าอยู่สุดลานทางเหนือ" : "ผู้เฝ้ายังไม่กลับมา"}`;
+  const boss = act.monsters.find(m => m.beast), t = `${C.name} ชั้น ${C.floor}${C.theme ? ` (${C.theme})` : ""} · ${C.won ? "ผู้เฝ้าล้มแล้ว" : boss ? "ผู้เฝ้าอยู่สุดลานทางเหนือ" : "ผู้เฝ้ายังไม่กลับมา"}`;
   ctx.textBaseline = "top"; ctx.strokeText(t, W / 2, 52 * dpr); ctx.fillStyle = "#e6d4ff"; ctx.fillText(t, W / 2, 52 * dpr);
 }
 const isleAt = h => saga(sim).isles.find(q => Math.hypot(q.x + 0.5 - h.x, q.y + 0.5 - h.y) < 8 && world.tile[Math.floor(h.y) * n + Math.floor(h.x)] > T.WATER && world.tile[q.y * n + q.x] > T.WATER);
@@ -1060,7 +1070,7 @@ function possess(p) {
     if (!p.alive || !p.controlled) p = sim.people.find(q => q.id === p.id) || p;     // ซิงก์ใหม่ระหว่างรอ วัตถุร่างเปลี่ยน
     const home = sim.nations[me];                  // ถ้าอยู่ในปราสาท ให้ออกมายืนหน้าประตู
     if (Math.hypot(p.x - home.cx - 0.5, p.y - home.cy - 0.5) < 1.6) { p.x = home.cx + 0.5; p.y = home.cy + 2.4; }
-    guideMark("hero"); lastHero = p.id; enter(act, p); heroGuard(); heroUiInit(); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
+    guideMark("hero"); lastHero = p.id; enter(act, p); if (keepLv) { const L = keepLv; keepLv = 0; lvLift(L, `จุติร่างใหม่ เลเวล ${L} ต่อจากร่างเดิม`); } heroGuard(); heroUiInit(); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
     for (const id of ["hud", "pad", "leave", "bHunt", "bHome", "bAwk", "bRally", "hint"]) $(id).style.display = "block"; autoHome = null; rallyOpen = false; $("wrap").classList.add("hero"); resize();
     setTimeout(() => { $("hint").style.display = "none"; }, 6000);
@@ -1358,12 +1368,20 @@ act.onInst = inst => {                               // ล้มบอสขอ
   saveBag(); sfx("level");
 };
 act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause });
-function reincarnate() {                           // ร่างตาย: เลือกร่างใหม่ เลเวลเริ่มใหม่ ของอยู่ครบ
-  const f = act.fallen; act.fallen = null; unpossess();
+// ชดเชยเลเวลจากเซิร์ฟเวอร์ (ครั้งเดียว): ร่างที่สิงอยู่ขึ้นเป็นเลเวลที่ให้ แล้วแจ้งเซิร์ฟเวอร์ว่ารับแล้ว
+let lvGrant = 0, keepLv = 0;
+function lvLift(L, why) {
+  const hero = act.hero, h = HN.H(act.bag); if (!hero || hero.lvl >= L) return false;
+  hero.lvl = L; hero.xp = 0; h.lvls = Math.max(h.lvls || 0, L - 1); HN.asSync(act.bag, L, sim.nations[me]); hero.hp = maxHp(act, hero); act.mp = SK.manaMax(act.bag, L);
+  toast(why, "good"); sfx("level"); return true;
+}
+function applyGrant() { const L = lvGrant; lvGrant = 0; lvLift(L, `ชดเชยบัคเลเวล: ร่างนี้เป็นเลเวล ${L} แล้ว`); if (net) net.grantOk(); saveBag(); }
+function reincarnate() {                           // ร่างตาย: เลือกร่างใหม่ เลเวลต่อจากร่างเดิม (เสียทอง 10% และลูกน้องครึ่งหนึ่ง)
+  const f = act.fallen; act.fallen = null; unpossess(); keepLv = f.lvl || 0;
   act.texts.length = 0; focusNation(sim.nations[me]); sel = null; renderCard();   // กลับมาดูเมืองของตัวเอง ไม่ค้างอยู่ในหมอกตรงจุดที่ตาย
   const adults = sim.people.filter(q => q.alive && q.id !== f.id && q.nation === me && ageYears(sim, q) >= CFG.ADULT_AGE).sort((a, b) => (b.lvl || 0) - (a.lvl || 0)).slice(0, 12);
   if (!adults.length) return newHero();
-  choose(`${f.name} สิ้นชีพ`, `${f.by ? `ถูก${f.by}สังหาร` : "ร่างนี้ตายแล้ว"}ตอนเลเวล ${f.lvl} · เลือกร่างใหม่เพื่อจุติ เลเวลต้องเก็บใหม่${f.lost ? ` เสียทองที่พก ${f.lost}` : ""} · สกิลที่ปลดแล้ว ยา อาวุธ และเกราะอยู่ครบ`,
+  choose(`${f.name} สิ้นชีพ`, `${f.by ? `ถูก${f.by}สังหาร` : "ร่างนี้ตายแล้ว"}ตอนเลเวล ${f.lvl} · เลือกร่างใหม่เพื่อจุติ ร่างใหม่ได้เลเวล ${f.lvl} ต่อจากร่างเดิม${f.lost ? ` เสียทองที่พก ${f.lost}` : ""} · สกิลที่ปลดแล้ว ยา อาวุธ และเกราะอยู่ครบ`,
     adults.map(q => ({ html: `<b>${q.name}</b><span>${q.sex === "M" ? "ชาย" : "หญิง"} ${Math.floor(ageYears(sim, q))} ปี${q.cls ? ` · ${CLASSES[q.cls].name} ลว.${q.lvl}` : ""}</span>`, fn: () => possess(q) })),
     () => {});
 }
@@ -2708,6 +2726,7 @@ function frameBody(now) {
   }
   caveUi();
   if (act.fallen) reincarnate();
+  if (lvGrant && act.hero) applyGrant();
   if (!net && me >= 0 && !act.cave && sim.t % 120 === 0 && sim.t !== soloSaved) { soloSaved = sim.t; const sw = act.hero && act.wcls ? act.hero : null; if (sw) sw.cls = act.base; try { localStorage.setItem("seven-solo", JSON.stringify({ n, snap: serializeSim(sim, origTiles), me, bag: act.bag, army: armySave() })); } catch { /* หน้านี้ไม่มีที่เก็บ เล่นได้แต่ไม่บันทึก */ } if (sw) sw.cls = act.wcls; }
   const c = clock(sim.t);
   if (c.season !== paintedSeason) { paintOverview(c.season); sim.dirty.length = 0; }
@@ -2788,6 +2807,7 @@ function startNet(room, name, pin) {
   net = createNet(sim, {
     init(m, first) {
       if (m.save && m.save.fog) fog.srv = m.save.fog;
+      if (m.grant) lvGrant = m.grant;
       if (m.save && first) { if (m.save.bag) Object.assign(act.bag, m.save.bag); if (Array.isArray(m.save.army)) act.army = m.save.army; }
       for (const mo of act.monsters) if (mo.beast) { const nb = sim.beasts.find(b => b.id === mo.beast.id); if (nb) { mo.beast = nb; nb.wrapped = true; } else mo.beast = { id: -1, gone: true, hp: 0 }; }
       if (act.hero) {                                // ซิงก์ใหม่ระหว่างสิงร่าง: ย้ายไปใช้วัตถุร่างตัวใหม่ คงสถานะที่เล่นอยู่

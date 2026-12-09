@@ -64,6 +64,7 @@ export class World extends DurableObject {
         let json = ""; for (let i = 0; i < meta.chunks; i++) json += parts.get("snap" + i);
         this.sim = restoreSim(world, JSON.parse(json));
         this.players = meta.players; this.lastReal = meta.lastReal; this.lastSeen = meta.lastSeen || meta.lastReal;
+        this.mig = meta.mig || {}; this.migrate();
       } else {
         this.sim = createSim(world, { fresh: true });   // โลกใหม่ว่างเปล่า ประเทศเกิดเมื่อมีผู้เล่นเลือกสาย
         this.lastReal = this.lastSeen = Date.now();
@@ -71,11 +72,16 @@ export class World extends DurableObject {
       }
     })();
   }
+  // แก้ข้อมูลผู้เล่นครั้งเดียวหลังอัปเดต (จดไว้ใน meta.mig ไม่ทำซ้ำ)
+  migrate() {
+    const M = this.mig || (this.mig = {});
+    if (!M.lv40s) { M.lv40s = 1; for (const k in this.players) { const pl = this.players[k]; if (pl && pl.nation === 1) pl.grant = Math.max(pl.grant || 0, 40); } }   // ชดเชยบัคเลเวลหลังตาย: สายเงาได้ร่างเลเวล 40
+  }
   step1() { const s = this.sim; step(s); s.events.length = 0; s.dirty.length = 0; if (s.news.length > 150) s.news.splice(0, s.news.length - 100); }
   async save() {
     const json = JSON.stringify(serializeSim(this.sim, this.orig)), put = {}, chunks = Math.ceil(json.length / CHUNK);
     for (let i = 0; i < chunks; i++) put["snap" + i] = json.slice(i * CHUNK, (i + 1) * CHUNK);
-    put.meta = { n: this.sim.world.n, chunks, players: this.players, lastReal: this.lastReal, lastSeen: this.lastSeen };
+    put.meta = { n: this.sim.world.n, chunks, players: this.players, lastReal: this.lastReal, lastSeen: this.lastSeen, mig: this.mig || {} };
     await this.ctx.storage.put(put);
   }
   // เดินโลกตามเวลาจริงที่ผ่านไปตอนไม่มีใครออนไลน์
@@ -109,7 +115,7 @@ export class World extends DurableObject {
   // กิจกรรมโลกรายสัปดาห์: เวลาจริงขึ้นสัปดาห์ใหม่ (จันทร์ 00:00 เวลาไทย) สั่งทุกเครื่องเริ่มธีมใหม่พร้อมกัน
   weekCheck() { const R = this.sim.realm, n = weekNow(Date.now()); if (R && (!R.wk || R.wk.n < n)) this.apply({ type: "wkStart", n, nation: 0 }, -1); }
   sendInit(ws, c) {
-    this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), chat: this.chat, save: c.name && this.players[c.name] ? this.players[c.name].save || null : null });
+    this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), chat: this.chat, save: c.name && this.players[c.name] ? this.players[c.name].save || null : null, grant: c.name && this.players[c.name] && this.players[c.name].grant || 0 });
   }
 
   // ค่าที่เครื่องผู้เล่นรายงานเกี่ยวกับร่างที่สิง: รับเฉพาะตัวเลข อยู่ในช่วงที่เป็นไปได้ เลเวลขึ้นได้ทีละขั้น ตำแหน่งกระโดดไกลไม่ได้
@@ -121,14 +127,14 @@ export class World extends DurableObject {
     if (num(h.max)) o.max = clamp(Math.round(h.max), 1, 200000);
     if (num(h.hp)) o.hp = clamp(Math.round(h.hp), 0, o.max || 200000);
     if (num(h.lvl) && h.lvl > (p.lvl || 1) && now - (c.lvlAt || 0) > 1500) {
-      const pl = this.players[c.name], had = pl && pl.save && pl.save.bag && pl.save.bag.h ? Math.min(60, (pl.save.bag.h.lvls || 0) + 1) : 1;   // เลเวลที่เคยไปถึงแล้วกู้คืนได้ทันที
+      const pl = this.players[c.name], had = Math.max(pl && pl.save && pl.save.bag && pl.save.bag.h ? Math.min(99, (pl.save.bag.h.lvls || 0) + 1) : 1, (pl && (pl.grant || pl.lvOk)) || 0);   // เลเวลที่เคยไปถึงแล้วกู้คืนได้ทันที
       o.lvl = h.lvl <= had ? Math.floor(h.lvl) : (p.lvl || 1) + 1; c.lvlAt = now;
     }
     if (num(h.xp)) o.xp = clamp(h.xp, 0, 1e6);
     for (const k of ["fx", "fy"]) if (num(h[k])) o[k] = clamp(h[k], -1, 1);
     o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0; if (h.fm === 1 || h.fm === 2) o.fm = h.fm;   // ร่างแปลง: 1 อสูร 2 มังกร
     if (typeof h.wc === "string" && Object.hasOwn(CLASSES, h.wc)) o.wc = h.wc;      // อาวุธรองที่สลับถืออยู่ (ให้เพื่อนเห็น ไม่เปลี่ยนอาชีพของร่าง)
-    if (Array.isArray(h.cv) && h.cv.length === 3 && h.cv.every(num)) o.cv = [Math.floor(h.cv[0]), clamp(h.cv[1], 0, 72), clamp(h.cv[2], 0, 72)];      // ตำแหน่งในถ้ำของปาร์ตี้ ให้เพื่อนเห็นกัน
+    if (Array.isArray(h.cv) && h.cv.length === 3 && h.cv.every(num)) o.cv = [Math.floor(h.cv[0]), clamp(h.cv[1], 0, 84), clamp(h.cv[2], 0, 84)];      // ตำแหน่งในถ้ำของปาร์ตี้ ให้เพื่อนเห็นกัน
     return o;
   }
   // กระเป๋าที่เครื่องผู้เล่นส่งมาเก็บ: ทองเพิ่มได้ไม่เกินที่หาได้จริงตามเวลา ของแต่ละชิ้นต้องอยู่ในช่วงที่เกมสุ่มให้ได้
@@ -231,6 +237,7 @@ export class World extends DurableObject {
   }
   onMessage2(ws, c, m) {
     switch (m.type) {
+      case "grantOk": { const pl = c.name && this.players[c.name]; if (pl && pl.grant) { pl.lvOk = Math.max(pl.lvOk || 0, pl.grant); delete pl.grant; } return; }   // เครื่องผู้เล่นรับเลเวลชดเชยแล้ว
       case "claim": {                                // ผู้เล่นใหม่เลือกประเทศ (สาย) ห้ามซ้ำกับคนอื่น
         if (!c.name || c.nation >= 0) return;
         const id = m.nation | 0;

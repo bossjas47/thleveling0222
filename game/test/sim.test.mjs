@@ -857,7 +857,7 @@ console.log("ผ่าน");
   const HN = await import("../src/hunter.js"), ACT = await import("../src/action.js");
   const ok = (c, m) => { if (!c) throw new Error(m); };
   ok(ACT.xpNeed(1) === 60 && ACT.xpNeed(10) > 4000, "เส้นประสบการณ์ผิด");
-  ok(ACT.gapK(10, 10) === 1 && ACT.gapK(10, 7) === 0.75 && ACT.gapK(30, 1) === 0.1 && ACT.gapK(5, 20) === 1.5, "ตัวคูณตามเลเวลมอนผิด");
+  ok(ACT.gapK(10, 10) === 1 && ACT.gapK(10, 7) === 0.75 && ACT.gapK(30, 1) === 0.25 && ACT.gapK(5, 20) === 1.5, "ตัวคูณตามเลเวลมอนผิด");
   const bag = { gold: 0, items: [], eq: {} }, h = HN.H(bag);
   { const SK = await import("../src/skills.js");
     SK.skSync(bag); ok(SK.skLv(bag, 0) === 1 && SK.skLv(bag, SK.CLS) === 1 && !SK.skLv(bag, 1), "ผู้เล่นใหม่ได้สกิลแรกกับสกิลอาชีพ ที่เหลือยังล็อก");
@@ -1316,15 +1316,16 @@ console.log("ผ่าน");
   const hero = (nation, lvl) => { const a = ACT.createAction(s); hooks(a); const p = s.people.find(q => q.alive && q.nation === nation && !q.controlled); p.cls = "sword"; p.lvl = lvl; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: lvl }; ACT.enter(a, p); a.mp = 999; a.spawnIn = 1e9; return { a, p }; };
   const tower = (a, f, lvl) => ACT.enterCave(a, 500 + f, f, "หอ", { tag: "tower", floor: f, lvl, kinds: ["orc"], boss: { kind: "dgboss", name: "x", hp: MONSTERS.dgboss.hp * 10, dmg: MONSTERS.dgboss.dmg * 3 } });
   { const { a } = hero(2, 40);
-    for (const f of [1, 33, 77, 150]) { tower(a, f, 30); const C = a.cave; ok(C.n - 2 === 67 && ACT.CAVE_SIZE === 67, "ดันต้องกว้าง 67×67");
-      let open = 0; for (let y = 1; y < C.n - 1; y++) for (let x = 1; x < C.n - 1; x++) open += passable(C.tile[y * C.n + x]) ? 1 : 0;
-      ok(open > 67 * 67 * 0.95, `ดันต้องเป็นลานโล่ง (เดินได้ ${open}/${67 * 67})`);
+    const themes = new Set(); for (const f of [1, 33, 77, 150, 151, 152, 153, 154, 155, 156, 157, 158]) { tower(a, f, 30); const C = a.cave; ok(C.size === 67 && ACT.CAVE_SIZE === 67 && C.n >= C.o + 67 && C.elev && C.temp && C.theme, "ดันต้องกว้าง 67×67 มีภูมิประเทศ");
+      let open = 0; const kinds = new Set(); for (let y = 0; y < C.n; y++) for (let x = 0; x < C.n; x++) { const t = C.tile[y * C.n + x], inn = x >= C.o && y >= C.o && x < C.o + 67 && y < C.o + 67; if (passable(t)) { open++; ok(inn, "นอกพื้นที่ 67×67 ต้องเดินไม่ได้"); } if (inn) kinds.add(t); }
+      ok(open > 67 * 67 * 0.5 && kinds.size >= 3, `ดันต้องเป็นพื้นที่กว้างแบบโลก (เดินได้ ${open}/${67 * 67} · ชนิดพื้น ${kinds.size})`); themes.add(C.theme);
       const seen = new Uint8Array(C.n * C.n), q = [Math.floor(C.exit.y) * C.n + Math.floor(C.exit.x)]; seen[q[0]] = 1;
       while (q.length) { const i = q.pop(); for (const j of [i - 1, i + 1, i - C.n, i + C.n]) if (!seen[j] && passable(C.tile[j])) { seen[j] = 1; q.push(j); } }
       ok(seen.reduce((t, v) => t + v, 0) === open, "ทุกช่องในลานต้องเดินถึงได้");
       ok(a.monsters.every(m => passable(C.tile[(m.y | 0) * C.n + (m.x | 0)])), "มอนต้องไม่เกิดในหิน");
       const xs = a.monsters.filter(m => !m.inst).map(m => m.x), ys = a.monsters.filter(m => !m.inst).map(m => m.y);
-      ok(Math.max(...xs) - Math.min(...xs) > 35 && Math.max(...ys) - Math.min(...ys) > 25, "มอนต้องกระจายทั่วลาน"); ACT.leaveCave(a); }
+      ok(Math.max(...xs) - Math.min(...xs) > 30 && Math.max(...ys) - Math.min(...ys) > 22, "มอนต้องกระจายทั่วพื้นที่"); ACT.leaveCave(a); }
+    ok(themes.size >= 3, `ภูมิประเทศต้องสุ่มหลายแบบ (${[...themes]})`);
     let wild = 0, bad = 0; for (let i = 0; i < 60; i++) { tower(a, 70 + i * 2, 60); if (a.cave.wild) { wild++; ok(WILD_BOSSES.includes(a.cave.wild) && a.monsters.some(m => m.wild && m.kind === a.cave.wild), "บอสสัตว์ยักษ์ต้องอยู่ในลาน"); } ACT.leaveCave(a); }
     for (let i = 0; i < 40; i++) { tower(a, 10 + i, 20); if (a.cave.wild) bad++; ACT.leaveCave(a); }
     ok(wild >= 10 && wild <= 45 && !bad, `บอสสัตว์ยักษ์ต้องสุ่มโผล่เฉพาะชั้น 70–200 (เจอ ${wild}/60, ชั้นต่ำ ${bad})`); ACT.leave(a); }

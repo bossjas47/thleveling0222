@@ -1,7 +1,7 @@
 // ชั้นแอ็กชัน: ตอนผู้เล่นสิงร่างตัวละคร เดินและต่อสู้แบบเรียลไทม์ (หน่วยเวลาเป็นวินาทีจริง)
 // ไม่แตะ DOM เลย เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง ส่วนวาดภาพอ่านสถานะจากที่นี่อย่างเดียว
 import { CFG, CLASSES, MONSTERS, PATHS, WILD_BOSSES } from "./config.js";
-import { T, passable } from "./world.js";
+import { T, passable, vnoise, hash } from "./world.js";
 import { raidPylon } from "./realm.js";
 import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
@@ -109,7 +109,7 @@ export const itemText = it => { const sp = spOf(it); return [RARITY[it.q] ? `แ
 export const maxHp = (a, p) => Math.round((CLASSES[p.cls].hp + 150 + (p.lvl - 1) * 30 + a.bag.armor * 12 + eqStat(a, "hp")) * 1.3 * PATHS[p.nation].hp * heroMul(a.sim.nations[p.nation]) * (perk(a.sim.nations[p.nation], 90) ? 1.15 : 1) * M(a, p).hp);
 export const xpNeed = lvl => Math.round(60 * Math.pow(lvl, 1.9));
 // ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
-export const gapK = (hl, ml) => { const d = hl - ml; return d >= 3 ? Math.max(0.1, 1 - 0.25 * (d - 2)) : d < 0 ? Math.min(1.5, 1 - 0.1 * d) : 1; };
+export const gapK = (hl, ml) => { const d = hl - ml; return d >= 3 ? Math.max(0.25, 1 - 0.25 * (d - 2)) : d < 0 ? Math.min(1.5, 1 - 0.1 * d) : 1; };
 const BOSSY = { boss: 1, dgboss: 1, wboss: 1, gate: 1, orcmage: 1, iceemp: 1, bloodknight: 1, archmage: 1, stormknight: 1, spiderq: 1, magmatitan: 1, nagaking: 1, redwyrm: 1, rockbear: 1 };
 const NOCALL = { bloodknight: 1, stormknight: 1, redwyrm: 1, rockbear: 1 };      // บอสที่ไม่เรียกลูกสมุนตอนครึ่งเลือด
 export const skillOpen = (a, i) => skLv(a.bag, i) > 0;
@@ -142,33 +142,57 @@ export const escort = (a, count) => rally(a, count);
 export function disband(a) { const n = troopsOut(a); for (let i = a.allies.length - 1; i >= 0; i--) if (a.allies[i].troop) a.allies.splice(i, 1); return n; }
 export const ORDERS = { follow: "ตามจักรพรรดิ", attack: "บุกทุกเป้า (ตีบ้านศัตรูได้)", retreat: "ถอยกลับมา" };
 /* ---------- ถ้ำดันเจี้ยน: แผนที่แยก 48×48 สร้างจากเลขดันเจี้ยนและชั้น ทุกคนเห็นผังเดียวกัน ผู้เฝ้าอยู่ห้องในสุด ---------- */
-// ดันเจี้ยนทุกแบบเป็นลานกว้าง 67×67 (ขอบหินรอบนอก 1 ช่อง) · เข้าทางใต้ ผู้เฝ้าอยู่สุดลานทางเหนือ · มีโขดหินเล็กกระจายให้หลบ
-const CAVE_N = 69, CAVE_IN = { x: 34.5, y: 64.5 }, CAVE_EXIT = { x: 34.5, y: 65.5 }, CAVE_BOSS = { x: 34.5, y: 8.5 }, CAVE_KINDS = [["goblin", "wolf", "golem", "orc"], ["slime", "skeleton", "goblin", "ant"], ["skeleton", "ant", "golem", "orc"]];
-const CAVE_PACKS = [[18, 51], [50, 51], [11, 35], [34, 36], [57, 35], [20, 20], [48, 20]];
-export const CAVE_SIZE = CAVE_N - 2, WILD_MIN = 70, WILD_MAX = 200, WILD_P = 0.4;
+// ดันเจี้ยนทุกแบบ: ภูมิประเทศแบบโลกจริง 67×67 สุ่มใหม่ทุกดัน (ทุ่ง ป่า ทะเลทราย หิมะ บึง มีบ่อน้ำและเนินเขา) ล้อมด้วยเทือกเขา · เข้าทางใต้ ผู้เฝ้าอยู่สุดทางเหนือ
+const CAVE_O = 6, CAVE_N = 80, CAVE_CX = CAVE_O + 33.5, CAVE_IN = { x: CAVE_CX, y: CAVE_O + 63.5 }, CAVE_EXIT = { x: CAVE_CX, y: CAVE_O + 64.5 }, CAVE_BOSS = { x: CAVE_CX, y: CAVE_O + 7.5 }, CAVE_KINDS = [["goblin", "wolf", "golem", "orc"], ["slime", "skeleton", "goblin", "ant"], ["skeleton", "ant", "golem", "orc"]];
+const CAVE_PACKS = [[17, 50], [49, 50], [10, 34], [33, 35], [56, 34], [19, 19], [47, 19]];      // จุดฝูงมอน (นับจากมุมซ้ายบนของพื้นที่)
+const CAVE_THEMES = [                                                // temp: สีพื้นตามอากาศ · wet: ระดับน้ำ · hill: ระดับเนินเขา · land(ความชื้น) → ชนิดพื้น
+  { name: "ทุ่งหญ้า", temp: 0.62, wet: 0.3, hill: 0.72, floor: T.GRASS, land: m => m > 0.62 ? T.FOREST : T.GRASS },
+  { name: "ป่าทึบ", temp: 0.52, wet: 0.27, hill: 0.74, floor: T.GRASS, land: m => m > 0.42 ? T.FOREST : T.GRASS },
+  { name: "ทะเลทราย", temp: 0.9, wet: 0.22, hill: 0.69, floor: T.DESERT, land: m => m > 0.78 ? T.GRASS : T.DESERT },
+  { name: "ดินแดนหิมะ", temp: 0.12, wet: 0.29, hill: 0.72, floor: T.TUNDRA, land: m => m > 0.68 ? T.FOREST : m > 0.45 ? T.SNOW : T.TUNDRA },
+  { name: "บึงหมอก", temp: 0.6, wet: 0.35, hill: 0.8, floor: T.GRASS, land: m => m > 0.52 ? T.SWAMP : m > 0.34 ? T.GRASS : T.FOREST },
+];
+export const CAVE_SIZE = 67, WILD_MIN = 70, WILD_MAX = 200, WILD_P = 0.4;
 export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเฉพาะตัว (เกต หอคอย): { tag, id, lvl, boss: { kind, name, hp, dmg } } บอสอยู่ในเครื่องเรา
-  const p = a.hero, n = CAVE_N, tile = new Uint8Array(n * n).fill(T.PEAK), T0 = threat(a.sim);
+  const p = a.hero, n = CAVE_N, S = CAVE_SIZE, O = CAVE_O, tile = new Uint8Array(n * n), elev = new Float32Array(n * n), temp = new Float32Array(n * n), T0 = threat(a.sim);
   let seed = (idx * 7919 + floor * 104729 + 12345) | 0;
   const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), seed | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) tile[y * n + x] = T.GRASS;
-  const packs = CAVE_PACKS.map(([x, y]) => ({ x: x + (rnd() - 0.5) * 6, y: y + (rnd() - 0.5) * 4 }));
-  const far = (x, y) => Math.abs(x - 34.5) > 3.5 && packs.every(q => Math.hypot(q.x - x, q.y - y) > 4.5) && Math.hypot(x - CAVE_BOSS.x, y - CAVE_BOSS.y) > 7;
-  for (let i = 0; i < 14; i++) { const x = 3 + Math.floor(rnd() * (n - 7)), y = 12 + Math.floor(rnd() * 46), w = 1 + Math.floor(rnd() * 2), h = 1 + Math.floor(rnd() * 2);   // โขดหินเล็ก ไม่ขวางทางกลาง ไม่ทับฝูงมอน
-    if (far(x + w / 2, y + h / 2)) for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) tile[yy * n + xx] = T.PEAK; }
+  const th = CAVE_THEMES[Math.floor(rnd() * CAVE_THEMES.length)], ns = 1000 + Math.floor(rnd() * 900000), SEA = CFG.SEA;
+  const inside = (x, y) => x >= O && y >= O && x < O + S && y < O + S;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = y * n + x, e = vnoise(x * 0.085, y * 0.085, ns) * 0.6 + vnoise(x * 0.19, y * 0.19, ns + 1) * 0.3 + vnoise(x * 0.45, y * 0.45, ns + 2) * 0.1, m = vnoise(x * 0.11, y * 0.11, ns + 3) * 0.75 + vnoise(x * 0.3, y * 0.3, ns + 4) * 0.25;
+    let t;
+    if (!inside(x, y)) t = e > 0.45 || hash(x, y, ns) < 0.55 ? T.PEAK : T.MOUNT;          // เทือกเขาล้อมรอบ
+    else if (e < th.wet) t = T.WATER; else if (e > th.hill + 0.07) t = T.PEAK; else if (e > th.hill) t = T.MOUNT;
+    else t = e < th.wet + 0.035 && th.temp > 0.3 ? T.BEACH : th.land(m);
+    tile[i] = t; elev[i] = t <= T.WATER ? SEA - 0.03 - (th.wet - e) * 0.6 : SEA + 0.03 + Math.max(0, e - th.wet) * 0.45 + (inside(x, y) ? 0 : 0.15);
+    temp[i] = th.temp + (vnoise(x * 0.07, y * 0.07, ns + 5) - 0.5) * 0.12;
+  }
+  const clear = (cx, cy, r) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+    if (!inside(x, y) || Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > r) continue; const i = y * n + x; if (!passable(tile[i])) { tile[i] = th.floor; elev[i] = SEA + 0.04; } } };
+  const ph = rnd() * 6.283;                                          // ทางคดเคี้ยวจากทางเข้าถึงผู้เฝ้า (รับประกันว่าเดินถึง)
+  for (let y = CAVE_IN.y; y >= CAVE_BOSS.y; y -= 0.5) clear(CAVE_CX + Math.sin(y * 0.13 + ph) * 9 * Math.min(1, (CAVE_IN.y - y) / 8, (y - CAVE_BOSS.y) / 8), y, 1.7);
+  clear(CAVE_IN.x, CAVE_IN.y, 3.2); clear(CAVE_BOSS.x, CAVE_BOSS.y, 5.5);
+  const packs = CAVE_PACKS.map(([x, y]) => ({ x: O + x + (rnd() - 0.5) * 6, y: O + y + (rnd() - 0.5) * 4 })); for (const q of packs) clear(q.x, q.y, 2.2);
+  const reach = new Uint8Array(n * n), st = [Math.floor(CAVE_IN.y) * n + Math.floor(CAVE_IN.x)]; reach[st[0]] = 1;
+  while (st.length) { const i = st.pop(); for (const j of [i - 1, i + 1, i - n, i + n]) if (!reach[j] && passable(tile[j])) { reach[j] = 1; st.push(j); } }
+  for (let i = 0; i < n * n; i++) if (passable(tile[i]) && !reach[i]) tile[i] = T.MOUNT;      // พื้นที่ปิดตาย เดินไปไม่ถึง: ให้เป็นเนินเขา
+  const spot = (x, y) => { for (let r = 0; r < 24; r += 0.5) for (let k = 0; k < Math.max(1, r * 6); k++) { const an = k / Math.max(1, r * 6) * 6.283, qx = x + Math.cos(an) * r, qy = y + Math.sin(an) * r;
+    if (inside(qx | 0, qy | 0) && reach[(qy | 0) * n + (qx | 0)]) return { x: (qx | 0) + 0.5, y: (qy | 0) + 0.5 }; } return { ...CAVE_IN }; };
   for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
   a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0;
-  a.cave = { n, tile, idx, floor, name, back: { x: p.x, y: p.y }, exit: { ...CAVE_EXIT }, boss: { ...CAVE_BOSS }, won: false, inst: inst || null };
+  a.cave = { n, tile, elev, temp, theme: th.name, o: O, size: S, idx, floor, name, back: { x: p.x, y: p.y }, exit: { ...CAVE_EXIT }, boss: { ...CAVE_BOSS }, won: false, inst: inst || null };
   p.x = CAVE_IN.x; p.y = CAVE_IN.y; a.allies.forEach((u, i) => { u.x = CAVE_IN.x - 1 + (i % 3); u.y = CAVE_IN.y + 1; });
   const kinds = inst && inst.kinds || CAVE_KINDS[idx % 3], lvl = inst ? inst.lvl : floor * 2 + Math.floor(T0 / 2), soft = lvl <= 3 ? 0.6 : lvl <= 6 ? 0.8 : 1;   // ถ้ำและด่านเลเวลต้นเบาลง ให้ผู้กล้าใหม่ฝึกได้
   if (inst) { const B = inst.boss, hp = Math.round(B.hp * lvHp(lvl) * lvBoss(lvl)); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: CAVE_BOSS.x, y: CAVE_BOSS.y, hp, max: hp, elite: true, dmg: B.dmg * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name });
     const bm = a.monsters[a.monsters.length - 1]; if (B.kind === "iceemp") for (let k = 0; k < 4; k++) addMinion(a, bm, "iceelf", bm.x + Math.cos(k * 1.57 + 0.6) * 3, bm.y + 2 + Math.sin(k * 1.57 + 0.6) * 2, true); }
   const dl = inst ? Math.max(inst.floor || 0, inst.lvl || 0) : 0;      // ดันชั้น/เลเวล 70–200: สุ่มมีบอสสัตว์ยักษ์ (มังกรหรือหมี) เดินอยู่กลางลาน
   if (inst && inst.boss && dl >= WILD_MIN && dl <= WILD_MAX && a.rand() < WILD_P) { const kd = WILD_BOSSES[a.rand() < 0.5 ? 0 : 1], B = inst.boss, hp = Math.round(B.hp * 1.3 * lvHp(lvl) * lvBoss(lvl));
-    a.monsters.push({ id: a.nextId++, kind: kd, lvl, x: CAVE_BOSS.x + (a.rand() - 0.5) * 6, y: 24 + a.rand() * 6, hp, max: hp, elite: true, dmg: B.dmg * 1.1 * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, mech: 1, wild: 1, title: MONSTERS[kd].name });
+    a.monsters.push({ id: a.nextId++, kind: kd, lvl, ...spot(CAVE_CX + (a.rand() - 0.5) * 8, O + 23 + a.rand() * 6), hp, max: hp, elite: true, dmg: B.dmg * 1.1 * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, mech: 1, wild: 1, title: MONSTERS[kd].name });
     a.cave.wild = kd; if (a.onWild) a.onWild(kd); }
   for (const r of packs) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
     const kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < (soft < 1 ? 0.1 : 0.2), hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * (elite ? 2.2 : 1));
-    a.monsters.push({ id: a.nextId++, kind, lvl, x: r.x + (rnd() - 0.5) * 4, y: r.y + (rnd() - 0.5) * 3, hp, max: hp, elite, dmg: def.dmg * HARD_DMG * soft * mDmgL(lvl) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
+    a.monsters.push({ id: a.nextId++, kind, lvl, ...spot(r.x + (rnd() - 0.5) * 4, r.y + (rnd() - 0.5) * 3), hp, max: hp, elite, dmg: def.dmg * HARD_DMG * soft * mDmgL(lvl) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
   }
   if (inst && inst.mod === "fierce") for (const m of a.monsters) m.dmg *= 1.35;
   a.cave.ak = !inst ? 1 : inst.tag === "gate" ? 3 : inst.tag === "tower" ? 2 : 1;      // มอนในเกตโหด ×3 · ในหอคอยนิรันดร์ ×2 (บอส ×4 อยู่แล้วจากค่าตั้งต้น)
