@@ -348,5 +348,9 @@ console.log("ผ่าน");
   s.realm.winner = { nation: 0, how: "ทดสอบ", t: s.t - 1440, season: 1 }; for (let i = 0; i < 61; i++) step(s);
   if (s.realm.season !== 2 || plv(s.nations[6]) !== 100) throw new Error("ขั้นสายต้องติดตัวข้ามฤดูกาล");
   console.log(`ขั้นสาย: ครบ 100 ขั้นใช้ทองรวม ${total} · พลังกองทัพ x${(warMul(s.nations[6]) / w0).toFixed(2)} · ข้ามฤดูกาลแล้วยังอยู่`);
+  { const { skillPower, skillCd } = await import("../src/realm.js"), N = s.nations[6], f = { id: 6, plv: 0 }, h = { id: 6, plv: 45 };
+    if (skillPower(f, 0) !== 1 || skillCd(f, 0) !== 1) throw new Error("ขั้น 0 ต้องไม่มีโบนัสสกิล");
+    if (Math.abs(skillPower(h, 0) - 1.45 * 1.25) > 1e-9 || Math.abs(skillPower(h, 2) - 1.45) > 1e-9 || Math.abs(skillCd(h, 0) - 0.925 * 0.8) > 1e-9 || Math.abs(skillCd(h, 1) - 0.925) > 1e-9) throw new Error("โบนัสสายสกิลขั้น 45 ผิด");
+    if (Math.abs(skillPower(N, 3) - 2 * 1.3) > 1e-9 || Math.abs(skillCd(N, 1) - 0.85 * 0.8 * 0.9) > 1e-9) throw new Error("โบนัสสายสกิลขั้น 100 ผิด"); }
   console.log("ขั้นสาย: ผ่าน");
 }

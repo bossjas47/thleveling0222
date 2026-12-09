@@ -18,6 +18,12 @@ export const office = (nat, post) => (nat.ob && nat.ob[post]) || 1;
 export const plv = nat => nat.plv || 0;
 export const pathCost = L => Math.round(10 + 3 * L + 0.05 * L * L);          // ทองที่ใช้ขึ้นเป็นขั้น L
 export const pathBonus = (nat, k) => 1 + plv(nat) * (PATH_UP[nat.id][k] || 0) / 100;
+// สายสกิล 100 ขั้น (ใช้ขั้นสายเดียวกัน): ทุกขั้นสกิลแรงขึ้น 1% · ขั้นลงท้าย 5 ลดเวลาพักสกิล 1.5% · ทุก 10 ขั้นเป็นขั้นใหญ่
+// ขั้นใหญ่: 10/40/70 สกิลสาย 1/2/3 แรงขึ้น 25% · 20/50/80 สกิลสาย 1/2/3 พักสั้นลง 20% · 30 ฟื้นพลังนอกการต่อสู้เร็วสองเท่า
+// 60 ยาฟื้นพลังได้ 75% · 90 พลังชีวิตร่างที่สิง +15% · 100 ทุกสกิลแรงขึ้นอีก 30% และพักสั้นลงอีก 10%  (i = 0..2 สกิลสาย, 3 = สกิลอาชีพ)
+export const perk = (nat, L) => plv(nat) >= L;
+export function skillPower(nat, i) { const L = plv(nat); return (1 + L * 0.01) * (i < 3 && L >= 10 + 30 * i ? 1.25 : 1) * (L >= 100 ? 1.3 : 1); }
+export function skillCd(nat, i) { const L = plv(nat); return (1 - Math.floor((L + 5) / 10) * 0.015) * (i < 3 && L >= 20 + 30 * i ? 0.8 : 1) * (L >= 100 ? 0.9 : 1); }
 export const heroMul = nat => 1 + plv(nat) * 0.003;                          // ร่างที่สิงแรงและอึดขึ้นตามขั้นสาย
 export const taxMul = nat => (knows(nat, "coinage") ? 1.15 : 1) * office(nat, "treasurer") * pathBonus(nat, "tax");
 export const warMul = nat => (knows(nat, "tactics") ? 1.15 : 1) * office(nat, "general") * pathBonus(nat, "war");

@@ -2,7 +2,7 @@
 // ไม่แตะ DOM เลย เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง ส่วนวาดภาพอ่านสถานะจากที่นี่อย่างเดียว
 import { CFG, CLASSES, MONSTERS, PATHS } from "./config.js";
 import { T, passable } from "./world.js";
-import { heroMul } from "./realm.js";
+import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
 const HABITAT = {
@@ -37,7 +37,7 @@ function rollItem(a, lvl) {
 }
 export const itemScore = it => (it.atk || 0) * 3 + (it.def || 0) * 4 + (it.hp || 0) * 0.5;
 export const itemText = it => [it.atk ? `โจมตี +${it.atk}` : "", it.def ? `กันภัย +${it.def}` : "", it.hp ? `ชีวิต +${it.hp}` : ""].filter(Boolean).join(" · ");
-export const maxHp = (a, p) => Math.round((CLASSES[p.cls].hp + (p.lvl - 1) * 14 + a.bag.armor * 12 + eqStat(a, "hp")) * PATHS[p.nation].hp * heroMul(a.sim.nations[p.nation]));
+export const maxHp = (a, p) => Math.round((CLASSES[p.cls].hp + (p.lvl - 1) * 14 + a.bag.armor * 12 + eqStat(a, "hp")) * PATHS[p.nation].hp * heroMul(a.sim.nations[p.nation]) * (perk(a.sim.nations[p.nation], 90) ? 1.15 : 1));
 export const xpNeed = lvl => Math.round(20 * Math.pow(lvl, 1.5));
 // สายมังกร: ทองในคลังทุก 200 เพิ่มพลัง 2% สูงสุด 20%
 const hoard = (a, p) => (PATHS[p.nation].hoard ? 1 + Math.min(0.2, Math.floor((a.sim.nations[p.nation].gold || 0) / 200) * 0.02) : 1);
@@ -160,11 +160,11 @@ function attack(a) {
 }
 
 function skill(a) {
-  const p = a.hero, c = CLASSES[p.cls], sk = c.skill, dmg = power(a, p) * sk.power;
+  const p = a.hero, c = CLASSES[p.cls], sk = c.skill, dmg = power(a, p) * sk.power * skillPower(a.sim.nations[p.nation], 3);
   const tgt = nearest(a, Math.max(sk.radius, 7));
   if (tgt && sk.type !== "heal" && sk.type !== "guard" && sk.type !== "spin") { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
   const dir = Math.atan2(a.face.y, a.face.x);
-  a.skillCd = sk.cd; a.swing = 0.3; a.calm = 0;
+  a.skillCd = sk.cd * skillCd(a.sim.nations[p.nation], 3); a.swing = 0.3; a.calm = 0;
   say(a, p.x, p.y - 1.7, sk.name, "#ffe9a0");
   switch (sk.type) {
     case "spin": sweep(a, p.x, p.y, sk.radius, dmg); a.events.push({ type: "slash", x: p.x, y: p.y - 0.4, ang: dir, size: sk.radius * 1.5 }, { type: "slash", x: p.x, y: p.y - 0.4, ang: dir + Math.PI, size: sk.radius * 1.5 }); break;
@@ -191,7 +191,7 @@ function skill(a) {
 
 // สกิลประจำสาย ช่อง i = 0..2
 function pathSkill(a, i) {
-  const p = a.hero, path = PATHS[p.nation], sk = path.skills[i], base = power(a, p);
+  const p = a.hero, path = PATHS[p.nation], sk = path.skills[i], base = power(a, p) * skillPower(a.sim.nations[p.nation], i);
   const tgt = nearest(a, 9);
   if (tgt) { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
   const dir = Math.atan2(a.face.y, a.face.x);
@@ -323,9 +323,9 @@ export function update(a, dt, input) {
   }
   if (input.attack && a.atkCd <= 0) attack(a);
   if (input.skill && a.skillCd <= 0) skill(a);
-  if (input.path >= 0 && a.pcd[input.path] <= 0 && pathSkill(a, input.path)) a.pcd[input.path] = PATHS[p.nation].skills[input.path].cd;
-  if (input.potion && a.bag.potions > 0 && p.hp < maxHp(a, p)) { a.bag.potions--; const amt = Math.round(maxHp(a, p) * 0.5); p.hp = Math.min(maxHp(a, p), p.hp + amt); say(a, p.x, p.y - 1.2, `+${amt}`, "#7dff9a"); a.events.push({ type: "heal", x: p.x, y: p.y }); }
-  if (a.calm > 5) p.hp = Math.min(maxHp(a, p), p.hp + maxHp(a, p) * 0.03 * dt);
+  if (input.path >= 0 && a.pcd[input.path] <= 0 && pathSkill(a, input.path)) a.pcd[input.path] = PATHS[p.nation].skills[input.path].cd * skillCd(a.sim.nations[p.nation], input.path);
+  if (input.potion && a.bag.potions > 0 && p.hp < maxHp(a, p)) { a.bag.potions--; const amt = Math.round(maxHp(a, p) * (perk(a.sim.nations[p.nation], 60) ? 0.75 : 0.5)); p.hp = Math.min(maxHp(a, p), p.hp + amt); say(a, p.x, p.y - 1.2, `+${amt}`, "#7dff9a"); a.events.push({ type: "heal", x: p.x, y: p.y }); }
+  if (a.calm > 5) p.hp = Math.min(maxHp(a, p), p.hp + maxHp(a, p) * (perk(a.sim.nations[p.nation], 30) ? 0.06 : 0.03) * dt);
 
   // ลูกธนูและลูกเวท
   for (let i = a.shots.length - 1; i >= 0; i--) {

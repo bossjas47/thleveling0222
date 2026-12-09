@@ -541,12 +541,20 @@ function pickNation(note) {
   const owner = id => net ? net.players.find(p => p.nation === id) : null;
   choose("เจ็ดอาณาจักร", note || (net ? `ห้อง ${net.room} · เลือกประเทศที่คุณจะปกครอง แต่ละสายมีได้คนเดียว` : "เลือกประเทศที่คุณจะปกครอง"), sim.nations.map(nat => ({
     html: `<i style="background:${nat.color}"></i>${nat.name}<span>${owner(nat.id) ? "ของ " + esc(owner(nat.id).name) : PATHS[nat.id].race}</span>`, off: !!owner(nat.id),
-    fn: () => { if (net) net.claim(nat.id); else { command(sim, { type: "join", nation: nat.id }); rule(nat.id); } },
+    fn: () => { if (net) net.claim(nat.id); else { command(sim, { type: "join", nation: nat.id }); rule(nat.id); incarnate(); } },
   })));
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 /* ---------- สิงร่าง ---------- */
+let lastHero = 0;
+// จุติ/กลับเข้าร่าง: ใช้ร่างล่าสุดถ้ายังอยู่ ไม่งั้นเลือกนักสู้ที่เก่งที่สุดของประเทศ
+function incarnate() {
+  if (me < 0 || act.hero) return;
+  const ok = q => q.alive && q.nation === me && !q.undead && ageYears(sim, q) >= CFG.ADULT_AGE;
+  const c = sim.people.find(q => q.id === lastHero && ok(q)) || sim.people.filter(ok).sort((a, b) => (b.cls ? 1 : 0) - (a.cls ? 1 : 0) || (b.lvl || 1) - (a.lvl || 1))[0];
+  if (c) possess(c); else toast("ยังไม่มีผู้ใหญ่ให้เข้าร่าง");
+}
 function possess(p) {
   const go = cls => {
    order({ type: "possess", nation: me, person: p.id, cls }, r => {
@@ -554,7 +562,7 @@ function possess(p) {
     if (!p.alive || !p.controlled) p = sim.people.find(q => q.id === p.id) || p;     // ซิงก์ใหม่ระหว่างรอ วัตถุร่างเปลี่ยน
     const home = sim.nations[me];                  // ถ้าอยู่ในปราสาท ให้ออกมายืนหน้าประตู
     if (Math.hypot(p.x - home.cx - 0.5, p.y - home.cy - 0.5) < 1.6) { p.x = home.cx + 0.5; p.y = home.cy + 2.4; }
-    enter(act, p); escort(act, Math.min(3, sim.nations[me].troops)); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
+    lastHero = p.id; enter(act, p); escort(act, Math.min(3, sim.nations[me].troops)); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
     $("hud").style.display = "block"; $("pad").style.display = "grid"; $("leave").style.display = "block"; $("bBag").style.display = "block"; $("hint").style.display = "block";
     setTimeout(() => { $("hint").style.display = "none"; }, 6000);
@@ -574,7 +582,7 @@ function unpossess() {
   for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1);
   $("ctl").style.display = "block"; $("feed").style.display = "flex";
 }
-$("leave").onclick = unpossess;
+$("leave").onclick = unpossess; $("enter").onclick = incarnate;
 act.onRaise = () => { if (me >= 0 && PATHS[me].noBirth) order({ type: "raise", nation: me }, r => toast(r.ok ? `ปลุกเงาขึ้นเป็นประชากร: ${r.name}` : r.error)); };
 // กระเป๋า: ของสวมใส่เป็นชิ้น แตะเพื่อสลับใส่ ขายของที่ไม่ได้ใส่เป็นทองได้
 function openBag() {
@@ -744,10 +752,17 @@ function openTab(k, s) {
     const U = P.unit;
     if (sub === "path") {
       const L = plv(nat), full = L >= PATH_MAX, c1 = full ? 0 : pathCost(L + 1); let c10 = 0, n10 = 0; for (let i = L + 1; i <= Math.min(PATH_MAX, L + 10); i++) { c10 += pathCost(i); n10++; }
-      const up = note("good", `${ic("up")}ขั้นสาย ${L}/${PATH_MAX} · ${PATH_TIERS[Math.floor(L / 10)]}`, `<span class="bar"><i style="width:${L}%"></i></span>ตอนนี้: ${Object.entries(PATH_UP[me]).map(([k, v]) => `${PATH_UP_TEXT[k]} +${(L * v).toFixed(1)}%`).join(" · ")} · ร่างที่สิง +${(L * 0.3).toFixed(1)}% · ค่ายเก็บหน่วยเพิ่ม ${Math.floor(L / 10)}<br>ทุกขั้นเพิ่ม ${Object.entries(PATH_UP[me]).map(([k, v]) => `${PATH_UP_TEXT[k]} ${v}%`).join(" · ")} · ทุก 10 ขั้นได้ฉายาใหม่และค่ายเก็บหน่วยพิเศษเพิ่ม 1 · ขั้นสายติดตัวข้ามฤดูกาล `);
+      const stat = Object.entries(PATH_UP[me]).map(([k, v]) => `${PATH_UP_TEXT[k]} +${v}%`).join(" · ");
+      const node = i => (i % 10 === 0 ? `ขั้นใหญ่: ${MILE[i]()}` : i % 5 === 0 ? "เวลาพักสกิลทุกท่า −1.5%" : "พลังสกิลทุกท่า +1%") + ` · ${stat} · ร่างที่สิง +0.3%`;
+      const MILE = { 10: () => `สกิล "${P.skills[0].name}" แรงขึ้น 25%`, 20: () => `สกิล "${P.skills[0].name}" พักสั้นลง 20%`, 30: () => "ร่างที่สิงฟื้นพลังนอกการต่อสู้เร็วสองเท่า", 40: () => `สกิล "${P.skills[1].name}" แรงขึ้น 25%`, 50: () => `สกิล "${P.skills[1].name}" พักสั้นลง 20%`,
+        60: () => "ยาฟื้นพลังได้ 75% (จากเดิม 50%)", 70: () => `สกิล "${P.skills[2].name}" แรงขึ้น 25%`, 80: () => `สกิล "${P.skills[2].name}" พักสั้นลง 20%`, 90: () => "พลังชีวิตร่างที่สิง +15%", 100: () => "ทุกสกิลแรงขึ้นอีก 30% และพักสั้นลงอีก 10%" };
+      const up = note("good", `${ic("up")}สายสกิล ขั้น ${L}/${PATH_MAX} · ${PATH_TIERS[Math.floor(L / 10)]}`, `ตอนนี้: พลังสกิล +${L}% · เวลาพักสกิล −${(Math.floor((L + 5) / 10) * 1.5).toFixed(1)}% · ${Object.entries(PATH_UP[me]).map(([k, v]) => `${PATH_UP_TEXT[k]} +${(L * v).toFixed(1)}%`).join(" · ")} · ร่างที่สิง +${(L * 0.3).toFixed(1)}% · ค่ายเก็บหน่วยเพิ่ม ${Math.floor(L / 10)}<br>แตะช่องเพื่อดูว่าขั้นนั้นให้อะไร · ช่องใหญ่คือขั้นใหญ่ทุก 10 ขั้น (ได้ฉายาใหม่และค่ายเก็บหน่วยพิเศษเพิ่ม 1 ด้วย) · ติดตัวข้ามฤดูกาล`);
+      const tr = el("div", "ptrack"), info = el("p", "pinfo", full ? "ครบ 100 ขั้นแล้ว" : `ขั้นถัดไป (${L + 1}): ${node(L + 1)}`);
+      for (let i = 1; i <= PATH_MAX; i++) { const c = el("button", (i <= L ? "got" : i === L + 1 ? "next" : "") + (i % 10 === 0 ? " mile" : ""), i % 10 === 0 ? String(i) : ""); c.onclick = () => { info.textContent = `ขั้น ${i}${i <= L ? " (ได้แล้ว)" : ` · ${pathCost(i)} ทอง`}: ${node(i)}`; }; tr.appendChild(c); }
+      up.appendChild(tr); up.appendChild(info);
       const ug = el("div", "grp");
-      ug.appendChild(btn(full ? "เต็ม 100 ขั้นแล้ว" : `${ic("up")}ขึ้น 1 ขั้น · ${ic("gold")}${c1}`, () => order({ type: "pathUp", nation: me, n: 1 }, say(r => `ขั้นสาย ${r.lv} แล้ว`)), { on: true, off: full || nat.gold < c1 }));
-      if (!full) ug.appendChild(btn(`${ic("up")}ขึ้น ${n10} ขั้น · ${ic("gold")}${c10}`, () => order({ type: "pathUp", nation: me, n: 10 }, say(r => `ขึ้น ${r.n} ขั้น เป็นขั้นสาย ${r.lv} แล้ว`)), { off: nat.gold < c1 }));
+      ug.appendChild(btn(full ? "เต็ม 100 ขั้นแล้ว" : `${ic("up")}ขึ้น 1 ขั้น · ${ic("gold")}${c1}`, () => order({ type: "pathUp", nation: me, n: 1 }, say(r => `สายสกิลขั้น ${r.lv} แล้ว`)), { on: true, off: full || nat.gold < c1 }));
+      if (!full) ug.appendChild(btn(`${ic("up")}ขึ้น ${n10} ขั้น · ${ic("gold")}${c10}`, () => order({ type: "pathUp", nation: me, n: 10 }, say(r => `ขึ้น ${r.n} ขั้น เป็นสายสกิลขั้น ${r.lv} แล้ว`)), { off: nat.gold < c1 }));
       up.appendChild(ug);
       note("good", `เผ่า${P.race}`, P.passive); note("bad", "จุดอ่อน", P.weak);
       P.skills.forEach((sk, i) => note("", `${ic("skill")}สกิล ${i + 1} · ${sk.name}`, `${sk.desc} (พัก ${sk.cd} วินาที)`));
@@ -1081,6 +1096,7 @@ function renderUI(c) {
   if (performance.now() - toastAt > 2200) $("toast").style.display = "none";
   if (newsItem && performance.now() - newsAt > 9000) { $("news").style.display = "none"; newsItem = null; }
   if (sel) renderCard();
+  { const e = $("enter"), d = me >= 0 && !act.hero && $("pick").style.display === "none" ? "block" : "none"; if (e.style.display !== d) e.style.display = d; }
   if (me >= 0 && sim.t - seenAt >= 60) { seenAt = sim.t; seenSave(); }
 }
 let seenAt = 0;
@@ -1190,7 +1206,7 @@ function startNet(room, name, pin) {
       else if (first) pickNation();
       if (!first) toast("ซิงก์โลกกับเซิร์ฟเวอร์แล้ว");
     },
-    claimed(m) { if (m.ok) { rule(m.nation); toast("เริ่มปกครองแล้ว เพื่อนเข้าห้องเดียวกันด้วยรหัสห้องนี้"); } else pickNation("ประเทศนั้นมีคนเลือกไปแล้ว เลือกประเทศอื่น"); },
+    claimed(m) { if (m.ok) { rule(m.nation); toast("เริ่มปกครองแล้ว เพื่อนเข้าห้องเดียวกันด้วยรหัสห้องนี้"); incarnate(); } else pickNation("ประเทศนั้นมีคนเลือกไปแล้ว เลือกประเทศอื่น"); },
     players() { if ($("pick").style.display !== "none" && me < 0) pickNation(); },
     cmd() {},
     down(text) { toast(text); },
@@ -1232,7 +1248,7 @@ function login(online) {
 window.addEventListener("pointerdown", e => { unlock(); if (e.target.closest && e.target.closest("button")) sfx("click"); }, true);
 const sndBtn = () => { $("snd").innerHTML = ic(soundOn() ? "sound" : "mute", 20); };
 $("snd").onclick = () => { toggleSound(); sndBtn(); }; sndBtn();
-$("leave").innerHTML = ic("leave") + "ออกจากร่าง"; $("bBag").innerHTML = ic("bag") + "กระเป๋า";
+$("leave").innerHTML = ic("leave") + "กลับโหมดปกครอง"; $("enter").innerHTML = ic("possess") + "โหมดผู้กล้า (เข้าร่าง)"; $("bBag").innerHTML = ic("bag") + "กระเป๋า";
 window.addEventListener("resize", resize);
 resize(); fit();
 (location.protocol.startsWith("http") ? fetch("/api/ping", { cache: "no-store" }).then(r => r.ok && r.text()).then(t => t === "ok") : Promise.resolve(false)).catch(() => false).then(login);
