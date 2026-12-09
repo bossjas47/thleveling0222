@@ -75,7 +75,7 @@ export const civicGuard = (s, nat) => ((nat.ward || 0) > s.t ? 0.5 : 1) * (hasRe
 export const civicWalk = (s, p) => (onRoad(s, Math.floor(p.y) * s.world.n + Math.floor(p.x)) ? 1.5 : 1) * ((s.nations[p.nation].hasteT || 0) > s.t ? 1.3 : 1);
 export const routeMax = (s, nat) => 1 + Math.min(3, count(s, nat, "market"));
 const roadShare = (s, a, b) => { const C = civic(s), n = s.world.n; let k = 0; for (let i = 1; i < 16; i++) { const x = Math.round(a.cx + (b.cx - a.cx) * i / 16), y = Math.round(a.cy + (b.cy - a.cy) * i / 16); let near = false; for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) if (C.roads[(y + dy) * n + x + dx]) { near = true; break; } if (near) k++; } return k / 15; };
-export const routeIncome = (s, a, b) => Math.round((8 + hyp(a.cx - b.cx, a.cy - b.cy) / 20) * (1 + roadShare(s, a, b)) * (hasRelic(a, "compass") ? 1.5 : 1));
+export const routeIncome = (s, a, b) => Math.round((8 + hyp(a.cx - b.cx, a.cy - b.cy) * 38.4 / s.world.n) * (1 + roadShare(s, a, b)) * (hasRelic(a, "compass") ? 1.5 : 1));
 function giveRelic(s, api, nat, why) {
   const C = civic(s), left = Object.keys(RELICS).filter(k => !C.taken.includes(k)); if (!left.length) return null;
   const k = left[Math.floor(api.rand(s) * left.length)]; C.taken.push(k); (nat.relics || (nat.relics = [])).push(k);

@@ -90,6 +90,10 @@ Object.assign(D, {
   season(p) { p.poly([[4, 2], [12, 2], [12, 4], [9, 8], [12, 12], [12, 14], [4, 14], [4, 12], [7, 8], [4, 4]], C.wood2); p.poly([[5, 3], [11, 3], [8, 7]], C.ice); p.poly([[8, 9], [11, 13], [5, 13]], C.gold); p.rect(3, 1, 10, 1, C.woodL); p.rect(3, 14, 10, 1, C.woodL); },
   hold(p) { p.rect(3, 6, 10, 8, C.stone); p.rect(3, 6, 10, 1, C.stoneL); for (const x of [3, 7, 11]) p.rect(x, 3, 2, 3, C.stone); p.rect(7, 9, 2, 5, C.wood2); p.rect(12, 7, 1, 7, C.stone2); },
   glory(p) { p.poly([[8, 1], [10, 6], [15, 6], [11, 9], [12.5, 14], [8, 11], [3.5, 14], [5, 9], [1, 6], [6, 6]], C.gold2); p.poly([[8, 3], [9.5, 7], [12.5, 7], [10, 9], [11, 12], [8, 10], [5, 12], [6, 9], [3.5, 7], [6.5, 7]], C.gold); p.px(7, 6, C.goldL); },
+  // หน้าจอปกครอง: ตั้งค่า กุญแจล็อก ถนน
+  gear(p) { for (const [x, y] of [[7, 0], [7, 13], [0, 7], [13, 7], [2, 2], [11, 2], [2, 11], [11, 11]]) p.rect(x, y, 3, 3, C.stone2); p.circle(8, 8, 5.5, C.stone2); p.circle(8, 8, 4.5, C.stoneL); p.circle(8, 8, 2, C.k); p.px(6, 5, C.white); },
+  lock(p) { p.rect(5, 2, 6, 2, C.stone2); p.rect(4, 3, 2, 5, C.stone2); p.rect(10, 3, 2, 5, C.stone2); p.rect(3, 7, 10, 8, C.gold2); p.rect(4, 8, 8, 6, C.gold); p.rect(7, 10, 2, 3, C.k); p.rect(4, 8, 8, 1, C.goldL); },
+  road(p) { p.poly([[5, 1], [11, 1], [15, 15], [1, 15]], C.wood2); p.poly([[6, 1], [10, 1], [14, 15], [2, 15]], C.woodL); for (const y of [2, 6, 10]) p.rect(7.5, y, 1, 2.5, C.cream); },
 });
 // ของประจำสาย 7 ชนิด
 const SP = [C.bone, C.purple, C.wood, C.green, C.ice, C.orange, C.gold];
