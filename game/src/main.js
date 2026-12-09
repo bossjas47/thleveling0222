@@ -39,7 +39,7 @@ import { buildEmperorArt, EMP } from "./emperorart.js";
 import { skillIcon, skillImg } from "./skillicons.js";
 import * as WK from "./weekly.js";
 import * as BL from "./blade.js";
-import { artInfo, dashDist, heroMods, DASH_MP } from "./action.js";
+import { artInfo, dashDist, heroMods, DASH_MP, gensOf, genRelease, GEN_ROLE, GEN_MAX, genStats } from "./action.js";
 
 const world = generateWorld(), origTiles = world.tile.slice(), sim = createSim(world, { fresh: true }), n = world.n;
 const spr = buildSprites(), art = buildArt();
@@ -552,7 +552,15 @@ function drawAim(p) {                              // ลากปุ่มส�
   ctx.fillStyle = "#ffe9a0"; ctx.beginPath(); ctx.moveTo(x + ux * (R + s), y + uy * (R + s)); ctx.lineTo(x + ux * R - uy * s * 0.7, y + uy * R + ux * s * 0.7); ctx.lineTo(x + ux * R + uy * s * 0.7, y + uy * R - ux * s * 0.7); ctx.fill();
   ctx.globalAlpha = 0.18; ctx.beginPath(); ctx.arc(x, y, R, 0, 6.283); ctx.stroke(); ctx.restore();
 }
+// ร่างราชันย์เงา: ตัวใหญ่ขึ้น ไฟเงาลุกท่วมรอบตัว
 function drawHero(p, A) {
+  if (!(A === act && p === act.hero && act.buff.monarch > 0)) return drawHero0(p, A);
+  const s = cam.s, px = Math.round(cam.x + p.x * s), py = Math.round(cam.y + p.y * s), sa = fxl.shadeAura(), t = performance.now();
+  for (let j = 0; j < 3; j++) { const L = sa.beds[j], q = s * (1.9 + 0.15 * Math.sin(t / 240 + j * 2)) / 44; ctx.globalAlpha = 0.75; ctx.drawImage(L.canvas, px - L.ox * q, py - L.oy * q - s * (0.2 + j * 0.35), L.w * q, L.h * q); }
+  ctx.globalAlpha = 1; ctx.save(); ctx.translate(px, py); ctx.scale(1.3, 1.3); ctx.translate(-px, -py); drawHero0(p, A); ctx.restore();
+  ctx.font = `800 ${Math.round(10 * dpr)}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = "#c9b2ff"; const tx = `ราชันย์เงา ${Math.ceil(act.buff.monarch)}`; ctx.strokeText(tx, px, py - s * 3.1); ctx.fillText(tx, px, py - s * 3.1);
+}
+function drawHero0(p, A) {
   const s = cam.s, k = s / 16, now = performance.now(), flip = A.face.x < 0;
   if (p === act.hero) drawAim(p);
   if (A.form === "dragon") {                     // ร่างมังกร: ตัวใหญ่ขึ้นตามระดับร่าง
@@ -635,7 +643,7 @@ function drawPylon(m) {                            // เสาพลัง: ผ
 let shadeLod = true;                                  // ทหารเงาบนจอเยอะมาก: ตัดดวงไฟลอยออก เหลือไฟห่อตัว
 function drawMonster(m, ally) {
   if (m.pyl) return drawPylon(m);
-  const def = MONSTERS[m.kind], s = cam.s, k = s / 16 * (def.scale || 1), A = def.art === "dragon" ? DRAGON_ART : hart.monsters[def.art || m.kind] || hart.monsters.golem, f = Math.floor((performance.now() + m.id * 90) / 260) % 2;
+  const def = MONSTERS[m.kind], s = cam.s, k = s / 16 * (def.scale || 1) * (m.gen !== undefined ? 0.9 : 1), A = def.art === "dragon" ? DRAGON_ART : hart.monsters[def.art || m.kind] || hart.monsters.golem, f = Math.floor((performance.now() + m.id * 90) / 260) % 2;
   const w = A.w * k, h = A.h * k, px = Math.round(cam.x + m.x * s), py = Math.round(cam.y + m.y * s + 2 * k);
   ctx.save(); ctx.translate(px, py);
   if (m.wind > 0) ctx.translate(m.dirX * 3 * k * Math.sin((0.4 - m.wind) / 0.4 * Math.PI), 0);   // พุ่งเข้าตี
@@ -661,7 +669,7 @@ function drawMonster(m, ally) {
   ctx.fillStyle = ally ? (m.tint === "shadow" ? "#8a6ce0" : "#5ac86a") : "#e0432e"; ctx.fillRect(bx, by, Math.max(0, bw * m.hp / m.max), 3 * k);
   ctx.font = `600 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
   ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)"; const label = ally ? m.name : m.gd ? `ทหารเงา${MONSTERS[m.kind].name} ลว.${m.lvl}` : m.wild ? `${MONSTERS[m.kind].name} ลว.${m.lvl}` : `${m.elite ? "จ่าฝูง" : ""}${MONSTERS[m.kind].name} ลว.${m.lvl}`;
-  if (!ally || act.allies.length <= 10) { ctx.strokeText(label, px, by - 2 * dpr); ctx.fillStyle = ally ? "#b9e6a8" : m.wind > 0 ? "#ff8a7a" : "#f1e6cf"; ctx.fillText(label, px, by - 2 * dpr); }   // ทหารเยอะ: ไม่เขียนชื่อทุกตน
+  if (!ally || act.allies.length <= 10 || m.gen !== undefined) { ctx.strokeText(label, px, by - 2 * dpr); ctx.fillStyle = m.gen !== undefined ? "#ffd86a" : ally ? "#b9e6a8" : m.wind > 0 ? "#ff8a7a" : "#f1e6cf"; ctx.fillText(label, px, by - 2 * dpr); }   // ทหารเยอะ: ไม่เขียนชื่อทุกตน
   if (st) { const S = STATUS[st], ty = by - 14 * dpr; ctx.font = `800 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.strokeText(S.name, px, ty); ctx.fillStyle = S.color; ctx.fillText(S.name, px, ty); }   // สถานะคอมโบ
 }
 // แถบพลังชีวิตของคนที่กำลังสู้หรือบาดเจ็บ (สงครามตรง)
@@ -1831,7 +1839,7 @@ function shopPage(body, B, h, p) {
   const chips = el("div", "gchips"); body.appendChild(chips);
   for (const ty of GR.SHOP_TYPES) chips.appendChild(btn(GR.TYPES[ty].name, () => { shopTy = ty; openHero("shop"); }, { on: shopTy === ty }));
   for (let v = 0; v < 3; v++) {
-    const it = GR.shopGear(0, shopTy, v, lvl), price = GR.shopPrice(v, lvl), V = GR.VARIANT[v], sp = GR.spOf(it), E = BL.elOf(it), card = el("div", "gitem");
+    const it = GR.shopGear(0, shopTy, v, lvl), price = GR.shopPrice(v, lvl), V = GR.VARIANT[v], sp = GR.spOf(it), E = BL.elOf(it), card = el("div", "gitem tall");
     card.innerHTML = `${gearIc(it, 42)}<b>${gName(it)}</b><span class="cmp">${nf(price)} ทอง</span><small>แบบ${V.name} — ${V.desc}<br>${gStats(it)} · ${GR.fxLines(it).join(" · ")}${sp ? `<br>★ ${sp.name}: ${sp.text(sp.val)}` : ""}${E ? `<br><span style="color:${E.color}">ธาตุ${E.name}</span>` : ""}</small>`;
     body.appendChild(card);
     const off = B.gold < price ? `ทองไม่พอ ขาดอีก ${nf(price - B.gold)}` : B.items.length >= 30 ? "กระเป๋าเต็ม (30 ชิ้น)" : false;
@@ -1898,6 +1906,15 @@ const HPAGE = {
     g.appendChild(hmTile(ic("auto", 28), "ล้างแต้มสกิล", "100 ทอง · คืนแต้มสกิลทั้งหมด", () => choose("ล้างแต้มสกิล", "ใช้ 100 ทอง · ทุกสกิลกลับเป็นระดับเริ่มต้น แต้มคืนมาให้อัปใหม่", [{ html: "<b>ล้างเลย</b>", off: B.gold < 100, fn: () => { if (SK.skReset(B)) { saveBag(); toast("ล้างแต้มสกิลแล้ว"); } openHero("skill"); } }, { html: "<b>ไม่ล้าง</b>", fn: () => openHero("skill") }], () => {})));
   },
   army(body, B, h, p) {
+    if (PATHS[p.nation].id === "shadow") {                // ขุนพลเงา
+      const G = gensOf(B);
+      body.appendChild(hmH(`ขุนพลเงา ${G.length}/${GEN_MAX}`, "สกัดเงาจากศพบอสเพื่อได้ขุนพล · เลเวลขึ้นตามราชันย์ · ล้มแล้วฟื้นเองใน 30 วินาที"));
+      if (!G.length) body.appendChild(el("div", "gnote", "ยังไม่มีขุนพล · ล้มบอส (ผู้เฝ้าดัน หอคอย เกต หรือบอสโลก) แล้วใช้ \"สกัดเงา\" กับศพบอส"));
+      G.forEach((g, i) => { const R = GEN_ROLE[g.role] || GEN_ROLE.knight, st = genStats(act, g), u = act.allies.find(x => x.gen === i);
+        const card = el("div", "gitem tall"); card.innerHTML = `<img class="ic gi" src="${skillIcon(g.role === "mage" ? "eye" : g.role === "beast" ? "jaws" : "sword", 5)}" width="42" height="42"><b style="color:#ffd86a">${R.title} "${g.name}"</b><span class="cmp">${u ? "อยู่ในสนาม" : "รอฟื้น"}</span><small>ร่างเดิม: ${MONSTERS[g.kind] ? MONSTERS[g.kind].name : g.kind} · ชีวิต ${st.max} · แรง ${Math.round(st.dmg)}<br>ท่า "${R.move}": ${R.desc} · พักท่า ${R.cd} วิ</small>`;
+        body.appendChild(card);
+        body.appendChild(goBtn(`ปลดขุนพล${g.name}<small> · คืนที่ว่างให้ขุนพลตนใหม่</small>`, () => choose(`ปลดขุนพล${g.name}?`, "ขุนพลจะสลายไปถาวร", [{ html: "<b>ยืนยันปลด</b>", fn: () => { genRelease(act, i); saveBag(); $("hmbody")._tab = null; openHero("army"); } }], () => {}), "dark")); });
+    }
     const nat = sim.nations[me], out = troopsOut(act), cap = rallyCap(B), U = PATHS[p.nation].unit, want = Math.min(cap, nat.troops || 0);
     body.appendChild(hmH("รวมพล", `${U.name}ในค่าย ${nat.troops || 0} · พาออกได้สูงสุด ${cap} หน่วย (เพิ่มตามเลเวลจักรพรรดิ)`));
     body.appendChild(hmCard(iconURL("troop"), p.nation, `${U.name} ออกรบ ${out} หน่วย`, `<span class="lv">คำสั่ง: ${ORDERS[act.order] || ORDERS.follow}</span>`, "ทหารที่ล้มในการรบหายจากประเทศจริง · สั่งกลับค่ายแล้วคนที่เหลือกลับครบ · คีย์บอร์ดกด R",
@@ -2937,6 +2954,8 @@ resize(); fit();
 (location.protocol.startsWith("http") ? fetch("/api/ping", { cache: "no-store" }).then(r => r.ok && r.text()).then(t => t === "ok") : Promise.resolve(false)).catch(() => false).then(login);
 /* ---------- กิจกรรมโลกรายสัปดาห์: ปุ่มบนจอ · หน้ากิจกรรม · นับมอนส่งเซิร์ฟเวอร์ · รับรางวัล ---------- */
 let wkAcc = 0, wkK = null, wkFlushAt = 0, wkSeen = -1, wkBtnAt = 0, wkOpenNow = false;
+act.onGen = g => { toast(`${GEN_ROLE[g.role].title} "${g.name}" มารับใช้แล้ว`, "good"); sfx("level"); saveBag(); };
+act.onWarp = () => { const h = act.hero; if (h) { cam.x = cv.width / 2 - h.x * cam.s; cam.y = cv.height / 2 - (h.y - 0.6) * cam.s; } };
 act.onGuard = id => { if (me >= 0) order({ type: "guardSlay", nation: me, id }); };   // ล้มทหารเงาในเมืองศัตรู: ตายในโลกจริงด้วย
 act.onKillMob = m => {                               // มอนที่ผู้กล้าล้ม (ผู้บุกรุกในโลกนับฝั่งตัวจำลองแล้ว)
   if (me < 0 || m.pvp || m.beast || m.pyl || m.gd) return; const th = WK.themeNow(sim); if (!th) return;

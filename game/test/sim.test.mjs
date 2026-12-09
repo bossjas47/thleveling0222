@@ -1441,3 +1441,40 @@ console.log("ผ่าน");
     ok(GR.shopPrice(0, 1) >= 1e6 && GR.shopPrice(2, 100) > GR.shopPrice(0, 100), "ราคาแพงขึ้นตามแบบและเลเวล"); }
   console.log("ชุด 1: มอนถ้ำปาร์ตี้ตรงกัน · วิ่งเร็ว/แดช · อาวุธ 3 แบบ · ร้านอาวุธหลวง: ผ่าน");
 }
+// ---------- ชุด 2: สายเงาใหม่ · ขุนพลเงา · ก้าวเงา · ร่างราชันย์เงา ----------
+{
+  const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const s = createSim(generateWorld()), N1 = s.nations[1];
+  const hero = (nation, lvl) => { const a = ACT.createAction(s); for (const k of ["onSlay", "onInst", "onSkill"]) a[k] = () => {}; const p = s.people.find(q => q.alive && q.nation === nation && !q.controlled && !q.cls && !q.shade); p.cls = "sword"; p.lvl = lvl; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: lvl }; ACT.enter(a, p); a.mp = 999; a.spawnIn = 1e9; return { a, p }; };
+  const mob = (a, x, y, kind = "orc") => { const m = { id: a.nextId++, kind, lvl: 30, x, y, hp: 1e6, max: 1e6, dmg: 1, cd: 9, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 }; a.monsters.push(m); return m; };
+  const { passable } = await import("../src/world.js"), W = s.world;
+  const land = () => { for (let r = 25; r < 60; r++) for (let k = 0; k < 64; k++) { const x = Math.round(N1.cx + Math.cos(k / 64 * 6.283) * r), y = Math.round(N1.cy + Math.sin(k / 64 * 6.283) * r); if (x > 2 && y > 2 && x < W.n - 3 && y < W.n - 3 && [0, 1, 2].every(d => passable(W.tile[y * W.n + x + d]) && passable(W.tile[(y + 1) * W.n + x + d]))) return { x: x + 0.5, y: y + 0.5 }; } };
+  const cast = (a, slot) => { a.pcd = a.pcd || []; a.pcd[slot] = 0; a.skillCd = 0; a.mp = 999; ACT.update(a, 1 / 30, { mx: 0, my: 0, path: slot }); };
+  { const { a, p } = hero(1, 40); a.rand = () => 0.01; const L0 = land(); p.x = L0.x; p.y = L0.y;
+    for (const [i, kind] of [["bloodknight"], ["archmage"], ["spiderq"], ["stormknight"]].map((k, i) => [i, k[0]])) { a.corpses.push({ x: p.x + 1, y: p.y, kind, lvl: 40, max: 9e4, dmg: 300, t: 30, boss: true }); cast(a, 0); }
+    const G = ACT.gensOf(a.bag); ok(G.length === 3 && G.map(g => g.role).join() === "knight,mage,beast", `ศพบอสต้องกลายเป็นขุนพล 3 ตนตามบทบาท (${G.map(g => g.role)})`);
+    ok(new Set(G.map(g => g.name)).size === 3, "ชื่อขุนพลไม่ซ้ำ");
+    for (let i = 0; i < 40; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 });
+    const gs = a.allies.filter(u => u.gen !== undefined); ok(gs.length === 3 && gs.every(u => u.max > 0 && u.name.startsWith("ขุนพล")), "ขุนพลต้องออกมาในสนาม");
+    // ท่าเฉพาะ: ใส่ศัตรูใกล้ขุนพลแต่ละตน
+    for (const u of gs) { u.mvT = 0; const m = mob(a, u.x + 1.5, u.y); for (let i = 0; i < 6; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(m.hp < m.max && u.mvT > 3, `ขุนพล${u.name} ต้องใช้ท่าเฉพาะ (${G[u.gen].role})`); a.monsters.length = 0; }
+    // ล้มแล้วรอฟื้น 30 วินาที
+    const g0 = gs[0]; a.allies.splice(a.allies.indexOf(g0), 1); a.genAt = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(!a.allies.some(u => u.gen === 0), "ขุนพลที่ล้มยังไม่ฟื้นทันที");
+    a.now += 31; a.genAt = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(a.allies.some(u => u.gen === 0), "ขุนพลฟื้นหลัง 30 วินาที");
+    // ร่างราชันย์เงา
+    const atk0 = ACT.heroMods(a, p).atk; for (const u of a.allies) if (u.gen !== undefined) u.mvT = 9; cast(a, 3);
+    ok(a.buff.monarch > 20 && a.buff.domain > 20 && Math.abs(ACT.heroMods(a, p).atk / atk0 - 1.4) < 0.01, "ร่างราชันย์ต้องแรงขึ้น 40%");
+    ok(a.allies.filter(u => u.gen !== undefined).every(u => u.mvT <= 0.1), "ร่างราชันย์รีเซ็ตท่าขุนพล");
+    // ปลดขุนพล
+    ok(ACT.genRelease(a, 1) && ACT.gensOf(a.bag).length === 2 && !a.allies.some(u => u.gen === 2), "ปลดขุนพลแล้วเหลือ 2 ตน เลขเรียงใหม่");
+    // ก้าวเงา: มีศัตรู → โผล่ที่ทหารเงาใกล้ศัตรู
+    a.buff.monarch = a.buff.domain = 0; const sh = a.allies.find(u => u.gen === 0); sh.x = p.x + 8; sh.y = p.y; const m = mob(a, p.x + 9.5, p.y), sx = sh.x, sy = sh.y; cast(a, 2);
+    ok(Math.hypot(p.x - sx, p.y - sy) < 1.2, `ก้าวเงาต้องโผล่ที่ทหารเงาใกล้ศัตรู (ห่าง ${Math.hypot(p.x - sx, p.y - sy).toFixed(2)})`); a.monsters.length = 0;
+    // ไม่มีศัตรู ไกลเมือง มีประชาชนเงา → กลับเมือง
+    const cit = s.people.find(q => q.alive && q.nation === 1 && !q.controlled && q !== p); cit.shade = "skeleton"; cit.x = N1.cx + 2; cit.y = N1.cy + 2;
+    p.x = L0.x; p.y = L0.y; cast(a, 2); ok(Math.hypot(p.x - N1.cx, p.y - N1.cy) < 6, "ไม่มีศัตรูรอบตัว ก้าวเงากลับเมือง");
+    ACT.leave(a); }
+  { const { a, p } = hero(0, 40); a.rand = () => 0.01; a.corpses.push({ x: p.x + 1, y: p.y, kind: "bloodknight", lvl: 40, max: 9e4, dmg: 300, t: 30, boss: true }); cast(a, 0); ok(!ACT.gensOf(a.bag).length, "สายอื่นไม่ได้ขุนพลเงา"); ACT.leave(a); }
+  console.log("ชุด 2: ขุนพลเงา 3 ตน ท่าเฉพาะ ฟื้น/ปลด · ร่างราชันย์ · ก้าวเงา (ไปหาทหาร/กลับเมือง): ผ่าน");
+}
