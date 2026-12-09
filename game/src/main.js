@@ -571,7 +571,8 @@ function heroTag(p, A, top) {                      // ร่างของผ�
   const t = `${SK.titleOf(p.nation)} ${p.name} ลว.${p.lvl}`; ctx.strokeText(t, px, by - 2); ctx.fillStyle = sim.nations[p.nation].color; ctx.fillText(t, px, by - 2);
 }
 function drawAim(p) {                              // ลากปุ่มสกิลค้างไว้: ลูกศรบนพื้นชี้ทิศที่จะใช้
-  if (!aimDrag || !aimDrag.far) return;
+  let aimDrag = null; for (const d of aims.values()) if (d.far) aimDrag = d;
+  if (!aimDrag) return;
   const s = cam.s, x = cam.x + p.x * s, y = cam.y + p.y * s, L = Math.hypot(aimDrag.dx, aimDrag.dy) || 1, ux = aimDrag.dx / L, uy = aimDrag.dy / L, R = 6 * s;
   ctx.save(); ctx.globalAlpha = 0.5; ctx.strokeStyle = "#ffe9a0"; ctx.lineWidth = Math.max(3, s * 0.35); ctx.lineCap = "round";
   ctx.beginPath(); ctx.moveTo(x + ux * s * 0.8, y + uy * s * 0.8); ctx.lineTo(x + ux * R, y + uy * R); ctx.stroke();
@@ -1046,7 +1047,7 @@ function up(e) {
   if (p && downAt && downAt.moved < 8 * dpr && performance.now() - downAt.t < 500) tap(p[0], p[1]);
   downAt = null;
 }
-const dropInput = () => { stick = null; input.mx = input.my = 0; input.attack = input.skill = false; input.path = -1; };      // นิ้วหลุดจากจอแบบไม่มีเหตุการณ์ปล่อย (สลับแอป แจ้งเตือนเด้ง) ต้องไม่ค้าง
+const dropInput = () => { stick = null; input.mx = input.my = 0; input.attack = input.skill = false; input.path = -1; castQ.length = 0; };      // นิ้วหลุดจากจอแบบไม่มีเหตุการณ์ปล่อย (สลับแอป แจ้งเตือนเด้ง) ต้องไม่ค้าง
 cv.addEventListener("lostpointercapture", e => { if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; } });
 window.addEventListener("blur", dropInput); document.addEventListener("visibilitychange", () => { if (document.hidden) { dropInput(); if (net && me >= 0) saveBag(); } }); window.addEventListener("pagehide", () => { if (net && me >= 0) saveBag(); });
 cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", e => { if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; } ptrs.delete(e.pointerId); downAt = null; });
@@ -1096,6 +1097,12 @@ function focusNation(nat) {
 
 /* ---------- ส่วนข้อความและแผงควบคุม ---------- */
 const $ = id => document.getElementById(id);
+// ปุ่มที่ต้องกดได้ระหว่างเดิน: มือถือไม่ส่ง click ถ้ามีอีกนิ้วค้างบนจอ จึงทำงานตั้งแต่นิ้วแตะ (click ที่ตามมาไม่ซ้ำ · คีย์ลัดที่เรียก .click() ยังใช้ได้)
+function tapBtn(id, fn) {
+  const b = $(id); let pd = 0;
+  b.addEventListener("pointerdown", e => { if (e.button > 0) return; e.preventDefault(); pd = performance.now(); fn(); });
+  b.onclick = () => { if (performance.now() - pd > 1500) fn(); pd = 0; };
+}
 const pad = v => String(v).padStart(2, "0");
 const syncSpeed = () => {};                // ไม่มีปุ่มเร่งเวลา: 1 นาทีจริง = 1 ชั่วโมงในเกมเสมอ
 
@@ -1195,7 +1202,7 @@ function possess(p) {
 function unpossess() {
   const h = act.hero;
   if (h && h.alive && !act.cave && world.tile[Math.floor(h.y) * n + Math.floor(h.x)] <= T.WATER) return toast("กำลังว่ายน้ำอยู่ ขึ้นฝั่งก่อนจึงออกจากร่างได้");
-  flushLoot(); flushLoss(true); order({ type: "release", nation: me, h: h && h.alive ? heroState(h) : undefined }); saveBag(); leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; input.attack = input.skill = input.alt = input.charge = false; input.path = -1; input.aim = null; aimDrag = null;
+  flushLoot(); flushLoss(true); order({ type: "release", nation: me, h: h && h.alive ? heroState(h) : undefined }); saveBag(); leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; input.attack = input.skill = input.alt = input.charge = false; input.path = -1; input.aim = null; dropAims();
   heroUiOff();
   for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1);
   $("ctl").style.display = "block"; $("feed").style.display = "flex";
@@ -1486,8 +1493,8 @@ function changePath() {
 }
 function unrule() { me = -1; $("ctl").style.display = "none"; $("res").innerHTML = ""; $("res")._h = ""; $("nname").innerHTML = ""; $("nname")._h = ""; pickNation(); }
 $("flag").onclick = () => { if (me >= 0 && !act.hero) grandMenu(); };
-$("bAwk").onclick = () => { input.awake = true; setTimeout(() => { input.awake = false; }, 150); };
-$("bMount").onclick = () => { if (!act.hero || act.cave || !EX.mountOf(act.bag) || (act.swim && !EX.mountDef(act.bag).swim)) return; act.mounted = !act.mounted; };
+tapBtn("bAwk", () => { input.awake = true; setTimeout(() => { input.awake = false; }, 150); });
+tapBtn("bMount", () => { if (!act.hero || act.cave || !EX.mountOf(act.bag) || (act.swim && !EX.mountDef(act.bag).swim)) return; act.mounted = !act.mounted; });
 act.onSkill = nm => { toast(`ปลดล็อก "${nm}" แล้ว · แตะจุดแดง + บนปุ่มสกิลเพื่อเรียน`, "good"); saveBag(); sfx("level"); };
 // เผาป่า ถล่มภูเขา ทำลายสิ่งก่อสร้าง: ส่งเป็นคำสั่งโลก (เซิร์ฟเวอร์จำกัดความถี่ ทุกคนเห็นแผนที่เปลี่ยนเหมือนกัน)
 let burnAt = 0, crushAt = 0;
@@ -1540,14 +1547,17 @@ function reincarnate() {                           // ร่างตาย: เ
 const hold = (id, key) => { const b = $(id); b.addEventListener("pointerdown", e => { e.preventDefault(); input[key] = true; }); for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => { input[key] = false; }); };
 hold("bAtk", "attack");
 const SLOT_BTN = [["bS0", 0], ["bS1", 1], ["bS2", 2], ["bS3", 3], ["bSk", SK.CLS]];
-let aimDrag = null;                                  // { id, slot, x0, y0, dx, dy, far }
+const aims = new Map();                              // นิ้วที่กดปุ่มสกิลค้างอยู่ (หลายนิ้วพร้อมกันได้) · pointerId → { slot, x0, y0, dx, dy, far }
+const dropAims = () => { for (const d of aims.values()) clearTimeout(d.timer); aims.clear(); };
+const castQ = [];                                    // กดหลายสกิลในเฟรมเดียว: ต่อคิวไว้ใช้เฟรมถัดไป
 const mouse = { x: 0, y: 0, at: -1e9 };              // เมาส์บนจอ (คอม): กดคีย์สกิลแล้วเล็งไปทางเมาส์
 cv.addEventListener("pointermove", e => { if (e.pointerType === "mouse") { const [x, y] = local(e); mouse.x = x; mouse.y = y; mouse.at = performance.now(); } });
 const mouseAim = () => { const h = act.hero; if (!h || performance.now() - mouse.at > 4000) return null; return { x: mouse.x - (cam.x + h.x * cam.s), y: mouse.y - (cam.y + (h.y - 0.6) * cam.s) }; };
 let wpage = 0;                                       // หน้าปุ่มสกิล: 0 = สกิลสาย · 1 = สกิลอาวุธ (ปุ่มใหญ่ทั้ง 4 กลายเป็นท่า 2-5 ของอาวุธ)
 const wj = slot => (wpage && slot !== SK.CLS ? slot + 1 : 0);
 const infoOf = slot => { const j = wj(slot); return j ? wslot(act, j) : slotInfo(act, slot); };
-const cast = (slot, aim) => { const j = wj(slot); if (j) input.wsk = j; else if (slot === SK.CLS) input.skill = true; else input.path = slot; input.aim = aim || null; };
+const castNow = (slot, aim) => { const j = wj(slot); if (j) input.wsk = j; else if (slot === SK.CLS) input.skill = true; else input.path = slot; input.aim = aim || null; };
+const cast = (slot, aim) => { if (input.path >= 0 || input.skill || input.wsk) castQ.push([slot, aim]); else castNow(slot, aim); };
 function setPage(v) { wpage = v; $("pad").classList.toggle("wpage", !!v); }
 function lockMsg(i) {
   if (wj(i)) return `ท่านี้ปลดที่เลเวลจักรพรรดิ ${WS_REQ[wj(i)]}`;
@@ -1568,13 +1578,13 @@ for (const [id, slot] of SLOT_BTN) {
   b.addEventListener("pointerdown", e => {
     e.preventDefault(); unlock(); if (!act.hero) return;
     if (e.target.classList && e.target.classList.contains("up") && !wj(slot)) return upSkill(slot);
-    const d = aimDrag = { id: e.pointerId, slot, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, far: false, tip: false };
-    d.timer = setTimeout(() => { if (aimDrag === d && !d.far) { d.tip = true; showTip(slot); } }, 450);
+    const d = { id: e.pointerId, slot, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, far: false, tip: false }; aims.set(e.pointerId, d);
+    d.timer = setTimeout(() => { if (aims.get(d.id) === d && !d.far) { d.tip = true; showTip(slot); } }, 450);
     try { b.setPointerCapture(e.pointerId); } catch { /* บางเครื่องไม่รองรับ */ }
   });
-  b.addEventListener("pointermove", e => { const d = aimDrag; if (!d || d.id !== e.pointerId) return; d.dx = e.clientX - d.x0; d.dy = e.clientY - d.y0; d.far = Math.hypot(d.dx, d.dy) > 16; b.classList.toggle("aim", d.far); if (d.far && d.tip) { d.tip = false; hideTip(); } });
+  b.addEventListener("pointermove", e => { const d = aims.get(e.pointerId); if (!d) return; d.dx = e.clientX - d.x0; d.dy = e.clientY - d.y0; d.far = Math.hypot(d.dx, d.dy) > 16; b.classList.toggle("aim", d.far); if (d.far && d.tip) { d.tip = false; hideTip(); } });
   const end = cancel => e => {
-    const d = aimDrag; if (!d || d.id !== e.pointerId) return; aimDrag = null; clearTimeout(d.timer); b.classList.remove("aim");
+    const d = aims.get(e.pointerId); if (!d) return; aims.delete(e.pointerId); clearTimeout(d.timer); b.classList.remove("aim");
     if (d.tip) return hideTip(); if (cancel || !act.hero) return;
     const inf = infoOf(d.slot); if (!inf) return; if (!inf.open) return toast(lockMsg(d.slot));
     cast(d.slot, d.far ? { x: d.dx, y: d.dy } : mouseAim());
@@ -1582,16 +1592,16 @@ for (const [id, slot] of SLOT_BTN) {
   b.addEventListener("pointerup", end(false)); b.addEventListener("pointercancel", end(true));
 }
 $("bSp").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; const P = PATHS[act.hero.nation]; if (P.form && !SK.formOpen(act.bag, act.hero.nation)) return toast(`${P.form.name}ปลดที่เลเวลจักรพรรดิ ${SK.formReq(act.hero.nation)}`); input.alt = true; });
-$("bPot").onclick = () => { input.potion = true; };
+tapBtn("bPot", () => { input.potion = true; });
 $("bDash").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) input.dash = true; });          // แดช
 $("bRun").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; runOn = !runOn; input.sprint = runOn; toast(runOn ? "วิ่งเร็ว: เปิด (กินมานา)" : "วิ่งเร็ว: ปิด"); });
-$("bMp").onclick = () => { input.mana = true; };
+tapBtn("bMp", () => { input.mana = true; });
 { const b = $("bCh"), on = e => { e.preventDefault(); if (act.hero) input.charge = true; }, off = () => { input.charge = false; };      // ชาร์จ: กดค้างแล้วปล่อย
   b.addEventListener("pointerdown", on); for (const k of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(k, off); b.addEventListener("contextmenu", e => e.preventDefault()); }
 $("bArt").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) { input.art = true; input.aim = mouseAim(); } });
 $("bPg").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; setPage(wpage ? 0 : 1); hideTip(); });
 $("bWs").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; if (!HN.H(act.bag).cls2 && !act.wcls) { toast("เลือกอาวุธรองก่อน (เมนู > สกิล)"); return openHero("skill"); } input.swap = true; });
-$("bRally").onclick = () => rallyNow();
+tapBtn("bRally", () => rallyNow());
 $("hudface").onclick = () => openHero();
 $("hmx").onclick = () => closeHero();
 $("hmenu").addEventListener("pointerdown", e => { if (e.target === $("hmenu")) closeHero(); });
@@ -1630,7 +1640,7 @@ let runOn = false;
 
 /* ---------- หน้าจอฮีโร่ ---------- */
 const HERO_UI = ["hud", "pad", "combo", "leave", "hint", "bBag", "bHunt", "bHome", "bAwk", "bMount", "bRally", "rallybar", "hmenu", "mini", "minilab", "bParty", "raid", "bWeek"];
-function heroUiOff() { for (const id of HERO_UI) $(id).style.display = "none"; if ($("wrap").classList.contains("hero")) { $("wrap").classList.remove("hero"); resize(); } aimDrag = null; rallyOpen = false; $("rallybar")._k = ""; }
+function heroUiOff() { for (const id of HERO_UI) $(id).style.display = "none"; if ($("wrap").classList.contains("hero")) { $("wrap").classList.remove("hero"); resize(); } dropAims(); rallyOpen = false; $("rallybar")._k = ""; }
 function faceInto(c, p) { const g = c.getContext("2d"), sh = (EA[p.sex === "F" ? "F" : "M"] || EA.M)[p.nation] || EA.M[0]; g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.drawImage(sh, 2, 0, 20, 20, 0, 0, c.width, c.height); }
 function heroUiInit() {
   $("bHome").innerHTML = ic("home", 26); $("bRally").innerHTML = `${ic("troop", 26)}<b class="bd" style="display:none"></b>`;
@@ -2946,7 +2956,7 @@ function frameBody(now) {
   if (!net) while (ticks-- > 0) step(sim);
   weekTick(now);
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
-    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.aim = null; drawMini(now); partyTick(now);
+    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
     if (net && act.hero && now - heroAt > 200) { heroAt = now; net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
