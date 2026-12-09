@@ -1,7 +1,8 @@
 import { fenceAt, batter } from "./fence.js";
 // เหตุการณ์สุ่ม: ภัยพิบัติ โรคระบาด สัตว์ประหลาดบุก การเมืองภายใน และเรื่องดี ความรุนแรงระดับกลาง
 // ไม่แตะ DOM เรียกจาก sim.js ผ่าน api = { rand, kill, addPerson, logEvent, ageYears }
-import { CFG, MONSTERS, CLASSES, PATHS, counter } from "./config.js";
+import { weekAdd, counts } from "./weekly.js";
+import { CFG, MONSTERS, CLASSES, NPC_CLASSES, PATHS, counter } from "./config.js";
 import { loot, armsBonus } from "./economy.js";
 import { vetBonus, gainVet, returnUnit, unitBonus, guardPower, guardXp, aidPower, moodAll, leagued } from "./society.js";
 import { passable } from "./world.js";
@@ -67,7 +68,7 @@ const HANDLERS = {
   hero(s, api, nat) {
     const c = s.people.filter(p => p.alive && p.nation === nat.id && !p.cls && api.ageYears(s, p) >= CFG.ADULT_AGE);
     if (!c.length) return false;
-    const p = c[Math.floor(api.rand(s) * c.length)], ids = Object.keys(CLASSES);
+    const p = c[Math.floor(api.rand(s) * c.length)], ids = NPC_CLASSES;
     p.cls = ids[Math.floor(api.rand(s) * ids.length)]; p.lvl = 3; p.xp = 0; p.hp = -1;
     news(s, nat, "hero", `${p.name} ตื่นรู้พลังอาชีพ${CLASSES[p.cls].name} เริ่มที่เลเวล 3 สิงร่างได้เลย`, p.x, p.y);
   },
@@ -170,6 +171,7 @@ export function stepBeasts(s, api) {
     }
     if (b.gone || b.hp <= 0) {
       s.beasts.splice(i, 1);
+      for (const k of ["ice", "orc"]) if (counts(k, b.kind)) weekAdd(s, nat, k, 1, news);   // กิจกรรมโลก: ผู้บุกรุกที่ถูกปราบนับเป้าหมายร่วม
       nat.wins = (nat.wins || 0) + (s.beasts.some(q => q.target === nat.id) ? 0 : 1);
       if (b.kind === "demon" && !(b.until && s.t > b.until)) nat.cataPts = (nat.cataPts || 0) + 2;      // ปราบอสูรช่วงภัยพิบัติ
       if (nat.id === 0 && !from) {                    // เนโครแมนเซอร์: ผู้บุกรุกที่ถูกปราบลุกขึ้นเป็นโครงกระดูกแรงงาน

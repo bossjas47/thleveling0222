@@ -150,6 +150,19 @@ const ICON = [
     if (r >= 5) { p.px(6, 6, gem(r)); p.px(15, 2, STAR); p.px(13, 0, STAR); p.rect(5, 13, 9, 1, GOLD2); }
   },
 ];
+// ไอคอนดาบสั้น (ประเภท 12): ใบสั้นกว้าง ปลายเฉียง · E บิ่นขึ้นสนิม · C มีร่องเลือดพันด้ามหนัง · B ลายอาคม · A การ์ดทองฝังอัญมณี · S ใบโค้งเรืองแสงมีดาว
+ICON[12] = (p, c, r) => {
+  const tx = r === 0 ? 10 : 11, ty = r === 0 ? 6 : 4;
+  if (r >= 5) { p.line(6, 12, 12, 4, c.d); p.px(13, 2, STAR); p.px(15, 5, STAR); }
+  p.poly([[5, 12], [tx, ty - 1], [tx + 2, ty - 2], [tx + 1, ty + 1], [6, 13]], K);
+  p.poly([[6, 11], [tx, ty], [tx + 1, ty - 1], [tx, ty + 1], [6, 12]], c.m); p.line(6, 11, tx, ty, c.l); p.px(tx + 1, ty - 1, c.l);
+  if (r === 0) { p.px(8, 9, K); p.px(9, 7, RUST); p.px(7, 10, RUST); }
+  if (r >= 2) p.line(7, 11, tx - 1, ty + 2, c.d);
+  if (r >= 3) { p.px(8, 9, RUNE); p.px(10, 7, RUNE); }
+  if (r >= 4) { p.line(3, 10, 7, 14, GOLD); p.px(2, 9, GOLD); p.px(8, 15, GOLD); p.px(5, 12, gem(r)); }
+  else p.line(4, 10, 7, 13, r === 0 ? WOOD2 : r === 1 ? c.d : c.l);
+  p.rect(3, 13, 2, 2, r >= 2 ? (r >= 4 ? BLOOD : hex("#6a4426")) : WOOD2); if (r >= 2) p.px(2, 15, r >= 4 ? GOLD : c.l);
+};
 function shade2(r) { return r >= 4 ? GOLD2 : WOOD2; }
 // แสงรอบตัวของแรงค์ B ขึ้นไป: เส้นขอบสีแรงค์ 1 ช่องรอบรูป (A S เข้มขึ้นและมีประกาย)
 function glow(cv, r) {
@@ -192,11 +205,13 @@ const HELD = [
   [9, 19, (p, c, r) => { p.arc(0, 9.5, 8, 1.6, -1.25, 1.25, c.m); p.arc(0, 9.5, 7, 1, -1.2, 1.2, c.d); p.line(3, 1.5, 3, 17.5, STR); p.px(7, 9, c.l); p.px(7, 10, r >= 4 ? GOLD : c.l); if (r >= 3) { p.px(5, 4, RUNE); p.px(5, 15, RUNE); } }],
   [7, 22, (p, c, r) => { p.rect(3, 6, 1, 16, WOOD); p.circle(3.5, 3.5, 3.2, K); p.circle(3.5, 3.5, 2.4, r === 0 ? WOOD : r === 3 ? RUNE : r >= 5 ? DARK : r >= 2 ? SAPH : c.m); p.px(3, 2, STR); p.px(4, 4, c.d); p.px(2, 6, GOLD); p.px(4, 6, GOLD); if (r >= 5) p.px(4, 3, STAR); }],
 ];
+// ดาบสั้นในมือ (ประเภท 12) ยาวราวครึ่งดาบ ใบกว้าง การ์ดโค้ง
+HELD[12] = [7, 12, (p, c, r) => { p.rect(2, 0, 3, 8, K); p.rect(3, 0, 1, 8, c.m); p.rect(2, 1, 1, 7, c.l); p.px(4, 1, c.d); if (r >= 3) p.px(3, 4, RUNE); if (r >= 5) p.px(3, 2, STAR); p.rect(1, 8, 5, 1, r >= 4 ? GOLD : c.d); p.px(0, 7, r >= 4 ? GOLD : c.d); p.px(6, 7, r >= 4 ? GOLD : c.d); p.rect(3, 9, 1, 2, r >= 2 ? hex("#6a4426") : WOOD2); p.px(3, 11, r >= 4 ? gem(r) : GOLD); }];
 const held = {};
 export function heldSprite(it) {
   if (!it) return null;
   const crafted = Number.isInteger(it.craft), t = Number.isInteger(it.ty) ? it.ty : crafted ? Math.floor(it.craft / 10) : -1;
-  if (!(t >= 0 && t < 5)) return null;
+  if (!((t >= 0 && t < 5) || t === 12)) return null;
   const r = Math.max(0, Math.min(5, it.q | 0)), col = crafted ? MAT[it.craft % 10] : RMET[r], key = `${t}:${r}:${col}`;
   if (!held[key]) { const [w, h, fn] = HELD[t]; held[key] = glow(paint(w, h, p => fn(p, pal(col), r)), r >= 5 ? 5 : 0); }
   return held[key];

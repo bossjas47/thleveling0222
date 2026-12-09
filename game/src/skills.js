@@ -47,7 +47,80 @@ export function skWhy(bag, i) {
   return "";
 }
 export function skUp(bag, i) { if (!SLOTS5.includes(i) || skWhy(bag, i)) return false; skSync(bag).sl[i]++; return true; }
-export function skReset(bag) { const h = skSync(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.sl = [1, 0, 0, 0, 1]; return true; }
+export function skReset(bag) { const h = skSync(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.sl = [1, 0, 0, 0, 1]; h.br = {}; return true; }
+
+/* ---------- แขนงวิวัฒน์: ถึงระดับ 3 / 6 / 10 เลือกได้ 1 ใน 2 ทาง (เปลี่ยนทีหลังได้ เสียทอง) ----------
+   ผลแต่ละทางเป็นชิ้นส่วนกลางที่ใช้ได้กับทุกสกิลในหมวดเดียวกัน: โจมตี · อัญเชิญ · เสริมพลัง · ควบคุม */
+export const BR_LV = [3, 6, 10], BR_SWAP = 150;
+export const BRANCH = {
+  rk:     { name: "ขยายวง",       icon: "waves",   desc: "รัศมี ระยะ และวงระเบิดของสกิลกว้างขึ้น 30%" },
+  mul:    { name: "อัดแน่น",       icon: "burst",  desc: "ดาเมจของสกิลนี้ +18%" },
+  echo:   { name: "เสียงก้อง",     icon: "swoosh",   desc: "ร่ายซ้ำเองอีกครั้งหลัง 0.6 วินาที แรง 45% ไม่ใช้มานา" },
+  ls:     { name: "ดูดวิญญาณ",    icon: "drop",  desc: "ฟื้นเลือด 8% ของดาเมจที่สกิลนี้ทำ (สูงสุด 12% ของเลือดเต็มต่อครั้ง)" },
+  exec:   { name: "ประหาร",       icon: "fang",   desc: "ศัตรูที่เลือดต่ำกว่า 30% โดนสกิลนี้แรงขึ้น 40%" },
+  flow:   { name: "วงจรมานา",     icon: "flake",   desc: "ฆ่าด้วยสกิลนี้ได้ คืนมานา 25% ของที่ใช้ และพักสกิลลด 0.5 วินาทีต่อตัว (สูงสุด 4 ตัว)" },
+  cd:     { name: "พักไว",         icon: "dash",   desc: "เวลาพักของสกิลนี้ลดลง 22%" },
+  mp:     { name: "ประหยัดมานา",   icon: "spore",   desc: "มานาที่ใช้ลดลง 30%" },
+  wave:   { name: "คลื่นปลุกพลัง", icon: "mountain",   desc: "ตอนร่ายปล่อยคลื่นกระแทกรอบตัว แรง 120% และผลักศัตรูออก" },
+  heal:   { name: "พรชีวิต",       icon: "heart",   desc: "ตอนร่ายฟื้นเลือด 6% ของเลือดเต็ม" },
+  ward:   { name: "ม่านพลัง",      icon: "shield",  desc: "ตอนร่ายได้ม่านกันดาเมจ 80% นาน 1.2 วินาที" },
+  s_hp:   { name: "ร่างแกร่ง",     icon: "golem",  desc: "ลูกน้องจากสกิลนี้เลือด +40%" },
+  s_dmg:  { name: "เขี้ยวคม",      icon: "claw",    desc: "ลูกน้องจากสกิลนี้ดาเมจ +30%" },
+  s_spd:  { name: "ฝีเท้าลม",      icon: "dash",   desc: "ลูกน้องเดินเร็วขึ้น 30% และตีถี่ขึ้น 20%" },
+  s_cap:  { name: "ทวีจำนวน",      icon: "pack",  desc: "มีลูกน้องได้เพิ่มอีก 2 ตน · สกิลที่เรียกทีละฝูงได้เพิ่มครั้งละ 1 ตน" },
+  s_boom: { name: "ระเบิดวิญญาณ",  icon: "burst",  desc: "ลูกน้องล้มแล้วระเบิดใส่ศัตรูรอบตัว แรง 200%" },
+  s_link: { name: "สายใยชีวิต",    icon: "heart",   desc: "ลูกน้องตีโดนแล้วฟื้นเลือดให้คุณ (รวมสูงสุด 3% ของเลือดเต็มต่อวินาที)" },
+  b_dur:  { name: "ยืดเวลา",       icon: "eye",   desc: "บัฟของสกิลนี้อยู่นานขึ้น 50%" },
+  b_heal: { name: "ฟื้นฟู",         icon: "heart",   desc: "ระหว่างบัฟฟื้นเลือด 1.5% ของเลือดเต็มต่อวินาที" },
+  b_spd:  { name: "ฝีเท้าเทพ",     icon: "wing",   desc: "ระหว่างบัฟเดินเร็วขึ้น 20%" },
+  b_dmg:  { name: "พลังล้น",       icon: "sword",    desc: "ระหว่างบัฟดาเมจทุกอย่าง +15%" },
+  b_def:  { name: "กายเหล็ก",      icon: "shield",  desc: "ระหว่างบัฟรับดาเมจลดลง 20%" },
+};
+export const BR_CAT = {
+  blast:   [["rk", "mul"], ["echo", "ls"], ["exec", "flow"]],
+  summon:  [["s_hp", "s_dmg"], ["s_spd", "s_cap"], ["s_boom", "s_link"]],
+  buff:    [["b_dur", "wave"], ["b_heal", "b_spd"], ["b_dmg", "b_def"]],
+  control: [["rk", "mp"], ["wave", "cd"], ["heal", "ward"]],
+  support: [["mp", "cd"], ["wave", "ward"], ["heal", "mul"]],
+};
+export const CAT_NAME = { blast: "สกิลโจมตี", summon: "สกิลอัญเชิญ", buff: "สกิลเสริมพลัง", control: "สกิลควบคุม", support: "สกิลฟื้นฟู" };
+const T_CAT = { raise: "summon", extract: "summon", knight: "summon", pack: "summon", roach: "summon", golem: "summon", revive: "summon",
+  hunt: "buff", frenzy: "buff", thorns: "buff", scales: "buff", domain: "buff", bridge: "buff", guard: "buff",
+  howl: "control", roar: "control", parasite: "control", heal: "support" };
+export const catOf = type => T_CAT[type] || "blast";
+export const brOf = (bag, i) => { const h = skSync(bag); return (h.br && h.br[i]) || [-1, -1, -1]; };
+// เลือกแขนง k (0..2) ทาง c (0/1) ของช่อง i · คืนข้อความเหตุผลถ้าเลือกไม่ได้
+export function brPick(bag, i, k, c) {
+  const h = skSync(bag); if (!SLOTS5.includes(i) || !(k >= 0 && k < 3) || (c !== 0 && c !== 1)) return "เลือกไม่ได้";
+  if (h.sl[i] < BR_LV[k]) return `อัปสกิลถึงระดับ ${BR_LV[k]} ก่อน`;
+  if (!h.br) h.br = {}; const b = h.br[i] || (h.br[i] = [-1, -1, -1]);
+  if (b[k] === c) return "";
+  if (b[k] >= 0) { if (bag.gold < BR_SWAP) return `เปลี่ยนแขนงใช้ ${BR_SWAP} ทอง`; bag.gold -= BR_SWAP; }
+  b[k] = c; return "";
+}
+// แขนงที่ถึงระดับแล้วแต่ยังไม่ได้เลือก (−1 = ไม่มี)
+export const brPending = (bag, i) => { const L = skLv(bag, i), b = brOf(bag, i); return BR_LV.findIndex((lv, k) => L >= lv && b[k] < 0); };
+// ผลที่เลือกไว้ของช่อง i ตามชนิดสกิลที่กำลังใช้ (ร่างแปลงใช้ทางเดียวกันแต่ผลตามหมวดของท่านั้น)
+export function brMods(bag, i, type) {
+  const b = brOf(bag, i), C = BR_CAT[catOf(type)], o = {};
+  for (let k = 0; k < 3; k++) if (b[k] >= 0) o[C[k][b[k]]] = 1;
+  return o;
+}
+// ผลรวมของแขนงอัญเชิญทุกช่องของสาย (ใช้กับลูกน้องถาวรที่ปล่อยจากกองทัพ)
+export function brSum(bag, nation) {
+  const P = PATHS[nation], o = {}; if (!P) return o;
+  P.skills.forEach((d, i) => { if (catOf(d.type) === "summon") Object.assign(o, brMods(bag, i, d.type)); });
+  return o;
+}
+
+/* ---------- ดาวชำนาญ: ใช้สกิลจริงบ่อย ๆ ได้ดาว (สูงสุด 5) แต่ละดาวแรงขึ้น 3% ---------- */
+export const MX_STEPS = [20, 60, 150, 400, 1000];
+export const mxStars = n => MX_STEPS.filter(s => (n || 0) >= s).length;
+export const mxOf = (bag, i) => { const h = H(bag); return (h.mx && h.mx[i]) || 0; };
+export const mxPow = (bag, i) => 1 + 0.03 * mxStars(mxOf(bag, i));
+export function mxAdd(bag, i, n = 1) { const h = H(bag); if (!h.mx) h.mx = {}; const b = mxStars(h.mx[i]); h.mx[i] = (h.mx[i] || 0) + n; return mxStars(h.mx[i]) > b ? mxStars(h.mx[i]) : 0; }
+export const SK_TIER = L => (L >= 10 ? 3 : L >= 6 ? 2 : L >= 3 ? 1 : 0);
+export const TIER_NAME = ["ฝึกหัด", "ชำนาญ", "เชี่ยวชาญ", "ปรมาจารย์"];
 
 // ผลของระดับ: แรงขึ้น 5% ต่อระดับ · ระดับ 3 มานาลด 20% · ระดับ 6 แรงขึ้นอีก 10% · ระดับ 10 พักสั้นลงอีก 20%
 export const skPow = L => (0.8 + 0.05 * (Math.max(1, L) - 1)) * (L >= 6 ? 1.1 : 1);
@@ -74,7 +147,8 @@ export const manaRegen = bag => { const h = H(bag); return (3 + 0.25 * eff(h.st.
 export const SUMS = { undead: 0, shadow: 1, roach: 3, golem: 4 };
 export function sumCap(bag, sum) {
   const L = skLv(bag, 0);
-  return sum === "shadow" ? Infinity : sum === "undead" ? 2 + L : sum === "golem" ? 1 + Math.floor(L / 2) : sum === "roach" ? 2 + L : 0;
+  const more = brSum(bag, SUMS[sum]).s_cap ? 2 : 0;
+  return sum === "shadow" ? Infinity : sum === "undead" ? 2 + L + more : sum === "golem" ? 1 + Math.floor(L / 2) + more : sum === "roach" ? 2 + L + more : 0;
 }
 
 // ร่างมังกร: อัปด้วยทองทีละขั้น ถึงขั้น 100

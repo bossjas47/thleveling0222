@@ -141,6 +141,9 @@ export const CLASSES = {
   healer:   { name: "รักษา",     hp: 90,  speed: 4.3, atk: { kind: "shot",  dmg: 7,  range: 7,   speed: 12, cd: 0.55 }, skill: { name: "ฟื้นพลัง",    type: "heal",   cd: 8,  power: 0.45, radius: 0 } },
   assassin: { name: "แอสซาซิน",  hp: 80,  speed: 5.4, atk: { kind: "melee", dmg: 8,  range: 1.3, arc: 0.8, cd: 0.22 }, skill: { name: "พริบตา",     type: "blink",  cd: 6,  power: 3.5, radius: 6 } },
 };
+export const NPC_CLASSES = Object.keys(CLASSES);      // อาชีพที่ชาวเมืองสุ่มได้ (ดาบคู่เป็นอาวุธของผู้กล้าที่ผู้เล่นเลือกเอง)
+// ดาบคู่: ถือดาบสั้นสองมือ ฟันเร็ว มือรองฟันซ้ำทุกครั้ง (ใส่ดาบสั้นช่อง "มือรอง" แรงขึ้นตามของ)
+CLASSES.dual = { name: "ดาบคู่", hp: 100, speed: 5.0, atk: { kind: "melee", dmg: 6, range: 1.6, arc: 1.15, cd: 0.32, dual: 1 }, skill: { name: "กากบาทคู่", type: "xslash", cd: 5, power: 1.25, radius: 2.7 } };
 // สัตว์ประหลาดในป่านอกเขตแดน ยิ่งไกลเมืองยิ่งเลเวลสูง
 export const BOSS_K = 4;                             // บอสทุกชนิด (จอมอสูร ผู้เฝ้าดัน บอสโลก ประตูอสูร และบอสในเกต/หอคอย) พลังชีวิตและแรงตี ×4
 export const MONSTERS = {

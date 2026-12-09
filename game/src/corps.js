@@ -1,6 +1,6 @@
 // กองทัพขั้นสูง: ท่าที ลาดตระเวน จุดรวมพล ม้า เรือขนทหาร · กองทัพเงา · ตลาดประมูลและทหารรับจ้าง · คอกสัตว์
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
-import { CFG, MONSTERS, PATHS, CLASSES, WEAPONS } from "./config.js";
+import { CFG, MONSTERS, PATHS, CLASSES, NPC_CLASSES, WEAPONS } from "./config.js";
 import { gearUp, cleanFx, RANK_MAX } from "./gear.js";
 import { T, passable } from "./world.js";
 import { saga, route, portOf } from "./saga.js";
@@ -181,7 +181,7 @@ export function corpsCommand(s, nat, cmd, api) {
       const k = ci(cmd.n, 1, 3), cur = s.people.filter(p => p.alive && p.nation === nat.id && p.merc).length;
       if (cur + k > 6) return fail(`จ้างทหารรับจ้างได้พร้อมกัน 6 คน ตอนนี้มี ${cur}`);
       if (nat.gold < MERC_COST * k) return fail(`ทองไม่พอ ต้องใช้ ${MERC_COST * k}`);
-      nat.gold -= MERC_COST * k; const keys = Object.keys(CLASSES), sp = spots(s, nat.cx, nat.cy + 2, k), lvl = 3 + Math.min(12, Math.floor(raidLvl(s) / 2));
+      nat.gold -= MERC_COST * k; const keys = NPC_CLASSES, sp = spots(s, nat.cx, nat.cy + 2, k), lvl = 3 + Math.min(12, Math.floor(raidLvl(s) / 2));
       for (let i = 0; i < k; i++) { const p = api.addPerson(s, nat.id, sp[i][0] + 0.5, sp[i][1] + 0.5, "M", s.t - 24 * YEAR, 0, 0); p.cls = keys[Math.floor(api.rand(s) * keys.length)]; p.lvl = lvl; p.merc = s.t + MERC_DAYS * DAY; p.name = `ทหารรับจ้าง ${p.name}`; }
       return { ok: true, n: k, lvl };
     }

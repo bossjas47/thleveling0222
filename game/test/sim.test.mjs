@@ -443,7 +443,7 @@ console.log("ผ่าน");
   // ตีอาคาร
   const hb = s.buildings.find(b => b.nation === 2 && b.type === "house"); if (!hb) throw new Error("ประเทศเป้าหมายต้องมีบ้าน");
   near(hb.x, hb.y); for (const p of men) { p.life = undefined; const r = command(s, { type: "assault", nation: 1, person: p.id, kind: "b", id: hb.id }); if (!r.ok) throw new Error("สั่งโจมตีอาคารไม่ได้: " + r.error); }
-  run(400); if (hb.type !== "gone") throw new Error("อาคารต้องพัง " + JSON.stringify([hb.hp, hb.type, men.map(p => [p.alive, p.state, p.atk && p.atk.k])]));
+  run(400); if (!hb.broken || hb.type !== "house") throw new Error("อาคารต้องพัง (แต่ไม่หาย) " + JSON.stringify([hb.hp, hb.type, men.map(p => [p.alive, p.state, p.atk && p.atk.k])]));
   if (command(s, { type: "assault", nation: 1, person: men[0].id, kind: "b", id: B.capital.id }).ok) throw new Error("เมืองหลวงต้องสั่งตีตรงไม่ได้");
   s.pacts.push([1, 2, 1]); if (command(s, { type: "assault", nation: 1, person: men[0].id, kind: "p", id: s.people.find(p => p.nation === 2 && p.alive && (s.t - p.born) / YEAR >= 16).id }).ok) throw new Error("มีสนธิสัญญาต้องตีไม่ได้"); s.pacts.pop();
   // ตีสัตว์ประหลาด และคำสั่งเดินยกเลิกคำสั่งโจมตี
@@ -995,7 +995,7 @@ console.log("ผ่าน");
   const { CLASSES } = await import("../src/config.js"), W = await import("../src/wskill.js");
   const ok = (c, m) => { if (!c) throw new Error(m); };
   const s = createSim(generateWorld()), I = (o = {}) => ({ mx: 0, my: 0, attack: false, skill: false, potion: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false, ...o });
-  const setup = (nation, cls) => { const a = ACT.createAction(s); a.onSlay = () => {}; const p = s.people.find(q => q.alive && q.nation === nation && !q.controlled); p.cls = cls; p.lvl = 20; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: 20 }; ACT.enter(a, p); a.mp = 999; p.hp = ACT.maxHp(a, p); a.spawnIn = 1e9; return { a, p }; };
+  const setup = (nation, cls) => { const a = ACT.createAction(s); a.onSlay = () => {}; const p = s.people.find(q => q.alive && q.nation === nation && !q.controlled); if (p._tx === undefined) { p._tx = p.x; p._ty = p.y; } p.x = p._tx; p.y = p._ty; p.cls = cls; p.lvl = 20; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: 20 }; ACT.enter(a, p); a.mp = 999; p.hp = ACT.maxHp(a, p); a.spawnIn = 1e9; return { a, p }; };
   const mob = (a, p, dx, extra = {}) => { const m = { id: a.nextId++, kind: "golem", lvl: 1, x: p.x + dx, y: p.y, hp: 1e6, max: 1e6, dmg: 0, cd: 9, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ...extra }; a.monsters.push(m); return m; };
   const run = (a, t, inp) => { for (let k = 0; k < t / 0.05; k++) { ACT.update(a, 0.05, k === 0 ? I(inp) : I()); if (!a.hero) break; } };
   let n = 0;
@@ -1099,4 +1099,64 @@ console.log("ผ่าน");
   let hi = 0; const N = 4000; for (let i = 0; i < N; i++) { const r0 = (i + 0.5) / N; if (Math.min(5, Math.floor(r0 ** 1.5 * (4.5 + 0.8))) >= 3) hi++; }
   ok(hi / N > 0.3, `เกตแรงค์ B ขึ้นไปต้องออกบ่อยขึ้น (${(hi / N * 100).toFixed(0)}%)`);
   console.log(`มอนใหม่ 4 ชนิด + บอส 3 ตัวใช้ท่าครบ · เงาเลเวล ${lv10}→${a.army[0].lv} · ปล่อยเงา ${a.allies.length} ตน ${ms.toFixed(2)} ms/เฟรม · เกตแรงค์ B+ ${(hi / N * 100).toFixed(0)}%: ผ่าน`);
+}
+
+// แขนงสกิล + ชำนาญ · กิจกรรมรายสัปดาห์ · อาคารพังแต่ไม่หาย ซ่อมฟรี · เดินผ่านไม่ตีบ้าน · ดาบคู่และดาบสั้น E–S
+{
+  const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim, command, step } = await import("../src/sim.js");
+  const SK = await import("../src/skills.js"), WK = await import("../src/weekly.js"), GR = await import("../src/gear.js"), { CLASSES, NPC_CLASSES } = await import("../src/config.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const I = (o = {}) => ({ mx: 0, my: 0, attack: false, skill: false, potion: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false, ...o });
+  const hook = a => { for (const k of ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"]) a[k] = () => {}; return a; };
+  const s = createSim(generateWorld());
+  // แขนง: เลือกครั้งแรกฟรี เปลี่ยนเสีย 150 ทอง · ชำนาญขึ้นดาวตามจำนวนครั้งที่ใช้
+  { const bag = { gold: 200, h: { sv: 2, sl: [10, 1, 1, 1, 1] } };
+    ok(SK.brPick(bag, 0, 0, 0) === "" && bag.gold === 200, "เลือกแขนงครั้งแรกต้องฟรี");
+    ok(SK.brPick(bag, 0, 0, 1) === "" && bag.gold === 50, "เปลี่ยนแขนงต้องเสีย 150 ทอง");
+    ok(SK.brPick(bag, 0, 0, 0) !== "", "ทองไม่พอต้องเปลี่ยนไม่ได้");
+    for (let i = 0; i < 25; i++) SK.mxAdd(bag, 0, 1); ok(SK.mxStars(SK.mxOf(bag, 0)) === 1 && SK.mxPow(bag, 0) > 1, "ใช้ 20 ครั้งต้องได้ 1 ดาว"); }
+  // กิจกรรมรายสัปดาห์: เริ่มสัปดาห์ เก็บแต้ม รับรางวัลได้ครั้งเดียว
+  const n = WK.weekNow(Date.now()); command(s, { type: "wkStart", n, nation: 0 }); const w = WK.wkOf(s), th = WK.themeNow(s);
+  ok(w && w.n === n && th, "ต้องเริ่มกิจกรรมของสัปดาห์นี้");
+  if (th.goal.kind === "gate") { for (let i = 0; i < 60; i++) WK.weekAdd(s, s.nations[1], "gate", 6, { push() {} }); }
+  else if (th.goal.kind === "food") { s.nations[1].food = 1e6; for (let i = 0; i < 4; i++) command(s, { type: "wkGive", nation: 1, amt: 5000 }); }
+  else for (let i = 0; i < 30; i++) command(s, { type: "wkAdd", nation: 1, k: th.goal.kind, n: 300 });
+  ok(w.prog >= w.need * 0.34, `แต้มรวมต้องขึ้น (${w.prog}/${w.need})`);
+  const c1 = command(s, { type: "wkClaim", nation: 1, t: 0 }), c2 = command(s, { type: "wkClaim", nation: 1, t: 0 });
+  ok(c1.ok && !c2.ok, "รับรางวัลขั้นเดียวกันได้ครั้งเดียว");
+  ok(!command(s, { type: "wkAdd", nation: 1, k: "gate", n: 300 }).ok, "แต้มเกตส่งตรงจากเครื่องไม่ได้");
+  // ดาบคู่: ไม่ใช่อาชีพชาวเมือง · ดาบสั้นครบ E–S · มือรองนับเฉพาะตอนถือดาบคู่ · แรงใกล้สายเร็ว
+  ok(CLASSES.dual && !NPC_CLASSES.includes("dual"), "ดาบคู่ต้องเป็นอาวุธของผู้กล้าเท่านั้น");
+  const r = GR.rng(7), sh = [0, 1, 2, 3, 4, 5].map(q => GR.makeGear(r, 800 + q, GR.SHORT, q, 20));
+  ok(sh.every((it, q) => it.ty === 12 && it.slot === "weapon" && it.q === q && it.atk > 0) && GR.spOf(sh[5]).id === "fang", "ดาบสั้นต้องมีครบ E ถึง S");
+  const dps = (cls, eq) => {
+    const a = hook(ACT.createAction(s)), p = s.people.find(q => q.alive && q.nation === 0 && !q.controlled && !q.undead), c0 = p.cls; p.cls = cls; p.lvl = 30;
+    a.bag.eq = { ...eq }; ACT.enter(a, p); a.spawnIn = 1e9; a.monsters.length = 0;
+    const m = { id: a.nextId++, kind: "golem", lvl: 5, x: p.x + 1, y: p.y, hp: 1e7, max: 1e7, dmg: 0, cd: 99, speed: 0, def: 0 }; a.monsters.push(m);
+    for (let t = 0; t < 10; t += 0.05) { p.hp = ACT.maxHp(a, p); m.x = p.x + 1; m.y = p.y; ACT.update(a, 0.05, I({ attack: true })); }
+    const mh = ACT.maxHp(a, p); ACT.leave(a); p.cls = c0; return { d: (1e7 - m.hp) / 10, mh };
+  };
+  const sw = GR.makeGear(r, 850, 0, 2, 20), dS = dps("sword", { weapon: sw }), dSo = dps("sword", { weapon: sw, off: sh[5] }), d1 = dps("dual", { weapon: sh[2] }), d2 = dps("dual", { weapon: sh[2], off: sh[2] }), dA = dps("assassin", { weapon: sw });
+  ok(dSo.d === dS.d && dSo.mh === dS.mh, "ช่องมือรองต้องไม่นับเมื่อไม่ได้ถือดาบคู่");
+  ok(d2.d > d1.d * 1.3, `มือรองต้องฟันซ้ำ (${d1.d} → ${d2.d})`);
+  ok(d2.d < dA.d * 1.35, `ดาบคู่ต้องไม่แรงเกินสายเร็ว (${d2.d} เทียบแอสซาซิน ${dA.d})`);
+  // เดินผ่านบ้านเมืองอื่นตอน "ตาม" ไม่ตี · สั่ง "บุก" ถึงตี
+  for (let i = 0; i < 4000; i++) step(s);
+  { const b = s.buildings.find(q => q.nation === 3 && q.type === "house" && !q.broken), p = s.people.find(q => q.alive && q.nation === 0 && !q.controlled && !q.undead);
+    ok(b, "ต้องมีบ้านให้ทดสอบ"); const a = hook(ACT.createAction(s)); let hits = 0; a.onBld = () => hits++;
+    ACT.enter(a, p); a.spawnIn = 1e9; a.monsters.length = 0; p.x = b.x + 0.5; p.y = b.y + 1.5;
+    for (let t = 0; t < 3; t += 0.05) ACT.update(a, 0.05, I({ attack: true })); const h0 = hits;
+    a.order = "attack"; for (let t = 0; t < 3; t += 0.05) ACT.update(a, 0.05, I({ attack: true }));
+    ok(h0 === 0 && hits > 0, `เดินผ่านต้องไม่ตีบ้าน (ตาม ${h0} · บุก ${hits})`); ACT.leave(a); }
+  // อาคารพังแต่ไม่หาย · เจ้าของซ่อมฟรี · คนอื่นซ่อมไม่ได้
+  { const h = s.people.find(q => q.alive && q.nation === 0 && !q.undead), b = s.buildings.find(q => q.nation === 2 && q.type === "house"), foe = s.nations[2];
+    h.controlled = true; h.cls = h.cls || "sword"; h.x = b.x + 1; h.y = b.y; foe.online = true; const cap0 = foe.popCap, gold0 = foe.gold;
+    for (let i = 0; i < 400 && !b.broken; i++) command(s, { type: "heroRaze", nation: 0, id: b.id, dmg: 3000 });
+    ok(b.broken && b.type === "house" && s.bgrid[b.y * s.world.n + b.x] === b.id && foe.popCap < cap0, "บ้านต้องพังแต่ยังอยู่ที่เดิม และไม่นับที่อยู่");
+    ok(!command(s, { type: "heroRaze", nation: 0, id: b.id, dmg: 3000 }).ok, "ตีอาคารที่พังแล้วซ้ำไม่ได้");
+    ok(!command(s, { type: "repair", nation: 0, building: b.id }).ok, "ซ่อมอาคารของคนอื่นไม่ได้");
+    const rp = command(s, { type: "repair", nation: 2, building: -1 });
+    ok(rp.ok && !b.broken && b.hp === undefined && foe.popCap === cap0 && foe.gold === gold0, "เจ้าของซ่อมฟรีได้เต็มหลอด");
+    h.controlled = false; }
+  console.log(`แขนงสกิล+ชำนาญ · กิจกรรม${th.name} ${w.prog}/${w.need} · ดาบคู่ ${Math.round(d2.d)} (ดาบ ${Math.round(dS.d)} แอสซาซิน ${Math.round(dA.d)}) · เดินผ่านไม่ตีบ้าน · อาคารพังแล้วซ่อมฟรี: ผ่าน`);
 }

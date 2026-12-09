@@ -35,6 +35,7 @@ export const ADV = {
   mage:     [A("จอมเวท", "โจมตี +30% สกิลไวขึ้น 10%", { atk: 1.3, cd: 0.9 }), A("นักเวทศึก", "ชีวิต +30% โจมตี +12%", { hp: 1.3, atk: 1.12 })],
   healer:   [A("นักบุญ", "ชีวิต +25% สกิลไวขึ้น 20%", { hp: 1.25, cd: 0.8 }), A("ผู้พิพากษา", "โจมตี +30%", { atk: 1.3 })],
   assassin: [A("เงามรณะ", "คริติคอล +20%", { crit: 0.2 }), A("นักฆ่าพายุ", "เร็ว +12% โจมตี +18%", { speed: 1.12, atk: 1.18 })],
+  dual:     [A("ระบำคู่ใบมีด", "เร็ว +12% คริติคอล +12%", { speed: 1.12, crit: 0.12 }), A("ราชันย์ดาบคู่", "โจมตี +22% ชีวิต +10%", { atk: 1.22, hp: 1.1 })],
 };
 export const ADV_LVL = 20;
 export const SETS = [
@@ -66,6 +67,11 @@ export const ACH = [
   { id: "r2", name: "นักล่าระดับ S", desc: "ขึ้นถึงระดับ S", ok: h => rankOf(h) >= 5 },
   { id: "a1", name: "ผู้ก้าวข้ามขีดจำกัด", desc: "เลือกคลาสขั้นสูง", ok: h => Object.keys(h.adv).length >= 1 },
   { id: "l1", name: "ผู้ตื่นรู้", desc: "เลเวลอัปรวม 30 ครั้ง", ok: h => h.lvls >= 30 },
+  { id: "w_blood", name: "ผู้พิชิตจันทร์เลือด", desc: "กิจกรรมจันทร์เลือดถึงขั้นทอง", ok: h => (h.wkt || []).includes("blood") },
+  { id: "w_ice", name: "ผู้ฝ่ายุคน้ำแข็ง", desc: "กิจกรรมยุคน้ำแข็งถึงขั้นทอง", ok: h => (h.wkt || []).includes("ice") },
+  { id: "w_orc", name: "ผู้หยุดทัพออร์ก", desc: "กิจกรรมออร์กบุกทั้งทวีปถึงขั้นทอง", ok: h => (h.wkt || []).includes("orc") },
+  { id: "w_harvest", name: "เจ้าแห่งเทศกาล", desc: "เทศกาลเก็บเกี่ยวถึงขั้นทอง", ok: h => (h.wkt || []).includes("harvest") },
+  { id: "w_arcane", name: "ผู้ขี่พายุเวท", desc: "กิจกรรมพายุเวทถึงขั้นทอง", ok: h => (h.wkt || []).includes("arcane") },
 ];
 
 export function H(bag) {
@@ -116,7 +122,7 @@ export function asUse(bag, i) {
 export const FATIGUE = 30;
 export function tire(bag, kind, day) { const h = H(bag); if (!h.fat || h.fat.d !== day) h.fat = { d: day, k: {} }; h.fat.k[kind] = (h.fat.k[kind] || 0) + 1; return h.fat.k[kind] > FATIGUE ? 0.5 : 1; }
 const sk = (h, id) => h.sk[id] || 0;
-const setCount = bag => { const c = [0, 0, 0, 0]; for (const s in bag.eq || {}) { const it = bag.eq[s]; if (it && it.set !== undefined) c[it.set]++; } return c; };
+const setCount = bag => { const c = [0, 0, 0, 0]; for (const s in bag.eq || {}) { const it = bag.eq[s]; if (it && it.set !== undefined && (s !== "off" || bag.dw)) c[it.set]++; } return c; };
 const setK = (bag, i) => { const c = setCount(bag)[i]; return c >= 3 ? 2 : c >= 2 ? 1 : 0; };
 export const setsWorn = bag => setCount(bag).map((c, i) => (c >= 2 ? `${SETS[i].name} ${c} ชิ้น` : "")).filter(Boolean);
 const adv = (h, cls) => (h.adv[cls] ? ADV[cls][h.adv[cls] - 1] : null);

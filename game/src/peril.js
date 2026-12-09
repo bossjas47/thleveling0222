@@ -1,6 +1,7 @@
 // ภัยของโลก: เกตจัดระดับ E–S (มีเวลาจำกัด ไม่เคลียร์แล้วแตก) · หอคอยนิรันดร์ 100 ชั้น · แผ่นดินต้องสาปลามจากขอบแผนที่ · ภัยธรรมชาติ · โรคระบาดและการกักโรค
 import { CFG, MONSTERS, BUILD } from "./config.js";
 import { passable } from "./world.js";
+import { weekAdd, is } from "./weekly.js";
 
 const DAY = CFG.DAY, hyp = Math.hypot;
 export const GATE_RANKS = ["E", "D", "C", "B", "A", "S"], GATE_COLORS = ["#9fb4c8", "#6fd08a", "#5aa8ff", "#c79bff", "#ff9a4a", "#ff4a4a"];
@@ -24,15 +25,21 @@ export function cursed(s, x, y, ps) {
 /* ---------- ทุกชั่วโมง: เกตเปิดใหม่ · เกตหมดเวลาแตกเป็นฝูงบุก ---------- */
 export function stepPeril(s, api) {
   const P = peril(s), A = awake(s), n = s.world.n, PL = A.filter(q => q.player); if (!A.length) return;       // เกตเปิดเฉพาะใกล้ประเทศที่มีผู้เล่น
+  const blood = is(s, "blood");
+  if (is(s, "orc") && s.t % DAY === DAY / 2) for (const q of PL) if (!s.beasts.some(b => b.target === q.id && !b.gone)) {   // ออร์กบุกทั้งทวีป: ทัพออร์กบุกทุกเมืองผู้เล่นวันละครั้ง
+    const lv = Math.max(4, Math.min(40, Math.round((q.plv || 8) * 0.8)));
+    api.spawnBeasts(s, api, q, "orc", 4, lv); if (api.rand(s) < 0.6) api.spawnBeasts(s, api, q, "highorc", 1 + Math.floor(api.rand(s) * 2), lv + 2);
+    api.news(s, q, "raid", `ทัพออร์กบุก${q.name}! (กิจกรรมออร์กบุกทั้งทวีป)`, q.cx, q.cy, "ออร์กบุก", "bad");
+  }
   if (s.t >= P.nextGate) {
-    P.nextGate = s.t + (1.2 + api.rand(s) * 0.8) * DAY;
-    if (PL.length && P.gates.length < 2 + PL.length) {
+    P.nextGate = s.t + (1.2 + api.rand(s) * 0.8) * DAY * (blood ? 0.55 : 1);
+    if (PL.length && P.gates.length < 2 + PL.length + (blood ? 3 : 0)) {
       const nat = PL[Math.floor(api.rand(s) * PL.length)], th = Math.max(1, Math.floor((s.t - s.realm.t0) / (CFG.DAYS_PER_SEASON * 4 * DAY)) + 1);
       for (let tries = 0; tries < 60; tries++) {
         const an = api.rand(s) * 6.283, d = CFG.TERRITORY + 14 + api.rand(s) * 40, x = Math.floor(nat.cx + Math.cos(an) * d), y = Math.floor(nat.cy + Math.sin(an) * d);
         if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || !passable(s.world.tile[y * n + x]) || s.bgrid[y * n + x] >= 0) continue;
         if (A.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 8) || P.gates.some(g => hyp(g.x - x, g.y - y) < 12)) continue;
-        const r0 = api.rand(s), rank = Math.min(5, Math.floor(r0 ** 1.5 * (4.5 + th * 0.8)));
+        const r0 = api.rand(s), rank = Math.min(5, Math.floor(r0 ** (blood ? 1.05 : 1.5) * (4.5 + th * 0.8 + (blood ? 1.5 : 0))));
         const g = { id: P.nextId++, x, y, rank, until: s.t + GATE_DAYS * DAY };
         P.gates.push(g);
         for (const o of s.nations) if (o.player) api.news(s, o, "boss", `เกตระดับ ${GATE_RANKS[rank]} เปิดใกล้${nat.name} เข้าร่างผู้กล้าไปเคลียร์ภายใน ${GATE_DAYS} วัน ไม่อย่างนั้นเกตจะแตก`, x, y, "เกตเปิด", "bad");
@@ -94,6 +101,7 @@ export function perilCommand(s, nat, cmd, api) {
     const i = P.gates.findIndex(g => g.id === cmd.id); if (i < 0) return fail("เกตนี้ปิดไปแล้ว");
     const g = P.gates[i], gold = 60 * (g.rank + 1), ess = 1 + Math.floor(g.rank / 2); P.gates.splice(i, 1);
     nat.gold += gold; nat.ess = (nat.ess || 0) + ess; nat.renown = (nat.renown || 0) + g.rank + 1; nat.gatesWon = (nat.gatesWon || 0) + 1;
+    weekAdd(s, nat, "gate", g.rank + 1, api.news);   // จันทร์เลือด: แต้มเกตตามแรงค์
     for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${nat.name}เคลียร์เกตระดับ ${GATE_RANKS[g.rank]} สำเร็จ`, g.x, g.y, "เกตปิดแล้ว", o === nat ? "good" : "");
     return { ok: true, rank: g.rank, gold, ess };
   }

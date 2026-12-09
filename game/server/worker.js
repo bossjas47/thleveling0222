@@ -7,6 +7,7 @@ import { CFG, NATIONS, CLASSES } from "../src/config.js";
 import { generateWorld } from "../src/world.js";
 import { RANKS, RANK_MAX, gearUp, cleanFx } from "../src/gear.js";
 import { allied } from "../src/society.js";
+import { weekNow } from "../src/weekly.js";
 import { createSim, step, command, serializeSim, restoreSim, simHash, applyHero, hashTiles } from "../src/sim.js";
 
 const TICK_MS = 1000;            // 1 วินาทีจริง = 1 นาทีเกม
@@ -15,7 +16,7 @@ const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหล�
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss",
+const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss",
   "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft", "assault", "townSpec", "champion", "miracle", "ship", "sail", "marry", "divorce", "muster", "heir", "dig", "arm", "stance", "patrol", "unpatrol", "rally", "mount", "ferry", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "spy", "counterspy", "fedCreate", "fedInvite", "fedJoin", "fedLeave", "propose", "vote", "road", "route", "routeEnd", "sellLux", "law", "learnSpell", "cast", "expedition", "ruinLoot"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
@@ -100,7 +101,12 @@ export class World extends DurableObject {
   cast(m, except) { const j = JSON.stringify(m); for (const ws of this.conns.keys()) if (ws !== except) { try { ws.send(j); } catch { /* หลุดไปแล้ว */ } } }
   taken() { return Object.entries(this.players).map(([name, p]) => ({ name, nation: p.nation })); }
   // ใช้คำสั่งกับโลกตัวจริง แล้วให้ทุกเครื่องใช้คำสั่งเดียวกันในลำดับเดียวกัน
-  apply(cmd, by, seq) { command(this.sim, cmd); this.cast({ type: "cmd", cmd, by, seq }); }
+  apply(cmd, by, seq) {
+    const r = command(this.sim, cmd); this.cast({ type: "cmd", cmd, by, seq });
+    if (cmd.type === "wkClaim" && r && r.ok && r.gold) for (const p of Object.values(this.players)) if (p.nation === by) p.credit = (p.credit || 0) + r.gold;   // ทองรางวัลกิจกรรมเข้ากระเป๋าได้
+  }
+  // กิจกรรมโลกรายสัปดาห์: เวลาจริงขึ้นสัปดาห์ใหม่ (จันทร์ 00:00 เวลาไทย) สั่งทุกเครื่องเริ่มธีมใหม่พร้อมกัน
+  weekCheck() { const R = this.sim.realm, n = weekNow(Date.now()); if (R && (!R.wk || R.wk.n < n)) this.apply({ type: "wkStart", n, nation: 0 }, -1); }
   sendInit(ws, c) {
     this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), chat: this.chat, save: c.name && this.players[c.name] ? this.players[c.name].save || null : null });
   }
@@ -145,13 +151,14 @@ export class World extends DurableObject {
     const keep = (v, max) => { try { const j = JSON.stringify(v); return j && j.length < max ? JSON.parse(j) : null; } catch { return null; } };
     const h = b.h && typeof b.h === "object" ? keep(b.h, 24000) : null; if (h) bag.h = h; else if (old && old.h) bag.h = old.h;
     if (b.pet && typeof b.pet === "object" && typeof b.pet.kind === "string") bag.pet = { kind: b.pet.kind.slice(0, 16), lvl: int(b.pet.lvl, 1, MAXL + 20), max: int(b.pet.max, 1, 1e6), dmg: clamp(Number(b.pet.dmg) || 1, 1, 1e5) };
-    for (const slot of ["weapon", "helm", "armor", "gloves", "boots", "charm", "charm2"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === (slot === "charm2" ? "charm" : slot)) bag.eq[slot] = it; }
+    for (const slot of ["weapon", "off", "helm", "armor", "gloves", "boots", "charm", "charm2"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === (slot === "charm2" ? "charm" : slot === "off" ? "weapon" : slot) && (slot !== "off" || it.ty === 12)) bag.eq[slot] = it; }   // มือรองรับเฉพาะดาบสั้น
     pl.saveAt = now; pl.credit = 0;
     // ลูกน้องถาวร: ทหารเงา ศพคืนชีพ โกเลม แมลงสาบ (เก็บเฉพาะค่าที่ใช้ และจำกัดจำนวน)
     const SUM = ["shadow", "undead", "golem", "roach"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 400).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
       const o = { sum: SUM.includes(u.sum) ? u.sum : "shadow", kind: u.kind.slice(0, 16), name: String(u.name || "").slice(0, 40), max: int(u.max, 1, 2e5), dmg: clamp(Number(u.dmg) || 1, 1, 2e4), speed: clamp(Number(u.speed) || 2.5, 0.5, 8) };
       if (typeof u.tint === "string") o.tint = u.tint.slice(0, 12); if (u.dead) o.dead = true; if (u.in) o.in = true; if (u.lvl0) o.lvl0 = int(u.lvl0, 1, 200); if (u.elite) o.elite = true; return o; });
-    return { bag, army };
+    const f = d.fog, fog = f && typeof f.k === "string" && typeof f.d === "string" && f.d.length <= 4000 && /^[A-Za-z0-9+/=]*$/.test(f.d) ? { k: f.k.slice(0, 40), d: f.d } : pl.save && pl.save.fog ? pl.save.fog : undefined;   // แผนที่ที่สำรวจแล้ว
+    return { bag, army, fog };
   }
   heroOf(nation) { return this.sim.people.find(q => q.nation === nation && q.controlled && q.alive); }
   // ตรวจและปรับคำสั่งที่อาศัยค่าจากเครื่องผู้เล่น ก่อนใช้กับโลกจริง คืน false ถ้าต้องทิ้ง
@@ -261,7 +268,7 @@ export class World extends DurableObject {
       }
       case "save": {                                 // กระเป๋าและกองทัพของผู้เล่น เก็บไว้ให้ตอนกลับมา
         const pl = this.players[c.name]; if (!pl) return;
-        const j = JSON.stringify(m.data); if (j && j.length < 40000) { const v = this.cleanSave(m.data, c, pl); if (v) pl.save = v; }
+        const j = JSON.stringify(m.data); if (j && j.length < 46000) { const v = this.cleanSave(m.data, c, pl); if (v) pl.save = v; }
         return;
       }
       case "chat": {                                 // แชตในห้อง: เก็บ 40 ข้อความล่าสุดไว้ให้คนที่เข้ามาทีหลัง
@@ -296,6 +303,7 @@ export class World extends DurableObject {
   tick() {
     if (this.conns.size === 0) return;
     this.step1(); this.lastReal = Date.now();
+    if (this.sim.t % 30 === 0) this.weekCheck();
     const t = this.sim.t, m = { type: "tick", t };
     if (t % 30 === 0) m.h = simHash(this.sim);
     this.cast(m);

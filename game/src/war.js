@@ -4,7 +4,7 @@ import { CFG, BUILD, WEAPONS, RULER } from "./config.js";
 import { passable } from "./world.js";
 import { armsBonus } from "./economy.js";
 import { allied, relate } from "./society.js";
-import { warMul, maxHp, bound, raze, lv, rulerRank } from "./realm.js";
+import { warMul, maxHp, bound, raze, wreck, lv, rulerRank } from "./realm.js";
 import { moodAll } from "./society.js";
 import { wed, band } from "./saga.js";
 import { useEng, moraleMul, addMorale, capture } from "./siege.js";
@@ -25,7 +25,7 @@ const inLand = (s, nat, x, y) => hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY ||
 
 function targetOf(s, a) {
   if (a.k === "p") { const t = s.people.find(q => q.id === a.id); return t && t.alive && !t.controlled ? t : null; }
-  if (a.k === "b") { const t = s.buildings[a.id]; return t && t.type !== "gone" && t.nation === a.n ? t : null; }
+  if (a.k === "b") { const t = s.buildings[a.id]; return t && t.type !== "gone" && !t.broken && t.nation === a.n ? t : null; }
   const t = s.beasts.find(q => q.id === a.id); return t && !t.gone && t.hp > 0 ? t : null;
 }
 // คนถูกทำร้าย: หักพลังชีวิต ตายเมื่อหมด คืน true ถ้าตาย
@@ -73,9 +73,9 @@ export function stepAssault(s, p, api) {
     if ((isWall || wall) && useEng(foe, "oil")) { s.events.push({ type: "fire", x: Math.floor(p.x), y: Math.floor(p.y) }); if (wound(s, api, p, 25, `ถูกน้ำมันเดือดของ${foe.name}ราด`)) { addMorale(nat, -1); return true; } }
     s.events.push({ type: "siege", x: t.x, y: t.y });
     if (t.hp <= 0) {
-      const name = t.town ? "เมืองรอง" : BUILD[t.kind].name; raze(s, api, foe, t); relate(s, nat.id, foe.id, -6); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
-      api.news(s, foe, "war", `${name}ถูกทหารของ${nat.name}ทำลาย`, t.x, t.y, "อาคารถูกทำลาย", "bad");
-      api.news(s, nat, "war", `ทหารของเราทำลาย${name}ของ${foe.name}สำเร็จ`, t.x, t.y, "ทำลายอาคารสำเร็จ", "good");
+      const name = t.town ? "เมืองรอง" : BUILD[t.kind].name; wreck(s, api, foe, t); relate(s, nat.id, foe.id, -6); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
+      api.news(s, foe, "war", `${name}ถูกทหารของ${nat.name}ตีพัง (ซ่อมฟรีได้)`, t.x, t.y, "อาคารพัง", "bad");
+      api.news(s, nat, "war", `ทหารของเราตี${name}ของ${foe.name}พังสำเร็จ`, t.x, t.y, "ตีอาคารพังสำเร็จ", "good");
     } else alarm(s, api, foe, nat, `ทหารของ${nat.name}กำลังทุบ${t.town ? "เมืองรอง" : BUILD[t.kind].name}ของเรา`, t.x, t.y);
   } else {
     const d0 = Math.min(t.hp, dmg * (p.champ === 4 ? 2 : 1)); t.hp -= d0;
@@ -128,6 +128,7 @@ export function warCommand(s, nat, cmd, api) {
     const h = s.people.find(q => q.nation === nat.id && q.controlled && q.alive), t = s.buildings[cmd.id];
     if (!h) return fail("ต้องอยู่ในร่างผู้กล้า");
     if (!t || t.type === "gone" || t.nation === nat.id) return fail("เลือกเป้าหมายไม่ถูกต้อง");
+    if (t.broken) return fail("อาคารนี้พังอยู่แล้ว รอเจ้าของซ่อม");
     if (hyp(t.x - h.x, t.y - h.y) > 12) return fail("อยู่ไกลเกินไป");
     const foe = s.nations[t.nation];
     if (t.type === "capital") return fail("ปราสาทเมืองหลวงต้องใช้กองทัพล้อม (ปุ่มยกทัพ)");
@@ -140,8 +141,8 @@ export function warCommand(s, nat, cmd, api) {
     t.hp = (t.hp === undefined ? maxHp(foe, t) : t.hp) - dmg * civicGuard(s, foe) * (wall ? 0.2 : 0.4);
     s.events.push({ type: "siege", x: t.x, y: t.y });
     if (t.hp <= 0) {
-      const name = t.town ? "เมืองรอง" : BUILD[t.kind || t.type] ? BUILD[t.kind || t.type].name : "สิ่งก่อสร้าง"; raze(s, api, foe, t); relate(s, nat.id, foe.id, -6); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
-      api.news(s, foe, "war", `${name}ถูกผู้กล้าของ${nat.name}ทำลาย`, t.x, t.y, "อาคารถูกทำลาย", "bad");
+      const name = t.town ? "เมืองรอง" : BUILD[t.kind || t.type] ? BUILD[t.kind || t.type].name : "สิ่งก่อสร้าง"; wreck(s, api, foe, t); relate(s, nat.id, foe.id, -6); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
+      api.news(s, foe, "war", `${name}ถูกผู้กล้าของ${nat.name}ตีพัง (ซ่อมฟรีได้)`, t.x, t.y, "อาคารพัง", "bad");
       return { ok: true, razed: name };
     }
     alarm(s, api, foe, nat, `ผู้กล้าของ${nat.name}กำลังทุบ${t.town ? "เมืองรอง" : BUILD[t.kind || t.type] ? BUILD[t.kind || t.type].name : "สิ่งก่อสร้าง"}ของเรา`, t.x, t.y);
@@ -163,6 +164,7 @@ export function warCommand(s, nat, cmd, api) {
     const t = s.buildings[cmd.id];
     if (!t || t.type === "gone" || t.nation === nat.id) return fail("เลือกเป้าหมายไม่ถูกต้อง");
     if (t.type === "capital") return fail("เมืองหลวงต้องใช้กองทัพล้อม (ปุ่มยกทัพ)");
+    if (t.broken) return fail("อาคารนี้พังอยู่แล้ว");
     foe = t.nation; x = t.x; y = t.y;
   } else if (cmd.kind === "m") {
     const t = s.beasts.find(q => q.id === cmd.id);

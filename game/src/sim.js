@@ -20,7 +20,8 @@ import { stepSaga, dailySaga, sagaCommand, sagaSeason, wed, band } from "./saga.
 import { rollEvents, stepBeasts, castCurse, sendTroops, news, spawnBeasts } from "./events.js";
 import { maxHp as bldMax, raidPylon } from "./realm.js";
 import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBirth, allied, takeUnits, relate, assignHomes } from "./society.js";
-import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, farmMul, knows, rulerRank, bound, win } from "./realm.js";
+import { weekStart, weekCommand, wkFarm } from "./weekly.js";
+import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, farmMul, knows, rulerRank, bound, win, mendB } from "./realm.js";
 import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
 
 const DAY = CFG.DAY;
@@ -249,7 +250,7 @@ function follow(s, p, mul = 1) {
 }
 
 /* ---------- การเลือกงาน ---------- */
-const liveSites = (s, nat) => s.buildings.filter(b => b.nation === nat.id && b.type === "site");
+const liveSites = (s, nat) => s.buildings.filter(b => b.nation === nat.id && b.type === "site" && !b.broken);
 
 // จุดส่งของที่ใกล้ที่สุด: เมืองหลวงหรือโกดัง
 function dropTile(s, p) {
@@ -290,7 +291,7 @@ function stroll(s, p, nat, far) {
 const POSTS = { quarry: 1, mine: 1, smith: 1, healer: 1, market: 1, bakery: 1, academy: 1 };
 function postJob(s, p, nat) {
   if (nat.jc.post >= Math.max(1, nat.adults * 0.35)) return false;
-  const n = s.world.n, b = s.buildings.find(q => q.nation === nat.id && POSTS[q.type] && !q.worker);
+  const n = s.world.n, b = s.buildings.find(q => q.nation === nat.id && POSTS[q.type] && !q.worker && !q.broken);
   if (!b || !goTo(s, p, b.y * n + b.x, "go")) return false;
   setJob(s, p, "post"); p.bld = b.id; b.worker = p.id;
   return true;
@@ -389,7 +390,7 @@ function startSite(s, nat, kind, x, y) {
 function farmJob(s, p, nat, season) {
   const n = s.world.n;
   if (SEASONS[season].farm <= 0) return false;
-  let farm = s.buildings.find(b => b.nation === nat.id && b.type === "farm" && !b.worker);
+  let farm = s.buildings.find(b => b.nation === nat.id && b.type === "farm" && !b.worker && !b.broken);
   if (!farm && nat.autoBuild && nat.wood >= BUILD.farm.wood) {
     const i = ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) =>
       buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 !== 0 && y % 3 !== 0);
@@ -429,7 +430,7 @@ function finishWork(s, p, season) {
   if (p.job === "farm") {
     const b = s.buildings[p.bld];
     const nat = s.nations[p.nation], ice = nat.id === 4;
-    b.growth += 25 * farmFactor(nat, season) * (nat.frost > s.t ? 0 : nat.drought > s.t && !ice && !knows(nat, "irrigation") ? 0.5 : 1);
+    b.growth += 25 * farmFactor(nat, season) * wkFarm(s) * (nat.frost > s.t ? 0 : nat.drought > s.t && !ice && !knows(nat, "irrigation") ? 0.5 : 1);
     if (b.growth >= 100) {
       b.growth = 0; p.carry = { kind: "food", amt: Math.round(CFG.FARM_YIELD * farmMul(nat, b)) };
       b.worker = 0; p.bld = -1;
@@ -561,7 +562,7 @@ function stepPerson(s, p, c, night) {
           releaseWork(s, p); p.state = "idle";
         }
       } else {
-        if (p.job === "post") { const b = s.buildings[p.bld]; if (!b || !POSTS[b.type] || b.worker !== p.id) { releaseWork(s, p); p.state = "idle"; break; } b.on = s.t; }
+        if (p.job === "post") { const b = s.buildings[p.bld]; if (!b || !POSTS[b.type] || b.worker !== p.id || b.broken) { releaseWork(s, p); p.state = "idle"; break; } b.on = s.t; }
         p.workLeft -= TRAITS[p.trait].work * workRate(s, p, c.season);
         if (p.workLeft <= 0) finishWork(s, p, c.season);
       }
@@ -645,7 +646,7 @@ function resetSeason(s) {
   const fresh = !!(R0 && R0.fresh), woke = s.nations.map(q => !q.dormant);
   const f = createSim(w, { fresh, t: s.t, rng: (w.seed ^ Math.imul(R0.season + 1, 0x9e3779b1)) | 0 || 1, nextId: s.nextId });
   Object.assign(s, f); s.dirty = dirty; s.events = events;
-  s.realm.season = R0.season + 1; s.realm.hall = R0.hall;
+  s.realm.season = R0.season + 1; s.realm.hall = R0.hall; s.realm.wk = R0.wk; s.realm.wkPrev = R0.wkPrev;   // กิจกรรมรายสัปดาห์ข้ามฤดูกาลได้
   s.nations.forEach((q, i) => { q.player = flags[i][0]; q.online = flags[i][1]; q.plv = flags[i][2]; });
   if (fresh) s.nations.forEach((q, i) => { if (woke[i]) awaken(s, q); });
   sagaSeason(s, keep);
@@ -666,6 +667,7 @@ export function step(s) {
 /* ---------- คำสั่งจากผู้เล่น ----------
    ทุกคำสั่งระบุประเทศของผู้สั่งและถูกตรวจสิทธิ์ที่นี่ เพื่อให้เซิร์ฟเวอร์ใช้ฟังก์ชันเดียวกันได้ภายหลัง */
 export function command(s, cmd) {
+  if (cmd.type === "wkStart") return weekStart(s, cmd.n, news);           // เริ่มกิจกรรมโลกสัปดาห์ใหม่: เซิร์ฟเวอร์สั่งเท่านั้น
   const nat = s.nations[cmd.nation], n = s.world.n;
   if (!nat) return fail("ไม่พบประเทศ");
   if (nat.dormant && cmd.type !== "join") return fail("ประเทศนี้ยังไม่เกิด");
@@ -698,6 +700,12 @@ export function command(s, cmd) {
       nat.wood -= def.wood; nat.stone -= def.stone || 0; nat.gold -= def.gold || 0;
       startSite(s, nat, cmd.kind, x, y);
       return { ok: true };
+    }
+    case "repair": {                                 // ซ่อมอาคารของตัวเองที่พังหรือร้าว: ฟรี (ส่ง building = -1 ซ่อมทุกหลัง)
+      let k = 0;
+      if (cmd.building === -1) { for (const b of s.buildings) if (b.nation === nat.id && mendB(s, nat, b)) k++; }
+      else if (mendB(s, nat, s.buildings[cmd.building | 0])) k = 1;
+      return k ? { ok: true, n: k } : fail("ไม่มีอาคารที่ต้องซ่อม");
     }
     case "demolish": {
       const b = s.buildings[cmd.building];
@@ -851,7 +859,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 const BEAST_EL = { fire: 1, frost: 1, venom: 1, shock: 1, dark: 1 };

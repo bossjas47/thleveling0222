@@ -52,7 +52,7 @@ const SHAPE = {
   roach: "bug", miasma: "cloud", parasite: "spore", pandemic: "burst", golem: "golem", lance: "shard", blizzard: "cloud", bridge: "flake",
   fireball: "fireball", flame: "flame", thorns: "spikes", meteor: "meteor", breath: "flame", tail: "swoosh", roar: "waves", scales: "shield",
   dfire: "fireball", gust: "wing", dive: "dive", crush: "mountain",
-  spin: "swoosh", dash: "dash", slam: "burst", guard: "shield", punch: "fist", volley: "dart", blast: "burst", heal: "heart", blink: "swap",
+  spin: "swoosh", xslash: "cross", dash: "dash", slam: "burst", guard: "shield", punch: "fist", volley: "dart", blast: "burst", heal: "heart", blink: "swap",
 };
 
 function outline(cv) {

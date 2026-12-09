@@ -1,5 +1,5 @@
 // สมองของ AI: ผู้ช่วยปกครอง (คุมประเทศที่ไม่มีคนคุม หรือช่วยผู้เล่นตอนออฟไลน์/ตลอดเวลา) และลำดับสิ่งก่อสร้างตามความจำเป็น
-import { CFG, BUILD, PATHS, CLASSES } from "./config.js";
+import { CFG, BUILD, PATHS, CLASSES, NPC_CLASSES } from "./config.js";
 import { rulerRank, knows } from "./realm.js";
 
 export const AI_MODES = ["ปิด", "เฉพาะตอนออฟไลน์", "ตลอดเวลา"];
@@ -44,7 +44,7 @@ export function dailyBrain(s, api) {
     const mine = s.people.filter(p => p.alive && p.nation === nat.id && !p.undead), adults = mine.filter(p => (s.t - p.born) / year >= CFG.ADULT_AGE);
     const fighters = adults.filter(p => p.cls).length, want = Math.max(2, Math.floor(adults.length / 6));
     if (fighters < want && nat.gold >= 60 && adults.length >= 5) {
-      const p = adults.filter(q => !q.cls && !q.controlled && (s.t - q.born) / year < 40).sort((a, b) => b.born - a.born || a.id - b.id)[0], keys = Object.keys(CLASSES);
+      const p = adults.filter(q => !q.cls && !q.controlled && (s.t - q.born) / year < 40).sort((a, b) => b.born - a.born || a.id - b.id)[0], keys = NPC_CLASSES;
       if (p) command(s, { type: "train", nation: nat.id, person: p.id, cls: keys[(fighters + nat.id) % keys.length] });
     }
     if (nat.plague > s.t && !nat.quar && nat.gold >= 80) command(s, { type: "quarantine", nation: nat.id });

@@ -15,7 +15,7 @@ const hyp = (x, y) => Math.sqrt(x * x + y * y);
 export const lv = b => b.lv || 1;
 export const lvMul = b => 1 + 0.5 * (lv(b) - 1);                         // อาคารผลิต: ระดับละ +50%
 export const houseCap = b => CFG.HOUSE_CAP + (PATHS[b.nation].hive || 0) + 2 * (lv(b) - 1);
-export function recountCap(s, nat) { let c = CFG.CAPITAL_CAP; for (const b of s.buildings) if (b.nation === nat.id && b.type === "house") c += houseCap(b); nat.popCap = c; }
+export function recountCap(s, nat) { let c = CFG.CAPITAL_CAP; for (const b of s.buildings) if (b.nation === nat.id && b.type === "house" && !b.broken) c += houseCap(b); nat.popCap = c; }
 export const knows = (nat, t) => !!(nat.tech && nat.tech[t]);
 export function rulerRank(nat) { let r = 0; for (let i = 0; i < RULER.length; i++) if ((nat.renown || 0) >= RULER[i].at) r = i; return r; }
 export const office = (nat, post) => (nat.ob && nat.ob[post]) || 1;
@@ -174,7 +174,7 @@ export function dailyRealm(s, api) {
     const P = PATHS[nat.id];
     // เมืองหลวงและอาคารซ่อมตัวเองเมื่อไม่ถูกล้อม
     if (s.t - nat.siegeAt > DAY / 2) nat.hold = Math.min(100, nat.hold + 15);
-    for (const b of s.buildings) if (b.nation === nat.id && b.hp !== undefined && b.type !== "gone") { b.hp += 20; if (b.hp >= maxHp(nat, b)) delete b.hp; }
+    for (const b of s.buildings) if (b.nation === nat.id && b.hp !== undefined && b.type !== "gone") { if (b.broken) { if (!nat.player) mendB(s, nat, b); continue; } b.hp += 20; if (b.hp >= maxHp(nat, b)) delete b.hp; }   // ที่พังรอเจ้าของซ่อม (ประเทศ AI ซ่อมเอง)
     // เมืองขึ้นส่งส่วยหนึ่งในสี่ของภาษี ครบกำหนดแล้วเป็นอิสระ
     const lord = R.lord[nat.id];
     if (lord >= 0) {
@@ -232,14 +232,25 @@ export function siegeHit(s, api, nat, from, b) {
   nat.hold = Math.max(0, nat.hold - dmg); nat.siegeAt = s.t;
   if (api.rand(s) < 0.35) {                           // ทุบอาคาร: กำแพงรับแทนก่อน
     let t = wall;
-    if (!t) { const c = s.buildings.filter(q => q.nation === nat.id && q.type !== "gone" && q.type !== "capital" && q.type !== "site" && hyp(q.x - nat.cx, q.y - nat.cy) < CFG.TERRITORY); t = c.length ? c[Math.floor(api.rand(s) * c.length)] : null; }
+    if (!t) { const c = s.buildings.filter(q => q.nation === nat.id && q.type !== "gone" && q.type !== "capital" && q.type !== "site" && !q.broken && hyp(q.x - nat.cx, q.y - nat.cy) < CFG.TERRITORY); t = c.length ? c[Math.floor(api.rand(s) * c.length)] : null; }
     if (t) {
       t.hp = (t.hp === undefined ? maxHp(nat, t) : t.hp) - 34 * (PATHS[from.id].id === "fire" ? 2 : 1);
       s.events.push({ type: "siege", x: t.x, y: t.y });
-      if (t.hp <= 0) { const name = BUILD[t.kind].name; raze(s, api, nat, t); api.news(s, nat, "war", `${name}ถูกกองทัพของ${from.name}ทำลาย`, t.x, t.y, "อาคารถูกทำลาย", "bad"); }
+      if (t.hp <= 0) { const name = BUILD[t.kind].name; wreck(s, api, nat, t); api.news(s, nat, "war", `${name}ถูกกองทัพของ${from.name}ตีพัง (ซ่อมฟรีได้)`, t.x, t.y, "อาคารพัง", "bad"); }
     }
   }
   if (nat.hold <= 0) conquer(s, api, from, nat);
+}
+// อาคารถูกตีจนพัง: ไม่หายไปจากแผนที่ แค่หยุดทำงาน (บ้านไม่นับที่อยู่ คนงานออก) จนกว่าเจ้าของจะกดซ่อม (ฟรี)
+export function wreck(s, api, nat, b) {
+  for (const p of s.people) if (p.bld === b.id) { api.release(s, p); p.state = "idle"; }
+  b.broken = 1; b.hp = 0; b.worker = 0;
+  recountCap(s, nat); nat.troops = Math.min(nat.troops, troopCap(s, nat));
+  s.events.push({ type: "fire", x: b.x, y: b.y });
+}
+export function mendB(s, nat, b) {              // ซ่อมฟรี เต็มหลอดทันที
+  if (!b || b.nation !== nat.id || b.type === "gone" || (!b.broken && b.hp === undefined)) return false;
+  delete b.broken; delete b.hp; recountCap(s, nat); s.events.push({ type: "build", x: b.x, y: b.y }); return true;
 }
 export function raze(s, api, nat, b) {
   for (const p of s.people) if (p.bld === b.id) { api.release(s, p); p.state = "idle"; }
