@@ -28,7 +28,7 @@ import { ECO } from "./art.js";
 import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
-import { createAction, enter, leave, escort, special, slotInfo, wslot, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems } from "./action.js";
+import { createAction, enter, leave, escort, special, slotInfo, wslot, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, shadeLink, shadeDrop, shadeSync, SHADE_FIELD } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded } from "./society.js";
 import { ic, iconURL } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
@@ -1035,7 +1035,7 @@ $("sqPatrol").onclick = () => { if (!squad.length) return toast("เลือก
 $("sqRally").onclick = () => { squadMode = squadMode === "rally" ? null : "rally"; squadBar(); };
 $("sqFerry").onclick = () => { if (!squad.length) return toast("เลือกหน่วยก่อน"); squadMode = squadMode === "ferry" ? null : "ferry"; squadBar(); };
 $("sqFight").onclick = () => { squad = sim.people.filter(q => ownUnit(q) && q.cls).sort((a, b) => (b.lvl || 1) - (a.lvl || 1)).slice(0, 24).map(q => q.id); toast(squad.length ? `เลือกนักสู้ ${squad.length} คน` : "ยังไม่มีนักสู้"); squadBar(); };
-act.onRaise = c => { if (me >= 0 && PATHS[me].noBirth) order({ type: "raise", nation: me, kind: c && c.kind, lvl: c && c.lvl, sk: SK.skLv(act.bag, 0) }, r => toast(r.ok ? `ปลุกเงาขึ้นเป็นประชากร: ${r.name}` : r.error)); };
+act.onRaise = (c, u) => { if (me >= 0 && PATHS[me].noBirth) order({ type: "raise", nation: me, kind: c && c.kind, lvl: c && c.lvl, sk: SK.skLv(act.bag, 0) }, r => { if (r.ok) { shadeLink(act, u, r.id); toast(`ปลุกเงาขึ้นเป็นประชาชนและทหาร: ${r.name}`); } else toast(shadeDrop(act, u) ? `${r.error} · กองทัพเงาส่วนตัวเต็ม เงาตนนี้สลายไป` : `${r.error} · เงาตนนี้อยู่กับคุณเป็นเงาส่วนตัว`); }); };
 // ให้นักสู้สวมของคราฟ: มอบของจากกระเป๋าผู้ปกครอง (ฟรี) หรือสั่งตีชิ้นใหม่จากคลัง
 function armDialog(p) {
   const nat = sim.nations[me], rank = rulerRank(nat), B = act.bag, items = [], cur = p.gear || {};
@@ -1187,7 +1187,8 @@ function openHunter(page) {
   ], () => {});
 }
 $("bHunt").onclick = () => openHero();
-const saveBag = () => { if (net) net.save({ bag: act.bag, army: act.army }); };
+const armySave = () => act.army.filter(u => u.pid === undefined);    // เงาที่เป็นประชาชนไม่ต้องเก็บ สร้างใหม่จากคนในเมืองทุกครั้งที่สิงร่าง
+const saveBag = () => { if (net) net.save({ bag: act.bag, army: armySave() }); };
 
 /* ---------- ระบบเสริม: ประตูมิติ ท้าทายประจำวัน ปริศนา ---------- */
 function enterRealm(tag) {
@@ -1488,12 +1489,12 @@ const SUM_KINDS = ["slime", "wolf", "goblin", "skeleton", "golem", "roach", "bos
 function sumManage(sum) {
   const h = HN.H(act.bag), noEx = h.noEx || {}, all = act.army.filter(u => u.sum === sum), cnt = k => all.filter(u => u.kind === k).length;
   const kinds = [...new Set([...SUM_KINDS.filter(k => MONSTERS[k]), ...all.map(u => u.kind)])];
-  choose(`จัดการ${SUMS[sum][0]} ${all.length}/${SK.sumCap(act.bag, sum)}`, "แตะชนิดเพื่อเปิด/ปิดการปลุก หรือถอนตัวที่มีอยู่", [
+  choose(`จัดการ${SUMS[sum][0]} ${all.filter(u => u.pid === undefined).length}/${SK.sumCap(act.bag, sum)}`, sum === "shadow" ? "แตะชนิดเพื่อเปิด/ปิดการสกัด หรือถอนเงาส่วนตัว · เงาที่เป็นประชาชนเป็นทหารเสมอ ถอนที่นี่ไม่ได้" : "แตะชนิดเพื่อเปิด/ปิดการปลุก หรือถอนตัวที่มีอยู่", [
     ...kinds.map(k => ({ html: `<b>${(MONSTERS[k] || {}).name || k}${cnt(k) ? ` ×${cnt(k)}` : ""}</b><span>${noEx[k] ? "❌ ไม่ปลุกชนิดนี้" : "✅ ปลุกชนิดนี้"}</span>`, fn: () => sumKind(sum, k) })),
     { html: "<b>กลับ</b>", fn: () => openHero("army") }], () => openHero("army"));
 }
 function sumKind(sum, k) {
-  const h = HN.H(act.bag), noEx = h.noEx || (h.noEx = {}), L = act.army.filter(u => u.sum === sum && u.kind === k), nm = (MONSTERS[k] || {}).name || k;
+  const h = HN.H(act.bag), noEx = h.noEx || (h.noEx = {}), L = act.army.filter(u => u.sum === sum && u.kind === k && u.pid === undefined), nm = (MONSTERS[k] || {}).name || k;   // เงาที่เป็นประชาชนถอนจากตรงนี้ไม่ได้
   const drop = n => { let c = 0; for (const u of L.slice(0, n)) { const i = act.army.indexOf(u); if (i < 0) continue; act.army.splice(i, 1); for (let j = act.allies.length - 1; j >= 0; j--) if (act.allies[j].src === u) act.allies.splice(j, 1); c++; } saveBag(); toast(`ถอน${nm} ${c} ตนแล้ว`, "good"); sumManage(sum); };
   choose(`${nm}${L.length ? ` ×${L.length}` : ""}`, "", [
     { html: `<b>${noEx[k] ? "เปิดการปลุกชนิดนี้" : "ไม่ปลุกชนิดนี้"}</b><span>${noEx[k] ? "สกิลจะปลุกศพชนิดนี้ได้อีก" : "สกิลจะข้ามศพชนิดนี้ไป"}</span>`, fn: () => { if (noEx[k]) delete noEx[k]; else noEx[k] = 1; saveBag(); sumManage(sum); } },
@@ -1651,9 +1652,10 @@ const HPAGE = {
     if (out) { const g = el("div", "hm-grid"); body.appendChild(g); for (const [k, name] of Object.entries(ORDERS)) g.appendChild(hmTile(ic(k === "attack" ? "atk" : k === "retreat" ? "home" : "move", 28), `${act.order === k ? "✔ " : ""}${name}`, k === "follow" ? "เดินตามและช่วยตีรอบตัว" : k === "attack" ? "บุกทุกเป้าในระยะไกล รวมถึงสิ่งก่อสร้างศัตรู" : "เลิกสู้ กลับมาอยู่ข้างตัว", () => { act.order = k; $("rallybar")._k = ""; openHero(); })); }
     const sum = Object.keys(SK.SUMS).find(k => SK.SUMS[k] === p.nation);
     if (sum) {
-      const all = act.army.filter(u => u.sum === sum), alive = all.filter(u => !u.dead), cap2 = SK.sumCap(B, sum), inn = alive.filter(u => u.in).length;
-      body.appendChild(hmH(`${SUMS[sum][0]} ${alive.length}/${cap2}`, SUMS[sum][1]));
-      const names = {}; for (const u of alive) names[u.name] = (names[u.name] || 0) + 1;
+      if (sum === "shadow") shadeSync(act);
+      const all = act.army.filter(u => u.sum === sum), alive = all.filter(u => !u.dead), cap2 = SK.sumCap(B, sum), inn = alive.filter(u => u.in).length, cit = all.filter(u => u.pid !== undefined).length;
+      body.appendChild(hmH(sum === "shadow" ? `${SUMS[sum][0]} ${alive.length}` : `${SUMS[sum][0]} ${alive.length}/${cap2}`, sum === "shadow" ? `ประชาชนที่เป็นเงาทุกตนเป็นทหารด้วย ${cit} ตน (ไม่จำกัด ยังทำงานในเมืองตามปกติ) · เงาส่วนตัว ${all.length - cit}/${cap2} · ออกสนามได้ครั้งละ ${SHADE_FIELD} ตน ที่เหลือรอในร่าง · ล้มในสนามคนในเมืองไม่ตาย ฟื้นด้วยสกิลคืนเงา` : SUMS[sum][1]));
+      const names = {}; for (const u of alive) { const k = sum === "shadow" ? `เงา${(MONSTERS[u.kind] || {}).name || u.kind}` : u.name; names[k] = (names[k] || 0) + 1; }
       body.appendChild(hmCard(skillIcon(SK.skDef(p.nation, 0, null).type, p.nation), p.nation, alive.length ? `อยู่กับคุณ ${alive.length} ตน` : "ยังไม่มี", sum === "shadow" ? `<span class="lv">ในร่าง ${inn} · ล้ม ${all.length - alive.length}</span>` : "", alive.length ? Object.entries(names).map(([n2, c]) => `${n2}${c > 1 ? ` ×${c}` : ""}`).join(" · ") : `ใช้สกิล "${SK.skDef(p.nation, 0, null).name}" เพื่อเริ่มสะสม · มีได้สูงสุด ${cap2} (เพิ่มตามระดับสกิล)`, goBtn("จัดการ", () => sumManage(sum), "green")));
       { const g = el("div", "hm-grid"); body.appendChild(g); g.appendChild(hmTile(ic("auto", 28), `จัดการ${SUMS[sum][0]}`, "เลือกชนิดที่จะปลุก · ถอนตัวที่ไม่ต้องการ", () => sumManage(sum), "")); }
     }
@@ -1922,10 +1924,10 @@ function openTab(k, s) {
     if (sub === "path") {
       const L = plv(nat), full = L >= PATH_MAX, c1 = full ? 0 : pathCost(L + 1); let c10 = 0, n10 = 0; for (let i = L + 1; i <= Math.min(PATH_MAX, L + 10); i++) { c10 += pathCost(i); n10++; }
       const stat = Object.entries(PATH_UP[me]).map(([k, v]) => `${PATH_UP_TEXT[k]} +${v}%`).join(" · ");
-      const node = i => (i % 10 === 0 ? `ขั้นใหญ่: ${MILE[i]()}` : i % 5 === 0 ? "เวลาพักสกิลทุกท่า −1.5%" : "พลังสกิลทุกท่า +1%") + ` · ${stat} · ร่างที่สิง +0.3%`;
-      const MILE = { 10: () => `สกิล "${P.skills[0].name}" แรงขึ้น 25%`, 20: () => `สกิล "${P.skills[0].name}" พักสั้นลง 20%`, 30: () => "ร่างที่สิงฟื้นพลังนอกการต่อสู้เร็วสองเท่า", 40: () => `สกิล "${P.skills[1].name}" แรงขึ้น 25%`, 50: () => `สกิล "${P.skills[1].name}" พักสั้นลง 20%`,
-        60: () => "ยาฟื้นพลังได้ 75% (จากเดิม 50%)", 70: () => `สกิล "${P.skills[2].name}" แรงขึ้น 25%`, 80: () => `สกิล "${P.skills[2].name}" พักสั้นลง 20%`, 90: () => "พลังชีวิตร่างที่สิง +15%", 100: () => "ทุกสกิลแรงขึ้นอีก 30% และพักสั้นลงอีก 10%" };
-      sec("up", `สายสกิล ขั้น ${L}/${PATH_MAX}`, `ตอนนี้: พลังสกิล +${L}% · เวลาพักสกิล −${(Math.floor((L + 5) / 10) * 1.5).toFixed(1)}% · ${Object.entries(PATH_UP[me]).map(([k, v]) => `${PATH_UP_TEXT[k]} +${(L * v).toFixed(1)}%`).join(" · ")} · ร่างที่สิง +${(L * 0.3).toFixed(1)}% · ค่ายเก็บหน่วยเพิ่ม ${Math.floor(L / 10)} · แตะช่องเพื่อดูว่าขั้นนั้นให้อะไร ช่องใหญ่คือขั้นใหญ่ทุก 10 ขั้น (ได้ฉายาใหม่และค่ายเก็บหน่วยพิเศษเพิ่ม 1 ด้วย) · ติดตัวข้ามฤดูกาล`, tchip(PATH_TIERS[Math.floor(L / 10)]));
+      const node = i => (i % 10 === 0 ? `ขั้นใหญ่: ${MILE[i]()}` : i % 5 === 0 ? "เวลาพักสกิลทุกท่า −1.5%" : "พลังสกิลทุกท่า +0.4%") + ` · ${stat} · ร่างที่สิง +0.3%`;
+      const MILE = { 10: () => `สกิล "${P.skills[0].name}" แรงขึ้น 10%`, 20: () => `สกิล "${P.skills[0].name}" พักสั้นลง 20%`, 30: () => "ร่างที่สิงฟื้นพลังนอกการต่อสู้เร็วสองเท่า", 40: () => `สกิล "${P.skills[1].name}" แรงขึ้น 10%`, 50: () => `สกิล "${P.skills[1].name}" พักสั้นลง 20%`,
+        60: () => "ยาฟื้นพลังได้ 75% (จากเดิม 50%)", 70: () => `สกิล "${P.skills[2].name}" แรงขึ้น 10%`, 80: () => `สกิล "${P.skills[2].name}" พักสั้นลง 20%`, 90: () => "พลังชีวิตร่างที่สิง +15%", 100: () => "ทุกสกิลแรงขึ้นอีก 10% และพักสั้นลงอีก 10%" };
+      sec("up", `สายสกิล ขั้น ${L}/${PATH_MAX}`, `ตอนนี้: พลังสกิล +${(L * 0.4).toFixed(1)}% · เวลาพักสกิล −${(Math.floor((L + 5) / 10) * 1.5).toFixed(1)}% · ${Object.entries(PATH_UP[me]).map(([k, v]) => `${PATH_UP_TEXT[k]} +${(L * v).toFixed(1)}%`).join(" · ")} · ร่างที่สิง +${(L * 0.3).toFixed(1)}% · ค่ายเก็บหน่วยเพิ่ม ${Math.floor(L / 10)} · แตะช่องเพื่อดูว่าขั้นนั้นให้อะไร ช่องใหญ่คือขั้นใหญ่ทุก 10 ขั้น (ได้ฉายาใหม่และค่ายเก็บหน่วยพิเศษเพิ่ม 1 ด้วย) · ติดตัวข้ามฤดูกาล`, tchip(PATH_TIERS[Math.floor(L / 10)]));
       const up = add(el("div", "nw good"));
       const tr = el("div", "ptrack"), info = el("p", "pinfo", full ? "ครบ 100 ขั้นแล้ว" : `ขั้นถัดไป (${L + 1}): ${node(L + 1)}`);
       for (let i = 1; i <= PATH_MAX; i++) { const c = el("button", (i <= L ? "got" : i === L + 1 ? "next" : "") + (i % 10 === 0 ? " mile" : ""), i % 10 === 0 ? String(i) : ""); c.onclick = () => { info.textContent = `ขั้น ${i}${i <= L ? " (ได้แล้ว)" : ` · ${pathCost(i)} ทอง`}: ${node(i)}`; }; tr.appendChild(c); }
@@ -2517,7 +2519,7 @@ function frameBody(now) {
   }
   caveUi();
   if (act.fallen) reincarnate();
-  if (!net && me >= 0 && !act.cave && sim.t % 120 === 0 && sim.t !== soloSaved) { soloSaved = sim.t; const sw = act.hero && act.wcls ? act.hero : null; if (sw) sw.cls = act.base; try { localStorage.setItem("seven-solo", JSON.stringify({ n, snap: serializeSim(sim, origTiles), me, bag: act.bag, army: act.army })); } catch { /* หน้านี้ไม่มีที่เก็บ เล่นได้แต่ไม่บันทึก */ } if (sw) sw.cls = act.wcls; }
+  if (!net && me >= 0 && !act.cave && sim.t % 120 === 0 && sim.t !== soloSaved) { soloSaved = sim.t; const sw = act.hero && act.wcls ? act.hero : null; if (sw) sw.cls = act.base; try { localStorage.setItem("seven-solo", JSON.stringify({ n, snap: serializeSim(sim, origTiles), me, bag: act.bag, army: armySave() })); } catch { /* หน้านี้ไม่มีที่เก็บ เล่นได้แต่ไม่บันทึก */ } if (sw) sw.cls = act.wcls; }
   const c = clock(sim.t);
   if (c.season !== paintedSeason) { paintOverview(c.season); sim.dirty.length = 0; }
   else if (sim.dirty.length) repaintDirty(c.season);

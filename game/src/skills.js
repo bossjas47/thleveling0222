@@ -49,11 +49,11 @@ export function skWhy(bag, i) {
 export function skUp(bag, i) { if (!SLOTS5.includes(i) || skWhy(bag, i)) return false; skSync(bag).sl[i]++; return true; }
 export function skReset(bag) { const h = skSync(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.sl = [1, 0, 0, 0, 1]; return true; }
 
-// ผลของระดับ: แรงขึ้น 10% ต่อระดับ · ระดับ 3 มานาลด 20% · ระดับ 6 แรงขึ้นอีก 15% · ระดับ 10 พักสั้นลงอีก 20%
-export const skPow = L => (0.7 + 0.1 * (Math.max(1, L) - 1)) * (L >= 6 ? 1.15 : 1);
+// ผลของระดับ: แรงขึ้น 5% ต่อระดับ · ระดับ 3 มานาลด 20% · ระดับ 6 แรงขึ้นอีก 10% · ระดับ 10 พักสั้นลงอีก 20%
+export const skPow = L => (0.8 + 0.05 * (Math.max(1, L) - 1)) * (L >= 6 ? 1.1 : 1);
 export const skCdK = L => (1 - 0.03 * (Math.max(1, L) - 1)) * (L >= 10 ? 0.8 : 1);
 export const skMp = (def, L) => Math.round((def.mp || 0) * (L >= 3 ? 0.8 : 1));
-export const MILESTONES = { 3: "มานาที่ใช้ลดลง 20%", 6: "แรงขึ้นอีก 15%", 10: "พักสกิลสั้นลงอีก 20%" };
+export const MILESTONES = { 3: "มานาที่ใช้ลดลง 20%", 6: "แรงขึ้นอีก 10%", 10: "พักสกิลสั้นลงอีก 20%" };
 
 // คำอธิบายสกิลแต่ละช่องตามสายและร่าง
 export function skDef(nation, i, form) {
@@ -80,6 +80,6 @@ export function sumCap(bag, sum) {
 // ร่างมังกร: อัปด้วยทองทีละขั้น ถึงขั้น 100
 export const dragonLv = bag => skSync(bag).dl;
 export const dragonCost = L => 10 + 6 * L;
-export const dragonMul = L => 1.5 + 0.02 * (L - 1);
+export const dragonMul = L => 1.25 + 0.005 * (L - 1);
 export const crushR = L => (L >= DRAGON_MAX ? 9 : L >= 50 ? 2 + (L - 50) * 0.08 : 0);   // รัศมีทำลายภูเขา (0 = ยังทำไม่ได้)
 export function dragonUp(bag) { const h = skSync(bag), c = dragonCost(h.dl); if (h.dl >= DRAGON_MAX || bag.gold < c) return false; bag.gold -= c; h.dl++; return true; }

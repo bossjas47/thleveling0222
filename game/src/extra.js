@@ -57,7 +57,7 @@ export function runeMods(bag, slot) {
 /* ---------- ร่างตื่นพลัง ---------- */
 export const AWAKE_MAX = 5, AWAKE_TIME = 20;
 export const awakeLv = bag => (bag.h && bag.h.awk) || 0;
-export const awakePow = L => 1.4 + 0.06 * L;
+export const awakePow = L => 1.25 + 0.03 * L;
 export const awakeCost = L => 3 * (L + 1);          // ผลึกใต้พิภพ
 export function awakeUp(bag) { const h = HX(bag), L = h.awk || 0; if (L >= AWAKE_MAX || (h.shard || 0) < awakeCost(L)) return false; h.shard -= awakeCost(L); h.awk = L + 1; return true; }
 

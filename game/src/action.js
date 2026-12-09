@@ -20,6 +20,9 @@ const HABITAT = {
 };
 
 const HARD_HP = 3, HARD_DMG = 3.2;               // ความยากของสัตว์ประหลาดทั่วไป (เดิม 1 และ 1.2)
+// มอนเลเวลสูงถึกและแรงขึ้นทวีคูณ ให้ทันผู้กล้าที่โตทั้งจากเลเวล อุปกรณ์ และสกิล: เลเวล 10 ลงไปเท่าเดิม · 30 เลือด 2.4 เท่า · 60 เลือด 6 เท่า · ตีแรงขึ้น 2% ต่อเลเวล
+export const lvHp = L => (L <= 10 ? 1 : 1 + 0.05 * (L - 10) + 0.001 * (L - 10) * (L - 10)), lvDmg = L => Math.max(1, 1 + 0.02 * (L - 10));
+export const lvBoss = L => Math.max(1, 1 + 0.05 * (L - 10));       // บอสในด่านเฉพาะตัว (หอคอย เกต ซาก) ถึกขึ้นอีกชั้น: เลเวล 30 = 2 เท่า · 60 = 3.5 เท่า
 export function createAction(sim) {
   let seed = (sim.world.seed ^ 0x5bd1e995) | 0;
   return {
@@ -57,8 +60,8 @@ const M = (a, p) => {
   const m = mods(a.bag, p.cls);
   if (a.buff.awake > 0) { m.atk *= awakePow(awakeLv(a.bag)); m.speed *= 1.2; m.cd *= 0.7; }
   if (PATHS[p.nation].spd) m.speed *= PATHS[p.nation].spd;                      // สายสัตว์ป่าเร็วที่สุด
-  if (a.form === "beast") { m.speed *= 1.35; m.atk *= 1.25; }
-  else if (a.form === "dragon") { m.atk *= dragonMul(dragonLv(a.bag)); m.taken *= 0.5; m.speed *= 1.25; }
+  if (a.form === "beast") { m.speed *= 1.35; m.atk *= 1.15; }
+  else if (a.form === "dragon") { m.atk *= dragonMul(dragonLv(a.bag)); m.taken *= 0.65; m.speed *= 1.25; }
   if (a.buff.scales > 0) m.taken *= 0.5;
   if (a.stored) m.atk *= 1 + Math.min(0.3, a.stored * 0.02);                   // เงาที่เก็บไว้ในร่างเสริมพลังโจมตี
   if (a.mounted) { const mt = mountOf(a.bag); m.speed *= mt ? mountSpeed(mt.lvl, mt.kind) : 1.5; }
@@ -96,7 +99,7 @@ const BOSSY = { boss: 1, dgboss: 1, wboss: 1, gate: 1 };
 export const skillOpen = (a, i) => skLv(a.bag, i) > 0;
 // สายมังกร: ทองในคลังทุก 200 เพิ่มพลัง 2% สูงสุด 20%
 const hoard = (a, p) => (PATHS[p.nation].hoard ? 1 + Math.min(0.2, Math.floor((a.sim.nations[p.nation].gold || 0) / 200) * 0.02) : 1);
-const power = (a, p) => (CLASSES[p.cls].atk.dmg + (p.lvl - 1) * 2 + a.bag.weapon * 3 + eqStat(a, "atk")) * PATHS[p.nation].dmg * heroMul(a.sim.nations[p.nation]) * hoard(a, p) * M(a, p).atk * (a.rm ? a.rm.pow : 1) * (a.buff.frenzy > 0 ? 1.6 : 1);
+const power = (a, p) => (CLASSES[p.cls].atk.dmg + (p.lvl - 1) * 2 + a.bag.weapon * 3 + eqStat(a, "atk")) * PATHS[p.nation].dmg * heroMul(a.sim.nations[p.nation]) * hoard(a, p) * M(a, p).atk * (a.rm ? a.rm.pow : 1) * (a.buff.frenzy > 0 ? 1.35 : 1);
 
 export function enter(a, person) {
   a.hero = person; a.fallen = null;
@@ -104,6 +107,7 @@ export function enter(a, person) {
   skSync(a.bag); gearSync(a.bag); a.mp = manaMax(a.bag, person.lvl); a.form = null; a.formCd = 0; a.order = "follow"; a.razeAcc = {};
   a.atkCd = a.skillCd = a.guard = a.swing = 0; a.pcd = [0, 0, 0, 0]; a.fcd = [0, 0, 0, 0]; a.buff = {}; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0;
   a.allies = []; a.seq.length = 0; a.wcls = a.base = a.ctx = null; a.lockT = a.swapCd = a.hitN = 0; a.chain = { step: 0, t: -9, last: "" };
+  shadeSync(a); a.syncT = 5;
   a.army.forEach((u, i) => { if (!u.sum) u.sum = u.tint === "shadow" ? "shadow" : "undead"; if (!u.dead && !u.in && MONSTERS[u.kind]) fieldUnit(a, u, person.x + Math.cos(i * 2.1) * 1.5, person.y + Math.sin(i * 2.1) * 1.5); });
   { const L = crewOf(a.bag), back = L.length * 30 + (a.bag.pet ? 30 : 0); if (back) { a.bag.gold += back; L.length = 0; delete a.bag.pet; say(a, person.x, person.y - 2.4, `ระบบลูกน้องและสัตว์เลี้ยงปิดแล้ว คืนทอง ${back}`, "#ffd24a"); } }   // ไม่มีมอนเป็นพวกแล้ว
 }
@@ -140,10 +144,10 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   a.cave = { n, tile, idx, floor, name, back: { x: p.x, y: p.y }, exit: { x: 24.5, y: 44.5 }, boss: { x: 24.5, y: 6.5 }, won: false, inst: inst || null };
   p.x = 24.5; p.y = 43.5; a.allies.forEach((u, i) => { u.x = 23.5 + (i % 3); u.y = 44.5; });
   const kinds = CAVE_KINDS[idx % 3], lvl = inst ? inst.lvl : floor * 2 + Math.floor(T0 / 2), soft = lvl <= 3 ? 0.6 : lvl <= 6 ? 0.8 : 1;   // ถ้ำและด่านเลเวลต้นเบาลง ให้ผู้กล้าใหม่ฝึกได้
-  if (inst) { const B = inst.boss, hp = Math.round(B.hp); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: 24.5, y: 6.5, hp, max: hp, elite: true, dmg: B.dmg, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name }); }
+  if (inst) { const B = inst.boss, hp = Math.round(B.hp * lvHp(lvl) * lvBoss(lvl)); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: 24.5, y: 6.5, hp, max: hp, elite: true, dmg: B.dmg * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name }); }
   for (let i = 1; i < rooms.length - 1; i++) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
-    const r = rooms[i], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < (soft < 1 ? 0.1 : 0.2), hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * (elite ? 2.2 : 1));
-    a.monsters.push({ id: a.nextId++, kind, lvl, x: r.x + (rnd() - 0.5) * (r.w - 2) + 0.5, y: r.y + (rnd() - 0.5) * (r.h - 2) + 0.5, hp, max: hp, elite, dmg: def.dmg * HARD_DMG * soft * (1 + 0.3 * (lvl - 1)) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
+    const r = rooms[i], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < (soft < 1 ? 0.1 : 0.2), hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * (elite ? 2.2 : 1));
+    a.monsters.push({ id: a.nextId++, kind, lvl, x: r.x + (rnd() - 0.5) * (r.w - 2) + 0.5, y: r.y + (rnd() - 0.5) * (r.h - 2) + 0.5, hp, max: hp, elite, dmg: def.dmg * HARD_DMG * soft * (1 + 0.3 * (lvl - 1)) * lvDmg(lvl) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
   }
   if (inst && inst.mod === "fierce") for (const m of a.monsters) m.dmg *= 1.35;
   a.cave.ak = !inst ? 1 : inst.tag === "gate" ? 3 : inst.tag === "tower" ? 2 : 1;      // มอนในเกตโหด ×3 · ในหอคอยนิรันดร์ ×2 (บอส ×4 อยู่แล้วจากค่าตั้งต้น)
@@ -194,8 +198,8 @@ function spawn(a) {
   const cz = cursed(a.sim, x | 0, y | 0);
   const elite = a.rand() < (cz ? 0.35 : 0.18) * (lvl <= 1 ? 0.3 : lvl === 2 ? 0.6 : 1) * (ring0 >= 2 && weatherOf(a.sim) !== "clear" ? 1.6 : 1);                    // จ่าฝูง: ถึกและแรงกว่า ให้ของมากกว่า
   const ease = lvl <= 1 ? 0.45 : lvl === 2 ? 0.65 : lvl === 3 ? 0.85 : 1;      // มอนเลเวล 1 ถึง 2 หน้าเมืองเบากว่า ให้ผู้กล้าเลเวลต้นพอล่าได้
-  const lv2 = lvl + (cz ? 3 : 0), hp = Math.round(def.hp * HARD_HP * ease * (1 + 0.4 * (lv2 - 1)) * (elite ? 2.4 : 1));
-  a.monsters.push({ id: a.nextId++, kind, lvl, x, y, hp, max: hp, elite, dmg: def.dmg * HARD_DMG * ease * (1 + 0.3 * (lvl - 1)) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
+  const lv2 = lvl + (cz ? 3 : 0), hp = Math.round(def.hp * HARD_HP * ease * (1 + 0.4 * (lv2 - 1)) * lvHp(lv2) * (elite ? 2.4 : 1));
+  a.monsters.push({ id: a.nextId++, kind, lvl, x, y, hp, max: hp, elite, dmg: def.dmg * HARD_DMG * ease * (1 + 0.3 * (lvl - 1)) * lvDmg(lvl) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
 }
 
 export function hit(a, m, dmg, kx, ky) {
@@ -225,13 +229,13 @@ export function hit(a, m, dmg, kx, ky) {
     if (rx) { k *= REACT_MUL; say(a, m.x, m.y - 1.5, rx, ELEMENTS[a.el].color); if (a.el === "shock" || had === "shock") m.cd = Math.max(m.cd, 1.2); a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 0.8 }); }
     dmg = Math.round(dmg * k);
   }
-  if (m.frozen > 0 && !m.pvp && PATHS[p.nation].id === "ice") { dmg = Math.round(dmg * 1.4); if (!(m.shat > a.now)) { m.shat = a.now + 1; say(a, m.x, m.y - 2, "แตกละเอียด!", "#c8f0ff"); } }
+  if (m.frozen > 0 && !m.pvp && PATHS[p.nation].id === "ice") { dmg = Math.round(dmg * 1.25); if (!(m.shat > a.now)) { m.shat = a.now + 1; say(a, m.x, m.y - 2, "แตกละเอียด!", "#c8f0ff"); } }
   if (m.beast && m.beast.sh) { dmg = Math.max(1, Math.round(dmg * 0.1)); if (!(m.shSay > a.now)) { m.shSay = a.now + 1.5; say(a, m.x, m.y - 3, "เกราะ! ไปทำลายเสาพลัง", "#9fd0ff"); } }
   else if (m.beast && m.beast.brk > a.sim.t) dmg = Math.round(dmg * 1.5);
   if (m.pyl) { const pe = m.pyl.b.sh && m.pyl.b.sh.py[m.pyl.k] && m.pyl.b.sh.py[m.pyl.k].el; if (a.el && a.el !== pe) dmg *= 2; else if (a.el && a.el === pe) { dmg = Math.round(dmg * 0.5); say(a, m.x, m.y - 2.6, "ธาตุเดียวกับเสา ไม่ค่อยเข้า", "#b0b0b0"); } }
   if (!(a.buff.awake > 0)) a.rage = Math.min(100, a.rage + 2);
   if (hm.leech && p.hp > 0) p.hp = Math.min(maxHp(a, p), p.hp + Math.max(1, Math.round(dmg * hm.leech)));
-  if (a.buff.hunt > 0 && m.hp < m.max * 0.4) dmg *= 2;
+  if (a.buff.hunt > 0 && m.hp < m.max * 0.4) dmg = Math.round(dmg * 1.5);
   a.dealt += dmg;
   if (m.pvp) {                                       // คู่ต่อสู้เป็นผู้เล่นอีกคน: ส่งความเสียหายไปให้เครื่องเขาตัดสิน ไม่ฆ่าที่นี่
     m.pvpDmg = (m.pvpDmg || 0) + dmg; m.flash = 0.14;
@@ -282,7 +286,39 @@ function addAlly(a, kind, name, x, y, hp, dmg, speed, life, tint) {
 }
 // ลูกน้องถาวร (a.army): ทหารเงา ศพคืนชีพ โกเลมน้ำแข็ง แมลงสาบ · ออกสนามเป็นพวกพ้องที่ชี้กลับมาที่ src
 function fieldUnit(a, u, x, y) { const al = addAlly(a, u.kind, u.name, x, y, u.max, u.dmg, u.speed, Infinity, u.tint); al.src = u; return al; }
-export const sumLeft = (a, sum) => sumCap(a.bag, sum) - a.army.filter(u => u.sum === sum).length;
+export const sumLeft = (a, sum) => sumCap(a.bag, sum) - a.army.filter(u => u.sum === sum && u.pid === undefined).length;   // ไม่นับเงาที่เป็นประชาชน
+// สายเงา: ประชาชนที่เป็นเงาทุกตนเป็นทหารในกองทัพเงาด้วย (เป็นทั้งประชาชนและทหาร) ผูกกับคนในเมืองด้วย pid
+// ไม่จำกัดจำนวน · เริ่มต้นอยู่ในร่าง · ล้มในสนามแค่ล้ม (คนในเมืองไม่ตาย) ฟื้นด้วยสกิลคืนเงา · ออกสนามพร้อมกันได้ไม่เกิน SHADE_FIELD
+export const SHADE_FIELD = 30;
+function citizenStats(a, q) {
+  const p = a.hero, def = MONSTERS[q.shade] || MONSTERS.skeleton, L = Math.max(1, q.lvl || 1), k = 0.85 * (q.elite ? 1.4 : 1);
+  return { max: Math.round(Math.min(maxHp(a, p) * 4, def.hp * HARD_HP * (1 + 0.35 * (L - 1)) * lvHp(L) * k)), dmg: Math.min(power(a, p) * 2.5, def.dmg * HARD_DMG * (1 + 0.3 * (L - 1)) * lvDmg(L) * k), speed: (def.speed || 2.5) + 1 };
+}
+export function shadeSync(a) {
+  const p = a.hero; if (!p || !PATHS[p.nation] || PATHS[p.nation].id !== "shadow") return 0;
+  const live = new Map(); for (const q of a.sim.people) if (q.alive && q.nation === p.nation && q.shade && q !== p) live.set(q.id, q);
+  for (let i = a.army.length - 1; i >= 0; i--) { const u = a.army[i]; if (u.pid === undefined) continue; const q = live.get(u.pid);
+    if (!q) { a.army.splice(i, 1); for (let j = a.allies.length - 1; j >= 0; j--) if (a.allies[j].src === u) a.allies.splice(j, 1); continue; }
+    const st = citizenStats(a, q); u.max = st.max; u.dmg = st.dmg; u.name = q.name; live.delete(u.pid); }
+  // เงาส่วนตัวชนิดเดียวกันที่ยังไม่ผูก (เช่น เซฟเก่าที่เงาเดียวกันเป็นทั้งเงาส่วนตัวและประชาชน) ผูกกับคนในเมืองแทนการสร้างซ้ำ
+  const free = a.army.filter(u => u.sum === "shadow" && u.pid === undefined); let n = 0;
+  for (const [id, q] of live) {
+    const kind = MONSTERS[q.shade] ? q.shade : "skeleton", j = free.findIndex(u => u.kind === kind);
+    if (j >= 0) { const u = free.splice(j, 1)[0]; Object.assign(u, citizenStats(a, q)); u.pid = id; u.name = q.name; continue; }
+    a.army.push({ sum: "shadow", kind, name: q.name, ...citizenStats(a, q), tint: "shadow", pid: id, in: true }); n++;
+  }
+  return n;
+}
+// เงาที่เพิ่งสกัดได้กลายเป็นประชาชนแล้ว: ผูกทหารตัวนั้นกับคนในเมือง (ถ้าระบบซิงก์สร้างตัวซ้ำไว้ก่อน ลบตัวซ้ำ)
+export function shadeLink(a, u, pid) {
+  if (!u || pid === undefined) return; u.pid = pid;
+  for (let i = a.army.length - 1; i >= 0; i--) { const o = a.army[i]; if (o !== u && o.pid === pid) { a.army.splice(i, 1); for (let j = a.allies.length - 1; j >= 0; j--) if (a.allies[j].src === o) a.allies.splice(j, 1); } }
+}
+// ส่งเงากลับเมืองไม่สำเร็จ และกองทัพเงาส่วนตัวเต็ม: เงาตัวนั้นสลายไป
+export function shadeDrop(a, u) {
+  if (!u || u.pid !== undefined || sumLeft(a, "shadow") >= 0) return false;
+  const i = a.army.indexOf(u); if (i >= 0) a.army.splice(i, 1); for (let j = a.allies.length - 1; j >= 0; j--) if (a.allies[j].src === u) a.allies.splice(j, 1); return true;
+}
 function recruit(a, sum, c, k, name, tint) {          // ลูกน้องจากศพ: แรงตามตอนมีชีวิต แต่ไม่เกินเพดานเทียบกับตัวจักรพรรดิ (กันบอสโลกกลายเป็นลูกน้อง)
   const p = a.hero, def = MONSTERS[c.kind] || MONSTERS.skeleton;
   const u = { sum, kind: MONSTERS[c.kind] ? c.kind : "skeleton", name, max: Math.round(Math.min(maxHp(a, p) * 4, c.max * k)), dmg: Math.min(power(a, p) * 2.5, c.dmg * k), speed: (def.speed || 2.5) + 1, tint };
@@ -334,11 +370,11 @@ function setSt(a, m, cx, dmg) {
 function finisher(a, m, st, dmg) {
   st.fin = 1; const S = STATUS[st.k], p = a.hero, pv = m.pvp;
   say(a, m.x, m.y - 2.3, `${S.fin}!`, S.color); a.finT = a.now + 1.4; a.finName = S.fin; a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 1.3 });
-  if (st.k === "frozen" || st.k === "burn") { a.proc = true; for (const o of a.monsters) if (o !== m && o.hp > 0 && Math.hypot(o.x - m.x, o.y - m.y) < 2.6) hit(a, o, dmg * 0.6, 0, 0); a.proc = false; a.events.push({ type: st.k === "frozen" ? "frost" : "firestorm", x: m.x, y: m.y, size: 2.6 }); return pvpK(1.3, pv); }
-  if (st.k === "air") { if (!pv) m.cc = (m.cc || 0) + 0.6; return pvpK(1.3, pv); }
+  if (st.k === "frozen" || st.k === "burn") { a.proc = true; for (const o of a.monsters) if (o !== m && o.hp > 0 && Math.hypot(o.x - m.x, o.y - m.y) < 2.6) hit(a, o, dmg * 0.5, 0, 0); a.proc = false; a.events.push({ type: st.k === "frozen" ? "frost" : "firestorm", x: m.x, y: m.y, size: 2.6 }); return pvpK(1.2, pv); }
+  if (st.k === "air") { if (!pv) m.cc = (m.cc || 0) + 0.6; return pvpK(1.2, pv); }
   if (st.k === "poison") { if (m.dot) m.dot.d *= 2; return pvpK(1.2, pv); }
-  if (st.k === "curse") { if (p) p.hp = Math.min(maxHp(a, p), p.hp + Math.round(dmg * (pv ? 0.15 : 0.3))); return pvpK(1.3, pv); }
-  return pvpK(1.5, pv);                              // ตรึง ล้ม มึน: ตีซ้ำแรงขึ้น
+  if (st.k === "curse") { if (p) p.hp = Math.min(maxHp(a, p), p.hp + Math.round(dmg * (pv ? 0.15 : 0.3))); return pvpK(1.2, pv); }
+  return pvpK(1.3, pv);                              // ตรึง ล้ม มึน: ตีซ้ำแรงขึ้น
 }
 // ใช้สกิลต่างท่ากันภายใน 3 วินาที ขั้นคอมโบเพิ่ม (สลับอาวุธก็นับ)
 function chainStep(a, key) { const c = a.chain; if (a.now - c.t < 3) { if (c.last !== key) c.step = Math.min(CHAIN_K.length - 1, c.step + 1); } else c.step = 0; c.t = a.now; c.last = key; }
@@ -462,9 +498,10 @@ function pathSkill(a, i) {
         const base = Math.max(0.05, Math.min(0.95, 0.85 - 0.15 * (c.lvl - p.lvl) + 0.02 * L)), ch = c.boss ? Math.max(0.25, base * 0.6) : base;   // ยิ่งเก่งกว่าเรายิ่งติดยาก · บอสอย่างน้อย 25%
         if (a.rand() > ch) { if (c.boss) { say(a, c.x, c.y - 0.8, `สกัดบอสไม่สำเร็จ (โอกาส ${Math.round(ch * 100)}%) ศพยังอยู่ ลองใหม่ได้`, "#b9a8ff"); continue; } a.corpses.splice(a.corpses.indexOf(c), 1); say(a, c.x, c.y - 0.8, "สกัดไม่สำเร็จ", "#8a86a8"); continue; }
         a.corpses.splice(a.corpses.indexOf(c), 1);
-        if (a.onRaise) a.onRaise(c);                 // เงาทุกตนที่สกัดได้ ถูกส่งกลับเมืองไปเป็นประชากรด้วย (สายเงาไม่มีลูกเอง)
-        if (sumLeft(a, "shadow") <= 0) { say(a, c.x, c.y - 0.8, "กองทัพเงาเต็ม ส่งกลับเมือง", "#b9a8ff"); continue; }
-        recruit(a, "shadow", c, 0.85, `เงา${(MONSTERS[c.kind] || MONSTERS.skeleton).name}`, "shadow"); ev("soul", c.x, c.y, 1);
+        // เงาทุกตนที่สกัดได้ส่งกลับเมืองไปเป็นประชาชน (สายเงาไม่มีลูกเอง) และเป็นทหารด้วย · เมืองรับไม่ได้ (บ้านเต็ม ครบโควตาวันนี้) จึงนับเป็นเงาส่วนตัวที่มีเพดาน
+        if (!a.onRaise && sumLeft(a, "shadow") <= 0) { say(a, c.x, c.y - 0.8, "กองทัพเงาเต็ม", "#b9a8ff"); continue; }
+        const al = recruit(a, "shadow", c, 0.85, `เงา${(MONSTERS[c.kind] || MONSTERS.skeleton).name}`, "shadow"); ev("soul", c.x, c.y, 1);
+        if (a.onRaise) a.onRaise(c, al.src);
         say(a, c.x, c.y - 0.8, "ลุกขึ้นมา", "#b9a8ff");
       }
       break;
@@ -472,7 +509,7 @@ function pathSkill(a, i) {
     case "revive": {
       const dead = a.army.filter(u => u.sum === "shadow" && u.dead), hurt = a.allies.filter(u => u.src && u.src.sum === "shadow" && u.hp < u.max);
       if (!dead.length && !hurt.length) return fail("ไม่มีเงาให้ฟื้น");
-      const extra = dead.length * 6; if (a.mp < skMp(sk, L) + extra) return fail(`มานาไม่พอ (ต้องใช้ ${skMp(sk, L) + extra})`);
+      const extra = Math.min(60, dead.length * 6); if (a.mp < skMp(sk, L) + extra) return fail(`มานาไม่พอ (ต้องใช้ ${skMp(sk, L) + extra})`);
       a.mp -= extra;
       dead.forEach((u, k) => { u.dead = false; if (!u.in) { const al = fieldUnit(a, u, p.x + Math.cos(k * 2.1) * 1.6, p.y + Math.sin(k * 2.1) * 1.6); ev("soul", al.x, al.y, 1); } });
       for (const u of hurt) u.hp = u.max;
@@ -510,7 +547,7 @@ function pathSkill(a, i) {
       const d = Math.hypot(t.x - p.x, t.y - p.y) || 1;
       if (t.pvp) hit(a, t, base * 5 * frac, (t.x - p.x) / d, (t.y - p.y) / d);
       else if (big) hit(a, t, base * (6 + L * 0.5) * frac, (t.x - p.x) / d, (t.y - p.y) / d);
-      else hit(a, t, t.hp * 3 + 1e5, (t.x - p.x) / d, (t.y - p.y) / d);
+      else hit(a, t, t.hp * 1.25 + 10, (t.x - p.x) / d, (t.y - p.y) / d);
       say(a, t.x, t.y - 2.2, "ปลิดชีพ!", "#ff5a4a"); ev("crit", t.x, t.y - 0.4, 1.4, dir); ev("slash", t.x, t.y - 0.4, 2.6, dir); break;
     }
     /* ---------- โรคระบาด ---------- */
@@ -544,31 +581,31 @@ function pathSkill(a, i) {
     /* ---------- ไฟ ---------- */
     case "fireball": a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(dir) * 13, vy: Math.sin(dir) * 13, life: 0.7, dmg: base * 2.2, splash: 2.2, kind: "fireball", burn: base * 0.4 }); break;
     case "flame": {
-      const R = 6 + L * 0.2; sweep(a, p.x, p.y, R, base * 2.4, dir, 0.45);
+      const R = 6 + L * 0.2; sweep(a, p.x, p.y, R, base * 2, dir, 0.45);
       for (let k = 1; k <= 3; k++) zone("fire", p.x + fx * k * 1.8, p.y + fy * k * 1.8, 1.4, 4, base * 0.25);
       ev("flame", p.x, p.y - 0.4, R, dir); scorch(a, p.x + fx * R * 0.5, p.y + fy * R * 0.5, R * 0.45, base * 2); break;
     }
     case "thorns": a.buff.thorns = 10; ev("form", p.x, p.y, 1.2); break;
-    case "meteor": { const zx = tgt ? tgt.x : p.x + fx * 4, zy = tgt ? tgt.y : p.y + fy * 4; zone("meteor", zx, zy, 6, 6, base * 1.6); scorch(a, zx, zy, 6, base * 4); ev("firestorm", zx, zy, 4); break; }
+    case "meteor": { const zx = tgt ? tgt.x : p.x + fx * 4, zy = tgt ? tgt.y : p.y + fy * 4; zone("meteor", zx, zy, 6, 6, base * 1.3); scorch(a, zx, zy, 6, base * 3); ev("firestorm", zx, zy, 4); break; }
     /* ---------- มังกร: ร่างมนุษย์ ---------- */
-    case "breath": sweep(a, p.x, p.y, 6, base * 3, dir, 0.6); ev("flame", p.x, p.y - 0.4, 6, dir); break;
+    case "breath": sweep(a, p.x, p.y, 6, base * 2.5, dir, 0.6); ev("flame", p.x, p.y - 0.4, 6, dir); break;
     case "tail": sweep(a, p.x, p.y, 3.2, base * 1.8); for (const m of foes(3.6)) knock(m, 11); ev("roar", p.x, p.y, 3.2); break;
     case "roar": { for (const m of a.monsters) if (Math.hypot(m.x - p.x, m.y - p.y) < 7 && (m.lvl <= p.lvl + 1 && m.kind !== "boss")) m.fear = 4; ev("roar", p.x, p.y, 6); break; }
     case "scales": a.buff.scales = 10; ev("form", p.x, p.y, 1.5); break;
     /* ---------- มังกร: ร่างมังกร ---------- */
     case "dfire": {
-      const R = 8 + L * 0.3; sweep(a, p.x, p.y, R, base * 3.5, dir, 0.55);
+      const R = 8 + L * 0.3; sweep(a, p.x, p.y, R, base * 2.6, dir, 0.55);
       for (let k = 1; k <= 4; k++) zone("fire", p.x + fx * k * 2, p.y + fy * k * 2, 1.8, 5, base * 0.35);
       ev("flame", p.x, p.y - 0.8, R, dir); scorch(a, p.x + fx * R * 0.5, p.y + fy * R * 0.5, R * 0.5, base * 3); break;
     }
-    case "gust": sweep(a, p.x, p.y, 6, base * 2); for (const m of foes(6.5)) { knock(m, 13); freeze(m, 1); } ev("roar", p.x, p.y, 6); break;
+    case "gust": sweep(a, p.x, p.y, 6, base * 1.5); for (const m of foes(6.5)) { knock(m, 13); freeze(m, 1); } ev("roar", p.x, p.y, 6); break;
     case "dive": {
       const tx = tgt ? tgt.x : p.x + fx * 5, ty = tgt ? tgt.y : p.y + fy * 5; ev("form", p.x, p.y, 1.5);
       if (walkable(a, tx - fx * 0.6, ty - fy * 0.6, true)) { p.x = tx - fx * 0.6; p.y = ty - fy * 0.6; }
-      sweep(a, p.x, p.y, 4, base * 4); for (const m of foes(4.5)) knock(m, 8); ev("quake", p.x, p.y, 4); break;
+      sweep(a, p.x, p.y, 4, base * 3); for (const m of foes(4.5)) knock(m, 8); ev("quake", p.x, p.y, 4); break;
     }
     case "crush": {
-      const R = crushR(dragonLv(a.bag)); sweep(a, p.x, p.y, 5, base * 5); ev("quake", p.x, p.y, Math.max(5, R));
+      const R = crushR(dragonLv(a.bag)); sweep(a, p.x, p.y, 5, base * 3.5); ev("quake", p.x, p.y, Math.max(5, R));
       if (R > 0 && !a.cave) { if (a.onCrush) a.onCrush(p.x, p.y, R); say(a, p.x, p.y - 3, "ภูผาถล่ม!", "#ffb46a"); }
       else if (!R) say(a, p.x, p.y - 3, "อัปร่างมังกรถึงขั้น 50 จึงทำลายภูเขาได้", "#b9b4d8");
       break;
@@ -582,12 +619,13 @@ function pathSkill(a, i) {
 export function special(a) {
   const p = a.hero; if (!p) return false; const P = PATHS[p.nation];
   if (P.id === "shadow") {
+    shadeSync(a);
     const out = a.allies.filter(u => u.src && u.src.sum === "shadow");
     if (out.length) { for (const u of out) { if (!a.army.includes(u.src)) a.army.push(u.src); u.src.in = true; a.allies.splice(a.allies.indexOf(u), 1); a.events.push({ type: "soul", x: u.x, y: u.y, size: 1 }); } say(a, p.x, p.y - 2.4, `เก็บเงาเข้าร่าง ${out.length} ตน`, "#b9a8ff"); a.events.push({ type: "dark", x: p.x, y: p.y, size: 2 }); return true; }
-    const inn = a.army.filter(u => u.sum === "shadow" && u.in && !u.dead);
+    const all = a.army.filter(u => u.sum === "shadow" && u.in && !u.dead), inn = all.slice(0, SHADE_FIELD);
     if (!inn.length) { const fell = a.army.filter(u => u.sum === "shadow" && u.dead).length; say(a, p.x, p.y - 2, fell ? `เงาล้มอยู่ ${fell} ตน · ใช้สกิลคืนเงาเพื่อฟื้น` : "ยังไม่มีเงาในร่าง", "#b9b4d8"); return false; }
     inn.forEach((u, k) => { u.in = false; let x = p.x + Math.cos(k * 1.3) * 1.8, y = p.y + Math.sin(k * 1.3) * 1.8; if (!walkable(a, x, y)) { x = p.x; y = p.y; } const al = fieldUnit(a, u, x, y); a.events.push({ type: "soul", x: al.x, y: al.y, size: 1 }); });
-    say(a, p.x, p.y - 2.4, `ปล่อยเงา ${inn.length} ตน`, "#b9a8ff"); return true;
+    say(a, p.x, p.y - 2.4, `ปล่อยเงา ${inn.length} ตน${all.length > inn.length ? ` · อีก ${all.length - inn.length} ตนรอในร่าง (ออกได้ครั้งละ ${SHADE_FIELD})` : ""}`, "#b9a8ff"); return true;
   }
   if (!P.form || a.formCd > 0 || a.swim) return false;
   if (!formOpen(a.bag, p.nation)) { say(a, p.x, p.y - 2, `${P.form.name}ปลดที่เลเวล ${P.form.lvl}`, "#b9b4d8"); return false; }
@@ -622,7 +660,7 @@ function hurtHero(a, m) {
   if (a.buff.icearmor > 0) { dmg = Math.ceil(dmg * 0.65); freeze(m, 1.2); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); }
   { const hm = M(a, p); dmg = Math.max(1, Math.round(dmg * hm.taken)); if (dmg >= p.hp && hm.second && !(a.second > 0)) { a.second = hm.second; p.hp = Math.round(maxHp(a, p) * 0.3) + dmg; say(a, p.x, p.y - 2, "ลมหายใจสุดท้าย!", "#ffe27a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); } }
   if (a.buff.scales > 0 && m.id !== undefined && m.hp > 0) hit(a, m, dmg * 0.3, 0, 0);
-  if (a.buff.thorns > 0 && m.id !== undefined && m.hp > 0) { hit(a, m, power(a, p) * 1.2, 0, 0); a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 0.7 }); }
+  if (a.buff.thorns > 0 && m.id !== undefined && m.hp > 0) { hit(a, m, power(a, p) * 0.45, 0, 0); a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 0.7 }); }
   if (gsp.thorns && m.id !== undefined && m.hp > 0 && !m.pvp) { a.proc = true; hit(a, m, dmg * gsp.thorns, 0, 0); a.proc = false; }    // เกราะหนัก: หนามเหล็ก
   p.hp -= dmg; a.calm = 0; a.hurt = 0.25; a.mounted = false; if (!(a.buff.awake > 0)) a.rage = Math.min(100, a.rage + 5);
   say(a, p.x, p.y - 1.2, `-${dmg}`, "#ff6a5a");
@@ -803,6 +841,7 @@ export function update(a, dt, input) {
   for (let i = 0; i < 4; i++) { a.pcd[i] -= dt; a.fcd[i] -= dt; }
   for (const k in a.wcd) for (let i = 0; i < 4; i++) a.wcd[k][i] -= dt;
   a.swapCd -= dt; a.lockT -= dt; if (a.wcls && p.cls !== a.wcls) p.cls = a.wcls;      // อาวุธรองที่สลับอยู่
+  a.syncT = (a.syncT || 0) - dt; if (a.syncT <= 0) { a.syncT = 5; shadeSync(a); }
   a.formCd -= dt; a.stored = a.fell = 0; for (const u of a.army) { if (u.in && !u.dead) a.stored++; if (u.dead) a.fell++; }
   { const mx = manaMax(a.bag, p.lvl);                // มานา: ฟื้นตามปัญญา (นอกการต่อสู้เร็ว 2 เท่า) · ร่างมังกรกินมานาต่อเนื่อง
     if (a.form === "dragon") { a.mp -= 2 * (1 - dragonLv(a.bag) / 200) * dt; if (a.mp <= 0) { a.mp = 0; a.form = null; a.formCd = 2; say(a, p.x, p.y - 2.4, "มานาหมด คืนร่างมนุษย์", "#7fb8ff"); a.events.push({ type: "form", x: p.x, y: p.y, size: 1.5 }); } }
@@ -948,7 +987,7 @@ export function update(a, dt, input) {
       m.slamT = (m.slamT === undefined ? 4 : m.slamT) - dt;
       if (m.slamT <= 0) { m.slamT = m.rage ? 3.5 : 6; a.hazards.push({ x: p.x, y: p.y, r: 2.6, t: 1.3, max: 1.3, dmg: m.dmg * 1.6, m }); if (m.rage) a.hazards.push({ x: m.x, y: m.y, r: 3.6, t: 1.8, max: 1.8, dmg: m.dmg * 1.3, m }); }
       if (!m.called && m.hp < m.max * 0.5) { m.called = true; say(a, m.x, m.y - 2.4, "เรียกลูกสมุน!", "#ff9a8a"); const kd = a.cave ? CAVE_KINDS[a.cave.idx % 3][0] : "skeleton", df = MONSTERS[kd];
-        for (let j = 0; j < 3; j++) { const ak = a.cave && a.cave.ak || 1, hp = Math.round(df.hp * HARD_HP * ak * (1 + 0.35 * (m.lvl - 1))); a.monsters.push({ id: a.nextId++, kind: kd, lvl: m.lvl, x: m.x + Math.cos(j * 2.1) * 2, y: m.y + Math.sin(j * 2.1) * 2, hp, max: hp, dmg: df.dmg * HARD_DMG * 0.7 * ak * (1 + 0.3 * (m.lvl - 1)), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, alert: 20 }); } }
+        for (let j = 0; j < 3; j++) { const ak = a.cave && a.cave.ak || 1, hp = Math.round(df.hp * HARD_HP * ak * (1 + 0.35 * (m.lvl - 1)) * lvHp(m.lvl)); a.monsters.push({ id: a.nextId++, kind: kd, lvl: m.lvl, x: m.x + Math.cos(j * 2.1) * 2, y: m.y + Math.sin(j * 2.1) * 2, hp, max: hp, dmg: df.dmg * HARD_DMG * 0.7 * ak * (1 + 0.3 * (m.lvl - 1)) * lvDmg(m.lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, alert: 20 }); } }
       if (!m.rage && m.hp < m.max * 0.25) { m.rage = true; m.dmg *= 1.4; say(a, m.x, m.y - 2.4, "คลั่ง!", "#ff4a3a"); a.events.push({ type: "blast", x: m.x, y: m.y, size: 2 }); }
     }
     if (m.kx || m.ky) { moveBy(a, m, m.kx * dt, m.ky * dt); m.kx *= 0.8; m.ky *= 0.8; if (Math.abs(m.kx) + Math.abs(m.ky) < 0.2) m.kx = m.ky = 0; }
