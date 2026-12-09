@@ -576,5 +576,21 @@ console.log("ผ่าน");
   s.realm.t0 -= 40 * YEAR; run(61); A.cataPts = 0; A.pop = Math.max(A.pop, 6); run(1440 + 60); if (!(S.cata && S.cata.wave >= 1)) throw new Error("ต้องมีระลอกอสูร");
   if (!s.nations.some(q => (q.cataPts || 0) < 0)) throw new Error("ประตูยังเปิดต้องเสียเกียรติยศ");
   console.log(`มหากาพย์ 2: แม่ทัพสกิล ${CHAMP_SKILLS[2].name} กอง 5 คน · ${DEITIES[1].name} · เกาะ ${S.isles.map(q => q.name).join(" ")} · ทายาท ${h2.name} ขึ้นครองเป็นองค์ที่ ${A.gen}`);
+  // สิ่งปลูกสร้างเสริม · อาวุธของนักสู้ · ร่างเงา
+  { const { lifeMax } = await import("../src/war.js"); const { WEAPONS, BUILD, WORKS } = await import("../src/config.js"); const { capacity } = await import("../src/economy.js");
+    if (WORKS.some(k => !BUILD[k])) throw new Error("สิ่งปลูกสร้างใหม่ไม่ครบ");
+    const c0 = capacity(s, A); for (const k of WORKS) bld(1, k, 11, 11); if (capacity(s, A) !== c0 + 150) throw new Error("ยุ้งฉางต้องเพิ่มความจุ");
+    const f = s.people.find(p => p.nation === 1 && p.alive && p.cls && !p.champ && (p.lvl || 1) < 9); const l0 = f.lvl || 1, w0 = A.wood, r0 = A.renown || 0; A.gold = 1000;
+    while (s.t % 1440 !== 1) run(1); run(1440 * 3);
+    if (!(A.armory === 1) || !(A.wood !== w0) || !((A.renown || 0) > r0)) throw new Error("ผลรายวันของสิ่งปลูกสร้างผิด " + [A.armory, A.renown, r0]);
+    if (!s.people.some(p => p.nation === 1 && p.alive && p.cls && (p.lvl || 1) > 1)) throw new Error("ลานฝึกต้องเพิ่มเลเวล");
+    const g = s.people.find(p => p.nation === 1 && p.alive && p.cls && !p.champ && !p.undead); const m0 = lifeMax(g);
+    if (command(s, { type: "arm", nation: 1, person: g.id, item: 999 }).ok) throw new Error("ของไม่มีต้องสวมไม่ได้");
+    if (!s.buildings.some(b => b.nation === 1 && b.type === "smith")) bld(1, "smith", 12, 12);
+    A.wood = 500; A.iron = 500; A.gold = 500; const gg = A.gold; let ra = command(s, { type: "arm", nation: 1, person: g.id, item: 2 }); if (!ra.ok || g.gear.weapon !== 2 || !(A.gold < gg)) throw new Error("ตีอาวุธให้นักสู้ไม่ได้ " + ra.error);
+    const armor = WEAPONS.find(w => w.item.slot === "armor" && w.rank === 0 && w.tier === 3); ra = command(s, { type: "arm", nation: 1, person: g.id, item: armor.id, gift: true }); if (!ra.ok || !(lifeMax(g) > m0)) throw new Error("เกราะต้องเพิ่มพลังชีวิต");
+    const civ = s.people.find(p => p.nation === 1 && p.alive && !p.cls); if (civ && command(s, { type: "arm", nation: 1, person: civ.id, item: 2 }).ok) throw new Error("ชาวบ้านต้องสวมไม่ได้");
+    const N0 = s.nations[1]; const hp = s.people.find(p => p.nation === 1 && p.alive && p.cls); hp.controlled = true; N0.popCap = N0.pop + 5; N0.raisedDay = 0; const rr = command(s, { type: "raise", nation: 1, kind: "wolf" });
+    if (PATHS[1].noBirth) { if (!rr.ok || !s.people.some(p => p.shade === "wolf")) throw new Error("เงาต้องจำร่างเดิม " + rr.error); } hp.controlled = false; }
   console.log("มหากาพย์ 2: ผ่าน");
 }

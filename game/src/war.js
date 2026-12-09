@@ -1,19 +1,22 @@
 // สงครามตรง: สั่งคนของเราเข้าตีคน อาคาร หรือสัตว์ประหลาดของฝ่ายอื่น · พลังชีวิตของคนในตัวจำลอง · เมืองรองผลิตเฉพาะทางและส่งคาราวาน
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
-import { CFG, BUILD } from "./config.js";
+import { CFG, BUILD, WEAPONS, RULER } from "./config.js";
 import { passable } from "./world.js";
 import { armsBonus } from "./economy.js";
 import { allied, relate } from "./society.js";
-import { warMul, maxHp, bound, raze, lv } from "./realm.js";
+import { warMul, maxHp, bound, raze, lv, rulerRank } from "./realm.js";
+import { moodAll } from "./society.js";
 import { wed, band } from "./saga.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y), YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4;
 const adult = (s, p) => (s.t - p.born) / YEAR >= CFG.ADULT_AGE;
 // พลังชีวิตและพลังโจมตีของคนในตัวจำลอง (ไม่ใช่ร่างที่ผู้เล่นสิง): ชาวบ้านอ่อน นักสู้แกร่งตามเลเวล
-export const lifeMax = p => (30 + (p.cls ? 30 + (p.lvl || 1) * 8 : 0)) * (p.champ ? 2.5 : 1);
+// ของที่นักสู้สวม: p.gear = { weapon, armor, charm } เป็นรหัสของคราฟ
+const gearSum = (p, k) => { let v = 0; if (p.gear) for (const slot in p.gear) { const w = WEAPONS[p.gear[slot]]; if (w) v += w.item[k] || 0; } return v; };
+export const lifeMax = p => (30 + (p.cls ? 30 + (p.lvl || 1) * 8 : 0) + gearSum(p, "hp") + gearSum(p, "def") * 2) * (p.champ ? 2.5 : 1);
 export const lifeOf = p => (p.life === undefined ? lifeMax(p) : p.life);
 // แม่ทัพตีแรง 2 เท่า และนักสู้ที่อยู่ใกล้แม่ทัพของตัวเอง (6 ช่อง) ตีแรงขึ้น 25%
-const dmgOf = (s, p) => (p.cls ? 6 + (p.lvl || 1) * 2 : 2) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 * (p.champ === 2 && lifeOf(p) < lifeMax(p) / 2 ? 1.6 : 1) : aura(s, p));
+const dmgOf = (s, p) => ((p.cls ? 6 + (p.lvl || 1) * 2 : 2) + gearSum(p, "atk") * 0.5) * (1 + 0.15 * (s.nations[p.nation].armory || 0)) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 * (p.champ === 2 && lifeOf(p) < lifeMax(p) / 2 ? 1.6 : 1) : aura(s, p));
 function aura(s, p) { let k = 1; for (const q of s.people) if (q.champ && q.alive && q.nation === p.nation && hyp(q.x - p.x, q.y - p.y) <= 6) k = Math.max(k, q.champ === 3 ? 1.45 : 1.25); return k; }
 const inLand = (s, nat, x, y) => hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY || s.buildings.some(b => b.nation === nat.id && b.town && b.type !== "gone" && hyp(x - b.x, y - b.y) <= 18);
 
@@ -151,4 +154,32 @@ export function warCommand(s, nat, cmd, api) {
   if (p.state === "sleep") p.state = "idle";
   band(s, p, q => { if (!q.atk) { api.release(s, q); q.atk = { k: cmd.kind, id: cmd.id, n: foe }; q.order = -1; q.wait = 0; q.path = null; if (q.state === "sleep") q.state = "idle"; } });
   return { ok: true };
+}
+
+// สิ่งปลูกสร้างเสริม: ผลรายวัน
+export function dailyWorks(s, api) {
+  const day = Math.floor(s.t / CFG.DAY);
+  for (const nat of s.nations) {
+    const c = {}; for (const b of s.buildings) if (b.nation === nat.id) c[b.type] = (c[b.type] || 0) + 1;
+    nat.armory = Math.min(2, c.armory || 0);
+    if (c.tavern) { moodAll(s, nat, 2 * Math.min(2, c.tavern)); nat.gold = Math.max(0, nat.gold - 2 * c.tavern); }
+    if (c.sawmill) nat.wood += 12 * c.sawmill;
+    if (c.bank) { const g = Math.min(40 * c.bank, Math.floor(nat.gold * 0.02)); nat.gold += g; if (nat.today) nat.today.tax += g; }
+    if (c.monument) { moodAll(s, nat, 1); if (day % 3 === 0) nat.renown = (nat.renown || 0) + 1; }
+    if (c.dojo) { const f = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.controlled && !p.undead && (p.lvl || 1) < 10 && adult(s, p)).sort((a, b) => (a.lvl || 1) - (b.lvl || 1) || a.id - b.id).slice(0, 2 * c.dojo); for (const p of f) p.lvl = (p.lvl || 1) + 1; }
+  }
+}
+// ตีอาวุธให้นักสู้สวม (จ่ายของจากคลัง) หรือมอบของคราฟจากกระเป๋าผู้ปกครอง (gift)
+export function armCommand(s, nat, cmd) {
+  if (cmd.type !== "arm") return null;
+  const fail = error => ({ ok: false, error }), p = s.people.find(q => q.id === cmd.person), w = WEAPONS[cmd.item | 0];
+  if (!p || !p.alive || p.nation !== nat.id) return fail("ไม่ใช่ประชากรของคุณ");
+  if (!p.cls || p.undead) return fail("ต้องเป็นนักสู้ที่มีอาชีพแล้ว");
+  if (!w || !Number.isInteger(cmd.item)) return fail("ไม่มีของชิ้นนี้");
+  if (!s.buildings.some(b => b.nation === nat.id && b.type === "smith")) return fail("ต้องมีโรงตีเหล็กก่อน");
+  if (rulerRank(nat) < w.rank) return fail(`ต้องมียศ${RULER[w.rank].name}ขึ้นไป`);
+  if (!cmd.gift) { for (const k in w.cost) if ((nat[k] || 0) < w.cost[k]) return fail(`ของในคลังไม่พอสำหรับ${w.item.name}`); for (const k in w.cost) nat[k] -= w.cost[k]; }
+  if (!p.gear) p.gear = {};
+  p.gear[w.item.slot] = w.id; p.life = undefined;
+  return { ok: true, name: w.item.name, who: p.name };
 }

@@ -106,6 +106,7 @@ function walkable(a, x, y, hero) {
   if (!(x >= 0 && y >= 0 && x < n && y < n)) return false;
   const t = w.tile[(y | 0) * n + (x | 0)];
   if (a.cave) return passable(t);
+  if (hero && t <= T.WATER) return true;             // ผู้กล้าว่ายน้ำได้ (ช้าลง และสู้ไม่ได้ระหว่างว่าย)
   if (hero && (a.buff.wyrm > 0 || (a.buff.bridge > 0 && t <= T.WATER))) return true;   // ร่างมังกรบินได้ทุกที่ สะพานน้ำแข็งเดินบนน้ำได้
   return passable(t);
 }
@@ -359,10 +360,12 @@ export function update(a, dt, input) {
   for (let i = a.corpses.length - 1; i >= 0; i--) if ((a.corpses[i].t -= dt) <= 0) a.corpses.splice(i, 1);
   a.atkCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt;
 
+  a.swim = !a.cave && !(a.buff.wyrm > 0) && !(a.buff.bridge > 0) && a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)] <= T.WATER;
+  if (a.swim) input = { ...input, attack: false, skill: false, path: -1 };
   const len = Math.hypot(input.mx, input.my);
   a.moving = len > 0.15;
   if (a.moving) {
-    const k = Math.min(1, len) / len, sp = c.speed * (a.guard > 0 ? 0.6 : 1) * (a.buff.frenzy > 0 ? 1.4 : 1) * (a.buff.wyrm > 0 ? 1.5 : 1) * dt;
+    const k = Math.min(1, len) / len, sp = (a.swim ? 0.55 : 1) * c.speed * (a.guard > 0 ? 0.6 : 1) * (a.buff.frenzy > 0 ? 1.4 : 1) * (a.buff.wyrm > 0 ? 1.5 : 1) * dt;
     moveBy(a, p, input.mx * k * sp, input.my * k * sp);
     if (a.swing <= 0) { a.face.x = input.mx / len; a.face.y = input.my / len; }
   }

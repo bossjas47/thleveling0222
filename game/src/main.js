@@ -196,7 +196,7 @@ function draw(c) {
         const b = e.b, A = art.nations[b.nation];
         if (b.type === "site") stamp(art.site, Math.min(2, Math.floor(b.progress / BUILD[b.kind].work * 3)) * 30, 30, b.x + 0.5, b.y + 1.05);
         else if (b.town) stamp(frontierArt("town", sim.nations[b.nation].color), 0, 48, b.x + 0.5, b.y + 1.05);
-        else if (b.type === "tower" || b.type === "siege" || b.type === "temple" || b.type === "port") { const im = frontierArt(b.type, sim.nations[b.nation].color); stamp(im, 0, im.width, b.x + 0.5, b.y + 1.05); }
+        else if (FRONT.has(b.type)) { const im = frontierArt(b.type, sim.nations[b.nation].color); stamp(im, 0, im.width, b.x + 0.5, b.y + 1.05); }
         else if (b.type === "store") stamp(A.store, 0, STORE.w, b.x + 0.5, b.y + 1.05);
         else if (b.type === "camp") stamp(A.camp, 0, CAMP.w, b.x + 0.5, b.y + 1.05);
         else if (b.type === "wonder") stamp(A.wonder, 0, WONDER.w, b.x + 0.5, b.y + 1.05);
@@ -290,6 +290,7 @@ function draw(c) {
     const t = `${MONSTERS[b.kind].name} ${Math.ceil(b.hp / b.max * 100)}%`, ty = detail ? py + 12 * dpr : py - r - 4 * dpr;
     ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(t, px, ty); ctx.fillStyle = "#ff8a7a"; ctx.fillText(t, px, ty);
   }
+  drawMarks(nowMs);
   for (let i = pings.length - 1; i >= 0; i--) {
     const g = pings[i], age = (nowMs - g.t) / 1000; if (age > 25) { pings.splice(i, 1); continue; }
     const px = SX(g.x + 0.5), py = SY(g.y + 0.5), r = (10 + (age * 14) % 16) * dpr;
@@ -315,7 +316,7 @@ function fogUpdate(now) {
     try { const s = atob(localStorage.getItem(key) || ""); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); for (let b = 0; b < 8; b++) if (c >> b & 1) { fog.seen[i * 8 + b] = 1; fog.count++; } } } catch { /* ไม่มีที่เก็บ */ }
   }
   const nat = sim.nations[me]; reveal(nat.cx, nat.cy, 16);
-  for (const b of sim.buildings) if (b.nation === me && b.type !== "gone") reveal(b.x, b.y, 7);
+  for (const b of sim.buildings) if (b.nation === me && b.type !== "gone") reveal(b.x, b.y, b.type === "watch" ? 24 : 7);
   for (const p of sim.people) if (p.nation === me && p.alive && !(p === act.hero && act.cave)) reveal(p.x, p.y, p === act.hero ? 11 : p.cls ? 9 : 5);
   for (const b of sim.beasts) if (b.from === me) reveal(b.x, b.y, 9);
   for (const f of saga(sim).fleets) if (f.from === me) reveal(f.x, f.y, 9);
@@ -361,6 +362,16 @@ function drawPeopleDots(vis) {
   }
 }
 function drawPerson(p, walk) {
+  if (p.shade && MONSTERS[p.shade]) {                // เงาที่ปลุกขึ้นมา: ร่างเดิมของสัตว์ประหลาดตัวนั้น ในรูปเงา
+    const def = MONSTERS[p.shade], A = def.art === "dragon" ? null : hart.monsters[def.art || p.shade] || hart.monsters.golem;
+    if (A) {
+      const q = smooth(p.id, p.x, p.y, 1050), k = cam.s / 16 * Math.min(1.2, def.scale || 1) * 0.8, w = A.w * k, h = A.h * k, px = Math.round(cam.x + (q.x + jitter(p.id, 5)) * cam.s), py = Math.round(cam.y + (q.y + jitter(p.id, 11)) * cam.s + 2 * k), mv = p.path && p.pi < p.path.length && speed > 0;
+      ctx.fillStyle = "rgba(60,30,120,.35)"; ctx.beginPath(); ctx.ellipse(px, py - k, w * 0.45, 2.5 * k, 0, 0, 6.283); ctx.fill();
+      ctx.save(); ctx.translate(px, py); if (p.id % 2) ctx.scale(-1, 1); ctx.globalAlpha = 0.92; ctx.drawImage(A.shadow, mv ? walk * A.w : 0, 0, A.w, A.h, -w / 2, -h, w, h); ctx.restore();
+      if (sel && sel.kind === "person" && sel.id === p.id) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(px - w / 2 - 3 * dpr, py - h - 3 * dpr, w + 6 * dpr, h + 6 * dpr); }
+      return;
+    }
+  }
   const s = cam.s, w = Math.round(s * 0.625), h = Math.round(s * 0.875);
   const child = ageYears(sim, p) < CFG.ADULT_AGE ? 1 : 0;
   const moving = p.path && p.pi < p.path.length && speed > 0;
@@ -377,6 +388,10 @@ function drawPerson(p, walk) {
       const sw = Math.sin(performance.now() / 150 + p.id * 1.7), a = (sw > 0 ? sw * 0.9 : sw * 0.35) - 0.2;
       ctx.save(); ctx.translate(px + u * 7.5, py + u * 9); ctx.rotate(a); ctx.drawImage(spr.tools, ti, 0, 5, 8, -u * 1.5, -u * 7.5, u * 5, u * 8); ctx.restore();
     } else ctx.drawImage(spr.tools, ti, 0, 5, 8, px + u * 6, py + u * 2, u * 5, u * 8);
+  }
+  if (p.gear && !p.carry) {                          // นักสู้ถืออาวุธที่ตีให้ และมีแถบสีตามเกราะ
+    if (p.gear.armor !== undefined) { ctx.fillStyle = RARITY[WEAPONS[p.gear.armor].item.q].color; ctx.fillRect(px + u * 3, py + u * 7, u * 4, u * 1.2); }
+    if (p.gear.weapon !== undefined) { const im = heldSprite(WEAPONS[p.gear.weapon].item); if (im) { const ww = im.width * u * 0.62, wh = im.height * u * 0.62, sw = p.atk ? Math.sin(performance.now() / 120 + p.id) * 0.5 : 0; ctx.save(); ctx.translate(px + u * 8.5, py + u * 9.5); ctx.rotate(0.35 + sw); ctx.drawImage(im, -ww / 2, -wh, ww, wh); ctx.restore(); } }
   }
   if (sel && sel.kind === "person" && sel.id === p.id) {
     ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(px - 3 * dpr, py - 3 * dpr, w + 6 * dpr, h + 6 * dpr);
@@ -404,7 +419,35 @@ function drawCaravan(c, envoy) {                  // เกวียนสิน
   R(-7, -3, 14, 2, "#0005"); R(-6, -9, 12, 6, "#6a4a2a"); R(-6, -9, 12, 1, "#8a6a40"); R(-5, -13, 10, 4, sim.nations[c.from].color); R(-5, -13, 10, 1, "#fff6");
   R(-5, -4, 3, 3, "#2a1c10"); R(2, -4, 3, 3, "#2a1c10"); R(-4, -3, 1, 1, "#8a6a40"); R(3, -3, 1, 1, "#8a6a40");
 }
-const fishSpot = new Map();
+const fishSpot = new Map(), FRONT = new Set(["tower", "siege", "temple", "port", "tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument"]);
+// เครื่องหมายสั่งการ: ลูกศรสี่ทิศหุบเข้าหาจุดหมาย และเส้นประจากหน่วยที่เลือกไปยังจุดหมายหรือเป้าโจมตี
+const marks = [];
+function drawMarks(nowMs) {
+  ctx.lineWidth = 2 * dpr;
+  for (const id of squad) {
+    const q = sim.people.find(x => x.id === id); if (!q || !q.alive) continue;
+    let tx, ty, col = "#7dff9a";
+    if (q.atk) { const t = q.atk.k === "p" ? sim.people.find(x => x.id === q.atk.id) : q.atk.k === "m" ? sim.beasts.find(x => x.id === q.atk.id) : sim.buildings[q.atk.id]; if (!t) continue; tx = t.x + (q.atk.k === "b" ? 0.5 : 0); ty = t.y + (q.atk.k === "b" ? 0.5 : 0); col = "#ff6a5a"; }
+    else if (q.order >= 0) { tx = q.order % n + 0.5; ty = Math.floor(q.order / n) + 0.5; }
+    else if (q.path && q.pi < q.path.length && q.path.length - q.pi > 1) { const e = q.path[q.path.length - 1]; tx = e % n + 0.5; ty = Math.floor(e / n) + 0.5; }
+    else continue;
+    const x0 = SX(q.x), y0 = SY(q.y), x1 = SX(tx), y1 = SY(ty), trace = () => { ctx.beginPath(); ctx.moveTo(x0, y0); if (!q.atk && q.path && q.pi < q.path.length) for (let i = q.pi; i < q.path.length; i += 2) ctx.lineTo(SX(q.path[i] % n + 0.5), SY(Math.floor(q.path[i] / n) + 0.5)); ctx.lineTo(x1, y1); ctx.stroke(); };
+    ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 4 * dpr; trace();
+    ctx.strokeStyle = col; ctx.lineWidth = 2 * dpr; ctx.setLineDash([7 * dpr, 5 * dpr]); ctx.lineDashOffset = -nowMs / 35; trace(); ctx.setLineDash([]);
+    ctx.fillStyle = "#000"; ctx.fillRect(x1 - 4 * dpr, y1 - 4 * dpr, 8 * dpr, 8 * dpr); ctx.fillStyle = col; ctx.fillRect(x1 - 3 * dpr, y1 - 3 * dpr, 6 * dpr, 6 * dpr);
+  }
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const g = marks[i], age = (nowMs - g.t) / 700; if (age > 1) { marks.splice(i, 1); continue; }
+    const px = SX(g.x), py = SY(g.y), r = (30 * (1 - age) * (1 - age) + 7) * dpr, a = 6 * dpr;
+    for (let k = 0; k < 4; k++) {                    // ลูกศรชี้เข้าหาจุดหมายจากสี่ทิศ
+      const ang = k * Math.PI / 2 + Math.PI / 4, cx = px + Math.cos(ang) * r, cy = py + Math.sin(ang) * r;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang + Math.PI);
+      for (const [lw, col] of [[5 * dpr, "#000"], [2.5 * dpr, g.color]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(-a, -a); ctx.lineTo(0, 0); ctx.lineTo(-a, a); ctx.stroke(); }
+      ctx.restore();
+    }
+    ctx.strokeStyle = g.color; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(px, py, 4 * dpr + 6 * dpr * age, 0, 6.283); ctx.stroke();
+  }
+}
 function drawShip(f) {                             // เรือรบ: เห็นเฉพาะตอนอยู่เหนือน้ำ
   const q = smooth("f" + f.id, f.x, f.y, 61000), tx = Math.floor(q.x), ty = Math.floor(q.y);
   if (tx < 0 || ty < 0 || tx >= n || ty >= n || world.tile[ty * n + tx] > T.WATER) return;
@@ -427,7 +470,10 @@ function drawHero(p, A) {
     ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 12 * k, 13 * k, 17 * k, 0, 0, 6.283); ctx.fill();
   }
   const f = A.moving ? 1 + (Math.floor(now / 140) % 2) : 0, w = HERO.w * k, h = HERO.h * k;
+  const swim = !(p === act.hero && act.cave) && !(A.buff.bridge > 0) && world.tile[Math.floor(p.y) * n + Math.floor(p.x)] <= T.WATER;
+  if (swim) { const rx = Math.round(cam.x + p.x * s), ry = Math.round(cam.y + p.y * s + 2 * k), g = (now / 500) % 1; ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - g)})`; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.ellipse(rx, ry, (8 + 8 * g) * k, (3 + 3 * g) * k, 0, 0, 6.283); ctx.stroke(); ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.ellipse(rx, ry, 7 * k, 2.5 * k, 0, 0, 6.283); ctx.stroke(); }
   ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 2 * k));
+  if (swim) { ctx.translate(0, h * 0.45 + Math.sin(now / 300) * k); ctx.beginPath(); ctx.rect(-w * 3, -h * 3, w * 6, h * 3 - h * 0.45); ctx.clip(); }
   if (A.guard > 0) { ctx.strokeStyle = "rgba(160,220,255,.85)"; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.ellipse(0, -h * 0.45, w * 0.75, h * 0.62, 0, 0, 6.283); ctx.stroke(); }
   if (flip) ctx.scale(-1, 1);
   if (A.hurt > 0 && Math.floor(now / 60) % 2) ctx.globalAlpha = 0.45;
@@ -586,7 +632,7 @@ function squadAct(wx, wy) {
   if (!tg) return squadMove(wx, wy);
   let sent = 0, err = "";
   for (const id of squad) order({ type: "assault", nation: me, person: id, kind: tg.kind, id: tg.id }, r => { if (r && !r.ok && !err) { err = r.error; toast(err); } });
-  sent = squad.length; pings.push({ x: Math.floor(wx), y: Math.floor(wy), t: performance.now() - 23000, color: "#ff6a5a", name: "" }); sfx("horn"); if (!err) toast(`สั่ง ${sent} คนเข้าโจมตี${tg.name}`);
+  sent = squad.length; marks.push({ x: wx, y: wy, t: performance.now(), color: "#ff6a5a" }); sfx("horn"); if (!err) toast(`สั่ง ${sent} คนเข้าโจมตี${tg.name}`);
 }
 function squadMove(wx, wy) {
   const tx = Math.floor(wx), ty = Math.floor(wy); let k = 0, sent = 0;
@@ -595,7 +641,7 @@ function squadMove(wx, wy) {
     for (; k < 200; k++) { const r = Math.ceil((Math.sqrt(k + 1) - 1) / 2), a = k * 2.4; x = tx + Math.round(Math.cos(a) * r); y = ty + Math.round(Math.sin(a) * r); if (x >= 0 && y >= 0 && x < n && y < n && passable(world.tile[y * n + x]) && sim.bgrid[y * n + x] < 0) { k++; break; } }
     order({ type: "move", nation: me, person: id, x, y }, () => {}); sent++;
   }
-  pings.push({ x: tx, y: ty, t: performance.now() - 23000, color: "#7dff9a", name: "" }); sfx("place"); toast(`สั่ง ${sent} คนเดินไปแล้ว`);
+  marks.push({ x: tx + 0.5, y: ty + 0.5, t: performance.now(), color: "#7dff9a" }); sfx("place"); toast(`สั่ง ${sent} คนเดินไปแล้ว`);
 }
 function boxDone() {
   const b = box; box = null; if (!b) return;
@@ -747,6 +793,7 @@ function possess(p) {
 }
 function unpossess() {
   const h = act.hero;
+  if (h && h.alive && !act.cave && world.tile[Math.floor(h.y) * n + Math.floor(h.x)] <= T.WATER) return toast("กำลังว่ายน้ำอยู่ ขึ้นฝั่งก่อนจึงออกจากร่างได้");
   order({ type: "release", nation: me, h: h && h.alive ? heroState(h) : undefined }); saveBag(); leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; input.attack = input.skill = false; input.path = -1;
   for (const id of ["hud", "pad", "leave", "hint", "bBag"]) $(id).style.display = "none";
   for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1);
@@ -756,7 +803,17 @@ $("leave").onclick = unpossess; $("enter").onclick = incarnate;
 $("bSel").onclick = () => { selMode = !selMode; if (selMode) { setMode(null); closeSheet(); toast("ลากคลุมคนของคุณเพื่อเลือก แล้วแตะแผนที่เพื่อสั่งเดิน · คอม: Shift+ลาก เลือก, คลิกขวา สั่งเดิน"); } squadBar(); };
 $("sqClear").onclick = () => { squad = []; selMode = false; squadBar(); };
 $("sqFight").onclick = () => { squad = sim.people.filter(q => ownUnit(q) && q.cls).sort((a, b) => (b.lvl || 1) - (a.lvl || 1)).slice(0, 24).map(q => q.id); toast(squad.length ? `เลือกนักสู้ ${squad.length} คน` : "ยังไม่มีนักสู้"); squadBar(); };
-act.onRaise = () => { if (me >= 0 && PATHS[me].noBirth) order({ type: "raise", nation: me }, r => toast(r.ok ? `ปลุกเงาขึ้นเป็นประชากร: ${r.name}` : r.error)); };
+act.onRaise = c => { if (me >= 0 && PATHS[me].noBirth) order({ type: "raise", nation: me, kind: c && c.kind }, r => toast(r.ok ? `ปลุกเงาขึ้นเป็นประชากร: ${r.name}` : r.error)); };
+// ให้นักสู้สวมของคราฟ: มอบของจากกระเป๋าผู้ปกครอง (ฟรี) หรือสั่งตีชิ้นใหม่จากคลัง
+function armDialog(p) {
+  const nat = sim.nations[me], rank = rulerRank(nat), B = act.bag, items = [], cur = p.gear || {};
+  const done = (it, fromBag) => r => { if (r.ok) { if (fromBag) { B.items.splice(B.items.indexOf(it), 1); saveBag(); } sfx("build"); } toast(r.ok ? `${r.who} สวม${r.name}แล้ว` : r.error, r.ok ? "good" : "bad"); renderCard(true); };
+  for (const it of B.items.filter(it => it.craft !== undefined).sort((a, b) => itemScore(b) - itemScore(a))) items.push({ html: `มอบจากกระเป๋า ${gearIc(it)}<b style="color:${RARITY[it.q].color}">${it.name}</b><span>${itemText(it)} · ไม่เสียของเพิ่ม</span>`, fn: () => order({ type: "arm", nation: me, person: p.id, item: it.craft, gift: true }, done(it, true)) });
+  for (const w of [...WEAPONS].sort((a, b) => itemScore(b.item) - itemScore(a.item))) { if (w.rank > rank || cur[w.item.slot] === w.id) continue; const c = w.cost, can = Object.keys(c).every(k => (nat[k] || 0) >= c[k]); if (!can) continue; items.push({ html: `ตีใหม่ ${gearIc(w.item)}<b style="color:${RARITY[w.item.q].color}">${w.item.name}</b><span>${itemText(w.item)} · ${Object.entries(c).filter(([, v]) => v).map(([k, v]) => `${k === "gold" ? "ทอง" : k === "ess" ? "แก่น" : k === "arms" ? "อาวุธ" : k === "wood" ? "ไม้" : k === "iron" ? "เหล็ก" : "หิน"} ${v}`).join(" ")}</span>`, fn: () => order({ type: "arm", nation: me, person: p.id, item: w.id }, done()) }); }
+  const best = items.slice(0, 30);
+  const worn = ["weapon", "armor", "charm"].map(sl => cur[sl] !== undefined ? WEAPONS[cur[sl]].item.name : null).filter(Boolean).join(" · ");
+  choose(`ให้ ${p.name} สวมของ`, `ตอนนี้สวม: ${worn || "ยังไม่มี"} · อาวุธเพิ่มพลังโจมตี เกราะและเครื่องรางเพิ่มพลังชีวิต สวมได้ช่องละ 1 ชิ้น ชิ้นใหม่ทับชิ้นเก่า · ต้องมีโรงตีเหล็ก${best.length ? "" : " · ตอนนี้ของในคลังไม่พอตีชิ้นไหนเลย และไม่มีของคราฟในกระเป๋า"}`, best, () => {});
+}
 // กระเป๋า: ของสวมใส่เป็นชิ้น แตะเพื่อสลับใส่ ขายของที่ไม่ได้ใส่เป็นทองได้
 function openBag() {
   const B = act.bag, line = it => `${gearIc(it)}<b style="color:${RARITY[it.q].color}">${it.name}</b><span>${RARITY[it.q].name} · ${itemText(it)}</span>`;
@@ -825,7 +882,7 @@ const thumbs = {}, faces = {};
 function thumb(kind) {                              // รูปสิ่งก่อสร้างของประเทศเรา ใช้ในการ์ด
   const key = me + kind;
   if (!thumbs[key]) {
-    const A = art.nations[me]; let im = kind === "house" ? A.house[0] : kind === "store" ? A.store : kind === "camp" ? A.camp : kind === "wonder" ? A.wonder : kind === "tower" || kind === "siege" || kind === "town" || kind === "temple" || kind === "port" ? frontierArt(kind, sim.nations[me].color) : A.eco[kind];
+    const A = art.nations[me]; let im = kind === "house" ? A.house[0] : kind === "store" ? A.store : kind === "camp" ? A.camp : kind === "wonder" ? A.wonder : kind === "town" || FRONT.has(kind) ? frontierArt(kind, sim.nations[me].color) : A.eco[kind];
     if (kind === "farm") { im = document.createElement("canvas"); im.width = im.height = 16; im.getContext("2d").drawImage(art.farms, 48, 0, 16, 16, 0, 0, 16, 16); }
     thumbs[key] = im.toDataURL();
   }
@@ -1205,6 +1262,7 @@ function renderCard(force) {
         ({ label, icon: job ? JI[job] : "auto", pressed: p.fixed === job, fn: () => order({ type: "job", nation: me, person: p.id, job }, r => { if (!r.ok) toast(r.error); renderCard(true); }) }));
       if (nat.heir !== p.id && !p.undead) acts.push({ label: "ตั้งเป็นทายาท", icon: "crown", fn: () => order({ type: "heir", nation: me, person: p.id }, r => { toast(r.ok ? `${p.name} เป็นทายาทแล้ว` : r.error); renderCard(true); }) });
       acts.push({ label: "สั่งเดินไป…", icon: "move", fn: () => setMode({ type: "move", person: p.id }) });
+      if (p.cls && !p.undead) acts.push({ label: "ให้สวมอาวุธ", icon: "smith", fn: () => armDialog(p) });
       acts.push({ label: "เปลี่ยนอาชีพ (20 ทอง)", icon: "train", fn: () => choose(`เปลี่ยนอาชีพของ ${p.name}`, "เลเวลจะเริ่มใหม่ที่ 1", Object.entries(CLASSES).filter(([id]) => id !== p.cls).map(([id, c]) => ({ html: `<b>${c.name}</b><span>พลังชีวิต ${c.hp} · ${c.atk.kind === "shot" ? "ยิงไกล" : "ประชิด"}</span>`, fn: () => order({ type: "train", nation: me, person: p.id, cls: id }, r => { toast(r.ok ? "เปลี่ยนอาชีพแล้ว" : r.error); renderCard(true); }) })), () => {}) });
       acts.unshift({ label: p.cls ? `สิงร่าง (${CLASSES[p.cls].name} ลว.${p.lvl})` : "สิงร่าง", icon: "possess", pressed: true, fn: () => possess(p) });
     }
