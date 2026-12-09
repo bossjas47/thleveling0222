@@ -301,7 +301,11 @@ MONSTERS.spiderq = { name: "ราชินีแมงมุมพิษ", hp: 
 MONSTERS.magmatitan = { name: "ยักษ์ลาวาโบราณ", hp: 5200, dmg: 60, speed: 1.2, xp: 880, gold: 480, scale: 1.1 };
 MONSTERS.nagaking = { name: "ราชานาคาเกล็ดดำ", hp: 4200, dmg: 52, speed: 1.8, xp: 860, gold: 470, scale: 1.05 };
 export const DEEP_BOSSES = ["archmage", "stormknight", "spiderq", "magmatitan", "nagaking"];
-for (const k of ["boss", "dgboss", "wboss", "gate", "orcmage", "iceemp", "bloodknight", ...DEEP_BOSSES]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
+// บอสสัตว์ยักษ์ที่สุ่มโผล่ในดันเจี้ยนชั้น/เลเวล 70–200 (ออกแบบเอง) · สายเงาสกัดได้แล้วขี่เป็นพาหนะ
+MONSTERS.redwyrm = { name: "พญามังกรเกล็ดชาด", hp: 5600, dmg: 62, speed: 2.3, xp: 1300, gold: 700, scale: 1.3 };
+MONSTERS.rockbear = { name: "พญาหมีหินผา", hp: 6400, dmg: 66, speed: 2.6, xp: 1300, gold: 700, scale: 1.25 };
+export const WILD_BOSSES = ["redwyrm", "rockbear"];
+for (const k of ["boss", "dgboss", "wboss", "gate", "orcmage", "iceemp", "bloodknight", ...DEEP_BOSSES, ...WILD_BOSSES]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
 MONSTERS.rival = { name: "ผู้ปกครองศัตรู", hp: 100, dmg: 0, speed: 0, xp: 0, gold: 0, art: "golem" };
 PATHS.forEach((p, i) => {
   p.unit = UNITS[i];

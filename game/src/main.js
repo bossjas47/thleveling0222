@@ -564,7 +564,7 @@ function drawHero(p, A) {
     ctx.drawImage((A.hurt > 0 ? hart.wereWhite : hart.were)[p.nation] || hart.were[0], fr * WW, 0, WW, WH, -w / 2, -hh, w, hh); ctx.restore();
     return heroTag(p, A, hh);
   }
-  const swim = !(p === act.hero && act.cave) && !(A.buff.bridge > 0) && world.tile[Math.floor(p.y) * n + Math.floor(p.x)] <= T.WATER;
+  const swim = !(p === act.hero && act.cave) && !(p === act.hero && act.ride && act.ride.swim) && !(A.buff.bridge > 0) && world.tile[Math.floor(p.y) * n + Math.floor(p.x)] <= T.WATER;
   const au = !swim && fxl.aura(p.nation);        // ออร่าจักรพรรดิใต้เท้า ตามสาย
   if (au) { const L = au.live, q = au.scale * s / 16; ctx.drawImage(L.canvas, Math.round(cam.x + p.x * s - L.ox * q), Math.round(cam.y + (p.y + au.dy) * s - L.oy * q), Math.round(L.w * q), Math.round(L.h * q)); }
   const glow = A.buff.thorns > 0 ? "rgba(255,120,40,.35)" : A.buff.scales > 0 ? "rgba(255,200,80,.32)" : A.buff.icearmor > 0 || A.buff.bridge > 0 ? "rgba(140,210,255,.32)" : A.buff.domain > 0 ? "rgba(150,110,255,.3)" : A.buff.hunt > 0 ? "rgba(255,226,120,.3)" : null;
@@ -572,10 +572,11 @@ function drawHero(p, A) {
   if (p === act.hero && act.buff.awake > 0) { const pu = 0.25 + 0.12 * Math.sin(now / 90); ctx.fillStyle = `rgba(255,233,160,${pu})`; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s - 15 * k, 16 * k, 22 * k, 0, 0, 6.283); ctx.fill(); ctx.strokeStyle = sim.nations[p.nation].color; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.ellipse(cam.x + p.x * s, cam.y + p.y * s, 12 * k, 5 * k, 0, 0, 6.283); ctx.stroke(); }
   if (p === act.hero && act.chg > 0) { const wL = BL.wmLv(HN.H(act.bag), p.cls), lv = BL.chargeLv(act.chg, wL), g = Math.min(1, act.chg / (wL >= BL.WM_CHARGE2 ? BL.CH_T2 : BL.CH_T1)), cx0 = cam.x + p.x * s, cy0 = cam.y + p.y * s + 1 * k;      // วงชาร์จที่เท้า
     ctx.strokeStyle = lv === 2 ? (wL >= BL.WM_SECRET ? "#ff6a5a" : "#ffb04a") : lv ? "#ffe9a0" : "rgba(255,255,255,.6)"; ctx.lineWidth = (lv ? 2.5 : 1.5) * k; ctx.beginPath(); ctx.ellipse(cx0, cy0, (8 + 7 * g) * k, (3 + 3 * g) * k, 0, -Math.PI / 2, -Math.PI / 2 + g * 6.283); ctx.stroke(); }
-  if (p === act.hero && act.mounted) { const MA = hart.monsters[EX.mountDef(act.bag) ? EX.mountDef(act.bag).art : "wolf"] || hart.monsters.wolf, mw = MA.w * k * 1.25, mh = MA.h * k * 1.25, mf = A.moving ? Math.floor(now / 130) % 2 : 0; ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 5 * k)); if (flip) ctx.scale(-1, 1); ctx.drawImage(MA.img, mf * MA.w, 0, MA.w, MA.h, -mw / 2, -mh, mw, mh); ctx.restore(); }
+  if (p === act.hero && act.mounted) { const MD = EX.mountDef(act.bag) || EX.MOUNTS.wolf, MA = hart.monsters[MD.art] || hart.monsters.wolf, mw = MA.w * k * 1.25 * (MD.ms || 1), mh = MA.h * k * 1.25 * (MD.ms || 1), mf = A.moving ? Math.floor(now / 130) % 2 : 0; ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 5 * k)); { const sa = MD.shade && fxl.shadeAura(); if (sa) { const L = sa.beds[0], q = mw * 1.05 / 44; ctx.globalAlpha = 0.85; ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q, L.w * q, L.h * q); ctx.globalAlpha = 1; } } if (flip) ctx.scale(-1, 1); ctx.drawImage(MD.shade ? MA.shadow : MA.img, mf * MA.w, 0, MA.w, MA.h, -mw / 2, -mh, mw, mh); ctx.restore(); }
   const f = A.moving ? 1 + (Math.floor(now / 140) % 2) : 0, w = EMP.w * k, h = EMP.h * k, body = (EA[p.sex === "F" ? "F" : "M"] || EA.M)[p.nation] || EA.M[0];
   if (swim) { const rx = Math.round(cam.x + p.x * s), ry = Math.round(cam.y + p.y * s + 2 * k), g = (now / 500) % 1; ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - g)})`; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.ellipse(rx, ry, (8 + 8 * g) * k, (3 + 3 * g) * k, 0, 0, 6.283); ctx.stroke(); ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.ellipse(rx, ry, 7 * k, 2.5 * k, 0, 0, 6.283); ctx.stroke(); }
-  ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 2 * k));
+  const lift = p === act.hero && act.mounted && act.ride && act.ride.lift ? act.ride.lift * k : 0;      // นั่งบนหลังพาหนะตัวใหญ่
+  ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 2 * k - lift));
   if (swim) { ctx.translate(0, h * 0.45 + Math.sin(now / 300) * k); ctx.beginPath(); ctx.rect(-w * 3, -h * 3, w * 6, h * 3 - h * 0.45); ctx.clip(); }
   if (A.guard > 0) { ctx.strokeStyle = "rgba(160,220,255,.85)"; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.ellipse(0, -h * 0.45, w * 0.75, h * 0.62, 0, 0, 6.283); ctx.stroke(); }
   if (flip) ctx.scale(-1, 1);
@@ -652,7 +653,7 @@ function drawMonster(m, ally) {
   ctx.fillStyle = "#000"; ctx.fillRect(bx - 1, by - 1, bw + 2, 3 * k + 2);
   ctx.fillStyle = ally ? (m.tint === "shadow" ? "#8a6ce0" : "#5ac86a") : "#e0432e"; ctx.fillRect(bx, by, Math.max(0, bw * m.hp / m.max), 3 * k);
   ctx.font = `600 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-  ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)"; const label = ally ? m.name : `${m.elite ? "จ่าฝูง" : ""}${MONSTERS[m.kind].name} ลว.${m.lvl}`;
+  ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)"; const label = ally ? m.name : m.wild ? `${MONSTERS[m.kind].name} ลว.${m.lvl}` : `${m.elite ? "จ่าฝูง" : ""}${MONSTERS[m.kind].name} ลว.${m.lvl}`;
   if (!ally || act.allies.length <= 10) { ctx.strokeText(label, px, by - 2 * dpr); ctx.fillStyle = ally ? "#b9e6a8" : m.wind > 0 ? "#ff8a7a" : "#f1e6cf"; ctx.fillText(label, px, by - 2 * dpr); }   // ทหารเยอะ: ไม่เขียนชื่อทุกตน
   if (st) { const S = STATUS[st], ty = by - 14 * dpr; ctx.font = `800 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.strokeText(S.name, px, ty); ctx.fillStyle = S.color; ctx.fillText(S.name, px, ty); }   // สถานะคอมโบ
 }
@@ -688,11 +689,11 @@ function drawCave() {
   for (const f of fxl.actions) { const q = f.scale * s / 16, L = f.live; ctx.save(); ctx.translate(Math.round(cam.x + f.x * s), Math.round(cam.y + f.y * s)); ctx.rotate(f.ang); ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q, L.w * q, L.h * q); ctx.restore(); }
   drawShotsAndTexts();
   fxl.tick(frameDt, new Set(), null);
-  const g = ctx.createRadialGradient(SX(h0.x), SY(h0.y - 0.5), s * 3, SX(h0.x), SY(h0.y - 0.5), s * 11);       // แสงคบเพลิงรอบตัว
+  const g = ctx.createRadialGradient(SX(h0.x), SY(h0.y - 0.5), s * 4, SX(h0.x), SY(h0.y - 0.5), s * 14);       // แสงคบเพลิงรอบตัว
   g.addColorStop(0, "rgba(7,6,11,0)"); g.addColorStop(1, "rgba(7,6,11,.93)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.font = `600 ${12 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)";
   ctx.strokeText("ทางออก", ex, ey - er); ctx.fillStyle = "#bfe0ff"; ctx.fillText("ทางออก", ex, ey - er);
-  const boss = act.monsters.find(m => m.beast), t = `${C.name} ชั้น ${C.floor} · ${C.won ? "ผู้เฝ้าล้มแล้ว" : boss ? "ผู้เฝ้าอยู่ห้องในสุดทางเหนือ" : "ผู้เฝ้ายังไม่กลับมา"}`;
+  const boss = act.monsters.find(m => m.beast), t = `${C.name} ชั้น ${C.floor} · ${C.won ? "ผู้เฝ้าล้มแล้ว" : boss ? "ผู้เฝ้าอยู่สุดลานทางเหนือ" : "ผู้เฝ้ายังไม่กลับมา"}`;
   ctx.textBaseline = "top"; ctx.strokeText(t, W / 2, 52 * dpr); ctx.fillStyle = "#e6d4ff"; ctx.fillText(t, W / 2, 52 * dpr);
 }
 const isleAt = h => saga(sim).isles.find(q => Math.hypot(q.x + 0.5 - h.x, q.y + 0.5 - h.y) < 8 && world.tile[Math.floor(h.y) * n + Math.floor(h.x)] > T.WATER && world.tile[q.y * n + q.x] > T.WATER);
@@ -704,6 +705,10 @@ const BOSS_TIP = { orcmage: "วงเขียวคือเสาเวทก
   spiderq: "ราชินีแมงมุม: ใยวงเขียวทำให้เดินช้า ฝนพิษทำให้ติดพิษ วางไข่แมงมุมเพิ่ม ฆ่าลูกก่อนรุม",
   magmatitan: "ยักษ์ลาวา: ช้าแต่ถึกมาก ทุบพื้นเป็นคลื่นวงซ้อน ปาหินลาวาดักทาง บ่อลาวาบนพื้นอย่ายืนแช่",
   nagaking: "ราชานาคา: คลื่นน้ำเป็นแนวยาว น้ำวนดูดเราเข้าหา หางกวาดรอบตัว หนีออกนอกวงฟ้า" };
+Object.assign(BOSS_TIP, { redwyrm: "มังกร: พ่นไฟเป็นกรวยด้านหน้า ตีปีกผลักออกเมื่ออยู่ใกล้ ทะยานฟ้าแล้วโฉบลงตรงวงแดง · สายเงาสกัดศพได้เป็นพาหนะบิน",
+  rockbear: "หมี: พุ่งชนเป็นแนวตรง ตบพื้นเป็นวงซ้อน คำรามทำให้เดินช้า ขว้างหินจากไกล · สายเงาสกัดศพได้เป็นพาหนะ" });
+act.onWild = kd => setTimeout(() => toast(`${MONSTERS[kd].name} ปรากฏกลางลาน! · ${BOSS_TIP[kd]}`, "bad"), 1200);
+act.onMount = mk => { toast(`ได้พาหนะเงา: ${EX.MOUNTS[mk].name} · กดปุ่ม "ขี่พาหนะ" นอกดันได้เลย`, "good"); sfx("build"); saveBag(); };
 const gateBoss = g => { const th = WK.themeNow(sim); if (th && th.boss && g.rank >= 4) return th.boss; return g.rank >= 5 ? ["bloodknight", ...DEEP_BOSSES][g.id % 6] : g.rank === 4 ? (g.id % 2 ? "iceemp" : "orcmage") : "dgboss"; };   // กิจกรรมโลก: บอสประจำธีม
 // เข้าถ้ำเฉพาะตัว: run = รหัสปาร์ตี้ (0 = เข้าคนเดียว)
 function enterGate(g, run) {
@@ -1179,6 +1184,7 @@ function openHunter(page) {
         ...(mt ? [{ html: `<b>อัปพาหนะ ขั้น ${mt.lvl}/${EX.MOUNT_MAX}</b><span>ทุกตัวเร็วขึ้น · ${mt.lvl < EX.MOUNT_MAX ? `อัปเป็นขั้น ${mt.lvl + 1}: ขนนกฟ้า ${EX.mountCost(mt.lvl)} (ได้จากเกาะลอยฟ้า)` : "สูงสุดแล้ว"}</span>`, off: mt.lvl >= EX.MOUNT_MAX || (h.feather || 0) < EX.mountCost(mt.lvl), fn: () => { if (EX.mountUp(B)) { toast(`พาหนะเป็นขั้น ${mt.lvl}`); sfx("level"); } re("form")(); } }] : []),
         ...Object.keys(EX.MOUNTS).map(k => { const D = EX.MOUNTS[k], own = mt && mt.own.includes(k);
           return own ? { html: `<b>${mt.kind === k ? "✔ " : ""}${D.name}</b><span>${D.desc} · เร็ว ×${EX.mountSpeed(mt.lvl, k).toFixed(2)}${mt.kind === k ? " · ใช้อยู่" : " · แตะเพื่อเปลี่ยนมาขี่ตัวนี้"}</span>`, off: mt.kind === k, fn: () => { EX.mountPick(B, k); act.mounted = false; re("form")(); } }
+            : D.shade ? { html: `<b>${D.name}</b><span>${me === 1 ? `สกัดเงา${MONSTERS[D.from].name}ที่ล้มในดันชั้น 70–200 แล้วจะได้มาขี่` : "เฉพาะสายเงา: สกัดเงาบอสสัตว์ยักษ์ในดันชั้น 70–200"}</span>`, off: true, fn: () => {} }
             : { html: `<b>ซื้อ ${D.name}</b><span>${D.desc} · ${D.price} ทอง${D.feather ? ` + ขนนกฟ้า ${D.feather}` : ""}</span>`, off: B.gold < D.price || (h.feather || 0) < D.feather, fn: () => { if (EX.mountBuy(B, k)) { toast(`ได้${D.name}แล้ว กดปุ่ม "ขี่พาหนะ" ทางซ้ายของจอ`, "good"); sfx("coin"); } re("form")(); } }; }),
         back]); }
     if (page === "crew") { const L = EX.crewOf(B), got = EX.crewCollect(B, day); if (got.n) { toast(`ลูกน้อง ${got.n} ตัวกลับจากหาของ ได้ ${got.gold} ทอง`, "good"); sfx("coin"); }

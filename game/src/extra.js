@@ -67,13 +67,22 @@ export const MOUNTS = {
   wolf: { name: "หมาป่าศึก", desc: "วิ่งเร็วที่สุด", price: 400, feather: 0, speed: 1.5, art: "wolf" },
   slime: { name: "สไลม์วารี", desc: "ข้ามน้ำได้เต็มความเร็ว", price: 500, feather: 2, speed: 1.3, swim: true, art: "slime" },
   golem: { name: "โกเลมภูผา", desc: "ปีนข้ามภูเขาได้", price: 500, feather: 2, speed: 1.2, climb: true, art: "golem" },
+  // พาหนะเงา: ซื้อไม่ได้ สายเงาสกัดบอสสัตว์ยักษ์ในดันชั้น 70–200 แล้วได้มา
+  shwyrm: { name: "เงาพญามังกรเกล็ดชาด", desc: "พาหนะเงา บินข้ามน้ำและภูเขาได้ เร็วที่สุด", speed: 1.65, swim: true, climb: true, art: "redwyrm", shade: 1, from: "redwyrm", ms: 0.78, lift: 13 },
+  shbear: { name: "เงาพญาหมีหินผา", desc: "พาหนะเงา วิ่งแรง ปีนข้ามภูเขาได้", speed: 1.55, climb: true, art: "rockbear", shade: 1, from: "rockbear", ms: 0.8, lift: 9 },
 };
+export const SHADE_MOUNT = { redwyrm: "shwyrm", rockbear: "shbear" };      // ชนิดบอส → พาหนะเงา
+export function mountGrant(bag, kind) {                                    // ได้พาหนะฟรี (สกัดเงา): คืน true ถ้าเป็นตัวใหม่
+  const h = HX(bag), m = mountOf(bag); if (!MOUNTS[kind]) return false;
+  if (m) { if (m.own.includes(kind)) return false; m.own.push(kind); m.kind = kind; } else h.mount = { lvl: 1, kind, own: [kind] };
+  return true;
+}
 export const mountOf = bag => { const m = (bag.h && bag.h.mount) || null; if (m && !m.kind) { m.kind = "wolf"; m.own = ["wolf"]; } return m; };
 export const mountDef = bag => { const m = mountOf(bag); return m ? MOUNTS[m.kind] || MOUNTS.wolf : null; };
 export const mountSpeed = (L, kind) => (MOUNTS[kind] || MOUNTS.wolf).speed + 0.06 * (L - 1);
 export const mountCost = L => 2 * L;                // ขนนกฟ้า
 export function mountBuy(bag, kind = "wolf") {
-  const h = HX(bag), D = MOUNTS[kind], m = mountOf(bag); if (!D || (m && m.own.includes(kind)) || bag.gold < D.price || (h.feather || 0) < D.feather) return false;
+  const h = HX(bag), D = MOUNTS[kind], m = mountOf(bag); if (!D || D.shade || (m && m.own.includes(kind)) || bag.gold < D.price || (h.feather || 0) < D.feather) return false;
   bag.gold -= D.price; h.feather = (h.feather || 0) - D.feather;
   if (m) { m.own.push(kind); m.kind = kind; } else h.mount = { lvl: 1, kind, own: [kind] };
   return true;

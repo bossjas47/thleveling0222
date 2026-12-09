@@ -39,6 +39,35 @@ const RUST = ramp(["#2a1c14", "#5a3a22", "#8a5a30", "#b88448", "#dcb478"]);
 const ROACH = ramp(["#1a0c06", "#3e1e0c", "#6a3614", "#9a5a24", "#d0924a"]);                // แมลงสาบเปลือกมัน
 
 /* ---------- รูปแต่ละชนิด: [กว้าง, สูง, จำนวนเฟรม, วาด(p, f, สีประเทศ)] ---------- */
+// มังกร: ใช้ร่วมกันระหว่างร่างมังกรของผู้กล้ากับบอสมังกร (สลับชุดสีได้)
+function dragonArt(p, f, GOLDD, CREAM, WING, EYE = hex("#ff3a1e")) {
+    const k = f ? -0.62 : 1, W = (x, y, dx = 0, dy = 0) => [x + dx, 23 - (23 - y) * k + dy];                               // ปีก: เฟรม 0 ยกขึ้น เฟรม 1 ตีลง
+    const wing = (dx, dy, C, bone) => {
+      const P0 = W(17, 1, dx, dy), P1 = W(5, 5, dx, dy), P2 = W(2, 17, dx, dy), S0 = [28 + dx, 22 + dy];
+      p.poly([S0, P0, W(12, 7, dx, dy), P1, W(7, 12, dx, dy), P2, W(10, 19, dx, dy), [21 + dx, 25 + dy]], C[0]);
+      p.poly([S0, W(12, 7, dx, dy), P1, W(7, 12, dx, dy), [20 + dx, 21 + dy]], C[1]);
+      for (const t of [P0, P1, P2]) { p.line(S0[0], S0[1], t[0], t[1], bone); p.px(t[0], t[1], CREAM[4]); }
+      p.beam(S0[0], S0[1], (S0[0] + P0[0]) / 2, (S0[1] + P0[1]) / 2, 2.4, bone);
+    };
+    wing(5, -1, [WING[0], WING[0]], GOLDD[1]);                                                                           // ปีกไกล
+    p.beam(17, 32, 7, 37, 5, GOLDD[1]); p.beam(16.5, 31.5, 7, 36.5, 3, GOLDD[2]); p.beam(7, 37, 2, 33, 2.6, GOLDD[2]); p.tri(2, 34, 0.5, 29, 5, 32, GOLDD[4]);   // หาง
+    for (let x = 8; x < 17; x += 3) p.tri(x, 33.5 - (x - 8) * 0.5, x + 1, 30 - (x - 8) * 0.5, x + 2.5, 33 - (x - 8) * 0.5, GOLDD[0]);
+    p.ellipse(19, 33, 5.5, 5.2, sh(GOLDD)); limb(p, 19, 36, 21, 41, 3.4, GOLDD); p.rect(20, 42, 6, 2, GOLDD[1]); p.px(25, 43, WHITE); p.px(23, 43, WHITE); p.px(21, 43, WHITE);   // ขาหลัง
+    p.ellipse(28, 29, 12.5, 8.4, sh(GOLDD));                                                                             // ลำตัว
+    p.ellipse(29, 33.5, 9, 3.4, CREAM[2]); for (let x = 23; x < 37; x += 3) p.line(x, 32, x, 36, CREAM[1]); p.line(21, 31, 37, 31, CREAM[3]);   // เกล็ดท้อง
+    limb(p, 35, 32, 37, 41, 3.8, GOLDD); p.rect(36, 42, 6, 2, GOLDD[1]); p.px(41, 43, WHITE); p.px(39, 43, WHITE); p.px(37, 43, WHITE);
+    p.beam(36, 25, 45, 13, 7, GOLDD[1]); p.beam(35.3, 24.3, 44.3, 12.3, 5, GOLDD[2]); p.line(34, 22, 43, 10, GOLDD[4]); p.line(38.5, 26, 47, 15, CREAM[2]);   // คอ
+    for (let i = 0; i < 4; i++) p.tri(33 + i * 3, 22 - i * 4, 31 + i * 3, 17 - i * 4, 35.5 + i * 3, 19 - i * 4, GOLDD[0]);                                // หนามสันคอ
+    for (let x = 18; x < 33; x += 4) p.tri(x, 21.5, x + 1.5, 17, x + 3.5, 21, GOLDD[0]);
+    p.ellipse(48, 10, 5.2, 4.4, sh(GOLDD));                                                                              // หัว
+    p.poly([[50, 7], [58.5, 9.5], [58.5, 12.5], [50, 13.5]], GOLDD[3]); p.line(50, 7.5, 58, 10, GOLDD[4]); p.px(57, 10, K);
+    p.poly([[49, 13.5], [57, 14.5], [50, 17.5]], GOLDD[1]); p.px(52, 13, WHITE); p.px(54, 13, WHITE); p.px(56, 13, WHITE); p.px(53, 15, WHITE); p.px(51, 16, hex("#ff6a2a"));
+    p.poly([[46, 7], [48, 5], [41, 0.5], [38, 1.5], [43, 4.5]], CREAM[3]); p.line(46, 7, 39, 1.5, CREAM[1]); p.poly([[49, 6], [50.5, 4.5], [46, 0.5], [44, 1.5]], CREAM[2]);   // เขา
+    eye(p, 50, 9, EYE); p.line(47, 7.5, 51, 8.5, K);
+    p.light(58, 12, hex("#ff8a2a"), 0.7); p.light(59, 13, hex("#ffd24a"), 0.5);                                           // ไอไฟที่ปาก
+    wing(0, 0, [WING[2], WING[3]], GOLDD[3]);                                                                            // ปีกใกล้
+}
+
 export const BEASTS = {
   slime: [20, 16, 2, (p, f) => {
     const ry = f ? 5 : 6, rx = f ? 8.5 : 7.5, cy = 14 - ry;
@@ -213,33 +242,7 @@ export const BEASTS = {
     { const hx = 32, hy = 30 + bob + a * 0.5; p.ellipse(hx, hy, 2.8, 2.6, sh(FURB)); p.tri(hx + 1, hy - 1, hx + 5.5, hy + 2.5, hx + 2, hy + 2, BONE[4]); p.tri(hx, hy + 1, hx + 3.5, hy + 6.5, hx - 1, hy + 3, BONE[3]); p.tri(hx - 2, hy + 1, hx - 1, hy + 6, hx - 3, hy + 3, BONE[2]); }
   }],
   // ร่างมังกร: 2 เฟรมกระพือปีก
-  dragon: [60, 46, 2, (p, f) => {
-    const k = f ? -0.62 : 1, W = (x, y, dx = 0, dy = 0) => [x + dx, 23 - (23 - y) * k + dy];                               // ปีก: เฟรม 0 ยกขึ้น เฟรม 1 ตีลง
-    const wing = (dx, dy, C, bone) => {
-      const P0 = W(17, 1, dx, dy), P1 = W(5, 5, dx, dy), P2 = W(2, 17, dx, dy), S0 = [28 + dx, 22 + dy];
-      p.poly([S0, P0, W(12, 7, dx, dy), P1, W(7, 12, dx, dy), P2, W(10, 19, dx, dy), [21 + dx, 25 + dy]], C[0]);
-      p.poly([S0, W(12, 7, dx, dy), P1, W(7, 12, dx, dy), [20 + dx, 21 + dy]], C[1]);
-      for (const t of [P0, P1, P2]) { p.line(S0[0], S0[1], t[0], t[1], bone); p.px(t[0], t[1], CREAM[4]); }
-      p.beam(S0[0], S0[1], (S0[0] + P0[0]) / 2, (S0[1] + P0[1]) / 2, 2.4, bone);
-    };
-    wing(5, -1, [WING[0], WING[0]], GOLDD[1]);                                                                           // ปีกไกล
-    p.beam(17, 32, 7, 37, 5, GOLDD[1]); p.beam(16.5, 31.5, 7, 36.5, 3, GOLDD[2]); p.beam(7, 37, 2, 33, 2.6, GOLDD[2]); p.tri(2, 34, 0.5, 29, 5, 32, GOLDD[4]);   // หาง
-    for (let x = 8; x < 17; x += 3) p.tri(x, 33.5 - (x - 8) * 0.5, x + 1, 30 - (x - 8) * 0.5, x + 2.5, 33 - (x - 8) * 0.5, GOLDD[0]);
-    p.ellipse(19, 33, 5.5, 5.2, sh(GOLDD)); limb(p, 19, 36, 21, 41, 3.4, GOLDD); p.rect(20, 42, 6, 2, GOLDD[1]); p.px(25, 43, WHITE); p.px(23, 43, WHITE); p.px(21, 43, WHITE);   // ขาหลัง
-    p.ellipse(28, 29, 12.5, 8.4, sh(GOLDD));                                                                             // ลำตัว
-    p.ellipse(29, 33.5, 9, 3.4, CREAM[2]); for (let x = 23; x < 37; x += 3) p.line(x, 32, x, 36, CREAM[1]); p.line(21, 31, 37, 31, CREAM[3]);   // เกล็ดท้อง
-    limb(p, 35, 32, 37, 41, 3.8, GOLDD); p.rect(36, 42, 6, 2, GOLDD[1]); p.px(41, 43, WHITE); p.px(39, 43, WHITE); p.px(37, 43, WHITE);
-    p.beam(36, 25, 45, 13, 7, GOLDD[1]); p.beam(35.3, 24.3, 44.3, 12.3, 5, GOLDD[2]); p.line(34, 22, 43, 10, GOLDD[4]); p.line(38.5, 26, 47, 15, CREAM[2]);   // คอ
-    for (let i = 0; i < 4; i++) p.tri(33 + i * 3, 22 - i * 4, 31 + i * 3, 17 - i * 4, 35.5 + i * 3, 19 - i * 4, GOLDD[0]);                                // หนามสันคอ
-    for (let x = 18; x < 33; x += 4) p.tri(x, 21.5, x + 1.5, 17, x + 3.5, 21, GOLDD[0]);
-    p.ellipse(48, 10, 5.2, 4.4, sh(GOLDD));                                                                              // หัว
-    p.poly([[50, 7], [58.5, 9.5], [58.5, 12.5], [50, 13.5]], GOLDD[3]); p.line(50, 7.5, 58, 10, GOLDD[4]); p.px(57, 10, K);
-    p.poly([[49, 13.5], [57, 14.5], [50, 17.5]], GOLDD[1]); p.px(52, 13, WHITE); p.px(54, 13, WHITE); p.px(56, 13, WHITE); p.px(53, 15, WHITE); p.px(51, 16, hex("#ff6a2a"));
-    p.poly([[46, 7], [48, 5], [41, 0.5], [38, 1.5], [43, 4.5]], CREAM[3]); p.line(46, 7, 39, 1.5, CREAM[1]); p.poly([[49, 6], [50.5, 4.5], [46, 0.5], [44, 1.5]], CREAM[2]);   // เขา
-    eye(p, 50, 9, hex("#ff3a1e")); p.line(47, 7.5, 51, 8.5, K);
-    p.light(58, 12, hex("#ff8a2a"), 0.7); p.light(59, 13, hex("#ffd24a"), 0.5);                                           // ไอไฟที่ปาก
-    wing(0, 0, [WING[2], WING[3]], GOLDD[3]);                                                                            // ปีกใกล้
-  }],
+  dragon: [60, 46, 2, (p, f) => dragonArt(p, f, GOLDD, CREAM, WING)],
 };
 
 /* ---------- ชุดใหม่: มดสองขา ออร์ก ไฮออร์ก และบอสเกต ---------- */
@@ -661,3 +664,32 @@ export function buildBeast(key, color) {
   for (let f = 0; f < frames; f++) { g.drawImage(sd, f * w, 0); g.drawImage(outline(paint(w, h, p => fn(p, f, color))), f * w, 0); }
   return c;
 }
+
+/* ---------- บอสสัตว์ยักษ์ในดันเจี้ยนชั้น 70–200 (ออกแบบเอง): พญามังกรเกล็ดชาด และพญาหมีหินผา ---------- */
+const CRIM = ramp(["#16060a", "#3e0c12", "#741818", "#b02c1c", "#ec6a30"]), ASH = ramp(["#2c1e1a", "#5a3e30", "#8e6a50", "#c09a72", "#ead2a4"]), EMBW = ramp(["#120408", "#2a0810", "#4a1018", "#7a1c1c", "#b8402a"]);
+const BEAR = ramp(["#24160e", "#4c3220", "#7c5434", "#aa7a48", "#d8aa6c"]), SLATE = ramp(["#1a1c22", "#363a44", "#5a5f6c", "#868c9a", "#bcc2cc"]);
+Object.assign(BEASTS, {
+  redwyrm: [60, 46, 2, (p, f) => { dragonArt(p, f, CRIM, ASH, EMBW, hex("#ffe24a"));
+    for (const [x, y] of [[24, 25], [29, 23], [34, 25], [27, 29]]) { p.px(x, y, hex("#ffb03a")); p.light(x, y, hex("#ff7a2a"), 0.45); }       // รอยเกล็ดคุไฟ
+  }],
+  rockbear: [58, 44, 2, (p, f) => {
+    const a = f ? 1 : 0, GL = hex("#ffa63a");
+    limb(p, 15, 28, 13 + a, 38, 5, BEAR); p.rect(10 + a, 38, 7, 3, BEAR[0]);                                            // ขาหลังไกล
+    limb(p, 39, 28, 41 - a, 38, 5, BEAR); p.rect(38 - a, 38, 7, 3, BEAR[0]);                                            // ขาหน้าไกล
+    p.ellipse(25, 25, 17, 11, sh(BEAR)); p.ellipse(35, 19, 10, 9, sh(BEAR));                                            // ลำตัว และโหนกไหล่
+    p.ellipse(26, 32, 12, 3.4, BEAR[1]); p.ellipse(8.5, 22, 3, 3, BEAR[2]);                                              // ท้อง หางกุด
+    for (const [x, y, w, h] of [[12, 15, 7, 5], [19, 11, 8, 6], [28, 8, 9, 7], [37, 10, 7, 5]]) {                           // แผ่นหินบนหลัง
+      p.poly([[x, y + h], [x + 1, y + 1], [x + w * 0.45, y - 2], [x + w - 1, y], [x + w, y + h]], SLATE[2]);
+      p.poly([[x + 1, y + 1], [x + w * 0.45, y - 2], [x + w * 0.6, y + 1.5]], SLATE[4]); p.line(x + 1, y + h - 1, x + w - 1, y + h - 1, SLATE[1]); }
+    p.line(22, 14, 25, 17, GL); p.line(31, 11, 33, 14, GL); p.light(24, 16, GL, 0.5); p.light(32, 13, GL, 0.5);      // รอยแยกเรืองไฟในหิน
+    limb(p, 19, 28, 18 - a, 38, 6, BEAR); p.rect(14 - a, 38, 9, 3.4, BEAR[1]); for (let k = 0; k < 3; k++) p.px(20 - a + k, 41, SLATE[4]);   // ขาหลังใกล้ อุ้งเล็บเหล็ก
+    limb(p, 41, 27, 42 + a, 38, 6.4, BEAR); p.rect(40 + a, 38, 9, 3.4, BEAR[1]); for (let k = 0; k < 3; k++) p.px(46 + a + k, 41, SLATE[4]);
+    p.ellipse(41, 24, 5, 6, BEAR[3]); for (let y = 20; y < 30; y += 3) p.tri(37, y, 39, y + 2, 41, y, BEAR[4]);             // ขนแผงคอสว่าง
+    p.ellipse(47, 20, 7.2, 6.4, sh(BEAR));                                                                               // หัว
+    p.circle(44, 13.6, 2.4, BEAR[2]); p.px(44, 14, BEAR[0]); p.circle(50, 14.2, 2, BEAR[2]);                               // หู
+    p.poly([[50, 17.5], [57.5, 20], [57.5, 24], [50, 25.5]], BEAR[4]); p.line(50, 18, 57, 20.5, hex("#f0d4a0")); p.rect(55.5, 19.6, 2.4, 2.2, K);                           // จมูกยาว
+    p.poly([[49, 25], [56, 25], [50, 28.5]], hex("#3a0c0c")); p.px(51, 25, SLATE[4]); p.px(54, 25, SLATE[4]); p.px(51, 27, SLATE[4]);   // ปากอ้า เขี้ยวเหล็ก
+    p.tri(45, 14, 47, 8.5, 48.5, 14, SLATE[3]); p.line(46, 13, 47, 9.5, SLATE[4]);                                       // เขาหินกลางหน้าผาก
+    eye(p, 50, 18, GL); p.line(48, 16.6, 52, 17.4, BEAR[0]);
+  }],
+});

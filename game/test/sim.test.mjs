@@ -1307,3 +1307,47 @@ console.log("ผ่าน");
     ok(craftItem(0, 1).lvl === 2 && WEAPONS[9].item.lvl === 20, "เลเวลฐานของคราฟต้องเท่าเดิม"); }
   console.log(`ระบบดาบ: ความชำนาญ ${BL.WM_MAX} ขั้น · อัปท่า ${BL.WS_MAX} ระดับ+แขนง · ชุดตี · ชาร์จ 2 ระดับ · ท่าลับ ${Object.keys(BL.SECRET).length} อาวุธ · ปัดป้อง · ธาตุ ${BL.ELEM.length} · วัตถุดิบคราฟ ผ่าน`);
 }
+// ---------- ดันเจี้ยนลานกว้าง 67×67 · บอสสัตว์ยักษ์ (มังกร หมี) ชั้น 70–200 · สายเงาสกัดเป็นพาหนะ ----------
+{
+  const ACT = await import("../src/action.js"), EX = await import("../src/extra.js"), { passable } = await import("../src/world.js");
+  const { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js"), { MONSTERS, WILD_BOSSES } = await import("../src/config.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const s = createSim(generateWorld()), hooks = a => { for (const k of ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"]) a[k] = () => {}; };
+  const hero = (nation, lvl) => { const a = ACT.createAction(s); hooks(a); const p = s.people.find(q => q.alive && q.nation === nation && !q.controlled); p.cls = "sword"; p.lvl = lvl; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: lvl }; ACT.enter(a, p); a.mp = 999; a.spawnIn = 1e9; return { a, p }; };
+  const tower = (a, f, lvl) => ACT.enterCave(a, 500 + f, f, "หอ", { tag: "tower", floor: f, lvl, kinds: ["orc"], boss: { kind: "dgboss", name: "x", hp: MONSTERS.dgboss.hp * 10, dmg: MONSTERS.dgboss.dmg * 3 } });
+  { const { a } = hero(2, 40);
+    for (const f of [1, 33, 77, 150]) { tower(a, f, 30); const C = a.cave; ok(C.n - 2 === 67 && ACT.CAVE_SIZE === 67, "ดันต้องกว้าง 67×67");
+      let open = 0; for (let y = 1; y < C.n - 1; y++) for (let x = 1; x < C.n - 1; x++) open += passable(C.tile[y * C.n + x]) ? 1 : 0;
+      ok(open > 67 * 67 * 0.95, `ดันต้องเป็นลานโล่ง (เดินได้ ${open}/${67 * 67})`);
+      const seen = new Uint8Array(C.n * C.n), q = [Math.floor(C.exit.y) * C.n + Math.floor(C.exit.x)]; seen[q[0]] = 1;
+      while (q.length) { const i = q.pop(); for (const j of [i - 1, i + 1, i - C.n, i + C.n]) if (!seen[j] && passable(C.tile[j])) { seen[j] = 1; q.push(j); } }
+      ok(seen.reduce((t, v) => t + v, 0) === open, "ทุกช่องในลานต้องเดินถึงได้");
+      ok(a.monsters.every(m => passable(C.tile[(m.y | 0) * C.n + (m.x | 0)])), "มอนต้องไม่เกิดในหิน");
+      const xs = a.monsters.filter(m => !m.inst).map(m => m.x), ys = a.monsters.filter(m => !m.inst).map(m => m.y);
+      ok(Math.max(...xs) - Math.min(...xs) > 35 && Math.max(...ys) - Math.min(...ys) > 25, "มอนต้องกระจายทั่วลาน"); ACT.leaveCave(a); }
+    let wild = 0, bad = 0; for (let i = 0; i < 60; i++) { tower(a, 70 + i * 2, 60); if (a.cave.wild) { wild++; ok(WILD_BOSSES.includes(a.cave.wild) && a.monsters.some(m => m.wild && m.kind === a.cave.wild), "บอสสัตว์ยักษ์ต้องอยู่ในลาน"); } ACT.leaveCave(a); }
+    for (let i = 0; i < 40; i++) { tower(a, 10 + i, 20); if (a.cave.wild) bad++; ACT.leaveCave(a); }
+    ok(wild >= 10 && wild <= 45 && !bad, `บอสสัตว์ยักษ์ต้องสุ่มโผล่เฉพาะชั้น 70–200 (เจอ ${wild}/60, ชั้นต่ำ ${bad})`); ACT.leave(a); }
+  for (const [kd, r2] of [["redwyrm", 0.1], ["rockbear", 0.9]]) { const { a, p } = hero(2, 80), q = [0.01, r2], R = a.rand; a.rand = () => q.length ? q.shift() : R(); tower(a, 120, 80);
+    ok(a.cave && a.cave.wild === kd, `ต้องเจอ ${kd}`);
+    const B = a.monsters.find(m => m.wild); a.monsters = a.monsters.filter(m => m === B); p.x = B.x; p.y = B.y + 5; let hz = 0, hp0 = 0;
+    for (let i = 0; i < 600 && a.hero; i++) { p.hp = 1e9; ACT.update(a, 1 / 30, { mx: 0, my: 0, attack: i % 2 === 0 }); hz = Math.max(hz, a.hazards.length); if (i === 300) { B.hp = B.max * 0.2; hp0 = 1; } }
+    ok(a.hero && Number.isFinite(B.x) && Number.isFinite(B.y) && hz >= 3 && B.rage, `${kd} ต้องใช้ท่าบอส (วงเตือน ${hz}) และคลั่งได้`);
+    ok(!a.monsters.some(m => m.lord === B.id) && a.monsters.filter(m => m !== B).length === 0, `${kd} ไม่เรียกลูกสมุน`);
+    B.hp = 1; for (let i = 0; i < 90 && B.hp > 0; i++) { p.x = B.x; p.y = B.y + 1; a.face.x = 0; a.face.y = -1; ACT.update(a, 1 / 30, { mx: 0, my: 0, attack: true }); }
+    ok(a.corpses.some(c => c.kind === kd && c.boss), `${kd} ล้มแล้วต้องเหลือศพบอส`); ok(!a.cave.won, "ล้มบอสสัตว์ยักษ์ยังไม่นับชนะดัน (ต้องล้มผู้เฝ้า)"); ACT.leave(a); }
+  { const { a, p } = hero(1, 80); a.corpses.push({ x: p.x + 1, y: p.y, kind: "redwyrm", lvl: 60, max: 9e4, dmg: 300, t: 30, boss: true }); a.rand = () => 0.01;
+    ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 0 }); const mt = EX.mountOf(a.bag);
+    ok(mt && mt.kind === "shwyrm" && mt.own.includes("shwyrm") && a.mountN === 1, "สายเงาสกัดมังกรแล้วต้องได้พาหนะเงา");
+    ok(EX.mountDef(a.bag).climb && EX.mountDef(a.bag).swim && !EX.mountBuy(a.bag, "shbear"), "มังกรเงาบินข้ามน้ำและเขา · พาหนะเงาซื้อไม่ได้");
+    a.bag.gold = 1e6; ok(EX.mountBuy(a.bag, "wolf") && mt.own.length === 2, "ซื้อพาหนะธรรมดาเพิ่มได้");
+    a.corpses.push({ x: p.x + 1, y: p.y, kind: "rockbear", lvl: 60, max: 9e4, dmg: 300, t: 30, boss: true }); a.pcd[0] = 0; a.skillCd = 0; a.mp = 999;
+    for (let i = 0; i < 30 && !mt.own.includes("shbear"); i++) { a.pcd[0] = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 0 }); }
+    ok(mt.own.includes("shbear") && mt.kind === "shbear" && a.mountN === 2, "สกัดหมีแล้วต้องได้พาหนะหมีเงา");
+    a.corpses.push({ x: p.x + 1, y: p.y, kind: "rockbear", lvl: 60, max: 9e4, dmg: 300, t: 30, boss: true });
+    for (let i = 0; i < 30 && a.corpses.length; i++) { a.pcd[0] = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 0 }); } ok(a.mountN === 2 && mt.own.length === 3, "ได้ชนิดซ้ำไม่เพิ่มพาหนะ");
+    a.mounted = true; ACT.update(a, 1 / 30, { mx: 1, my: 0 }); ok(a.ride && a.ride.art === "rockbear", "ขี่พาหนะเงาได้"); ACT.leave(a); }
+  { const { a, p } = hero(0, 80); a.corpses.push({ x: p.x + 1, y: p.y, kind: "redwyrm", lvl: 60, max: 9e4, dmg: 300, t: 30, boss: true }); a.rand = () => 0.01;
+    for (let i = 0; i < 5; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 0 }); ok(!EX.mountOf(a.bag), "สายอื่นปลุกศพมังกรไม่ได้พาหนะ"); ACT.leave(a); }
+  console.log("ดันเจี้ยนลานกว้าง 67×67 · บอสมังกร/หมีสุ่มชั้น 70–200 · สายเงาสกัดเป็นพาหนะ: ผ่าน");
+}
