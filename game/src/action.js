@@ -381,10 +381,13 @@ export function update(a, dt, input) {
     let dx = tx - m.x, dy = ty - m.y; const d = Math.hypot(dx, dy) || 0.01;
     const b = m.beast;
     if (b && (b.gone || b.hp <= 0) && m.hp > 0) m.hp = 0;                    // ชาวบ้านปราบไปแล้ว
-    if (m.hp <= 0 || heroD > 34) { if (b) { b.wrapped = false; if (m.hp <= 0) { b.dead = true; if (a.onBeast) a.onBeast(b, m, true); else { b.hp = 0; b.gone = true; } } } a.monsters.splice(i, 1); continue; }
+    if (b && b.world && b.hp < m.hp) { const d0 = m.hp - b.hp; m.hp -= d0; if (m.rep !== undefined) m.rep -= d0; }     // บอสโลก: คนอื่นตีไปแล้วเท่าไร ตามให้ตรง
+    const credit = () => { const d0 = b.hp - Math.max(0, m.hp); if (d0 > 0) { b.hit[p.nation] = (b.hit[p.nation] || 0) + d0; b.hp -= d0; } b.hold = a.sim.t + 3; };   // เล่นคนเดียว: นับความเสียหายที่เราทำกับบอสโลก
+    if (m.hp <= 0 || heroD > 34) { if (b) { b.wrapped = false; if (m.hp <= 0) { b.dead = true; if (a.onBeast) a.onBeast(b, m, true); else if (b.world) { credit(); b.hp = 0; b.gone = true; } else { b.hp = 0; b.gone = true; } } } a.monsters.splice(i, 1); continue; }
     if (b) {
       if (heroD > SIGHT + 3) { m.x = b.x; m.y = b.y; m.hp = Math.min(m.hp, b.hp); continue; }   // ยังไกล ให้ตัวจำลองพาเดิน
-      if (a.onBeast) a.onBeast(b, m, false); else { b.hold = a.sim.t + 3; b.x = m.x; b.y = m.y; b.hp = m.hp; }
+      if (a.onBeast) a.onBeast(b, m, false); else if (b.world) credit(); else { b.hold = a.sim.t + 3; b.x = m.x; b.y = m.y; b.hp = m.hp; }
+      if (b.world) { const lx = m.x - b.x, ly = m.y - b.y, ld = Math.hypot(lx, ly); if (ld > 4) { m.x = b.x + lx / ld * 4; m.y = b.y + ly / ld * 4; } }   // บอสโลกไม่ออกห่างจากจุดเกิด
     }
     m.flash -= dt; m.cd -= dt;
     if (m.kx || m.ky) { moveBy(a, m, m.kx * dt, m.ky * dt); m.kx *= 0.8; m.ky *= 0.8; if (Math.abs(m.kx) + Math.abs(m.ky) < 0.2) m.kx = m.ky = 0; }

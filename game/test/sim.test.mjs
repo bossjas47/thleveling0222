@@ -258,3 +258,77 @@ console.log("ผ่าน");
   console.log(`สายเงา: 40 วันไม่มีเด็กเกิด ประชากร ${p0} → ปลุกเพิ่ม 3 · ความสุข ${s.nations.map(n => n.happy).join("/")}`);
   console.log("สังคม: ผ่าน");
 }
+
+// ---------- อาณาจักร: ภารกิจ ยศ อัปเกรด วิจัย ขุนนาง ล้อมเมือง บอสโลก ฤดูกาล ----------
+{
+  const { createSim, step, command, serializeSim, restoreSim } = await import("../src/sim.js");
+  const { generateWorld } = await import("../src/world.js");
+  const { rulerRank, questState, vassalsOf, troopCap } = await import("../src/realm.js");
+  const { capacity } = await import("../src/economy.js");
+  const w = generateWorld(), orig = w.tile.slice(), g = createSim(w), A = g.nations[5], B = g.nations[2], n = w.n;
+  const cmd = (c, id = 5) => command(g, { nation: id, ...c });
+  const run = m => { for (let i = 0; i < m; i++) step(g); };
+  run(CFG.DAY * 30);
+  assert(g.nations.every(q => q.renown > 0), "ทุกประเทศควรทำภารกิจแรก ๆ สำเร็จเองใน 30 วัน");
+  assert(questState(g, A).some(x => x.done), "ต้องมีภารกิจที่สำเร็จ");
+  // ยศปลดล็อกสิ่งก่อสร้าง
+  A.renown = 0; A.wood = 2000; A.stone = 2000; A.gold = 3000;
+  const spot = (dx0) => { for (let r = 6; r < 24; r++) for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) { const x = A.cx + dx + dx0, y = A.cy + dy; if (cmd({ type: "build", kind: "house", x, y }).ok) return [x, y]; } };
+  const [hx, hy] = spot(0), hid = g.bgrid[hy * n + hx];
+  let ranked = false; for (let r = 6; r < 24 && !ranked; r++) for (let dx = -r; dx <= r; dx++) { const e = cmd({ type: "build", kind: "academy", x: A.cx + dx, y: A.cy - r }); assert.equal(e.ok, false, "ยศไม่ถึงต้องสร้างสำนักปราชญ์ไม่ได้"); if (e.error.includes("ยศ")) { ranked = true; break; } }
+  assert(ranked, "ต้องถูกปฏิเสธเพราะยศ");
+  assert.equal(cmd({ type: "build", kind: "house", x: hx + 1, y: hy }).ok, false, "ห้ามสร้างชิดกัน");
+  g.buildings[hid].type = "house"; A.renown = 100;
+  const cap0 = (command(g, { nation: 5, type: "policy" }), A.popCap);
+  assert.equal(cmd({ type: "upgrade", building: hid }).ok, true);
+  assert.equal(cmd({ type: "upgrade", building: hid }).ok, false, "ระดับ 3 ต้องมีวิทยาการ");
+  A.tech.architecture = 1;
+  assert.equal(cmd({ type: "upgrade", building: hid }).ok, true);
+  assert.equal(g.buildings[hid].lv, 3);
+  // วิจัย: สำนักปราชญ์ที่มีคนประจำให้แต้ม
+  const acad = { ...g.buildings[hid], id: g.buildings.length, type: "academy", kind: "academy", x: 1, y: 1, lv: 1, on: 0 }; g.buildings.push(acad);
+  assert.equal(cmd({ type: "study", tech: "tactics" }).ok, true);
+  const t0 = Object.keys(A.tech).length;
+  for (let h = 0; h < 60; h++) { acad.on = g.t + 30; run(60); }
+  assert(A.tech.tactics, "ค้นคว้าต้องสำเร็จเมื่อแต้มครบ");
+  // ขุนนาง
+  const adult = g.people.find(p => p.nation === 5 && p.alive && p.cls);
+  assert.equal(cmd({ type: "appoint", post: "treasurer", person: adult.id }).ok, true);
+  run(60); assert(A.ob.treasurer > 1, "ขุนคลังต้องให้ผล");
+  // ล้อมเมือง: กองทัพใหญ่ตีเมืองที่ไม่มีทางสู้ → ตกเป็นเมืองขึ้น
+  for (const p of g.people) if (p.nation === 2 && p.alive) p.cls = null;
+  B.troops = 0; B.units = []; A.troops = 14; A.units = new Array(14).fill(90);
+  const b0 = g.buildings.filter(b => b.nation === 2 && b.type !== "gone").length;
+  assert.equal(cmd({ type: "attack", target: 2 }).ok, true);
+  let fell = false; for (let h = 0; h < 30 && !fell; h++) { for (const p of g.people) if (p.nation === 2) p.cls = null; run(60); fell = g.realm.lord[2] === 5; }
+  assert(fell, `เมืองหลวงต้องแตก (ความมั่นคงเหลือ ${B.hold})`);
+  assert.equal(vassalsOf(g, 5), 1);
+  assert.equal(cmd({ type: "attack", target: 2 }).ok, false, "ตีเมืองขึ้นของตัวเองไม่ได้");
+  const b1 = g.buildings.filter(b => b.nation === 2 && b.type !== "gone").length;
+  console.log(`  ล้อมเมือง: อาคารของ${B.name} ${b0} → ${b1} เมืองขึ้นของ${A.name}`);
+  B.troops = 3; B.gold = 200; assert.equal(cmd({ type: "rebel" }, 2).ok, true); assert.equal(g.realm.lord[2], -1);
+  // บอสโลก
+  g.realm.bossAt = g.t; run(60);
+  const boss = g.beasts.find(b => b.world); assert(boss, "บอสโลกต้องเกิด");
+  A.troops = 8; assert.equal(cmd({ type: "bossAid" }).ok, true);
+  assert.equal(cmd({ type: "beast", id: boss.id, dmg: 100 }).ok, true);
+  const gold0 = A.gold; let k = 0; while (g.beasts.some(b => b.world) && k++ < 200) { A.troops = 8; run(60); }
+  assert(!g.beasts.some(b => b.world) && A.bossKills === 1 && A.gold > gold0, "ปราบบอสโลกแล้วต้องได้รางวัล");
+  // บันทึกและโหลด
+  const snap = JSON.parse(JSON.stringify(serializeSim(g, orig))), g2 = restoreSim(generateWorld(), snap);
+  assert.equal(g2.realm.season, 1); assert.equal(g2.nations[5].tech.tactics, 1); assert.equal(g2.nations[5].popCap, A.popCap);
+  // สิ่งมหัศจรรย์ → ชนะ → โลกใหม่
+  A.tech.philosophy = 1; A.renown = 200; A.wood = 999; A.stone = 999; A.gold = 999;
+  let wx = -1, wy = -1; outer: for (let r = 5; r < 24; r++) for (let dx = -r; dx <= r; dx++) { if (cmd({ type: "build", kind: "wonder", x: A.cx + dx, y: A.cy + r }).ok) { wx = A.cx + dx; wy = A.cy + r; break outer; } }
+  assert(wx >= 0, "ต้องวางมหาวิหารได้");
+  g.buildings[g.bgrid[wy * n + wx]].progress = 8990;
+  for (let h = 0; h < 72 && !g.realm.winner; h++) run(60);
+  assert(g.realm.winner && g.realm.winner.nation === 5, "สร้างมหาวิหารเสร็จต้องชนะ");
+  const idBefore = g.nextId; run(CFG.DAY + 120);
+  assert.equal(g.realm.season, 2); assert.equal(g.realm.hall.length, 1); assert(g.nations.every(q => q.pop <= 10 && q.renown < 30), "โลกใหม่ทุกประเทศเริ่มต้นใหม่");
+  assert(g.people.every(p => p.id >= idBefore - 200) && g.realm.winner === null);
+  let diff = 0; for (let i = 0; i < orig.length; i++) if (w.tile[i] !== orig[i]) diff++;
+  run(CFG.DAY * 10); assert(g.nations.every(q => q.pop >= 8), "โลกใหม่ต้องเดินต่อได้");
+  console.log(`  ฤดูกาลใหม่: ช่องที่ต่างจากแผนที่ตั้งต้นตอนเริ่ม ${diff} · ความจุคลัง ${capacity(g, A)} · ขีดหน่วย ${troopCap(g, A)}`);
+  console.log("อาณาจักร: ผ่าน");
+}

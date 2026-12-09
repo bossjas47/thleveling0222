@@ -3,6 +3,7 @@
 import { CFG, PATHS, BUILD } from "./config.js";
 import { T } from "./world.js";
 import { relate } from "./society.js";
+import { lvMul, lv, knows, taxMul } from "./realm.js";
 
 const DAY = CFG.DAY;
 export const SPEC = ["ผงกระดูก", "ผลึกเงา", "หนังสัตว์", "สมุนไพรพิษ", "ผลึกน้ำแข็ง", "ถ่านเพลิง", "เกล็ดมังกร"];
@@ -15,6 +16,7 @@ export const GOODS = {
   tools: { name: "เครื่องมือ", base: 20, target: 40 },
   med:   { name: "ยา", base: 15, target: 40 },
   arms:  { name: "อาวุธ", base: 30, target: 30 },
+  bread: { name: "ขนมปัง", base: 3, target: 200 },
 };
 SPEC.forEach((name, i) => { GOODS["s" + i] = { name, base: 12, target: 20, spec: i }; });
 export const GOOD_IDS = Object.keys(GOODS);
@@ -26,7 +28,7 @@ const FEE = 0.1, MAX_TRADE = 0.2, LOOT_CAP = 0.15;
 export const have = (nat, g) => nat[g] || 0;
 const count = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type) k++; return k; };
 export const hasMarket = (s, nat) => s.buildings.some(b => b.nation === nat.id && b.type === "market");
-export const capacity = (s, nat) => 300 + 200 * count(s, nat, "store");
+export const capacity = (s, nat) => { let c = 300 + (knows(nat, "logistics") ? 100 : 0); for (const b of s.buildings) if (b.nation === nat.id && b.type === "store") c += 200 + 100 * (lv(b) - 1); return c; };
 const season = s => Math.floor(s.t / (DAY * CFG.DAYS_PER_SEASON)) % 4;
 
 export function initEconomy(s) {
@@ -89,7 +91,7 @@ function stepCaravans(s, api) {
       api.news(s, to, "trade", `คาราวานจาก${s.nations[c.from].name}มาถึง ได้${GOODS[c.g] ? GOODS[c.g].name : "ทอง"} ${Math.floor(c.qty)}`, to.cx, to.cy, "คาราวานมาถึง", "good");
       continue;
     }
-    c.x += dx / d * 9; c.y += dy / d * 9;     // เรียกชั่วโมงละครั้ง
+    const sp = Math.min(d, knows(s.nations[c.from], "logistics") ? 13 : 9); c.x += dx / d * sp; c.y += dy / d * sp;     // เรียกชั่วโมงละครั้ง
     if (!c.raided) {                                                // กองทัพที่กำลังตีต้นทางหรือปลายทางยึดของไปครึ่งหนึ่ง
       const b = s.beasts.find(q => q.from !== undefined && q.from !== c.from && q.from !== c.to && (q.target === c.from || q.target === c.to) && !q.gone && q.hp > 0);
       if (b) {
@@ -108,7 +110,7 @@ export function stepEconomy(s, api) {
   for (const g of GOOD_IDS) s.market[g] += (target(s, g) - s.market[g]) * 0.02;
   for (const nat of s.nations) {
     const P = PATHS[nat.id], cap = capacity(s, nat), staff = 2;      // อาคารผลิตเฉพาะชั่วโมงที่มีคนประจำ (ผลิตเร็วเป็นสองเท่าของแบบเดิมที่ผลิตทั้งวัน)
-    const count = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type && b.on > s.t - 60) k++; return k; };
+    const count = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type && b.on > s.t - 60) k += lvMul(b); return k; };   // ระดับสูงผลิตมากขึ้น
     const put = (g, n) => { nat[g] = Math.max(nat[g], Math.min(cap, nat[g] + n)); };
     put("stone", count(s, nat, "quarry") * staff);
     put("iron", count(s, nat, "mine") * 0.5 * staff);
@@ -126,6 +128,9 @@ export function stepEconomy(s, api) {
     // กระท่อมหมอ: ยา = อาหาร 3 + สมุนไพรพิษ 1
     nat.brew = (nat.brew || 0) + count(s, nat, "healer") * staff / 3;
     while (nat.brew >= 1) { if (nat.s3 >= 1 && nat.food >= 3 && nat.med < cap) { nat.s3 -= 1; nat.food -= 3; nat.med += 1; nat.brew -= 1; } else { nat.brew = Math.min(nat.brew, 1); break; } }
+    // โรงอบ: ขนมปัง 2 = อาหาร 3 + ไม้ 1
+    nat.bake = (nat.bake || 0) + count(s, nat, "bakery") * staff / 2;
+    while (nat.bake >= 1) { if (nat.food >= 3 + nat.pop && nat.wood >= 1 && nat.bread < cap) { nat.food -= 3; nat.wood -= 1; nat.bread += 2; nat.bake -= 1; } else { nat.bake = Math.min(nat.bake, 1); break; } }
     if (nat.plague > s.t && nat.med >= 1 && s.t % 180 === 0) { nat.med -= 1; nat.plague -= 360; }      // ยาช่วยให้โรคระบาดจบเร็วขึ้น
     // คำสั่งค้างไว้: ขายส่วนที่เกิน หรือซื้อให้ถึงจำนวนที่ตั้ง
     if (hasMarket(s, nat)) for (const g in nat.auto) {
@@ -163,14 +168,15 @@ export const adminCost = nat => nat.adults * nat.adults / 100;
 export function dailyEconomy(s, api) {
   for (const nat of s.nations) {
     const P = PATHS[nat.id], T_ = nat.today;
-    const tax = nat.adults * TAXES[nat.tax].rate; nat.gold += tax; T_.tax = tax;
-    const up = adminCost(nat) + nat.troops * 2 * P.unit.power + 3 * (count(s, nat, "smith") + count(s, nat, "market") + count(s, nat, "camp"));
+    const tax = nat.adults * TAXES[nat.tax].rate * taxMul(nat); nat.gold += tax; T_.tax = tax;
+    const up = adminCost(nat) + (P.id === "beast" ? 0 : nat.troops * 2 * P.unit.power) + 3 * (count(s, nat, "smith") + count(s, nat, "market") + count(s, nat, "camp"));
     T_.upkeep = -up;
     if (nat.gold >= up) nat.gold -= up;
     else {
       nat.gold = 0;
       if (nat.troops > 0) { nat.troops--; api.news(s, nat, "trade", `คลังไม่พอจ่ายค่าเลี้ยงดู ${P.unit.name} 1 หน่วยทิ้งกองทัพไป`, nat.cx, nat.cy, "ทองไม่พอเลี้ยงกองทัพ", "bad"); }
     }
+    if (nat.gold > 2000) { const leak = (nat.gold - 2000) * 0.03; nat.gold -= leak; T_.upkeep -= leak; }      // คลังใหญ่เกินไปรั่วไหลวันละ 3% ของส่วนที่เกิน 2,000
     if (nat.tools > 0) nat.tools = Math.max(0, nat.tools - Math.ceil(nat.adults / 10));           // เครื่องมือสึกหรอ
     const cap = capacity(s, nat);
     if (!P.keep && nat.food > cap) nat.food -= (nat.food - cap) * 0.1;                              // อาหารเกินความจุเน่า

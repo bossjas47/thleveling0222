@@ -1,6 +1,7 @@
 // สังคมและการทูต: บ้าน ความสุขและน้ำรายคน การป่วย อาชีพของชาวบ้าน ยศรายหน่วย สนธิสัญญา พันธมิตร ทูต และการปลุกเงาเป็นประชากร
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง
 import { CFG, PATHS, CLASSES, counter } from "./config.js";
+import { houseCap, wellCap, knows } from "./realm.js";
 
 const DAY = CFG.DAY;
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -50,7 +51,7 @@ export function initSociety(s) {
 /* ---------- บ้าน: บ้านหลังละ 4 คน เมืองหลวง 10 คน คู่ครองและลูกอยู่บ้านเดียวกันถ้ามีที่ ---------- */
 export function assignHomes(s) {
   const occ = new Map(), byId = new Map();
-  const room = id => { const b = s.buildings[id]; return b && (b.type === "house" ? CFG.HOUSE_CAP : b.type === "capital" ? CFG.CAPITAL_CAP : 0) - (occ.get(id) || 0); };
+  const room = id => { const b = s.buildings[id]; return b && (b.type === "house" ? houseCap(b) : b.type === "capital" ? CFG.CAPITAL_CAP : 0) - (occ.get(id) || 0); };
   for (const p of s.people) {
     if (!p.alive) continue;
     byId.set(p.id, p);
@@ -96,7 +97,7 @@ export function dailySociety(s, api) {
     const P = PATHS[nat.id], living = P.eat > 0;                       // เผ่าที่ไม่กินอาหาร (เงา) ไม่ต้องการน้ำและไม่ป่วย
     // แหล่งน้ำ: เมืองหลวงพอสำหรับ 15 คน บ่อน้ำบ่อละ 20 คน ต้องอยู่ห่างบ้านไม่เกิน 18 ช่อง
     const water = [{ x: nat.cx, y: nat.cy, left: 15 }];
-    for (const b of s.buildings) if (b.nation === nat.id && b.type === "well") water.push({ x: b.x, y: b.y, left: 20 });
+    for (const b of s.buildings) if (b.nation === nat.id && b.type === "well") water.push({ x: b.x, y: b.y, left: wellCap(nat, b) });
     // เหตุระดับประเทศ
     const m = [];
     const add = (v, why) => { if (v) m.push([v, why]); };
@@ -109,6 +110,9 @@ export function dailySociety(s, api) {
     add(count(s, nat, "healer") ? 5 : 0, "มีหมอ");
     add(count(s, nat, "wall") ? 5 : 0, "มีกำแพง");
     add(nat.tools > 0 ? 5 : 0, "มีเครื่องมือ");
+    add(nat.bread >= 1 ? 5 : 0, "มีขนมปังกิน");
+    add(knows(nat, "philosophy") ? 5 : 0, "ปรัชญา");
+    add(s.realm.lord[nat.id] >= 0 ? -10 : 0, "เป็นเมืองขึ้น");
     const base = 60 + m.reduce((a, x) => a + x[0], 0);
     // รายคน: น้ำ บ้าน ความหิว การป่วย แล้วขยับความสุขเข้าหาค่าเป้าหมายวันละหนึ่งในสาม
     let sick = 0, sum = 0, cnt = 0, dry = 0, roof = 0, hungry = 0;
@@ -131,7 +135,7 @@ export function dailySociety(s, api) {
           else if (p.sick <= s.t) p.sick = 0;                            // หายเอง
           else if (api.rand(s) < (healer ? 0.03 : 0.07)) { api.kill(s, p, "ป่วยตาย"); continue; }
           else { sick++; want -= 10; }
-        } else if (api.rand(s) < 0.008 * (p.thirst ? 3 : 1) * (healer ? 0.5 : 1) * (nat.plague > s.t ? 4 : 1)) { p.sick = s.t + 3 * DAY; sick++; }
+        } else if (api.rand(s) < 0.008 * (knows(nat, "medicine") ? 0.5 : 1) * (p.thirst ? 3 : 1) * (healer ? 0.5 : 1) * (nat.plague > s.t ? 4 : 1)) { p.sick = s.t + 3 * DAY; sick++; }
       }
       p.mood = Math.round(p.mood + (Math.max(0, Math.min(100, want)) - p.mood) / 3);
       sum += p.mood; cnt++;
@@ -177,7 +181,7 @@ export function stepSociety(s, api) {
   for (let i = s.envoys.length - 1; i >= 0; i--) {
     const e = s.envoys[i], to = s.nations[e.to], dx = to.cx + 0.5 - e.x, dy = to.cy + 2.5 - e.y, d = hyp(dx, dy);
     if (d < 2) { s.envoys.splice(i, 1); deliver(s, api, e); continue; }
-    const sp = Math.min(d, 12); e.x += dx / d * sp; e.y += dy / d * sp;
+    const sp = Math.min(d, knows(s.nations[e.from], "logistics") ? 18 : 12); e.x += dx / d * sp; e.y += dy / d * sp;
   }
 }
 

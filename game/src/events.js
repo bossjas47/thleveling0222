@@ -4,6 +4,7 @@ import { CFG, MONSTERS, CLASSES, PATHS, counter } from "./config.js";
 import { loot, armsBonus } from "./economy.js";
 import { vetBonus, gainVet, returnUnit, unitBonus, guardPower, guardXp, aidPower, moodAll, leagued } from "./society.js";
 import { passable } from "./world.js";
+import { siegeHit, stepWorldBoss, recountCap, warMul, troopCap } from "./realm.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
 const DAY = CFG.DAY;
@@ -88,8 +89,7 @@ const HANDLERS = {
     if (c.length < 3) return false;
     const b = c[Math.floor(api.rand(s) * c.length)], name = { house: "บ้าน", farm: "ไร่", store: "โกดัง" }[b.type];
     for (const p of s.people) if (p.bld === b.id) { p.bld = -1; p.state = "idle"; p.path = null; if (p.job) { nat.jc[p.job]--; p.job = null; } }
-    if (b.type === "house") nat.popCap -= CFG.HOUSE_CAP;
-    b.type = "gone"; b.gone = true; s.bgrid[b.y * s.world.n + b.x] = -1;
+    b.type = "gone"; b.gone = true; s.bgrid[b.y * s.world.n + b.x] = -1; recountCap(s, nat);
     s.events.push({ type: "fire", x: b.x, y: b.y });
     news(s, nat, "fire", `${name}หลังหนึ่งถูกไฟไหม้วอดทั้งหลัง`, b.x, b.y);
   },
@@ -151,7 +151,9 @@ export function rollEvents(s, api, year) {
 export function stepBeasts(s, api) {
   const n = s.world.n;
   for (let i = s.beasts.length - 1; i >= 0; i--) {
-    const b = s.beasts[i], nat = s.nations[b.target], def = MONSTERS[b.kind];
+    const b = s.beasts[i];
+    if (b.world) { stepWorldBoss(s, api, b, i); continue; }
+    const nat = s.nations[b.target], def = MONSTERS[b.kind];
     const from = b.from !== undefined ? s.nations[b.from] : null;
     if (from && s.t > b.leave && !b.gone && b.hp > 0) {       // ครบเวลาแล้วถอยทัพกลับบ้าน
       s.beasts.splice(i, 1); returnUnit(from, b.vx || 0);
@@ -165,6 +167,11 @@ export function stepBeasts(s, api) {
     }
     if (b.gone || b.hp <= 0) {
       s.beasts.splice(i, 1);
+      nat.wins = (nat.wins || 0) + (s.beasts.some(q => q.target === nat.id) ? 0 : 1);
+      if (nat.id === 0 && !from) {                    // เนโครแมนเซอร์: ผู้บุกรุกที่ถูกปราบลุกขึ้นเป็นโครงกระดูกแรงงาน
+        const u = api.addPerson(s, 0, nat.cx + 0.5, nat.cy + 1.5, "M", s.t - 20 * DAY * CFG.DAYS_PER_SEASON * 4, 0, 0);
+        u.name = "โครงกระดูก" + def.name; u.undead = true; u.expire = s.t + DAY * CFG.DAYS_PER_SEASON * 4;
+      }
       gainVet(nat, from ? 3 : 1); guardXp(s, api, nat, Math.round((def.xp || 10) * b.lvl / 2));   // ป้องกันเมืองสำเร็จ หน่วยพิเศษและชาวบ้านได้ประสบการณ์
       if (from && nat.troops > 0 && api.rand(s) < 0.3) nat.troops--;        // หน่วยป้องกันล้มไปพร้อมกัน
       if (!s.beasts.some(q => q.target === nat.id)) news(s, nat, "raid", "ผู้บุกรุกถูกปราบหมดแล้ว เมืองกลับมาสงบ", nat.cx, nat.cy, "ขับไล่ผู้บุกรุกสำเร็จ", "good");
@@ -182,9 +189,11 @@ export function stepBeasts(s, api) {
       if (from) {                                    // กองทัพผู้เล่น: ปล้นอาหาร ไม้ ทอง ส่งกลับบ้าน (มีเพดานต่อวัน)
         const f = loot(s, nat, "food", 8), w = loot(s, nat, "wood", 5), g = loot(s, nat, "gold", 4);
         from.food += f; from.wood += w; from.gold += g; from.today.loot += g; nat.today.loot -= g; b.vx = (b.vx || 0) + 0.5;     // ออกศึกได้ประสบการณ์
+        siegeHit(s, api, nat, from, b);
       } else nat.food = Math.max(0, nat.food - (boss ? 8 : 2));
       const g = guardPower(s, nat);                 // ชาวบ้านสู้ตามอาชีพและเลเวล หน่วยพิเศษ และกำลังเสริมจากพันธมิตร
-      b.hp -= g.power * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1) + nat.troops * 7 * PATHS[nat.id].unit.power * armsBonus(nat) * vetBonus(nat) * (from ? counter(nat.id, from.id) : 1) + aidPower(s, nat);
+      const winter = nat.id === 4 && Math.floor(s.t / (DAY * CFG.DAYS_PER_SEASON)) % 4 === 3 ? 2 : 1;      // น้ำแข็ง: ฤดูหนาวป้องกันเมืองเก่งขึ้น 2 เท่า
+      b.hp -= (g.power * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1) + nat.troops * 7 * PATHS[nat.id].unit.power * armsBonus(nat) * vetBonus(nat) * warMul(nat) * (from ? counter(nat.id, from.id) : 1)) * winter + aidPower(s, nat);
       if (nat.pop > 6 && api.rand(s) < (boss ? 0.12 : 0.03) * g.safe) {
         const near = s.people.filter(p => p.alive && p.nation === nat.id && !p.controlled && p.state !== "sleep" && hyp(p.x - b.x, p.y - b.y) < 8);
         if (near.length) api.kill(s, near[Math.floor(api.rand(s) * near.length)], `ถูก${def.name}ฆ่า`);
@@ -217,8 +226,7 @@ export function castCurse(s, api, from, to) {
       for (let q = 0; q < burn && c2.length; q++) {
         const b = c2.splice(Math.floor(api.rand(s) * c2.length), 1)[0];
         for (const p of s.people) if (p.bld === b.id) { p.bld = -1; p.state = "idle"; p.path = null; if (p.job) { to.jc[p.job]--; p.job = null; } }
-        if (b.type === "house") to.popCap -= CFG.HOUSE_CAP;
-        b.type = "gone"; b.gone = true; s.bgrid[b.y * s.world.n + b.x] = -1; s.events.push({ type: "fire", x: b.x, y: b.y }); at = b; burned++;
+        b.type = "gone"; b.gone = true; s.bgrid[b.y * s.world.n + b.x] = -1; recountCap(s, to); s.events.push({ type: "fire", x: b.x, y: b.y }); at = b; burned++;
       }
       return tell(`ไฟลุกไหม้สิ่งก่อสร้างวอดไป ${burned} หลัง`, at.x, at.y);
     }
@@ -229,7 +237,7 @@ export function castCurse(s, api, from, to) {
 
 // ยกทัพหน่วยพิเศษของ from ไปตี to: ความแกร่งคูณด้วยวงจรแพ้ชนะของสาย ปล้นได้ส่งกลับบ้าน ครบ 1 วันถอยกลับ
 export function sendTroops(s, api, from, to, count, xs = []) {
-  const k = counter(from.id, to.id) * armsBonus(from), kind = "troop" + from.id, def = MONSTERS[kind];
+  const k = counter(from.id, to.id) * armsBonus(from) * warMul(from), kind = "troop" + from.id, def = MONSTERS[kind];
   const before = s.beasts.length, at = spawnBeasts(s, api, to, kind, count, 1);
   if (!at) return "หาทางเข้าเมืองเป้าหมายไม่ได้";
   for (let i = before; i < s.beasts.length; i++) { const b = s.beasts[i]; b.from = from.id; b.leave = s.t + DAY; b.vx = xs[i - before] || 0; const q = k * unitBonus(b.vx); b.hp = b.max = Math.round(def.hp * q); b.dmg = def.dmg * q; }

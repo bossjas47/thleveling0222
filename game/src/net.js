@@ -46,6 +46,8 @@ export function createNet(sim, on) {
       if (m.by === net.nation && m.seq && net.waiting.has(m.seq)) { const cb = net.waiting.get(m.seq); net.waiting.delete(m.seq); cb(r); }
       on.cmd(m.cmd, m.by, r);
     } else if (m.type === "pvp") { on.pvp(m);
+    } else if (m.type === "chat") { if (on.chat) on.chat(m);
+    } else if (m.type === "ping") { if (on.ping) on.ping(m);
     } else if (m.type === "hero") {
       const p = sim.people.find(q => q.id === m.id);
       if (p) { applyHero(sim, p, m.h); p.rh = m.h; }
@@ -59,5 +61,7 @@ export function createNet(sim, on) {
   net.hero = h => send({ type: "hero", h });
   net.pvp = (to, dmg) => send({ type: "pvp", to, dmg });
   net.save = data => send({ type: "save", data });
+  net.chat = text => send({ type: "chat", text });
+  net.ping = (x, y) => send({ type: "ping", x, y });
   return net;
 }

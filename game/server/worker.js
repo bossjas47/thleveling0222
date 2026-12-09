@@ -15,7 +15,7 @@ const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู�
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
 const ALLOWED = new Set(["build", "demolish", "policy", "job", "move", "possess", "release", "curse", "attack", "slay", "beast",
-  "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw"]);
+  "tax", "smith", "trade", "auto", "feast", "deposit", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`seven-realms\n${name}\n${pin}`));
@@ -43,7 +43,7 @@ export class World extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sim = null; this.orig = null; this.players = {}; this.lastReal = 0; this.lastSeen = 0;
-    this.conns = new Map();      // ws → { name, nation }
+    this.conns = new Map(); this.chat = [];      // ws → { name, nation }
     this.timer = null; this.ready = null;
   }
 
@@ -97,7 +97,7 @@ export class World extends DurableObject {
   // ใช้คำสั่งกับโลกตัวจริง แล้วให้ทุกเครื่องใช้คำสั่งเดียวกันในลำดับเดียวกัน
   apply(cmd, by, seq) { command(this.sim, cmd); this.cast({ type: "cmd", cmd, by, seq }); }
   sendInit(ws, c) {
-    this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), save: c.name && this.players[c.name] ? this.players[c.name].save || null : null });
+    this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), chat: this.chat, save: c.name && this.players[c.name] ? this.players[c.name].save || null : null });
   }
 
   // ค่าที่เครื่องผู้เล่นรายงานเกี่ยวกับร่างที่สิง: รับเฉพาะตัวเลข อยู่ในช่วงที่เป็นไปได้ เลเวลขึ้นได้ทีละขั้น ตำแหน่งกระโดดไกลไม่ได้
@@ -114,6 +114,24 @@ export class World extends DurableObject {
     o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0;
     return o;
   }
+  // กระเป๋าที่เครื่องผู้เล่นส่งมาเก็บ: ทองเพิ่มได้ไม่เกินที่หาได้จริงตามเวลา ของแต่ละชิ้นต้องอยู่ในช่วงที่เกมสุ่มให้ได้
+  cleanSave(d, c, pl) {
+    if (!d || typeof d !== "object") return null;
+    const top = this.sim.people.reduce((a, q) => (q.nation === c.nation && q.alive && q.lvl > a ? q.lvl : a), 1), now = Date.now();
+    const b = d.bag && typeof d.bag === "object" ? d.bag : {}, old = pl.save && pl.save.bag ? pl.save.bag : null, int = (v, lo, hi) => clamp(Math.floor(Number(v) || 0), lo, hi);
+    const mins = clamp((now - (pl.saveAt || now)) / 60000, 2, 30), room = (old ? old.gold || 0 : 200) + (pl.credit || 0) + Math.round(mins * (80 + 50 * top));
+    const K = [1, 1.6, 2.4, 3.6], MAXL = top + 12;
+    const item = it => {
+      if (!it || typeof it !== "object" || !["weapon", "armor", "charm"].includes(it.slot)) return null;
+      const q = int(it.q, 0, 3), lvl = int(it.lvl, 1, MAXL), k = K[q] * (1 + lvl * 0.25), o = { id: int(it.id, 0, 1e9), slot: it.slot, q, lvl, name: String(it.name || "").slice(0, 40) };
+      if (it.slot === "weapon") o.atk = int(it.atk, 0, Math.round(2 * k)); else if (it.slot === "armor") { o.def = int(it.def, 0, Math.round(k)); o.hp = int(it.hp, 0, Math.round(6 * k)); } else { o.hp = int(it.hp, 0, Math.round(10 * k)); o.atk = int(it.atk, 0, Math.round(0.8 * k)); }
+      return o;
+    };
+    const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 13).map(item).filter(Boolean), eq: {} };
+    for (const slot of ["weapon", "armor", "charm"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === slot) bag.eq[slot] = it; }
+    pl.saveAt = now; pl.credit = 0;
+    return { bag, army: Array.isArray(d.army) ? d.army.slice(0, 24) : [] };
+  }
   heroOf(nation) { return this.sim.people.find(q => q.nation === nation && q.controlled && q.alive); }
   // ตรวจและปรับคำสั่งที่อาศัยค่าจากเครื่องผู้เล่น ก่อนใช้กับโลกจริง คืน false ถ้าต้องทิ้ง
   vet(cmd, c) {
@@ -128,8 +146,11 @@ export class World extends DurableObject {
     if (cmd.type === "beast") {                      // ความเสียหายต่อผู้บุกรุกต่อครั้งมีเพดานตามเลเวล
       if (!hero) return false;
       const b = this.sim.beasts.find(q => q.id === cmd.id), cap = 150 + 80 * lvl;
-      if (b) { if (cmd.gone && b.hp > cap) { delete cmd.gone; cmd.hp = b.hp - cap; } else if (num(cmd.hp)) cmd.hp = Math.max(cmd.hp, b.hp - cap); }
+      if (b && b.world) { delete cmd.gone; delete cmd.hp; delete cmd.x; delete cmd.y; cmd.dmg = clamp(Math.round(Number(cmd.dmg) || 0), 0, cap); if (cmd.dmg < 1) return false; }
+      else delete cmd.dmg;
+      if (b && !b.world) { if (cmd.gone && b.hp > cap) { delete cmd.gone; cmd.hp = b.hp - cap; } else if (num(cmd.hp)) cmd.hp = Math.max(cmd.hp, b.hp - cap); }
     }
+    if (cmd.type === "withdraw" && pl) { const a = Math.floor(Number(cmd.amt) || 0); if (a >= 1 && this.sim.nations[c.nation].gold >= a) pl.credit = (pl.credit || 0) + a; }   // ทองที่ถอนจากคลังเข้ากระเป๋า เซิร์ฟเวอร์รู้เอง
     if (cmd.type === "slay" && !hero) return false;
     return true;
   }
@@ -202,8 +223,19 @@ export class World extends DurableObject {
       }
       case "save": {                                 // กระเป๋าและกองทัพของผู้เล่น เก็บไว้ให้ตอนกลับมา
         const pl = this.players[c.name]; if (!pl) return;
-        const j = JSON.stringify(m.data); if (j.length < 8000) pl.save = m.data;
+        const j = JSON.stringify(m.data); if (j && j.length < 8000) { const v = this.cleanSave(m.data, c, pl); if (v) pl.save = v; }
         return;
+      }
+      case "chat": {                                 // แชตในห้อง: เก็บ 40 ข้อความล่าสุดไว้ให้คนที่เข้ามาทีหลัง
+        const text = String(m.text || "").replace(/\s+/g, " ").trim().slice(0, 120), now = Date.now();
+        if (!c.name || !text || now - (c.chatAt || 0) < 700) return;
+        c.chatAt = now; const msg = { type: "chat", name: c.name, nation: c.nation, text, at: now };
+        this.chat.push(msg); if (this.chat.length > 40) this.chat.shift();
+        this.cast(msg); return;
+      }
+      case "ping": {                                 // ปักหมุดบนแผนที่ให้ทุกคนเห็น
+        const now = Date.now(); if (c.nation < 0 || !num(m.x) || !num(m.y) || now - (c.pingAt || 0) < 2000) return;
+        c.pingAt = now; this.cast({ type: "ping", name: c.name, nation: c.nation, x: clamp(Math.floor(m.x), 0, 511), y: clamp(Math.floor(m.y), 0, 511) }); return;
       }
       case "sync": return this.sendInit(ws, c);
     }

@@ -1,9 +1,10 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
-import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, MONSTERS, NATIONS, PATHS, counter, beats } from "./config.js";
+import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, MONSTERS, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, counter, beats } from "./config.js";
+import { lv, rulerRank, knows, questState, giftText, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, maxHp as bldMaxHp } from "./realm.js";
 import { generateWorld, tileRGB, hash, T } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
 import { buildSprites, TOOL, DECOR } from "./sprites.js";
-import { buildArt, HOUSE, STORE, CASTLE, CAMP } from "./art.js";
+import { buildArt, HOUSE, STORE, CASTLE, CAMP, WONDER } from "./art.js";
 import { createNet } from "./net.js";
 import { GOODS, GOOD_IDS, TAXES, SMITH, SHOP, price, capacity, hasMarket, feastCost, nameOf as dealName } from "./economy.js";
 import { ECO } from "./art.js";
@@ -189,12 +190,15 @@ function draw(c) {
         if (b.type === "site") stamp(art.site, Math.min(2, Math.floor(b.progress / BUILD[b.kind].work * 3)) * 30, 30, b.x + 0.5, b.y + 1.05);
         else if (b.type === "store") stamp(A.store, 0, STORE.w, b.x + 0.5, b.y + 1.05);
         else if (b.type === "camp") stamp(A.camp, 0, CAMP.w, b.x + 0.5, b.y + 1.05);
+        else if (b.type === "wonder") stamp(A.wonder, 0, WONDER.w, b.x + 0.5, b.y + 1.05);
         else if (A.eco[b.type]) stamp(A.eco[b.type], 0, ECO.w, b.x + 0.5, b.y + 1.05);
         else lit(stamp(A.house[b.id % HOUSE.n], 0, HOUSE.w, b.x + 0.5, b.y + 1.05), HOUSE.win);
+        if (b.type !== "site") badge(b);
       }
     }
   }
 
+  if (detail) for (const b of sim.buildings) if (b.type === "farm" && (lv(b) > 1 || b.hp !== undefined) && vis(b.x, b.y, 2)) badge(b);
   if (night > 0) { ctx.fillStyle = `rgba(8,12,44,${night})`; ctx.fillRect(0, 0, W, H); }
   ctx.fillStyle = "#ffd76a";
   for (const l of lights) ctx.fillRect(Math.round(l[0]), Math.round(l[1]), Math.ceil(l[2]), Math.ceil(l[3]));
@@ -247,11 +251,45 @@ function draw(c) {
   for (const nat of sim.nations) {
     if (!vis(nat.cx, nat.cy, 4)) continue;
     const px = SX(nat.cx + 0.5), py = detail ? SY(nat.cy - 4.5) : SY(nat.cy + 0.5) - 8 * dpr;
-    ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(nat.name, px, py);
-    ctx.fillStyle = nat.color; ctx.fillText(nat.name, px, py);
+    const lord = sim.realm.lord[nat.id], label = lord >= 0 ? `${nat.name} (เมืองขึ้นของ${sim.nations[lord].name})` : nat.name;
+    ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(label, px, py);
+    ctx.fillStyle = nat.color; ctx.fillText(label, px, py);
+    if (nat.hold < 100) {                           // ความมั่นคงของเมืองหลวงตอนถูกล้อม
+      const bw = 60 * dpr; ctx.fillStyle = "#000"; ctx.fillRect(px - bw / 2 - 1, py + 1, bw + 2, 5 * dpr + 2);
+      ctx.fillStyle = nat.hold < 35 ? "#e0432e" : "#e8c44a"; ctx.fillRect(px - bw / 2, py + 2, bw * nat.hold / 100, 5 * dpr);
+    }
+  }
+  // บอสโลกและหมุดที่ผู้เล่นปัก เห็นได้ทุกระดับการซูม
+  const nowMs = performance.now();
+  for (const b of sim.beasts) if (b.world && !b.gone) {
+    const px = SX(b.x), py = SY(b.y), r = (7 + 3 * Math.sin(nowMs / 250)) * dpr;
+    if (!detail) { ctx.fillStyle = "#000"; ctx.fillRect(px - r - 2, py - r - 2, 2 * r + 4, 2 * r + 4); ctx.fillStyle = "#e0432e"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); }
+    const t = `${MONSTERS.wboss.name} ${Math.ceil(b.hp / b.max * 100)}%`, ty = detail ? py + 12 * dpr : py - r - 4 * dpr;
+    ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(t, px, ty); ctx.fillStyle = "#ff8a7a"; ctx.fillText(t, px, ty);
+  }
+  for (let i = pings.length - 1; i >= 0; i--) {
+    const g = pings[i], age = (nowMs - g.t) / 1000; if (age > 25) { pings.splice(i, 1); continue; }
+    const px = SX(g.x + 0.5), py = SY(g.y + 0.5), r = (10 + (age * 14) % 16) * dpr;
+    ctx.strokeStyle = g.color; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.arc(px, py, r, 0, 6.283); ctx.stroke();
+    ctx.fillStyle = g.color; ctx.fillRect(px - 3 * dpr, py - 3 * dpr, 6 * dpr, 6 * dpr);
+    ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(g.name, px, py - 14 * dpr); ctx.fillStyle = "#fff"; ctx.fillText(g.name, px, py - 14 * dpr);
   }
 }
 
+const pings = [];                          // หมุดบนแผนที่จากผู้เล่น { x, y, t, color, name }
+// ป้ายบนอาคาร: ระดับ (จุดทอง) และความเสียหายจากการถูกล้อม (หลอดเลือดกับควัน)
+function badge(b) {
+  const s = cam.s, px = cam.x + (b.x + 0.5) * s, top = cam.y + (b.y - (b.type === "farm" ? 0.1 : 1.45)) * s, L = lv(b);
+  if (L > 1) {
+    const r = Math.max(2, Math.round(s * 0.11));
+    for (let i = 0; i < L; i++) { const x = Math.round(px + (i - (L - 1) / 2) * r * 2.8); ctx.fillStyle = "#1a1408"; ctx.fillRect(x - r - 1, top - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = "#ffd76a"; ctx.fillRect(x - r, top - r, 2 * r, 2 * r); ctx.fillStyle = "#fff6c8"; ctx.fillRect(x - r, top - r, r, r); }
+  }
+  if (b.hp !== undefined) {
+    const bw = s * 1.6, k = Math.max(0, b.hp / bldMaxHp(sim.nations[b.nation], b)), y = cam.y + (b.y + 1.15) * s;
+    ctx.fillStyle = "#000"; ctx.fillRect(px - bw / 2 - 1, y - 1, bw + 2, s * 0.16 + 2); ctx.fillStyle = "#e0432e"; ctx.fillRect(px - bw / 2, y, bw * k, s * 0.16);
+    for (let i = 0; i < 4; i++) { const t = (performance.now() / 1100 + i * 0.27 + b.id * 0.13) % 1, q = s * (0.2 + t * 0.25); ctx.fillStyle = `rgba(40,36,34,${0.7 * (1 - t)})`; ctx.fillRect(px + Math.sin(i * 2.4 + b.id) * s * 0.5 - q / 2, cam.y + (b.y + 0.2 - t * 1.8) * s, q, q); }
+  }
+}
 function nightAlpha(c) {
   const h = c.hour + c.minute / 60;
   if (h >= 21 || h < 4) return 0.5;
@@ -285,8 +323,11 @@ function drawPerson(p, walk) {
   const u = w / 10;
   if (p.carry) ctx.drawImage(spr.tools, (p.carry.kind === "wood" ? TOOL.log : TOOL.food) * 5, 0, 5, 8, px - u * 3, py + u * 3, u * 5, u * 8);
   else if (p.job && (p.state === "work" || p.state === "go")) {
-    const bob = p.state === "work" && Math.floor(performance.now() / 300) % 2 ? u : 0;
-    ctx.drawImage(spr.tools, (TOOL[p.job] === undefined ? TOOL.build : TOOL[p.job]) * 5, 0, 5, 8, px + u * 6, py + u * 2 + bob, u * 5, u * 8);
+    const ti = (TOOL[p.job] === undefined ? TOOL.build : TOOL[p.job]) * 5;
+    if (p.state === "work") {                      // เหวี่ยงเครื่องมือเป็นจังหวะ
+      const sw = Math.sin(performance.now() / 150 + p.id * 1.7), a = (sw > 0 ? sw * 0.9 : sw * 0.35) - 0.2;
+      ctx.save(); ctx.translate(px + u * 7.5, py + u * 9); ctx.rotate(a); ctx.drawImage(spr.tools, ti, 0, 5, 8, -u * 1.5, -u * 7.5, u * 5, u * 8); ctx.restore();
+    } else ctx.drawImage(spr.tools, ti, 0, 5, 8, px + u * 6, py + u * 2, u * 5, u * 8);
   }
   if (sel && sel.kind === "person" && sel.id === p.id) {
     ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(px - 3 * dpr, py - 3 * dpr, w + 6 * dpr, h + 6 * dpr);
@@ -437,6 +478,7 @@ function tap(px, py) {
   const wx = (px - cam.x) / cam.s, wy = (py - cam.y) / cam.s;
   if (mode) {
     const x = Math.floor(wx), y = Math.floor(wy);
+    if (mode.type === "ping") { if (net) net.ping(x, y); setMode(null); return; }
     const build = mode.type === "build", name = build ? bname(mode.kind) : "";
     order(build ? { type: "build", nation: me, kind: mode.kind, x, y } : { type: "move", nation: me, person: mode.person, x, y },
       r => { toast(r.ok ? (build ? `วาง${name}แล้ว รอคนงานมาสร้าง` : "รับคำสั่งแล้ว") : r.error); sfx(r.ok ? "place" : "error"); });
@@ -478,7 +520,7 @@ function setMode(m) {
   mode = m;
   if (m && sheetOpen) closeSheet();
   $("modebar").style.display = m ? "flex" : "none";
-  if (m) $("modetext").textContent = m.type === "build" ? `แตะช่องในเขตแดนเพื่อวาง${bname(m.kind)}` : "แตะจุดที่ต้องการให้เดินไป";
+  if (m) $("modetext").textContent = m.type === "build" ? `แตะช่องในเขตแดนเพื่อวาง${bname(m.kind)}` : m.type === "ping" ? "แตะแผนที่เพื่อปักหมุดให้ทุกคนในห้องเห็น" : "แตะจุดที่ต้องการให้เดินไป";
 }
 $("modedone").onclick = () => { const b = mode && mode.type === "build"; setMode(null); if (b) openTab("city"); };
 
@@ -596,12 +638,13 @@ const ALIAS = { build: "city", path: "army:path", world: "diplo" };
 let tab = "city", sub = "", tabKey = "", sheetOpen = false;
 const el = (tag, cls, html) => { const d = document.createElement(tag); if (cls) d.className = cls; if (html !== undefined) d.innerHTML = html; return d; };
 const btn = (html, fn, o = {}) => { const b = el("button", o.cls, html); b.onclick = fn; if (o.on !== undefined) b.setAttribute("aria-pressed", o.on); if (o.off) b.disabled = true; return b; };
-const costHtml = d => [d.wood ? `${ic("wood")}${d.wood}` : "", d.stone ? `${ic("stone")}${d.stone}` : ""].filter(Boolean).join(" ") || "ไม่ใช้ของ";
+const costHtml = d => [d.wood ? `${ic("wood")}${d.wood}` : "", d.stone ? `${ic("stone")}${d.stone}` : "", d.gold ? `${ic("gold")}${d.gold}` : ""].filter(Boolean).join(" ") || "ไม่ใช้ของ";
+const chatLog = [];
 const thumbs = {}, faces = {};
 function thumb(kind) {                              // รูปสิ่งก่อสร้างของประเทศเรา ใช้ในการ์ด
   const key = me + kind;
   if (!thumbs[key]) {
-    const A = art.nations[me]; let im = kind === "house" ? A.house[0] : kind === "store" ? A.store : kind === "camp" ? A.camp : A.eco[kind];
+    const A = art.nations[me]; let im = kind === "house" ? A.house[0] : kind === "store" ? A.store : kind === "camp" ? A.camp : kind === "wonder" ? A.wonder : A.eco[kind];
     if (kind === "farm") { im = document.createElement("canvas"); im.width = im.height = 16; im.getContext("2d").drawImage(art.farms, 48, 0, 16, 16, 0, 0, 16, 16); }
     thumbs[key] = im.toDataURL();
   }
@@ -623,13 +666,13 @@ const KIND = { 1: "สนธิสัญญาไม่รุกราน", 2: "
 const adv = id => { const k = counter(me, id); return k > 1 ? `<span class="up2">ได้เปรียบ</span>` : k < 1 ? `<span class="dn2">เสียเปรียบ</span>` : "เสมอกัน"; };
 // ลายเซ็นของข้อมูลในแต่ละแผง เปลี่ยนเมื่อไรจึงวาดแผงใหม่
 const KEY = {
-  city: () => { const nat = sim.nations[me]; return Object.entries(BUILD).map(([k, d]) => (nat.wood >= d.wood && nat.stone >= (d.stone || 0) ? 1 : 0)).join("") + sim.buildings.length + sim.buildings.reduce((a, b) => a + (b.nation === me && b.type === "gone"), 0); },
+  city: () => { const nat = sim.nations[me]; return sub + Object.entries(BUILD).map(([k, d]) => (nat.wood >= d.wood && nat.stone >= (d.stone || 0) && nat.gold >= (d.gold || 0) ? 1 : 0)).join("") + sim.buildings.length + sim.buildings.reduce((a, b) => a + (b.nation === me ? (b.type === "gone" ? 1 : lv(b) * 7 + (b.hp !== undefined ? 3 : 0)) : 0), 0) + rulerRank(nat) + Object.keys(nat.tech).length + (sub === "up" ? Math.floor(nat.gold / 20) + ":" + Math.floor(nat.wood / 10) + ":" + Math.floor(nat.stone / 10) : ""); },
   people: () => sub + sim.nations[me].pop + ":" + Math.floor(sim.t / 90),
-  army: () => { const nat = sim.nations[me]; return sub + nat.troops + ":" + sim.beasts.filter(b => b.from === me).length + (nat.curseAt > sim.t ? Math.ceil((nat.curseAt - sim.t) / 60) : 0) + sim.pacts.length + rankCounts(nat) + Math.floor(nat.arms); },
-  diplo: () => JSON.stringify(sim.pacts) + sim.proposals.length + sim.envoys.length + sim.nations.map(q => q.pop + q.troops + (q.online ? "o" : "")).join() + sim.rel.reduce((a, b) => a + Math.round(b), 0),
-  policy: () => { const nat = sim.nations[me]; return "" + Math.round(nat.gold / 10) + nat.tax + nat.smith + nat.policy + nat.autoBuild + nat.happy + act.bag.gold; },
+  army: () => { const nat = sim.nations[me]; return sub + nat.troops + ":" + sim.beasts.filter(b => b.from === me).length + (nat.curseAt > sim.t ? Math.ceil((nat.curseAt - sim.t) / 60) : 0) + sim.pacts.length + rankCounts(nat) + Math.floor(nat.arms) + ":" + Math.round(nat.hold) + sim.beasts.reduce((a, b) => a + (b.world ? Math.ceil(b.hp / b.max * 50) + (b.aid[me] ? 100 : 0) : 0), 0) + sim.realm.lord.join(""); },
+  diplo: () => JSON.stringify(sim.pacts) + sim.proposals.length + sim.envoys.length + sim.nations.map(q => q.pop + q.troops + (q.online ? "o" : "")).join() + sim.rel.reduce((a, b) => a + Math.round(b), 0) + sim.realm.lord.join(""),
+  policy: () => { const nat = sim.nations[me]; return sub + (sub === "quest" ? nat.renown + ":" + Math.floor(sim.t / 120) : sub === "tech" ? Math.floor(nat.rp) + nat.study + Object.keys(nat.tech).length : sub === "court" ? JSON.stringify(nat.office) + Math.floor(sim.t / 240) : sub === "season" ? sim.nations.map(q => q.glory).join() + sim.realm.season + !!sim.realm.winner + Math.floor(sim.t / 240) : "" + Math.round(nat.gold / 10) + nat.tax + nat.smith + nat.policy + nat.autoBuild + nat.happy + act.bag.gold); },
   trade: () => tradeKey(),
-  news: () => sub + sim.news.length + (sub === "log" ? sim.log.length + ":" + sim.t : ""),
+  news: () => sub + sim.news.length + (sub === "log" ? sim.log.length + ":" + sim.t : sub === "chat" ? chatLog.length : ""),
 };
 function openTab(k, s) {
   if (ALIAS[k]) [k, s] = ALIAS[k].split(":");
@@ -637,6 +680,7 @@ function openTab(k, s) {
   tab = k; sheetOpen = true; $("sheet").style.display = "flex";
   [...$("tabs").children].forEach(b => b.setAttribute("aria-pressed", b._k === k));
   $("sheettitle").innerHTML = ic(TABS[k][1], 20) + TABS[k][0];
+  const draft = $("chatinp") ? $("chatinp").value : "", typing = document.activeElement && document.activeElement.id === "chatinp";
   const body = $("tabbody"), keep = body._k === k + sub ? body.scrollTop : 0; body._k = k + sub; body.innerHTML = ""; $("pills").innerHTML = "";
   const nat = sim.nations[me], again = () => openTab(k), P = PATHS[me];
   const hd = t => body.appendChild(el("div", "hd", t));
@@ -646,17 +690,35 @@ function openTab(k, s) {
   const say = (okText, then) => r => { toast(r.ok ? (typeof okText === "function" ? okText(r) : okText) : r.error); (then || again)(); };
 
   if (k === "city") {
-    hd(`เลือกสิ่งก่อสร้าง แล้วแตะช่องในเขตแดนเพื่อวาง · มี ${ic("wood")}${Math.round(nat.wood)} ${ic("stone")}${Math.floor(nat.stone)}`);
-    const grid = el("div", "grid");
-    for (const [kind, d] of Object.entries(BUILD)) {
-      if (kind === "farm" && P.eat === 0) continue;             // เผ่าที่ไม่กินอาหารไม่ต้องมีไร่
-      const own = sim.buildings.reduce((a, b) => a + (b.nation === me && b.kind === kind && b.type !== "gone"), 0), can = nat.wood >= d.wood && nat.stone >= (d.stone || 0);
-      const desc = kind === "camp" ? `ผลิต${P.unit.name} เก็บได้ ${P.unit.cap} หน่วยต่อหลัง` : d.desc;
-      const c = el("div", "bcard", `<img class="pic" src="${thumb(kind)}" alt=""><div><b>${bname(kind)}</b><em>${own}</em><p>${desc}</p><div class="cost${can ? "" : " no"}">${costHtml(d)}</div></div>`);
-      c.appendChild(btn(`${ic("build")}${can ? "วาง" : "ของไม่พอ"}`, () => setMode({ type: "build", kind }), { cls: "go", off: !can }));
-      grid.appendChild(c);
+    pills([["new", "สร้างใหม่"], ["up", "อัปเกรด"]]);
+    const rk = rulerRank(nat);
+    if (sub === "up") {
+      hd(`${ic("up")}อัปเกรดได้ถึงระดับ 3 · ต้องมียศ${RULER[1].name}ขึ้นไป · ระดับ 3 ต้องค้นคว้า "${TECH.architecture.name}" · มี ${ic("wood")}${Math.round(nat.wood)} ${ic("stone")}${Math.floor(nat.stone)} ${ic("gold")}${Math.floor(nat.gold)}`);
+      const mine = sim.buildings.filter(b => b.nation === me && UPGRADABLE[b.type]).sort((x, y) => x.type.localeCompare(y.type) || lv(y) - lv(x));
+      if (!mine.length) note("", "ยังไม่มีสิ่งก่อสร้างที่อัปเกรดได้", "");
+      for (const b of mine.slice(0, 60)) {
+        const c = upCost(b), L = lv(b), can = L < 3 && nat.wood >= c.wood && nat.stone >= c.stone && nat.gold >= c.gold;
+        const card = el("div", "pcard", `<img class="face" src="${thumb(b.kind)}" alt=""><div><b>${bname(b.kind)}</b> <small>ระดับ ${L}${b.hp !== undefined ? " · เสียหาย" : ""}</small><p>${L >= 3 ? "ระดับสูงสุดแล้ว" : `${UPTEXT[b.type]} · ${ic("wood")}${c.wood} ${ic("stone")}${c.stone} ${ic("gold")}${c.gold}`}</p></div>`);
+        const a = el("div", "pact");
+        a.appendChild(btn(ic("world"), () => { sel = { kind: "building", id: b.id }; lookAt(b.x, b.y); closeSheet(); renderCard(true); }));
+        if (L < 3) a.appendChild(btn(`${ic("up")}อัปเกรด`, () => order({ type: "upgrade", nation: me, building: b.id }, say(r => `อัปเกรดเป็นระดับ ${r.lv} แล้ว`)), { on: true, off: !can }));
+        card.appendChild(a); body.appendChild(card);
+      }
+    } else {
+      hd(`เลือกสิ่งก่อสร้าง แล้วแตะช่องในเขตแดนเพื่อวาง · ยศ${RULER[rk].name} · มี ${ic("wood")}${Math.round(nat.wood)} ${ic("stone")}${Math.floor(nat.stone)}`);
+      const grid = el("div", "grid");
+      for (const [kind, d] of Object.entries(BUILD)) {
+        if (kind === "farm" && P.eat === 0) continue;             // เผ่าที่ไม่กินอาหารไม่ต้องมีไร่
+        if (kind === "bakery" && P.eat === 0) continue;
+        const own = sim.buildings.reduce((a, b) => a + (b.nation === me && b.kind === kind && b.type !== "gone"), 0), can = nat.wood >= d.wood && nat.stone >= (d.stone || 0) && nat.gold >= (d.gold || 0);
+        const lock = d.rank && rk < d.rank ? `ต้องมียศ${RULER[d.rank].name}` : d.tech && !knows(nat, d.tech) ? `ต้องค้นคว้า${TECH[d.tech].name}` : "";
+        const desc = kind === "camp" ? `ผลิต${P.unit.name} เก็บได้ ${P.unit.cap} หน่วยต่อหลัง` : kind === "house" ? `รองรับประชากรเพิ่ม ${CFG.HOUSE_CAP + (P.hive || 0)} คน` : d.desc;
+        const c = el("div", "bcard" + (lock ? " locked" : ""), `<img class="pic" src="${thumb(kind)}" alt=""><div><b>${bname(kind)}</b><em>${own}</em><p>${desc}</p><div class="cost${can ? "" : " no"}">${costHtml(d)}</div></div>`);
+        c.appendChild(btn(lock ? lock : `${ic("build")}${can ? "วาง" : "ของไม่พอ"}`, () => setMode({ type: "build", kind }), { cls: "go", off: !can || !!lock }));
+        grid.appendChild(c);
+      }
+      body.appendChild(grid);
     }
-    body.appendChild(grid);
   } else if (k === "people") {
     pills([["all", "ทั้งหมด"], ["hero", "นักสู้"], ["sad", "ไม่มีความสุข"], ["sick", "ป่วย"]]);
     const adult = p => ageYears(sim, p) >= CFG.ADULT_AGE;
@@ -691,8 +753,8 @@ function openTab(k, s) {
       note("", `${ic("curse")}ก่อเหตุ · ${P.curse.name}`, `${P.curse.desc} ใช้ได้ทุก 2 วันในเกม`);
     } else {
       const camps = sim.buildings.reduce((a, b) => a + (b.nation === me && b.type === "camp"), 0), rc = rankCounts(nat), away = sim.beasts.filter(b => b.from === me);
-      const c = el("div", "bcard wide", `<img class="pic" src="${thumb("camp")}" alt=""><div><b>${U.name}</b><em>${nat.troops}/${camps * U.cap}</em>
-        <p>ผลิตจาก${U.building} ${camps} หลัง ทุก ${U.every / 60} ชม. · ค่าจ้าง ${ic("gold")}${Math.round(10 * U.power)} · ค่าเลี้ยง ${ic("gold")}${(2 * U.power).toFixed(1)}/วัน/หน่วย</p>
+      const c = el("div", "bcard wide", `<img class="pic" src="${thumb("camp")}" alt=""><div><b>${U.name}</b><em>${nat.troops}/${troopCap(sim, nat)}</em>
+        <p>ผลิตจาก${U.building} ${camps} หลัง ทุก ${U.every / 60} ชม. · ค่าจ้าง ${ic("gold")}${Math.round(10 * U.power)} · ค่าเลี้ยง ${P.id === "beast" ? `${ic("food")}3` : `${ic("gold")}${(2 * U.power).toFixed(1)}`}/วัน/หน่วย</p>
         <p>${ic("rank")}${RANKS.map((r, i) => `${r} ${rc[i]}`).join(" · ")}</p>
         <p>${ic("arms")}อาวุธ ${Math.floor(nat.arms)} (ครบทุกหน่วยแรงขึ้น 30%) · หน่วยที่ออกศึกและป้องกันเมืองสำเร็จได้ประสบการณ์รายหน่วย</p></div>`);
       c.appendChild(btn(`${ic("build")}สร้าง${U.building}`, () => setMode({ type: "build", kind: "camp" }), { cls: "go" }));
@@ -700,13 +762,20 @@ function openTab(k, s) {
       const fighters = sim.people.filter(p => p.alive && p.nation === me && p.cls && ageYears(sim, p) >= CFG.ADULT_AGE).length;
       note("", `${ic("troop")}กำลังป้องกันเมือง`, `ชาวบ้านมีอาชีพ ${fighters} คนออกสู้ตามอาชีพและเลเวล (ผู้รักษาช่วยลดคนตาย) พันธมิตรทางทหารส่งหน่วยพิเศษครึ่งหนึ่งมาช่วย`);
       if (away.length) note("bad", `${ic("army")}กองทัพออกศึก ${away.length} หน่วย`, `กำลังตี${sim.nations[away[0].target].name} จะกลับเองเมื่อครบ 1 วัน`, () => { lookAt(Math.floor(away[0].x), Math.floor(away[0].y)); closeSheet(); });
+      note(nat.hold < 60 ? "bad" : "", `${ic("hold")}ความมั่นคงของเมืองหลวง ${Math.round(nat.hold)}/100`, "กองทัพศัตรูที่มาถึงเมืองหลวงจะบั่นค่านี้และทุบอาคาร หมดเมื่อไรตกเป็นเมืองขึ้น 8 วัน กำแพงช่วยรับความเสียหาย");
+      const wb = sim.beasts.find(b => b.world && !b.gone);
+      if (wb) {
+        const d = note("bad", `${ic("boss")}${MONSTERS.wboss.name} ลว.${wb.lvl}`, `พลังชีวิต ${Math.ceil(wb.hp)}/${wb.max} · อยู่อีก ${Math.max(1, Math.ceil((wb.until - sim.t) / 60))} ชม. · เราทำความเสียหายไปแล้ว ${Math.round(wb.hit[me] || 0)} · สิงร่างไปสู้เองได้ รางวัลแบ่งตามความเสียหาย `);
+        d.appendChild(btn(`${ic("troop")}${wb.aid[me] ? "เรียกหน่วยพิเศษกลับ" : "ส่งหน่วยพิเศษไปช่วยตี"}`, () => order({ type: "bossAid", nation: me }, say(r => (r.on ? "หน่วยพิเศษออกไปสู้บอสแล้ว" : "เรียกกลับแล้ว"))), { cls: "mini", on: !!wb.aid[me] }));
+        d.appendChild(btn(ic("world"), () => { lookAt(Math.floor(wb.x), Math.floor(wb.y)); closeSheet(); }, { cls: "mini" }));
+      } else note("", `${ic("boss")}บอสโลก`, `จะปรากฏอีกในราว ${Math.max(1, Math.ceil((sim.realm.bossAt - sim.t) / 60))} ชั่วโมงในเกม หลายประเทศช่วยกันปราบได้`);
       hd("เป้าหมาย");
       const wait = nat.curseAt > sim.t ? Math.ceil((nat.curseAt - sim.t) / 60) : 0;
       for (const o of sim.nations) {
         if (o.id === me) continue;
-        const pal = allied(sim, me, o.id), r = el("div", "ncard", `<div><i style="background:${o.color}"></i><b>${o.name}</b> <small>${adv(o.id)} · ${ic("pop")}${o.pop} ${ic("troop")}${o.troops}${pal ? ` · ${ic("pact")}มีสัญญา` : ""}</small></div>`), g = el("div", "grp");
-        g.appendChild(btn(`${ic("army")}ยกทัพ ${nat.troops}`, () => order({ type: "attack", nation: me, target: o.id }, say(`ยกทัพไปตี${o.name}แล้ว`)), { off: pal || nat.troops < 1 || away.length > 0 }));
-        g.appendChild(btn(`${ic("curse")}${wait ? `อีก ${wait} ชม.` : P.curse.name}`, () => order({ type: "curse", nation: me, target: o.id }, say(`ก่อเหตุ "${P.curse.name}" ใส่${o.name}แล้ว`)), { off: pal || wait > 0 }));
+        const pal = allied(sim, me, o.id), r = el("div", "ncard", `<div><i style="background:${o.color}"></i><b>${o.name}</b> <small>${adv(o.id)} · ${ic("pop")}${o.pop} ${ic("troop")}${o.troops}${pal ? ` · ${ic("pact")}มีสัญญา` : ""} · ${ic("hold")}${Math.round(o.hold)}${bound(sim, me, o.id) ? ` · ${ic("vassal")}${lordOf(sim, o.id) === me ? "เมืองขึ้นของเรา" : "เจ้าประเทศราช"}` : ""}</small></div>`), g = el("div", "grp"), no = pal || bound(sim, me, o.id);
+        g.appendChild(btn(`${ic("army")}ยกทัพ ${nat.troops}`, () => order({ type: "attack", nation: me, target: o.id }, say(`ยกทัพไปตี${o.name}แล้ว`)), { off: no || nat.troops < 1 || away.length > 0 }));
+        g.appendChild(btn(`${ic("curse")}${wait ? `อีก ${wait} ชม.` : P.curse.name}`, () => order({ type: "curse", nation: me, target: o.id }, say(`ก่อเหตุ "${P.curse.name}" ใส่${o.name}แล้ว`)), { off: no || wait > 0 }));
         r.appendChild(g); body.appendChild(r);
       }
     }
@@ -715,19 +784,61 @@ function openTab(k, s) {
       const o = sim.nations[p[0]], lv = p[3] || 1, d = note("good", `${ic("envoy")}ทูตจาก${o.name}`, `เสนอ${KIND[lv]} `);
       d.appendChild(btn(`${ic("ok")}ตอบรับ`, () => order({ type: lv === 2 ? "ally" : "pact", nation: me, target: o.id }, say(lv === 2 ? "เป็นพันธมิตรกันแล้ว" : "สนธิสัญญามีผลแล้ว")), { cls: "mini", on: true }));
     }
+    if (lordOf(sim, me) >= 0) {
+      const L = sim.nations[lordOf(sim, me)], d = note("bad", `${ic("vassal")}เราเป็นเมืองขึ้นของ${L.name}`, `ส่งส่วยหนึ่งในสี่ของภาษีทุกวัน อีก ${Math.max(1, Math.ceil((sim.realm.lordUntil[me] - sim.t) / CFG.DAY))} วันจึงเป็นอิสระเอง `);
+      d.appendChild(btn(`${ic("army")}กู้เอกราช (หน่วยพิเศษ 3 · ${ic("gold")}100)`, () => order({ type: "rebel", nation: me }, say("กู้เอกราชสำเร็จ")), { cls: "mini", on: true, off: nat.troops < 3 || nat.gold < 100 }));
+    }
     for (const e of sim.envoys.filter(e => e.from === me)) note("", `${ic("envoy")}ทูตของคุณกำลังเดินทาง`, `ไป${sim.nations[e.to].name} เพื่อเสนอ${KIND[e.level]}`, () => { lookAt(Math.floor(e.x), Math.floor(e.y)); closeSheet(); });
     hd("สนธิสัญญาไม่รุกราน: โจมตีและก่อเหตุใส่กันไม่ได้ · พันธมิตรทางทหาร: ส่งหน่วยพิเศษมาช่วยป้องกันเมืองกัน · บรรณาการและการค้าทำให้สนิทขึ้น");
     for (const o of sim.nations) {
       if (o.id === me) continue;
       const pal = allied(sim, me, o.id), lg = leagued(sim, me, o.id), rel = Math.round(relOf(sim, me, o.id)), sent = sim.envoys.some(e => e.from === me && e.to === o.id) || sim.proposals.some(p => p[0] === me && p[1] === o.id);
       const r = el("div", "ncard", `<div><i style="background:${o.color}"></i><b>${o.name}</b> <small>${PATHS[o.id].race} · ${ruler(o)}</small></div>
-        <p>${ic("pop")}${o.pop} ${ic("troop")}${o.troops} · ${ic("rel")}${rel > 0 ? "+" : ""}${rel} ${relName(rel)} · ${lg ? `${ic("ally")}<span class="up2">พันธมิตรทางทหาร</span>` : pal ? `${ic("pact")}<span class="up2">สนธิสัญญาไม่รุกราน</span>` : "ไม่มีสัญญา"}</p>`), g = el("div", "grp");
+        <p>${ic("pop")}${o.pop} ${ic("troop")}${o.troops} · ${ic("rel")}${rel > 0 ? "+" : ""}${rel} ${relName(rel)} · ${lg ? `${ic("ally")}<span class="up2">พันธมิตรทางทหาร</span>` : pal ? `${ic("pact")}<span class="up2">สนธิสัญญาไม่รุกราน</span>` : "ไม่มีสัญญา"}${lordOf(sim, o.id) === me ? ` · ${ic("vassal")}<span class="up2">เมืองขึ้นของเรา</span>` : lordOf(sim, o.id) >= 0 ? ` · ${ic("vassal")}เมืองขึ้นของ${sim.nations[lordOf(sim, o.id)].name}` : ""} · ${ic("glory")}${o.glory}</p>`), g = el("div", "grp");
       if (!pal) g.appendChild(btn(`${ic("pact")}${sent ? "ส่งทูตแล้ว" : "ส่งทูตเสนอสนธิสัญญา"}`, () => order({ type: "pact", nation: me, target: o.id }, say(x => (x.made ? "สนธิสัญญามีผลแล้ว" : "ทูตออกเดินทางแล้ว"))), { off: sent }));
       else { if (!lg) g.appendChild(btn(`${ic("ally")}${sent ? "ส่งทูตแล้ว" : "เสนอเป็นพันธมิตร"}`, () => order({ type: "ally", nation: me, target: o.id }, say(x => (x.made ? "เป็นพันธมิตรกันแล้ว" : "ทูตออกเดินทางแล้ว"))), { off: sent }));
         g.appendChild(btn(`${ic("breakp")}ฉีกสัญญา`, () => order({ type: "pactBreak", nation: me, target: o.id }, say("ฉีกสนธิสัญญาแล้ว ทุกประเทศรับรู้")))); }
       g.appendChild(btn(`${ic("trade")}แลกเปลี่ยน`, () => dealWizard(o, false))); g.appendChild(btn(`${ic("gift")}บรรณาการ`, () => dealWizard(o, true)));
       g.appendChild(btn(ic("world"), () => { closeSheet(); focusNation(o); }));
       r.appendChild(g); body.appendChild(r);
+    }
+  } else if (k === "policy" && (pills([["rule", "บริหาร"], ["quest", "ภารกิจ"], ["tech", "วิทยาการ"], ["court", "ขุนนาง"], ["season", "ฤดูกาล"]]), sub !== "rule")) {
+    if (sub === "quest") {
+      const rk = rulerRank(nat), nx = RULER[rk + 1], qs = questState(sim, nat);
+      hd(`${ic("crown")}ยศ <b>${RULER[rk].name}</b> · บารมี ${nat.renown}${nx ? ` · อีก ${nx.at - nat.renown} เป็น${nx.name}` : " · ยศสูงสุดแล้ว"} — ยศสูงขึ้นปลดล็อกสิ่งก่อสร้างและการอัปเกรด`);
+      for (const x of qs.filter(x => !x.done)) note("", `${ic("quest")}${x.q.name}`, `${x.q.desc} (${x.cur}/${x.goal}) · รางวัล: บารมี ${x.q.renown} ${giftText(x.q.gift)}`);
+      hd(`สำเร็จแล้ว ${qs.filter(x => x.done).length}/${qs.length}`);
+      for (const x of qs.filter(x => x.done)) note("good", `${ic("ok")}${x.q.name}`, x.q.desc);
+    } else if (sub === "tech") {
+      const labs = sim.buildings.reduce((a, b) => a + (b.nation === me && b.type === "academy"), 0);
+      hd(`${ic("tech")}แต้มวิจัย ${Math.floor(nat.rp)} · ${labs ? `สำนักปราชญ์ ${labs} หลัง ได้แต้มเฉพาะชั่วโมงที่มีคนประจำ (2 แต้มต่อชั่วโมง)` : "ยังไม่มีสำนักปราชญ์ สร้างที่แท็บ \"เมือง\" ก่อนจึงเริ่มค้นคว้าได้"}`);
+      for (const [id, t] of Object.entries(TECH)) {
+        const known = nat.tech[id], cur = nat.study === id;
+        const d = note(known ? "good" : "", `${ic(known ? "ok" : "tech")}${t.name}`, `${t.desc} · ${known ? "ค้นคว้าแล้ว" : cur ? `กำลังค้นคว้า ${Math.min(100, Math.floor(nat.rp / t.cost * 100))}%` : `${t.cost} แต้ม`} `);
+        if (!known && !cur) d.appendChild(btn("ค้นคว้าเรื่องนี้", () => order({ type: "study", nation: me, tech: id }, again), { cls: "mini" }));
+      }
+    } else if (sub === "court") {
+      hd(`${ic("office")}แต่งตั้งขุนนางจากประชากร ยิ่งเลเวลสูงยิ่งช่วยมาก · เงินเดือนคนละ 3 ทองต่อวัน · ความสุขต่ำกว่า 30 อาจทรยศ`);
+      for (const [post, O] of Object.entries(OFFICES)) {
+        const p = sim.people.find(q => q.id === nat.office[post] && q.alive);
+        const card = el("div", "pcard", p ? `<img class="face" src="${face(p)}" alt=""><div><b>${O.name} · ${p.name}</b> <small>${p.cls ? CLASSES[p.cls].name : ""} ลว.${p.lvl || 1} · ${TRAITS[p.trait].name}</small><p>${O.desc} ${Math.round((office(nat, post) - 1) * 100)}% · ${ic(p.mood >= 45 ? "happy" : "sad")}${p.mood}</p></div>` : `<img class="face" src="${thumb("house")}" alt="" style="opacity:.3"><div><b>${O.name}</b> <small>ตำแหน่งว่าง</small><p>${O.desc}</p></div>`);
+        const a = el("div", "pact");
+        a.appendChild(btn(`${ic("office")}${p ? "เปลี่ยน" : "แต่งตั้ง"}`, () => {
+          const used = Object.values(nat.office), c = sim.people.filter(q => q.alive && q.nation === me && q.cls && !q.undead && !used.includes(q.id) && ageYears(sim, q) >= 16).sort((x, y) => (y.lvl || 1) - (x.lvl || 1)).slice(0, 12);
+          choose(`แต่งตั้ง${O.name}`, O.desc, c.map(q => ({ html: `<b>${q.name}</b><span>${CLASSES[q.cls].name} ลว.${q.lvl || 1} · ${TRAITS[q.trait].name} · ความสุข ${q.mood}</span>`, fn: () => order({ type: "appoint", nation: me, post, person: q.id }, say(`แต่งตั้ง ${q.name} เป็น${O.name}แล้ว`)) })), () => {});
+        }, { on: true }));
+        if (p) a.appendChild(btn("ปลด", () => order({ type: "appoint", nation: me, post, person: 0 }, again)));
+        card.appendChild(a); body.appendChild(card);
+      }
+    } else {
+      const R = sim.realm, y = seasonYear(sim);
+      hd(`${ic("season")}ฤดูกาลที่ ${R.season} · ปีที่ ${Math.min(y, SEASON_YEARS)} จาก ${SEASON_YEARS}`);
+      if (R.winner) note("good", `${sim.nations[R.winner.nation].name}ชนะฤดูกาลนี้`, `${R.winner.how} · โลกใหม่เริ่มในอีก ${Math.max(0, Math.ceil((R.winner.t + CFG.DAY - sim.t) / 60))} ชั่วโมงในเกม`);
+      note("", "ชนะได้ 3 ทาง", `สร้างมหาวิหารเสร็จก่อนใคร · มีเมืองขึ้น ${VASSALS_TO_WIN} ประเทศพร้อมกัน · เกียรติยศสูงสุดเมื่อครบ ${SEASON_YEARS} ปี — จบแล้วทุกประเทศเริ่มใหม่พร้อมกัน ของในกระเป๋าผู้ปกครองยังอยู่`);
+      hd("อันดับเกียรติยศ (คิดใหม่ทุกวัน: ประชากร บารมี กองทัพ เมืองขึ้น วิทยาการ ระดับอาคาร)");
+      const wp = o => { const w = sim.buildings.find(b => b.nation === o.id && b.kind === "wonder" && b.type !== "gone"); return w ? ` · มหาวิหาร ${w.type === "site" ? Math.floor(w.progress / BUILD.wonder.work * 100) + "%" : "เสร็จ"}` : ""; };
+      [...sim.nations].sort((a, b) => b.glory - a.glory).forEach((o, i) => note(o.id === me ? "good" : "", `${i + 1}. <i style="background:${o.color}"></i> ${o.name}`, `${ic("glory")}${o.glory} · ${RULER[rulerRank(o)].name} · เมืองขึ้น ${vassalsOf(sim, o.id)}${wp(o)}`));
+      if (R.hall.length) { hd("ทำเนียบผู้ชนะ"); for (const h of [...R.hall].reverse()) note("", `ฤดูกาลที่ ${h.season}`, `${sim.nations[h.nation].name} — ${h.how}`); }
     }
   } else if (k === "policy") {
     const L = nat.ledger;
@@ -775,8 +886,16 @@ function openTab(k, s) {
     }
     body.appendChild(g2);
   } else {
-    pills([["mine", "ข่าวของเรา"], ["log", "บันทึกโลก"]]);
-    if (sub === "log") for (const l of sim.log.slice(-40).reverse()) note("", `<i style="background:${sim.nations[l.nation].color}"></i> ${sim.nations[l.nation].name}`, `${l.text}<small>${when(l.t)}</small>`);
+    pills(net ? [["mine", "ข่าวของเรา"], ["log", "บันทึกโลก"], ["chat", "แชต"]] : [["mine", "ข่าวของเรา"], ["log", "บันทึกโลก"]]);
+    if (sub === "chat") {
+      const row = el("div", "chatin"), inp = el("input"); inp.id = "chatinp"; inp.maxLength = 120; inp.placeholder = "พิมพ์ถึงทุกคนในห้อง"; inp.value = draft;
+      const send = () => { const t = inp.value.trim(); if (t) { net.chat(t); inp.value = ""; } };
+      inp.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") send(); };
+      row.appendChild(inp); row.appendChild(btn("ส่ง", send, { on: true })); row.appendChild(btn(`${ic("ping")}ปักหมุด`, () => setMode({ type: "ping" })));
+      body.appendChild(row); if (typing) inp.focus();
+      if (!chatLog.length) note("", "ยังไม่มีข้อความ", "ทักเพื่อนในห้องได้เลย ปุ่มปักหมุดใช้ชี้จุดบนแผนที่ให้ทุกคนเห็น");
+      for (const m of chatLog.slice(-40).reverse()) note("", `<i style="background:${m.nation >= 0 ? sim.nations[m.nation].color : "#888"}"></i> ${esc(m.name)}`, esc(m.text));
+    } else if (sub === "log") for (const l of sim.log.slice(-40).reverse()) note("", `<i style="background:${sim.nations[l.nation].color}"></i> ${sim.nations[l.nation].name}`, `${l.text}<small>${when(l.t)}</small>`);
     else {
       const mine = sim.news.filter(x => x.nation === me).slice(-20).reverse();
       if (!mine.length) note("", "ยังไม่มีเหตุการณ์ในประเทศของคุณ", "");
@@ -811,7 +930,7 @@ function activity(p) {
   }
 }
 const nameOf = id => { const q = sim.people.find(x => x.id === id); return q ? q.name : "—"; };
-const BNAME = { well: "บ่อน้ำ", house: "บ้าน", farm: "ไร่", store: "โกดัง", site: "กำลังก่อสร้าง", camp: "ค่ายประจำสาย", quarry: "เหมืองหิน", mine: "เหมืองเหล็ก", market: "ตลาด", smith: "โรงตีเหล็ก", healer: "กระท่อมหมอ", wall: "กำแพง" };
+const BNAME = { bakery: "โรงอบขนมปัง", academy: "สำนักปราชญ์", wonder: "มหาวิหาร", well: "บ่อน้ำ", house: "บ้าน", farm: "ไร่", store: "โกดัง", site: "กำลังก่อสร้าง", camp: "ค่ายประจำสาย", quarry: "เหมืองหิน", mine: "เหมืองเหล็ก", market: "ตลาด", smith: "โรงตีเหล็ก", healer: "กระท่อมหมอ", wall: "กำแพง" };
 
 let cardKey = "";
 function renderCard(force) {
@@ -842,10 +961,12 @@ function renderCard(force) {
     if (!b || b.type === "gone") { sel = null; return renderCard(); }
     const nat = sim.nations[b.nation];
     const detail = b.type === "site" ? `${BUILD[b.kind].name} · คืบหน้า ${Math.floor(b.progress / BUILD[b.kind].work * 100)}%`
-      : b.type === "farm" ? `พืชโต ${Math.floor(b.growth)}%${b.worker ? " · มีคนดูแล" : " · ว่าง"}` : b.type === "camp" ? `${PATHS[b.nation].unit.building} · มี${PATHS[b.nation].unit.name} ${nat.troops} หน่วย · หน่วยถัดไป ${Math.floor(b.progress / PATHS[b.nation].unit.every * 100)}%` : BUILD[b.kind].desc + (["quarry", "mine", "smith", "healer", "market"].includes(b.type) ? (b.on > sim.t - 60 ? " · มีคนประจำ กำลังผลิต" : " · ไม่มีคนประจำ หยุดผลิต (กลางคืนและช่วงพัก)") : b.type === "house" ? ` · อยู่ ${sim.people.filter(q => q.home === b.id).length}/${CFG.HOUSE_CAP} คน` : "");
-    html = `<h2><i style="background:${nat.color}"></i>${BNAME[b.type]} ของ${nat.name}<button class="x">ปิด</button></h2><dl><dt>สถานะ</dt><dd style="grid-column:2 / -1">${detail}</dd></dl>`;
+      : b.type === "farm" ? `พืชโต ${Math.floor(b.growth)}%${b.worker ? " · มีคนดูแล" : " · ว่าง"}` : b.type === "camp" ? `${PATHS[b.nation].unit.building} · มี${PATHS[b.nation].unit.name} ${nat.troops} หน่วย · หน่วยถัดไป ${Math.floor(b.progress / PATHS[b.nation].unit.every * 100)}%` : BUILD[b.kind].desc + (["quarry", "mine", "smith", "healer", "market"].includes(b.type) ? (b.on > sim.t - 60 ? " · มีคนประจำ กำลังผลิต" : " · ไม่มีคนประจำ หยุดผลิต (กลางคืนและช่วงพัก)") : b.type === "house" ? ` · อยู่ ${sim.people.filter(q => q.home === b.id).length}/${houseCap(b)} คน` : "");
+    html = `<h2><i style="background:${nat.color}"></i>${BNAME[b.type] || BUILD[b.kind].name} ของ${nat.name}<button class="x">ปิด</button></h2><dl><dt>สถานะ</dt><dd style="grid-column:2 / -1">${detail}</dd>
+      ${UPGRADABLE[b.type] ? `<dt>ระดับ</dt><dd>${lv(b)} / 3</dd><dt>ความทนทาน</dt><dd>${b.hp === undefined ? "สมบูรณ์" : `${Math.round(b.hp)}/${bldMaxHp(nat, b)}`}</dd>` : ""}</dl>`;
+    if (b.nation === me && UPGRADABLE[b.type] && lv(b) < 3) { const c = upCost(b); acts.push({ label: `อัปเกรดเป็นระดับ ${lv(b) + 1} (ไม้ ${c.wood} หิน ${c.stone} ทอง ${c.gold}) · ${UPTEXT[b.type]}`, icon: "up", pressed: true, fn: () => order({ type: "upgrade", nation: me, building: b.id }, r => { toast(r.ok ? `อัปเกรดเป็นระดับ ${r.lv} แล้ว` : r.error); if (r.ok) sfx("build"); renderCard(true); }) }); }
     if (b.nation === me) acts.push({ label: `รื้อ (คืนครึ่งราคา)`, icon: "demolish", fn: () => order({ type: "demolish", nation: me, building: b.id }, r => { toast(r.ok ? "รื้อแล้ว" : r.error); sel = null; renderCard(); }) });
-    html += `<div class="acts" data-key="b${b.id}"></div>`;
+    html += `<div class="acts" data-key="b${b.id}:${lv(b)}"></div>`;
   } else {
     const nat = sim.nations[sel.id];
     const count = t => sim.buildings.filter(b => b.nation === nat.id && b.type === t).length;
@@ -857,6 +978,7 @@ function renderCard(force) {
       <dt>เผ่า</dt><dd>${PATHS[nat.id].race}</dd><dt>${PATHS[nat.id].unit.name}</dt><dd>${nat.troops} หน่วย${nat.troops ? " · " + RANKS.map((r, i) => [r, rankCounts(nat)[i]]).filter(x => x[1]).map(x => x[0] + " " + x[1]).join(" ") : ""}</dd><dt>ความสุข</dt><dd>${nat.happy}/100</dd><dt>สัญญา</dt><dd>${sim.nations.filter(o => o.id !== nat.id && allied(sim, o.id, nat.id)).map(o => o.name + (leagued(sim, o.id, nat.id) ? " (พันธมิตร)" : "")).join(" · ") || "ไม่มี"}</dd>
       <dt>คลัง</dt><dd>${Math.floor(nat.gold)} ทอง</dd><dt>หิน · เหล็ก</dt><dd>${Math.floor(nat.stone)} · ${Math.floor(nat.iron)}</dd>
       <dt>ของประจำสาย</dt><dd style="grid-column:2 / -1">${GOODS["s" + nat.id].name} ${Math.floor(nat["s" + nat.id])}</dd>
+      <dt>ยศ · เกียรติยศ</dt><dd>${RULER[rulerRank(nat)].name} · ${nat.glory}</dd><dt>เมืองหลวง</dt><dd>มั่นคง ${Math.round(nat.hold)}/100${lordOf(sim, nat.id) >= 0 ? ` · เมืองขึ้นของ${sim.nations[lordOf(sim, nat.id)].name}` : ""}</dd>
       <dt>ผู้ปกครอง</dt><dd style="grid-column:2 / -1">${ruler(nat)}</dd></dl>`;
     if (me >= 0 && nat.id !== me) {
       const mine = sim.nations[me], wait = mine.curseAt > sim.t ? Math.ceil((mine.curseAt - sim.t) / 60) : 0, C = PATHS[me].curse;
@@ -915,12 +1037,23 @@ function renderUI(c) {
       + cell("wood", Math.round(nat.wood), "ไม้") + cell("stone", Math.floor(nat.stone), "หิน") + cell("iron", Math.floor(nat.iron), "เหล็ก")
       + cell("tools", Math.floor(nat.tools), "เครื่องมือ") + cell("troop", nat.troops, PATHS[me].unit.name);
     if (net) h += cell("room", net.players.filter(p => sim.nations[p.nation].online).length, `ห้อง ${esc(net.room)}`);
-    if ($("nname")._h !== nat.name) { $("nname")._h = nat.name; $("nname").innerHTML = `<b>${nat.name}</b><small>${PATHS[me].race}</small>`; }
+    h += cell("glory", nat.glory, RULER[rulerRank(nat)].name);
+    if (nat.bread >= 1) h += cell("bread", Math.floor(nat.bread), "ขนมปัง");
+    const nh = nat.name + rulerRank(nat);
+    if ($("nname")._h !== nh) { $("nname")._h = nh; $("nname").innerHTML = `<b>${nat.name}</b><small>${RULER[rulerRank(nat)].name} · ${PATHS[me].race}</small>`; }
     if ($("res")._h !== h) { $("res").innerHTML = h; $("res")._h = h; $("flag").firstChild.style.background = nat.color; }
     // ป้ายเตือนใต้แถบบน: แตะแล้วพาไปที่เรื่องนั้น
     const left = t => Math.max(1, Math.ceil((t - sim.t) / CFG.DAY)), al = [];
     const raid = sim.beasts.filter(b => b.target === me);
     if (raid.length) al.push(["raid", raid.some(b => b.from !== undefined) ? `กองทัพ${sim.nations[raid.find(b => b.from !== undefined).from].name}บุก ${raid.length}` : `ถูกบุก ${raid.length} ตัว`, "raid"]);
+    const R = sim.realm;
+    if (R.winner) al.push(["info:season", `${sim.nations[R.winner.nation].name}ชนะฤดูกาล โลกใหม่ใน ${Math.max(0, Math.ceil((R.winner.t + CFG.DAY - sim.t) / 60))} ชม.`, "policy:season"]);
+    else if (seasonYear(sim) > SEASON_YEARS - 3) al.push(["info:season", `ฤดูกาลใกล้จบ ปีที่ ${seasonYear(sim)}/${SEASON_YEARS}`, "policy:season"]);
+    if (R.lord[me] >= 0) al.push(["vassal", `เป็นเมืองขึ้นของ${sim.nations[R.lord[me]].name}`, "diplo"]);
+    if (nat.hold < 100 && raid.some(b => b.from !== undefined)) al.push(["hold", `เมืองหลวงมั่นคง ${Math.round(nat.hold)}`, "army"]);
+    const wb = sim.beasts.find(b => b.world && !b.gone); if (wb) al.push(["info:boss", `บอสโลก ${Math.ceil(wb.hp / wb.max * 100)}%`, "boss"]);
+    const rivalW = sim.buildings.find(b => b.kind === "wonder" && b.type === "site" && b.nation !== me); if (rivalW) al.push(["info:glory", `${sim.nations[rivalW.nation].name}สร้างมหาวิหาร ${Math.floor(rivalW.progress / BUILD.wonder.work * 100)}%`, "policy:season"]);
+    const openQ = nat.study === null && Object.keys(nat.tech).length < Object.keys(TECH).length;
     if (nat.plague > sim.t) al.push(["plague", `โรคระบาด อีก ${left(nat.plague)} วัน`, "news"]);
     if (nat.drought > sim.t) al.push(["drought", `ภัยแล้ง อีก ${left(nat.drought)} วัน`, "news"]);
     if (PATHS[me].eat > 0 && nat.foodDays < 3) al.push(["food", "อาหารใกล้หมด", "trade"]);
@@ -942,9 +1075,11 @@ function renderUI(c) {
   if (performance.now() - toastAt > 2200) $("toast").style.display = "none";
   if (newsItem && performance.now() - newsAt > 9000) { $("news").style.display = "none"; newsItem = null; }
   if (sel) renderCard();
+  if (me >= 0 && sim.t - seenAt >= 60) { seenAt = sim.t; seenSave(); }
 }
+let seenAt = 0;
 
-$("alerts").onclick = e => { const go = e.target.closest(".alert")?.dataset.go; if (!go || act.hero) return; if (go === "raid") { const b = sim.beasts.find(q => q.target === me); if (b) lookAt(Math.floor(b.x), Math.floor(b.y)); } else openTab(...go.split(":")); };
+$("alerts").onclick = e => { const go = e.target.closest(".alert")?.dataset.go; if (!go || act.hero) return; if (go === "raid" || go === "boss") { const b = sim.beasts.find(q => (go === "boss" ? q.world : q.target === me)); if (b) lookAt(Math.floor(b.x), Math.floor(b.y)); } else openTab(...go.split(":")); };
 /* ---------- วงรอบหลัก ---------- */
 let heroAt = 0, bagAt = 0, soloSaved = 0;
 function frame(now) {
@@ -971,6 +1106,9 @@ function frame(now) {
   else if (sim.dirty.length) repaintDirty(c.season);
   for (const e of sim.events) {
     if (e.type === "built") { fxl.burst(e.x, e.y); if (me >= 0 && sim.bgrid[e.y * n + e.x] >= 0 && sim.buildings[sim.bgrid[e.y * n + e.x]].nation === me) sfx("build"); }
+    else if (e.type === "siege") { fxl.spawn("hit", e.x + 0.5, e.y + 0.4, 0.7, 0); fxl.spawn("blast", e.x + 0.5, e.y + 0.6, 0.5); }
+    else if (e.type === "season") seasonReset();
+    else if (e.type === "win" && started) { const w = sim.nations[e.nation]; sfx(e.nation === me ? "level" : "horn"); if (!act.hero) choose(e.nation === me ? "คุณชนะฤดูกาลนี้" : `${w.name}ชนะฤดูกาลนี้`, `${sim.realm.winner.how} · โลกใหม่จะเริ่มในอีก 1 วันในเกม ทุกประเทศเริ่มต้นใหม่พร้อมกัน ของในกระเป๋าผู้ปกครองยังอยู่`, [{ html: "<b>รับทราบ</b>", fn: () => {} }]); }
     else if (e.type === "fire") for (let i = 0; i < 3; i++) fxl.spawn("blast", e.x + 0.5 + (i - 1) * 0.5, e.y + 0.6, 0.9);
     else if (e.type === "news" && e.item.nation === me && started) { showNews(e.item); sfx(e.item.key === "raid" || e.item.key === "war" || e.item.key === "boss" ? "horn" : e.item.tone === "bad" ? "bad" : "good"); }
   }
@@ -980,6 +1118,29 @@ function frame(now) {
   draw(c);
   if (now - uiAt > 250) { uiAt = now; renderUI(c); }
   requestAnimationFrame(frame);
+}
+// ฤดูกาลใหม่: โลกถูกสร้างใหม่ในตัวจำลองแล้ว ล้างสิ่งที่หน้าจอจำไว้
+function seasonReset() {
+  if (act.hero) { leave(act); $("stage").classList.remove("hero"); stick = null; input.mx = input.my = 0; for (const id of ["hud", "pad", "leave", "hint", "bBag"]) $(id).style.display = "none"; $("ctl").style.display = "block"; $("feed").style.display = "flex"; }
+  sel = null; renderCard(); roadKey = ""; smoothMap.clear(); setMode(null);
+  if (me >= 0) { focusNation(sim.nations[me]); sel = null; renderCard(); toast(`ฤดูกาลที่ ${sim.realm.season} เริ่มแล้ว`); seenSave(); }
+}
+// สรุป "ตอนคุณไม่อยู่": จำสถานะล่าสุดไว้ในเครื่อง กลับมาแล้วเทียบให้ดู
+const seenKey = () => `seven-seen:${net ? net.room : "solo"}:${me}`;
+function seenSave() { if (me < 0) return; const nat = sim.nations[me]; try { localStorage.setItem(seenKey(), JSON.stringify({ t: sim.t, season: sim.realm.season, pop: nat.pop, gold: Math.floor(nat.gold), food: Math.round(nat.food), troops: nat.troops, bld: sim.buildings.reduce((a, b) => a + (b.nation === me && b.type !== "gone" && b.type !== "site"), 0), renown: nat.renown })); } catch { /* ไม่มีที่เก็บ */ } }
+function awayReport() {
+  let o = null; try { o = JSON.parse(localStorage.getItem(seenKey()) || "null"); } catch { /* ไม่มีที่เก็บ */ }
+  seenSave();
+  if (!o || sim.t - o.t < 6 * 60) return;
+  const nat = sim.nations[me], d = (a, b) => `${a} → <b>${b}</b>`, days = ((sim.t - o.t) / CFG.DAY).toFixed(1);
+  const bld = sim.buildings.reduce((a, b) => a + (b.nation === me && b.type !== "gone" && b.type !== "site"), 0);
+  const items = [];
+  if (o.season !== sim.realm.season) items.push({ html: `<b>ฤดูกาลใหม่</b><span>ฤดูกาลที่ ${sim.realm.season} เริ่มไปแล้ว ทุกประเทศเริ่มต้นใหม่</span>`, off: true, fn: () => {} });
+  else items.push({ html: `<b>${ic("pop")}ประชากร ${d(o.pop, nat.pop)}</b><span>${ic("gold")}ทอง ${d(o.gold, Math.floor(nat.gold))} · ${ic("food")}อาหาร ${d(o.food, Math.round(nat.food))}</span>`, off: true, fn: () => {} },
+    { html: `<b>${ic("city")}สิ่งก่อสร้าง ${d(o.bld, bld)}</b><span>${ic("troop")}หน่วยพิเศษ ${d(o.troops, nat.troops)} · ${ic("crown")}บารมี ${d(o.renown || 0, nat.renown)}</span>`, off: true, fn: () => {} });
+  for (const x of sim.news.filter(x => x.nation === me && x.t > o.t).slice(-5).reverse()) items.push({ html: `<b style="color:${x.tone === "bad" ? "#ff9a8a" : "#b9e6a8"}">${x.title}</b><span>${x.text}</span>`, off: true, fn: () => {} });
+  items.push({ html: "<b>เข้าเมือง</b>", fn: () => {} });
+  choose("ตอนคุณไม่อยู่", `ผ่านไป ${days} วันในเกม`, items);
 }
 let started = false;
 function begin() { if (started) return; started = true; sim.events.length = 0; requestAnimationFrame(frame); }
@@ -1018,7 +1179,8 @@ function startNet(room, name, pin) {
         else { np.x = old.x; np.y = old.y; np.hp = old.hp; np.lvl = old.lvl; np.xp = old.xp; act.hero = np; if (!np.controlled) { np.controlled = true; net.order({ type: "possess", nation: me, person: np.id }); } }
       }
       begin();
-      if (m.nation >= 0) { if (me < 0) { rule(m.nation); toast(`ยินดีต้อนรับกลับ ${name}`); } }
+      if (Array.isArray(m.chat) && first) { chatLog.length = 0; chatLog.push(...m.chat); }
+      if (m.nation >= 0) { if (me < 0) { rule(m.nation); toast(`ยินดีต้อนรับกลับ ${name}`); awayReport(); } }
       else if (first) pickNation();
       if (!first) toast("ซิงก์โลกกับเซิร์ฟเวอร์แล้ว");
     },
@@ -1027,12 +1189,18 @@ function startNet(room, name, pin) {
     cmd() {},
     down(text) { toast(text); },
     pvp(m) { if (act.hero) strike(act, m.dmg, m.by); },
+    chat(m) { chatLog.push(m); if (chatLog.length > 80) chatLog.shift(); if (!(sheetOpen && tab === "news" && sub === "chat")) toast(`${m.name}: ${m.text}`); sfx("click"); },
+    ping(m) { pings.push({ x: m.x, y: m.y, t: performance.now(), color: m.nation >= 0 ? sim.nations[m.nation].color : "#fff", name: m.name }); sfx("good"); toast(`${m.name} ปักหมุดบนแผนที่`); },
     kicked(text) { choose("หลุดจากห้อง", text, [{ html: "เข้าใหม่", fn: () => location.reload() }]); },
   });
   act.onBeast = (b, m, dead) => {                  // รายงานผลการสู้กับผู้บุกรุกให้เซิร์ฟเวอร์ ไม่เกิน 3 ครั้งต่อวินาทีต่อตัว
     const now = performance.now();
     if (!dead && now - (beastAt.get(b.id) || 0) < 350) return;
     beastAt.set(b.id, now);
+    if (b.world) {                                 // บอสโลก: ส่งเฉพาะความเสียหายที่เราทำเพิ่ม เพราะหลายคนตีพร้อมกัน
+      const d = Math.round((m.rep === undefined ? b.hp : m.rep) - Math.max(0, m.hp)); if (d <= 0 && !dead) return;
+      m.rep = Math.max(0, m.hp); return net.order({ type: "beast", id: b.id, dmg: Math.max(0, d) });
+    }
     net.order(dead ? { type: "beast", id: b.id, gone: true } : { type: "beast", id: b.id, x: +m.x.toFixed(2), y: +m.y.toFixed(2), hp: Math.round(m.hp) });
   };
   net.connect(room, name, pin);

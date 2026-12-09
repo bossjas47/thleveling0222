@@ -76,6 +76,21 @@ const D = {
   ok(p) { p.line(3, 8, 6, 12, C.green); p.line(6, 12, 13, 4, C.green); p.line(3, 9, 6, 13, C.green2); p.line(6, 13, 13, 5, C.green2); },
   caravan(p) { p.rect(2, 6, 10, 5, C.wood); p.rect(2, 3, 10, 3, C.cream); p.rect(2, 3, 10, 1, C.white); p.circle(4, 12, 2, C.wood2); p.circle(10, 12, 2, C.wood2); p.rect(12, 9, 3, 1, C.wood2); },
 };
+Object.assign(D, {
+  bread(p) { p.ellipse(8, 9, 6.5, 4.5, C.wood2); p.ellipse(8, 8.5, 5.5, 3.6, C.woodL); p.ellipse(7, 7.5, 4, 2, C.goldL, 0.6); for (const x of [5, 8, 11]) p.line(x, 6, x + 1, 9, C.wood); },
+  quest(p) { p.rect(3, 2, 10, 12, C.cream); p.rect(3, 2, 10, 1, C.white); p.rect(12, 3, 1, 11, C.cream2); p.rect(2, 2, 2, 2, C.cream2); p.rect(12, 12, 2, 2, C.cream2); for (const y of [5, 7, 9]) p.rect(5, y, 6, 1, C.grey); p.circle(10, 11.5, 1.8, C.red); p.px(10, 11, C.white); },
+  tech(p) { p.rect(6, 2, 4, 1, C.stoneL); p.rect(7, 3, 2, 4, C.ice); p.poly([[7, 7], [9, 7], [13, 13], [12, 14], [4, 14], [3, 13]], C.ice); p.poly([[5, 11], [11, 11], [12.5, 13.5], [3.5, 13.5]], C.purple); p.px(6, 12, C.white); p.px(9, 10, C.blueL); p.px(8, 5, C.white); },
+  crown(p) { p.poly([[2, 12], [2, 5], [5, 8], [8, 3], [11, 8], [14, 5], [14, 12]], C.gold2); p.poly([[3, 11], [3, 7], [5, 9], [8, 5], [11, 9], [13, 7], [13, 11]], C.gold); p.rect(2, 12, 12, 2, C.gold2); p.rect(3, 12, 10, 1, C.goldL); p.px(8, 9, C.red); p.px(5, 10, C.blue); p.px(11, 10, C.blue); },
+  chat(p) { p.poly([[2, 3], [14, 3], [14, 10], [8, 10], [5, 14], [5, 10], [2, 10]], C.k); p.poly([[3, 4], [13, 4], [13, 9], [7.5, 9], [6, 11.5], [6, 9], [3, 9]], C.cream); for (const x of [5, 8, 11]) p.px(x, 6.5, C.grey); },
+  ping(p) { p.poly([[8, 14], [4, 7], [4, 5], [6, 2], [10, 2], [12, 5], [12, 7]], C.red2); p.poly([[8, 12.5], [5, 7], [5, 5.5], [6.5, 3], [9.5, 3], [11, 5.5], [11, 7]], C.red); p.circle(8, 6, 1.7, C.white); },
+  boss(p) { p.circle(8, 7, 5.5, C.k); p.circle(8, 7, 4.6, C.bone); p.rect(5, 10, 6, 4, C.bone); p.rect(5, 6, 2, 2, C.k); p.rect(9, 6, 2, 2, C.k); p.px(5, 6, C.red); p.px(9, 6, C.red); p.rect(7.5, 9, 1, 2, C.k); for (const x of [6, 8, 10]) p.rect(x, 12, 1, 2, C.k); p.tri(3, 1, 2, 5, 5, 4, C.red2); p.tri(13, 1, 14, 5, 11, 4, C.red2); },
+  up(p) { p.poly([[8, 2], [14, 8], [10.5, 8], [10.5, 14], [5.5, 14], [5.5, 8], [2, 8]], C.green2); p.poly([[8, 3.5], [12, 7.5], [9.5, 7.5], [9.5, 13], [6.5, 13], [6.5, 7.5], [4, 7.5]], C.green); p.line(8, 4, 6, 7, C.greenL); },
+  vassal(p) { for (const [x, y] of [[5, 5], [10, 10]]) { p.circle(x, y, 3.4, C.iron2); p.circle(x, y, 2.2, C.k, 1); p.circle(x, y, 2.1, C.iron); p.circle(x, y, 1.1, C.k); } p.line(7, 7, 8, 8, C.ironL); },
+  office(p) { p.circle(8, 6, 3, C.skin); p.poly([[4, 4], [8, 0.5], [12, 4]], C.purple2); p.rect(4, 4, 8, 1, C.gold); p.poly([[3, 15], [4, 10], [12, 10], [13, 15]], C.purple); p.rect(7, 10, 2, 5, C.gold); },
+  season(p) { p.poly([[4, 2], [12, 2], [12, 4], [9, 8], [12, 12], [12, 14], [4, 14], [4, 12], [7, 8], [4, 4]], C.wood2); p.poly([[5, 3], [11, 3], [8, 7]], C.ice); p.poly([[8, 9], [11, 13], [5, 13]], C.gold); p.rect(3, 1, 10, 1, C.woodL); p.rect(3, 14, 10, 1, C.woodL); },
+  hold(p) { p.rect(3, 6, 10, 8, C.stone); p.rect(3, 6, 10, 1, C.stoneL); for (const x of [3, 7, 11]) p.rect(x, 3, 2, 3, C.stone); p.rect(7, 9, 2, 5, C.wood2); p.rect(12, 7, 1, 7, C.stone2); },
+  glory(p) { p.poly([[8, 1], [10, 6], [15, 6], [11, 9], [12.5, 14], [8, 11], [3.5, 14], [5, 9], [1, 6], [6, 6]], C.gold2); p.poly([[8, 3], [9.5, 7], [12.5, 7], [10, 9], [11, 12], [8, 10], [5, 12], [6, 9], [3.5, 7], [6.5, 7]], C.gold); p.px(7, 6, C.goldL); },
+});
 // ของประจำสาย 7 ชนิด
 const SP = [C.bone, C.purple, C.wood, C.green, C.ice, C.orange, C.gold];
 SP.forEach((c, i) => { D["s" + i] = p => { p.poly([[8, 1], [13, 6], [11, 14], [5, 14], [3, 6]], C.k); p.poly([[8, 2.5], [12, 6.5], [10.5, 13], [5.5, 13], [4, 6.5]], c); p.poly([[8, 2.5], [8, 13], [5.5, 13], [4, 6.5]], C.white, 0.25); p.px(7, 5, C.white); }; });
