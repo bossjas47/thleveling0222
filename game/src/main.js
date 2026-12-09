@@ -607,7 +607,7 @@ function caveUi() {
   const rz = h && !act.cave ? civic(sim).ruins.find(r => r.ready <= sim.t && Math.hypot(r.x + 0.5 - h.x, r.y + 0.5 - h.y) < 4) : null;
   if (rz) t = `บุก${rz.name}`;
   else if (gz) t = `เข้าเกตระดับ ${GATE_RANKS[gz.rank]} (เหลือ ${Math.max(1, Math.ceil((gz.until - sim.t) / 60))} ชม.)`;
-  else if (tw) t = (HN.H(act.bag).tower || 1) > TOWER_TOP ? "" : `เข้าหอคอยนิรันดร์ ชั้น ${HN.H(act.bag).tower || 1}`;
+  else if (tw) t = (towerFloor()) > TOWER_TOP ? "" : `เข้าหอคอยนิรันดร์ ชั้น ${towerFloor()}`;
   else if (h) { if (act.cave) t = act.cave.won ? "ออกจากถ้ำ (ชนะแล้ว)" : "ออกจากถ้ำ"; else { const d = frontier(sim).dungeons.find(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4), q = isleAt(h), port = portOf(sim, sim.nations[me]); if (d) t = `เข้า${d.name} ชั้น ${d.floor}`; else if (q) t = q.ready <= sim.t && Math.hypot(q.x + 0.5 - h.x, q.y + 0.5 - h.y) < 2.5 ? `ขุดสมบัติ${q.name}` : q.ready <= sim.t ? "ล่องเรือกลับ (สมบัติอยู่กลางเกาะ)" : "ล่องเรือกลับท่า"; else if (port && Math.hypot(port.x + 0.5 - h.x, port.y + 0.5 - h.y) < 4) t = "ล่องเรือไปเกาะสมบัติ"; else if (PATHS[me].noBirth && !act.swim && (sim.nations[me].callAt || 0) <= sim.t && sim.people.some(p => p.alive && p.nation === me && p.shade && Math.hypot(p.x - h.x, p.y - h.y) > 10)) t = "เรียกกองทัพเงามาที่นี่"; } }
   if (e._t !== t) { e._t = t; e.textContent = t; e.style.display = t ? "block" : "none"; }
 }
@@ -623,7 +623,7 @@ document.getElementById("cave").onclick = () => {
     enterCave(act, 100 + g.id, g.rank + 1, `เกตระดับ ${GATE_RANKS[g.rank]}`, { tag: "gate", id: g.id, rank: g.rank, lvl: gateLvl(g.rank), boss: { kind: "dgboss", name: `จ้าวเกตระดับ ${GATE_RANKS[g.rank]}`, hp: MONSTERS.dgboss.hp * (0.6 + g.rank * 0.9), dmg: MONSTERS.dgboss.dmg * (1 + g.rank * 0.45) } });
     toast(`เกตระดับ ${GATE_RANKS[g.rank]}: จ้าวเกตอยู่ห้องในสุด ระวังวงแดงบนพื้น ออกจากวงก่อนระเบิด`);
   } else if (e_cave_text().startsWith("เข้าหอคอย")) {
-    const f = HN.H(act.bag).tower || 1, big = f % 10 === 0;
+    const f = towerFloor(), big = f % 10 === 0;
     enterCave(act, 500 + f, f, `หอคอยนิรันดร์ ชั้น ${f}`, { tag: "tower", floor: f, lvl: 1 + Math.floor(f * 0.7), boss: { kind: big ? "boss" : "dgboss", name: big ? `จ้าวชั้น ${f}` : `ผู้เฝ้าชั้น ${f}`, hp: MONSTERS.dgboss.hp * (0.35 + f * 0.08) * (big ? 2.2 : 1), dmg: MONSTERS.dgboss.dmg * (0.6 + f * 0.05) * (big ? 1.3 : 1) } });
     toast(big ? `ชั้น ${f}: จ้าวชั้นรออยู่ ชนะได้ของถ้ำและอัญมณี` : `ชั้น ${f}: ล้มผู้เฝ้าชั้นเพื่อขึ้นชั้นถัดไป`);
   } else {
@@ -761,7 +761,7 @@ function up(e) {
 }
 const dropInput = () => { stick = null; input.mx = input.my = 0; input.attack = input.skill = false; input.path = -1; };      // นิ้วหลุดจากจอแบบไม่มีเหตุการณ์ปล่อย (สลับแอป แจ้งเตือนเด้ง) ต้องไม่ค้าง
 cv.addEventListener("lostpointercapture", e => { if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; } });
-window.addEventListener("blur", dropInput); document.addEventListener("visibilitychange", () => { if (document.hidden) dropInput(); });
+window.addEventListener("blur", dropInput); document.addEventListener("visibilitychange", () => { if (document.hidden) { dropInput(); if (net && me >= 0) saveBag(); } }); window.addEventListener("pagehide", () => { if (net && me >= 0) saveBag(); });
 cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", e => { if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; } ptrs.delete(e.pointerId); downAt = null; });
 cv.addEventListener("wheel", e => { e.preventDefault(); if (act.hero) return; const p = local(e); zoomAt(p[0], p[1], e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
 
@@ -950,6 +950,8 @@ function openHunter(page) {
 $("bHunt").onclick = () => openHunter();
 const saveBag = () => { if (net) net.save({ bag: act.bag, army: act.army }); };
 act.onPet = () => { saveBag(); sfx("good"); };
+// ชั้นหอคอยถัดไป: ใช้ค่าที่สูงกว่าระหว่างกระเป๋ากับสถิติของประเทศที่เก็บในโลก (กระเป๋าหายก็ไม่ต้องเริ่มชั้น 1 ใหม่)
+function towerFloor() { const h = HN.H(act.bag), f = Math.max(h.tower || 1, me >= 0 ? (sim.nations[me].tower || 0) + 1 : 1); h.tower = f; return f; }
 act.onInst = inst => {                               // ล้มบอสของเกตหรือหอคอย
   if (!inst) return; const h = HN.H(act.bag);
   if (inst.tag === "ruin") { h.rep += 30; order({ type: "ruinLoot", nation: me, ruin: inst.ruin }, r => toast(r.ok ? `${r.text} · แต้มสมาคม +30` : r.error, r.ok ? "good" : "bad")); }
