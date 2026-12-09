@@ -64,6 +64,7 @@ export const dualPair = a => dualOn(a) && isShort(a.bag.eq && a.bag.eq.weapon) &
 // ตัวคูณของผู้กล้า + ผลจากร่างตื่นพลัง พาหนะ สภาพอากาศ กติกาท้าทาย และสมบัติเอกของประเทศ
 const outdoor = a => !a.cave;
 const instMod = a => (a.cave && a.cave.inst && a.cave.inst.mod) || "";
+export const heroMods = (a, p) => M(a, p);
 const M = (a, p) => {
   const m = mods(a.bag, p.cls);
   if (a.buff.awake > 0) { m.atk *= awakePow(awakeLv(a.bag)); m.speed *= 1.2; m.cd *= 0.7; }
@@ -189,12 +190,15 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   if (inst) { const B = inst.boss, hp = Math.round(B.hp * lvHp(lvl) * lvBoss(lvl)); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: CAVE_BOSS.x, y: CAVE_BOSS.y, hp, max: hp, elite: true, dmg: B.dmg * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name });
     const bm = a.monsters[a.monsters.length - 1]; if (B.kind === "iceemp") for (let k = 0; k < 4; k++) addMinion(a, bm, "iceelf", bm.x + Math.cos(k * 1.57 + 0.6) * 3, bm.y + 2 + Math.sin(k * 1.57 + 0.6) * 2, true); }
   const dl = inst ? Math.max(inst.floor || 0, inst.lvl || 0) : 0;      // ดันชั้น/เลเวล 70–200: สุ่มมีบอสสัตว์ยักษ์ (มังกรหรือหมี) เดินอยู่กลางลาน
-  if (inst && inst.boss && dl >= WILD_MIN && dl <= WILD_MAX && a.rand() < WILD_P) { const kd = WILD_BOSSES[a.rand() < 0.5 ? 0 : 1], B = inst.boss, hp = Math.round(B.hp * 1.3 * lvHp(lvl) * lvBoss(lvl));
-    a.monsters.push({ id: a.nextId++, kind: kd, lvl, ...spot(CAVE_CX + (a.rand() - 0.5) * 8, O + 23 + a.rand() * 6), hp, max: hp, elite: true, dmg: B.dmg * 1.1 * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, mech: 1, wild: 1, title: MONSTERS[kd].name });
+  let ws = (inst && inst.run ? inst.run * 9973 + (inst.floor || inst.rank || 0) * 31 : 0) | 0;      // ปาร์ตี้: ทุกเครื่องสุ่มบอสสัตว์ยักษ์ได้ผลเดียวกัน
+  const wr = inst && inst.run ? () => { ws = (ws + 0x6d2b79f5) | 0; let t = Math.imul(ws ^ (ws >>> 15), ws | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } : a.rand;
+  if (inst && inst.boss && dl >= WILD_MIN && dl <= WILD_MAX && wr() < WILD_P) { const kd = WILD_BOSSES[wr() < 0.5 ? 0 : 1], B = inst.boss, hp = Math.round(B.hp * 1.3 * lvHp(lvl) * lvBoss(lvl));
+    a.monsters.push({ id: a.nextId++, kind: kd, lvl, ...spot(CAVE_CX + (wr() - 0.5) * 8, O + 23 + wr() * 6), hp, max: hp, elite: true, dmg: B.dmg * 1.1 * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, mech: 1, wild: 1, title: MONSTERS[kd].name, ck: 399 });
     a.cave.wild = kd; if (a.onWild) a.onWild(kd); }
+  let ckN = 0;                                       // เลขประจำตัวมอนในถ้ำ ตรงกันทุกเครื่อง (ปาร์ตี้ใช้ซิงก์เลือดและการตาย)
   for (const r of packs) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
     const kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < (soft < 1 ? 0.1 : 0.2), hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * (elite ? 2.2 : 1));
-    a.monsters.push({ id: a.nextId++, kind, lvl, ...spot(r.x + (rnd() - 0.5) * 4, r.y + (rnd() - 0.5) * 3), hp, max: hp, elite, dmg: def.dmg * HARD_DMG * soft * mDmgL(lvl) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
+    a.monsters.push({ id: a.nextId++, kind, lvl, ...spot(r.x + (rnd() - 0.5) * 4, r.y + (rnd() - 0.5) * 3), hp, max: hp, elite, dmg: def.dmg * HARD_DMG * soft * mDmgL(lvl) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ck: ckN++ });
   }
   if (inst && inst.mod === "fierce") for (const m of a.monsters) m.dmg *= 1.35;
   a.cave.ak = !inst ? 1 : inst.tag === "gate" ? 3 : inst.tag === "tower" ? 2 : 1;      // มอนในเกตโหด ×3 · ในหอคอยนิรันดร์ ×2 (บอส ×4 อยู่แล้วจากค่าตั้งต้น)
@@ -788,6 +792,7 @@ function hurtAlly(a, u, m) {
 }
 
 function hurtHero(a, m) {
+  if (a.dashT > 0) return;                           // กำลังแดช: หลบได้หมด
   const p = a.hero, gsp = gearBonus(a.bag).sp;
   if (a.buff.stealth > 0) return;                     // หายตัวอยู่ ศัตรูตีไม่โดน
   if (p.cls === "dual" && !a.form && m.id !== undefined && m.hp > 0 && !m.pvp && !(a.parryT > a.now) && a.rand() < 0.18) {    // ดาบคู่: ปัดป้องแล้วสวนกลับสองดาบ
@@ -825,7 +830,10 @@ function hurtHero(a, m) {
 // ถูกผู้เล่นอีกคนโจมตี (โหมดหลายคน) raw = ความเสียหายก่อนหักเกราะ
 // บอสของปาร์ตี้ถูกเพื่อนปิดฉาก: ให้ตายตามขั้นตอนปกติ (ของตก นับสถิติ เรียก onInst)
 export function finish(a, m) { const d = a.dealt; m.hp = 1; hit(a, m, 1e9, 0, 0); a.dealt = d; }
-export const PVP_K = 0.8, PVP_ALLY = 0.35;      // ความเสียหายผู้เล่นต่อผู้เล่น · ลูกน้องตีผู้เล่นได้ 35%
+export const PVP_K = 0.8, PVP_ALLY = 0.35;
+// วิ่งเร็ว (กินมานาต่อวินาที) · แดชพุ่งไปข้างหน้า ระยะตามความเร็วที่อัป (ว่องไว รองเท้า) ระหว่างพุ่งไม่โดนตี
+export const SPRINT_K = 1.55, SPRINT_MP = 6, DASH_MP = 12, DASH_CD = 1.1, DASH_T = 0.16;
+export const dashDist = sp => Math.min(9, 2.6 + 9 * Math.max(0, sp - 1));      // ความเสียหายผู้เล่นต่อผู้เล่น · ลูกน้องตีผู้เล่นได้ 35%
 export function strike(a, raw, by) {
   const p = a.hero; if (!p || !p.alive) return;
   let dmg = Math.max(1, Math.round(Math.max(raw * 0.25, raw * PVP_K - (a.bag.armor + eqStat(a, "def")) * 0.3)));   // ผู้เล่นสู้กันเอง: เกราะหักแค่ส่วนหนึ่ง (เดิมหักตรง ๆ จนเหลือ 1–2% ของเลือดต่อครั้ง)
@@ -1249,7 +1257,7 @@ export function update(a, dt, input) {
   }
   for (const k in a.buff) if (a.buff[k] > 0) { a.buff[k] -= dt; if (k === "bridge" && a.buff[k] <= 0 && !a.cave && !passable(a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)])) a.buff[k] = 0.3; }   // สะพานไม่หายกลางน้ำ
   for (let i = a.corpses.length - 1; i >= 0; i--) if ((a.corpses[i].t -= dt) <= 0) a.corpses.splice(i, 1);
-  a.atkCd -= dt; a.chgCd -= dt; a.secCd -= dt; a.artCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt; if (a.second > 0) a.second -= dt;
+  a.dashCd = (a.dashCd || 0) - dt; a.atkCd -= dt; a.chgCd -= dt; a.secCd -= dt; a.artCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt; if (a.second > 0) a.second -= dt;
 
   a.now += dt; if (a.cave) { a.cave.time = (a.cave.time || 0) + dt; a.mounted = false; if (instMod(a) === "bleed" && p.hp > 1) p.hp = Math.max(1, p.hp - maxHp(a, p) * 0.01 * dt); }
   { const md = mountDef(a.bag), tl = a.cave ? T.GRASS : a.sim.world.tile[(p.y | 0) * a.sim.world.n + (p.x | 0)];
@@ -1259,8 +1267,16 @@ export function update(a, dt, input) {
   if (a.swim) { input = { ...input, attack: false, skill: false, path: -1, alt: false, wsk: 0, charge: false, art: false }; a.mounted = false; if (a.form === "beast") a.form = null; }
   const len = Math.hypot(input.mx, input.my);
   a.moving = len > 0.15 && !(a.lockT > 0);          // ท่ารัวและวาร์ป: ยืนนิ่งจนจบท่า
+  a.sprint = !!input.sprint && a.moving && !a.swim && !(a.chg > 0) && a.mp > 0.5;
+  if (a.sprint) a.mp = Math.max(0, a.mp - SPRINT_MP * dt);
+  if (input.dash && a.dashCd <= 0 && !a.swim && !(a.lockT > 0)) {
+    if (a.mp < DASH_MP) { if (!(a.dashSay > a.now)) { a.dashSay = a.now + 1.5; say(a, p.x, p.y - 1.4, "มานาไม่พอแดช", "#9fc4ff"); } }
+    else { a.mp -= DASH_MP; a.dashCd = DASH_CD; const ux = len > 0.15 ? input.mx / len : a.face.x, uy = len > 0.15 ? input.my / len : a.face.y, L = dashDist(M(a, p).speed);
+      a.dashT = DASH_T; a.dashV = { x: ux * L / DASH_T, y: uy * L / DASH_T }; a.face.x = ux; a.face.y = uy; a.events.push({ type: "dash", x: p.x, y: p.y }); }
+  }
+  if (a.dashT > 0) { const st = Math.min(dt, a.dashT); a.dashT -= dt; moveBy(a, p, a.dashV.x * st, a.dashV.y * st); }
   if (a.moving) {
-    const k = Math.min(1, len) / len, sp = (a.swim ? 0.55 : 1) * c.speed * M(a, p).speed * (a.guard > 0 ? 0.6 : 1) * (a.chg > 0 ? 0.5 : 1) * (a.buff.frenzy > 0 ? 1.4 : 1) * dt;
+    const k = Math.min(1, len) / len, sp = (a.swim ? 0.55 : 1) * c.speed * M(a, p).speed * (a.guard > 0 ? 0.6 : 1) * (a.chg > 0 ? 0.5 : 1) * (a.buff.frenzy > 0 ? 1.4 : 1) * (a.sprint ? SPRINT_K : 1) * dt;
     moveBy(a, p, input.mx * k * sp, input.my * k * sp);
     if (a.swing <= 0) { a.face.x = input.mx / len; a.face.y = input.my / len; }
   }

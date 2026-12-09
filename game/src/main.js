@@ -39,7 +39,7 @@ import { buildEmperorArt, EMP } from "./emperorart.js";
 import { skillIcon, skillImg } from "./skillicons.js";
 import * as WK from "./weekly.js";
 import * as BL from "./blade.js";
-import { artInfo } from "./action.js";
+import { artInfo, dashDist, heroMods, DASH_MP } from "./action.js";
 
 const world = generateWorld(), origTiles = world.tile.slice(), sim = createSim(world, { fresh: true }), n = world.n;
 const spr = buildSprites(), art = buildArt();
@@ -213,7 +213,7 @@ function draw(c) {
     ents.sort((a, b) => a.y - b.y);
     const walk = Math.floor(performance.now() / 220) % 2;
     for (const e of ents) {
-      if (e.p) { if (e.p === act.hero) { if (act.buff.stealth > 0) ctx.globalAlpha = 0.35; drawHero(e.p, act); ctx.globalAlpha = 1; } else if (e.p.controlled && e.p.cls) drawHero(e.p, remoteHero(e.p)); else { drawPerson(e.p, walk); if (e.p.life !== undefined || e.p.atk) lifeBar(e.p); if (e.p.champ) { const px = SX(e.p.x), py = SY(e.p.y - 1.25), r = Math.max(3, cam.s / 6); ctx.fillStyle = "#000"; ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = "#ffd24a"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); ctx.fillStyle = sim.nations[e.p.nation].color; ctx.fillRect(px - r / 2, py - r / 2, r, r); } else if (sim.nations[e.p.nation].heir === e.p.id || e.p.royal) { const px = SX(e.p.x), py = SY(e.p.y - 1.2), r = Math.max(2, cam.s / 8); ctx.fillStyle = "#000"; ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = e.p.royal ? "#ffd24a" : "#c79bff"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); } } }
+      if (e.p) { if (e.p === act.hero) { if (act.dashT > 0 || act.sprint) heroTrail(e.p); if (act.buff.stealth > 0) ctx.globalAlpha = 0.35; drawHero(e.p, act); ctx.globalAlpha = 1; } else if (e.p.controlled && e.p.cls) drawHero(e.p, remoteHero(e.p)); else { drawPerson(e.p, walk); if (e.p.life !== undefined || e.p.atk) lifeBar(e.p); if (e.p.champ) { const px = SX(e.p.x), py = SY(e.p.y - 1.25), r = Math.max(3, cam.s / 6); ctx.fillStyle = "#000"; ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = "#ffd24a"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); ctx.fillStyle = sim.nations[e.p.nation].color; ctx.fillRect(px - r / 2, py - r / 2, r, r); } else if (sim.nations[e.p.nation].heir === e.p.id || e.p.royal) { const px = SX(e.p.x), py = SY(e.p.y - 1.2), r = Math.max(2, cam.s / 8); ctx.fillStyle = "#000"; ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = e.p.royal ? "#ffd24a" : "#c79bff"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); } } }
       else if (e.m) drawMonster(e.m, e.ally);
       else if (e.ship) drawShip(e.cv);
       else if (e.cv) drawCaravan(e.cv, e.envoy);
@@ -528,6 +528,12 @@ function drawShip(f) {                             // เรือรบ: เห
   R(-9, -4, 18, 5, "#14120c"); R(-8, -3, 16, 3, "#6a4a2a"); R(-7, 0, 14, 1, "#3a2412"); R(-1, -18, 2, 15, "#14120c"); R(1, -17, 8, 10, "#14120c"); R(1, -16, 7, 8, sim.nations[f.from].color); R(1, -16, 7, 1, "#fff6"); R(-8, 1, 16, 1, "#7fc0e8");
 }
 const NOBUFF = {};
+// เงาตามตัวตอนแดช/วิ่งเร็ว
+function heroTrail(p) {
+  const dash = act.dashT > 0, vx = dash ? act.dashV.x / 30 : act.face.x * 0.35, vy = dash ? act.dashV.y / 30 : act.face.y * 0.35;
+  for (let k = dash ? 3 : 2; k >= 1; k--) { const g = Object.create(p); g.x = p.x - vx * k; g.y = p.y - vy * k; ctx.globalAlpha = (dash ? 0.3 : 0.16) / k; drawHero(g, act); }
+  ctx.globalAlpha = 1;
+}
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
 const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
@@ -696,7 +702,7 @@ function drawCave(c) {
   const rid = C.inst && C.inst.run;                // เพื่อนร่วมปาร์ตี้ที่อยู่ในถ้ำเดียวกัน
   if (rid) for (const q of sim.people) if (q.controlled && q.alive && q.nation !== me && q.cls && q.rh && q.rh.cv && q.rh.cv[0] === rid) { const g = Object.create(q); g.x = q.rh.cv[1]; g.y = q.rh.cv[2]; ents.push({ y: g.y, p: g, mate: q }); }
   ents.sort((a, b) => a.y - b.y);
-  for (const e of ents) if (e.mate) { drawHero(e.p, remoteHero(e.mate)); ctx.font = `${Math.round(11 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = NATIONS[e.mate.nation].color; ctx.fillText(e.mate.name, SX(e.p.x), SY(e.p.y) - cam.s * 1.9); } else if (e.p) drawHero(e.p, act); else drawMonster(e.m, e.ally);
+  for (const e of ents) if (e.mate) { drawHero(e.p, remoteHero(e.mate)); ctx.font = `${Math.round(11 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = NATIONS[e.mate.nation].color; ctx.fillText(e.mate.name, SX(e.p.x), SY(e.p.y) - cam.s * 1.9); } else if (e.p) { if (act.dashT > 0 || act.sprint) heroTrail(e.p); drawHero(e.p, act); } else drawMonster(e.m, e.ally);
   for (const f of fxl.actions) { const q = f.scale * s / 16, L = f.live; ctx.save(); ctx.translate(Math.round(cam.x + f.x * s), Math.round(cam.y + f.y * s)); ctx.rotate(f.ang); ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q, L.w * q, L.h * q); ctx.restore(); }
   drawShotsAndTexts();
   fxl.tick(frameDt, new Set(), null);
@@ -736,6 +742,26 @@ function enterTower(f, run) {
 }
 /* ---------- ปาร์ตี้: บอสในถ้ำใช้เลือดก้อนเดียวกันทั้งปาร์ตี้ ---------- */
 const party = { pend: 0, unack: 0, at: 0, last: null };
+// มอนในถ้ำปาร์ตี้: ความเสียหายที่เราทำส่งไปรวมที่ตัวจำลอง (ส่วนในพันของเลือด) ของเพื่อนมาลดเลือดในจอเรา ตัวที่เพื่อนล้มแล้วหายจากจอเราด้วย
+const mob = { rid: 0, acc: new Map(), live: new Set(), at: 0 };
+function mobSync(run, rid, now) {
+  if (mob.rid !== rid) { mob.rid = rid; mob.acc.clear(); mob.live.clear(); }
+  const M = run.mob || {}, here = new Set();
+  for (const m of act.monsters) {
+    if (m.ck === undefined) continue; here.add(m.ck); mob.live.add(m.ck);
+    const mine = (m.rhp === undefined ? m.max : m.rhp) - Math.max(0, m.hp);
+    if (mine > 0) mob.acc.set(m.ck, (mob.acc.get(m.ck) || 0) + (m.hp <= 0 ? 1000 : mine / m.max * 1000));
+    const f = (M[m.ck] || 0) / 1000;
+    if (m.hp > 0 && f > 0) { const tg = f >= 0.995 ? 0 : m.max * (1 - f); if (m.hp > tg) m.hp = tg; }    // เพื่อนตีไปแล้ว / ล้มไปแล้ว (หายเงียบ ไม่ได้ของซ้ำ)
+    m.rhp = Math.max(0, m.hp);
+  }
+  for (const k of mob.live) if (!here.has(k)) { mob.live.delete(k); if (!(M[k] >= 995)) mob.acc.set(k, 1000); }     // ตัวที่เราล้มในเฟรมนี้
+  if (mob.acc.size && now - mob.at > 400) {
+    mob.at = now; const hits = [];
+    for (const [k, v] of mob.acc) { const r = Math.floor(v); if (r >= 1) { hits.push([k, Math.min(1000, r)]); if (v >= 1000) mob.acc.delete(k); else mob.acc.set(k, v - r); } }
+    if (hits.length) order({ type: "runMob", nation: me, id: rid, hits }, () => {});
+  }
+}
 const openRuns = () => (net && sim.realm ? runs(sim).filter(r => !r.done && (r.tag === "tower" || peril(sim).gates.some(g => g.id === r.key))) : []);
 function joinRun(r) {
   if (!act.hero || act.cave) return;
@@ -768,6 +794,7 @@ function partyTick(now) {                           // ทุกเฟรมใ�
       else party.last = m.hp;
       if (party.pend >= 1 && now - party.at > 300) { const d = Math.round(party.pend); party.at = now; party.pend -= d; party.unack += d; order({ type: "runHit", nation: me, id: rid, dmg: d }, () => { party.unack = Math.max(0, party.unack - d); }); }
     }
+    if (!run.done) mobSync(run, rid, now);
     text = `ปาร์ตี้ ${run.members.length} คน · ` + run.members.map(k => `${sim.nations[k].name} ${Math.round(run.by[k] || 0)}`).join(" · ");
   } else if (!C && act.hero) {                      // เรดบอสโลก: อันดับสด ๆ เมื่ออยู่ใกล้
     const wb = sim.beasts.find(b => b.world && b.dg === undefined && !b.gone && !b.gate && Math.hypot(b.x - act.hero.x, b.y - act.hero.y) < 30);
@@ -1433,6 +1460,8 @@ for (const [id, slot] of SLOT_BTN) {
 }
 $("bSp").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; const P = PATHS[act.hero.nation]; if (P.form && !SK.formOpen(act.bag, act.hero.nation)) return toast(`${P.form.name}ปลดที่เลเวลจักรพรรดิ ${SK.formReq(act.hero.nation)}`); input.alt = true; });
 $("bPot").onclick = () => { input.potion = true; };
+$("bDash").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) input.dash = true; });          // แดช
+$("bRun").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; runOn = !runOn; input.sprint = runOn; toast(runOn ? "วิ่งเร็ว: เปิด (กินมานา)" : "วิ่งเร็ว: ปิด"); });
 $("bMp").onclick = () => { input.mana = true; };
 { const b = $("bCh"), on = e => { e.preventDefault(); if (act.hero) input.charge = true; }, off = () => { input.charge = false; };      // ชาร์จ: กดค้างแล้วปล่อย
   b.addEventListener("pointerdown", on); for (const k of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(k, off); b.addEventListener("contextmenu", e => e.preventDefault()); }
@@ -1457,6 +1486,8 @@ window.addEventListener("keydown", e => {
   else if (e.code === "KeyZ") $("bWs").dispatchEvent(new PointerEvent("pointerdown"));
   else if (e.code === "KeyT" || e.code === "KeyE") $("bSp").dispatchEvent(new PointerEvent("pointerdown"));
   else if (e.code === "KeyQ") input.potion = true;
+  else if (e.code === "ShiftLeft" || e.code === "ShiftRight") { input.sprint = true; }
+  else if (e.code === "KeyL" || e.code === "KeyH") input.dash = true;
   else if (e.code === "KeyV") input.mana = true;
   else if (e.code === "KeyC") input.charge = true;
   else if (e.code === "KeyB") { input.art = true; input.aim = mouseAim(); }
@@ -1470,7 +1501,9 @@ window.addEventListener("keyup", e => {
   if (KEYMAP[e.code]) { keys.delete(e.code); keyMove(); }
   else if (e.code === "Space" || e.code === "KeyJ") input.attack = false;
   else if (e.code === "KeyC") input.charge = false;
+  else if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.sprint = runOn;
 });
+let runOn = false;
 
 /* ---------- หน้าจอฮีโร่ ---------- */
 const HERO_UI = ["hud", "pad", "combo", "leave", "hint", "bBag", "bHunt", "bHome", "bAwk", "bMount", "bRally", "rallybar", "hmenu", "mini", "minilab", "bParty", "raid", "bWeek"];
@@ -1529,6 +1562,9 @@ function renderHud() {
   { const b = $("bCh"), C = BL.CHARGE[p.cls], wL = BL.wmLv(h, p.cls), lv = BL.chargeLv(act.chg, wL), sec = lv === 2 && wL >= BL.WM_SECRET && !(act.secCd > 0) && act.mp >= BL.SECRET_MP;      // ปุ่มชาร์จ
     setT(b, "show", C && !act.form ? "block" : "none", v => { b.style.display = v; });
     if (C && !act.form) skBtn(b, { def: { type: C.icon, name: act.chg > 0 ? (sec ? "ท่าลับ!" : lv ? `ชาร์จ ${lv}` : "ชาร์จ…") : "ชาร์จ" }, open: true, cd: act.chgCd > 0 && !(act.chg > 0) ? act.chgCd : 0, mp: 0, on: lv > 0 }, 7, "", false); }
+  { const b = $("bDash"), L = dashDist(heroMods(act, p).speed);                                                    // แดช · วิ่งเร็ว
+    skBtn(b, { def: { type: "dash", name: `แดช ${L.toFixed(1)}` }, open: true, cd: Math.max(0, act.dashCd || 0), mp: DASH_MP }, act.mp >= DASH_MP ? 7 : 0, "", false);
+    const r = $("bRun"); skBtn(r, { def: { type: "wing", name: runOn ? "วิ่ง: เปิด" : "วิ่งเร็ว" }, open: true, cd: 0, mp: 0, on: !!act.sprint }, 7, "", false); r.classList.toggle("on", runOn); }
   { const b = $("bArt"), I = !act.form && artInfo(act);                                                                    // ท่าติดเล่มของอาวุธธาตุ
     setT(b, "show", I ? "block" : "none", v => { b.style.display = v; });
     if (I) { setT(b, "el", I.E.id, () => b.style.setProperty("--ring", I.E.color)); skBtn(b, { def: { type: I.E.art.icon, name: I.E.art.name }, open: true, cd: I.cd, mp: I.mp }, 7, "", false); } }
@@ -1567,7 +1603,7 @@ function rallyBar() {
 
 /* ---------- เมนูจักรพรรดิ: 4 แท็บ ตัวละคร สกิล กองทัพ ผจญภัย (จุดแดง = มีอะไรให้กด) ---------- */
 let heroTab = "skill";
-const HTABS = { char: ["ตัวละคร", "crown"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], adv: ["ผจญภัย", "quest"] };
+const HTABS = { char: ["ตัวละคร", "crown"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], adv: ["ผจญภัย", "quest"], shop: ["ร้านหลวง", "gold"] };
 const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a5020"], ["#14200a", "#4a6a20"], ["#0e2238", "#3a7aa8"], ["#2a0c06", "#8a3a14"], ["#2a0808", "#8a1a14"], ["#20232e", "#5a6070"]];
 const CLS_DESC = { xslash: "ฟันกากบาทสองมือใส่ข้างหน้า 2 จังหวะ (มีดาบสั้นมือรองแรงเต็ม) · ท่าพิเศษดาบคู่ (ออกเอง): ฟันต่อเนื่องครบ 6 ครั้ง = พายุคมคู่ · เป้าเลือดต่ำกว่า 20% = ปิดฉาก (แรง 2 เท่า) · โดนตีมีโอกาสปัดป้องแล้วสวนกลับ · สลับเข้าดาบคู่ = ชักดาบพุ่งฟัน", spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
 const SUMS = { undead: ["ทหารอันเดด", "ฟื้นจากศพด้วยสกิลปลุกศพ แรงเต็มเท่าตอนมีชีวิต · ตายแล้วหายไปตลอดกาล"], fire: ["ทหารไฟ", "สกิล \"อัญเชิญทหารไฟ\" เรียกอสูรเพลิงครั้งละ 2 ตน อยู่ถาวร ตีแล้วศัตรูติดไฟ · ตายแล้วหายไป"], shadow: ["ทหารเงา", "สกัดเงาจากศพ (ศัตรูยิ่งแรงยิ่งสำเร็จยาก) · ล้มแล้วฟื้นเองอัตโนมัติหลัง 6 วินาที หักมานาตัวละ 5 + 15% ของเลเวลเงา (ใช้เฉพาะมานาที่เกิน 20% ของหลอด) · ปุ่มเก็บเงาเก็บเข้าร่างได้ (โจมตี +2% ต่อเงา)"], roach: ["แมลงสาบยักษ์", "สกิลแรกเรียกครั้งละ 2 ตัว อยู่ถาวร · ถึกมากแต่ตีเบา"], golem: ["โกเลมน้ำแข็ง", "สกิลแรกเรียก 1 ตัว อยู่ถาวร · สกิลยิ่งสูงโกเลมยิ่งแรงและมีได้มากขึ้น"] };
@@ -1724,6 +1760,7 @@ function gearDetail(body, B, it, slot) {
   const d = el("div", "gdet"); body.appendChild(d);
   d.innerHTML = `<div class="hd">${gearIc(it, 54)}<div><b>${gName(it)}</b><span>${KINDS[it.slot]}${T ? ` แบบ${T.name}` : ""} · ${RARITY[it.q].name} · เลเวลของ ${it.lvl}${worn ? " · <b style='color:#7dff9a'>ใส่อยู่</b>" : ""}</span></div></div>`
     + `<table class="gtab"><tr><th>ค่าพลัง</th><th>ชิ้นนี้</th>${worn ? "" : `<th>${cur ? "ที่ใส่อยู่" : "ช่องนี้ว่าง"}</th><th>ถ้าใส่</th>`}</tr>${GST.map(([k, n]) => { const a = HN.itemStat(it, k), b = cur ? HN.itemStat(cur, k) : 0, df = a - b; if (!a && !b) return ""; return `<tr><td>${n}</td><td>+${a}</td>${worn ? "" : `<td>${b ? `+${b}` : "<span class='z'>-</span>"}</td><td class="${df > 0 ? "u" : df < 0 ? "d" : "z"}">${df > 0 ? "▲ +" : df < 0 ? "▼ " : ""}${df || "เท่าเดิม"}</td>`}</tr>`; }).join("")}</table>`
+    + (it.slot === "weapon" && GR.VNAMES[it.ty] ? `<p><b>แบบ:</b> ${GR.varOf(it).name} — ${GR.varOf(it).desc}</p>` : "")
     + `<p><b>ค่าเสริม:</b> ${fx.length ? fx.join(" · ") : "ไม่มี (แรงค์ D ขึ้นไปสุ่มได้ 1-3 อย่าง)"}${cur ? `<br><b>ชิ้นที่ใส่อยู่:</b> ${GR.fxLines(cur).join(" · ") || "ไม่มีค่าเสริม"}` : ""}</p>`
     + `<p><b>พลังพิเศษ ★:</b> ${sp ? `${sp.name} — ${sp.text(sp.val)}` : T ? `${GR.SPECIALS[T.sp].name} (ปลดเมื่อเป็นแรงค์ A ขึ้นไป) — ${GR.SPECIALS[T.sp].text(GR.SPECIALS[T.sp].v[0])}` : "ไม่มี"}</p>`
     + `<p><b>ตีบวก:</b> ${it.up ? `+${it.up} (ค่าพลัง +${it.up * 8}%)` : "ยังไม่ได้ตีบวก"} · <b>อัญมณี:</b> ${it.gem ? HN.GEMS[it.gem][0] : "ช่องว่าง"}${S ? ` · <b>ชุด${S.name}:</b> ${S.desc}` : ""}</p>`
@@ -1785,7 +1822,26 @@ function gearPage(body, B, h, p) {
     body.appendChild(b);
   }
 }
+// ร้านอาวุธหลวง: ระบบขายอาวุธแรงค์ S ทุกประเภท 3 แบบ ค่าเสริมสูงสุด จ่ายด้วยทองส่วนตัว
+let shopTy = 0;
+const nf = n => Math.floor(n).toLocaleString("en-US");
+function shopPage(body, B, h, p) {
+  const lvl = p.lvl;
+  body.appendChild(el("div", "gnote", `<b style="color:#ffd24a">ร้านอาวุธหลวงแห่งเจ็ดอาณาจักร</b> · ทองของคุณ <b>${nf(B.gold)}</b><br>อาวุธแรงค์ S ทุกประเภท ประเภทละ 3 แบบ ค่าเสริมสูงสุดตายตัวไม่ต้องสุ่ม · เลเวลของ = เลเวลร่างตอนซื้อ (${lvl}) · ราคาเริ่ม 1 ล้าน แพงขึ้นตามแบบและเลเวล`));
+  const chips = el("div", "gchips"); body.appendChild(chips);
+  for (const ty of GR.SHOP_TYPES) chips.appendChild(btn(GR.TYPES[ty].name, () => { shopTy = ty; openHero("shop"); }, { on: shopTy === ty }));
+  for (let v = 0; v < 3; v++) {
+    const it = GR.shopGear(0, shopTy, v, lvl), price = GR.shopPrice(v, lvl), V = GR.VARIANT[v], sp = GR.spOf(it), E = BL.elOf(it), card = el("div", "gitem");
+    card.innerHTML = `${gearIc(it, 42)}<b>${gName(it)}</b><span class="cmp">${nf(price)} ทอง</span><small>แบบ${V.name} — ${V.desc}<br>${gStats(it)} · ${GR.fxLines(it).join(" · ")}${sp ? `<br>★ ${sp.name}: ${sp.text(sp.val)}` : ""}${E ? `<br><span style="color:${E.color}">ธาตุ${E.name}</span>` : ""}</small>`;
+    body.appendChild(card);
+    const off = B.gold < price ? `ทองไม่พอ ขาดอีก ${nf(price - B.gold)}` : B.items.length >= 30 ? "กระเป๋าเต็ม (30 ชิ้น)" : false;
+    body.appendChild(goBtn(`ซื้อ ${it.name}<small> · ${nf(price)} ทอง</small>`, () => choose(`ซื้อ ${it.name}?`, `จ่าย ${nf(price)} ทอง · เหลือ ${nf(B.gold - price)}`, [{ html: `<b>ยืนยันซื้อ</b><span>เข้ากระเป๋าทันที</span>`, fn: () => {
+      if (B.gold < price || B.items.length >= 30) return toast("ซื้อไม่ได้", "bad");
+      B.gold -= price; const got = GR.shopGear(act.nextId++, shopTy, v, lvl); B.items.push(got); saveBag(); sfx("level"); toast(`ได้ ${got.name} แล้ว (อยู่ในกระเป๋า)`, "good"); $("hmbody")._tab = null; openHero("shop"); } }], () => {}), "", off));
+  }
+}
 const HPAGE = {
+  shop: shopPage,
   gear: gearPage,
   char(body, B, h, p) {
     const mh = maxHp(act, p), mm = SK.manaMax(B, p.lvl), left = HN.statLeft(h);
@@ -2704,7 +2760,7 @@ function frameBody(now) {
   if (!net) while (ticks-- > 0) step(sim);
   weekTick(now);
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
-    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = false; input.path = -1; input.wsk = 0; input.aim = null; drawMini(now); partyTick(now);
+    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.aim = null; drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
     if (net && act.hero && now - heroAt > 200) { heroAt = now; net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }

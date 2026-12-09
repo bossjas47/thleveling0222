@@ -80,9 +80,9 @@ export const rng = seed => { let a = seed | 0; return () => { a = (a + 0x6d2b79f
 const r1 = v => Math.round(v * 10) / 10;
 
 // สุ่มค่าเสริมตามแรงค์ (ไม่ซ้ำชนิด)
-export function rollAffixes(rand, slot, q) {
-  const pool = [...(POOL[slot] || POOL.charm)], out = {}, R = RANKS[q] || RANKS[0];
-  for (let i = 0; i < R.subs && pool.length; i++) {
+export function rollAffixes(rand, slot, q, dsub = 0) {
+  const pool = [...(POOL[slot] || POOL.charm)], out = {}, R = RANKS[q] || RANKS[0], n = Math.max(0, R.subs + dsub);
+  for (let i = 0; i < n && pool.length; i++) {
     const k = pool.splice(Math.floor(rand() * pool.length) % pool.length, 1)[0];
     out[k] = Math.min(affixCap(k, q), Math.max(0.1, r1(AFFIX[k].base * R.rf * (0.85 + rand() * 0.3))));
   }
@@ -91,11 +91,29 @@ export function rollAffixes(rand, slot, q) {
 export const spLv = it => (it && TYPES[it.ty] ? (it.q >= 5 ? 1 : it.q === 4 ? 0 : -1) : -1);
 export const spOf = it => { const L = spLv(it); return L < 0 ? null : { id: TYPES[it.ty].sp, ...SPECIALS[TYPES[it.ty].sp], val: SPECIALS[TYPES[it.ty].sp].v[L], lv: L }; };
 
-// ของใหม่หนึ่งชิ้น: ty = ประเภท (0-11), q = แรงค์ (0-5), lvl = เลเวลของ
-export function makeGear(rand, id, ty, q, lvl, sets = 4) {
-  const T = TYPES[ty], k = RANKS[q].k * (1 + lvl * 0.25), it = { id, slot: T.slot, ty, q, lvl, gv: 2, name: T.names[q] };
-  for (const s of ["atk", "def", "hp"]) if (T[s]) it[s] = Math.round(T[s] * k);
-  const fx = rollAffixes(rand, T.slot, q); if (Object.keys(fx).length) it.fx = fx;
+// อาวุธแต่ละแรงค์มี 3 แบบ: สมดุล (ชื่อเดิม) · สายพลัง · สายเทคนิค (ชื่อตามประเภท × แรงค์ E..S)
+export const VARIANT = [
+  { name: "สมดุล", atk: 1, dsub: 0, desc: "ค่าพลังและค่าเสริมตามมาตรฐาน" },
+  { name: "สายพลัง", atk: 1.15, dsub: -1, desc: "โจมตี +15% แต่ค่าเสริมน้อยลง 1 อย่าง" },
+  { name: "สายเทคนิค", atk: 0.9, dsub: 1, desc: "โจมตี −10% แต่ได้ค่าเสริมเพิ่ม 1 อย่าง" },
+];
+export const VNAMES = {
+  0: [["ดาบหักด้าม", "ดาบใหญ่ทหารรับจ้าง", "ดาบทลายโล่", "ดาบอสนีบาต", "ดาบพิฆาตอสูร", "ดาบมหาประลัย"], ["ดาบไม้ฝึกซ้อม", "ดาบบางนักดวล", "ดาบพลิ้วลม", "ดาบจันทร์เสี้ยว", "ดาบนภาคราม", "ดาบดารานิรันดร์"]],
+  1: [["ขวานบิ่น", "ขวานคนป่า", "ขวานกระดูกยักษ์", "ขวานพายุโลหิต", "ขวานทำลายป้อม", "ขวานวันสิ้นโลก"], ["ขวานมือเดียวเก่า", "ขวานขว้างนักล่า", "ขวานคู่ฟ้าแลบ", "ขวานพระจันทร์แดง", "ขวานหมาป่าเหล็ก", "ขวานเทพอัคคี"]],
+  2: [["หอกปลายทื่อ", "หอกทหารม้า", "หอกทะลวงเกราะ", "หอกสายฟ้าฟาด", "หอกราชสีห์", "หอกพิชิตสวรรค์"], ["หอกฝึกหัด", "หอกพรานป่า", "หอกใบไผ่เงิน", "หอกหงส์เหิน", "หอกวารีมรกต", "หอกดาวตก"]],
+  3: [["ธนูสายขาด", "ธนูยาวทหาร", "ธนูเขาควายป่า", "ธนูทลายภูผา", "ธนูมังกรพิโรธ", "ธนูสุริยะดับ"], ["ธนูเด็กเลี้ยงแกะ", "ธนูสั้นพราน", "ธนูลมกระซิบ", "ธนูนกเงือก", "ธนูแสงจันทร์เต็มดวง", "ธนูทางช้างเผือก"]],
+  4: [["ไม้เท้าหัก", "คทาหินภูเขาไฟ", "คทาเพลิงกัลป์", "คทาอสนีโลกันต์", "คทาจอมอสูร", "คทามหาวินาศ"], ["กิ่งไม้วิเศษ", "คทาผู้ฝึกตน", "คทาธารน้ำแข็ง", "คทาดวงดาว", "คทาเทพพยากรณ์", "คทากาลเวลา"]],
+  12: [["มีดทำครัว", "มีดพร้านักสู้", "ดาบสั้นฟันปลา", "ดาบสั้นเลือดเย็น", "ดาบสั้นเพชฌฆาต", "ดาบสั้นมัจจุราช"], ["มีดพับ", "ดาบสั้นนักเดินทาง", "ดาบสั้นขนนก", "ดาบสั้นเงาจันทร์", "ดาบสั้นสายลมเหนือ", "ดาบสั้นแสงอรุณ"]],
+};
+export const gearName = (ty, q, v) => (v && VNAMES[ty] ? VNAMES[ty][v - 1][q] : TYPES[ty].names[q]);
+export const varOf = it => VARIANT[(it && it.v) | 0] || VARIANT[0];
+// ของใหม่หนึ่งชิ้น: ty = ประเภท (0-12), q = แรงค์ (0-5), lvl = เลเวลของ · v = แบบ (ไม่ใส่ = สุ่มจากเลขประจำชิ้น ไม่กินตัวสุ่ม)
+export function makeGear(rand, id, ty, q, lvl, sets = 4, v) {
+  const T = TYPES[ty], k = RANKS[q].k * (1 + lvl * 0.25);
+  if (v === undefined) v = VNAMES[ty] ? (Math.imul(id | 0, 2654435761) >>> 0) % 3 : 0; if (!VNAMES[ty]) v = 0;
+  const V = VARIANT[v], it = { id, slot: T.slot, ty, q, lvl, gv: 2, name: gearName(ty, q, v) }; if (v) it.v = v;
+  for (const s of ["atk", "def", "hp"]) if (T[s]) it[s] = Math.round(T[s] * k * (s === "atk" ? V.atk : 1));
+  const fx = rollAffixes(rand, T.slot, q, V.dsub); if (Object.keys(fx).length) it.fx = fx;
   if (q >= 3 || (q >= 1 && rand() < 0.4)) it.set = Math.floor(rand() * sets) % sets;
   elSync(it);                                         // อาวุธแรงค์ A–S ได้ธาตุประจำเล่ม
   return it;
@@ -160,10 +178,23 @@ export function cleanFx(it, o) {
   if (Number.isInteger(it.ty) && TYPES[it.ty] && TYPES[it.ty].slot === o.slot) o.ty = it.ty;
   if (it.fx && typeof it.fx === "object") {
     const fx = {}, pool = POOL[o.slot] || [], q = Math.max(0, Math.min(RANK_MAX, o.q | 0));
-    for (const k of Object.keys(it.fx).slice(0, 3)) { const v = Number(it.fx[k]); if (pool.includes(k) && Number.isFinite(v) && v > 0) fx[k] = Math.min(affixCap(k, q), r1(v)); }
+    for (const k of Object.keys(it.fx).slice(0, 4)) { const v = Number(it.fx[k]); if (pool.includes(k) && Number.isFinite(v) && v > 0) fx[k] = Math.min(affixCap(k, q), r1(v)); }
     if (Object.keys(fx).length) o.fx = fx;
   }
   if (it.gv === 2) o.gv = 2;
+  if (o.slot === "weapon" && (it.v === 1 || it.v === 2) && VNAMES[o.ty]) o.v = it.v;          // แบบของอาวุธ (สายพลัง/สายเทคนิค)
   if (o.slot === "weapon" && (o.q | 0) >= 4 && Number.isInteger(it.el) && it.el >= 0 && it.el < 6) o.el = it.el;      // ธาตุประจำอาวุธ A–S
   return o;
+}
+
+// ร้านอาวุธทางการ: อาวุธแรงค์ S ทุกประเภท 3 แบบ ค่าเสริมสูงสุดตายตัว ราคาเริ่ม 1 ล้าน (แพงขึ้นตามแบบและเลเวลของ)
+export const SHOP_TYPES = [0, 1, 2, 3, 4, SHORT], SHOP_Q = 5;
+export const shopPrice = (v, lvl) => Math.round((1 + 0.25 * v) * (1 + Math.max(0, lvl) / 100) * 1000) * 1000;
+export function shopGear(id, ty, v, lvl) {
+  const it = makeGear(rng(777 + ty * 31 + v * 7), id, ty, SHOP_Q, lvl, 4, v);
+  const pool = POOL.weapon, n = Math.max(0, RANKS[SHOP_Q].subs + VARIANT[v].dsub), fx = {};
+  for (let i = 0; i < Math.min(n, pool.length); i++) fx[pool[i]] = affixCap(pool[i], SHOP_Q);
+  if (Object.keys(fx).length) it.fx = fx; else delete it.fx;
+  if (it.slot === "weapon") it.el = (ty + v * 2) % 6;          // ธาตุประจำเล่มตายตัว (ตัวอย่างในร้านตรงกับของที่ได้)
+  return it;
 }

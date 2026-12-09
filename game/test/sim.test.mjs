@@ -951,11 +951,11 @@ console.log("ผ่าน");
   const GR = await import("../src/gear.js"), { WEAPONS, MONSTERS } = await import("../src/config.js");
   const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js");
   const ok = (c, m) => { if (!c) throw new Error(m); };
-  const rand = GR.rng(7), caps = { weapon: [2.3, 0.5, 5], armor: [0, 1, 6], charm: [0.8, 0, 10], helm: [1, 0.6, 5], gloves: [1, 0.6, 5], boots: [1, 0.6, 5] };
+  const rand = GR.rng(7), caps = { weapon: [2.65, 0.5, 5], armor: [0, 1, 6], charm: [0.8, 0, 10], helm: [1, 0.6, 5], gloves: [1, 0.6, 5], boots: [1, 0.6, 5] };
   for (let ty = 0; ty < 12; ty++) for (let q = 0; q <= 5; q++) {
     const it = GR.makeGear(rand, ty * 10 + q, ty, q, 20), k = GR.RANKS[q].k * (1 + 20 * 0.25), C = caps[it.slot];
-    ok(it.slot === GR.TYPES[ty].slot && it.name === GR.TYPES[ty].names[q], "ชื่อและช่องต้องตามประเภท");
-    ok(Object.keys(it.fx || {}).length === GR.RANKS[q].subs, `แรงค์ ${GR.RANKS[q].id} ต้องมีค่าเสริม ${GR.RANKS[q].subs} อย่าง`);
+    ok(it.slot === GR.TYPES[ty].slot && it.name === GR.gearName(ty, q, it.v), "ชื่อและช่องต้องตามประเภท");
+    ok(Object.keys(it.fx || {}).length === Math.max(0, GR.RANKS[q].subs + GR.varOf(it).dsub), `แรงค์ ${GR.RANKS[q].id} ต้องมีค่าเสริม ${GR.RANKS[q].subs} อย่าง (ตามแบบ)`);
     ok((it.atk || 0) <= Math.round(C[0] * k) && (it.def || 0) <= Math.round(C[1] * k) && (it.hp || 0) <= Math.round(C[2] * k), `${it.name} ค่าพลังเกินเพดานเซิร์ฟเวอร์`);
     for (const key in it.fx || {}) ok(GR.POOL[it.slot].includes(key) && it.fx[key] <= GR.affixCap(key, q), `${it.name} ค่าเสริม ${key} ผิด`);
     ok((GR.spOf(it) !== null) === (q >= 4), "คุณสมบัติพิเศษต้องมีเฉพาะแรงค์ A S");
@@ -1395,4 +1395,49 @@ console.log("ผ่าน");
   { const { a, p } = hero(1, N1.cx + 5, N1.cy + 3); for (let i = 0; i < 40; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(!a.monsters.some(m => m.gd), "ทหารเงาไม่ตีคนประเทศตัวเอง"); p.controlled = false; ACT.leave(a); }
   { const { a, p } = hero(2, N1.cx + 5, N1.cy + 3); const far = { x: shades[2].x, y: shades[2].y }; shades[2].x = shades[3].x = N1.cx + 60; for (let i = 0; i < 40; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(!a.monsters.some(m => m.gd === shades[2].id), "เงาที่อยู่ไกลไม่ออกมา"); shades[2].x = far.x; p.controlled = false; ACT.leave(a); }
   console.log("ทหารเงาในเมืองไล่ตีผู้บุกรุก · ล้มได้ตายจริง · สนธิสัญญาไม่โดน: ผ่าน");
+}
+// ---------- ชุด 1: ซิงก์มอนในถ้ำปาร์ตี้ · วิ่งเร็ว/แดช · อาวุธ 3 แบบต่อแรงค์ · ร้านอาวุธหลวง ----------
+{
+  const ACT = await import("../src/action.js"), GR = await import("../src/gear.js"), { generateWorld } = await import("../src/world.js"), { createSim, command } = await import("../src/sim.js"), { MONSTERS } = await import("../src/config.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  const s = createSim(generateWorld());
+  const hero = (nation, lvl) => { const a = ACT.createAction(s); for (const k of ["onSlay", "onRaise", "onInst", "onSkill"]) a[k] = () => {}; const p = s.people.find(q => q.alive && q.nation === nation && !q.controlled && !q.cls); p.cls = "sword"; p.lvl = lvl; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: lvl }; ACT.enter(a, p); a.mp = 999; a.spawnIn = 1e9; return { a, p }; };
+  // ปาร์ตี้: ทุกเครื่องได้มอนชุดเดียวกัน เลขประจำตัวตรงกัน บอสสัตว์ยักษ์สุ่มตรงกัน
+  const inst = run => ({ tag: "tower", floor: 120, run, lvl: 80, kinds: ["orc", "goblin"], boss: { kind: "dgboss", name: "x", hp: MONSTERS.dgboss.hp, dmg: MONSTERS.dgboss.dmg } });
+  { const A = hero(2, 80), B = hero(3, 40); A.a.rand = () => 0.99; B.a.rand = () => 0.01;
+    for (const run of [5, 6, 7, 8]) { ACT.enterCave(A.a, 620, 120, "x", inst(run)); ACT.enterCave(B.a, 620, 120, "x", inst(run));
+      const ka = A.a.monsters.filter(m => m.ck !== undefined).map(m => `${m.ck}:${m.kind}:${m.x.toFixed(2)}`).join(), kb = B.a.monsters.filter(m => m.ck !== undefined).map(m => `${m.ck}:${m.kind}:${m.x.toFixed(2)}`).join();
+      ok(ka && ka === kb, `มอนในถ้ำปาร์ตี้ต้องตรงกันทุกเครื่อง (run ${run})`); ok(A.a.cave.wild === B.a.cave.wild, "บอสสัตว์ยักษ์ในปาร์ตี้ต้องสุ่มตรงกัน"); ACT.leaveCave(A.a); ACT.leaveCave(B.a); }
+    ACT.leave(A.a); ACT.leave(B.a); }
+  { s.nations[2].dormant = s.nations[3].dormant = false;
+    const r = command(s, { type: "runOpen", nation: 2, tag: "tower", key: 120 }); ok(r.ok, "เปิดปาร์ตี้ได้"); ok(command(s, { type: "runJoin", nation: 3, id: r.id }).ok, "เข้าปาร์ตี้ได้");
+    ok(command(s, { type: "runMob", nation: 2, id: r.id, hits: [[3, 400], [5, 1000]] }).ok && command(s, { type: "runMob", nation: 3, id: r.id, hits: [[3, 700], [9999, 5], ["x", 4]] }).ok, "ส่งความเสียหายมอนได้");
+    const run = s.realm.runs.find(q => q.id === r.id); ok(run.mob[3] === 1000 && run.mob[5] === 1000 && Object.keys(run.mob).length === 2, `รวมความเสียหายและจำกัดค่า (${JSON.stringify(run.mob)})`);
+    ok(!command(s, { type: "runMob", nation: 4, id: r.id, hits: [[1, 10]] }).ok, "คนนอกปาร์ตี้ส่งไม่ได้"); }
+  // วิ่งเร็ว: เร็วขึ้น กินมานา · แดช: พุ่งตามระยะจากความเร็ว กินมานา ระหว่างพุ่งไม่โดนตี
+  { const { a, p } = hero(2, 30), x0 = p.x; let walk, run;
+    for (let i = 0; i < 30; i++) ACT.update(a, 1 / 30, { mx: 1, my: 0 }); walk = Math.abs(p.x - x0);
+    const x1 = p.x, mp1 = a.mp = 500; for (let i = 0; i < 30; i++) ACT.update(a, 1 / 30, { mx: -1, my: 0, sprint: true }); run = Math.abs(p.x - x1);
+    ok(run > walk * 1.3 && a.mp < mp1 - 4, `วิ่งเร็วต้องเร็วขึ้นและกินมานา (เดิน ${walk.toFixed(2)} วิ่ง ${run.toFixed(2)} มานา ${mp1}→${a.mp.toFixed(1)})`);
+    a.mp = 0; const x2 = p.x; for (let i = 0; i < 10; i++) ACT.update(a, 1 / 30, { mx: 1, my: 0, sprint: true }); ok(!a.sprint, "มานาหมดวิ่งเร็วไม่ได้");
+    a.mp = 100; a.face.x = 1; a.face.y = 0; const x3 = p.x, D = ACT.dashDist(ACT.heroMods(a, p).speed); ACT.update(a, 1 / 30, { mx: 0, my: 0, dash: true }); ok(a.dashT > 0 && a.mp <= 100 - ACT.DASH_MP + 1, "แดชต้องกินมานา");
+    const hp = p.hp, m = { id: 9, kind: "orc", lvl: 30, x: p.x + 0.5, y: p.y, hp: 100, max: 100, dmg: 500, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 };
+    for (let i = 0; i < 8; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); const moved = p.x - x3;
+    ok(Math.abs(moved - D) < 0.6, `แดชต้องพุ่งตามระยะ ${D.toFixed(2)} (ได้ ${moved.toFixed(2)})`);
+    a.dashT = 0.1; m.wind = 0.01; a.monsters.push(m); m.x = p.x + 0.5; m.y = p.y; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(p.hp === hp || p.hp >= hp, "ระหว่างแดชไม่โดนตี");
+    ok(ACT.dashDist(1.4) > ACT.dashDist(1.0) + 2, "อัปความเร็วแล้วแดชไกลขึ้น");
+    a.dashCd = 0; a.dashT = 0; a.mp = 3; ACT.update(a, 1 / 30, { mx: 0, my: 0, dash: true }); ok(!(a.dashT > 0), "มานาไม่พอแดชไม่ได้"); ACT.leave(a); }
+  // อาวุธ 3 แบบต่อแรงค์ต่อประเภท
+  { const cnt = [0, 0, 0], names = new Set();
+    for (let id = 1; id <= 900; id++) { const ty = [0, 1, 2, 3, 4, 12][id % 6], q = Math.floor(id / 6) % 6, it = GR.makeGear(GR.rng(id), id, ty, q, 20); cnt[it.v | 0]++; names.add(it.name);
+      const base = GR.makeGear(GR.rng(id), id, ty, q, 20, 4, 0); if (it.v === 1) ok(it.atk > base.atk, "สายพลังโจมตีสูงกว่า"); if (it.v === 2) ok(it.atk < base.atk && Object.keys(it.fx || {}).length >= Object.keys(base.fx || {}).length, "สายเทคนิคค่าเสริมมากกว่า"); }
+    ok(cnt.every(c => c > 200), `อาวุธต้องสุ่มได้ทั้ง 3 แบบ (${cnt})`); ok(names.size >= 90, `ชื่ออาวุธต้องหลากหลาย (${names.size})`);
+    const arm = GR.makeGear(GR.rng(5), 5, 6, 3, 10); ok(!arm.v && arm.name === GR.TYPES[6].names[3], "ของที่ไม่ใช่อาวุธไม่มีแบบ");
+    const it = GR.makeGear(GR.rng(9), 9, 1, 5, 40, 4, 2), o = GR.cleanFx(it, { slot: "weapon", q: 5 }); ok(o.v === 2 && Object.keys(o.fx).length === 4, "เซิร์ฟเวอร์ต้องเก็บแบบและค่าเสริม 4 อย่าง"); }
+  // ร้านอาวุธหลวง
+  { for (const ty of GR.SHOP_TYPES) for (let v = 0; v < 3; v++) { const it = GR.shopGear(1, ty, v, 50), pr = GR.shopPrice(v, 50);
+      ok(it.q === 5 && it.slot === "weapon" && it.lvl === 50 && pr >= 1e6 && Object.entries(it.fx).every(([k, x]) => x === GR.affixCap(k, 5)), `ของร้านต้องแรงค์ S ค่าเสริมสูงสุด ราคา ≥ 1 ล้าน (${it.name} ${pr})`);
+      ok(JSON.stringify(GR.shopGear(77, ty, v, 50).fx) === JSON.stringify(it.fx) && GR.shopGear(77, ty, v, 50).el === it.el, "ของที่ได้ต้องตรงกับตัวอย่างในร้าน"); }
+    ok(GR.shopPrice(0, 1) >= 1e6 && GR.shopPrice(2, 100) > GR.shopPrice(0, 100), "ราคาแพงขึ้นตามแบบและเลเวล"); }
+  console.log("ชุด 1: มอนถ้ำปาร์ตี้ตรงกัน · วิ่งเร็ว/แดช · อาวุธ 3 แบบ · ร้านอาวุธหลวง: ผ่าน");
 }

@@ -38,6 +38,15 @@ export function partyCommand(s, nat, cmd, api) {
       run.dmg += d; run.by[nat.id] = (run.by[nat.id] || 0) + d; run.at = s.t;
       return { ok: true };
     }
+    case "runMob": {                                 // มอนในถ้ำปาร์ตี้: รวมความเสียหาย (ส่วนในพันของเลือด) ทุกเครื่องเห็นเลือดและการตายตรงกัน
+      if (!run || run.done || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในปาร์ตี้นี้");
+      if (!run.mob) run.mob = {};
+      for (const h of Array.isArray(cmd.hits) ? cmd.hits.slice(0, 60) : []) {
+        const k = Math.floor(Number(h && h[0])), v = Math.floor(Number(h && h[1]));
+        if (k >= 0 && k < 400 && v > 0) run.mob[k] = Math.min(1000, (run.mob[k] || 0) + Math.min(1000, v));
+      }
+      run.at = s.t; return { ok: true };
+    }
     case "runClear": {
       if (!run || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในปาร์ตี้นี้");
       if (run.done) return { ok: true, again: true };
