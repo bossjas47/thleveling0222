@@ -328,7 +328,7 @@ function draw(c) {
 }
 
 // หมอกสงคราม: แผนที่ที่ยังไม่ได้สำรวจมืดสนิท เปิดด้วยสายตาของคนในประเทศเรา (นักสู้มองไกลกว่า) จำไว้ในเครื่องแยกตามห้อง ประเทศ และฤดูกาล
-const FOGN = 128, FOGC = 4, fog = { seen: new Uint8Array(FOGN * FOGN), cv: document.createElement("canvas"), key: "", at: 0, dirty: true, count: 0, savedAt: 0 };
+const FOGN = CFG.N >> 2, FOGC = 4, fog = { seen: new Uint8Array(FOGN * FOGN), cv: document.createElement("canvas"), key: "", at: 0, dirty: true, count: 0, savedAt: 0 };
 fog.cv.width = fog.cv.height = FOGN;
 const explored = (x, y) => me < 0 || (x >= 0 && y >= 0 && x < n && y < n && fog.seen[(y >> 2) * FOGN + (x >> 2)] === 1);
 function reveal(x, y, r) {
@@ -337,7 +337,7 @@ function reveal(x, y, r) {
 }
 function fogUpdate(now) {
   if (me < 0 || now - fog.at < 400) return; fog.at = now;
-  const key = `seven-fog:${net ? net.room : "solo"}:${me}:${sim.realm.season}`;
+  const key = `seven-fog${FOGN}:${net ? net.room : "solo"}:${me}:${sim.realm.season}`;
   if (key !== fog.key) {                             // เข้าเกม เปลี่ยนประเทศ หรือฤดูกาลใหม่: โหลดที่เคยสำรวจไว้
     fog.key = key; fog.seen.fill(0); fog.count = 0; fog.dirty = true;
     try { const s = atob(localStorage.getItem(key) || ""); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); for (let b = 0; b < 8; b++) if (c >> b & 1) { fog.seen[i * 8 + b] = 1; fog.count++; } } } catch { /* ไม่มีที่เก็บ */ }
@@ -494,10 +494,18 @@ function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y:
 function drawHero(p, A) {
   const s = cam.s, k = s / 16, now = performance.now(), flip = A.face.x < 0;
   if (A.buff.wyrm > 0) {                         // ร่างมังกร
-    const D = hart.dragon, q = k * 1.3, w = 44 * q, hh = 34 * q;
+    const D = hart.dragon, DW = hart.dragonW, DH = hart.dragonH, q = k * 1.15, w = DW * q, hh = DH * q;
     ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 2 * k - 6 * k * (1 + Math.sin(now / 200))));
     if (flip) ctx.scale(-1, 1);
-    ctx.drawImage(D, (Math.floor(now / 160) % 2) * 44, 0, 44, 34, -w / 2, -hh, w, hh); ctx.restore();
+    ctx.drawImage(D, (Math.floor(now / 160) % 2) * DW, 0, DW, DH, -w / 2, -hh, w, hh); ctx.restore();
+    return;
+  }
+  if (A.buff.frenzy > 0) {                       // ร่างอสูร: เปลี่ยนทั้งตัวเป็นอสูรหมาป่า มีไอแดงรอบตัว
+    const WW = hart.wereW, WH = hart.wereH, q = k * 1.05, w = WW * q, hh = WH * q, fr = A.moving ? 1 + (Math.floor(now / 110) % 2) : 0, px = Math.round(cam.x + p.x * s), py = Math.round(cam.y + p.y * s + 2 * k);
+    const pulse = 0.22 + 0.1 * Math.sin(now / 120); ctx.fillStyle = `rgba(255,50,30,${pulse})`; ctx.beginPath(); ctx.ellipse(px, py - hh * 0.45, w * 0.48, hh * 0.56, 0, 0, 6.283); ctx.fill();
+    ctx.save(); ctx.translate(px, py); if (flip) ctx.scale(-1, 1);
+    if (A.swing > 0) ctx.translate(3 * k, 0);
+    ctx.drawImage((A.hurt > 0 ? hart.wereWhite : hart.were)[p.nation] || hart.were[0], fr * WW, 0, WW, WH, -w / 2, -hh, w, hh); ctx.restore();
     return;
   }
   if (A.buff.frenzy > 0 || A.buff.thorns > 0 || A.buff.hunt > 0) {
@@ -539,7 +547,7 @@ function drawHero(p, A) {
   }
 }
 hart.monsters.catapult = catapultArt();
-const DRAGON_ART = { img: hart.dragon, white: hart.dragon, shadow: hart.dragon, w: 44, h: 34 };
+const DRAGON_ART = { img: hart.dragon, white: hart.dragon, shadow: hart.dragon, w: hart.dragonW, h: hart.dragonH };
 function drawMonster(m, ally) {
   const def = MONSTERS[m.kind], s = cam.s, k = s / 16 * (def.scale || 1), A = def.art === "dragon" ? DRAGON_ART : hart.monsters[def.art || m.kind] || hart.monsters.golem, f = Math.floor((performance.now() + m.id * 90) / 260) % 2;
   const w = A.w * k, h = A.h * k, px = Math.round(cam.x + m.x * s), py = Math.round(cam.y + m.y * s + 2 * k);

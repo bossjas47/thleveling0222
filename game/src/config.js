@@ -147,9 +147,9 @@ export const MONSTERS = {
   goblin:   { name: "ก็อบลิน",      hp: 36, dmg: 7,  speed: 2.8, xp: 11, gold: 6 },
   skeleton: { name: "โครงกระดูก",   hp: 44, dmg: 9,  speed: 2.4, xp: 14, gold: 7 },
   golem:    { name: "โกเลมน้ำแข็ง", hp: 90, dmg: 14, speed: 1.6, xp: 30, gold: 14 },
-  boss:     { name: "จอมอสูรน้ำแข็ง", hp: 1040, dmg: 40, speed: 1.9, xp: 160, gold: 120, art: "golem", scale: 1.8 },
-  dgboss:   { name: "ผู้เฝ้าดันเจี้ยน", hp: 1800, dmg: 40, speed: 1.5, xp: 220, gold: 90, art: "skeleton", scale: 2.2 },
-  wboss:    { name: "อสูรบรรพกาล", hp: 5200, dmg: 52, speed: 1.4, xp: 500, gold: 260, art: "golem", scale: 2.6 },
+  boss:     { name: "จอมอสูรน้ำแข็ง", hp: 1040, dmg: 40, speed: 1.9, xp: 160, gold: 120, art: "icelord", scale: 1.1 },
+  dgboss:   { name: "ผู้เฝ้าดันเจี้ยน", hp: 1800, dmg: 40, speed: 1.5, xp: 220, gold: 90, art: "guardian", scale: 1.15 },
+  wboss:    { name: "อสูรบรรพกาล", hp: 5200, dmg: 52, speed: 1.4, xp: 500, gold: 260, art: "icelord", scale: 1.6 },
 };
 
 // 7 สาย (ลำดับตรงกับ NATIONS): พลังติดตัวประเทศ สกิลผู้ปกครอง 3 ท่า (ใช้ตอนสิงร่าง) และเหตุการณ์ที่ก่อใส่ประเทศอื่น
@@ -246,7 +246,7 @@ const UNITS = [
 // ตัวคูณทางเศรษฐกิจของสาย: smith = ความเร็วตีเหล็ก, fuel = ไม้ต่อเครื่องมือ, fee = ค่าธรรมเนียมตลาด, keep = อาหารไม่เน่า, hunt = ทองจากการล่า, hoard = ทองในคลังเพิ่มพลัง
 const ECON = [{}, { noBirth: true, birth: 0, old: 9999 }, { smith: 0.5, hunt: 1.25 }, { fee: 0.2 }, { keep: true }, { smith: 2, fuel: 2 }, { hoard: true }];
 MONSTERS.catapult = { name: "เครื่องยิงหิน", hp: 320, dmg: 6, speed: 1.2, xp: 60, gold: 40, art: "catapult" };
-MONSTERS.demon = { name: "อสูรล้างโลก", hp: 70, dmg: 11, speed: 2.6, xp: 25, gold: 10, art: "skeleton", scale: 1.25 };
+MONSTERS.demon = { name: "อสูรล้างโลก", hp: 70, dmg: 11, speed: 2.6, xp: 25, gold: 10, art: "demon", scale: 1.1 };
 MONSTERS.gate = { name: "ประตูอสูร", hp: 15000, dmg: 34, speed: 0, xp: 900, gold: 400, art: "golem", scale: 3.2 };
 MONSTERS.rival = { name: "ผู้ปกครองศัตรู", hp: 100, dmg: 0, speed: 0, xp: 0, gold: 0, art: "golem" };
 PATHS.forEach((p, i) => {

@@ -1,6 +1,7 @@
 // ภาพตัวละครตอนสิงร่าง (เห็นชุดและอาวุธตามอาชีพ) และสัตว์ประหลาด วาดด้วย Painter ของ pixelfx
 import { hex, mix, ramp } from "./grade.js";
 import { paint } from "./art.js";
+import { BEASTS, buildBeast } from "./beastart.js";
 
 const K = hex("#16121c"), SKIN = hex("#f0c39a"), SKIN2 = hex("#c98f6a"), SHADOW = hex("#10141c");
 const STEEL = ramp(["#3a3f4c", "#6a7284", "#9aa4b8", "#cdd6e4", "#f4f8ff"]);
@@ -109,56 +110,6 @@ const SHOTS = {
   healer: [8, 7, p => { p.circle(4.5, 3.5, 3.2, hex("#e8b830")); p.circle(4.5, 3.5, 2.1, hex("#fff2a8")); p.px(4, 3, WHITE); p.px(0, 3, hex("#e8b830")); }],
 };
 
-/* ---------- สัตว์ประหลาด: 2 เฟรมต่อชนิด หันขวา ---------- */
-const MON = {
-  slime: [18, 14, (p, ox, f) => {
-    const G = ramp(["#1c5a34", "#2f8a4a", "#52b866", "#8ee08c", "#d8ffd0"]), ry = f ? 4.5 : 5.5, rx = f ? 8 : 7, cy = 12.5 - ry;
-    p.ellipse(ox + 9, 12.5, 7, 1.4, SHADOW, 0.45); p.ellipse(ox + 9, cy, rx + 1, ry + 1, K);
-    p.ellipse(ox + 9, cy, rx, ry, (d, a) => { const l = -Math.cos(a - Math.PI * 1.25) * d; return l > 0.5 ? G[3] : l > -0.2 ? G[2] : G[1]; });
-    p.px(ox + 6, cy - 2, G[4]); p.px(ox + 7, cy - 3, G[4]); p.rect(ox + 10, cy, 1, 2, K); p.rect(ox + 13, cy, 1, 2, K); p.px(ox + 11, cy + 3, G[0]); p.px(ox + 12, cy + 3, G[0]);
-  }],
-  wolf: [24, 16, (p, ox, f) => {
-    const W = ramp(["#2a2a34", "#4a4c5a", "#6e7284", "#9aa0b0", "#d0d4dc"]);
-    p.ellipse(ox + 12, 14.5, 9, 1.4, SHADOW, 0.45);
-    p.rect(ox + 5, 10, 2, f ? 4 : 5, W[1]); p.rect(ox + 8, 10, 2, f ? 5 : 4, W[0]); p.rect(ox + 14, 10, 2, f ? 5 : 4, W[1]); p.rect(ox + 17, 10, 2, f ? 4 : 5, W[0]);
-    p.ellipse(ox + 11, 8, 8, 4, K); p.ellipse(ox + 11, 8, 7, 3.2, (d, a) => (Math.sin(a) < -0.2 ? W[3] : W[2])); p.rect(ox + 5, 9, 12, 2, W[1]);
-    p.line(ox + 3, 7, ox + 0, f ? 4 : 6, W[2]); p.line(ox + 3, 8, ox + 1, f ? 5 : 7, W[1]);
-    p.rect(ox + 16, 3, 6, 6, K); p.rect(ox + 17, 4, 5, 4, W[3]); p.rect(ox + 20, 6, 4, 3, K); p.rect(ox + 20, 6, 3, 2, W[2]); p.px(ox + 23, 6, K);
-    p.tri(ox + 17, 4, ox + 17, 0, ox + 19, 4, W[1]); p.tri(ox + 20, 4, ox + 21, 1, ox + 22, 4, W[1]); p.px(ox + 20, 5, hex("#ffd84a")); p.px(ox + 21, 8, WHITE);
-  }],
-  goblin: [18, 20, (p, ox, f) => {
-    const G = ramp(["#2c4a1c", "#4a7a2a", "#6ea83a", "#96cc56"]);
-    p.ellipse(ox + 9, 18.5, 6, 1.4, SHADOW, 0.45);
-    p.rect(ox + 6, 14, 2, f ? 4 : 5, G[1]); p.rect(ox + 10, 14, 2, f ? 5 : 4, G[0]);
-    p.rect(ox + 4, 8, 10, 7, K); p.rect(ox + 5, 9, 8, 5, LEATHER[2]); p.rect(ox + 10, 9, 3, 5, LEATHER[1]); p.rect(ox + 5, 13, 8, 1, LEATHER[0]);
-    p.rect(ox + 4, 1, 10, 8, K); p.rect(ox + 5, 2, 8, 6, G[2]); p.rect(ox + 11, 2, 2, 6, G[1]); p.px(ox + 6, 2, G[3]);
-    p.tri(ox + 5, 3, ox + 1, 1, ox + 5, 6, G[2]); p.tri(ox + 13, 3, ox + 17, 1, ox + 13, 6, G[1]);
-    p.px(ox + 9, 4, hex("#ff4a3a")); p.px(ox + 12, 4, hex("#ff4a3a")); p.rect(ox + 9, 6, 4, 1, K); p.px(ox + 10, 7, WHITE);
-    p.line(ox + 15, f ? 6 : 8, ox + 15, 14, LEATHER[1]); p.rect(ox + 14, f ? 4 : 6, 3, 3, LEATHER[0]); p.px(ox + 14, f ? 4 : 6, STEEL[3]);
-  }],
-  skeleton: [18, 22, (p, ox, f) => {
-    const B = ramp(["#5a5648", "#a8a08a", "#d8d2bc", "#f6f2e2"]);
-    p.ellipse(ox + 9, 20.5, 6, 1.4, SHADOW, 0.45);
-    p.rect(ox + 6, 15, 1, f ? 5 : 6, B[2]); p.rect(ox + 10, 15, 1, f ? 6 : 5, B[1]); p.rect(ox + 5, 20, 2, 1, B[1]); p.rect(ox + 10, 20, 2, 1, B[1]);
-    p.rect(ox + 8, 8, 1, 8, B[1]); for (let y = 9; y < 14; y += 2) { p.rect(ox + 5, y, 7, 1, B[2]); p.px(ox + 11, y, B[0]); } p.rect(ox + 6, 15, 5, 1, B[1]);
-    p.rect(ox + 3, 9, 1, 6, B[1]); p.rect(ox + 13, 9, 1, 5, B[1]);
-    p.rect(ox + 4, 0, 9, 8, K); p.rect(ox + 5, 1, 7, 5, B[3]); p.rect(ox + 10, 1, 2, 5, B[2]); p.rect(ox + 6, 6, 5, 1, B[2]);
-    p.rect(ox + 6, 3, 2, 2, K); p.rect(ox + 9, 3, 2, 2, K); p.px(ox + 6, 3, hex("#7cf0ff")); p.px(ox + 9, 3, hex("#7cf0ff")); p.px(ox + 7, 6, K); p.px(ox + 9, 6, K);
-    p.line(ox + 14, 13, ox + 16, f ? 3 : 5, hex("#8a6a4a")); p.line(ox + 15, 13, ox + 17, f ? 3 : 5, hex("#b8845a")); p.rect(ox + 12, 13, 4, 1, B[0]);
-  }],
-  golem: [28, 30, (p, ox, f) => {
-    const I = ramp(["#1e3a5c", "#346a9a", "#58a0cc", "#92d0ec", "#dcf6ff"]), b = f ? 1 : 0;
-    p.ellipse(ox + 14, 28.5, 11, 1.8, SHADOW, 0.45);
-    p.rect(ox + 7, 21, 5, 8, K); p.rect(ox + 8, 21, 3, 7, I[1]); p.rect(ox + 16, 21, 5, 8, K); p.rect(ox + 17, 21, 3, 7, I[0]);
-    p.rect(ox + 4, 7 + b, 20, 15, K); p.rect(ox + 5, 8 + b, 18, 13, I[2]); p.rect(ox + 17, 8 + b, 6, 13, I[1]); p.rect(ox + 5, 8 + b, 18, 2, I[3]);
-    p.line(ox + 8, 12 + b, ox + 12, 17 + b, I[4]); p.line(ox + 12, 17 + b, ox + 10, 20 + b, I[4]); p.line(ox + 16, 10 + b, ox + 19, 14 + b, I[0]);
-    p.rect(ox + 0, 9 + b, 5, 13, K); p.rect(ox + 1, 10 + b, 3, 11, I[2]); p.rect(ox + 23, 9 + b, 5, 13, K); p.rect(ox + 24, 10 + b, 3, 11, I[1]);
-    p.rect(ox + 9, 1 + b, 10, 8, K); p.rect(ox + 10, 2 + b, 8, 6, I[3]); p.rect(ox + 15, 2 + b, 3, 6, I[2]);
-    p.rect(ox + 11, 4 + b, 2, 2, hex("#fff6a0")); p.rect(ox + 15, 4 + b, 2, 2, hex("#fff6a0"));
-    p.tri(ox + 6, 8 + b, ox + 8, 2 + b, ox + 10, 8 + b, I[4]); p.tri(ox + 19, 8 + b, ox + 22, 3 + b, ox + 23, 8 + b, I[3]);
-  }],
-};
-
 // สำเนาสีขาวล้วนของภาพ ใช้กะพริบตอนโดนตี
 function whiteOf(src) {
   const c = document.createElement("canvas"); c.width = src.width; c.height = src.height;
@@ -171,27 +122,13 @@ export function buildHeroArt(nations) {
   for (const cls of Object.keys(LOOK)) heroes[cls] = nations.map((n, i) => heroSheet(n.color, cls, i));
   for (const [k, [w, h, fn]] of Object.entries(WEAPONS)) weapons[k] = paint(w, h, fn);
   for (const [k, [w, h, fn]] of Object.entries(SHOTS)) shots[k] = paint(w, h, fn);
-  for (const [k, [w, h, fn]] of Object.entries(MON)) {
-    const img = paint(w * 2, h, p => { fn(p, 0, 0); fn(p, w, 1); });
+  for (const k of ["slime", "wolf", "goblin", "skeleton", "golem", "demon", "icelord", "guardian"]) {      // ภาพสัตว์ประหลาดและบอสอยู่ใน beastart.js
+    const img = buildBeast(k), [w, h] = BEASTS[k];
     monsters[k] = { img, white: whiteOf(img), shadow: shadowify(img), w, h };
   }
   shots.lance = paint(16, 5, p => { p.rect(0, 2, 12, 1, hex("#a4d8f4")); p.tri(10, 0, 16, 2.5, 10, 5, hex("#e0f6ff")); p.rect(2, 1, 8, 3, hex("#5aa8d8"), 0.6); p.px(14, 2, hex("#ffffff")); });
   shots.fireball = paint(13, 9, p => { p.circle(8, 4.5, 4.3, hex("#c8281e")); p.circle(8.5, 4.5, 3.1, hex("#ff8a2a")); p.circle(9, 4.5, 1.8, hex("#ffe26b")); p.px(2, 4, hex("#ff8a2a")); p.px(0, 3, hex("#c8281e")); p.px(3, 6, hex("#c8281e")); p.px(1, 5, hex("#f2561d")); });
-  // ร่างมังกร 2 เฟรม (กระพือปีก) หันขวา
-  const D = ramp(["#3a2a08", "#7a5a12", "#c49a22", "#f2c230", "#ffe88a"]);
-  const dragon = paint(44 * 2, 34, p => {
-    for (let f = 0; f < 2; f++) {
-      const ox = f * 44, wy = f ? 6 : -2;
-      p.ellipse(ox + 22, 32, 14, 2, hex("#10141c"), 0.45);
-      p.tri(ox + 16, 16, ox + 2, 4 + wy, ox + 24, 14, D[1]); p.tri(ox + 16, 16, ox + 6, 6 + wy, ox + 22, 14, D[2]); p.line(ox + 16, 16, ox + 2, 4 + wy, D[0]);   // ปีกหลัง
-      p.line(ox + 12, 22, ox + 3, 27, D[1]); p.line(ox + 12, 23, ox + 2, 28, D[2]); p.px(ox + 1, 28, D[4]);                                                  // หาง
-      p.ellipse(ox + 20, 21, 10, 6, K); p.ellipse(ox + 20, 21, 9, 5, (d, a) => (Math.sin(a) < -0.3 ? D[3] : Math.sin(a) > 0.5 ? D[1] : D[2]));
-      p.rect(ox + 14, 25, 3, 5, D[1]); p.rect(ox + 23, 25, 3, 5, D[2]); p.rect(ox + 14, 30, 4, 1, K); p.rect(ox + 23, 30, 4, 1, K);
-      p.line(ox + 27, 18, ox + 33, 10, D[2]); p.line(ox + 28, 19, ox + 34, 11, D[3]); p.line(ox + 29, 20, ox + 35, 12, D[1]);                                 // คอ
-      p.rect(ox + 32, 6, 9, 7, K); p.rect(ox + 33, 7, 8, 5, D[3]); p.rect(ox + 38, 9, 5, 3, D[2]); p.px(ox + 36, 8, hex("#c8281e")); p.px(ox + 42, 10, K);
-      p.line(ox + 33, 6, ox + 29, 2, hex("#f6ecc8")); p.line(ox + 36, 6, ox + 33, 1, hex("#f6ecc8")); p.px(ox + 40, 12, WHITE); p.px(ox + 42, 12, WHITE);
-      p.tri(ox + 20, 17, ox + 10, 2 + wy, ox + 30, 15, D[2]); p.tri(ox + 20, 17, ox + 14, 5 + wy, ox + 28, 15, D[3]); p.line(ox + 20, 17, ox + 10, 2 + wy, D[4]);  // ปีกหน้า
-    }
-  });
-  return { heroes, weapons, shots, monsters, dragon };
+  const dragon = buildBeast("dragon"), were = nations.map(n => buildBeast("were", n.color));      // ร่างแปลง: มังกร และอสูร (สีผ้าคาดเอวตามประเทศ)
+  return { heroes, weapons, shots, monsters, dragon, dragonW: BEASTS.dragon[0], dragonH: BEASTS.dragon[1], were, wereW: BEASTS.were[0], wereH: BEASTS.were[1], wereWhite: were.map(whiteOf) };
+
 }
