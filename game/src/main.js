@@ -221,7 +221,8 @@ function draw(c) {
   const stamp = (im, sx, sw, wx, wy) => {
     const w = Math.round(sw * k), h = Math.round(im.height * k), px = Math.round(cam.x + wx * s - w / 2), py = Math.round(cam.y + wy * s - h);
     ctx.drawImage(im, sx, 0, sw, im.height, px, py, w, h);
-    return [px, py];
+    if (season === 3) ctx.drawImage(snowCap(im, sx, sw), 0, 0, sw, im.height, px, py, w, h);      // หน้าหนาว: หิมะเกาะหลังคา
+    return [px, py, w, h];
   };
   for (const b of sim.buildings) {
     if (b.type === "capital" || b.type === "gone" || !vis(b.x, b.y, 3)) continue;
@@ -267,12 +268,14 @@ function draw(c) {
         const b = e.b, A = art.nations[b.nation];
         if (b.type === "site") stamp(art.site, Math.min(2, Math.floor(b.progress / BUILD[b.kind].work * 3)) * 30, 30, b.x + 0.5, b.y + 1.05);
         else if (b.town) stamp(frontierArt("town", sim.nations[b.nation].color), 0, 48, b.x + 0.5, b.y + 1.05);
-        else if (FRONT.has(b.type)) { const im = frontierArt(b.type, sim.nations[b.nation].color); stamp(im, 0, im.width, b.x + 0.5, b.y + 1.05); }
-        else if (b.type === "store") stamp(A.store, 0, STORE.w, b.x + 0.5, b.y + 1.05);
-        else if (b.type === "camp") stamp(A.camp, 0, CAMP.w, b.x + 0.5, b.y + 1.05);
-        else if (b.type === "wonder") stamp(A.wonder, 0, WONDER.w, b.x + 0.5, b.y + 1.05);
-        else if (A.eco[b.type]) stamp(A.eco[b.type], 0, ECO.w, b.x + 0.5, b.y + 1.05);
-        else { const at = stamp(A.house[b.id % HOUSE.n], 0, HOUSE.w, b.x + 0.5, b.y + 1.05); if (!town || town.awake.has(b.id)) lit(at, HOUSE.win); }   // บ้านที่ทุกคนหลับแล้วปิดไฟ
+        else { let at;
+          if (FRONT.has(b.type)) { const im = frontierArt(b.type, sim.nations[b.nation].color); at = stamp(im, 0, im.width, b.x + 0.5, b.y + 1.05); }
+          else if (b.type === "store") at = stamp(A.store, 0, STORE.w, b.x + 0.5, b.y + 1.05);
+          else if (b.type === "camp") at = stamp(A.camp, 0, CAMP.w, b.x + 0.5, b.y + 1.05);
+          else if (b.type === "wonder") at = stamp(A.wonder, 0, WONDER.w, b.x + 0.5, b.y + 1.05);
+          else if (A.eco[b.type]) at = stamp(A.eco[b.type], 0, ECO.w, b.x + 0.5, b.y + 1.05);
+          else { at = stamp(A.house[b.id % HOUSE.n], 0, HOUSE.w, b.x + 0.5, b.y + 1.05); if (!town || town.awake.has(b.id)) lit(at, HOUSE.win); }   // บ้านที่ทุกคนหลับแล้วปิดไฟ
+          if (lv(b) > 1 && !b.broken) dressUp(b, at, k); }
         if (b.type !== "site") badge(b);
       }
     }
@@ -435,6 +438,34 @@ function fogPack() {
 }
 const pings = [];                          // หมุดบนแผนที่จากผู้เล่น { x, y, t, color, name }
 // ป้ายบนอาคาร: ระดับ (จุดทอง) และความเสียหายจากการถูกล้อม (หลอดเลือดกับควัน)
+// หิมะเกาะ: ทุกพิกเซลทึบที่ข้างบนโปร่งใส (ขอบบนหลังคา ชายคา ยอดเสา) ทาขาว คำนวณครั้งเดียวต่อรูป
+const snowCache = new Map();
+function snowCap(im, sx, sw) {
+  let m = snowCache.get(im); if (!m) snowCache.set(im, m = new Map()); let c = m.get(sx); if (c) return c;
+  c = document.createElement("canvas"); c.width = sw; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, sx, 0, sw, im.height, 0, 0, sw, im.height);
+  const d = g.getImageData(0, 0, sw, im.height).data, out = g.createImageData(sw, im.height), o = out.data, A = (x, y) => (y < 0 ? 0 : d[(y * sw + x) * 4 + 3]);
+  for (let x = 0; x < sw; x++) for (let y = 0; y < im.height - 4; y++) if (A(x, y) > 100 && A(x, y - 1) < 40) {
+    const i = (y * sw + x) * 4; o[i] = 244; o[i + 1] = 248; o[i + 2] = 255; o[i + 3] = 255;
+    if (A(x, y + 1) > 100 && (x + y) % 3) { const j = i + sw * 4; o[j] = 206; o[j + 1] = 220; o[j + 2] = 240; o[j + 3] = 230; }
+  }
+  g.clearRect(0, 0, sw, im.height); g.putImageData(out, 0, 0); m.set(sx, c); return c;
+}
+// อาคารขั้น 2 มีรั้วไม้กับกระถางดอกไม้ ขั้น 3 ฐานหินก่ออิฐและธงประจำเผ่า (มองแวบเดียวรู้ว่าเมืองไหนโตกว่า)
+function dressUp(b, at, k) {
+  const [px, py, w, h] = at, L = lv(b), R = (x, y, ww, hh, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(ww), Math.ceil(hh)); };
+  const bx = px + w * 0.06, bw = w * 0.88, base = py + h;
+  if (L >= 3) {                                   // ฐานหิน และธงบนเสา
+    R(bx, base - 3 * k, bw, 3 * k, "#2a2622"); R(bx + k * 0.5, base - 2.5 * k, bw - k, 2 * k, "#8d8a84");
+    for (let x = bx + k; x < bx + bw - k; x += 4 * k) R(x, base - 2.5 * k, k * 0.5, 2 * k, "#5e5a54");
+    R(bx + k * 0.5, base - 1.5 * k, bw - k, k * 0.4, "#5e5a54");
+    const fx = px + w * 0.86, fy = py - 2 * k, col = sim.nations[b.nation].color, wv = Math.sin(performance.now() / 300 + b.id) > 0 ? k : 0;
+    R(fx, fy, k, 9 * k, "#2a1c10"); R(fx + k, fy, 5 * k, 3.5 * k, "#14120c"); R(fx + k, fy + 0.5 * k, 4.5 * k, 2.5 * k, col); R(fx + 4.5 * k, fy + 0.5 * k + wv, k, 2.5 * k - wv, col); R(fx + k, fy + 0.5 * k, 4.5 * k, 0.6 * k, "#fff6");
+  } else {                                        // รั้วไม้เตี้ยหน้าอาคาร และกระถางดอกไม้
+    R(bx, base - 2.2 * k, bw, 0.8 * k, "#6a4426");
+    for (let x = bx; x < bx + bw; x += 3 * k) { R(x, base - 3.2 * k, k, 3.2 * k, "#3a2412"); R(x, base - 3.2 * k, k * 0.6, 3 * k, "#9a6a3a"); }
+    R(px + w * 0.2, base - 4 * k, 3 * k, 1.2 * k, "#6a4426"); R(px + w * 0.2, base - 5 * k, k, k, "#ff6a8a"); R(px + w * 0.2 + 2 * k, base - 5 * k, k, k, "#ffd24a");
+  }
+}
 function badge(b) {
   const s = cam.s, px = cam.x + (b.x + 0.5) * s, top = cam.y + (b.y - (b.type === "farm" ? 0.1 : 1.45)) * s, L = lv(b);
   if (L > 1) {
