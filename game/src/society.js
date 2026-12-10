@@ -194,7 +194,7 @@ export function socCommand(s, nat, cmd, api) {
       if (!PATHS[nat.id].noBirth) return fail("สายนี้ปลุกเงาเป็นประชากรไม่ได้");
       if (!s.people.some(p => p.nation === nat.id && p.controlled && p.alive)) return fail("ต้องสิงร่างออกไปล่าเอง");
       if (nat.pop >= nat.popCap) return fail("บ้านไม่พอ สร้างบ้านเพิ่มก่อน");
-      const cap = raiseCap(cmd.sk); if (nat.raisedDay >= cap) return fail(`วันนี้ปลุกเงาครบ ${cap} ตนแล้ว · อัปสกิลสกัดเงาเพื่อเพิ่มวันละ 2 ตน`);
+      const cap = raiseCap(cmd.sk); if (nat.raisedDay >= cap) return fail(`วันนี้ปลุกเงาครบ ${cap} ตนแล้ว · อัปสกิลผูกเงาเพื่อเพิ่มวันละ 2 ตน`);
       const p = addShadow(s, api, nat); if (typeof cmd.kind === "string" && MONSTERS[cmd.kind]) { p.shade = cmd.kind; p.cls = Object.keys(CLASSES)[0]; p.lvl = Math.max(1, Math.min(60, Math.floor(Number(cmd.lvl) || 1))); p.name = `เงา${MONSTERS[cmd.kind].name} ${p.name}`; } nat.raisedDay++; nat.pop++; nat.births++;
       api.logEvent(s, nat.id, `ปลุกเงาขึ้นเป็นประชากร: ${p.name}`);
       return { ok: true, name: p.name, id: p.id };
