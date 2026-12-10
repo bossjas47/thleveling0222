@@ -37,7 +37,7 @@ import * as SK from "./skills.js";
 import * as GR from "./gear.js";
 import { buildEmperorArt, EMP } from "./emperorart.js";
 import { skillIcon, skillImg } from "./skillicons.js";
-import { createLife, persona, moodWhy, family, lifeLog, lineOf } from "./townlife.js";
+import { createLife, persona, moodWhy, family, lifeLog, lineOf, cobble, cityDeco } from "./townlife.js";
 import * as WK from "./weekly.js";
 import * as SS from "./season.js";
 import * as MK from "./market.js";
@@ -206,7 +206,8 @@ function draw(c) {
     const rk = sim.buildings.length + ":" + sim.t % 1 + sim.buildings.reduce((a, b) => a + (b.type === "gone" || b.type === "site" ? 1 : 0), 0);
     if (rk !== roadKey) { roadKey = rk; buildRoads(); }
     const rs = Math.ceil(s * 1.5);
-    for (const i of roads) { const x = i % n, y = (i / n) | 0; if (vis(x, y, 1)) ctx.drawImage(art.road, ((x * 7 + y * 13) & 3) * 24, 0, 24, 24, SX(x + 0.5) - (rs >> 1), SY(y + 0.5) - (rs >> 1), rs, rs); }
+    const stoneNats = sim.nations.filter(o => !o.dormant && (o.clv || 1) >= 2), stoneAt = (x, y) => stoneNats.some(o => Math.abs(o.cx - x) < 16 && Math.abs(o.cy - y) < 16);    // ขั้นตำบลขึ้นไป: ถนนในเมืองเป็นหิน
+    for (const i of roads) { const x = i % n, y = (i / n) | 0; if (vis(x, y, 1)) { ctx.drawImage(art.road, ((x * 7 + y * 13) & 3) * 24, 0, 24, 24, SX(x + 0.5) - (rs >> 1), SY(y + 0.5) - (rs >> 1), rs, rs); if (stoneNats.length && stoneAt(x, y)) ctx.drawImage(cobble(), SX(x + 0.5) - (rs >> 1), SY(y + 0.5) - (rs >> 1), rs, rs); } }
   }
 
   if (!act.cave) { const CV = civic(sim), rs = Math.ceil(s * 1.5), r1 = Math.ceil(s);        // ถนนและสะพานที่ผู้เล่นสร้าง อยู่ใต้สิ่งก่อสร้างและคน
@@ -216,7 +217,7 @@ function draw(c) {
   let town = null;                                 // บ้านไหนยังมีคนตื่น (เปิดไฟ) มีคนนอน (z ลอย) หรือกำลังกินข้าว (ควันจากปล่อง)
   if (detail) { const awake = new Set(), eating = new Set(), sleepers = new Map(), byId = new Map();
     for (const p of sim.people) { if (!p.alive) continue; byId.set(p.id, p); if (p.home < 0) continue; if (p.state === "sleep") sleepers.set(p.home, (sleepers.get(p.home) || 0) + 1); else { awake.add(p.home); if (p.state === "eat") eating.add(p.home); } }
-    town = { sim, cam, dpr, now: performance.now(), hour: c.hour, season, hero: act.hero || null, sel, awake, eating, sleepers, byId, raided: new Set(sim.beasts.map(b => b.target)) }; life.clear(); }
+    town = { sim, cam, dpr, now: performance.now(), hour: c.hour, season, night, roads, hero: act.hero || null, sel, awake, eating, sleepers, byId, raided: new Set(sim.beasts.map(b => b.target)) }; life.clear(); life.setFest(sim); }
   // วางภาพโดยยึดกึ่งกลางขอบล่างไว้ที่จุด (wx, wy) ของโลก
   const stamp = (im, sx, sw, wx, wy) => {
     const w = Math.round(sw * k), h = Math.round(im.height * k), px = Math.round(cam.x + wx * s - w / 2), py = Math.round(cam.y + wy * s - h);
@@ -282,7 +283,7 @@ function draw(c) {
   }
 
   if (detail) for (const b of sim.buildings) if (b.type === "farm" && (lv(b) > 1 || b.hp !== undefined) && vis(b.x, b.y, 2)) badge(b);
-  if (town) life.smoke(ctx, town, vis);
+  if (town) { life.smoke(ctx, town, vis); cityDeco(ctx, town, vis, lights); }
   if (night > 0) { ctx.fillStyle = `rgba(8,12,44,${night})`; ctx.fillRect(0, 0, W, H); }
   { const wt = EX.WEATHER[EX.weatherOf(sim)].tint; if (wt) { ctx.fillStyle = wt; ctx.fillRect(0, 0, W, H); } }
   { const th = WK.themeNow(sim), tc = th && WK_TINT[th.id]; if (tc) { ctx.fillStyle = night > 0.15 && tc[1] ? tc[1] : tc[0]; ctx.fillRect(0, 0, W, H); } }   // กิจกรรมโลก: โทนสีทั้งฉาก
@@ -527,7 +528,7 @@ function drawPerson(p, walk) {
   const moving = p.path && p.pi < p.path.length && speed > 0;
   const img = spr.nations[p.nation].people[p.undead ? `U${moving ? walk : 0}` : `${p.sex}${moving ? walk : 0}${p.id % 3}${child}`];
   const q = smooth(p.id, p.x, p.y, 1050), now = performance.now(), dir = life.facing(p, q.x, moving), eat = p.state === "eat", kb = s / 16;
-  const px = Math.round(cam.x + (q.x + jitter(p.id, 5)) * s - w / 2), py = Math.round(cam.y + (q.y + jitter(p.id, 11)) * s - h + s * 0.2) - (p.mount ? Math.round(s * 0.3) : 0) - Math.round(life.bob(p, moving, walk, child, now) * kb);
+  const px = Math.round(cam.x + (q.x + jitter(p.id, 5)) * s - w / 2), py = Math.round(cam.y + (q.y + jitter(p.id, 11)) * s - h + s * 0.2) - (p.mount ? Math.round(s * 0.3) : 0) - Math.round(life.bob(p, moving, walk, child, now, sim.nations[p.nation]) * kb);
   if (p.mount) {                                     // ม้า: ลำตัว หัว ขา (ขยับขาตอนเดิน)
     const m = s / 16, hx = px + w / 2 - 8 * m, hy = py + h - 4 * m, R = (a, b, c, d, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(hx + a * m), Math.round(hy + b * m), Math.ceil(c * m), Math.ceil(d * m)); }, lg = moving && walk ? 1 : 0, col = ["#8a5a34", "#d8d0c0", "#4a3424"][p.id % 3];
     R(0, 0, 16, 7, "#14120c"); R(1, 1, 14, 5, col); R(13, -5, 5, 6, "#14120c"); R(14, -4, 3, 5, col); R(16, -3, 3, 3, "#14120c"); R(16, -2, 2, 1, col); R(14, -6, 1, 2, "#14120c"); R(-1, 1, 2, 5, "#14120c");

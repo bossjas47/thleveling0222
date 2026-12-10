@@ -152,10 +152,74 @@ function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arc
 const WORKFX = { farm: ["#7a5a32", 1], wood: ["#d8b070", 1], forage: ["#5fae4a", 0], build: ["#c8bea8", 0], smith: ["#ffcf5a", 2], armory: ["#ffcf5a", 2], quarry: ["#a8a8a8", 0], mine: ["#9a9aa8", 0], shaft: ["#9a9aa8", 0], bakery: ["#f4e2c0", 0], jeweler: ["#9ff0ff", 2], weaver: ["#e0a0d0", 0] };
 const SMOKY = new Set(["smith", "armory", "bakery", "tavern", "winery", "jeweler", "weaver", "sawmill", "hospital", "healer", "academy", "mine", "shaft"]);
 
+// ถนนหิน: ลายก้อนหินวางทับถนนดินในเมืองที่ถึงขั้นตำบล
+let cobbleCv = null;
+export function cobble() {
+  if (cobbleCv) return cobbleCv;
+  const c = cobbleCv = document.createElement("canvas"); c.width = c.height = 24; const g = c.getContext("2d");
+  for (let y = 4; y < 20; y += 4) for (let x = (y / 4) % 2 ? 4 : 6; x < 19; x += 5) {
+    const t = (x * 7 + y * 3) % 3; g.fillStyle = "#3e3a36"; g.fillRect(x - 1, y - 1, 5, 4); g.fillStyle = t ? "#9a958c" : "#86817a"; g.fillRect(x, y, 3, 2); g.fillStyle = "#b8b3a8"; g.fillRect(x, y, 2, 1);
+  }
+  return c;
+}
+const LANTERN = ["#ff5a4a", "#ffd24a", "#ff9a3a", "#ff6ab0"];
+// ของตกแต่งรอบลานเมือง: ธง (ขั้นเมือง) รูปปั้น (มหานคร) และงานเทศกาล (โคม แผงขายของ กระดาษสี)
+export function cityDeco(ctx, env, vis, lights) {
+  const { sim, cam, now, night } = env, k = cam.s / 16, R = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h)); };
+  const X = x => cam.x + x * cam.s, Y = y => cam.y + y * cam.s;
+  for (const nat of sim.nations) {
+    if (nat.dormant || !vis(nat.cx, nat.cy + 3, 7)) continue;
+    const L = nat.clv || 1, fest = nat.festival > sim.t, x0 = nat.cx - 2, x1 = nat.cx + 3, y0 = nat.cy + 2.4, y1 = nat.cy + 5.2;
+    if (L >= 3) for (const bx of [x0 - 0.3, x1 + 0.3]) {            // ธงประจำเมืองสองข้างลาน
+      const px = X(bx), py = Y(y0), wv = Math.sin(now / 280 + bx) * k;
+      R(px - k, py - 22 * k, 2 * k, 22 * k, "#2a1c10"); R(px - k * 0.5, py - 22 * k, k, 21 * k, "#6a4a2a"); R(px - 2 * k, py - 24 * k, 4 * k, 2 * k, "#ffd24a");
+      R(px + k, py - 21 * k, 7 * k, 10 * k + wv, "#14120c"); R(px + k, py - 20.5 * k, 6.5 * k, 9 * k + wv, nat.color); R(px + k, py - 20.5 * k, 6.5 * k, k, "#fff6"); R(px + 3 * k, py - 17 * k, 2.5 * k, 2.5 * k, "#ffd24a");
+    }
+    if (L >= 5) {                                                   // รูปปั้นผู้ปกครองกลางลาน
+      const px = X(nat.cx + 0.5), py = Y(y1 - 0.3);
+      R(px - 7 * k, py - 4 * k, 14 * k, 4 * k, "#2a2622"); R(px - 6 * k, py - 4 * k, 12 * k, 3 * k, "#9a958c"); R(px - 4 * k, py - 9 * k, 8 * k, 5 * k, "#86817a"); R(px - 4 * k, py - 9 * k, 8 * k, k, "#b8b3a8");
+      R(px - 2 * k, py - 21 * k, 4 * k, 12 * k, "#a8781c"); R(px - 1.5 * k, py - 20.5 * k, 3 * k, 11 * k, "#e8b84a"); R(px - 1.5 * k, py - 24 * k, 3 * k, 3 * k, "#f4d27a"); R(px - 2 * k, py - 25 * k, 4 * k, k, "#ffd24a");
+      R(px + 2 * k, py - 26 * k, k, 13 * k, "#c8c8d0"); R(px - 4 * k, py - 18 * k, 2 * k, 4 * k, "#e8b84a");
+    }
+    if (L >= 4 && env.roads) for (const i of env.roads) {              // นคร: ไฟถนนตามทางในเมือง เปิดตอนกลางคืน
+      const n = sim.world.n, x = i % n, y = (i / n) | 0; if ((x * 7 + y * 13) % 6 || Math.abs(x - nat.cx) > 12 || Math.abs(y - nat.cy) > 12 || !vis(x, y, 1)) continue;
+      const px = X(x + 0.85), py = Y(y + 0.9); R(px - k, py - 1.5 * k, 3 * k, 1.5 * k, "#2a2622"); R(px, py - 14 * k, k, 13 * k, "#2a2622"); R(px - k, py - 17 * k, 3 * k, 3 * k, "#14120c"); R(px - 0.5 * k, py - 16.5 * k, 2 * k, 2 * k, night > 0.2 ? "#ffe9a0" : "#c8b890");
+      if (night > 0.2 && lights) lights.push([px - 0.5 * k, py - 16.5 * k, 2 * k, 2 * k]);
+    }
+    if (!fest) continue;
+    // แผงขายของสองข้าง หลังคาผ้าลายทาง
+    for (const [sx, c1] of [[x0 - 1.2, "#d84a4a"], [x1 + 1.0, "#3a8ad8"]]) {
+      const px = X(sx), py = Y(y1);
+      R(px - 8 * k, py - 7 * k, 16 * k, 7 * k, "#5a3a1c"); R(px - 7 * k, py - 6 * k, 14 * k, 2 * k, "#c09060"); R(px - 5 * k, py - 7.5 * k, 3 * k, 2 * k, "#ffcf5a"); R(px + 1 * k, py - 7.5 * k, 3 * k, 2 * k, "#8ad050");
+      R(px - 8 * k, py - 16 * k, k, 9 * k, "#3a2412"); R(px + 7 * k, py - 16 * k, k, 9 * k, "#3a2412");
+      for (let i = 0; i < 8; i++) R(px - 9 * k + i * 2.25 * k, py - 17 * k, 2.25 * k, 4 * k, i % 2 ? "#f4ecd8" : c1);
+    }
+    // เสาโคมสี่มุมลาน แล้วสายโคมห้อยโค้งระหว่างเสา
+    const posts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    for (const [px, py] of posts) R(X(px) - k * 0.5, Y(py) - 18 * k, k, 18 * k, "#3a2412");
+    for (let e = 0; e < 4; e++) {
+      const [ax, ay] = posts[e], [bx, by] = posts[(e + 1) % 4], len = Math.hypot(bx - ax, by - ay), n = Math.max(3, Math.round(len * 2));
+      for (let i = 0; i <= n; i++) {
+        const f = i / n, x = X(ax + (bx - ax) * f), y = Y(ay + (by - ay) * f) - 18 * k + Math.sin(f * Math.PI) * 5 * k;
+        if (i < n) { const f2 = (i + 1) / n; ctx.strokeStyle = "#2a1c10"; ctx.lineWidth = Math.max(1, k * 0.5); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(X(ax + (bx - ax) * f2), Y(ay + (by - ay) * f2) - 18 * k + Math.sin(f2 * Math.PI) * 5 * k); ctx.stroke(); }
+        if (i % 1 === 0 && i > 0 && i < n) { const col = LANTERN[(i + e) % 4], sw = Math.sin(now / 500 + i) * 0.5 * k; R(x - 1.5 * k + sw, y + k, 3 * k, 3.5 * k, "#14120c"); R(x - k + sw, y + 1.5 * k, 2 * k, 2.5 * k, col);
+          if (night > 0.2 && lights) lights.push([x - 1.2 * k + sw, y + 1.7 * k, 2.4 * k, 2 * k]); }
+      }
+    }
+    // กระดาษสีปลิว
+    for (let i = 0; i < 14; i++) {
+      const ph = (now / 3200 + i / 14) % 1, fx = x0 + ((i * 37) % 50) / 10, px = X(fx) + Math.sin(ph * 9 + i) * 4 * k, py = Y(y0 - 1.2) + ph * (y1 - y0 + 1) * cam.s;
+      R(px, py, k, k, LANTERN[i % 4]);
+    }
+  }
+}
+export const inPlaza = (nat, p) => p.x > nat.cx - 2.5 && p.x < nat.cx + 3.5 && p.y > nat.cy + 2 && p.y < nat.cy + 5.6;
+
 export function createLife() {
   const face = new Map();
-  let seen = [];
+  let seen = [], fest = null;
   return {
+    setFest(sim) { fest = new Set(); for (const n of sim.nations) if (n.festival > sim.t) fest.add(n.id); },
     // ทิศที่หัน: ตามทางที่เดินล่าสุด ยืนอยู่ก็หันทางเดิม
     facing(p, x, moving) {
       const f = face.get(p.id); let d = f ? f.d : (p.id % 2 ? -1 : 1);
@@ -163,9 +227,10 @@ export function createLife() {
       face.set(p.id, { x, d }); return d;
     },
     // โยกตัว: เดินเด้งขึ้นลง ยืนหายใจ เด็กกระโดดเล่น (หน่วยเป็นพิกเซลภาพ)
-    bob(p, moving, walk, kid, now) {
+    bob(p, moving, walk, kid, now, nat) {
       const t = now / 1000 + (p.id % 13) * 0.41;
       if (moving) return walk ? 1 : 0;
+      if (fest && fest.has(p.nation) && nat && (p.state === "idle" || p.state === "stroll") && inPlaza(nat, p)) { const ph = (t * 2.2) % 1; return ph < 0.5 ? Math.round(Math.sin(ph * 2 * Math.PI) * 3) : 0; }   // เต้นรำในงานเทศกาล
       if (kid && (p.state === "idle" || p.state === "stroll")) { const ph = (t * 0.9) % 1; return ph < 0.25 ? Math.round(Math.sin(ph / 0.25 * Math.PI) * 3) : 0; }
       if (p.state === "work") return 0;
       return Math.sin(t * 2.1) > 0.6 ? 1 : 0;
