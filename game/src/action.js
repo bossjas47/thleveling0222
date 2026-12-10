@@ -188,7 +188,7 @@ export const SPLIT_MAX = 4, SPLIT_T = 3, RET_HP = 0.25, RET_BACK = 0.6, RET_REG 
 // มอนฉลาดเฉพาะพื้นที่ลึกถึง SMART_DEPTH (นับเทียบชั้นหอคอย: หอคอยชั้น 50 · เกต A/S · ใต้พิภพ/ถ้ำชั้น 10 · เรด) โลกกว้างและเขตต้นสมองง่ายเหมือนเดิม
 export const SMART_DEPTH = 50, GR_HALF = 4, GR_LEASH = 14, TAUNT_K = 2, PACK_ENGAGE = 2, PACK_T = 3.5, DODGE_P = 0.3, DODGE_CD = 3, DODGE_V = 13, MORALE_T = 1.6;
 export const zoneDepth = a => { const c = a.cave, I = c && c.inst; if (!c) return 0; if (!I) return (c.floor || 0) * 5;
-  return I.tag === "tower" ? I.floor || 0 : I.tag === "gate" ? (I.rank || 0) * 15 : I.tag === "raid" ? 999 : I.tag === "deep" || I.tag === "sky" ? (I.floor || 0) * 5 : I.lvl || 0; };
+  return I.tag === "tower" ? I.floor || 0 : I.tag === "gate" ? (I.rank || 0) * 15 : I.tag === "raid" || I.tag === "event" ? 999 : I.tag === "deep" || I.tag === "sky" ? (I.floor || 0) * 5 : I.lvl || 0; };
 // วงเตือนสีเดียวกันทั้งเกม: แดง = ดาเมจ · ม่วง = ควบคุม (ดูด ผลัก ช้า พิษ) · เหลือง = ขัดได้
 export const TELE = { dmg: "255,56,48", cc: "184,96,255", cut: "255,206,58" };
 export const teleCol = z => (z.cut ? TELE.cut : z.pull || z.chill || z.psn ? TELE.cc : TELE.dmg);
@@ -383,6 +383,34 @@ function raidBoss(a, m, p, dt) {
   m.cd -= dt; m.flash -= dt;
   if (m.cd <= 0 && Math.hypot(p.x - m.x, p.y - m.y) < 2.6) { m.cd = 1.3; hurtHero(a, m); }        // ยืนใกล้บอสโดนฟาดกวาด
   return true;
+}
+// อีเวนต์บอสโลก: จักรพรรดิอสูรโลหิต · ทุกท่าใหญ่มีวงเตือนสีแดงก่อนลง · เลือดต่ำกว่า 30% คลั่ง ท่าถี่ขึ้นและเรียกองครักษ์มากขึ้น
+export const isEvent = a => !!(a.cave && a.cave.inst && a.cave.inst.tag === "event");
+function empBoss(a, m, p, dt) {
+  const E = m.emp || (m.emp = { cl: 3, rain: 7, nova: 13, call: 18, rage: false }), rage = m.hp < m.max * 0.3, k = rage ? 0.6 : 1;
+  if (rage && !E.rage) { E.rage = true; say(a, m.x, m.y - 3.6, "จักรพรรดิคลั่ง! ท่าถี่ขึ้น", "#ff3030"); a.events.push({ type: "firestorm", x: m.x, y: m.y, size: 4 }); }
+  E.cl -= dt; E.rain -= dt; E.nova -= dt; E.call -= dt;
+  const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+  if (E.cl <= 0 && d < 13) {                       // ดาบโลหิตผ่าปฐพี: คลื่นดาบพุ่งเป็นแนวตรงหาผู้กล้า 6 วง
+    E.cl = 6 * k;
+    for (let i = 1; i <= 6; i++) { const t = 1.0 + i * 0.09; a.hazards.push({ x: m.x + ux * i * 1.8, y: m.y + uy * i * 1.8, r: 1.7, t, max: t, dmg: m.dmg * 3.2, m, col: TELE.dmg }); }
+    say(a, m.x, m.y - 3.2, "ดาบโลหิตผ่าปฐพี!", "#ff5a5a");
+  }
+  if (E.rain <= 0) {                               // ฝนดาวโลหิต: 8 ลูกตกรอบตัวผู้กล้า ลูกแรกตกตรงตัว
+    E.rain = 10 * k;
+    for (let i = 0; i < 8; i++) { const an = a.rand() * 6.283, r = i ? 1.5 + a.rand() * 4.5 : 0, t = 1.5 + i * 0.12; a.hazards.push({ x: p.x + Math.cos(an) * r, y: p.y + Math.sin(an) * r, r: 2.2, t, max: t, dmg: m.dmg * 2.6, m, col: TELE.dmg }); }
+    say(a, m.x, m.y - 3.2, "ฝนดาวโลหิต!", "#ff5a5a");
+  }
+  if (E.nova <= 0) {                               // บัลลังก์นรก: วงใหญ่รอบตัวบอส ต้องวิ่งออกให้พ้น ไม่งั้นโดนหนักมาก
+    E.nova = 16 * k;
+    a.hazards.push({ x: m.x, y: m.y, r: 9, t: 2.6, max: 2.6, dmg: m.dmg * 6, m, col: TELE.dmg });
+    say(a, m.x, m.y - 3.6, "บัลลังก์นรก! วิ่งออกจากวงด่วน", "#ff3030");
+  }
+  if (E.call <= 0) {                               // องครักษ์โลหิต
+    E.call = 22 * k;
+    for (let i = 0; i < (rage ? 4 : 2); i++) addMinion(a, m, "demon", m.x + (i - 1.5) * 2.2, m.y + 2.2, true);
+    say(a, m.x, m.y - 3.8, "องครักษ์โลหิต จงมา!", "#ff8a8a");
+  }
 }
 // สงครามเมือง (ฝั่งผู้กล้า): หอรบ 2 หอเป็นเป้าอยู่กับที่ ยิงผู้บุก · ยืนในวงธงแล้วรายงานแต้มยึดทุก 2 วินาที (กองทัพในวงช่วยดัน)
 export const CW_TOWER_DMG = lvl => 30 + 7 * lvl;
@@ -1933,6 +1961,7 @@ export function update(a, dt, input) {
     if (m.st && (m.st.t -= dt) <= 0) m.st = null;
     if (m.pvp) { m.flash -= dt; continue; }           // ร่างของผู้เล่นอื่น: เครื่องเขาเป็นคนขยับ
     if (m.inst && m.hp > 0 && isRaid(a) && raidBoss(a, m, p, dt)) continue;
+    if (m.inst && m.hp > 0 && isEvent(a)) empBoss(a, m, p, dt);
     const heroD = Math.hypot(p.x - m.x, p.y - m.y), hid = van && !m.vanSaw && !m.pvp;      // ล่องหน: มอนที่ไม่ได้ไล่อยู่ตอนหายตัวมองไม่เห็นเรา
     let tu = null, td = hid ? 1e9 : heroD;       // เป้าหมาย = ตัวที่ใกล้สุดระหว่างผู้ปกครองกับพวกพ้อง
     const sm = smart && !m.mech && !m.beast && !m.inst && !m.gd && !BOSSY[m.kind];      // sm = มอนเขตลึก (ไม่รวมบอส/สัตว์โลก/ยาม)

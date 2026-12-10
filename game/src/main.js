@@ -16,7 +16,7 @@ import { civic, roadPlan, LUX, LAWS, LAW_MAX, law, CLASSES3, SPELLS, knowsSpell,
 import { ENGINES, eng, morale, moraleName, war2, ransomCost, SUPPLY_RANGE } from "./siege.js";
 import { intrigue, MISSIONS, spyChance, fedOf, sanctioned, PROPS, COUNTER_COST, FED_COST, PROP_COST } from "./intrigue.js";
 import { peril, cursed, pillars, GATE_RANKS, GATE_COLORS, gateLvl, GATE_DAYS, TOWER_TOP, PILLAR_R, CURSE_START, GATE_MOBS, DEEP_K, towerSpec } from "./peril.js";
-import { runs, partyHp, runName, RAIDS, RAID_MIN, RAID_HP } from "./party.js";
+import { runs, partyHp, runName, RAIDS, RAID_MIN, RAID_HP, EVENT, EVENT_HP } from "./party.js";
 import { AI_MODES, aiMode } from "./brain.js";
 import { regions, regionAt, SURFACE, UNDER, SURVEY_COST, surveyed, RSIZE } from "./region.js";
 import { corps, STANCES, MOUNT_COST, MERC_COST, MERC_DAYS, itemValue } from "./corps.js";
@@ -844,12 +844,24 @@ function mobSync(run, rid, now) {
     if (hits.length) order({ type: "runMob", nation: me, id: rid, hits }, () => {});
   }
 }
-const openRuns = () => (net && sim.realm ? runs(sim).filter(r => !r.done && (r.tag === "tower" || r.tag === "raid" || peril(sim).gates.some(g => g.id === r.key))) : []);
+const openRuns = () => (net && sim.realm ? runs(sim).filter(r => !r.done && (r.tag === "tower" || r.tag === "raid" || r.tag === "event" || peril(sim).gates.some(g => g.id === r.key))) : []);
 // เรดปาร์ตี้: บอสเลือดหนา ×2.5 ผนึกจนคนครบ 3 · ผลึกโล่ · แท็งก์/ฮีลเลอร์ · ชนะได้อุปกรณ์ S คนละชิ้น
 function enterRaid(key, run) {
   const R = RAIDS[key] || RAIDS[0], D = MONSTERS[R.boss];
   enterCave(act, 900 + key, Math.round(R.lvl / 10), `เรด${R.name}`, { tag: "raid", raid: key, run, lvl: R.lvl, kinds: GATE_MOBS[R.boss], boss: { kind: R.boss, name: `${D.name} (เรด)`, hp: D.hp * RAID_HP, dmg: D.dmg * 1.2 } });
   party.hl = undefined; toast(`เรด${R.name}: ต้องมีผู้กล้า ${RAID_MIN} คนขึ้นไปบอสถึงจะหลุดผนึก · ทำลายผลึกโล่ 3 ก้อนก่อน · อาชีพโล่กดสกิลดึงบอส · อาชีพรักษาฟื้นเลือดทั้งทีม · หลบวงคลื่นมรณะ`);
+}
+// อีเวนต์บอสโลก: ห้องเดียวทุกคนเข้าได้ เลือดรวม 20 ล้าน · ในดันเจี้ยนตีกันเองไม่ได้
+function enterEvent(run) {
+  const D = MONSTERS[EVENT.boss];
+  enterCave(act, 990, Math.round(EVENT.lvl / 10), `อีเวนต์${EVENT.name}`, { tag: "event", run, lvl: EVENT.lvl, kinds: EVENT.mobs, boss: { kind: EVENT.boss, name: D.name, hp: D.hp, dmg: D.dmg } });
+  toast("จักรพรรดิอสูรโลหิต เลือดรวม 20 ล้าน ทุกคนช่วยกันตี · หลบวงแดงทุกวง: ดาบผ่าปฐพี ฝนดาวโลหิต บัลลังก์นรก (วงใหญ่รอบตัวบอส)", "bad");
+}
+function eventJoin() {
+  if (!act.hero || act.cave) return toast("ต้องอยู่ในร่างผู้กล้านอกถ้ำ", "bad");
+  if (!net) return toast("อีเวนต์บอสโลกต้องเล่นออนไลน์", "bad");
+  order({ type: "runOpen", nation: me, tag: "event" }, x => { if (!x || !x.ok) return toast((x && x.error) || "เข้าอีเวนต์ไม่สำเร็จ", "bad"); if (!act.hero || act.cave) return;
+    party.pend = party.unack = 0; party.last = null; enterEvent(x.id); });
 }
 function raidPick() {
   if (!act.hero || act.cave) return toast("ต้องอยู่ในร่างผู้กล้านอกถ้ำ", "bad");
@@ -864,7 +876,7 @@ function joinRun(r) {
   if (!act.hero || act.cave) return;
   order({ type: "runJoin", nation: me, id: r.id }, x => { if (!x.ok) return toast(x.error, "bad"); if (!act.hero || act.cave) return;
     party.pend = party.unack = 0; party.last = null;
-    if (r.tag === "tower") enterTower(r.key, r.id); else if (r.tag === "raid") enterRaid(r.key, r.id); else { const g = peril(sim).gates.find(g => g.id === r.key); if (g) enterGate(g, r.id); } });
+    if (r.tag === "tower") enterTower(r.key, r.id); else if (r.tag === "raid") enterRaid(r.key, r.id); else if (r.tag === "event") enterEvent(r.id); else { const g = peril(sim).gates.find(g => g.id === r.key); if (g) enterGate(g, r.id); } });
 }
 function partyAsk(tag, key, solo) {                 // ออนไลน์: ถามว่าเข้าคนเดียว เปิดปาร์ตี้ หรือร่วมปาร์ตี้ของเพื่อน
   if (!net) return solo();
@@ -884,7 +896,7 @@ function partyTick(now) {                           // ทุกเฟรมใ�
   if (run) {
     const m = act.monsters.find(q => q.inst);
     if (m) {
-      const base = Math.round(m.base || C.inst.boss.hp), max = Math.round(base * partyHp(run.members.length));   // เลือดตั้งต้นตามเลเวลด่าน (เดิมใช้ค่าดิบ บอสปาร์ตี้เลยบางกว่าตอนลงคนเดียว)
+      const base = Math.round(m.base || C.inst.boss.hp), max = run.tag === "event" ? EVENT_HP : Math.round(base * partyHp(run.members.length));   // เลือดตั้งต้นตามเลเวลด่าน (เดิมใช้ค่าดิบ บอสปาร์ตี้เลยบางกว่าตอนลงคนเดียว)
       if (party.last !== null && m.hp < party.last) party.pend += party.last - m.hp;
       m.max = max; m.hp = Math.max(run.done ? 0 : 1, max - run.dmg - party.unack - party.pend);
       if (run.done || max - run.dmg - party.unack - party.pend <= 0) { party.last = null; if (!run.done) order({ type: "runHit", nation: me, id: rid, dmg: Math.round(party.pend) }, () => {}); party.pend = 0; finish(act, m); }
@@ -2258,6 +2270,7 @@ const HPAGE = {
     g.appendChild(hmTile(ic("world", 28), "ประตูมิติ", `ใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}`, toPage("realm")));
     g.appendChild(hmTile(ic("info", 28), "ซากปริศนา", EX.puzzleReady(B, day) ? "จำสัญลักษณ์ ได้รูน" : "วันนี้ไขแล้ว", () => { closeHero(); puzzleStart(); }, EX.puzzleReady(B, day) ? "!" : "", !EX.puzzleReady(B, day)));
     g.appendChild(hmTile(ic("gold", 28), "ลานละเล่น", "ทอยเต๋า แข่งพาหนะ", toPage("play")));
+    { const ev = openRuns().find(r => r.tag === "event"); g.appendChild(hmTile(ic("raid", 28), "อีเวนต์บอสโลก", net ? (ev ? `จักรพรรดิอสูรโลหิต เหลือ ${Math.max(0, Math.round((EVENT_HP - ev.dmg) / 10000) / 100)} ล้าน · ${ev.members.length} คน` : "จักรพรรดิอสูรโลหิต เลือด 20 ล้าน") : "ต้องเล่นออนไลน์", () => { closeHero(); eventJoin(); }, ev ? "!" : "")); }
     { const n = openRuns().filter(r => r.tag === "raid").length; g.appendChild(hmTile(ic("people", 28), "เรดปาร์ตี้", net ? (n ? `เปิดอยู่ ${n} ห้อง` : `${RAID_MIN}–7 คน · ดรอป S`) : "ต้องเล่นออนไลน์", () => { closeHero(); raidPick(); }, n ? "!" : "")); }
     { const th = WK.themeNow(sim), w = WK.wkOf(sim); if (th) g.appendChild(hmTile(`<img src="${skillIcon(th.icon, 7)}" width="28" height="28" alt="" style="image-rendering:pixelated">`, "กิจกรรมโลก", `${th.name} ${Math.min(100, Math.floor(w.prog / w.need * 100))}%`, () => { closeHero(); weekOpen(); }, wkClaimable() || "")); }
     { const c = SS.ssOf(sim), w = sim.realm && sim.realm.ssPrev, cl = w && SS.ssPlace(w, me) >= 0 && !w.got[me]; g.appendChild(hmTile(ic("rank", 28), "ฤดูกาลและอันดับ", c ? `ฤดูกาล ${SS.ssLabel(c.n)} · แต้ม ${c.pts[me] || 0}` : `ระดับ ${HN.HRANKS[HN.rankOf(h)]}`, toPage("rank"), cl ? "!" : "")); }

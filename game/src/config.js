@@ -341,6 +341,7 @@ MONSTERS.redwyrm = { name: "พญามังกรเกล็ดชาด", h
 MONSTERS.rockbear = { name: "พญาหมีหินผา", hp: 6400, dmg: 66, speed: 2.6, xp: 1300, gold: 700, scale: 1.25 };
 export const WILD_BOSSES = ["redwyrm", "rockbear"];
 for (const k of ["boss", "dgboss", "wboss", "gate", "orcmage", "iceemp", "bloodknight", ...DEEP_BOSSES, ...WILD_BOSSES]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
+MONSTERS.demonemp = { name: "จักรพรรดิอสูรโลหิต", hp: 9000 * BOSS_K, dmg: MONSTERS.stormknight.dmg * 1.6, speed: 2.4, xp: 6000, gold: 3000, scale: 1.3 };   // อีเวนต์บอสโลก (เลือดจริงใช้ก้อนรวม 20 ล้านใน party.js)
 MONSTERS.rival = { name: "ผู้ปกครองศัตรู", hp: 100, dmg: 0, speed: 0, xp: 0, gold: 0, art: "golem" };
 PATHS.forEach((p, i) => {
   p.unit = UNITS[i];

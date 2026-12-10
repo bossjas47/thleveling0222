@@ -144,6 +144,9 @@ export function buildHeroArt(nations) {
     const img = buildBeast(k), [w, h] = BEASTS[k];
     monsters[k] = { img, white: whiteOf(img), shadow: shadowify(img), w, h };
   }
+  if (!monsters.demonemp) {                   // จักรพรรดิอสูรโลหิต (อีเวนต์บอสโลก): ใช้ภาพของตัวเองถ้ามี ไม่งั้นยืมอัศวินสีเลือดไปก่อน
+    if (BEASTS.demonemp) { const img = buildBeast("demonemp"), [w, h] = BEASTS.demonemp; monsters.demonemp = { img, white: whiteOf(img), shadow: shadowify(img), w, h }; } else monsters.demonemp = monsters.bloodknight;
+  }
   shots.lance = paint(16, 5, p => { p.rect(0, 2, 12, 1, hex("#a4d8f4")); p.tri(10, 0, 16, 2.5, 10, 5, hex("#e0f6ff")); p.rect(2, 1, 8, 3, hex("#5aa8d8"), 0.6); p.px(14, 2, hex("#ffffff")); });
   shots.fireball = paint(13, 9, p => { p.circle(8, 4.5, 4.3, hex("#c8281e")); p.circle(8.5, 4.5, 3.1, hex("#ff8a2a")); p.circle(9, 4.5, 1.8, hex("#ffe26b")); p.px(2, 4, hex("#ff8a2a")); p.px(0, 3, hex("#c8281e")); p.px(3, 6, hex("#c8281e")); p.px(1, 5, hex("#f2561d")); });
   const dragon = buildBeast("dragon"), were = nations.map(n => buildBeast("were", n.color));      // ร่างแปลง: มังกร และอสูร (สีผ้าคาดเอวตามประเทศ)
