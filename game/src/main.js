@@ -3253,7 +3253,7 @@ function frameBody(now) {
     for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, ANGLED.has(e.type) ? e.ang || 0 : 0);
     act.events.length = 0;
     const h = act.hero;
-    if (h) { const tx = cv.width / 2 - h.x * cam.s, ty = cv.height / 2 - (h.y - 0.6) * cam.s; cam.x += (tx - cam.x) * Math.min(1, dt * 8); cam.y += (ty - cam.y) * Math.min(1, dt * 8); renderHud(); }
+    if (h) { const sf = specFocus() || h, tx = cv.width / 2 - sf.x * cam.s, ty = cv.height / 2 - (sf.y - 0.6) * cam.s; cam.x += (tx - cam.x) * Math.min(1, dt * 8); cam.y += (ty - cam.y) * Math.min(1, dt * 8); renderHud(); }
   }
   caveUi();
   if (act.fallen) reincarnate();
@@ -3327,6 +3327,12 @@ function duelWatch(id) {
   const d = duelLive.get(id), h = act.hero; if (!d) return toast("การดวลนี้จบแล้ว", "bad"); if (!h) return toast("เข้าร่างผู้กล้าก่อน", "bad"); if (act.cave) return toast("ออกจากถ้ำหรือด่านที่อยู่ก่อน", "bad");
   closeSheet(); enterCave(act, 7000 + id % 40, 1, "สนามประลอง", { tag: "arena", arid: 5e8 + id, spec: 1, watch: id, side: 2, lvl: h.lvl });
   toast(`กำลังดู ${sim.nations[d.a].name} ดวลกับ ${sim.nations[d.b].name} · คู่ดวลมองไม่เห็นเรา กดออกจากถ้ำเมื่อดูพอ`, "good");
+}
+// ผู้ชม: กล้องตามจุดกึ่งกลางของคู่ดวล (ไม่เจอคู่ดวล = ตามตัวเราเอง)
+function specFocus() {
+  const I = act.cave && act.cave.inst; if (!I || !I.spec) return null; let x = 0, y = 0, k = 0;
+  for (const q of sim.people) if (q.controlled && q.alive && q.rh && q.rh.cv && q.rh.cv[0] === I.arid) { x += q.rh.cv[1]; y += q.rh.cv[2]; k++; }
+  return k ? { x: x / k, y: y / k } : null;
 }
 function duelPick() {
   if (!net) return toast("สนามประลองใช้ได้ในห้องออนไลน์", "bad"); if (!act.hero) return toast("เข้าร่างผู้กล้าก่อน", "bad"); if (act.cave) return toast("ออกจากถ้ำหรือด่านที่อยู่ก่อน", "bad");
