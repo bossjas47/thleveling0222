@@ -152,7 +152,8 @@ export function H(bag) {
   if (!bag.h) bag.h = { cb: 1 };                    // กระเป๋าใหม่ไม่มีสิทธิ์รับของชดเชยการรีเซ็ตโลก (เฉพาะผู้เล่นที่มีความก้าวหน้าอยู่ก่อน)
   const h = bag.h, d = { rep: 0, kills: 0, elites: 0, bosses: 0, floors: 0, goldWon: 0, maxUp: 0, lvls: 0, quests: 0, gems: 0, title: "" };
   for (const k in d) if (h[k] === undefined) h[k] = d[k];
-  if (!h.st || h.st.int === undefined) h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; if (h.stv !== 2) { h.stv = 2; if (h.st.str + h.st.vit + h.st.agi + h.st.int + h.st.per > 0) { h.frR = 1; h.stNw = 1; } } for (const k of ["rep", "lvls", "bonus"]) if (h[k] !== undefined && !Number.isFinite(h[k])) h[k] = 0; for (const k in h.st) if (!Number.isFinite(h.st[k])) h.st[k] = 0;
+  if (!h.st || h.st.int === undefined) h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; if (h.stv !== 2) { h.stv = 2; if (h.st.str + h.st.vit + h.st.agi + h.st.int + h.st.per > 0) { h.frR = 1; h.stNw = 1; } } if (h.rep !== undefined && !Number.isFinite(h.rep)) h.rep = 0; if (h.repFix !== 2) { h.repFix = 2; const est = (h.kills || 0) + (h.elites || 0) * 4 + (h.bosses || 0) * 25; if (est > (h.rep || 0) && (h.rep || 0) < 3000) h.rep = Math.max(h.rep || 0, est); }      // แต้มสมาคมหายจากบัคปาร์ตี้อีเวนต์: กู้คืนอย่างน้อยเท่าที่ได้จากการล่า
+  for (const k of ["lvls", "bonus"]) if (h[k] !== undefined && !Number.isFinite(h[k])) h[k] = 0; for (const k in h.st) if (!Number.isFinite(h.st[k])) h.st[k] = 0;
   { const l = statLeft(h); if (l < 0) h.bonus = (h.bonus || 0) - l; }                // แต้มติดลบ (เซฟย้อน/ค่าเพี้ยน): เติมแต้มพิเศษให้พอดี ไม่ริบค่าที่ลงไปแล้ว
   if (!h.sk) h.sk = {}; if (!h.adv) h.adv = {}; if (!h.got) h.got = []; if (!h.q) h.q = { day: -1, list: [] };
   return h;
