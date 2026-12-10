@@ -1700,7 +1700,7 @@ window.addEventListener("keydown", e => {
   if (!act.hero || soulOpen() || statOpen() || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
   if (KEYMAP[e.code]) { keys.add(e.code); keyMove(); e.preventDefault(); return; }
   if (e.code === "ShiftLeft" || e.code === "ShiftRight") { if (!shiftOn) { shiftOn = true; shiftAt = performance.now(); } return; }
-  if (e.code === "Escape") { if (padEditOff) padEditEnd(); else if ($("hmenu").style.display === "flex") closeHero(); else unpossess(); return; }
+  if (e.code === "Escape") { const x = $("pick").style.display === "flex" && $("pickhd") && $("pickhd").querySelector('button[aria-label="ปิด"]'); if (x) x.click(); else if (padEditOff) padEditEnd(); else if ($("hmenu").style.display === "flex") closeHero(); else unpossess(); return; }   // Esc: ปิดหน้าต่างเลือกก่อน แล้วค่อยเมนู สุดท้ายเลิกสิง
   const id = keyOf[e.code]; if (!id) return; e.preventDefault();
   if (id === "atk") { input.attack = true; return; }
   if (!e.repeat && KEYDO[id]) KEYDO[id]();

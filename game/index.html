@@ -80,35 +80,51 @@
   #hpbar > div { background:linear-gradient(#6ade6a,#2a8a3a); } #hpbar.low > div { background:linear-gradient(#ff6a4a,#a8281a); } #mpbar > div { background:linear-gradient(#6aa8ff,#2050b8); }
   #hud #xpbar { height:4px; margin-top:3px; } #xpbar > div { background:var(--gold); }
   #hudbag { margin-top:2px; font-size:11px; color:#b9b3a0; white-space:nowrap; } #hudbag b { color:#f1e6c0; }
-  #pad { position:absolute; right:10px; bottom:12px; width:262px; height:266px; display:none; pointer-events:none; transform-origin:100% 100%; z-index:2; }
-  #pad .sk { position:absolute; pointer-events:auto; width:58px; height:58px; min-height:0; padding:0; border-radius:50%; border:2px solid #000c; background:radial-gradient(circle at 34% 30%, var(--c2,#5a6070), var(--c1,#20232e) 72%); box-shadow:0 0 0 2px var(--ring,#c9b47c55), 0 4px 10px #000b; text-align:center; touch-action:none; user-select:none; -webkit-user-select:none; overflow:visible; color:#fff; }
+  /* ปุ่มต่อสู้: ตำแหน่งและขนาดทุกปุ่มตั้งจาก JS (src/padui.js layoutPad) และ --k = สเกลบน #pad · CSS แต่งหน้าตาอย่างเดียว */
+  #stage > #pad { position:absolute; inset:0; display:none; pointer-events:none; z-index:2; }      /* ใช้ #stage > ให้ z-index ชนะ #stage > :not(canvas) */
+  #stage > #sktip, #stage > #combo { z-index:4; }                                                     /* ป้ายสกิลและคอมโบอยู่เหนือปุ่มต่อสู้ */
+  #pad .sk { position:absolute; pointer-events:auto; min-height:0; padding:0; border-radius:50%; border:2px solid #000c; background:radial-gradient(circle at 34% 30%, var(--c2,#5a6070), var(--c1,#20232e) 72%); box-shadow:0 0 0 2px var(--ring,#c9b47c55), 0 4px 10px #000b; text-align:center; touch-action:none; user-select:none; -webkit-user-select:none; overflow:visible; color:#fff; }
   #pad .sk:active { transform:scale(.93); }
   #pad .sk .ico { position:absolute; inset:6px; border-radius:50%; background:center/82% no-repeat; image-rendering:pixelated; pointer-events:none; }
   #pad .sk .cdv { position:absolute; inset:-1px; border-radius:50%; background:conic-gradient(rgba(0,0,0,.74) calc(var(--cd,0) * 1turn), transparent 0); pointer-events:none; }
-  #pad .sk .cdt { position:absolute; inset:0; display:grid; place-items:center; font:800 17px/1 system-ui,sans-serif; color:#fff; text-shadow:0 1px 2px #000, 0 0 4px #000; pointer-events:none; }
+  #pad .sk .cdt { position:absolute; inset:0; display:grid; place-items:center; font:800 17px/1 system-ui,sans-serif; font-size:calc(17px * var(--k,1)); color:#fff; text-shadow:0 1px 2px #000, 0 0 4px #000; pointer-events:none; }
   #pad .sk .nm { position:absolute; left:50%; top:100%; transform:translateX(-50%); margin-top:1px; white-space:nowrap; font-size:10.5px; font-weight:700; color:#f6eed6; text-shadow:0 1px 2px #000, 0 0 3px #000, 0 0 3px #000; pointer-events:none; }
   #pad .sk .mp { position:absolute; right:-5px; bottom:-3px; min-width:20px; padding:0 4px; height:16px; border-radius:8px; background:#1d4fa8; color:#e3edff; font:700 10px/16px system-ui,sans-serif; border:1px solid #000; pointer-events:none; }
-  #pad .sk .up { position:absolute; left:-5px; top:-5px; width:20px; height:20px; border-radius:50%; background:#e0432e; color:#fff; font:800 15px/19px system-ui,sans-serif; text-decoration:none; display:none; border:1px solid #000; pointer-events:none; }
+  #pad .sk .up { position:absolute; left:-2px; top:-2px; width:13px; height:13px; border-radius:50%; background:#e0432e; font-size:0; text-decoration:none; display:none; border:1px solid #000; box-shadow:0 0 0 1px #ffd0c8, 0 0 8px #ff6a4a; pointer-events:none; animation:uppulse .9s ease-in-out infinite alternate; }   /* จุดแดงกะพริบ = อัปสกิลได้ (ไปอัปที่เมนู) */
+  @keyframes uppulse { to { transform:scale(1.25); } }
   #pad .sk.lock .ico, #pad .sk.lock .nm { filter:grayscale(1) brightness(.6); } #pad .sk.lock .cdt { font-size:11px; } #pad .sk.lock .mp { display:none; }
   #pad .sk.nomp .ico { filter:saturate(.25) brightness(.65); } #pad .sk.nomp .mp { background:#8a2020; }
+  #pad .sk.w { --c1:#3a2a10; --c2:#b07a30; }                                                          /* ช่องนี้เป็นท่าอาวุธ */
+  #pad .sk.ult { --c1:#3a2408; --c2:#c8922e; box-shadow:0 0 0 2px #ffd24a, 0 0 12px #ffcf4a88, 0 4px 10px #000b; }   /* ปุ่มอัลติทองเสมอ แม้ใส่ท่าอาวุธ (.w) */
+  #pad .sk.ult::after { content:"อัลติ"; position:absolute; left:50%; bottom:100%; transform:translateX(-50%); margin-bottom:2px; white-space:nowrap; font:800 10px/1.1 system-ui,'Noto Sans Thai',sans-serif; color:#ffe27a; text-shadow:0 1px 2px #000, 0 0 3px #000, 0 0 3px #000; pointer-events:none; }
+  @media (max-height:430px) { #pad .sk.ult::after { display:none; } }   /* จอเตี้ย: ป้ายอัลติจะชนแถวปุ่มขวาบน ใช้กรอบทองบอกแทน */
+  /* ปุ่มชุด (แคปซูล): ปุ่มจัดเนื้อหากลางแนวตั้งเอง · .cdv = คูลดาวน์สลับอาวุธเป็นแถบมืดจากซ้ายไปขวา อยู่ใต้ตัวหนังสือ */
+  #pad .sk.set { border-radius:999px; --c1:#1b2330; --c2:#56677f; --ring:#a8bcd888; background:linear-gradient(var(--c2), var(--c1)); line-height:1.1; }
+  #pad .sk.set .cdv { inset:0; border-radius:inherit; background:linear-gradient(90deg, rgba(0,0,0,.66) calc(var(--cd,0) * 100%), transparent 0); }
+  #pad .sk.set b, #pad .sk.set small { position:relative; display:block; white-space:nowrap; text-shadow:0 1px 2px #000; pointer-events:none; }
+  #pad .sk.set b { font-size:calc(13px * var(--k,1)); font-weight:800; color:#eef3ff; } #pad .sk.set small { font-size:calc(10px * var(--k,1)); font-weight:700; color:#bccde6; }
   #pad .sk.on { box-shadow:0 0 0 3px #ffe27a, 0 0 14px #ffd24a, 0 4px 10px #000b; }
   #pad .sk.aim { transform:scale(1.08); box-shadow:0 0 0 3px #fff, 0 0 16px #fff8; }
-  #pad #bAtk { width:88px; height:88px; right:0; bottom:0; --c1:#6e1a10; --c2:#d0563c; --ring:#ffb09a66; }
-  #pad #bS0 { right:118px; bottom:8px; } #pad #bS1 { right:98px; bottom:90px; } #pad #bS2 { right:22px; bottom:122px; }
-  #pad #bS3 { width:66px; height:66px; right:170px; bottom:122px; --ring:#ffd24a; }
-  #pad #bSk { width:54px; height:54px; right:198px; bottom:30px; --ring:#e8d9a0aa; }
-  #pad #bSp { width:52px; height:52px; right:107px; bottom:187px; --ring:#ffb46a; display:none; }
-  #pad #bPot { width:46px; height:46px; right:26px; bottom:204px; --c1:#4a1020; --c2:#e05a7a; }
-  #pad #bMp { width:40px; height:40px; right:29px; bottom:256px; --c1:#10204a; --c2:#4a7ae0; } #pad #bMp .ico { filter:hue-rotate(215deg) saturate(1.3); } #bMp.lock { opacity:.55; }
-  #pad #bCh { width:46px; height:46px; right:88px; bottom:252px; --c1:#3a1a0a; --c2:#d07a2a; --ring:#ffd08a; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-  #pad #bDash { width:50px; height:50px; right:262px; bottom:118px; --c1:#14283a; --c2:#3ca0d0; --ring:#9fe0ff; touch-action:none; }
-  #pad #bRun { width:44px; height:44px; right:268px; bottom:40px; --c1:#1a3a1a; --c2:#4ac06a; --ring:#b4ffa8; touch-action:none; } #pad #bRun.on { box-shadow:0 0 0 3px #7dff8a, 0 0 14px #7dff8a; }
-  #pad #bArt { width:44px; height:44px; right:148px; bottom:258px; --c1:#20203a; --c2:#6a6ad0; display:none; }
-  #pad #bCh .nm, #pad #bArt .nm { display:block !important; font-size:9.5px; }
-  #pad #bPg { width:44px; height:44px; right:168px; bottom:200px; --c1:#241a3a; --c2:#7a5cc0; --ring:#c9b2ff; }
-  #pad #bWs { width:44px; height:44px; right:218px; bottom:200px; --c1:#3a2a10; --c2:#c08a3c; --ring:#ffd08a; }
-  #pad #bPg .nm, #pad #bWs .nm { display:block !important; font-size:9.5px; }
-  #pad.wpage #bS0, #pad.wpage #bS1, #pad.wpage #bS2, #pad.wpage #bS3 { --c1:#3a2a10; --c2:#b07a30; }
+  #pad #bAtk { --c1:#6e1a10; --c2:#d0563c; --ring:#ffb09a66; }
+  #pad #bAtk .gauge { position:absolute; inset:-7px; border-radius:50%; background:conic-gradient(#ffd24a calc(var(--g,0) * 1turn), transparent 0); -webkit-mask:radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask:radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); pointer-events:none; }   /* วงชาร์จทองรอบนอกขอบปุ่ม (--g 0..1) */
+  #pad #bAtk::before, #pad #bAtk.can::after { position:absolute; left:0; right:0; font-size:calc(9px * var(--k,1)); line-height:1; color:#fff; opacity:.5; text-shadow:0 1px 2px #000; pointer-events:none; }
+  #pad #bAtk::before { content:"▲"; top:calc(3px * var(--k,1)); }            /* ปัดขึ้น = สลับชุด */
+  #pad #bAtk.can::after { content:"▼"; bottom:calc(3px * var(--k,1)); }      /* ลากลง = ชาร์จ (เฉพาะอาชีพที่ชาร์จได้) */
+  #pad #bSp { --ring:#ffb46a; display:none; }
+  #pad #bPot { --c1:#4a1020; --c2:#e05a7a; }
+  #pad #bMp { --c1:#10204a; --c2:#4a7ae0; } #pad #bMp .ico { filter:hue-rotate(215deg) saturate(1.3); } #bMp.lock { opacity:.55; }   /* .cdv รับ --cd จากตัวปุ่ม (ยามานาพัก) */
+  #pad #bDash { --c1:#14283a; --c2:#3ca0d0; --ring:#9fe0ff; }
+  #pad #bArt { --c1:#20203a; --c2:#6a6ad0; display:none; }
+  #pad #bArt .nm { display:block !important; font-size:9.5px; }
+  /* โหมดจัดปุ่ม (เมนู > ปุ่ม): หรี่เกมไว้ใต้ปุ่ม โชว์ทุกปุ่มแม้ JS ซ่อน กรอบประทอง ปุ่มที่กำลังลากกรอบเขียว */
+  #stage.padedit::after { content:""; position:absolute; inset:0; z-index:4; background:rgba(4,5,10,.55); pointer-events:none; }
+  #stage.padedit > #pad { z-index:5; }
+  #stage.padedit #pad > * { display:block !important; outline:2px dashed #e8c65a; outline-offset:2px; cursor:grab; }
+  #stage.padedit #pad > .drag { outline:2px solid #7dff8a; outline-offset:3px; transform:scale(1.08); cursor:grabbing; }
+  #stage > #padbar { position:absolute; left:50%; top:8px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 16px); display:none; align-items:center; gap:8px; padding:5px 5px 5px 14px; border-radius:14px; background:rgba(14,16,24,.96); border:1px solid #000; box-shadow:0 0 0 1px #c9b47c88, 0 6px 18px #000c; color:#f3ead0; font-size:13px; font-weight:700; line-height:1.3; z-index:100; }
+  #stage.padedit > #padbar { display:flex; }
+  #padbar button { flex:none; min-height:36px; padding:4px 14px; border-radius:10px; font-size:13px; font-weight:700; text-align:center; white-space:nowrap; }
+  #padbar #padok { background:linear-gradient(#e8c65a,#a8862a); color:#1a1408; }
   #combo { position:absolute; left:50%; top:27%; transform:translateX(-50%); white-space:nowrap; display:none; pointer-events:none; text-align:center; font:900 30px/1 system-ui,'Noto Sans Thai',sans-serif; color:#ffe27a; text-shadow:0 2px 0 #000, 0 0 10px #ff8a3c; z-index:3; }
   #combo small { display:block; margin-top:3px; font-size:13px; font-weight:800; color:#fff; text-shadow:0 1px 2px #000, 0 0 4px #000; }
   #combo em { display:block; margin-top:3px; font-style:normal; font-size:16px; color:#bfeaff; }
@@ -123,22 +139,28 @@
   #bAwk .gauge { position:absolute; inset:-1px; border-radius:50%; background:conic-gradient(#ffd24a99 calc(var(--g,0) * 1turn), transparent 0); pointer-events:none; }
   #rallybar { position:absolute; left:66px; top:222px; display:none; gap:5px; z-index:2; } #rallybar button { min-height:36px; padding:2px 11px; border-radius:18px; font-size:12.5px; font-weight:700; background:rgba(28,30,40,.92); border:1px solid #000; box-shadow:inset 0 0 0 1px #ffffff1a; }
   #rallybar button[aria-pressed="true"] { background:linear-gradient(#e8c65a,#a8862a); color:#1a1408; }
-  #bHunt { position:absolute; right:8px; top:8px; display:none; width:58px; height:58px; min-height:0; padding:0; border-radius:14px; text-align:center; font-size:11px; font-weight:700; line-height:1.1; background:linear-gradient(#5a4a1e,#2e2510); color:#ffe9a0; border:2px solid #000; box-shadow:0 0 0 2px #c9b47c88, 0 4px 10px #000a; z-index:3; }
+  #bHunt { position:absolute; right:120px; top:8px; display:none; width:58px; height:58px; min-height:0; padding:0; border-radius:14px; text-align:center; font-size:11px; font-weight:700; line-height:1.1; background:linear-gradient(#5a4a1e,#2e2510); color:#ffe9a0; border:2px solid #000; box-shadow:0 0 0 2px #c9b47c88, 0 4px 10px #000a; z-index:3; }
   #bHunt img { display:block; margin:2px auto 1px; width:26px; height:26px; }
   #bBag { display:none !important; }
-  #leave { position:absolute; right:74px; top:8px; display:none; width:58px; height:58px; min-height:0; padding:0; border-radius:14px; text-align:center; font-size:10.5px; font-weight:700; line-height:1.1; z-index:3; } #leave img { display:block; margin:2px auto 1px; width:24px; height:24px; }
-  #stage > #mini { position:absolute; inset:auto; right:8px; top:74px; width:112px; height:112px; display:none; border:2px solid #000; border-radius:10px; box-shadow:0 0 0 2px #c9b47c66, 0 4px 10px #000a; image-rendering:pixelated; z-index:3; cursor:pointer; touch-action:manipulation; }
-  #minilab { position:absolute; right:8px; top:190px; width:116px; display:none; font-size:11px; text-align:center; color:var(--gold); background:rgba(14,16,24,.86); border-radius:8px; padding:1px 0; pointer-events:none; z-index:3; }
-  #stage.hero #cave { top:8px; right:140px; max-width:220px; font-size:12px; }
-  @media (max-width:640px) { #stage.hero #cave { top:212px; right:8px; } }
+  #leave { position:absolute; right:184px; top:8px; display:none; width:58px; height:58px; min-height:0; padding:0; border-radius:14px; text-align:center; font-size:10.5px; font-weight:700; line-height:1.1; z-index:3; } #leave img { display:block; margin:2px auto 1px; width:24px; height:24px; }
+  /* แถวขวาบน (โหมดผู้กล้า): แผนที่ย่อชิดมุม ปุ่มเมนู ปุ่มกลับ และปุ่มถ้ำเรียงไปทางซ้าย · ป้ายทิศบ้านเป็นแถบทับขอบล่างแผนที่ */
+  #stage > #mini { position:absolute; inset:auto; right:8px; top:8px; width:104px; height:104px; display:none; border:2px solid #000; border-radius:10px; box-shadow:0 0 0 2px #c9b47c66, 0 4px 10px #000a; image-rendering:pixelated; z-index:3; cursor:pointer; touch-action:manipulation; }
+  #stage > #minilab { position:absolute; right:10px; top:94px; width:100px; height:16px; display:none; padding:0 3px; font-size:10px; line-height:16px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--gold); background:rgba(8,9,14,.72); border-radius:0 0 8px 8px; pointer-events:none; z-index:4; }
+  #stage.hero #cave { top:8px; right:250px; max-width:220px; font-size:12px; }
+  @media (max-height:430px) { #stage > #mini { width:80px; height:80px; } #stage > #minilab { top:72px; width:76px; height:14px; line-height:14px; font-size:9px; } #bHunt { right:96px; } #leave { right:160px; } #stage.hero #cave { right:226px; } }
+  @media (max-width:520px) {   /* จอแคบแนวตั้ง: แถวบนจะชนการ์ดฮีโร่ (กว้าง 238 px) จึงเรียงซ้อนแบบเดิม */
+    #bHunt { right:8px; } #leave { right:74px; } #stage > #mini { top:74px; width:112px; height:112px; }
+    #stage > #minilab { right:8px; top:190px; width:116px; height:auto; padding:1px 0; font-size:11px; line-height:inherit; white-space:normal; background:rgba(14,16,24,.86); border-radius:8px; }
+    #stage.hero #cave { top:212px; right:8px; } }
+  @media (max-width:520px) and (max-height:430px) { #stage > #mini { width:84px; height:84px; } #stage > #minilab { top:162px; width:88px; } }
   #wrap.hero #bar { display:none; } #stage.hero #guide { display:none !important; }
   #raid { position:absolute; left:8px; top:76px; right:136px; display:none; font-size:12px; line-height:1.35; color:#ffe9a0; background:rgba(14,16,24,.86); border:1px solid #000; border-radius:8px; padding:3px 8px; pointer-events:none; z-index:3; }
   #stage.hero #raid { left:66px; }
-  #hint { position:absolute; left:8px; bottom:12px; right:282px; font-size:11.5px; color:#d8d2bf; background:rgba(14,16,24,.82); border-radius:8px; padding:4px 9px; display:none; pointer-events:none; }
+  #hint { position:absolute; left:8px; bottom:12px; right:300px; font-size:11.5px; color:#d8d2bf; background:rgba(14,16,24,.82); border-radius:8px; padding:4px 9px; display:none; pointer-events:none; }
   #hmenu { position:absolute; inset:0; z-index:15; display:none; align-items:center; justify-content:center; padding:10px; background:rgba(4,5,10,.62); }
   #hmbox { width:100%; max-width:540px; max-height:100%; display:flex; flex-direction:column; background:linear-gradient(#1d2030,#121420); border:1px solid #000; border-radius:16px; box-shadow:0 0 0 1px #c9b47c55, 0 16px 50px #000; overflow:hidden; }
   #hmhd { display:flex; align-items:center; gap:10px; padding:8px 8px 8px 10px; background:#0d0f18; border-bottom:1px solid #000; }
-  #hmface { width:44px; height:44px; border-radius:50%; border:2px solid var(--gold); background:radial-gradient(#3a3550,#14121e); image-rendering:pixelated; flex:none; }
+  #hmface { position:static; width:44px; height:44px; border-radius:50%; border:2px solid var(--gold); background:radial-gradient(#3a3550,#14121e); image-rendering:pixelated; flex:none; }
   #hmttl { flex:1; min-width:0; line-height:1.25; } #hmttl b { display:block; color:var(--gold); font-size:16px; } #hmttl span { color:#b9b3a0; font-size:12px; }
   #hmx { width:44px; height:44px; min-height:0; padding:0; border-radius:50%; text-align:center; font-size:20px; flex:none; }
   #hmtabs { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; padding:6px; background:#0d0f18; }
@@ -178,6 +200,28 @@
   .gbtns { display:grid; grid-template-columns:1fr 1fr; gap:6px; } .gbtns .hm-go { border-radius:12px; min-height:44px; white-space:normal; } .gbtns .wide { grid-column:1 / -1; }
   .hm-tile { position:relative; min-height:64px; padding:8px 10px; border-radius:12px; text-align:left; background:#1b1e2b; border:1px solid #000; box-shadow:inset 0 1px 0 #ffffff12; display:grid; grid-template-columns:auto 1fr; gap:0 8px; align-items:center; }
   .hm-tile img { grid-row:span 2; width:28px; height:28px; margin:0; } .hm-tile b { font-size:13.5px; color:#f3ecd6; line-height:1.2; } .hm-tile span { font-size:11.5px; color:#a9a392; line-height:1.25; }
+  /* ---------- หน้า "ปุ่ม" ในเมนูฮีโร่: จัดสกิลลงช่อง (ชุด 1–2 + อัลติ) แถวตัวเลือก และรายการคีย์บอร์ด ---------- */
+  #hmbody > .hm-btns { flex:none; display:flex; flex-wrap:wrap; gap:6px; }
+  #hmbody > .hm-btns > button:not(.hm-go) { min-height:40px; padding:4px 12px; border-radius:20px; font-size:12.5px; font-weight:700; text-align:center; background:#232636; border:1px solid #000; box-shadow:inset 0 1px 0 #ffffff14; color:#ddd6c2; }
+  #hmbody > .hm-btns > button[aria-pressed="true"] { background:linear-gradient(#e8c65a,#a8862a); color:#1a1408; }
+  .ld-row { flex:none; display:grid; grid-template-columns:68px repeat(4, minmax(0,1fr)); gap:6px; }
+  .ld-h { display:flex; flex-direction:column; justify-content:center; gap:2px; padding:2px; font-size:13.5px; line-height:1.2; color:#f3ecd6; }
+  .ld-h small { font-size:10.5px; font-weight:600; color:#a9a392; }
+  .ld-cell { position:relative; min-width:0; min-height:84px; padding:6px 3px 5px; border-radius:12px; display:grid; justify-items:center; align-content:start; gap:2px; text-align:center; background:#1b1e2b; border:1px solid #000; box-shadow:inset 0 1px 0 #ffffff12; color:#bdb7a6; }
+  .ld-cell img { width:32px; height:32px; margin:0; image-rendering:pixelated; }
+  .ld-cell i { width:32px; height:32px; display:grid; place-items:center; border-radius:50%; border:1px dashed #4a4e66; box-shadow:none; font-style:normal; font-size:15px; line-height:1; color:#7d8098; }
+  .ld-cell b { max-width:100%; font-size:11.5px; line-height:1.2; color:#f3ecd6; overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .ld-cell small { font-size:10px; line-height:1.2; color:#8e8a9e; }
+  .ld-cell.ult { background:radial-gradient(120% 90% at 50% 0%, #4a3410 0%, #1b1e2b 72%); box-shadow:inset 0 0 0 1px #c8922e, 0 0 10px #ffcf4a33; } .ld-cell.ult small { color:#ffd24a; font-weight:700; }   /* อัลติ: ทองแบบปุ่มอัลติบนจอ */
+  .kb-list { flex:none; display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:5px; }
+  .kb-row { display:flex; align-items:center; gap:8px; min-height:40px; padding:4px 6px 4px 11px; border-radius:10px; text-align:left; background:#1b1e2b; border:1px solid #000; box-shadow:inset 0 1px 0 #ffffff12; color:#e8e2cf; }
+  .kb-row span, .kb-row[aria-pressed="true"] span { flex:1; min-width:0; font-size:12.5px; font-weight:600; line-height:1.25; color:#e8e2cf; }
+  .kb-row b { flex:none; max-width:55%; padding:3px 8px; border-radius:7px; background:#0e1020; border:1px solid #2e3248; font:700 12px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace; color:#ffe9a8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .kb-row[aria-pressed="true"] { background:#2a2514; border-color:#ffd24a; color:#fff3cf; box-shadow:0 0 0 1px #ffd24a, 0 0 12px #ffcf4a55; animation:kbwait 1s ease-in-out infinite; }   /* รอกดคีย์ใหม่ */
+  .kb-row[aria-pressed="true"] b { background:#ffd24a; border-color:#000; color:#2a1a02; }
+  @keyframes kbwait { 50% { box-shadow:0 0 0 1px #fff2b0, 0 0 22px #ffcf4acc; } }
+  @media (max-width:559px) { .kb-list { grid-template-columns:1fr; } }
+  @media (max-width:429px) { .ld-row { grid-template-columns:repeat(4, minmax(0,1fr)); } .ld-h { grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; justify-content:flex-start; align-items:baseline; gap:2px 8px; } }
   /* ---------- กิจกรรมโลกรายสัปดาห์ ---------- */
   #bWeek { top:414px; background:radial-gradient(circle at 34% 30%, var(--c,#888), #1c1f2a 72%); box-shadow:0 0 0 2px var(--c,#c9b47c), 0 0 12px var(--c,#000), 0 3px 8px #000a; }
   #bWeek .gauge { position:absolute; inset:-4px; border-radius:50%; background:conic-gradient(var(--c) calc(var(--g,0) * 1turn), #0006 0); -webkit-mask:radial-gradient(circle, transparent 60%, #000 61%); mask:radial-gradient(circle, transparent 60%, #000 61%); pointer-events:none; }
@@ -267,13 +311,31 @@
   .hm-stat b { font-size:14px; color:#f3ecd6; } .hm-stat span { display:block; font-size:11.5px; color:#a9a392; } .hm-stat em { font-style:normal; font:800 18px/1 system-ui,sans-serif; color:var(--gold); min-width:30px; text-align:right; }
   .hm-stat button { width:44px; height:44px; min-height:0; padding:0; border-radius:50%; text-align:center; font:800 22px/1 system-ui,sans-serif; background:linear-gradient(#6ade6a,#2a8a3a); color:#08200a; border:1px solid #000; } .hm-stat button:disabled { background:#2a2c36; color:#666; }
   #hudface { pointer-events:auto; cursor:pointer; } #hudmp, #hudhp { font-size:10px; }
-  #pad .sk .up { pointer-events:auto; width:26px; height:26px; left:-8px; top:-8px; font:800 18px/24px system-ui,sans-serif; box-shadow:0 0 0 2px #ffd0c8, 0 0 10px #ff6a4a; animation:uppulse .9s ease-in-out infinite alternate; } @keyframes uppulse { to { transform:scale(1.15); } }
   #pad .sk i, .rbtn i { width:auto; height:auto; box-shadow:none; display:block; align-self:stretch; justify-self:stretch; }
   #pad .sk:not(#bAtk):not(#bSp) .nm { display:none; } #pad #bSp .nm { font-size:9.5px; }
-  #sktip { position:absolute; right:12px; bottom:290px; width:260px; display:none; padding:8px 10px; border-radius:12px; background:rgba(14,16,24,.95); border:1px solid #000; box-shadow:inset 0 0 0 1px #ffffff1a, 0 6px 16px #000b; font-size:12.5px; line-height:1.4; color:#d8d2bf; pointer-events:none; z-index:4; }
+  #sktip { position:absolute; right:300px; bottom:12px; width:260px; display:none; padding:8px 10px; border-radius:12px; background:rgba(14,16,24,.95); border:1px solid #000; box-shadow:inset 0 0 0 1px #ffffff1a, 0 6px 16px #000b; font-size:12.5px; line-height:1.4; color:#d8d2bf; pointer-events:none; z-index:4; }
   #sktip b { color:var(--gold); font-size:14px; } #sktip i { display:inline; width:auto; height:auto; box-shadow:none; font-style:normal; color:#8fd0ff; }
   #pad #bSp .cdt { font-size:11px; } #bPot.lock { opacity:.55; }
-  @media (max-height:430px) { #sktip { bottom:220px; } #pad { transform:scale(.74); } .rbtn { width:42px; height:42px; } #bHome { top:62px; } #bMount { top:116px; } #bRally { top:170px; } #bAwk { top:224px; } #bParty { top:278px; } #rallybar { top:172px; left:58px; } #stage > #mini { width:84px; height:84px; } #minilab { top:162px; width:88px; } #hint { display:none !important; } #hud { transform:scale(.88); transform-origin:0 0; } }
+  @media (max-height:430px) { .rbtn { width:42px; height:42px; } #bHome { top:62px; } #bMount { top:116px; } #bRally { top:170px; } #bAwk { top:224px; } #bParty { top:278px; } #rallybar { top:172px; left:58px; } #hint { display:none !important; } #hud { transform:scale(.88); transform-origin:0 0; } }
+  @media (max-width:559px) { #hint { display:none !important; } #sktip { right:12px; bottom:300px; } }
+  /* มือซ้าย (#stage.lefty): ปุ่มต่อสู้อยู่ล่างซ้าย · ปุ่มกลมข้างจอย้ายไปขวาเป็น 2 แถวใต้แผนที่ย่อ (แถว 1 กลับเมือง พาหนะ รวมพล · แถว 2 ตื่นพลัง ปาร์ตี้ กิจกรรม) */
+  #stage.lefty #hint { left:300px; right:8px; } #stage.lefty #sktip { left:300px; right:auto; }
+  #stage.lefty .rbtn { left:auto; right:8px; } #stage.lefty #bAwk, #stage.lefty #bParty, #stage.lefty #bWeek { right:84px; }
+  #stage.lefty #bHome, #stage.lefty #bAwk { top:120px; } #stage.lefty #bMount, #stage.lefty #bParty { top:186px; } #stage.lefty #bRally, #stage.lefty #bWeek { top:252px; }
+  #stage.lefty #rallybar { left:auto; right:124px; top:258px; }
+  @media (max-height:430px) {
+    #stage.lefty #bAwk, #stage.lefty #bParty, #stage.lefty #bWeek { right:76px; }
+    #stage.lefty #bHome, #stage.lefty #bAwk { top:96px; } #stage.lefty #bMount, #stage.lefty #bParty { top:146px; } #stage.lefty #bRally, #stage.lefty #bWeek { top:196px; }
+    #stage.lefty #rallybar { right:106px; top:198px; } }
+  @media (max-width:559px) { #stage.lefty #sktip { left:12px; } }
+  @media (max-width:520px) {   /* จอแคบแนวตั้ง: ขวาบนมีแผนที่ย่อกับปุ่มถ้ำซ้อนลงมาแล้ว ส่วนปุ่มต่อสู้อยู่ล่าง จึงวาง 2 แถวไว้ซ้ายบนใต้การ์ดฮีโร่แทน */
+    #stage.lefty #bHome, #stage.lefty #bMount, #stage.lefty #bRally { left:8px; right:auto; } #stage.lefty #bAwk, #stage.lefty #bParty, #stage.lefty #bWeek { left:82px; right:auto; }
+    #stage.lefty #bHome, #stage.lefty #bAwk { top:132px; } #stage.lefty #bMount, #stage.lefty #bParty { top:198px; } #stage.lefty #bRally, #stage.lefty #bWeek { top:264px; }
+    #stage.lefty #rallybar { left:124px; right:auto; top:270px; } }
+  @media (max-width:520px) and (max-height:430px) {   /* แคบและเตี้ย: ปุ่มต่อสู้สูงเกือบเต็มจอ จึงกลับไปขวาใต้ป้ายแผนที่ */
+    #stage.lefty #bHome, #stage.lefty #bMount, #stage.lefty #bRally { left:auto; right:8px; } #stage.lefty #bAwk, #stage.lefty #bParty, #stage.lefty #bWeek { left:auto; right:74px; }
+    #stage.lefty #bHome, #stage.lefty #bAwk { top:186px; } #stage.lefty #bMount, #stage.lefty #bParty { top:238px; } #stage.lefty #bRally, #stage.lefty #bWeek { top:290px; }
+    #stage.lefty #rallybar { left:auto; right:106px; top:292px; } }
 </style>
 <style>
   /* ===== หน้าจอปกครอง: แผงโทนอุ่น มุมมน ไอคอนใหญ่ ตัวเลขเห็นแวบเดียวรู้ ปุ่มหลักสีเดียวต่อการ์ด (เขียว = ทำเลย ทอง = อัปเกรด แดง = อันตราย) ===== */
@@ -479,8 +541,9 @@
     <button id="bSel" aria-pressed="false">เลือกหน่วย</button>
     <div id="squadbar"><span id="squadtext"></span><button id="sqFight">นักสู้ทั้งหมด</button><button id="sqClear">ยกเลิก</button><div id="squadrow"><button id="sqForm">ขบวน: กลุ่ม</button><button id="sqStance">ท่าที</button><button id="sqPatrol">ลาดตระเวน</button><button id="sqRally">รวมพล</button><button id="sqFerry">ลงเรือ</button></div></div>
     <button id="bBag">กระเป๋า</button><button id="bHunt">เมนู</button><button id="bHome" class="rbtn" data-l="กลับเมือง"></button><button id="bMount" class="rbtn" data-l="พาหนะ"></button><button id="bRally" class="rbtn" data-l="รวมพล"></button><button id="bAwk" class="rbtn" data-l="ตื่นพลัง"></button><div id="rallybar"></div><div id="guide"></div><button id="bParty" class="rbtn" data-l="ปาร์ตี้"></button><button id="bWeek" class="rbtn" data-l="กิจกรรม"></button><div id="raid"></div><canvas id="mini" width="104" height="104"></canvas><div id="minilab"></div>
-    <div id="hint">ลากนิ้วบนจอเพื่อเดิน · แตะปุ่มสกิล = ใช้ · ลากปุ่มออกไป = เล็งทิศ · กดค้าง = ดูรายละเอียด · จุดแดง + = อัปสกิล · คีย์บอร์ด: WASD เดิน, Space โจมตี, 1–4 สกิล, 5 สกิลอาชีพ, T แปลงร่าง, Q ยา, V ยามานา, Shift วิ่งเร็ว, L แดช, C กดค้างชาร์จ, B ท่าติดเล่ม, R รวมพล, M เมนู</div>
-    <div id="pad"><button id="bSk" class="sk"></button><button id="bS0" class="sk"></button><button id="bS1" class="sk"></button><button id="bS2" class="sk"></button><button id="bS3" class="sk"></button><button id="bSp" class="sk"></button><button id="bPg" class="sk"></button><button id="bWs" class="sk"></button><button id="bPot" class="sk"><i class="ico"></i><small id="potn"></small></button><button id="bMp" class="sk"><i class="ico"></i><small id="mpn"></small></button><button id="bCh" class="sk"></button><button id="bDash" class="sk"></button><button id="bRun" class="sk"></button><button id="bArt" class="sk"></button><button id="bAtk" class="sk"><i class="ico"></i><b class="nm">โจมตี</b></button></div>
+    <div id="hint">ลากนิ้วบนจอเพื่อเดิน (ดันสุดขอบ = วิ่ง) · แตะสกิล = ใช้ · ลากปุ่มสกิลออก = เล็ง · กดค้าง = ดูรายละเอียด · ปุ่มโจมตี: ปัดขึ้น = สลับชุด ลากลง = ชาร์จ · คีย์บอร์ด: WASD เดิน, Space ตี, 1–4 สกิล, R อัลติ, X สลับชุด, Shift แตะ = แดช ค้าง = วิ่ง, C ชาร์จ, Q ยา, V ยามานา, M เมนู (ตั้งปุ่มเองได้ที่เมนู > ปุ่ม)</div>
+    <div id="pad"><button id="bS0" class="sk"></button><button id="bS1" class="sk"></button><button id="bS2" class="sk"></button><button id="bS3" class="sk"></button><button id="bUlt" class="sk ult"></button><button id="bSet" class="sk set"></button><button id="bSp" class="sk"></button><button id="bPot" class="sk"><i class="ico"></i><small id="potn"></small></button><button id="bMp" class="sk"><i class="ico"></i><i class="cdv"></i><small id="mpn"></small></button><button id="bDash" class="sk"></button><button id="bArt" class="sk"></button><button id="bAtk" class="sk"><i class="ico"></i><i class="gauge"></i><b class="nm">โจมตี</b></button></div>
+    <div id="padbar"><span>ลากปุ่มไปวางตรงที่ถนัด</span><button id="padrs">คืนค่าเดิม</button><button id="padok">เสร็จ</button></div>
     <div id="sktip"></div><div id="combo"></div>
     <div id="hmenu"><div id="hmbox"><div id="hmhd"><canvas id="hmface" width="20" height="20"></canvas><div id="hmttl"></div><button id="hmx" aria-label="ปิด">✕</button></div><nav id="hmtabs"></nav><div id="hmbody"></div></div></div>
     <div id="login"><div id="loginbox">
