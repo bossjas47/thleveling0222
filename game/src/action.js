@@ -457,7 +457,7 @@ export function hit(a, m, dmg, kx, ky) {
   if (a.buff.stealth > 0 && !a.proc && !a.byAlly) { a.buff.stealth = 0; dmg = Math.round(dmg * (m.pvp ? 1.75 : 2.5)); say(a, m.x, m.y - 2, "ลอบสังหาร!", "#c79bff"); }
   const van = a.buff.vanish > 0 && !a.proc && !a.byAlly && !m.pyl && !m.still;          // ล่องหน (ทักษะฝึกฝน): ตีแรกแรงขึ้น · Lv3 ตีจากหลังแรง 2 เท่า · ตีแล้วหลุด
   if (van) { const S = TRN.STL_LV[a.vanL] || TRN.STL_LV[1], back = S.back && (p.x - m.x) * (m.dirX || 1) < 0; dmg = Math.round(dmg * (back ? S.back : S.k)); say(a, m.x, m.y - 2, back ? "ลอบแทงข้างหลัง!" : "ลอบโจมตี!", "#c79bff"); if (m.pvp) a.buff.vanish = 0; }
-  { const b = TRN.trHit(a, m, dmg, me0, crit, TK); if (b) { dmg = Math.round(dmg * b.k); if (b.crit) { crit = true; dmg = Math.round(dmg * hm.critMul); } } }   // ว่ายน้ำ (แรงในน้ำ) · ลอบแทง · หัวหน้าค่ายลานทดสอบ
+  { const b = TRN.trHit(a, m, dmg, me0, crit, TK); if (b) { if (!b.k) return; dmg = Math.round(dmg * b.k); if (b.crit) { crit = true; dmg = Math.round(dmg * hm.critMul); } } }   // ว่ายน้ำ (แรงในน้ำ) · ลอบแทง · หัวหน้าค่ายลานทดสอบ
   if (sp.cleave && !m.pvp && (m.elite || m.beast || m.inst || BOSSY[m.kind])) dmg = Math.round(dmg * (1 + sp.cleave));          // ขวาน: ผ่าเกราะ
   if (sp.bleed && !a.proc && !m.pvp && !m.pyl) { m.bleed = 3; m.bleedD = Math.max(1, Math.round(dmg * sp.bleed / 3)); }         // ดาบ: เลือดไหล 3 วินาที
   if (crit && sp.blood && p.hp > 0) p.hp = Math.min(maxHp(a, p), p.hp + Math.round(maxHp(a, p) * sp.blood));                    // แหวน: คริแล้วฟื้นชีวิต
