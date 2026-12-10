@@ -73,6 +73,11 @@ const ACTION = {
   form: { mod: plasmaBlast, lift: -16, fps: 30, k: 0.53, speed: 1.2, end: 1.15, opts: { palette: ["#1e0806", "#5a1a0c", "#a8400f", "#e88a18", "#ffc83c", "#fff08a", "#ffffff"], accent: ["#2a0a06", "#7a1a0c", "#d4401c", "#ff8a4a", "#ffe0c8"] } },
   // ดาวแตกคริติคอล จุดหมุนที่จุดโดน หันตาม ang
   crit: { mod: critHit, lift: 26, fps: 30, k: 0.9 },
+  // บอสโลก: ระเบิดโลหิตวงใหญ่ (บัลลังก์นรก) และพลังคลั่ง
+  bboom: { mod: darkBlast, lift: 30, fps: 24, k: 0.55, speed: 2.4, skip: 0.45, end: 2.8, opts: { palette: ["#0a0204", "#2a0608", "#5a0c10", "#8a1418", "#c8202a", "#ff4a3a", "#ff9a7a", "#fff0e0"] } },
+  brain: { mod: meteor, lift: 0, fps: 24, k: 0.36, speed: 2.2, skip: 0.2, end: 2.5, opts: { palette: ["#1a0204", "#4a080c", "#8a1016", "#c81c24", "#ff4a3a", "#ffa08a", "#fff0e0"] } },
+  bquake: { mod: groundSlam, lift: 0, fps: 24, k: 0.34, speed: 2, end: 2.1, opts: { palette: ["#1a0204", "#4a080c", "#8a1016", "#c81c24", "#ff4a3a", "#ffa08a"] } },
+  bform: { mod: plasmaBlast, lift: -16, fps: 30, k: 0.53, speed: 1.2, end: 1.15, opts: { palette: ["#1a0204", "#4a080c", "#8a1016", "#c81c24", "#ff4a3a", "#ffa08a", "#ffffff"], accent: ["#1a0204", "#5a0a10", "#b01820", "#ff5a4a", "#ffd0c8"] } },
   // แสงทองระเบิดเหนือหัวตอนปลุกใจทัพ
   rally: { mod: manaBurst, lift: 8, fps: 30, k: 0.48, speed: 1.5, opts: { palette: GOLD } },
   // แนวหนามน้ำแข็งพุ่งขึ้นแล้วแตก จุดหมุนกลางแนว ครึ่งแนว ≈ size

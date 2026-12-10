@@ -388,22 +388,22 @@ function raidBoss(a, m, p, dt) {
 export const isEvent = a => !!(a.cave && a.cave.inst && a.cave.inst.tag === "event");
 function empBoss(a, m, p, dt) {
   const E = m.emp || (m.emp = { cl: 3, rain: 7, nova: 13, call: 18, rage: false }), rage = m.hp < m.max * 0.3, k = rage ? 0.6 : 1;
-  if (rage && !E.rage) { E.rage = true; say(a, m.x, m.y - 3.6, "จักรพรรดิคลั่ง! ท่าถี่ขึ้น", "#ff3030"); a.events.push({ type: "firestorm", x: m.x, y: m.y, size: 4 }); }
+  if (rage && !E.rage) { E.rage = true; say(a, m.x, m.y - 3.6, "จักรพรรดิคลั่ง! ท่าถี่ขึ้น", "#ff3030"); a.events.push({ type: "bform", x: m.x, y: m.y, size: 4 }); }
   E.cl -= dt; E.rain -= dt; E.nova -= dt; E.call -= dt;
   const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
   if (E.cl <= 0 && d < 13) {                       // ดาบโลหิตผ่าปฐพี: คลื่นดาบพุ่งเป็นแนวตรงหาผู้กล้า 6 วง
     E.cl = 6 * k;
-    for (let i = 1; i <= 6; i++) { const t = 1.0 + i * 0.09; a.hazards.push({ x: m.x + ux * i * 1.8, y: m.y + uy * i * 1.8, r: 1.7, t, max: t, dmg: m.dmg * 3.2, m, col: TELE.dmg }); }
+    for (let i = 1; i <= 6; i++) { const t = 1.0 + i * 0.09; a.hazards.push({ x: m.x + ux * i * 1.8, y: m.y + uy * i * 1.8, r: 1.7, t, max: t, dmg: m.dmg * 3.2, m, col: TELE.dmg, fx: "bquake" }); }
     say(a, m.x, m.y - 3.2, "ดาบโลหิตผ่าปฐพี!", "#ff5a5a");
   }
   if (E.rain <= 0) {                               // ฝนดาวโลหิต: 8 ลูกตกรอบตัวผู้กล้า ลูกแรกตกตรงตัว
     E.rain = 10 * k;
-    for (let i = 0; i < 8; i++) { const an = a.rand() * 6.283, r = i ? 1.5 + a.rand() * 4.5 : 0, t = 1.5 + i * 0.12; a.hazards.push({ x: p.x + Math.cos(an) * r, y: p.y + Math.sin(an) * r, r: 2.2, t, max: t, dmg: m.dmg * 2.6, m, col: TELE.dmg }); }
+    for (let i = 0; i < 8; i++) { const an = a.rand() * 6.283, r = i ? 1.5 + a.rand() * 4.5 : 0, t = 1.5 + i * 0.12; a.hazards.push({ x: p.x + Math.cos(an) * r, y: p.y + Math.sin(an) * r, r: 2.2, t, max: t, dmg: m.dmg * 2.6, m, col: TELE.dmg, fx: "brain" }); }
     say(a, m.x, m.y - 3.2, "ฝนดาวโลหิต!", "#ff5a5a");
   }
   if (E.nova <= 0) {                               // บัลลังก์นรก: วงใหญ่รอบตัวบอส ต้องวิ่งออกให้พ้น ไม่งั้นโดนหนักมาก
     E.nova = 16 * k;
-    a.hazards.push({ x: m.x, y: m.y, r: 9, t: 2.6, max: 2.6, dmg: m.dmg * 6, m, col: TELE.dmg });
+    a.hazards.push({ x: m.x, y: m.y, r: 9, t: 2.6, max: 2.6, dmg: m.dmg * 6, m, col: TELE.dmg, fx: "bboom" });
     say(a, m.x, m.y - 3.6, "บัลลังก์นรก! วิ่งออกจากวงด่วน", "#ff3030");
   }
   if (E.call <= 0) {                               // องครักษ์โลหิต

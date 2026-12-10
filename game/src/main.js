@@ -854,7 +854,7 @@ function enterRaid(key, run) {
 // อีเวนต์บอสโลก: ห้องเดียวทุกคนเข้าได้ เลือดรวม 20 ล้าน · ในดันเจี้ยนตีกันเองไม่ได้
 function enterEvent(run) {
   const D = MONSTERS[EVENT.boss];
-  enterCave(act, 990, Math.round(EVENT.lvl / 10), `อีเวนต์${EVENT.name}`, { tag: "event", run, lvl: EVENT.lvl, kinds: EVENT.mobs, boss: { kind: EVENT.boss, name: D.name, hp: D.hp, dmg: D.dmg } });
+  enterCave(act, 993, Math.round(EVENT.lvl / 10), `อีเวนต์${EVENT.name}`, { tag: "event", run, lvl: EVENT.lvl, kinds: EVENT.mobs, boss: { kind: EVENT.boss, name: D.name, hp: D.hp, dmg: D.dmg } });
   toast("จักรพรรดิอสูรโลหิต เลือดรวม 20 ล้าน ทุกคนช่วยกันตี · หลบวงแดงทุกวง: ดาบผ่าปฐพี ฝนดาวโลหิต บัลลังก์นรก (วงใหญ่รอบตัวบอส)", "bad");
 }
 function eventJoin() {
