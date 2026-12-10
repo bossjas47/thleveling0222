@@ -6,9 +6,8 @@ import { armsBonus } from "./economy.js";
 import { allied, relate } from "./society.js";
 import { warMul, maxHp, bound, raze, wreck, lv, rulerRank, rankNeed } from "./realm.js";
 import { moodAll } from "./society.js";
-import { wed, band } from "./saga.js";
+import { band } from "./saga.js";
 import { useEng, moraleMul, addMorale, capture } from "./siege.js";
-import { worldWar } from "./intrigue.js";
 import { civicDmg, civicGuard } from "./civic.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y), YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4;
@@ -52,7 +51,7 @@ export function stepAssault(s, p, api) {
   }
   p.path = null; p.state = "assault";
   if ((s.t + p.id) % 4 !== 0) return true;
-  const dmg = dmgOf(s, p) * (a.n >= 0 && worldWar(s, p.nation, a.n) ? 1.2 : 1);
+  const dmg = dmgOf(s, p);
   if (a.k === "p") {
     const foe = s.nations[t.nation];
     if (t.cls && lifeOf(t) <= dmg && capture(s, api, nat, t)) { p.atk = null; return true; }       // จับเป็นเชลยแทนการสังหาร
@@ -134,7 +133,6 @@ export function warCommand(s, nat, cmd, api) {
     if (t.type === "capital") return fail("ปราสาทเมืองหลวงต้องใช้กองทัพล้อม (ปุ่มยกทัพ)");
     if (allied(s, nat.id, foe.id)) return fail("มีสนธิสัญญาไม่รุกรานกันอยู่ ต้องฉีกก่อน");
     if (bound(s, nat.id, foe.id)) return fail("เจ้าประเทศราชกับเมืองขึ้นโจมตีกันไม่ได้");
-    if (wed(s, nat.id, foe.id)) return fail("ราชวงศ์เกี่ยวดองกันอยู่ ต้องหย่าก่อน");
     if (foe.player && !foe.online && inLand(s, foe, t.x, t.y)) return fail("เจ้าของประเทศไม่อยู่ โจมตีในเขตแดนเขาไม่ได้");
     if (s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe.id, -10); }
     const dmg = Math.max(1, Math.min(3000, Math.round(Number(cmd.dmg) || 0))), wall = t.kind !== "wall" && s.buildings.some(b => b.nation === foe.id && b.type === "wall");
@@ -176,7 +174,6 @@ export function warCommand(s, nat, cmd, api) {
     const o = s.nations[foe];
     if (allied(s, nat.id, foe)) return fail("มีสนธิสัญญาไม่รุกรานกันอยู่ ต้องฉีกก่อน");
     if (bound(s, nat.id, foe)) return fail("เจ้าประเทศราชกับเมืองขึ้นโจมตีกันไม่ได้");
-    if (wed(s, nat.id, foe)) return fail("ราชวงศ์เกี่ยวดองกันอยู่ ต้องหย่าก่อน");
     if (cmd.kind !== "m" && o.player && !o.online && inLand(s, o, x, y)) return fail("เจ้าของประเทศไม่อยู่ โจมตีในเขตแดนเขาไม่ได้ (นอกเขตแดนโจมตีได้)");
     if (cmd.kind !== "m" && s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe, -10); }
   }

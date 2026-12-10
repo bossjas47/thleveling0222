@@ -11,12 +11,11 @@ import { grand, stepGrand, dailyGrand, grandCommand } from "./grand.js";
 import { peril, stepPeril, dailyPeril, perilCommand } from "./peril.js";
 import { dailySiege, siegeCommand } from "./siege.js";
 import { stepCivic, dailyCivic, civicCommand, civicWalk } from "./civic.js";
-import { sanctioned } from "./intrigue.js";
-import { stepIntrigue, dailyIntrigue, intrigueCommand } from "./intrigue.js";
 import { wound as woundP } from "./war.js";
 import { stepCorps, dailyCorps, corpsCommand } from "./corps.js";
 import { stepAssault, mend, warCommand, dailyTowns, ambush, dailyWorks, armCommand } from "./war.js";
-import { stepSaga, dailySaga, sagaCommand, sagaSeason, wed, band, unfaith } from "./saga.js";
+import { stepSaga, dailySaga, sagaCommand, band, unfaith } from "./saga.js";
+import { retire } from "./retire.js";
 import { rollEvents, stepBeasts, castCurse, sendTroops, news, spawnBeasts } from "./events.js";
 import { maxHp as bldMax, raidPylon } from "./realm.js";
 import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBirth, allied, takeUnits, relate, assignHomes } from "./society.js";
@@ -506,7 +505,6 @@ function stepPerson(s, p, c, night) {
     else { p.hunger += 12; if (p.hunger >= 100) return kill(s, p, "อดอาหาร"); }
   }
 
-  if (p.aboard) return;                            // อยู่บนเรือขนทหาร
   if (p.controlled) return;                        // ผู้เล่นสิงร่างอยู่ ไม่ต้องคิดเอง
   if (p.life !== undefined) mend(s, p);
   if (p.atk && p.order < 0) { if (stepAssault(s, p, API)) return; if (!p.alive) return; }      // คำสั่งโจมตีมาก่อนกิจวัตร
@@ -632,7 +630,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyIntrigue(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
+  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
@@ -659,10 +657,10 @@ function stepCamps(s) {
     if (b.progress >= u.every) { b.progress = 0; nat.troops++; nat.gold -= hire; logEvent(s, nat.id, `${u.building}ผลิต${u.name}เพิ่ม 1 (รวม ${nat.troops})`); }
   }
 }
-const API = { command: (s, cmd) => command(s, cmd), sanctioned, wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
+const API = { command: (s, cmd) => command(s, cmd), wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
 // เริ่มฤดูกาลใหม่: ทุกประเทศกลับไปเริ่มต้นพร้อมกัน เวลาเดินต่อ ผู้เล่นยังครองประเทศเดิม ทำเนียบผู้ชนะยังอยู่
 function resetSeason(s) {
-  const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), keep = s.nations.map(q => [q.gen || 1, q.legacy || 0]), dirty = s.dirty, events = s.events;
+  const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), gens = s.nations.map(q => q.gen), dirty = s.dirty, events = s.events;
   for (let i = 0; i < w.base.length; i++) if (w.tile[i] !== w.base[i]) { w.tile[i] = w.base[i]; dirty.push(i); }
   const fresh = !!(R0 && R0.fresh), woke = s.nations.map(q => !q.dormant);
   const f = createSim(w, { fresh, t: s.t, rng: (w.seed ^ Math.imul(R0.season + 1, 0x9e3779b1)) | 0 || 1, nextId: s.nextId });
@@ -670,7 +668,7 @@ function resetSeason(s) {
   s.realm.season = R0.season + 1; s.realm.hall = R0.hall; s.realm.wk = R0.wk; s.realm.wkPrev = R0.wkPrev;   // กิจกรรมรายสัปดาห์ข้ามฤดูกาลได้
   s.nations.forEach((q, i) => { q.player = flags[i][0]; q.online = flags[i][1]; q.plv = flags[i][2]; });
   if (fresh) s.nations.forEach((q, i) => { if (woke[i]) awaken(s, q); });
-  sagaSeason(s, keep);
+  s.nations.forEach((q, i) => { if (gens[i] > 1) q.gen = gens[i]; });      // รุ่นราชวงศ์เดิม (ตัดระบบราชวงศ์แล้ว) คงค่าไว้เพราะนับในเกียรติยศ
   s.events.push({ type: "season" });
   for (const q of s.nations) if (q.player) news(s, q, "quest", `ฤดูกาลที่ ${s.realm.season} เริ่มแล้ว ทุกประเทศเริ่มต้นใหม่พร้อมกัน`, q.cx, q.cy, "โลกใหม่", "good");
 }
@@ -682,7 +680,7 @@ export function step(s) {
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
   stepCwar(s, API);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepGrand(s, API); stepIntrigue(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepGrand(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -695,7 +693,6 @@ export function command(s, cmd) {
   if (!nat) return fail("ไม่พบประเทศ");
   if (nat.dormant && cmd.type !== "join") return fail("ประเทศนี้ยังไม่เกิด");
   if (Number.isInteger(cmd.target) && s.nations[cmd.target] && s.nations[cmd.target].dormant) return fail("ประเทศนั้นยังไม่เกิด ยังไม่มีใครเลือกสายนี้");
-  if ((cmd.type === "attack" || cmd.type === "curse" || cmd.type === "cwDeclare") && wed(s, nat.id, cmd.target)) return fail("ราชวงศ์เกี่ยวดองกันอยู่ ต้องหย่าก่อน");
   switch (cmd.type) {
     case "build": {
       const def = BUILD[cmd.kind], { x, y } = cmd;
@@ -891,7 +888,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || requestCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || requestCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 const BEAST_EL = { fire: 1, frost: 1, venom: 1, shock: 1, dark: 1 };
@@ -945,6 +942,7 @@ export function restoreInto(s, d, base) {
   for (const nat of s.nations) { if (nat.jc.post === undefined) nat.jc.post = 0; if (!nat.units) nat.units = new Array(Math.max(0, nat.troops)).fill(Math.round((nat.vet || 0) / 3)); }
   s.realm = d.realm || null; migrateRealm(s);
   unfaith(s);                                       // ตัดระบบขอพรแล้ว: ศรัทธาที่ค้างในเซฟเก่าแปลงเป็นทองครั้งเดียว
+  retire(s);                                        // ตัดสายลับ ชนชั้น ราชวงศ์ เวทเมือง กองเรือแล้ว: มานาเป็นทอง เวทเป็นวิทยาการ เรือคืนเป็นทองและไม้ ครั้งเดียว
   for (const nat of s.nations) if (nat.bread === undefined) nat.bread = 0;
   if (old) assignHomes(s);
   s.events.length = 0; if (!base) s.dirty.length = 0;
