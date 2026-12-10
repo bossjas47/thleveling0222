@@ -1,5 +1,5 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
-import { CFG, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
+import { CFG, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
 import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
@@ -14,7 +14,7 @@ import { createJuice } from "./juice.js";
 import { grand, RELICS as GRELICS, WONDERS, WONDER_PARTS } from "./grand.js";
 import { civic, roadPlan, LUX, LAWS, LAW_MAX, law, RELICS, routeMax, routeIncome, seaRoute } from "./civic.js";
 import { ENGINES, eng, morale, moraleName, war2, ransomCost, SUPPLY_RANGE } from "./siege.js";
-import { peril, cursed, pillars, GATE_RANKS, GATE_COLORS, gateLvl, gateGold, gateEss, gateRep, gateGems, gateName, GATE_DAYS, TOWER_TOP, PILLAR_R, CURSE_START, GATE_MOBS, DEEP_K, towerSpec } from "./peril.js";
+import { peril, cursed, pillars, GATE_RANKS, GATE_COLORS, gateLvl, gateGold, gateEss, gateRep, gateGems, gateName, GATE_SETS, GATE_DAYS, TOWER_TOP, PILLAR_R, CURSE_START, GATE_MOBS, DEEP_K, towerSpec } from "./peril.js";
 import { runs, partyHp, runName, RAIDS, RAID_MIN, RAID_HP, EVENT, EVENT_HP } from "./party.js";
 import { AI_MODES, aiMode } from "./brain.js";
 import { regions, regionAt, SURFACE, UNDER, SURVEY_COST, surveyed, RSIZE } from "./region.js";
@@ -867,11 +867,11 @@ Object.assign(BOSS_TIP, { redwyrm: "มังกร: พ่นไฟเป็น
   rockbear: "หมี: พุ่งชนเป็นแนวตรง ตบพื้นเป็นวงซ้อน คำรามทำให้เดินช้า ขว้างหินจากไกล · สายเงาสกัดศพได้เป็นพาหนะ" });
 act.onWild = kd => setTimeout(() => toast(`${MONSTERS[kd].name} ปรากฏกลางลาน! · ${BOSS_TIP[kd]}`, "bad"), 1200);
 act.onMount = mk => { toast(`ได้พาหนะเงา: ${EX.MOUNTS[mk].name} · กดปุ่ม "ขี่พาหนะ" นอกดันได้เลย`, "good"); sfx("build"); saveBag(); };
-const gateBoss = g => { const th = WK.themeNow(sim); if (th && th.boss && g.rank >= 4) return th.boss; return g.rank >= 5 ? ["bloodknight", ...DEEP_BOSSES][g.id % 6] : g.rank === 4 ? (g.id % 2 ? "iceemp" : "orcmage") : "dgboss"; };   // กิจกรรมโลก: บอสประจำธีม
+const gateBoss = g => { const th = WK.themeNow(sim); if (th && th.boss && g.rank >= 4) return th.boss; return g.rank >= 5 ? ["bloodknight", ...DEEP_BOSSES, ...NEW_BOSSES][g.id % 11] : g.rank === 4 ? ["iceemp", "orcmage", ...NEW_BOSSES][g.id % 7] : g.rank === 3 && g.id % 2 ? NEW_BOSSES[(g.id >> 1) % 5] : "dgboss"; };   // กิจกรรมโลก: บอสประจำธีม
 // เข้าถ้ำเฉพาะตัว: run = รหัสปาร์ตี้ (0 = เข้าคนเดียว)
 function enterGate(g, run) {
   const bk = gateBoss(g);
-  enterCave(act, 100 + g.id, g.rank + 1, gateName(g), { tag: "gate", id: g.id, rank: g.rank, red: g.red, run, lvl: gateLvl(g.rank, g.red), kinds: GATE_MOBS[bk], boss: { kind: bk, name: bk === "dgboss" ? `จ้าวเกตระดับ ${GATE_RANKS[g.rank]}` : `${MONSTERS[bk].name} (เกต ${GATE_RANKS[g.rank]}${bk === "orcmage" ? "+" : ""})`, hp: (DEEP_K[bk] ? MONSTERS.bloodknight.hp * DEEP_K[bk][0] : MONSTERS[bk].hp) * (1 + g.rank * 0.3) * (g.red ? 1.3 : 1), dmg: (DEEP_K[bk] ? MONSTERS.bloodknight.dmg * DEEP_K[bk][1] : MONSTERS[bk].dmg) * (1 + g.rank * 0.1) * (g.red ? 1.15 : 1) } });
+  enterCave(act, 100 + g.id, g.rank + 1, gateName(g), { tag: "gate", id: g.id, rank: g.rank, red: g.red, run, lvl: gateLvl(g.rank, g.red), kinds: GATE_MOBS[bk] || GATE_SETS[g.id % GATE_SETS.length], boss: { kind: bk, name: bk === "dgboss" ? `จ้าวเกตระดับ ${GATE_RANKS[g.rank]}` : `${MONSTERS[bk].name} (เกต ${GATE_RANKS[g.rank]}${bk === "orcmage" ? "+" : ""})`, hp: (DEEP_K[bk] ? MONSTERS.bloodknight.hp * DEEP_K[bk][0] : MONSTERS[bk].hp) * (1 + g.rank * 0.3) * (g.red ? 1.3 : 1), dmg: (DEEP_K[bk] ? MONSTERS.bloodknight.dmg * DEEP_K[bk][1] : MONSTERS[bk].dmg) * (1 + g.rank * 0.1) * (g.red ? 1.15 : 1) } });
   toast(bk === "dgboss" ? `เกตระดับ ${GATE_RANKS[g.rank]}: จ้าวเกตอยู่ห้องในสุด ระวังวงแดงบนพื้น ออกจากวงก่อนระเบิด` : `เกตระดับ ${GATE_RANKS[g.rank]}: ${MONSTERS[bk].name} รออยู่ห้องในสุด · ${BOSS_TIP[bk]}`);
   if (g.red) toast("เกตแดง: มอนโหดกว่าแรงค์ ออกไม่ได้จนกว่าจะล้มบอส รางวัลสองเท่า", "bad");
 }

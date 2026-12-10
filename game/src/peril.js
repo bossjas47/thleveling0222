@@ -8,7 +8,10 @@ export const GATE_RANKS = ["E", "D", "C", "B", "A", "S"], GATE_COLORS = ["#9fb4c
 export const GATE_DAYS = 3, TOWER_TOP = 200, PILLAR_R = 22, CURSE_START = 30, CURSE_MAX = 110;
 // บอสเกต/หอคอยและลูกสมุนในห้อง
 export const GATE_MOBS = { orcmage: ["orc", "orc", "highorc", "ant"], iceemp: ["iceelf", "golem", "wolf"], bloodknight: ["highorc", "skeleton", "highorc", "orc"],
+  lichking: ["boneguard", "boneguard", "ghoul", "wisp"], minotaur: ["bullkin", "bullkin", "lizardman", "ironbeetle"], hydra: ["hydraling", "hydraling", "lizardman", "crystalcrab"],
+  abyssknight: ["abysssquire", "abysssquire", "cultist", "gargoyle"], eldertreant: ["sproutling", "sproutling", "fungus", "cavebat"],
   archmage: ["wraith", "wraith", "lancer"], stormknight: ["lancer", "hound", "lancer"], spiderq: ["spider", "spider", "hound"], magmatitan: ["hound", "lancer", "golem"], nagaking: ["naga", "naga", "spider"] };
+export const GATE_SETS = [["gargoyle", "cultist", "cavebat", "mimic"], ["lizardman", "ghoul", "ironbeetle"], ["fungus", "crystalcrab", "wisp", "cavebat"], ["goblin", "wolf", "golem", "orc"], ["skeleton", "ant", "ghoul", "orc"]];      // ฝูงมอนของเกตที่บอสเป็นจ้าวเกตธรรมดา (สลับตามเลขเกต)
 export const DEEP_K = { archmage: [0.85, 1.1], stormknight: [0.9, 1.35], spiderq: [1, 1], magmatitan: [1.3, 1.1], nagaking: [1.1, 1] };   // ตัวคูณ [เลือด, ดาเมจ] ของบอสชั้นลึก
 // สเปกชั้นหอคอย: ชั้น 101–200 = ภัยชั้นลึก บอสชุดใหม่ทุก 5 ชั้น (หมุน 5 ตัว) ชั้น 200 คืออัศวินทมิฬอสนีร่างสมบูรณ์ · เลเวลโตช้าลงหลังชั้น 100
 export function towerSpec(f) {

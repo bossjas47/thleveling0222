@@ -766,3 +766,6 @@ Object.assign(BEASTS, {
     p.ellipse(70, 77.4, 6.4, 1.4, CAPEB[2]); p.line(65, 77, 74, 77, HOT[1]); p.px(70, 77, HOT[3]); p.glow(70, 76.5, 10, G, 0.65);          // แอ่งไฟโลหิตที่ปลายดาบ
   }],
 });
+
+// เครื่องมือวาดและไล่สีที่ไฟล์ภาพมอนชุดใหม่ (mobart*.js) ใช้ร่วมกัน
+export { sh, limb, eye, K, WHITE, BONE, FUR, GREY, GOB, ICE, PLATE, STEEL, CAPE, DEMON, GOLDD, CREAM, WING, SLIME, LEATHER, RUST, IRON, BLOOD };

@@ -369,7 +369,30 @@ export const DEEP_BOSSES = ["archmage", "stormknight", "spiderq", "magmatitan", 
 MONSTERS.redwyrm = { name: "พญามังกรเกล็ดชาด", hp: 5600, dmg: 62, speed: 2.3, xp: 1300, gold: 700, scale: 1.3 };
 MONSTERS.rockbear = { name: "พญาหมีหินผา", hp: 6400, dmg: 66, speed: 2.6, xp: 1300, gold: 700, scale: 1.25 };
 export const WILD_BOSSES = ["redwyrm", "rockbear"];
-for (const k of ["boss", "dgboss", "wboss", "gate", "orcmage", "iceemp", "bloodknight", ...DEEP_BOSSES, ...WILD_BOSSES]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
+// ชุดดันเจี้ยนใหม่ (ออกแบบเอง): มอน 10 แบบ ลูกน้องบอส 5 แบบ บอส 5 แบบ
+MONSTERS.gargoyle = { name: "การ์กอยล์หิน", hp: 140, dmg: 16, speed: 2.2, xp: 40, gold: 20 };
+MONSTERS.mimic = { name: "หีบกินคน", hp: 160, dmg: 20, speed: 1.8, xp: 48, gold: 40 };
+MONSTERS.cavebat = { name: "ค้างคาวถ้ำยักษ์", hp: 60, dmg: 11, speed: 3.8, xp: 26, gold: 12 };
+MONSTERS.cultist = { name: "สาวกมืด", hp: 90, dmg: 17, speed: 2.8, xp: 36, gold: 20 };
+MONSTERS.fungus = { name: "เห็ดพิษเดินได้", hp: 110, dmg: 12, speed: 1.9, xp: 30, gold: 14 };
+MONSTERS.lizardman = { name: "นักรบกิ้งก่า", hp: 135, dmg: 17, speed: 2.9, xp: 42, gold: 20 };
+MONSTERS.crystalcrab = { name: "ปูผลึก", hp: 170, dmg: 14, speed: 2.0, xp: 40, gold: 24 };
+MONSTERS.ghoul = { name: "กูลกินศพ", hp: 100, dmg: 15, speed: 3.2, xp: 34, gold: 16 };
+MONSTERS.ironbeetle = { name: "ด้วงเกราะเหล็ก", hp: 190, dmg: 15, speed: 2.1, xp: 44, gold: 22 };
+MONSTERS.wisp = { name: "ดวงวิญญาณหลอน", hp: 70, dmg: 18, speed: 3.3, xp: 38, gold: 18 };
+MONSTERS.boneguard = { name: "ทหารโครงกระดูกเกราะ", hp: 150, dmg: 17, speed: 2.4, xp: 44, gold: 22 };
+MONSTERS.bullkin = { name: "ลูกสมุนเขาควาย", hp: 160, dmg: 18, speed: 2.7, xp: 44, gold: 22 };
+MONSTERS.hydraling = { name: "ลูกไฮดรา", hp: 120, dmg: 15, speed: 2.8, xp: 40, gold: 20 };
+MONSTERS.abysssquire = { name: "อัศวินฝึกหัดเหวลึก", hp: 150, dmg: 19, speed: 2.6, xp: 46, gold: 24 };
+MONSTERS.sproutling = { name: "ต้นกล้าเดินได้", hp: 100, dmg: 13, speed: 2.5, xp: 34, gold: 16 };
+MONSTERS.lichking = { name: "ราชันลิช", hp: 3000, dmg: 50, speed: 1.6, xp: 820, gold: 460, scale: 1.05 };
+MONSTERS.minotaur = { name: "มิโนทอร์จอมขวาน", hp: 4800, dmg: 64, speed: 2.6, xp: 880, gold: 480, scale: 1.1 };
+MONSTERS.hydra = { name: "ไฮดราสามหัว", hp: 5000, dmg: 56, speed: 1.7, xp: 900, gold: 500, scale: 1.1 };
+MONSTERS.abyssknight = { name: "อัศวินเหวลึก", hp: 4400, dmg: 66, speed: 2.4, xp: 920, gold: 500, scale: 1.05 };
+MONSTERS.eldertreant = { name: "พฤกษาโบราณ", hp: 6000, dmg: 58, speed: 1.2, xp: 900, gold: 480, scale: 1.1 };
+export const NEW_BOSSES = ["lichking", "minotaur", "hydra", "abyssknight", "eldertreant"];
+export const NEW_MOBS = ["gargoyle", "mimic", "cavebat", "cultist", "fungus", "lizardman", "crystalcrab", "ghoul", "ironbeetle", "wisp", "boneguard", "bullkin", "hydraling", "abysssquire", "sproutling"];
+for (const k of ["boss", "dgboss", "wboss", "gate", "orcmage", "iceemp", "bloodknight", ...DEEP_BOSSES, ...WILD_BOSSES, ...NEW_BOSSES]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
 MONSTERS.demonemp = { name: "จักรพรรดิอสูรโลหิต", hp: 9000 * BOSS_K, dmg: MONSTERS.stormknight.dmg * 1.6, speed: 2.4, xp: 6000, gold: 3000, scale: 1.3 };   // อีเวนต์บอสโลก (เลือดจริงใช้ก้อนรวม 20 ล้านใน party.js)
 MONSTERS.rival = { name: "ผู้ปกครองศัตรู", hp: 100, dmg: 0, speed: 0, xp: 0, gold: 0, art: "golem" };
 PATHS.forEach((p, i) => {
