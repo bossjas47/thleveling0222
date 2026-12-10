@@ -166,8 +166,8 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     scene(a, p); const mx = mxOf(a, p); a.mp = mx; a.pcd[R.i] = 0; frame(a, { path: R.i });
     ok(a.pcd[R.i] > 0 && near(mx - a.mp, info.mp), `${d.name}: ใช้อัลติจากปุ่ม u ไม่ได้ หรือเสียมานาผิด`);
     for (let k = 0; k < 30; k++) frame(a); ok(Number.isFinite(p.hp + a.mp) && a.hero, `${d.name}: ค่าเพี้ยน`);
-    a.bag.gold = 0; ok(SK.ultPick(a.bag, n, 0) === `เปลี่ยนอัลติใช้ ${SK.ULT_SWAP} ทอง` && h.ul === 1, "เปลี่ยนอัลติต้องใช้ทอง");
-    a.bag.gold = SK.ULT_SWAP; LD.setUlt(h, "c"); ok(SK.ultPick(a.bag, n, 0) === "" && h.ul === 0 && a.bag.gold === 0 && h.sl[SK.ULT] === 1 && LD.ldOf(h).u === "c", "เปลี่ยนอัลติแล้วระดับต้องอยู่ และไม่ทับปุ่มที่ผู้เล่นตั้งเอง");
+    a.bag.gold = 0; ok(SK.ultPick(a.bag, n, 0) === `เปลี่ยนอัลติใช้ ${SK.ultSwapCost(a.bag)} ทอง` && h.ul === 1, "เปลี่ยนอัลติต้องใช้ทอง");
+    a.bag.gold = SK.ultSwapCost(a.bag); LD.setUlt(h, "c"); ok(SK.ultPick(a.bag, n, 0) === "" && h.ul === 0 && a.bag.gold === 0 && h.sl[SK.ULT] === 1 && LD.ldOf(h).u === "c", "เปลี่ยนอัลติแล้วระดับต้องอยู่ และไม่ทับปุ่มที่ผู้เล่นตั้งเอง");
     const d0 = P.ults[0]; scene(a, p); a.mp = mxOf(a, p); a.pcd[SK.ULT] = 0; frame(a, { path: SK.ULT }); ok(a.pcd[SK.ULT] > 0, `${d0.name}: ใช้อัลติแรกไม่ได้`);
     for (let k = 0; k < 30; k++) frame(a);
     ACT.leave(a);
@@ -255,7 +255,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     const { a, p } = hero(n, 25), h = a.bag.h; a.rand = () => 0.5;
     ok(SK.ultPick(a.bag, n, 0) === "" && SK.skUp(a.bag, SK.ULT, n) && LD.ldOf(h).u === "u", "เอลฟ์น้ำแข็ง: เลือกอัลติไม่ได้");
     for (const k of [0, 1]) {
-      const d = P.ults[k]; if (k) { a.bag.gold = SK.ULT_SWAP; ok(SK.ultPick(a.bag, n, 1) === "" && h.sl[SK.ULT] === 1, "เปลี่ยนอัลติไม่ได้"); }
+      const d = P.ults[k]; if (k) { a.bag.gold = SK.ultSwapCost(a.bag); ok(SK.ultPick(a.bag, n, 1) === "" && h.sl[SK.ULT] === 1, "เปลี่ยนอัลติไม่ได้"); }
       const info = ACT.slotInfo(a, SK.ULT); ok(info.def === d && info.mp === SK.tierMp("U", p.lvl), `${d.name}: ช่องอัลติต้องชี้ท่าที่เลือก ราคาขั้น U`);
       scene(a, p); const mx = mxOf(a, p); a.mp = mx; a.pcd[SK.ULT] = 0; frame(a, { path: SK.ULT });
       ok(a.pcd[SK.ULT] > 0 && near(mx - a.mp, info.mp), `${d.name}: ใช้อัลติไม่ได้ หรือเสียมานาผิด`);
@@ -295,7 +295,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     const m1 = mob(a, p.x + 3, p.y), m2 = mob(a, p.x + 30, p.y, { frozen: 99 }); ok(cast(SK.ULT) && a.zones.some(z => z.bz === "iceage") && m1.frozen > 0 && lost(m1) > 0, "ยุคน้ำแข็งต้องแช่แข็งและตีศัตรูในวง");
     const dmg = q => { const h0 = q.hp; ACT.hit(a, q, 1000, 0, 0); return h0 - q.hp; }, d1 = dmg(m1), d2 = dmg(m2); ok(near(d1 / d2, 1.6, 0.01), `ตัวที่แข็งในวงยุคน้ำแข็งต้องโดนแรงขึ้น 1.6 เท่า (${d1} / ${d2})`);
     // บรรพชนตื่น: ยักษ์ตัวใหญ่ 30 วิ ทุบพื้นแช่แข็งศัตรูรอบตัว
-    home(); a.bag.gold = SK.ULT_SWAP; ok(SK.ultPick(a.bag, n, 1) === "", "เปลี่ยนเป็นบรรพชนตื่นไม่ได้");
+    home(); a.bag.gold = SK.ultSwapCost(a.bag); ok(SK.ultPick(a.bag, n, 1) === "", "เปลี่ยนเป็นบรรพชนตื่นไม่ได้");
     const m3 = mob(a, p.x + 3, p.y); ok(cast(SK.ULT), "ใช้บรรพชนตื่นไม่ได้"); const g = a.allies.find(u => u.anc); ok(g && g.sc > 1 && g.life > 20, "บรรพชนตื่นต้องปลุกยักษ์ตัวใหญ่");
     for (let f = 0; f < 30 && !(m3.frozen > 0); f++) frame(a); ok(m3.frozen > 0 && lost(m3) > 0, "ยักษ์บรรพชนต้องทุบพื้นแช่แข็งศัตรู");
     // ความนิ่ง: ยืนนิ่งครบ 1 วิระหว่างสู้ฟื้นมานา 2 เท่า · ศัตรูที่แข็งในระยะ 10 คืนมานา 1% ทุก 1 วิ (รอบ 5B)
@@ -426,7 +426,8 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
   // หวงสมบัติ: ทองจากตัวที่ล้มคืนมานา 1% ต่อทอง 5×เลเวล (ทองที่ได้ทางอื่นไม่คืน) · ร่างมังกรมานาหมดใช้เลือดแทน เลือดเหลือ 15% คืนร่าง
   { const { a, p } = hero(n, 40); a.rand = () => 0.5; const mx = mxOf(a, p);
     clear(a); const m = mob(a, p.x + 2, p.y, { kind: "highorc", lvl: 40, hp: 1, max: 50 }); a.mp = 0; const g0 = a.bag.gold; ACT.hit(a, m, 999, 0, 0); const g = a.bag.gold - g0;
-    ok(g > 0, "ฆ่าศัตรูต้องได้ทอง"); frame(a, {}, 1e-4); ok(near(a.mp, mx * Math.min(0.2, 0.01 * g / (5 * p.lvl)), 0.05), `ทอง ${g} ต้องคืนมานา ${(mx * 0.01 * g / 200).toFixed(1)} (${a.mp.toFixed(1)})`);
+    ok(g === 0, "ฆ่าศัตรูต้องไม่ได้ทองแล้ว (ทองมาจากหินมานา)");      // หวงสมบัติจึงไม่คืนมานาจากการฆ่าอีก รอออกแบบใหม่
+    frame(a, {}, 1e-4);
     a.mp = 0; a.bag.gold += 500; frame(a, {}, 1e-4); ok(a.mp < 0.01, "ทองที่ไม่ได้มาจากศัตรูที่ล้มต้องไม่คืนมานา");
     clear(a); a.form = "dragon"; a.mp = 0; const mh = ACT.maxHp(a, p); p.hp = mh; for (let k = 0; k < 30; k++) frame(a);
     ok(a.form === "dragon" && a.mp === 0 && p.hp < mh * 0.995 && p.hp > mh * 0.985, `ร่างมังกรมานาหมดต้องอยู่ต่อด้วยเลือดราว 1%/วิ (${((1 - p.hp / mh) * 100).toFixed(2)}%)`);

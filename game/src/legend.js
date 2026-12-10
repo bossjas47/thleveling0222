@@ -28,7 +28,7 @@ export const LEG_IDS = Object.keys(LEGENDS);
 export const legOf = it => (it && typeof it.lg === "string" && Object.hasOwn(LEGENDS, it.lg) ? LEGENDS[it.lg] : null);
 
 // ค่าตีอาวุธตำนานจากเศษบอส (ทองตั้งในรอบ 6B)
-export const FORGE = { 4: { shard: 40, gold: 3000 }, 5: { shard: 120, gold: 12000 } };
+export const FORGE = { 4: { shard: 40, gold: 3000 * 200 }, 5: { shard: 120, gold: 12000 * 300 } };      // ทองคูณตามแรงค์ (A ×200, S ×300) ตาม price.js
 // เศษบอสต่อบอสเกต: B 1 · A 2 · S 3 (เกตแดง ×2)
 export const shardOf = (rank, red) => (rank >= 3 ? (rank - 2) * (red ? 2 : 1) : 0);
 // โอกาสดรอปอาวุธตำนานจากบอสเกต: A 5% (แรงค์ A) · S 10% (แรงค์ A หรือ S · S หนึ่งในสาม)

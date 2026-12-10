@@ -2,6 +2,7 @@
 // แต้มรวมมาจาก hunter.js (soulPts) · ไฟล์นี้ไม่ import hunter.js เพื่อกันวงวน
 // t = ชั้น 1–5 · c = คอลัมน์ 0–2 · k = m (จุดเล็ก) n (จุดเด่น) k (แก่นแท้) · m = ขั้นสูงสุด · p = คอลัมน์ของจุดในชั้นก่อนที่ต่อมาถึง
 // fx = ค่าที่บวกต่อขั้น (เป็น %) · จุดที่ไม่มี fx เป็นกลไกที่ action.js อ่านจาก rank โดยตรง
+import { PRICE_K, lvRank } from "./price.js";
 const N = (id, t, c, k, m, n, i, d, p, fx) => ({ id, t, c, k, m, n, i, d, p, fx });
 const K = (id, c, n, i, g, b, p, fx) => ({ id, t: 5, c, k: "k", m: 1, n, i, g, b, p, d: `${g} แต่${b}`, fx });
 export const SOUL_BR = [
@@ -141,7 +142,7 @@ export function soulUnlearn(h, id, lv) {
   if (test[id]) r[id] = test[id]; else delete r[id];
   soulOf(h).rev = (soulOf(h).rev || 0) + 1; return true;
 }
-export const respecCost = lv => RESPEC_K * Math.max(1, lv);
+export const respecCost = lv => RESPEC_K * Math.max(1, lv) * PRICE_K[lvRank(lv)];
 export function soulRespec(h, bag, lv) {
   const T = soulOf(h), r = ranks(h); if (!spentAll(r)) return { ok: false, error: "ผังชุดนี้ว่างอยู่แล้ว" };
   const free = T.fr > 0, c = free ? 0 : respecCost(lv); if (bag.gold < c) return { ok: false, error: `ต้องใช้ทอง ${c}` };

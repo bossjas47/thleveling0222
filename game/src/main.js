@@ -1,4 +1,5 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
+import * as PR from "./price.js";
 import { CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
 import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
@@ -1607,7 +1608,7 @@ function openHunter(page) {
           return own ? { html: `<b>${mt.kind === k ? "✔ " : ""}${D.name}</b><span>${D.desc} · เร็ว ×${EX.mountSpeed(mt.lvl, k).toFixed(2)}${mt.kind === k ? " · ใช้อยู่" : " · แตะเพื่อเปลี่ยนมาขี่ตัวนี้"}</span>`, off: mt.kind === k, fn: () => { EX.mountPick(B, k); act.mounted = false; re("form")(); } }
             : D.season ? { html: `<b>${D.name}</b><span>รางวัลอันดับ 1 ของฤดูกาล</span>`, off: true, fn: () => {} }
             : D.shade ? { html: `<b>${D.name}</b><span>${me === 1 ? `ผูกเงา${MONSTERS[D.from].name}ที่ล้มในดันชั้น 70–200 แล้วจะได้มาขี่` : "เฉพาะสายเงา: ผูกเงาบอสสัตว์ยักษ์ในดันชั้น 70–200"}</span>`, off: true, fn: () => {} }
-            : { html: `<b>ซื้อ ${D.name}</b><span>${D.desc} · ${D.price} ทอง${D.feather ? ` + ขนนกฟ้า ${D.feather}` : ""}</span>`, off: B.gold < D.price || (h.feather || 0) < D.feather, fn: () => { if (EX.mountBuy(B, k)) { toast(`ได้${D.name}แล้ว กดปุ่ม "ขี่พาหนะ" ทางซ้ายของจอ`, "good"); sfx("coin"); } re("form")(); } }; }),
+            : { html: `<b>ซื้อ ${D.name}</b><span>${D.desc} · ${D.price * PR.feeK(B)} ทอง${D.feather ? ` + ขนนกฟ้า ${D.feather}` : ""}</span>`, off: B.gold < D.price * PR.feeK(B) || (h.feather || 0) < D.feather, fn: () => { if (EX.mountBuy(B, k)) { toast(`ได้${D.name}แล้ว กดปุ่ม "ขี่พาหนะ" ทางซ้ายของจอ`, "good"); sfx("coin"); } re("form")(); } }; }),
         back]); }
     if (page === "crew") { const L = EX.crewOf(B), got = EX.crewCollect(B, day); if (got.n) { toast(`ลูกน้อง ${got.n} ตัวกลับจากหาของ ได้ ${got.gold} ทอง`, "good"); sfx("coin"); }
       return choose(`ลูกน้องสะสม ${L.length}/${EX.CREW_MAX}`, `ล้มตัวหัวหน้า (โอกาส 10%) หรือผู้เฝ้าดันเจี้ยน (20%) เพื่อจับเป็นลูกน้อง อยู่กับคุณถาวรแม้เปลี่ยนร่าง · ได้ชนิดซ้ำดาวจะขึ้น (สูงสุด ${EX.STAR_MAX} ดาว) · พาออกรบได้ ${EX.TEAM_MAX} ตัว ตัวที่ออกรบได้ประสบการณ์ · ตัวที่เหลือส่งไปหาของได้ 1 วัน · การจัดทีมมีผลตอนเข้าร่างครั้งถัดไป`, [
@@ -1661,7 +1662,7 @@ function openHunter(page) {
   const qs = HN.quests(B, sim.world.seed, sim.t), next = HN.HRANK_REP[r + 1], bk = HN.bountyKind(sim.world.seed, Math.floor(sim.t / CFG.DAY)), sets = HN.setsWorn(B);
   choose(`สมาคมนักล่า · ระดับ ${HN.HRANKS[r]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}`, `แต้มสมาคม ${h.rep}${next ? ` (ระดับถัดไป ${next})` : " (สูงสุด)"} · ล่าไปแล้ว ${h.kills} ตัว · ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50% แต้ม +2)${sets.length ? " · ชุด: " + sets.join(", ") : ""} · ระดับยิ่งสูงโจมตียิ่งแรง (+2% ต่อระดับ)`, [
     ...(h.lvls >= 1 && !h.cb ? [{ html: `<b>รับของชดเชยการรีเซ็ตโลก</b><span>${hero ? `กู้เลเวลร่างนี้เป็น ${Math.max(hero.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · แต้มสกิล 2 แต้ม · ${PATHS[me].unit.name} 3 หน่วยและเสบียงให้เมือง · รับได้ครั้งเดียว` : "ต้องอยู่ในร่างผู้กล้า"}</span>`, off: !hero, fn: () => comeback() }] : []),
-    ...qs.map((q, i) => ({ html: `<b>${q.done ? "✔ " : ""}ภารกิจ: ${HN.questText(q)}</b><span>${q.done ? "รับรางวัลแล้ว" : `${Math.min(q.have, q.need)}/${q.need} · รางวัล ${q.gold} ทอง แต้มสมาคม ${q.rep}${q.have >= q.need ? " · แตะเพื่อรับ" : ""}`}</span>`, off: q.done || q.have < q.need, fn: () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); } re()(); } })),
+    ...qs.map((q, i) => ({ html: `<b>${q.done ? "✔ " : ""}ภารกิจ: ${HN.questText(q)}</b><span>${q.done ? "รับรางวัลแล้ว" : `${Math.min(q.have, q.need)}/${q.need} · รางวัล แต้มสมาคม ${q.rep}${q.have >= q.need ? " · แตะเพื่อรับ" : ""}`}</span>`, off: q.done || q.have < q.need, fn: () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); } re()(); } })),
     { html: `<b>สนามประลอง · ท้าดวล</b><span>ดวลกับเพื่อนด้วยเลเวลและของจริง แพ้ไม่ตาย ของไม่ตก · ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</span>`, fn: () => duelPick() },
     { html: `<b>หน้าต่างสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} อึด ${h.st.vit} ว่องไว ${h.st.agi} ปัญญา ${h.st.int} สัมผัส ${h.st.per}</span>`, fn: () => openStatUI(() => openHunter()) },
     { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
@@ -2126,7 +2127,7 @@ function upSkill(i) {
 // อัลติ: เลเวลจักรพรรดิ 25 เลือก 1 ใน 2 (ครั้งแรกฟรี เปลี่ยนทีหลังใช้ทอง) · ปุ่มอัลติยังเป็นค่าเริ่มต้น = ใส่ให้เอง
 function ultPicker() {
   const p = act.hero; if (!p) return; const B = act.bag, h = HN.H(B), P = PATHS[p.nation], cur = SK.ultOf(h); if (!P.ults) return;
-  choose("เลือกอัลติ", cur < 0 ? "เลือกได้ 1 ใน 2 · ครั้งแรกฟรี เปลี่ยนทีหลังใช้ทอง (ระดับที่อัปไว้อยู่ครบ)" : `เปลี่ยนอัลติใช้ ${SK.ULT_SWAP} ทอง · ระดับที่อัปไว้อยู่ครบ`,
+  choose("เลือกอัลติ", cur < 0 ? "เลือกได้ 1 ใน 2 · ครั้งแรกฟรี เปลี่ยนทีหลังใช้ทอง (ระดับที่อัปไว้อยู่ครบ)" : `เปลี่ยนอัลติใช้ ${SK.ultSwapCost(act.bag)} ทอง · ระดับที่อัปไว้อยู่ครบ`,
     P.ults.map((u, k) => ({ html: `<b>${u.name}${k === cur ? " ✔" : ""}</b><span>${u.desc}</span>`, off: k === cur, fn: () => { const why = SK.ultPick(B, p.nation, k); if (why) return toast(why, "bad"); toast(`อัลติ: ${u.name}${LD.ldOf(h).u === "u" ? " · ใส่ปุ่มอัลติให้แล้ว" : ""}`, "good"); sfx("level"); saveBag(); badgeAt = 0; openHero("skill"); } })),
     () => openHero("skill"));
 }
@@ -2191,7 +2192,7 @@ function skDetail(i) {
     <div class="sks big"><span class="ch"><small>PWR แรง</small>${now.pow}%</span><span class="ch"><small>MP มานา</small>${now.mp}</span>${now.cd ? `<span class="ch"><small>CD พัก</small>${now.cd}s</span>` : ""}</div>
     <div class="skmx"><div><b>MASTERY ${st}/5 <small>ดาวชำนาญ</small></b><span>${nextS ? `ใช้อีก ${nextS - n} ครั้งได้ดาวถัดไป` : "ครบ 5 ดาว แรงขึ้น 15%"}</span></div><i><u style="width:${nextS ? Math.round((n - prevS) / (nextS - prevS) * 100) : 100}%"></u></i></div>
     <div class="skms">ระดับ 3: มานาลด 10% · ระดับ 6: แรงขึ้นอีก 10% · ระดับ 10: พักสั้นลงอีก 7.5%</div>
-    <div class="hm-h"><span class="t">EVOLUTION <i>แขนงวิวัฒน์</i></span> <small>${fdef && fcat !== cat ? `ในร่างแปลง "${fdef.name}" เป็น${SK.CAT_NAME[fcat]} ได้ผลตามหมวดนั้น · ` : ""}เปลี่ยนทางที่เลือกแล้วใช้ ${SK.BR_SWAP} ทอง</small></div>`;
+    <div class="hm-h"><span class="t">EVOLUTION <i>แขนงวิวัฒน์</i></span> <small>${fdef && fcat !== cat ? `ในร่างแปลง "${fdef.name}" เป็น${SK.CAT_NAME[fcat]} ได้ผลตามหมวดนั้น · ` : ""}เปลี่ยนทางที่เลือกแล้วใช้ ${SK.brSwapCost(act.bag)} ทอง</small></div>`;
   SK.BR_LV.forEach((lv, k) => {
     const row = el("div", "brrow" + (L >= lv ? "" : " lock")); row.innerHTML = `<span class="brlv">LV<b>${lv}</b></span>`;
     C[k].forEach((id, c) => { const b = SK.BRANCH[id], on = br[k] === c, f2 = fdef && fcat !== cat ? SK.BRANCH[SK.BR_CAT[fcat][k][c]] : null;
@@ -2206,10 +2207,10 @@ function brPicker(i, k) {
   const p = act.hero; if (!p) return; const B = act.bag, def = skDefOf(p, i), L = SK.skLv(B, i), pal = i === SK.CLS ? 7 : p.nation, cat = SK.catOf(def.type), cur = SK.brOf(B, i)[k];
   if (L < SK.BR_LV[k]) return toast(`อัป${def.name}ถึงระดับ ${SK.BR_LV[k]} ก่อน`, "bad");
   const o = skOverlay("pick"), box = el("div", "skbox brpk"); o.appendChild(box);
-  box.innerHTML = `<button class="skx" aria-label="ปิด">✕</button><div class="brt"><small>EVOLUTION PATH · LV ${SK.BR_LV[k]} · แขนงวิวัฒน์</small><b>${def.name}</b><span>เลือก 1 ทาง${cur >= 0 ? ` · เปลี่ยนใช้ ${SK.BR_SWAP} ทอง` : " · เลือกครั้งแรกฟรี"}</span></div>`;
+  box.innerHTML = `<button class="skx" aria-label="ปิด">✕</button><div class="brt"><small>EVOLUTION PATH · LV ${SK.BR_LV[k]} · แขนงวิวัฒน์</small><b>${def.name}</b><span>เลือก 1 ทาง${cur >= 0 ? ` · เปลี่ยนใช้ ${SK.brSwapCost(act.bag)} ทอง` : " · เลือกครั้งแรกฟรี"}</span></div>`;
   const two = el("div", "brtwo"); box.appendChild(two);
   SK.BR_CAT[cat][k].forEach((id, c) => { const b = SK.BRANCH[id];
-    two.appendChild(btn(`<span class="bri"><img src="${skillIcon(b.icon, pal)}" alt=""></span><b>${b.name}</b><span>${b.desc}</span><em>${cur === c ? "เลือกอยู่" : cur >= 0 ? `เปลี่ยนเป็นทางนี้ · ${SK.BR_SWAP} ทอง` : "เลือกทางนี้"}</em>`, () => brChoose(i, k, c), { cls: "brbig" + (cur === c ? " on" : "") })); });
+    two.appendChild(btn(`<span class="bri"><img src="${skillIcon(b.icon, pal)}" alt=""></span><b>${b.name}</b><span>${b.desc}</span><em>${cur === c ? "เลือกอยู่" : cur >= 0 ? `เปลี่ยนเป็นทางนี้ · ${SK.brSwapCost(act.bag)} ทอง` : "เลือกทางนี้"}</em>`, () => brChoose(i, k, c), { cls: "brbig" + (cur === c ? " on" : "") })); });
   box.querySelector(".skx").onclick = closeSkOv;
 }
 function brChoose(i, k, c) {
@@ -2464,7 +2465,7 @@ const HPAGE = {
     g.appendChild(hmTile(ic("up", 28), "คลาสขั้นสูง", HN.advOf(B, p.cls) ? `ขั้น ${HN.advTier(B, p.cls)} · ${HN.advName(B, p.cls)}` : `เลือกได้เมื่อร่างเลเวล ${HN.ADV_LVL}`, toPage("adv"), (!HN.advOf(B, p.cls) && p.lvl >= HN.ADV_LVL) || (HN.advNext(B, p.cls) && p.lvl >= HN.advNextLv(HN.advTier(B, p.cls))) ? "!" : ""));
     g.appendChild(hmTile(ic("glory", 28), "ตื่นพลังและพาหนะ", `ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name : "ยังไม่มีพาหนะ"}`, toPage("form")));
     g.appendChild(hmTile(ic("rank", 28), "ฉายาและความสำเร็จ", `${h.got.length}/${HN.ACH.length}`, toPage("title")));
-    g.appendChild(hmTile(ic("auto", 28), "หน้าต่างสถานะ", h.frR ? "ล้างแต้มฟรี 1 ครั้ง" : `ลงแต้ม · ล้าง ${HN.RESET_G} ทอง`, () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }), h.stNw ? "!" : ""));
+    g.appendChild(hmTile(ic("auto", 28), "หน้าต่างสถานะ", h.frR ? "ล้างแต้มฟรี 1 ครั้ง" : `ลงแต้ม · ล้าง ${HN.resetCost(B)} ทอง`, () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }), h.stNw ? "!" : ""));
     { const rd = TRN.TR_IDS.filter(id => TRN.trReady(B, id)).length; g.appendChild(hmTile(ic("skill", 28), "ทักษะฝึกฝน", rd ? `พร้อมสอบ ${rd} ทักษะ` : TRN.TR_IDS.filter(id => TRN.trLv(B, id)).map(id => `${TRN.TRAIN[id].name} ${TRN.trLv(B, id)}`).join(" · "), () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }, "tr"), rd ? "!" : "")); }
   },
   skill(body, B, h, p) {
@@ -2499,17 +2500,17 @@ const HPAGE = {
       const open = SK.formOpen(B, p.nation);
       body.appendChild(hmH(`TRANSFORM <i>${P.form.name}</i>`, open ? `แตะปุ่มแปลงร่าง (ปุ่มกลมด้านบนปุ่มสกิล) หรือกด T · ${P.form.tier ? `ใช้มานา ${formMp(act, P)}` : "ไม่ใช้มานา"} · ในร่างนี้ปุ่มสกิลเปลี่ยนเป็นชุดด้านล่าง (ใช้ระดับร่วมกับช่องเดียวกัน)` : `ปลดที่เลเวลจักรพรรดิ ${SK.formReq(p.nation)}`));
       if (P.id === "dragon") {
-        const dl = SK.dragonLv(B), c = SK.dragonCost(dl), R = SK.crushR(dl);
+        const dl = SK.dragonLv(B), c = SK.dragonCost(dl, B), R = SK.crushR(dl);
         body.appendChild(hmCard(skillIcon("wing", 6), 6, "ระดับร่างมังกร", `<span class="lv">${dl}/${SK.DRAGON_MAX}</span>`, `ในร่างมังกรโจมตี ×${SK.dragonMul(dl).toFixed(2)} รับความเสียหายครึ่งเดียว แต่มานาค่อย ๆ ลด · ${R ? `ถล่มภูผาทำลายภูเขากว้าง ${R.toFixed(1)} ช่อง` : "ระดับ 50 ถล่มภูผาเริ่มทลายภูเขาได้"} · ระดับ 100 ทลายทั้งเทือก`, goBtn(dl >= SK.DRAGON_MAX ? "สูงสุด" : `อัป ${c} ทอง`, () => { if (SK.dragonUp(B)) { sfx("level"); saveBag(); } openHero(); }, "", dl >= SK.DRAGON_MAX || B.gold < c)));
       }
       P.form.skills.forEach((d, i) => body.appendChild(hmCard(skillIcon(d.type, p.nation), p.nation, d.name, `<span class="lv">ท่า ${i + 1} · ระดับ ${SK.skLv(B, SK.BOOK[i])}</span>`, `${d.desc || ""}<br><i>${d.fu ? `ความคลั่ง ${d.fu}` : `มานา ${SK.skMp(d, Math.max(1, SK.skLv(B, SK.BOOK[i])), p.lvl)}${d.tier ? ` (${SK.TIER_TH[d.tier]})` : ""}`} · พัก ${d.cd} วิ</i>`, null)));
     }
     body.appendChild(hmH("SKILL BOOST <i>เสริมสกิล</i>"));
     const g = el("div", "hm-grid"); body.appendChild(g);
-    if (P.ults && SK.ultOf(h) >= 0) g.appendChild(hmTile(ic("auto", 28), "เปลี่ยนอัลติ", `${SK.ULT_SWAP} ทอง · ระดับที่อัปไว้อยู่ครบ`, ultPicker));
+    if (P.ults && SK.ultOf(h) >= 0) g.appendChild(hmTile(ic("auto", 28), "เปลี่ยนอัลติ", `${SK.ultSwapCost(act.bag)} ทอง · ระดับที่อัปไว้อยู่ครบ`, ultPicker));
     g.appendChild(hmTile(ic("tech", 28), "รูนสลักสกิล", `มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน · เปลี่ยนธาตุและผลสกิล`, toPage("rune")));
     g.appendChild(hmTile(ic("path", 28), "แผนภูมิวิญญาณ", `เหลือ ${HN.skillLeft(h)} แต้ม · 5 สาย 65 จุด`, () => openSoulUI(() => { if ($("hmenu").style.display === "flex") openHero("skill"); }), HN.skillLeft(h) > 0 ? HN.skillLeft(h) : ""));
-    g.appendChild(hmTile(ic("auto", 28), "ล้างแต้มสกิล", "100 ทอง · คืนแต้มสกิลทั้งหมด", () => choose("ล้างแต้มสกิล", "ใช้ 100 ทอง · ทุกสกิลกลับเป็นระดับเริ่มต้น แต้มคืนมาให้อัปใหม่", [{ html: "<b>ล้างเลย</b>", off: B.gold < 100, fn: () => { if (SK.skReset(B)) { saveBag(); toast("ล้างแต้มสกิลแล้ว"); } openHero("skill"); } }, { html: "<b>ไม่ล้าง</b>", fn: () => openHero("skill") }], () => {})));
+    g.appendChild(hmTile(ic("auto", 28), "ล้างแต้มสกิล", `${SK.skResetCost(B)} ทอง · คืนแต้มสกิลทั้งหมด`, () => choose("ล้างแต้มสกิล", `ใช้ ${SK.skResetCost(B)} ทอง · ทุกสกิลกลับเป็นระดับเริ่มต้น แต้มคืนมาให้อัปใหม่`, [{ html: "<b>ล้างเลย</b>", off: B.gold < SK.skResetCost(B), fn: () => { if (SK.skReset(B)) { saveBag(); toast("ล้างแต้มสกิลแล้ว"); } openHero("skill"); } }, { html: "<b>ไม่ล้าง</b>", fn: () => openHero("skill") }], () => {})));
   },
   army(body, B, h, p) {
     if (PATHS[p.nation].id === "shadow") {                // ขุนพลเงา
@@ -2540,7 +2541,7 @@ const HPAGE = {
     const day = Math.floor(sim.t / CFG.DAY), qs = HN.quests(B, sim.world.seed, sim.t), bk = HN.bountyKind(sim.world.seed, day);
     if (h.lvls >= 1 && !h.cb) body.appendChild(hmCard(iconURL("gift"), 7, "ของชดเชยการรีเซ็ตโลก", "", `กู้เลเวลร่างนี้เป็น ${Math.max(p.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · แต้มสกิล 2 · ทหารและเสบียงให้เมือง · รับได้ครั้งเดียว`, goBtn("รับ", () => { closeHero(); comeback(); }, "green")));
     body.appendChild(hmH("ภารกิจวันนี้", `ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50%)`));
-    qs.forEach((q, i) => body.appendChild(hmCard(iconURL("quest"), 7, HN.questText(q), `<span class="lv">${Math.min(q.have, q.need)}/${q.need}</span>`, `รางวัล ${q.gold} ทอง · แต้มสมาคม ${q.rep}`,
+    qs.forEach((q, i) => body.appendChild(hmCard(iconURL("quest"), 7, HN.questText(q), `<span class="lv">${Math.min(q.have, q.need)}/${q.need}</span>`, `รางวัล แต้มสมาคม ${q.rep}`,
       q.done ? goBtn("รับแล้ว", null, "", true) : goBtn(q.have >= q.need ? "รับรางวัล" : "ยังไม่ครบ", () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); saveBag(); badgeAt = 0; } openHero(); }, "green", q.have < q.need))));
     body.appendChild(hmH("สถานที่และกิจกรรม"));
     const g = el("div", "hm-grid"); body.appendChild(g);

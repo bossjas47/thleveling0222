@@ -2,7 +2,7 @@
 // ctx = { bag, h, cls, lvl, clsName, natName, speed, atkCd, skills(), mobs: [[ชื่อ, ความเร็ว]], dash(sp), save(), sfx(k), onClose() }
 //   skills() → [{ n, t, ph, cd, mp, cat }] ค่าฐานก่อนคูณค่าสถานะ (cat: atk ตีปกติ · sum สกิลเรียก · buff · blast)
 //   tab = แท็บที่เปิดก่อน ("tr" = ทักษะฝึกฝน) · trial(id) = เข้าบททดสอบ · wall() = เวลาจริงของเครื่อง (โควตาวันนี้)
-import { STATS, MILES, MS_AT, eff, statFx, statLeft, addStats, reset, RESET_G, mods } from "./hunter.js";
+import { STATS, MILES, MS_AT, eff, statFx, statLeft, addStats, reset, RESET_G, resetCost, mods } from "./hunter.js";
 import { TRAIN, TR_IDS, TR_Q, TR_OVER, TR_L3, trOf, trLv, trProg, trToday, trCanTrial, trReady, trLockText } from "./train.js";
 
 const sv = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -189,7 +189,7 @@ function render() {
   const l = left(), pe = $("#stwPts"); pe.innerHTML = `POINTS<b>${l}</b>`; pe.classList.toggle("zero", !l);
   for (const b of root.querySelectorAll(".tab")) b.classList.toggle("on", b.dataset.t === S.tab);
   const any = used() > 0; $("#stwOk").disabled = $("#stwUndo").disabled = !any; $("#stwAuto").disabled = l < 1;
-  const rs = $("#stwReset"); rs.innerHTML = `RESET<small>${C.h.frR ? "ล้างฟรี" : `ล้าง ${RESET_G} ทอง`}</small>`; rs.disabled = any || (!C.h.frR && C.bag.gold < RESET_G) || !K.some(k => C.h.st[k] > 0);
+  const rs = $("#stwReset"); rs.innerHTML = `RESET<small>${C.h.frR ? "ล้างฟรี" : `ล้าง ${resetCost(C.bag)} ทอง`}</small>`; rs.disabled = any || (!C.h.frR && C.bag.gold < resetCost(C.bag)) || !K.some(k => C.h.st[k] > 0);
   const body = $("#stwBody"), y = body.scrollTop;
   body.innerHTML = S.tab === "st" ? stats() : S.tab === "sk" ? skills() : S.tab === "tr" ? train() : speed(); $(".win").classList.toggle("trt", S.tab === "tr");
   body.scrollTop = y;
@@ -286,8 +286,8 @@ function onClick(e) {
   }
   if (d.a === "reset") {
     const free = !!C.h.frR;
-    confirmBox("ล้างแต้มสถานะ", `แต้มทั้งหมดคืนมาให้ลงใหม่ ${free ? "<b>ครั้งนี้ฟรี</b> (ชดเชยระบบใหม่)" : `ใช้ทอง ${RESET_G}`} · แผนภูมิวิญญาณไม่หาย`, free ? "ล้างฟรี" : `ล้าง ${RESET_G} ทอง`, () => {
-      if (reset(C.bag)) { C.save(); C.sfx("click"); render(); toast("ล้างแล้ว ลงแต้มใหม่ได้เลย"); } else toast(`ทองไม่พอ ต้องใช้ ${RESET_G}`);
+    confirmBox("ล้างแต้มสถานะ", `แต้มทั้งหมดคืนมาให้ลงใหม่ ${free ? "<b>ครั้งนี้ฟรี</b> (ชดเชยระบบใหม่)" : `ใช้ทอง ${resetCost(C.bag)}`} · แผนภูมิวิญญาณไม่หาย`, free ? "ล้างฟรี" : `ล้าง ${RESET_G} ทอง`, () => {
+      if (reset(C.bag)) { C.save(); C.sfx("click"); render(); toast("ล้างแล้ว ลงแต้มใหม่ได้เลย"); } else toast(`ทองไม่พอ ต้องใช้ ${resetCost(C.bag)}`);
     });
   }
 }

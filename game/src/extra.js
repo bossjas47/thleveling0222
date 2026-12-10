@@ -1,5 +1,6 @@
 // ระบบเสริมของผู้กล้า (เก็บในกระเป๋า bag.h ติดตัวข้ามร่าง ไม่แตะสถานะโลก):
 // รูนสลักสกิล · ธาตุและปฏิกิริยา · ร่างตื่นพลัง · พาหนะ · สภาพอากาศสุดขั้ว · ท้าทายประจำวัน · ปริศนาซากโบราณ · ลานละเล่น
+import { feeK } from "./price.js";
 import { CFG } from "./config.js";
 import { hash } from "./world.js";
 
@@ -83,8 +84,8 @@ export const mountDef = bag => { const m = mountOf(bag); return m ? MOUNTS[m.kin
 export const mountSpeed = (L, kind) => (MOUNTS[kind] || MOUNTS.wolf).speed + 0.06 * (L - 1);
 export const mountCost = L => 2 * L;                // ขนนกฟ้า
 export function mountBuy(bag, kind = "wolf") {
-  const h = HX(bag), D = MOUNTS[kind], m = mountOf(bag); if (!D || D.shade || D.season || (m && m.own.includes(kind)) || bag.gold < D.price || (h.feather || 0) < D.feather) return false;
-  bag.gold -= D.price; h.feather = (h.feather || 0) - D.feather;
+  const h = HX(bag), D = MOUNTS[kind], m = mountOf(bag); if (!D || D.shade || D.season || (m && m.own.includes(kind)) || bag.gold < D.price * feeK(bag) || (h.feather || 0) < D.feather) return false;
+  bag.gold -= D.price * feeK(bag); h.feather = (h.feather || 0) - D.feather;
   if (m) { m.own.push(kind); m.kind = kind; } else h.mount = { lvl: 1, kind, own: [kind] };
   return true;
 }

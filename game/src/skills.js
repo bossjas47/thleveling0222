@@ -2,6 +2,7 @@
 // ช่อง 0..3 = สกิลประจำสาย (สายสัตว์ป่าและมังกรมีชุดสกิลร่างแปลงใช้ระดับร่วมกับช่องเดียวกัน) · ช่อง 4 = สกิลอาชีพ
 // ตำราเผ่า 8 ท่า (รอบ 3): ท่า 1-4 = ช่อง 0..3 ตามเดิม · ท่า 5-8 = ช่อง 5..8 (ข้ามช่อง 4 เซฟเก่าที่ยาว 5 ช่องจึงใช้ต่อได้) · อัลติที่เลือก = ช่อง 9
 // ไม่แตะ DOM ใช้ได้ทั้งในเกมและในชุดทดสอบ
+import { feeK } from "./price.js";
 import { CLASSES, PATHS } from "./config.js";
 import { ldOf, defLd } from "./loadout.js";
 import { gearBonus } from "./gear.js";
@@ -11,7 +12,7 @@ import { soulFx } from "./soul.js";
 export const SK_MAX = 10, CLS = 4, ULT = 9, SL_N = 10, SLOTS5 = [0, 1, 2, 3, CLS];
 export const BOOK = [0, 1, 2, 3, 5, 6, 7, 8], SLOTS = [0, 1, 2, 3, CLS, 5, 6, 7, 8, ULT];     // ท่าในตำรา 1..8 → ช่องใน h.sl · ทุกช่องที่มี
 export const SK_REQ = [1, 3, 6, 10, 1, 15, 20, 28, 36, 25];  // เลเวลจักรพรรดิที่ปลดแต่ละช่อง: ตำรา 1·3·6·10 · สกิลอาชีพ · ตำรา 15·20·28·36 · อัลติ 25
-export const ULT_SWAP = 300;                                 // เปลี่ยนอัลติที่เลือกไว้ใช้ทอง (ระดับที่อัปไว้อยู่ครบ)
+export const ULT_SWAP = 300, ultSwapCost = bag => ULT_SWAP * feeK(bag), skResetCost = bag => 100 * feeK(bag);                                 // เปลี่ยนอัลติที่เลือกไว้ใช้ทอง (ระดับที่อัปไว้อยู่ครบ)
 const freshSl = () => [1, 0, 0, 0, 1, 0, 0, 0, 0, 0];       // ช่องแรกกับสกิลอาชีพได้ระดับ 1 ฟรี
 export const bookIx = i => BOOK.indexOf(i);                  // ช่องใน h.sl → ท่าที่ในตำรา (−1 = ไม่ใช่ท่าในตำรา)
 // เผ่านี้มีช่อง i ไหม (เผ่าที่ยังไม่ได้ตำราใหม่มี 4 ท่าเดิม ไม่มีอัลติให้เลือก)
@@ -67,20 +68,20 @@ export function skWhy(bag, i, nation) {
   return "";
 }
 export function skUp(bag, i, nation) { if (skWhy(bag, i, nation)) return false; skSync(bag).sl[i]++; return true; }
-export function skReset(bag) { const h = skSync(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.sl = freshSl(); h.br = {}; return true; }
+export function skReset(bag) { const h = skSync(bag); if (bag.gold < skResetCost(bag)) return false; bag.gold -= skResetCost(bag); h.sl = freshSl(); h.br = {}; return true; }
 // อัลติ: ถึงเลเวลจักรพรรดิ 25 เลือก 1 ใน 2 (เลือกครั้งแรกฟรี เปลี่ยนทีหลังใช้ทอง) · ปุ่มอัลติยังเป็นค่าเริ่มต้นอยู่ = ใส่อัลติให้เลย
 export function ultPick(bag, nation, k) {
   const h = skSync(bag), P = PATHS[nation]; if (!P || !P.ults || !P.ults[k]) return "ไม่มีอัลติให้เลือก";
   if (empLv(h) < SK_REQ[ULT]) return `ปลดที่เลเวลจักรพรรดิ ${SK_REQ[ULT]}`;
   if (h.ul === k) return "";
-  if (ultOf(h) >= 0) { if (bag.gold < ULT_SWAP) return `เปลี่ยนอัลติใช้ ${ULT_SWAP} ทอง`; bag.gold -= ULT_SWAP; }
+  if (ultOf(h) >= 0) { if (bag.gold < ultSwapCost(bag)) return `เปลี่ยนอัลติใช้ ${ultSwapCost(bag)} ทอง`; bag.gold -= ultSwapCost(bag); }
   h.ul = k; const L = ldOf(h); if (L.u === defLd().u) L.u = "u";
   return "";
 }
 
 /* ---------- แขนงวิวัฒน์: ถึงระดับ 3 / 6 / 10 เลือกได้ 1 ใน 2 ทาง (เปลี่ยนทีหลังได้ เสียทอง) ----------
    ผลแต่ละทางเป็นชิ้นส่วนกลางที่ใช้ได้กับทุกสกิลในหมวดเดียวกัน: โจมตี · อัญเชิญ · เสริมพลัง · ควบคุม */
-export const BR_LV = [3, 6, 10], BR_SWAP = 150;
+export const BR_LV = [3, 6, 10], BR_SWAP = 150; export const brSwapCost = bag => BR_SWAP * feeK(bag);
 export const BRANCH = {
   rk:     { name: "ขยายวง",       icon: "waves",   desc: "รัศมี ระยะ และวงระเบิดของสกิลกว้างขึ้น 30%" },
   mul:    { name: "อัดแน่น",       icon: "burst",  desc: "ดาเมจของสกิลนี้ +18%" },
@@ -129,7 +130,7 @@ export function brPick(bag, i, k, c) {
   if (h.sl[i] < BR_LV[k]) return `อัปสกิลถึงระดับ ${BR_LV[k]} ก่อน`;
   if (!h.br) h.br = {}; const b = h.br[i] || (h.br[i] = [-1, -1, -1]);
   if (b[k] === c) return "";
-  if (b[k] >= 0) { if (bag.gold < BR_SWAP) return `เปลี่ยนแขนงใช้ ${BR_SWAP} ทอง`; bag.gold -= BR_SWAP; }
+  if (b[k] >= 0) { if (bag.gold < brSwapCost(bag)) return `เปลี่ยนแขนงใช้ ${brSwapCost(bag)} ทอง`; bag.gold -= brSwapCost(bag); }
   b[k] = c; return "";
 }
 // แขนงที่ถึงระดับแล้วแต่ยังไม่ได้เลือก (−1 = ไม่มี)
@@ -205,7 +206,7 @@ export function sumCap(bag, sum) {
 
 // ร่างมังกร: อัปด้วยทองทีละขั้น ถึงขั้น 100
 export const dragonLv = bag => skSync(bag).dl;
-export const dragonCost = L => 10 + 6 * L;
+export const dragonCost = (L, bag) => (10 + 6 * L) * feeK(bag);
 export const dragonMul = L => 1.25 + 0.005 * (L - 1);
 export const crushR = L => (L >= DRAGON_MAX ? 9 : L >= 50 ? 2 + (L - 50) * 0.08 : 0);   // รัศมีทำลายภูเขา (0 = ยังทำไม่ได้)
-export function dragonUp(bag) { const h = skSync(bag), c = dragonCost(h.dl); if (h.dl >= DRAGON_MAX || bag.gold < c) return false; bag.gold -= c; h.dl++; return true; }
+export function dragonUp(bag) { const h = skSync(bag), c = dragonCost(h.dl, bag); if (h.dl >= DRAGON_MAX || bag.gold < c) return false; bag.gold -= c; h.dl++; return true; }

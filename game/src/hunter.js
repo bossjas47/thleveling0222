@@ -1,5 +1,6 @@
 // สมาคมนักล่า: ความก้าวหน้าของผู้เล่นเอง (ติดตัวข้ามร่าง เก็บใน bag.h)
 // ระดับนักล่า E–S · ภารกิจสมาคมรายวันและค่าหัว · แต้มสถานะ · ผังสกิล · คลาสขั้นสูง · ชุดเซ็ต ตีบวก อัญมณี · ฉายาและความสำเร็จ
+import { rankK, feeK } from "./price.js";
 import { wlK } from "./wlevel.js";
 import { CFG, CLASSES, MONSTERS } from "./config.js";
 import { gearBonus } from "./gear.js";
@@ -119,7 +120,7 @@ export const SETS = [
 ];
 export const GEMS = { atk: ["ทับทิม", "โจมตี"], hp: ["ไพลิน", "ชีวิต"], def: ["มรกต", "กันภัย"] };
 export const MAX_UP = 10, UP_CHANCE = [1, 1, 1, 0.85, 0.7, 0.55, 0.45, 0.35, 0.25, 0.2];
-export const upPrice = it => 25 * ((it.up || 0) + 1) * (it.q + 1);
+export const upPrice = it => 25 * ((it.up || 0) + 1) * (it.q + 1) * rankK(it.q);
 export const GEM_ATK = { weapon: 1, off: 1, gloves: 1 };     // ทับทิมให้โจมตีเฉพาะอาวุธและถุงมือ · ชิ้นอื่นนับเป็นไพลิน (ชีวิต)
 const gemOf = it => (it.gem === "atk" && it.slot && !GEM_ATK[it.slot] ? "hp" : it.gem);
 export const gemBonus = (it, key) => (gemOf(it) !== key ? 0 : key === "atk" ? 3 + Math.round((it.lvl || 1) * 0.8) : key === "hp" ? 15 + (it.lvl || 1) * 4 : 2 + Math.round((it.lvl || 1) * 0.4));
@@ -261,7 +262,7 @@ export function quests(bag, seed, t) {
       const v = hash(day, i, seed + 5), ty = ["kill", "kind", "elite", "gold", "boss"][(Math.floor(hash(day, 9, seed + 5) * 4) + i) % (r >= 1 ? 5 : 4)];
       const need = ty === "kill" ? 8 + r * 4 + Math.floor(v * 6) : ty === "kind" ? 4 + r * 2 + Math.floor(v * 3) : ty === "elite" ? 1 + Math.floor(r / 2) + Math.floor(v * 2) : ty === "gold" ? 40 + r * 40 + Math.floor(v * 40) : 1;
       const kind = KINDS[Math.floor(v * KINDS.length)];
-      list.push({ ty, kind, need, have: 0, done: 0, gold: Math.round((ty === "boss" ? 120 : ty === "elite" ? 60 : 35) * (1 + r * 0.5)), rep: ty === "boss" ? 60 : ty === "elite" ? 40 : 25 });
+      list.push({ ty, kind, need, have: 0, done: 0, gold: 0, rep: ty === "boss" ? 60 : ty === "elite" ? 40 : 25 });
     }
     h.q = { day, list };
   }
@@ -270,7 +271,7 @@ export function quests(bag, seed, t) {
 export const questText = q => (q.ty === "kill" ? `ล่าสัตว์ประหลาด ${q.need} ตัว` : q.ty === "kind" ? `ล่า${MONSTERS[q.kind].name} ${q.need} ตัว` : q.ty === "elite" ? `ล้มตัวหัวหน้า ${q.need} ตัว` : q.ty === "gold" ? `หาทองจากการล่า ${q.need}` : "ล้มผู้เฝ้าดันเจี้ยน 1 ตน");
 export function claimQuest(bag, i) {
   const h = H(bag), q = h.q.list[i]; if (!q || q.done || q.have < q.need) return null;
-  q.done = 1; bag.gold += q.gold; h.rep += q.rep; h.quests++;
+  q.done = 1; h.rep += q.rep; h.quests++;
   if (!h.q.all && h.q.list.every(x => x.done)) { h.q.all = 1; h.bonus = (h.bonus || 0) + 1; q.all = 1; }   // ทำภารกิจประจำวันครบ 3 อย่าง: แต้มสถานะพิเศษ 1 แต้ม
   return q;
 }
@@ -301,7 +302,7 @@ export function upgrade(bag, it, roll) {
   return { ok: true, win: false, up: it.up || 0 };
 }
 export function socket(bag, it, key) { const h = H(bag); if (!GEMS[key] || h.gems < 1) return false; h.gems--; it.gem = key; return true; }
-export const RESET_G = 100;
-export const reset = bag => { const h = H(bag); if (!h.frR && bag.gold < RESET_G) return false; if (h.frR) h.frR = 0; else bag.gold -= RESET_G; h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; return true; };
+export const RESET_G = 100, resetCost = bag => RESET_G * feeK(bag);
+export const reset = bag => { const h = H(bag); if (!h.frR && bag.gold < resetCost(bag)) return false; if (h.frR) h.frR = 0; else bag.gold -= resetCost(bag); h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; return true; };
 // ลงแต้มหลายค่าพร้อมกัน (หน้าต่างสถานะ: กด + ไว้ก่อนแล้วยืนยัน) · ถ้าแต้มไม่พอไม่ลงเลย
 export function addStats(bag, add) { const h = H(bag); let n = 0; for (const k in add) { if (!STATS[k] || !(add[k] >= 0) || add[k] !== Math.floor(add[k])) return false; n += add[k]; } if (n < 1 || n > statLeft(h)) return false; for (const k in add) h.st[k] += add[k]; return true; }

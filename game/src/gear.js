@@ -1,6 +1,7 @@
 // อุปกรณ์แบ่งตามแรงค์ E D C B A S
 // แรงค์กำหนด: ความแรงของค่าพลังหลัก · จำนวนค่าเสริมสุ่ม (0-3) · คุณสมบัติพิเศษประจำประเภท (A ขั้นหนึ่ง S ขั้นสอง)
 // ไฟล์นี้ไม่ใช้ DOM: ตัวจำลอง เซิร์ฟเวอร์ และหน้าจอใช้ร่วมกันได้
+import { rankK } from "./price.js";
 import { elSync } from "./blade.js";
 import { perkFx, cleanWl } from "./wlevel.js";
 
@@ -200,7 +201,7 @@ export function cleanFx(it, o) {
 // ร้านอาวุธ (รอบ 6B): แรงค์ E–B ทุกประเภท ทุกแบบ · ราคาจับต้องได้ (วัดแล้ว: ล่าต่อเนื่อง 15 นาทีได้ราว 500–1,500 ทอง)
 // ของ A–S ไม่ขาย ได้จากบอสเกตหรือตีจากเศษบอสเท่านั้น · แรงค์ B ซื้อได้วันละ 1 ชิ้น
 export const SHOP_TYPES = [0, 1, 2, 3, 4, SHORT], SHOP_RANKS = [0, 1, 2, 3], SHOP_BASE = [50, 150, 400, 1200], SHOP_B_DAY = 1;
-export const shopPrice = (v, lvl, q = 2) => Math.round(SHOP_BASE[Math.max(0, Math.min(3, q | 0))] * (1 + 0.1 * (v | 0)) * (1 + Math.max(0, lvl) / 50) / 10) * 10;
+export const shopPrice = (v, lvl, q = 2) => Math.round(rankK(q) * SHOP_BASE[Math.max(0, Math.min(3, q | 0))] * (1 + 0.1 * (v | 0)) * (1 + Math.max(0, lvl) / 50) / 10) * 10;
 export function shopGear(id, ty, v, lvl, q = 2) {
   q = Math.max(0, Math.min(3, q | 0));
   const it = makeGear(rng(777 + ty * 31 + v * 7 + q * 101), id, ty, q, lvl, 4, v);
