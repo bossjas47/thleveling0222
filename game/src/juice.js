@@ -7,7 +7,7 @@ const COL = {
 };
 const DECAL = { fire: "28,16,10", frost: "190,232,255", venom: "70,150,30", shock: "60,52,20", dark: "30,14,60", none: "40,30,24" };
 const ZEL = { fire: "fire", meteor: "fire", frost: "frost", toxic: "venom", shock: "shock", dark: "dark" };
-const MAXP = 900, MAXD = 60;
+const MAXD = 60; let MAXP = 900;
 
 export function createJuice() {
   const P = [], D = [], R = [], B = [];              // อนุภาค รอยบนพื้น วงคลื่น สายฟ้า
@@ -15,7 +15,7 @@ export function createJuice() {
   const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   const part = (x, y, vx, vy, life, col, size, g, drag) => { if (P.length < MAXP) P.push({ x, y, vx, vy, life, max: life, col, size, g: g || 0, drag: drag === undefined ? 2.5 : drag }); };
   const J = {
-    get shake() { return shake; },
+    get shake() { return shake; }, set cap(v) { MAXP = v; },
     // ระเบิดธาตุ: ประกายพุ่งรอบทิศ วงคลื่น รอยบนพื้น จอสั่น
     blast(x, y, size, el) {
       const c = COL[el] || COL.none, n = Math.min(70, Math.round(14 + size * 14));

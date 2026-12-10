@@ -185,12 +185,12 @@ export function createFxLayer() {
       if (!shade.beds) { shade.beds = SHADE_BED.map(d => new Live(d.mod, d.opts)); shade.wisp = new Live(SHADE_WISP.mod, SHADE_WISP.opts); }
       shade.used = true; return shade;
     },
-    burst(x, y) { if (bursts.length < 12) bursts.push({ x, y, live: new Live(poof) }); },
-    bursts, actions,
+    burst(x, y) { if (bursts.length < (this.cap < 40 ? 5 : 12)) bursts.push({ x, y, live: new Live(poof) }); },
+    bursts, actions, cap: 40, slow: 1,             // cap/slow: ตัวคุมความลื่นปรับตอนเครื่องตามไม่ทัน
     // เอฟเฟกต์ต่อสู้: scale = พิกเซลจอต่อพิกเซลเอฟเฟกต์ (คูณกับขนาดช่อง), ang = หมุนตามทิศที่ฟัน
     spawn(kind, x, y, scale, ang = 0) {
       const d = ACTION[kind];
-      if (!d || actions.length > 40) return;
+      if (!d || actions.length >= this.cap) return;
       const live = new Live(d.mod, d.opts).pace(d); live.oy -= d.lift || 0; live.ox += d.dx || 0;
       actions.push({ x, y, scale: scale * (d.k || 1), ang, live, fps: d.fps });
     },
@@ -201,7 +201,7 @@ export function createFxLayer() {
       auraUsed.clear();
       if (shade.used) { for (const l of shade.beds) l.tick(dt, 15); shade.wisp.tick(dt, 15); shade.used = false; }
       if (w) w.tick(dt, 12);
-      for (let i = actions.length - 1; i >= 0; i--) { actions[i].live.tick(dt, actions[i].fps); if (actions[i].live.fx.done()) actions.splice(i, 1); }
+      for (let i = actions.length - 1; i >= 0; i--) { actions[i].live.tick(dt, actions[i].fps * this.slow); if (actions[i].live.fx.done()) actions.splice(i, 1); }
       for (let i = bursts.length - 1; i >= 0; i--) { bursts[i].live.tick(dt, 30); if (bursts[i].live.fx.done()) bursts.splice(i, 1); }
     },
   };
