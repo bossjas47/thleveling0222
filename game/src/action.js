@@ -607,15 +607,19 @@ function addAlly(a, kind, name, x, y, hp, dmg, speed, life, tint) {
   return u;
 }
 // ลูกน้องถาวร (a.army): ทหารเงา ศพคืนชีพ โกเลมน้ำแข็ง แมลงสาบ · ออกสนามเป็นพวกพ้องที่ชี้กลับมาที่ src
-// ทหารไฟที่อัญเชิญก่อนปรับค่า (เลือด ×1.6, ดาเมจ ×1.3, โต 1.5%/เลเวล): อัปเป็นค่าใหม่ครั้งเดียวตอนโหลดเซฟ
-// หาเลเวลตอนอัญเชิญจากดาเมจสูตรเก่า แล้วเช็กเลือดซ้ำ ถ้าไม่ตรงสูตรเก่า = ได้ค่าใหม่อยู่แล้ว ไม่แตะ
+// ทหารไฟ: สูตรเดิม (เลือด ×1.8 โต 2%/เลเวลฮีโร่, ตี ×1.67 โต 1.75%/เลเวลฮีโร่, ระดับสกิลเพิ่มขั้น) แล้วคูณตี ×10 เลือด ×5
+export const fireSt = (L, lvl) => { const d = MONSTERS.troop5, gl = 3 + Math.max(1, L || 1), v = Math.max(0, lvl || 0);
+  return { max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * v) * 5), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * (1 + 0.0175 * v) * 10 }; };
+// ทหารไฟที่อัญเชิญไว้ก่อน (สูตรเก่า: ×1.6/×1.3 โต 1.5% หรือ ×1.8/×1.67 โต 1.75%): อัปเป็นสูตรใหม่ครั้งเดียวตอนโหลดเซฟ
+// หาเลเวลฮีโร่ตอนอัญเชิญจากดาเมจตามสูตรของรุ่นนั้น แล้วเช็กเลือดซ้ำ ถ้าไม่ตรงสูตรไหนเลยไม่แตะ · fv 2 = สูตรปัจจุบัน
 export function fireUp(army) {
   const d = MONSTERS.troop5; let n = 0;
-  for (const u of army || []) if (u && u.sum === "fire" && !u.fv) {
-    u.fv = 1; const L = +((/ขั้น (\d+)/.exec(u.name || "") || [])[1]); if (!(L >= 1) || !(u.dmg > 0)) continue;
-    const gl = 3 + L, hb = d.hp * HARD_HP * (1 + 0.4 * (gl - 1)), db = d.dmg * HARD_DMG * (1 + 0.3 * (gl - 1)), lv = (u.dmg / (db * 1.3) - 1) / 0.015, lvl = Math.round(lv);
-    if (Math.abs(lv - lvl) > 1e-3 || lvl < 0 || lvl > 999 || u.max !== Math.round(hb * 1.6 * (1 + 0.02 * lvl))) continue;
-    u.max = Math.round(hb * 1.8 * (1 + 0.02 * lvl)); u.dmg = db * 1.67 * (1 + 0.0175 * lvl); n++;
+  for (const u of army || []) if (u && u.sum === "fire" && u.fv !== 2) {
+    const v0 = u.fv; u.fv = 2; const L = +((/ขั้น (\d+)/.exec(u.name || "") || [])[1]); if (!(L >= 1) || !(u.dmg > 0)) continue;
+    const gl = 3 + L, hb = d.hp * HARD_HP * (1 + 0.4 * (gl - 1)), db = d.dmg * HARD_DMG * (1 + 0.3 * (gl - 1));
+    const [hk, dk, gk] = v0 === 1 ? [1.8, 1.67, 0.0175] : [1.6, 1.3, 0.015], lv = (u.dmg / (db * dk) - 1) / gk, lvl = Math.round(lv);
+    if (Math.abs(lv - lvl) > 1e-3 || lvl < 0 || lvl > 999 || u.max !== Math.round(hb * hk * (1 + 0.02 * lvl))) continue;
+    const st = fireSt(L, lvl); u.max = Math.max(u.max, st.max); u.dmg = Math.max(u.dmg, st.dmg); n++;
   }
   return n;
 }
@@ -996,8 +1000,8 @@ function pathSkill(a, i) {
     case "firesol": {                                   // อัญเชิญทหารไฟ: อสูรเพลิงถาวรครั้งละ 2 ตน + เกราะเพลิง 10 วิ
       a.buff.thorns = 10; ev("form", p.x, p.y, 1.2);
       const left = sumLeft(a, "fire"); if (left <= 0) { say(a, p.x, p.y - 2.2, "ทหารไฟเต็มจำนวนแล้ว (ได้เกราะเพลิง)", "#ffb070"); break; }
-      const gl = 3 + L, d = MONSTERS.troop5;
-      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "fire", fv: 1, kind: "troop5", name: `อสูรเพลิง ขั้น ${L}`, max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * lvl)), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * (1 + 0.0175 * lvl), speed: d.speed + 1, tint: null };
+      const d = MONSTERS.troop5, st = fireSt(L, lvl);
+      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "fire", fv: 2, kind: "troop5", name: `อสูรเพลิง ขั้น ${L}`, max: st.max, dmg: st.dmg, speed: d.speed + 1, tint: null };
         a.army.push(u); const al = fieldUnit(a, u, p.x + fx * 1.5 + (k ? -fy : fy) * 0.9, p.y + fy * 1.5 + (k ? fx : -fx) * 0.9); ev("flame", al.x, al.y - 0.4, 1.4); }
       say(a, p.x, p.y - 2.4, "อสูรเพลิงรับใช้!", "#ffb070"); break;
     }
