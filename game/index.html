@@ -346,13 +346,15 @@
   #rallybar { left:112px; }
   @media (max-height:430px) { #bCmd { left:54px; top:174px; width:34px; height:34px; } #bCmd span { font-size:10px; } #cmdring { left:71px; top:191px; } #cmdring button { left:-19px; top:-19px; width:38px; height:38px; font-size:9.5px; transform:rotate(var(--a)) translate(92px) rotate(calc(-1 * var(--a))); } #rallybar { left:96px; } }
   /* มือซ้าย: ปุ่มสั่งการอยู่ซ้ายของปุ่มกิจกรรม (แถวเดียวกับรวมพล) แถบรวมพลเลื่อนไปซ้ายอีก วงคำสั่งกางไปทางซ้ายแทน */
-  #stage.lefty #bCmd { left:auto; right:140px; top:257px; } #stage.lefty #cmdring { left:auto; right:160px; top:277px; } #stage.lefty #rallybar { right:188px; }
+  #stage.lefty #bCmd { left:auto; right:148px; top:257px; } #stage.lefty #cmdring { left:auto; right:168px; top:277px; } #stage.lefty #rallybar { right:196px; }
   #stage.lefty #cmdring button { transform:rotate(calc(180deg - var(--a))) translate(104px) rotate(calc(var(--a) - 180deg)); }
-  @media (max-height:430px) { #stage.lefty #bCmd { right:124px; top:200px; } #stage.lefty #cmdring { right:141px; top:217px; } #stage.lefty #rallybar { right:166px; }
+  @media (max-height:430px) { #bWeek { left:58px; top:278px; }   /* จอเตี้ย: กิจกรรมไปอยู่ข้างปาร์ตี้ ไม่ตกขอบล่างบนจอสูง 360 */
+    #stage.lefty #bCmd { right:134px; top:200px; } #stage.lefty #cmdring { right:151px; top:217px; } #stage.lefty #rallybar { right:176px; }
     #stage.lefty #cmdring button { transform:rotate(calc(180deg - var(--a))) translate(92px) rotate(calc(var(--a) - 180deg)); } }
-  @media (max-width:520px) { #stage.lefty #bCmd { left:138px; right:auto; top:269px; } #stage.lefty #cmdring { left:158px; right:auto; top:289px; } #stage.lefty #rallybar { left:186px; right:auto; }
+  @media (max-width:520px) { #stage.lefty #bCmd { left:146px; right:auto; top:269px; } #stage.lefty #cmdring { left:166px; right:auto; top:289px; } #stage.lefty #rallybar { left:194px; right:auto; }
     #stage.lefty #cmdring button { transform:rotate(var(--a)) translate(104px) rotate(calc(-1 * var(--a))); } }
-  @media (max-width:520px) and (max-height:430px) { #stage.lefty #bCmd { left:auto; right:122px; top:294px; } #stage.lefty #cmdring { left:auto; right:139px; top:311px; } #stage.lefty #rallybar { left:auto; right:164px; }
+  @media (max-width:520px) and (max-height:430px) {   /* แคบและเตี้ย: ปุ่มสั่งการขึ้นไปแถวปาร์ตี้ วงคำสั่งจะได้ไม่ตกขอบล่าง */
+    #stage.lefty #bCmd { left:auto; right:132px; top:242px; } #stage.lefty #cmdring { left:auto; right:149px; top:259px; } #stage.lefty #rallybar { left:auto; right:122px; }
     #stage.lefty #cmdring button { transform:rotate(calc(180deg - var(--a))) translate(92px) rotate(calc(var(--a) - 180deg)); } }
 </style>
 <style>
