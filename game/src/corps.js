@@ -24,7 +24,7 @@ function spots(s, x, y, k) {
 }
 const place = (p, x, y) => { p.x = x + 0.5; p.y = y + 0.5; p.path = null; p.order = -1; p.state = "idle"; };
 export const itemValue = it => 20 * ((it.q || 0) + 1) * (1 + (it.lvl || 1));
-function cleanItem(it) {
+export function cleanItem(it) {
   if (!it || typeof it !== "object") return null;
   if (Number.isInteger(it.craft) && WEAPONS[it.craft]) { const o = craftItem(it.craft, ci(it.lvl, 1, 200)); if (it.up > 0) o.up = ci(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; return o; }
   if (!["weapon", "helm", "armor", "gloves", "boots", "charm"].includes(it.slot)) return null;

@@ -9,12 +9,16 @@ import { moodAll } from "./society.js";
 import { band } from "./saga.js";
 import { useEng, moraleMul, addMorale, capture } from "./siege.js";
 import { civicDmg, civicGuard } from "./civic.js";
+import { cleanItem } from "./corps.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y), YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4;
 const adult = (s, p) => (s.t - p.born) / YEAR >= CFG.ADULT_AGE;
 // พลังชีวิตและพลังโจมตีของคนในตัวจำลอง (ไม่ใช่ร่างที่ผู้เล่นสิง): ชาวบ้านอ่อน นักสู้แกร่งตามเลเวล
-// ของที่นักสู้สวม: p.gear = { weapon, armor, charm } เป็นรหัสของคราฟ
-const gearSum = (p, k) => { let v = 0; if (p.gear) for (const slot in p.gear) { const w = WEAPONS[p.gear[slot]]; if (w) v += w.item[k] || 0; } return v; };
+// ของที่นักสู้สวม: p.gear = { weapon, helm, armor, gloves, boots, charm } เป็นชิ้นของระบบเดียวกับผู้เล่น (gear.js) · เซฟเก่าเป็นรหัสคราฟ
+export const NPC_SLOTS = ["weapon", "helm", "armor", "gloves", "boots", "charm"];
+export const gearIt = g => (typeof g === "number" ? (WEAPONS[g] ? WEAPONS[g].item : null) : g && typeof g === "object" ? g : null);
+export function gearFix(p) { if (!p.gear) return; for (const k in p.gear) { const it = gearIt(p.gear[k]); if (it && NPC_SLOTS.includes(k)) p.gear[k] = typeof p.gear[k] === "number" ? JSON.parse(JSON.stringify(it)) : it; else delete p.gear[k]; } }
+const gearSum = (p, k) => { let v = 0; if (p.gear) for (const slot in p.gear) { const it = gearIt(p.gear[slot]); if (it) v += Math.round((it[k] || 0) * (1 + 0.05 * (it.up || 0))); } return v; };
 export const lifeMax = p => (30 + (p.cls ? 30 + (p.lvl || 1) * 8 : 0) + gearSum(p, "hp") + gearSum(p, "def") * 2) * (p.champ ? 2.5 : 1) * (p.elite ? 1.5 : 1);
 export const lifeOf = p => (p.life === undefined ? lifeMax(p) : p.life);
 // แม่ทัพตีแรง 2 เท่า และนักสู้ที่อยู่ใกล้แม่ทัพของตัวเอง (6 ช่อง) ตีแรงขึ้น 25%
@@ -204,14 +208,20 @@ export function dailyWorks(s, api) {
 // ตีอาวุธให้นักสู้สวม (จ่ายของจากคลัง) หรือมอบของคราฟจากกระเป๋าผู้ปกครอง (gift)
 export function armCommand(s, nat, cmd) {
   if (cmd.type !== "arm") return null;
-  const fail = error => ({ ok: false, error }), p = s.people.find(q => q.id === cmd.person), w = WEAPONS[cmd.item | 0];
+  const fail = error => ({ ok: false, error }), p = s.people.find(q => q.id === cmd.person);
   if (!p || !p.alive || p.nation !== nat.id) return fail("ไม่ใช่ประชากรของคุณ");
   if (!p.cls || p.undead) return fail("ต้องเป็นนักสู้ที่มีอาชีพแล้ว");
+  if (cmd.it && typeof cmd.it === "object") {         // มอบชิ้นใดก็ได้จากกระเป๋าผู้ปกครอง (เซิร์ฟเวอร์ตรวจค่าใน vet ก่อนถึงนี่)
+    const it = cleanItem(cmd.it); if (!it || !NPC_SLOTS.includes(it.slot)) return fail("ของชิ้นนี้สวมไม่ได้");
+    if (!p.gear) p.gear = {}; p.gear[it.slot] = it; p.life = undefined;
+    return { ok: true, name: it.name, who: p.name };
+  }
+  const w = WEAPONS[cmd.item | 0];
   if (!w || !Number.isInteger(cmd.item)) return fail("ไม่มีของชิ้นนี้");
   if (!s.buildings.some(b => b.nation === nat.id && b.type === "smith")) return fail("ต้องมีโรงตีเหล็กก่อน");
   if (rulerRank(nat) < w.rank) return fail(rankNeed(w.rank));
   if (!cmd.gift) { for (const k in w.cost) if ((nat[k] || 0) < w.cost[k]) return fail(`ของในคลังไม่พอสำหรับ${w.item.name}`); for (const k in w.cost) nat[k] -= w.cost[k]; }
   if (!p.gear) p.gear = {};
-  p.gear[w.item.slot] = w.id; p.life = undefined;
+  p.gear[w.item.slot] = JSON.parse(JSON.stringify(w.item)); p.life = undefined;
   return { ok: true, name: w.item.name, who: p.name };
 }

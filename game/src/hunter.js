@@ -1,5 +1,6 @@
 // สมาคมนักล่า: ความก้าวหน้าของผู้เล่นเอง (ติดตัวข้ามร่าง เก็บใน bag.h)
 // ระดับนักล่า E–S · ภารกิจสมาคมรายวันและค่าหัว · แต้มสถานะ · ผังสกิล · คลาสขั้นสูง · ชุดเซ็ต ตีบวก อัญมณี · ฉายาและความสำเร็จ
+import { wlK } from "./wlevel.js";
 import { CFG, CLASSES, MONSTERS } from "./config.js";
 import { gearBonus } from "./gear.js";
 import { hash } from "./world.js";
@@ -122,7 +123,7 @@ export const upPrice = it => 25 * ((it.up || 0) + 1) * (it.q + 1);
 export const GEM_ATK = { weapon: 1, off: 1, gloves: 1 };     // ทับทิมให้โจมตีเฉพาะอาวุธและถุงมือ · ชิ้นอื่นนับเป็นไพลิน (ชีวิต)
 const gemOf = it => (it.gem === "atk" && it.slot && !GEM_ATK[it.slot] ? "hp" : it.gem);
 export const gemBonus = (it, key) => (gemOf(it) !== key ? 0 : key === "atk" ? 3 + Math.round((it.lvl || 1) * 0.8) : key === "hp" ? 15 + (it.lvl || 1) * 4 : 2 + Math.round((it.lvl || 1) * 0.4));
-export const itemStat = (it, key) => Math.round((it[key] || 0) * (1 + 0.05 * (it.up || 0))) + gemBonus(it, key);
+export const itemStat = (it, key) => Math.round((it[key] || 0) * (1 + 0.05 * (it.up || 0)) * wlK(it)) + gemBonus(it, key);     // ตีบวก +5%/ขั้น · เลเวลอาวุธ +3%/เลเวล
 
 export const ACH = [
   { id: "k1", name: "นักล่าฝึกหัด", desc: "ล่าสัตว์ประหลาด 25 ตัว", ok: h => h.kills >= 25 },

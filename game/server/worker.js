@@ -5,7 +5,8 @@ import { DurableObject } from "cloudflare:workers";
 import STATIC from "./static.gen.js";
 import { CFG, NATIONS, CLASSES } from "../src/config.js";
 import { generateWorld } from "../src/world.js";
-import { RANKS, RANK_MAX, gearUp, cleanFx } from "../src/gear.js";
+import { RANKS, RANK_MAX, gearUp, cleanFx, offOK } from "../src/gear.js";
+import { legOf } from "../src/legend.js";
 import { MAT_DAY, LOOT_IRON, LOOT_ESS, salvageAll } from "../src/blade.js";
 import { allied } from "../src/society.js";
 import { weekNow } from "../src/weekly.js";
@@ -226,7 +227,9 @@ export class World extends DurableObject {
     if (it.slot === "weapon") { o.atk = int(it.atk, 0, Math.round(2.65 * k)); const df = int(it.def, 0, Math.round(0.5 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (df) o.def = df; if (hp) o.hp = hp; } else if (it.slot === "armor") { o.def = int(it.def, 0, Math.round(k)); o.hp = int(it.hp, 0, Math.round(6 * k)); } else if (it.slot !== "charm") { const at = int(it.atk, 0, Math.round(k)), df = int(it.def, 0, Math.round(0.6 * k)), hp = int(it.hp, 0, Math.round(5 * k)); if (at) o.atk = at; if (df) o.def = df; if (hp) o.hp = hp; } else { o.hp = int(it.hp, 0, Math.round(10 * k)); o.atk = int(it.atk, 0, Math.round(0.8 * k)); }
     if (Number.isInteger(it.craft)) o.craft = int(it.craft, 0, 89);
     if (it.up) o.up = int(it.up, 0, 10); if (["atk", "hp", "def"].includes(it.gem)) o.gem = it.gem; if (Number.isInteger(it.set)) o.set = int(it.set, 0, 9);   // ตีบวก อัญมณี ชุดเซ็ต ต้องอยู่ครบ
-    return cleanFx(it, o);                        // ประเภท ค่าเสริมตามแรงค์ (ไม่เกินเพดาน)
+    cleanFx(it, o);                               // ประเภท ค่าเสริมตามแรงค์ (ไม่เกินเพดาน)
+    const L = legOf(it); if (L && o.ty === L.ty && o.q >= L.q) { o.lg = it.lg; o.name = L.name; }   // อาวุธตำนาน: ประเภทและแรงค์ต้องตรงตาราง ชื่อตามตาราง
+    return o;
   }
   // กระเป๋าที่เครื่องผู้เล่นส่งมาเก็บ: ทองเพิ่มได้ไม่เกินที่หาได้จริงตามเวลา ของแต่ละชิ้นต้องอยู่ในช่วงที่เกมสุ่มให้ได้
   cleanSave(d, c, pl) {
@@ -241,7 +244,7 @@ export class World extends DurableObject {
     const keep = (v, max) => { try { const j = JSON.stringify(v); return j && j.length < max ? JSON.parse(j) : null; } catch { return null; } };
     const h = b.h && typeof b.h === "object" ? keep(b.h, 60000) : null; if (h) bag.h = h; else if (old && old.h) bag.h = old.h;
     if (b.pet && typeof b.pet === "object" && typeof b.pet.kind === "string") bag.pet = { kind: b.pet.kind.slice(0, 16), lvl: int(b.pet.lvl, 1, MAXL + 20), max: int(b.pet.max, 1, 1e6), dmg: clamp(Number(b.pet.dmg) || 1, 1, 1e5) };
-    for (const slot of ["weapon", "off", "helm", "armor", "gloves", "boots", "charm", "charm2"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === (slot === "charm2" ? "charm" : slot === "off" ? "weapon" : slot) && (slot !== "off" || it.ty === 12)) bag.eq[slot] = it; }   // มือรองรับเฉพาะดาบสั้น
+    for (const slot of ["weapon", "off", "helm", "armor", "gloves", "boots", "charm", "charm2"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === (slot === "charm2" ? "charm" : slot === "off" ? "weapon" : slot) && (slot !== "off" || offOK(it))) bag.eq[slot] = it; }   // มือรองรับเฉพาะดาบสั้น
     pl.saveAt = now; pl.credit = 0; pl.debit = 0;
     // ลูกน้องถาวร: ทหารเงา ศพคืนชีพ โกเลม แมลงสาบ (เก็บเฉพาะค่าที่ใช้ และจำกัดจำนวน)
     const SUM = ["shadow", "undead", "golem", "roach", "fire"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 400).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
@@ -292,6 +295,7 @@ export class World extends DurableObject {
       if (cmd.type === "cwPush") { if (now - (pl.cwAt || 0) < 1500 || Math.hypot(hero.x - w.x, hero.y - w.y) > CW_R + 3) return false; pl.cwAt = now; }
       else { const T = cwTowers(this.sim.nations[w.d])[Math.floor(Number(cmd.i))]; if (!T || now - (pl.cwhAt || 0) < 350 || Math.hypot(hero.x - T.x, hero.y - T.y) > 16) return false; pl.cwhAt = now; cmd.dmg = clamp(Math.round(Number(cmd.dmg) || 0), 0, 600 + lvl * 90); }
     }
+    if (cmd.type === "arm" && cmd.it !== undefined) { cmd.it = this.cleanItem(cmd.it, 213); if (!cmd.it) return false; }   // มอบของให้นักสู้: ค่าต้องผ่านการตรวจ
     if (cmd.type === "mkSell") { cmd.it = this.cleanItem(cmd.it, 213); cmd.price = clamp(Math.floor(Number(cmd.price) || 0), 1, 1e8); }   // ตลาด: ของต้องผ่านการตรวจค่า
     if (cmd.type === "mkBuy") { const mk = this.sim.realm && this.sim.realm.mk, L = mk && mk.list.find(l => l.id === Math.floor(Number(cmd.id))), g = pl && pl.save && pl.save.bag ? pl.save.bag.gold || 0 : 0; if (L && g < L.price) cmd.poor = 1; else delete cmd.poor; }
     if (cmd.type === "raise") { const sl = pl && pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.sl; cmd.sk = clamp(Math.floor(Number(cmd.sk) || 0), 0, Array.isArray(sl) ? clamp(Math.floor(Number(sl[0]) || 1), 1, 10) : 1); }   // เลเวลสกัดเงาไม่เกินที่เซฟไว้

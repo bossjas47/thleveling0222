@@ -70,6 +70,8 @@ BUILD.pillar = { name: "เสาชำระ", wood: 40, stone: 80, gold: 80, w
 BUILD.academy = { name: "สำนักปราชญ์", wood: 60, stone: 80, gold: 100, work: 1200, rank: 1, desc: "มีคนประจำจึงได้แต้มวิจัย ใช้ปลดล็อกวิทยาการ (รวมเวทเมืองเดิม เช่น เวทคุ้มเมือง สมุนไพรหลวง)" };
 // โรงช่าง: รวมโรงทอผ้า โรงบ่มไวน์ และร้านเพชรพลอยเดิม ผลิตได้ทีละอย่าง (b.make)
 BUILD.workshop = { name: "โรงช่าง", wood: 50, stone: 20, gold: 30, work: 700, rank: 1, desc: "ผลิตของฟุ่มเฟือยทีละอย่าง เลือกได้ที่การ์ดอาคาร: ผ้า (ใช้ขนจากคอกสัตว์) ไวน์ (ใช้อาหาร) หรือเครื่องประดับ (ใช้อัญมณีกับทอง)" };
+// รอบ 6B: ทุกอาคารใช้ทองด้วย (บ้านก็ด้วย) · อาคารที่ตั้งราคาทองไว้แล้วคงเดิม
+for (const [k, g] of Object.entries({ house: 10, farm: 3, store: 10, camp: 20, quarry: 10, mine: 20, market: 25, smith: 30, healer: 15, well: 5, wall: 20, bakery: 15, academy: 30, tower: 30, sawmill: 15, ranch: 15 })) if (BUILD[k] && !BUILD[k].gold) BUILD[k].gold = g;
 export const MAKES = { cloth: "ผ้า", wine: "ไวน์", jewel: "เครื่องประดับ" };
 // อาคารเดิมที่ถูกรวม (เมืองรอบ 4): ชนิดเดิม → [ชนิดใหม่, ขั้นอย่างน้อย, ของที่โรงช่างผลิต] · แปลงครั้งเดียวตอนโหลดใน merge.js
 export const MERGED = { granary: ["store", 1], bank: ["market", 3], shaft: ["mine", 2], watch: ["tower", 1], armory: ["dojo", 2], hospital: ["healer", 2], weaver: ["workshop", 1, "cloth"], winery: ["workshop", 1, "wine"], jeweler: ["workshop", 1, "jewel"] };

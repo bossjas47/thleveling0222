@@ -3,10 +3,11 @@
 import { steward } from "./brain.js";
 import { dungeonCleared, hasSiege } from "./frontier.js";
 import { stepGate } from "./saga.js";
-import { CFG, PATHS, BUILD, RULER, TECH, OFFICES, VASSALS_TO_WIN, MONSTERS, counter, PATH_MAX, PATH_UP, PATH_TIERS } from "./config.js";
+import { CFG, WEAPONS, PATHS, BUILD, RULER, TECH, OFFICES, VASSALS_TO_WIN, MONSTERS, counter, PATH_MAX, PATH_UP, PATH_TIERS } from "./config.js";
 import { relate, allied, relOf, unitBonus, vetBonus, moodAll } from "./society.js";
 import { passable } from "./world.js";
 import { grandBoss } from "./grand.js";
+import { armCommand, gearIt } from "./war.js";
 
 const DAY = CFG.DAY, YEAR = DAY * CFG.DAYS_PER_SEASON * 4;
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -40,7 +41,7 @@ export const bound = (s, a, b) => s.realm.lord[a] === b || s.realm.lord[b] === a
 export const seasonYear = s => Math.floor((s.t - s.realm.t0) / YEAR) + 1;
 export const maxHp = (nat, b) => (b.kind === "wall" || b.kind === "palisade" ? 300 : b.kind === "gate" ? 200 : 100) * lv(b) * (knows(nat, "masonry") ? 1.5 : 1);
 // ราคาอัปเกรดจากระดับปัจจุบันไประดับถัดไป
-export function upCost(b) { const d = BUILD[b.kind], k = lv(b); return { wood: Math.max(10, d.wood) * k, stone: Math.max(10, d.stone || 0) * k, gold: 20 * k }; }
+export function upCost(b) { const d = BUILD[b.kind], k = lv(b); return { wood: Math.max(10, d.wood) * k, stone: Math.max(10, d.stone || 0) * k, gold: (20 + (d.gold || 0)) * k * k }; }      // 6B: ทองขึ้นเป็นทวีคูณตามขั้น (ขั้น 1→2 ×1 · 2→3 ×4)
 // เมืองรอบ 4: อาคารทุกชนิดอัปได้ 3 ขั้น (ยกเว้นกำแพงช่อง ประตู เสาชำระ เมืองรอง มหาวิหาร ซึ่งมีระบบของตัวเอง)
 export const UPGRADABLE = { house: 1, farm: 1, store: 1, camp: 1, quarry: 1, mine: 1, smith: 1, healer: 1, well: 1, wall: 1, bakery: 1, academy: 1,
   market: 1, tower: 1, siege: 1, temple: 1, port: 1, tavern: 1, sawmill: 1, dojo: 1, monument: 1, ranch: 1, stable: 1, workshop: 1 };
@@ -187,6 +188,17 @@ function aiRealm(s, api, nat) {
   if (s.t % DAY === 0 && nat.gold > 150) {
     const b = s.buildings.find(q => q.nation === nat.id && UPGRADABLE[q.type] && q.type !== "wall" && lv(q) < (knows(nat, "architecture") ? 3 : 2) && rulerRank(nat) >= lv(q));
     if (b) { const c = upCost(b); if (nat.wood >= c.wood + 40 && nat.stone >= c.stone && nat.gold >= c.gold + 100) upgrade(s, nat, b, c); }
+  }
+  if (s.t % DAY === 720 && nat.gold > 400) aiArm(s, nat);
+}
+// 6B/6A-5: AI ใช้ทองตีของให้นักสู้ วันละ 1 ชิ้น (เก็บทองสำรอง 300) · ชิ้นแรงค์สูงสุดที่ยศถึงและคลังพอจ่าย
+function aiArm(s, nat) {
+  if (!s.buildings.some(b => b.nation === nat.id && b.type === "smith" && !b.broken)) return;
+  const rr = rulerRank(nat), fs = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.undead && !p.controlled).sort((a, b) => (b.lvl || 1) - (a.lvl || 1) || a.id - b.id).slice(0, 12);
+  for (const p of fs) for (const slot of ["weapon", "armor", "charm"]) {
+    const cur = gearIt((p.gear || {})[slot]), cq = cur ? cur.q : -1;
+    let best = null; for (const w of WEAPONS) if (w.item.slot === slot && w.rank <= rr && w.item.q > cq && Object.keys(w.cost).every(k => (nat[k] || 0) >= w.cost[k] + (k === "gold" ? 300 : 0)) && (!best || w.item.q > best.item.q || (w.item.q === best.item.q && (w.cost.gold || 0) < (best.cost.gold || 0)))) best = w;
+    if (best && armCommand(s, nat, { type: "arm", person: p.id, item: best.id }).ok) return;
   }
 }
 function upgrade(s, nat, b, c) {

@@ -735,8 +735,11 @@ console.log("ผ่าน");
     const g = s.people.find(p => p.nation === 1 && p.alive && p.cls && !p.champ && !p.undead); const m0 = lifeMax(g);
     if (command(s, { type: "arm", nation: 1, person: g.id, item: 999 }).ok) throw new Error("ของไม่มีต้องสวมไม่ได้");
     if (!s.buildings.some(b => b.nation === 1 && b.type === "smith")) bld(1, "smith", 12, 12);
-    A.wood = 500; A.iron = 500; A.gold = 500; const gg = A.gold; let ra = command(s, { type: "arm", nation: 1, person: g.id, item: 2 }); if (!ra.ok || g.gear.weapon !== 2 || !(A.gold < gg)) throw new Error("ตีอาวุธให้นักสู้ไม่ได้ " + ra.error);
+    A.wood = 500; A.iron = 500; A.gold = 500; const gg = A.gold; let ra = command(s, { type: "arm", nation: 1, person: g.id, item: 2 }); if (!ra.ok || g.gear.weapon.craft !== 2 || !(A.gold < gg)) throw new Error("ตีอาวุธให้นักสู้ไม่ได้ " + ra.error);
     const armor = WEAPONS.find(w => w.item.slot === "armor" && w.rank === 0 && w.tier === 3); ra = command(s, { type: "arm", nation: 1, person: g.id, item: armor.id, gift: true }); if (!ra.ok || !(lifeMax(g) > m0)) throw new Error("เกราะต้องเพิ่มพลังชีวิต");
+    { const GR = await import("../src/gear.js"), m1 = lifeMax(g); ra = command(s, { type: "arm", nation: 1, person: g.id, it: GR.makeGear(GR.rng(3), 77, 9, 4, 20) }); if (!ra.ok || !g.gear.helm || g.gear.helm.q !== 4 || !(lifeMax(g) > m1)) throw new Error("6A-5: มอบหมวกแรงค์ A จากกระเป๋าให้นักสู้ไม่ได้ " + ra.error);
+      if (command(s, { type: "arm", nation: 1, person: g.id, it: { slot: "pants", atk: 9e9 } }).ok) throw new Error("6A-5: ของแปลกต้องสวมไม่ได้");
+      const z = { gear: { weapon: 2, armor: 9999, junk: 3 } }; const { gearFix } = await import("../src/war.js"); gearFix(z); if (z.gear.weapon.craft !== 2 || z.gear.armor || z.gear.junk) throw new Error("6A-5: แปลงของนักสู้เซฟเก่าผิด"); }
     const civ = s.people.find(p => p.nation === 1 && p.alive && !p.cls); if (civ && command(s, { type: "arm", nation: 1, person: civ.id, item: 2 }).ok) throw new Error("ชาวบ้านต้องสวมไม่ได้");
     const N0 = s.nations[1]; const hp = s.people.find(p => p.nation === 1 && p.alive && p.cls); hp.controlled = true; N0.popCap = N0.pop + 5; N0.raisedDay = 0; const rr = command(s, { type: "raise", nation: 1, kind: "wolf" });
     if (PATHS[1].noBirth) { if (!rr.ok || !s.people.some(p => p.shade === "wolf")) throw new Error("เงาต้องจำร่างเดิม " + rr.error); } hp.controlled = false; }
@@ -1179,7 +1182,7 @@ console.log("ผ่าน");
   for (let ty = 0; ty < 12; ty++) for (let q = 0; q <= 5; q++) {
     const it = GR.makeGear(rand, ty * 10 + q, ty, q, 20), k = GR.RANKS[q].k * (1 + 20 * 0.25), C = caps[it.slot];
     ok(it.slot === GR.TYPES[ty].slot && it.name === GR.gearName(ty, q, it.v), "ชื่อและช่องต้องตามประเภท");
-    ok(Object.keys(it.fx || {}).length === Math.max(0, GR.RANKS[q].subs + GR.varOf(it).dsub), `แรงค์ ${GR.RANKS[q].id} ต้องมีค่าเสริม ${GR.RANKS[q].subs} อย่าง (ตามแบบ)`);
+    ok(Object.keys(it.fx || {}).length === Math.max(GR.varOf(it).fix ? 1 : 0, GR.RANKS[q].subs + GR.varOf(it).dsub), `แรงค์ ${GR.RANKS[q].id} ต้องมีค่าเสริม ${GR.RANKS[q].subs} อย่าง (ตามแบบ)`);
     ok((it.atk || 0) <= Math.round(C[0] * k) && (it.def || 0) <= Math.round(C[1] * k) && (it.hp || 0) <= Math.round(C[2] * k), `${it.name} ค่าพลังเกินเพดานเซิร์ฟเวอร์`);
     for (const key in it.fx || {}) ok(GR.POOL[it.slot].includes(key) && it.fx[key] <= GR.affixCap(key, q), `${it.name} ค่าเสริม ${key} ผิด`);
     ok((GR.spOf(it) !== null) === (q >= 4), "คุณสมบัติพิเศษต้องมีเฉพาะแรงค์ A S");
@@ -1360,12 +1363,12 @@ console.log("ผ่าน");
     for (let t = 0; t < 10; t += 0.05) { p.hp = ACT.maxHp(a, p); m.x = p.x + 1; m.y = p.y; ACT.update(a, 0.05, I({ attack: true })); }
     const mh = ACT.maxHp(a, p); ACT.leave(a); p.cls = c0; return { d: (1e7 - m.hp) / 10, mh };
   };
-  const sw = GR.makeGear(r, 850, 0, 2, 20), ax = GR.makeGear(r, 851, 1, 2, 20), dS = dps("sword", { weapon: sw }), dSo = dps("sword", { weapon: sw, off: sh[5] }), dSs = dps("sword", { weapon: sw, off: sw }), dSx = dps("sword", { weapon: sw, off: ax });
+  const sw = GR.makeGear(r, 850, 0, 2, 20), ax = GR.makeGear(r, 851, 1, 2, 20), dS = dps("sword", { weapon: sw }), dSo = dps("sword", { weapon: sw, off: sh[5] }), dSc = dps("sword", { weapon: sw, off: sh[2] }), dSs = dps("sword", { weapon: sw, off: sw }), dSx = dps("sword", { weapon: sw, off: ax });
   const dG = dps("great", { weapon: sw }), dGo = dps("great", { weapon: sw, off: sh[5] }), d1 = dps("saber", { weapon: sh[2] }), d2 = dps("saber", { weapon: sh[2], off: sh[2] }), dA = dps("assassin", { weapon: sw }), dAo = dps("assassin", { weapon: sw, off: sh[2] });
   ok(dGo.d === dG.d && dGo.mh === dG.mh, "ช่องมือรองต้องไม่นับในสายที่ถือสองมือไม่ได้");
   ok(dSx.d === dS.d && dSx.mh === dS.mh, "ขวานในมือรองต้องไม่นับ");
-  ok(dSo.d > dS.d * 1.3 && dSs.d > dS.d * 1.3, `สายดาบถือดาบสั้นหรือดาบมือรองต้องฟันซ้ำ (${dS.d} → ${dSo.d} / ${dSs.d})`);
-  ok(d2.d > d1.d * 1.3 && dAo.d > dA.d * 1.3, `กระบี่และแอสซาซินมือรองต้องฟันซ้ำ (${d1.d} → ${d2.d} · ${dA.d} → ${dAo.d})`);
+  ok(dSo.d > dS.d * 1.2 && dSs.d > dS.d * 1.2 && dSc.d > dS.d * 1.2 && dSc.d < dS.d * 1.6 && dSs.d < dS.d * 1.6, `สายดาบถือดาบสั้นหรือดาบมือรองต้องฟันซ้ำ แรงค์เท่ากันไม่เกิน +60% (${dS.d} → S ${dSo.d} / C ${dSc.d} / ดาบ ${dSs.d})`);
+  ok(d2.d > d1.d * 1.2 && dAo.d > dA.d * 1.2 && dAo.d < dA.d * 1.6, `กระบี่และแอสซาซินมือรองต้องฟันซ้ำ (${d1.d} → ${d2.d} · ${dA.d} → ${dAo.d})`);
   // เดินผ่านบ้านเมืองอื่นตอน "ตาม" ไม่ตี · สั่ง "บุก" ถึงตี
   for (let i = 0; i < 4000; i++) step(s);
   { const b = s.buildings.find(q => q.nation === 3 && q.type === "house" && !q.broken), p = s.people.find(q => q.alive && q.nation === 0 && !q.controlled && !q.undead && !q.child); if (p && !p.cls) { p.cls = "sword"; p.lvl = 1; }       // ชาวบ้านไม่มีอาชีพนักสู้แล้ว ให้อาชีพก่อนสิงร่าง (เหมือนคำสั่ง possess)
@@ -1663,18 +1666,18 @@ console.log("ผ่าน");
     ok(ACT.dashDist(1.4) > ACT.dashDist(1.0) + 2, "อัปความเร็วแล้วแดชไกลขึ้น");
     a.dashCd = 0; a.dashT = 0; a.mp = 3; ACT.update(a, 1 / 30, { mx: 0, my: 0, dash: true }); ok(!(a.dashT > 0), "มานาไม่พอแดชไม่ได้"); ACT.leave(a); }
   // อาวุธ 3 แบบต่อแรงค์ต่อประเภท
-  { const cnt = [0, 0, 0], names = new Set();
+  { const cnt = Array(GR.V_N).fill(0), names = new Set();
     for (let id = 1; id <= 900; id++) { const ty = [0, 1, 2, 3, 4, 12][id % 6], q = Math.floor(id / 6) % 6, it = GR.makeGear(GR.rng(id), id, ty, q, 20); cnt[it.v | 0]++; names.add(it.name);
       const base = GR.makeGear(GR.rng(id), id, ty, q, 20, 4, 0); if (it.v === 1) ok(it.atk > base.atk, "สายพลังโจมตีสูงกว่า"); if (it.v === 2) ok(it.atk < base.atk && Object.keys(it.fx || {}).length >= Object.keys(base.fx || {}).length, "สายเทคนิคค่าเสริมมากกว่า"); }
-    ok(cnt.every(c => c > 200), `อาวุธต้องสุ่มได้ทั้ง 3 แบบ (${cnt})`); ok(names.size >= 90, `ชื่ออาวุธต้องหลากหลาย (${names.size})`);
+    ok(cnt.every(c => c > 120), `อาวุธต้องสุ่มได้ทุกแบบ (${cnt})`); ok(names.size >= 90, `ชื่ออาวุธต้องหลากหลาย (${names.size})`);
     const arm = GR.makeGear(GR.rng(5), 5, 6, 3, 10); ok(!arm.v && arm.name === GR.TYPES[6].names[3], "ของที่ไม่ใช่อาวุธไม่มีแบบ");
     const it = GR.makeGear(GR.rng(9), 9, 1, 5, 40, 4, 2), o = GR.cleanFx(it, { slot: "weapon", q: 5 }); ok(o.v === 2 && Object.keys(o.fx).length === 4, "เซิร์ฟเวอร์ต้องเก็บแบบและค่าเสริม 4 อย่าง"); }
-  // ร้านอาวุธหลวง
-  { for (const ty of GR.SHOP_TYPES) for (let v = 0; v < 3; v++) { const it = GR.shopGear(1, ty, v, 50), pr = GR.shopPrice(v, 50);
-      ok(it.q === 5 && it.slot === "weapon" && it.lvl === 50 && pr >= 1e6 && Object.entries(it.fx).every(([k, x]) => x === GR.affixCap(k, 5)), `ของร้านต้องแรงค์ S ค่าเสริมสูงสุด ราคา ≥ 1 ล้าน (${it.name} ${pr})`);
-      ok(JSON.stringify(GR.shopGear(77, ty, v, 50).fx) === JSON.stringify(it.fx) && GR.shopGear(77, ty, v, 50).el === it.el, "ของที่ได้ต้องตรงกับตัวอย่างในร้าน"); }
-    ok(GR.shopPrice(0, 1) >= 1e6 && GR.shopPrice(2, 100) > GR.shopPrice(0, 100), "ราคาแพงขึ้นตามแบบและเลเวล"); }
-  console.log("ชุด 1: มอนถ้ำปาร์ตี้ตรงกัน · วิ่งเร็ว/แดช · อาวุธ 3 แบบ · ร้านอาวุธหลวง: ผ่าน");
+  // ร้านอาวุธ (6B): E–B ราคาจับต้องได้ ไม่มี A–S
+  { for (const ty of GR.SHOP_TYPES) for (const q of GR.SHOP_RANKS) for (let v = 0; v < GR.V_N; v++) { const it = GR.shopGear(1, ty, v, 10, q), pr = GR.shopPrice(v, 10, q);
+      ok(it.q === q && q <= 3 && it.slot === "weapon" && it.lvl === 10 && !it.set && pr >= 50 && pr <= 3000, `ของร้านต้องแรงค์ E–B ราคาไม่เกิน 3,000 (${it.name} ${pr})`);
+      ok(JSON.stringify(GR.shopGear(77, ty, v, 10, q).fx) === JSON.stringify(it.fx), "ของที่ได้ต้องตรงกับตัวอย่างในร้าน"); }
+    ok(GR.shopPrice(0, 5, 2) <= 500 && GR.shopPrice(0, 5, 0) < GR.shopPrice(0, 5, 1) && GR.shopPrice(0, 5, 3) > GR.shopPrice(0, 5, 2) && GR.shopPrice(2, 5, 2) > GR.shopPrice(0, 5, 2), "ราคาตามแรงค์ แบบ · แรงค์ C ไม่เกิน 500"); }
+  console.log("ชุด 1: มอนถ้ำปาร์ตี้ตรงกัน · วิ่งเร็ว/แดช · อาวุธหลายแบบ · ร้านอาวุธ E–B: ผ่าน");
 }
 // ---------- ชุด 2: สายเงาใหม่ · ขุนพลเงา · ก้าวเงา · ร่างราชันย์เงา ----------
 {

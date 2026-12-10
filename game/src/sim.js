@@ -13,7 +13,7 @@ import { dailySiege, siegeCommand } from "./siege.js";
 import { stepCivic, dailyCivic, civicCommand, civicWalk } from "./civic.js";
 import { wound as woundP } from "./war.js";
 import { stepCorps, dailyCorps, corpsCommand } from "./corps.js";
-import { stepAssault, mend, warCommand, dailyTowns, ambush, dailyWorks, armCommand } from "./war.js";
+import { stepAssault, mend, warCommand, dailyTowns, ambush, dailyWorks, armCommand, gearFix } from "./war.js";
 import { stepSaga, dailySaga, sagaCommand, band, unfaith } from "./saga.js";
 import { retire } from "./retire.js";
 import { mergeBuildings } from "./merge.js";
@@ -377,22 +377,22 @@ function chooseJob(s, p, season) {
 function buildJob(s, p, nat, forced) {
   const n = s.world.n;
   let sites = liveSites(s, nat);
-  if (!sites.length && nat.autoBuild && nat.pop >= nat.popCap - (PATHS[nat.id].noBirth ? 6 : 2) && nat.wood >= BUILD.house.wood) {      // เงาต้องมีบ้านว่างไว้รับเงาที่สกัดมา
+  if (!sites.length && nat.autoBuild && nat.pop >= nat.popCap - (PATHS[nat.id].noBirth ? 6 : 2) && nat.wood >= BUILD.house.wood && nat.gold >= BUILD.house.gold) {      // เงาต้องมีบ้านว่างไว้รับเงาที่สกัดมา
     const i = hasZone(nat, 1) ? zoneSpot(s, nat, 1, (i, x, y) => spaced(s, x, y) && inTerritory(s, nat, x, y))      // มีเขตบ้าน: สร้างในเขตเท่านั้น
       : ringSearch(s, nat.cx, nat.cy, 4, 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0);
-    if (i >= 0) { nat.wood -= BUILD.house.wood; sites = [startSite(s, nat, "house", i % n, (i / n) | 0)]; }
+    if (i >= 0) { nat.wood -= BUILD.house.wood; nat.gold -= BUILD.house.gold; sites = [startSite(s, nat, "house", i % n, (i / n) | 0)]; }
     else if (hasZone(nat, 1)) nat.zoneFull = s.t;                                  // เขตบ้านเต็ม: บอกผู้เล่นในหน้าเมือง
   }
   // ขาดน้ำและมีเขตบ้าน: ช่างขุดบ่อน้ำในเขตบ้านเอง (ระบบดูแลเมืองก็สร้างตาม nextBuild อยู่แล้ว)
-  if (!sites.length && nat.autoBuild && hasZone(nat, 1) && PATHS[nat.id].eat > 0 && nat.thirsty && nat.wood >= BUILD.well.wood && nat.stone >= BUILD.well.stone
+  if (!sites.length && nat.autoBuild && hasZone(nat, 1) && PATHS[nat.id].eat > 0 && nat.thirsty && nat.wood >= BUILD.well.wood && nat.stone >= BUILD.well.stone && nat.gold >= BUILD.well.gold
     && s.buildings.filter(b => b.nation === nat.id && b.kind === "well" && !b.gone && b.type !== "gone").length < Math.ceil(nat.pop / 20)) {
     const i = zoneSpot(s, nat, 1, (i, x, y) => spaced(s, x, y) && inTerritory(s, nat, x, y));
-    if (i >= 0) { nat.wood -= BUILD.well.wood; nat.stone -= BUILD.well.stone; sites = [startSite(s, nat, "well", i % n, (i / n) | 0)]; }
+    if (i >= 0) { nat.wood -= BUILD.well.wood; nat.stone -= BUILD.well.stone; nat.gold -= BUILD.well.gold; sites = [startSite(s, nat, "well", i % n, (i / n) | 0)]; }
   }
   // ประเทศที่ไม่มีผู้เล่นคุม สร้างค่ายประจำสายเองเมื่อพร้อม
-  if (!sites.length && nat.autoBuild && steward(nat) && nat.pop >= 10 && nat.wood >= BUILD.camp.wood + 20 && !s.buildings.some(b => b.nation === nat.id && (b.type === "camp" || b.kind === "camp") && !b.gone)) {
+  if (!sites.length && nat.autoBuild && steward(nat) && nat.pop >= 10 && nat.wood >= BUILD.camp.wood + 20 && nat.gold >= BUILD.camp.gold && !s.buildings.some(b => b.nation === nat.id && (b.type === "camp" || b.kind === "camp") && !b.gone)) {
     const i = ringSearch(s, nat.cx, nat.cy, 5, 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0);
-    if (i >= 0) { nat.wood -= BUILD.camp.wood; sites = [startSite(s, nat, "camp", i % n, (i / n) | 0)]; }
+    if (i >= 0) { nat.wood -= BUILD.camp.wood; nat.gold -= BUILD.camp.gold; sites = [startSite(s, nat, "camp", i % n, (i / n) | 0)]; }
   }
   if (!sites.length && nat.autoBuild && steward(nat) && nat.pop >= 9) {            // AI ดูแลเมือง: สร้างสิ่งที่จำเป็นถัดไปเอง
     const want = nextBuild(s, nat), def = want && BUILD[want], keep = nat.player ? 30 : 20;
@@ -421,10 +421,10 @@ function farmJob(s, p, nat, season) {
   const n = s.world.n;
   if (SEASONS[season].farm <= 0) return false;
   let farm = s.buildings.find(b => b.nation === nat.id && b.type === "farm" && !b.worker && !b.broken);
-  if (!farm && nat.autoBuild && nat.wood >= BUILD.farm.wood) {
+  if (!farm && nat.autoBuild && nat.wood >= BUILD.farm.wood && nat.gold >= BUILD.farm.gold) {
     const i = hasZone(nat, 2) ? zoneSpot(s, nat, 2, (i, x, y) => inTerritory(s, nat, x, y))                    // มีเขตไร่: ปลูกในเขตเท่านั้น
       : ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 !== 0 && y % 3 !== 0);
-    if (i >= 0) { nat.wood -= BUILD.farm.wood; farm = addBuilding(s, "farm", nat.id, i % n, (i / n) | 0); }
+    if (i >= 0) { nat.wood -= BUILD.farm.wood; nat.gold -= BUILD.farm.gold; farm = addBuilding(s, "farm", nat.id, i % n, (i / n) | 0); }
     else if (hasZone(nat, 2)) nat.farmFull = s.t;                                  // เขตไร่เต็ม: บอกผู้เล่นในหน้าเมือง
   }
   if (!farm || !goTo(s, p, farm.y * n + farm.x, "go")) return false;
@@ -746,7 +746,7 @@ export function command(s, cmd) {
       if (!b || b.nation !== nat.id || b.type === "gone") return fail("ไม่พบสิ่งก่อสร้าง");
       if (b.type === "capital") return fail("รื้อเมืองหลวงไม่ได้");
       for (const p of s.people) if (p.bld === b.id) { releaseWork(s, p); p.state = "idle"; }
-      nat.wood += Math.floor(BUILD[b.kind].wood / 2); nat.stone += Math.floor((BUILD[b.kind].stone || 0) / 2);
+      nat.wood += Math.floor(BUILD[b.kind].wood / 2); nat.stone += Math.floor((BUILD[b.kind].stone || 0) / 2); nat.gold += Math.floor((BUILD[b.kind].gold || 0) / 2);
       b.type = "gone"; b.gone = true; s.bgrid[b.y * n + b.x] = -1;
       recountCap(s, nat); nat.troops = Math.min(nat.troops, troopCap(s, nat));
       return { ok: true };
@@ -970,7 +970,8 @@ export function restoreInto(s, d, base) {
 // รอบ 6A-1: ยุบอาชีพดาบคู่เป็นท่าถือสองมือ · ร่างที่เป็นดาบคู่ใช้กระบี่ชั่วคราว และเลือกสายใหม่ฟรี 1 ครั้งตอนสิงร่างครั้งต่อไป (ธง recls)
 export function undual(s) {
   for (const p of s.people) if (p.cls === "dual") { p.cls = "saber"; p.recls = 1; }
-  const W = s.realm && s.realm.war2; if (W && Array.isArray(W.prisoners)) for (const q of W.prisoners) if (q.cls === "dual") q.cls = "saber";
+  const W = s.realm && s.realm.war2; if (W && Array.isArray(W.prisoners)) for (const q of W.prisoners) { if (q.cls === "dual") q.cls = "saber"; gearFix(q); }
+  for (const p of s.people) gearFix(p);              // 6A-5: ของนักสู้จากรหัสคราฟเป็นชิ้นจริง
 }
 
 export function hashTiles(a) { let h = 2166136261; for (let i = 0; i < a.length; i++) h = Math.imul(h ^ a[i], 16777619); return h | 0; }

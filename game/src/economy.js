@@ -38,7 +38,7 @@ export function initEconomy(s) {
   for (const g of GOOD_IDS) s.market[g] = GOODS[g].target;
   for (const nat of s.nations) {
     for (const g of GOOD_IDS) if (nat[g] === undefined) nat[g] = 0;
-    Object.assign(nat, { gold: 30, tax: "normal", smith: "auto", auto: {}, ledger: { tax: 0, upkeep: 0, trade: 0, loot: 0 }, today: { tax: 0, upkeep: 0, trade: 0, loot: 0 }, lootBase: null, lost: {} });
+    Object.assign(nat, { gold: 150, tax: "normal", smith: "auto", auto: {}, ledger: { tax: 0, upkeep: 0, trade: 0, loot: 0 }, today: { tax: 0, upkeep: 0, trade: 0, loot: 0 }, lootBase: null, lost: {} });
   }
 }
 
@@ -170,7 +170,7 @@ export const adminCost = nat => nat.adults * nat.adults / 100;
 export function dailyEconomy(s, api) {
   for (const nat of s.nations) {
     const P = PATHS[nat.id], T_ = nat.today;
-    const tax = nat.adults * TAXES[nat.tax].rate * taxMul(nat); nat.gold += tax; T_.tax = tax;
+    const mk = s.buildings.reduce((k, b) => k + (b.nation === nat.id && b.type === "market" && !b.broken ? lv(b) : 0), 0), tax = nat.adults * TAXES[nat.tax].rate * taxMul(nat) * (1 + 0.15 * rulerRank(nat) + 0.1 * mk);      // 6B: ภาษีต่อหัวขึ้นตามระดับเมืองและขั้นตลาด nat.gold += tax; T_.tax = tax;
     const up = adminCost(nat) + (P.id === "beast" ? 0 : nat.troops * 2 * P.unit.power) + 3 * (count(s, nat, "smith") + count(s, nat, "market") + count(s, nat, "camp"));
     T_.upkeep = -up;
     if (nat.gold >= up) nat.gold -= up;
