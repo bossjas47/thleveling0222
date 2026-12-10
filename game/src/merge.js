@@ -13,7 +13,7 @@ const UNIQUE = { market: 1 };
 
 // release(s, p) = ปลดคนประจำอาคาร (releaseWork ของ sim.js)
 export function mergeBuildings(s, release) {
-  const n = s.world.n, alive = b => !b.gone && b.type !== "gone", hit = s.nations.map(() => ({}));
+  const n = s.world.n, alive = b => !b.gone && b.type !== "gone", hit = s.nations.map(() => ({})), refund = s.nations.map(() => ({}));
   if (!s.buildings.some(b => MERGED[b.kind] || MERGED[b.type])) return;
   for (const b of s.buildings) {
     const old = MERGED[b.kind] ? b.kind : MERGED[b.type] ? b.type : null; if (!old) continue;
@@ -28,14 +28,16 @@ export function mergeBuildings(s, release) {
         if (!site && other.type === to) other.lv = Math.max(other.lv || 1, minLv);
         for (const p of s.people) if (p.bld === b.id) { release(s, p); p.state = "idle"; }
         b.type = "gone"; b.gone = true; s.bgrid[b.y * n + b.x] = -1;
-        hit[nat.id][old] = (hit[nat.id][old] || 0) + 1; continue;
+        refund[nat.id][old] = (refund[nat.id][old] || 0) + 1; continue;
       }
     }
-    if (!site) b.lv = Math.max(b.lv || 1, minLv);
+    b.lv = Math.max(b.lv || 1, minLv);                // ไซต์ก็ได้ขั้นด้วย สร้างเสร็จแล้วขั้นติดไป
     hit[nat.id][old] = (hit[nat.id][old] || 0) + 1;
   }
   for (const nat of s.nations) {
-    const L = Object.keys(hit[nat.id]); if (!L.length || !nat.player) continue;
-    news(s, nat, "quest", `ปรับผังอาคารใหม่: ${L.map(k => `${OLD[k]} ${hit[nat.id][k]} แห่งเป็น${BUILD[MERGED[k][0]].name}${MERGED[k][1] > 1 ? `ขั้น ${MERGED[k][1]}` : ""}`).join(" · ")} ผลเดิมยังอยู่ครบ`, nat.cx, nat.cy, "ปรับผังอาคาร", "good");
+    const L = Object.keys(hit[nat.id]), R = Object.keys(refund[nat.id]); if ((!L.length && !R.length) || !nat.player) continue;
+    const parts = [...L.map(k => `${OLD[k]} ${hit[nat.id][k]} แห่งเป็น${BUILD[MERGED[k][0]].name}${MERGED[k][1] > 1 ? `ขั้น ${MERGED[k][1]}` : ""}`),
+      ...R.map(k => `${OLD[k]} ${refund[nat.id][k]} แห่งซ้ำกับ${BUILD[MERGED[k][0]].name}เดิม รื้อแล้วคืนค่าก่อสร้างเต็ม`)];
+    news(s, nat, "quest", `ปรับผังอาคารใหม่: ${parts.join(" · ")} ผลเดิมยังอยู่ครบ`, nat.cx, nat.cy, "ปรับผังอาคาร", "good");
   }
 }

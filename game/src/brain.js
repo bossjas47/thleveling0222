@@ -3,6 +3,7 @@ import { CFG, BUILD, PATHS, CLASSES, NPC_CLASSES } from "./config.js";
 import { rulerRank, knows } from "./realm.js";
 import { civic, routeIncome, seaRoute } from "./civic.js";
 import { relOf } from "./society.js";
+import { aiZones } from "./zone.js";
 
 export const AI_MODES = ["ปิด", "เฉพาะตอนออฟไลน์", "ตลอดเวลา"];
 export const aiMode = nat => (nat.ai === undefined ? 1 : nat.ai);
@@ -49,6 +50,8 @@ export function dailyBrain(s, api) {
       if (p) command(s, { type: "train", nation: nat.id, person: p.id, cls: keys[(fighters + nat.id) % keys.length] });
     }
     if (nat.plague > s.t && !nat.quar && nat.gold >= 80) command(s, { type: "quarantine", nation: nat.id });
+    // ผังเขต: ประเทศ AI ล้วนทาเขตเอง · ผู้เล่นต้องเปิดผู้ช่วยแบบ "ตลอดเวลา" เท่านั้น (แบบเฉพาะตอนออฟไลน์เป็นค่าเริ่มต้น ไม่ทาเขตให้ใครโดยไม่ได้ขอ) · ทาเพิ่มอย่างเดียว ไม่ลบเขตที่ผู้เล่นทาไว้
+    if (nat.autoBuild && (!nat.player || aiMode(nat) === 2)) aiZones(s, nat, cmd => command(s, cmd), api.inTerritory);
     // ค้าทางเรือ (แทนกองเรือค้าเดิม): ประเทศที่ระบบคุมและมีท่าเรือ เปิดเส้นทางการค้าทางเรือ 1 เส้นไปเมืองที่มีท่าเรือใกล้สุด (รายได้ใกล้เคียงเรือค้าเดิม)
     if (!nat.player && nat.gold >= 200 && s.buildings.some(b => b.nation === nat.id && b.type === "port")) {
       const C = civic(s), mine = C.routes.filter(r => r.a === nat.id);

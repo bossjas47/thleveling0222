@@ -398,8 +398,9 @@ function buildJob(s, p, nat, forced) {
     const want = nextBuild(s, nat), def = want && BUILD[want], keep = nat.player ? 30 : 20;
     if (def && nat.wood >= def.wood + keep && nat.stone >= (def.stone || 0) && nat.gold >= (def.gold || 0) + (nat.player && def.gold ? 40 : 0)) {
       const terrain = want === "mine" || want === "port", zone = want === "well" ? 1 : 3;      // เหมืองกับท่าเรือต้องตามภูมิประเทศ วางนอกเขตได้
-      const i = hasZone(nat, zone) && !terrain ? zoneSpot(s, nat, zone, (i, x, y) => spaced(s, x, y) && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y))
-        : ringSearch(s, nat.cx, nat.cy, 5, terrain ? 26 : 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0 && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
+      let i = hasZone(nat, zone) && !terrain ? zoneSpot(s, nat, zone, (i, x, y) => spaced(s, x, y) && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y)) : -1;
+      if (i < 0) i = ringSearch(                     // ไม่มีเขตหรือเขตเต็ม: วางแบบเดิม ระบบดูแลเมืองจะได้ไม่ค้าง
+        s, nat.cx, nat.cy, 5, terrain ? 26 : 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0 && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
       if (i >= 0) { nat.wood -= def.wood; nat.stone -= def.stone || 0; nat.gold -= def.gold || 0; sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; }
       else if (want === "port") nat.noPort = true;   // ไม่มีชายฝั่งในเขตแดน เลิกหา
     }
@@ -424,6 +425,7 @@ function farmJob(s, p, nat, season) {
     const i = hasZone(nat, 2) ? zoneSpot(s, nat, 2, (i, x, y) => inTerritory(s, nat, x, y))                    // มีเขตไร่: ปลูกในเขตเท่านั้น
       : ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 !== 0 && y % 3 !== 0);
     if (i >= 0) { nat.wood -= BUILD.farm.wood; farm = addBuilding(s, "farm", nat.id, i % n, (i / n) | 0); }
+    else if (hasZone(nat, 2)) nat.farmFull = s.t;                                  // เขตไร่เต็ม: บอกผู้เล่นในหน้าเมือง
   }
   if (!farm || !goTo(s, p, farm.y * n + farm.x, "go")) return false;
   setJob(s, p, "farm"); p.bld = farm.id; farm.worker = p.id;
@@ -668,7 +670,7 @@ function stepCamps(s) {
     if (b.progress >= u.every) { b.progress = 0; nat.troops++; nat.gold -= hire; logEvent(s, nat.id, `${u.building}ผลิต${u.name}เพิ่ม 1 (รวม ${nat.troops})`); }
   }
 }
-const API = { command: (s, cmd) => command(s, cmd), wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
+const API = { command: (s, cmd) => command(s, cmd), inTerritory, wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
 // เริ่มฤดูกาลใหม่: ทุกประเทศกลับไปเริ่มต้นพร้อมกัน เวลาเดินต่อ ผู้เล่นยังครองประเทศเดิม ทำเนียบผู้ชนะยังอยู่
 function resetSeason(s) {
   const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), gens = s.nations.map(q => q.gen), dirty = s.dirty, events = s.events;
