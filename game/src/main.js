@@ -23,6 +23,8 @@ import { civic, roadPlan, LUX, LAWS, LAW_MAX, law, RELICS, routeMax, routeIncome
 import { ENGINES, eng, morale, moraleName, war2, ransomCost, SUPPLY_RANGE } from "./siege.js";
 import * as PTS from "./parts.js";
 import * as ORE_FX from "../vendor/pixelfx/fx/pickups/mana-ore.js";
+import * as RUNE_FX from "../vendor/pixelfx/fx/pickups/rune-stone.js";
+import * as BR from "./bossrune.js";
 import { paint } from "./art.js";
 import { peril, cursed, pillars, GATE_RANKS, GATE_COLORS, gateLvl, gateMobs, gateNeed, GATE_T, GATE_LIVE, GATE_ZONE_R, GATE_MOB_X, GATE_RED_X, GATE_BOSS_HP, GATE_NODES, GATE_MINE_T, GATE_MINE_SOL, GATE_MINE_CIT, GATE_CIT_MAX, GATE_CIT_HP, gateStones, gateLeft, stonePrice, gateGold, gateEss, gateRep, gateGems, gateName, GATE_SETS, GATE_DAYS, PILLAR_R, CURSE_START, GATE_MOBS, DEEP_K } from "./peril.js";
 import { runs, partyHp, runName, RAIDS, RAID_MIN, RAID_HP, EVENT, EVENT_HP, EVENT_HIT } from "./party.js";
@@ -39,7 +41,7 @@ import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
 import * as SW from "./sword.js";
-import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, escort, special, slotInfo, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
+import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, escort, special, slotInfo, brInfo, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded } from "./society.js";
 import { ic, iconURL } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
@@ -81,7 +83,7 @@ for (let i = 0; i < n * n; i++) {
 const terrain = createTerrain(world, art, spr.decor, decorOf);
 let frameNo = 0;
 const act = createAction(sim), hart = buildHeroArt(NATIONS), EA = buildEmperorArt();
-const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, mana: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false, charge: false, art: false, trk: -1 }, keys = new Set();
+const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, mana: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false, charge: false, art: false, trk: -1, rune: false }, keys = new Set();
 let stick = null;                        // จอยสติ๊กลอย: { id, x0, y0, x, y, run } หน่วยพิกเซลจอ
 let padCfg = PD.loadPad(), keyCfg = PD.loadKeys(), keyOf = PD.keyMap(keyCfg), shiftOn = false, shiftAt = 0, runTold = false;      // ผังปุ่มและคีย์ที่ตั้งเอง (จำในเครื่อง)
 const fxl = createFxLayer();
@@ -1032,6 +1034,39 @@ function hunterMenu() {
   if (act.cave) rows.unshift({ html: `<b>เรียกปาร์ตี้เข้ามาตอนนี้</b><span>อยู่ในเกตแล้ว ${huntersOut(act).length} คน</span>`, fn: () => { const n = hunJoin(); toast(n ? `ฮันเตอร์ ${n} คนเข้ามาแล้ว` : "ไม่มีฮันเตอร์ในปาร์ตี้ที่พร้อม", n ? "good" : "bad"); } });
   choose(`ฮันเตอร์ของเมือง · ปาร์ตี้ ${ids.length}/${HU.HUN_PARTY}`, `ประชาชนผู้ใหญ่ทุกคนคือฮันเตอร์ · ${cnt.map((n, r) => `${HU.H_RANKS[r]} ${n}`).join(" · ")} · แตะเพื่อเลือกเข้าปาร์ตี้ คนในปาร์ตี้ตามเข้าเกตเอง ปิดเกตแล้วได้ประสบการณ์ ล้มในเกตต้องพัก ${HU.HUN_REST} วัน`, rows.length ? rows : [{ html: "<b>ยังไม่มีผู้ใหญ่ในเมือง</b>", off: true }], () => {});
 }
+/* ---------- หินรูนบอส: สกิลพิเศษจากบอส (bossrune.js) · ภาพหิน = เอฟเฟกต์ pixelfx rune-stone อบเป็นรูป ---------- */
+const runeImgs = new Map();
+function runeImg(id) { let u = runeImgs.get(id);
+  if (!u) { const o = { ...RUNE_FX.meta.options, sigil: BR.BR_IDS.indexOf(id), palette: BR.brRamp(BR.BRUNES[id].col) }, [w, h] = RUNE_FX.meta.size, [ox, oy] = RUNE_FX.meta.origin;
+    u = paint(w, h, p => { p.place(ox, oy); RUNE_FX.drawBack(p, 0.8, o); RUNE_FX.draw(p, 0.8, o); }).toDataURL(); runeImgs.set(id, u); }
+  return u; }
+const runeHtml = (id, big) => `<img src="${runeImg(id)}" alt="" style="width:${big ? 66 : 44}px;height:${big ? 78 : 52}px;image-rendering:pixelated;float:left;margin:-2px 8px -2px 0">`;
+const runeSlotted = () => { const L = LD.ldOf(HN.H(act.bag)); return L.u === "r" || L.s.some(s => s.includes("r")); };
+act.onRuneDrop = (id, r) => { saveBag(); const D = BR.BRUNES[id]; toast(r === 1 ? `ได้หินรูนบอส "${D.name}" จาก${D.from}!${runeSlotted() ? "" : " ใส่ปุ่มได้ที่เมนู > ผจญภัย > หินรูนบอส"}` : `ได้หินรูน "${D.name}" ก้อนซ้ำ +1 (อัประดับหรือส่งให้เพื่อนได้)`, "good"); };
+act.onRune = () => {};
+function runeSlotPick() {                                                 // วางปุ่มหินรูนลงช่องสกิล
+  const h = HN.H(act.bag), L = LD.ldOf(h), items = [];
+  for (let s = 0; s < 2; s++) for (let i = 0; i < 4; i++) { const lb = refLabel(L.s[s][i], setCls(s)); items.push({ html: `<b>ชุด ${s + 1} ช่อง ${i + 1}</b><span>ตอนนี้: ${lb.name}</span>`, fn: () => { LD.setSlot(h, s, i, "r"); saveBag(); toast(`วางปุ่มหินรูนที่ชุด ${s + 1} ช่อง ${i + 1}`, "good"); runeMenu(); } }); }
+  { const lb = refLabel(L.u, act.hero.cls); items.push({ html: `<b>ปุ่มอัลติ</b><span>ตอนนี้: ${lb.name}</span>`, fn: () => { LD.setUlt(h, "r"); saveBag(); toast("วางปุ่มหินรูนที่ปุ่มอัลติ", "good"); runeMenu(); } }); }
+  choose("วางปุ่มหินรูนบอสลงช่องไหน", "สกิลเดิมในช่องนั้นจะถูกแทนที่ (ใส่กลับได้ที่เมนู > ปุ่ม)", items, runeMenu);
+}
+function runeOne(id) {
+  const B = act.bag, b = BR.brOf(B), D = BR.BRUNES[id], L = BR.brLv(B, id), n = BR.brSpare(B, id), on = b.eq === id, items = [];
+  items.push({ html: `<b>${on ? "ถอดหินก้อนนี้" : "ใส่หินก้อนนี้"}</b><span>${on ? "ปุ่มหินรูนจะว่าง" : b.eq ? `แทน "${BR.BRUNES[b.eq].name}" ที่ใส่อยู่ (ใส่ได้ทีละ 1 ก้อน)` : "ใส่ได้ทีละ 1 ก้อน"}</span>`, fn: () => { BR.brEquip(B, on ? null : id); act.brCd = Math.max(act.brCd || 0, on ? 0 : 5); saveBag(); toast(on ? "ถอดหินรูนแล้ว" : `ใส่หินรูน "${D.name}"`, "good"); if (!on && !runeSlotted()) return runeSlotPick(); runeMenu(); } });
+  items.push({ html: `<b>อัประดับ ${L} → ${Math.min(BR.BR_MAX, L + 1)} · ใช้ก้อนซ้ำ 1 ก้อน</b><span>${L >= BR.BR_MAX ? "ระดับสูงสุดแล้ว" : `แรง ×${BR.brK(L).toFixed(2)} → ×${BR.brK(L + 1).toFixed(2)} · พัก ${BR.brCd(id, L).toFixed(1)} → ${BR.brCd(id, L + 1).toFixed(1)} วิ · มีก้อนซ้ำ ${n}`}</span>`, off: L >= BR.BR_MAX || n < 1, fn: () => { if (BR.brUp(B, id)) { saveBag(); toast(`"${D.name}" ขึ้นระดับ ${L + 1}`, "good"); } runeOne(id); } });
+  items.push({ html: `<b>ส่งก้อนซ้ำให้เพื่อน</b><span>${net ? `มีก้อนซ้ำ ${n} ก้อน · ส่งได้เฉพาะก้อนซ้ำ ก้อนหลักอยู่กับเราเสมอ` : "ใช้ได้ตอนเล่นออนไลน์"}</span>`, off: n < 1 || !net || me < 0, fn: () => {
+    choose(`ส่งหินรูน "${D.name}" ให้ใคร`, "หินจะไปรออยู่ในตู้หินรูนของชาตินั้น เจ้าของกดรับได้ที่เมนูหินรูนบอส", sim.nations.filter(o => o.id !== me).map(o => ({ html: `<b>${esc(o.name)}</b><span>${PATHS[o.path !== undefined ? o.path : o.id] ? PATHS[o.path !== undefined ? o.path : o.id].race : ""}</span>`, fn: () => { if (!BR.brGive(B, id)) return toast("ไม่มีก้อนซ้ำแล้ว", "bad"); saveBag(); order({ type: "runeGift", nation: me, target: o.id, id }, r => { if (r.ok) toast(`ส่งหินรูน "${D.name}" ให้${o.name}แล้ว`, "good"); else { BR.brRecv(B, id); saveBag(); toast(r.error, "bad"); } }); runeMenu(); } })), () => runeOne(id)); } });
+  choose(`${D.name} · ระดับ ${L}/${BR.BR_MAX}`, `หินรูนของ${D.from} · ${D.desc} · มานา ${Math.round(D.mp * 100)}% ของมานาสูงสุด · พัก ${BR.brCd(id, L).toFixed(1)} วิ · แรง ×${BR.brK(L).toFixed(2)}`, items, runeMenu);
+}
+function runeMenu() {
+  const B = act.bag, b = BR.brOf(B), have = BR.BR_IDS.filter(id => b.own[id]), mail = me >= 0 ? (sim.nations[me].rmail || []).length : 0, rows = [];
+  if (mail) rows.push({ html: `<b>รับหินรูนที่เพื่อนส่งมา (${mail} ก้อน)</b><span>เข้ากระเป๋าจักรพรรดิร่างนี้</span>`, fn: () => order({ type: "runeTake", nation: me }, r => { if (r.ok) { for (const id of r.ids) BR.brRecv(B, id); saveBag(); toast(`รับหินรูน ${r.ids.length} ก้อน: ${r.ids.map(id => BR.BRUNES[id].name).join(", ")}`, "good"); } else toast(r.error, "bad"); runeMenu(); }) });
+  if (b.eq && !runeSlotted()) rows.push({ html: `<b>วางปุ่มหินรูนลงช่องสกิล</b><span>ใส่หินแล้วแต่ยังไม่มีปุ่มบนจอ แตะเพื่อเลือกช่อง</span>`, fn: runeSlotPick });
+  for (const id of BR.BR_IDS) { const D = BR.BRUNES[id], own = !!b.own[id], L = BR.brLv(B, id), n = BR.brSpare(B, id);
+    rows.push(own ? { html: `${runeHtml(id)}<b style="color:${D.col}">${b.eq === id ? "✔ " : ""}${D.name} · ระดับ ${L}${n ? ` · ก้อนซ้ำ ${n}` : ""}</b><span>${D.from} · ${D.desc}</span>`, fn: () => runeOne(id) }
+      : { html: `<b style="opacity:.6">??? · ${D.from}</b><span>ฆ่าบอสตัวนี้ครั้งแรกได้หินรูนแน่นอน</span>`, off: true, fn: () => {} }); }
+  choose(`หินรูนบอส · มี ${have.length}/${BR.BR_IDS.length} ก้อน`, `สกิลพิเศษจากบอส บอสละ 1 แบบ · ใส่ได้ทีละ 1 ก้อน · ฆ่าบอสครั้งแรกได้แน่นอน ครั้งต่อไปโอกาส ${Math.round(BR.BR_DROP * 100)}% ได้ก้อนซ้ำ · ก้อนซ้ำใช้อัประดับ (สูงสุด ${BR.BR_MAX}) หรือส่งให้เพื่อน · ใส่อยู่: ${b.eq ? BR.BRUNES[b.eq].name : "ไม่มี"}`, rows, () => openHero("adv"));
+}
 /* ---------- ร่างกาย: แขนขาหัก/ขาด ---------- */
 act.fat = true;
 act.onBody = r => { saveBag(); toast(r.lv === 2 ? `${BD.PARTS[r.part]}ขาด! ต้องใช้ยาคืนร่าง (ดรอปจากบอสเกต) หรือตายแล้วเกิดใหม่` : `${BD.PARTS[r.part]}หัก! รักษาด้วยเฝือกหรือฮีลเลอร์ในเมนูร่างกาย`, "bad"); };
@@ -1863,13 +1898,14 @@ const altCls = () => { if (act.wcls) return act.wcls; const h = HN.H(act.bag), b
 const setCls = s => (s === 1 && altCls()) || baseCls();             // อาวุธของชุด s
 const curSet = () => (!act.hero ? 0 : act.wcls ? 1 : altCls() ? 0 : ldPage);
 const refAt = k => { if (!act.hero) return null; const L = LD.ldOf(HN.H(act.bag)); return k === 4 ? L.u : L.s[curSet()][k]; };
-const infoRef = r => { const R = LD.refOf(r, SK.CLS); return !R || !act.hero ? null : R.kind === "w" ? wslot(act, R.i) : R.kind === "t" ? trInfo(act, R.i) : slotInfo(act, R.i); };
-const castNow = (r, aim) => { const R = LD.refOf(r, SK.CLS); if (!R) return; if (R.kind === "w") input.wsk = R.i; else if (R.kind === "t") input.trk = R.i; else if (R.kind === "cls") input.skill = true; else input.path = R.i; input.aim = aim || null; };
-const cast = (r, aim) => { if (input.path >= 0 || input.skill || input.wsk || input.trk >= 0) castQ.push([r, aim]); else castNow(r, aim); };
+const infoRef = r => { const R = LD.refOf(r, SK.CLS); return !R || !act.hero ? null : R.kind === "w" ? wslot(act, R.i) : R.kind === "t" ? trInfo(act, R.i) : R.kind === "r" ? brInfo(act) : slotInfo(act, R.i); };
+const castNow = (r, aim) => { const R = LD.refOf(r, SK.CLS); if (!R) return; if (R.kind === "w") input.wsk = R.i; else if (R.kind === "t") input.trk = R.i; else if (R.kind === "r") input.rune = true; else if (R.kind === "cls") input.skill = true; else input.path = R.i; input.aim = aim || null; };
+const cast = (r, aim) => { if (input.path >= 0 || input.skill || input.wsk || input.trk >= 0 || input.rune) castQ.push([r, aim]); else castNow(r, aim); };
 function lockMsg(r) {
   const R = LD.refOf(r, SK.CLS); if (!R) return "ช่องนี้ว่าง · ใส่สกิลได้ที่เมนู > ปุ่ม";
   if (R.kind === "w") return `ท่านี้ปลดที่เลเวลจักรพรรดิ ${WS_REQ[R.i]}`;
   if (R.kind === "t") return TRN.trLockText(act.bag, TRN.TR_ACT[R.i]);
+  if (R.kind === "r") return "ยังไม่ได้ใส่หินรูนบอส · ฆ่าบอสเพื่อรับหินรูน แล้วใส่ที่เมนู > ผจญภัย > หินรูนบอส";
   const why = SK.skWhy(act.bag, R.i, act.hero.nation); if (why === "ไม่มีสกิลนี้") return R.ult ? "เผ่านี้ยังไม่มีอัลติ" : "เผ่านี้ยังไม่มีท่านี้";
   return why === "" ? "ยังไม่ได้เรียนสกิลนี้ · เรียนได้ที่เมนู > สกิล" : why === "แต้มสกิลไม่พอ" ? "ยังไม่ได้เรียน · ต้องมีแต้มสกิล (ได้ทุกครั้งที่เลเวลอัป)" : why;
 }
@@ -1881,13 +1917,14 @@ const padOpen = tab => { padGuard = performance.now() + 500; openHero(tab); };
 // ใช้สกิลในช่อง: ล็อกอยู่ = บอกวิธีปลด · ยังไม่ได้เรียนแต่เรียนได้แล้ว = เปิดหน้าสกิลให้เลย
 function useRef(r, aim) {
   if (!act.hero) return; const inf = infoRef(r); if (!inf) { const R = LD.refOf(r, SK.CLS); if (R && R.ult && SK.skWhy(act.bag, R.i, act.hero.nation) === "เลือกอัลติก่อน") { toast("เลือกอัลติ 1 ใน 2 ได้แล้ว · เปิดหน้าสกิลให้"); return padOpen("skill"); } return toast(lockMsg(r)); }
-  if (!inf.open) { const R = LD.refOf(r, SK.CLS); if (R.kind !== "w" && R.kind !== "t" && SK.skWhy(act.bag, R.i, act.hero.nation) === "") { toast("สกิลนี้เรียนได้แล้ว · เปิดหน้าสกิลให้"); return padOpen("skill"); } return toast(lockMsg(r)); }
+  if (!inf.open) { const R = LD.refOf(r, SK.CLS); if (R.kind !== "w" && R.kind !== "t" && R.kind !== "r" && SK.skWhy(act.bag, R.i, act.hero.nation) === "") { toast("สกิลนี้เรียนได้แล้ว · เปิดหน้าสกิลให้"); return padOpen("skill"); } return toast(lockMsg(r)); }
   cast(r, aim);
 }
 // กดค้างที่ปุ่ม = ดูรายละเอียดสกิล (ปล่อยแล้วไม่ใช้)
 function showTip(r) {
   const R = LD.refOf(r, SK.CLS), inf = R && infoRef(r); if (!inf || !inf.def) return; const d = inf.def; let t;
   if (R.kind === "w") t = `<b>${d.name}</b> · ${CLASSES[act.hero.cls].name} ท่า ${R.i + 1}${d.sp ? " (สกิลพิเศษ)" : d.ult ? " (ท่าไม้ตาย)" : ""}${inf.set ? ` · ${SW.SETS[inf.set].name}` : ""}<br>${d.desc}<br><i>${swCost(d, inf.mp)} · พัก ${d.cd} วิ${d.st ? ` · ใส่สถานะ${STATUS[d.st].name}` : ""}</i>`;
+  else if (R.kind === "r") t = `<b style="color:${BR.BRUNES[inf.id].col}">${d.name}</b> · หินรูนของ${BR.BRUNES[inf.id].from} ระดับ ${inf.L}/${BR.BR_MAX}<br>${d.desc}<br><i>มานา ${inf.mp} · พัก ${inf.max.toFixed(1)} วิ · แรง ×${BR.brK(inf.L).toFixed(2)}</i>`;
   else if (R.kind === "t") t = `<b>${d.name}</b> · ทักษะฝึกฝน ${inf.L ? `Lv${inf.L}/3` : "(ยังไม่ปลด)"}<br>${d.desc}<br><i>${inf.mp ? `มานา ${inf.mp} · ` : ""}พัก ${inf.max} วิ · ฝึกจาก: ${TRN.TRAIN[inf.id].from}</i>`;
   else { const L = inf.L, Lx = Math.max(1, L), desc = R.kind === "cls" ? CLS_DESC[d.type] || "" : d.desc || "";
     t = `<b>${d.name}</b> · ${L ? `ระดับ ${L}/${SK.SK_MAX}` : "ยังไม่ได้เรียน"}<br>${desc}<br><i>${inf.fu ? `ความคลั่ง ${inf.fu}` : `มานา ${inf.mp}${d.tier ? ` (${SK.TIER_TH[d.tier]})` : ""}`}${d.cd ? ` · พัก ${Math.round(d.cd * SK.skCdK(Lx) * 10) / 10} วิ` : ""}</i>`; }
@@ -2039,8 +2076,8 @@ function renderHud() {
   { const s = curSet(), L = LD.ldOf(h);                                                       // ช่องสกิล 4 ช่องของชุดที่ใช้อยู่ + ปุ่มอัลติ
     SLOT_IDS.forEach((id, k) => { const r = k === 4 ? L.u : L.s[s][k], b = $(id), R = LD.refOf(r, SK.CLS), inf = R && infoRef(r);
       setT(b, "w", R && R.kind === "w" ? 1 : 0, v => b.classList.toggle("w", !!v));
-      if (!inf) return skBtn(b, { def: null, open: false, cd: 0, mp: 0 }, 7, R && R.ult && SK.hasSk(p.nation, SK.ULT) ? (E < SK.SK_REQ[SK.ULT] ? `ลว.${SK.SK_REQ[SK.ULT]}` : "เลือก") : "ว่าง", false);
-      skBtn(b, inf, R.kind === "path" ? p.nation : 7, R.kind === "t" ? "ล็อก" : R.kind === "w" ? (inf.sp ? `อว.${SW.SP_WL}` : `ลว.${WS_REQ[R.i]}`) : E < SK.SK_REQ[R.i] ? `ลว.${SK.SK_REQ[R.i]}` : "เรียน", R.kind !== "w" && R.kind !== "t" && !SK.skWhy(B, R.i, p.nation)); });
+      if (!inf) return skBtn(b, { def: null, open: false, cd: 0, mp: 0 }, 7, R && R.kind === "r" ? "รูน" : R && R.ult && SK.hasSk(p.nation, SK.ULT) ? (E < SK.SK_REQ[SK.ULT] ? `ลว.${SK.SK_REQ[SK.ULT]}` : "เลือก") : "ว่าง", false);
+      skBtn(b, inf, R.kind === "path" ? p.nation : 7, R.kind === "t" || R.kind === "r" ? "ล็อก" : R.kind === "w" ? (inf.sp ? `อว.${SW.SP_WL}` : `ลว.${WS_REQ[R.i]}`) : E < SK.SK_REQ[R.i] ? `ลว.${SK.SK_REQ[R.i]}` : "เรียน", R.kind !== "w" && R.kind !== "t" && R.kind !== "r" && !SK.skWhy(B, R.i, p.nation)); });
     const b = $("bSet"), alt = altCls(), nx = alt ? CLASSES[act.wcls ? act.base : alt] : null;                    // ปุ่มชุด: บอกชุดที่ใช้อยู่และอาวุธที่จะสลับไป
     setT(b, "t", `${s}|${nx ? nx.name : ""}`, () => { b.innerHTML = `<i class="cdv"></i><b>ชุด ${s + 1}</b><small>⇄ ${nx ? nx.name : `ชุด ${2 - s}`}</small>`; });
     setT(b, "cd", act.swapCd > 0 ? Math.min(1, act.swapCd / SWAP_CD).toFixed(2) : "0", v => b.style.setProperty("--cd", v)); }
@@ -2591,6 +2628,7 @@ const HPAGE = {
     if (net) g.appendChild(hmTile(ic("army", 28), "สนามประลอง", `ท้าดวลเพื่อน · ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}`, () => { closeHero(); duelPick(); }, [...duelLive].some(([, d]) => d.a !== me && d.b !== me) ? "ดู" : ""));
     g.appendChild(hmTile(ic("time", 28), "ท้าทายประจำวัน", `${EX.dailyMod(sim.world.seed, day).name}${h.dc && h.dc.d === day ? ` · ดีสุด ${h.dc.best.toFixed(1)} วิ` : " · ยังไม่ได้ทำ"}`, toPage("daily")));
     g.appendChild(hmTile(ic("army", 28), "ฮันเตอร์", `ปาร์ตี้ ${hunParty().length}/${HU.HUN_PARTY} คน · ตามเข้าเกต`, hunterMenu));
+    { const rb = BR.brOf(act.bag), rm = me >= 0 ? (sim.nations[me].rmail || []).length : 0; g.appendChild(hmTile(ic("glory", 28), "หินรูนบอส", `${rb.eq ? BR.BRUNES[rb.eq].name : "ยังไม่ได้ใส่"} · มี ${Object.keys(rb.own).length}/${BR.BR_IDS.length}${rm ? ` · รอรับ ${rm}` : ""}`, runeMenu)); }
     { const M = stonesOf(), n = M.reduce((x, v) => x + v, 0); g.appendChild(hmTile(ic("gold", 28), "หินมานาและคราฟ", n ? `หิน ${n} ก้อน · มูลค่า ${M.reduce((x, v, r) => x + v * stonePrice(r), 0).toLocaleString()} ทอง` : `ชิ้นส่วน ${Object.values(PTS.partsOf(B)).reduce((x, v) => x + v, 0)} ชิ้น · ขุดหินได้จากเกต`, () => { closeHero(); stoneMenu(); }, n ? "ขาย" : "")); }
     g.appendChild(hmTile(ic("world", 28), "ประตูมิติ", `ใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}`, toPage("realm")));
     g.appendChild(hmTile(ic("info", 28), "ซากปริศนา", EX.puzzleReady(B, day) ? "จำสัญลักษณ์ ได้รูน" : "วันนี้ไขแล้ว", () => { closeHero(); puzzleStart(); }, EX.puzzleReady(B, day) ? "!" : "", !EX.puzzleReady(B, day)));
@@ -2611,6 +2649,7 @@ function refLabel(r, cls) {
   const R = LD.refOf(r, SK.CLS), p = act.hero; if (!R || !p) return { name: "ว่าง", sub: "ไม่ใส่สกิล", src: "" };
   if (R.kind === "w") { const d = cls === p.cls ? wdef(act, R.i) : wskDef(cls, R.i); return { name: d ? d.name : `ท่าอาวุธ ${R.i + 1}`, sub: `ท่า ${R.i + 1} ของ${CLASSES[cls].name}${d && d.ult ? " (ท่าไม้ตาย)" : ""}`, src: d ? skillIcon(d.icon, 7) : "" }; }
   if (R.kind === "cls") { const d = SK.clsDef(cls, act.bag); return { name: d.name, sub: `สกิลอาชีพ${CLASSES[cls].name}`, src: skillIcon(d.type, 7) }; }
+  if (R.kind === "r") { const id = BR.brOf(act.bag).eq, D = id && BR.BRUNES[id]; return D ? { name: D.name, sub: `หินรูนบอส · ${D.from} ระดับ ${BR.brLv(act.bag, id)}`, src: skillIcon(D.icon, 7) } : { name: "หินรูนบอส", sub: "ยังไม่ได้ใส่หิน (ได้จากการฆ่าบอส)", src: "" }; }
   if (R.kind === "t") { const id = TRN.TR_ACT[R.i], T = TRN.TRAIN[id], L = TRN.trLv(act.bag, id); return { name: T.name, sub: `ทักษะฝึกฝน ${L ? `Lv${L}` : "(ยังไม่ปลด)"}`, src: skillIcon(T.icon, 7) }; }
   const d = SK.skDef(p.nation, R.i, null, HN.H(act.bag).ul); if (!d) return { name: R.ult ? "อัลติ" : "ว่าง", sub: R.ult ? "ยังไม่ได้เลือกอัลติ (เลเวลจักรพรรดิ 25)" : "เผ่านี้ยังไม่มีท่านี้", src: "" };
   return { name: d.name, sub: R.ult ? "อัลติที่เลือกไว้" : `สกิลสาย ${SK.bookIx(R.i) + 1}`, src: skillIcon(d.type, p.nation) };
@@ -3480,7 +3519,7 @@ function frameBody(now) {
   if (!net) while (ticks-- > 0) step(sim);
   weekTick(now);
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
-    input.sprint = shiftOn || !!(stick && stick.run); actUpdate(act, stopT > 0 ? (stopT -= dt, dt * 0.08) : dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.trk = -1; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
+    input.sprint = shiftOn || !!(stick && stick.run); actUpdate(act, stopT > 0 ? (stopT -= dt, dt * 0.08) : dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.trk = -1; input.rune = false; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
     else if (net && duel) { net.duel({ type: "duelEnd", id: duel.id }); duel = null; }      // ออกจากร่างกลางการดวล: ยอมแพ้
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }

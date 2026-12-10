@@ -28,6 +28,7 @@ import * as groundSlam from "../vendor/pixelfx/fx/impacts/ground-slam.js";
 import * as critHit from "../vendor/pixelfx/fx/impacts/crit-hit.js";
 import * as manaBurst from "../vendor/pixelfx/fx/arcane/mana-burst.js";
 import * as runeCircle from "../vendor/pixelfx/fx/arcane/rune-circle.js";
+import { BRUNES, BR_IDS, brRamp } from "./bossrune.js";
 import * as circleCast from "../vendor/pixelfx/fx/arcane/magic-circle-cast.js";
 import * as icicleFall from "../vendor/pixelfx/fx/ice/icicle-fall.js";
 import * as heavyCleave from "../vendor/pixelfx/fx/melee/heavy-cleave.js";
@@ -118,6 +119,8 @@ const ACTION = {
   smoke: { mod: smokeBomb, lift: 0, fps: 24, k: 0.42, speed: 1.3, skip: 0.5, end: 4.4 },
   trap: { mod: rootSnare, lift: 0, fps: 30, k: 0.8, speed: 2.2, skip: 0.1, end: 2.4 },
 };
+// หินรูนบอส: วงเวทสีประจำหินของบอสแต่ละตัว (เหตุการณ์ rune_<id>)
+BR_IDS.forEach((id, k) => { ACTION["rune_" + id] = { ...ACTION.pillar, opts: { palette: brRamp(BRUNES[id].col), seed: 3 + k } }; });
 
 // ภาพอากาศเต็มจอ: เก็บเฉพาะจุดทึบกับแสง ทิ้งสีท้องฟ้าโปร่งแสงของเอฟเฟกต์เพื่อไม่ให้บังโลก
 function compositeSparse(f, out) {

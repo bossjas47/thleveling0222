@@ -2,7 +2,7 @@
    ref ที่ใส่ในช่องได้: "p0".."p3" สกิลสาย (ตอนแปลงร่างเป็นท่าของร่างนั้น) · "c" สกิลอาชีพ · "w1".."w4" ท่าอาวุธที่ถืออยู่ · null = ช่องว่าง
    "t0".."t2" ทักษะฝึกฝนแบบกดใช้ (ล่องหน หัตถ์บัญชา สมาธิ ดู train.js TR_ACT)
    ตำราเผ่า (รอบ 3): "p4".."p7" ท่าที่ 5-8 · "u" อัลติที่เลือกไว้ */
-export const REFS = ["p0", "p1", "p2", "p3", "c", "w1", "w2", "w3", "w4", "t0", "t1", "t2", "p4", "p5", "p6", "p7", "u"];
+export const REFS = ["p0", "p1", "p2", "p3", "c", "w1", "w2", "w3", "w4", "t0", "t1", "t2", "p4", "p5", "p6", "p7", "u", "r"];
 export const defLd = () => ({ s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3"]], u: "w4" });
 const okRef = r => r === null || REFS.includes(r);
 const okSet = s => Array.isArray(s) && s.length === 4 && s.every(okRef);
@@ -30,6 +30,7 @@ export function refOf(r, CLS) {
   if (r === "u") return { kind: "path", i: CLS + 5, ult: 1 };
   if (r[0] === "p") { const n = +r[1]; return { kind: "path", i: n < CLS ? n : n + 1 }; }
   if (r[0] === "w") return { kind: "w", i: +r[1] };
+  if (r === "r") return { kind: "r", i: 0 };                 // หินรูนบอสที่ใส่อยู่ (bossrune.js)
   if (r[0] === "t") return { kind: "t", i: +r[1] };
   return null;
 }

@@ -12,6 +12,7 @@ import { inTerritory } from "./sim.js";
 import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
 import { cursed, GATE_HP_K, GATE_BOSS_K } from "./peril.js";
+import * as BR from "./bossrune.js";
 import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, mountGrant, SHADE_MOUNT, MOUNTS, weatherOf, WEATHER, crewOf } from "./extra.js";
 import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CAP, statFx, msOn, CLS_PH, NAT_PH } from "./hunter.js";
 import { legFx, makeLegend, rollLegend, shardOf } from "./legend.js";
@@ -173,7 +174,7 @@ const power = (a, p, ph) => { const m = M(a, p), q = ph === undefined ? phOf(a, 
 export function enter(a, person) {
   a.hero = person; a.fallen = null;
   if (!(person.hp > 0)) person.hp = maxHp(a, person);
-  skSync(a.bag); gearSync(a.bag); a.mp = manaMax(a.bag, person.lvl); a.form = null; a.formCd = 0; a.fury = 0; a.prey = null; a.order = "follow"; a.ordAt = a.ordM = null; a.razeAcc = {}; a.genLive = {}; a.genDown = {};
+  skSync(a.bag); gearSync(a.bag); a.mp = manaMax(a.bag, person.lvl); a.rbPow = a.rbRed = a.rbLich = null; a.rbAlly = a.rbSpd = a.rbLeech = a.rbBlood = a.rbOn = a.brCd = 0; a.form = null; a.formCd = 0; a.fury = 0; a.prey = null; a.order = "follow"; a.ordAt = a.ordM = null; a.razeAcc = {}; a.genLive = {}; a.genDown = {};
   a.atkCd = a.skillCd = a.guard = a.swing = 0; a.pcd = Array(SL_N).fill(0); a.fcd = Array(SL_N).fill(0); a.buff = {}; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0;
   a.allies = []; a.seq.length = 0; a.wcls = a.base = a.ctx = null; a.lockT = a.swapCd = a.hitN = 0; a.chain = { step: 0, t: -9, last: "" }; a.bmods = {}; a.linkB = 0;
   TRN.trOf(a.bag); a.tcd = [0, 0, 0]; a.trial = null; a.med = a.medNext = 0; a.handBig = 0;      // ทักษะฝึกฝน: เตรียมข้อมูลเซฟเก่า ล้างพักท่า
@@ -579,6 +580,7 @@ function spawn(a) {
 export function hit(a, m, dmg, kx, ky) {
   const p = a.hero;
   dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2) * (p && !m.pvp ? RACE_DMG[p.nation] || 1 : 1)));
+  if (a.rbPow && a.rbPow.t > a.now && !a.byAlly) dmg = Math.round(dmg * a.rbPow.k); else if (a.byAlly && a.rbAlly > a.now) dmg = Math.round(dmg * 1.2);      // หินรูนบอส: สัตย์โลหิต/บัลลังก์โลหิต · คำรามบรรพกาล
   const hm = M(a, p); let crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg = Math.round(dmg * hm.critMul);
   const me0 = !a.byAlly && !a.proc && !m.pvp;
   if (!crit && me0 && m.wind > 0 && MS(a, "per", 0)) { crit = true; dmg = Math.round(dmg * hm.critMul); }          // ตาเห็นจุดอ่อน: ตีตอนศัตรูง้าง
@@ -665,7 +667,11 @@ export function hit(a, m, dmg, kx, ky) {
     else if (a.monsters.some(q => q.rc !== undefined && q.hp > 0)) { dmg = Math.max(1, Math.round(dmg * RAID_SHIELD)); if (!(a.sealSay > a.now)) { a.sealSay = a.now + 3; say(a, m.x, m.y - 2.6, "โล่ผลึก! ทำลายผลึกก่อน", "#c79bff"); } }
   }
   if (a.smart && !m.still) { if (!a.byAlly) m.gH = (m.gH || 0) + dmg; else if (a.hitU) grudge(m, a.hitU, dmg * (a.hitU.ro === 0 ? TAUNT_K : 1)); }   // ความแค้น (เขตลึก): จำว่าใครตี แนวหน้าล่อได้ ×2
-  m.hp -= dmg; if (m.lock && m.hp < 1 && dmg < 1e8) m.hp = 1; m.flash = 0.14;   // lock = บอสเลือดรวม (บอสโลก): ตายได้เมื่อเซิร์ฟเวอร์นับดาเมจครบเท่านั้น
+  m.hp -= dmg; if (m.lock && m.hp < 1 && dmg < 1e8) m.hp = 1; m.flash = 0.14;
+  if (!a.byAlly && !a.proc && !m.pvp && p) {                                  // หินรูนบอส: ดูดเลือด · ระเบิดเลือดเป็นวง
+    if (a.rbLeech > a.now) { const mh = maxHp(a, p); p.hp = Math.min(mh, p.hp + Math.min(dmg * 0.08, mh * 0.03)); }
+    if (a.rbBlood > a.now) { a.proc = true; for (const o of a.monsters) if (o !== m && o.hp > 0 && !o.pyl && !o.pvp && Math.hypot(o.x - m.x, o.y - m.y) < 2.4) hit(a, o, dmg * 0.5, 0, 0); a.proc = false; if (a.events.length < 50) a.events.push({ type: "rune_demonemp", x: m.x, y: m.y, size: 1.6 }); }
+  }   // lock = บอสเลือดรวม (บอสโลก): ตายได้เมื่อเซิร์ฟเวอร์นับดาเมจครบเท่านั้น
   if (van) { if (m.hp <= 0) trG(a, "stl", 5); if (m.hp <= 0 && a.vanRe > 0) a.vanRe--; else a.buff.vanish = 0; }   // Lv3 ฆ่าแล้วยังหายตัวต่อได้ 1 ครั้ง
   { const kb = (m.elite ? 2 : 5) * ((cx && cx.kb) || (LG && LG.kb) ? (!m.inst && !BOSSY[m.kind] && !m.beast ? 2.4 : 1) : 1) * (a.byAlly ? 1 : 1 + hm.F.kb); m.kx = kx * kb; m.ky = ky * kb; }
   for (const o of a.monsters) if (o !== m && !o.pvp && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) < (p.lvl <= 3 ? 3.5 : 7)) o.alert = 6;     // ตีตัวหนึ่ง ทั้งฝูงรู้ตัว
@@ -684,6 +690,8 @@ export function hit(a, m, dmg, kx, ky) {
     cx.flow.n++; a.mp = Math.min(manaMax(a.bag, p.lvl), a.mp + cx.flow.cost * 0.25);
     if (cx.slot === CLS) a.skillCd = Math.max(0, a.skillCd - 0.5); else { const c = a.form ? a.fcd : a.pcd; c[cx.slot] = Math.max(0, c[cx.slot] - 0.5); }
   }
+  if (!m.pvp && BR.BRUNES[m.kind]) { const r = BR.brDrop(a.bag, m.kind, a.rand); if (r) { say(a, p.x, p.y - 3.8, r === 1 ? `ได้หินรูน: ${BR.BRUNES[m.kind].name}!` : `หินรูน${BR.BRUNES[m.kind].name} +1 ก้อน`, BR.BRUNES[m.kind].col, 2); a.events.push({ type: "rune_" + m.kind, x: m.x, y: m.y, size: 2.4 }); if (a.onRuneDrop) a.onRuneDrop(m.kind, r); } }      // หินรูนบอส: ครั้งแรกได้แน่นอน
+  if (a.rbLich && a.rbLich.t > a.now && a.rbLich.n > 0 && !m.pvp && !m.pyl && !m.inst && !m.beast && !BOSSY[m.kind] && Math.hypot(m.x - p.x, m.y - p.y) < 9) { a.rbLich.n--; addAlly(a, "skeleton", "โครงกระดูกโองการ", m.x, m.y, Math.max(1, Math.round(Math.min(m.max * 0.5, maxHp(a, p)))), a.rbLich.P * 0.5, 3.4, 15, "undead"); a.events.push({ type: "rune_lichking", x: m.x, y: m.y, size: 1.2 }); }
   if (a.onKillMob) a.onKillMob(m);
   if (a.cave && a.cave.gate && m.inst && !m.pvp && a.rand() < BD.BODY.potP) { a.bag.rg = (a.bag.rg || 0) + 1; say(a, p.x, p.y - 3.4, "ได้ยาคืนร่าง!", "#8affc8"); }
   if (a.cave && a.cave.gate && (m.gz || m.inst) && !m.pvp) { const d = PTS.partDrop(a.bag, m, a.cave.inst, a.rand); if (d) { if (d.core !== undefined) say(a, p.x, p.y - 3, `ได้แก่นจ้าวเกต${"EDCBAS"[d.core]} ×${d.n}`, "#ffd86a", 2); else if (a.texts.length < 30) say(a, m.x, m.y - 1.6, `+${d.n} ${d.name}`, "#c8f0a8"); } }      // เกตรอบ 3: ชิ้นส่วนมอน และแก่นจากบอส
@@ -1281,6 +1289,7 @@ function hurtHero(a, m) {
   if (gsp.dodge && a.rand() < gsp.dodge) { say(a, p.x, p.y - 1.2, "หลบ!", "#bfe8ff"); return; }                         // รองเท้า: ก้าวสายลม
   let dmg = Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) - a.bag.armor - eqStat(a, "def")));
   if (a.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.2));
+  if (a.rbRed && a.rbRed.t > a.now) dmg = Math.max(1, Math.ceil(dmg * (1 - a.rbRed.k)));      // หินรูนบอส: ประตูผนึก · ผิวหินผา
   if (a.buff.icearmor > 0) { dmg = Math.ceil(dmg * 0.65); freeze(m, 1.2); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); }
   { const hm = M(a, p); dmg = Math.max(1, Math.round(dmg * hm.taken * (a.castG > a.now ? 1 - hm.F.cguard : 1)));        // ความอึด: ระหว่างร่ายทนขึ้น
     if (MS(a, "vit", 2)) { const cap = maxHp(a, p) * 0.2; if (dmg > cap) dmg = Math.round(cap + (dmg - cap) * 0.5); }        // ปราการเนื้อ
@@ -1369,6 +1378,60 @@ function trCast(a, k) {
   if (!(id === "stl" ? stlCast(a, p, L) : id === "hand" ? handCast(a, p, L) : medCast(a, p, L))) return false;
   a.mp -= cost; tcd[k] = id === "stl" ? TRN.STL_CD : id === "hand" ? TRN.HAND_CD : TRN.MED_CD; if (id !== "med") a.calm = 0; a.mounted = false;
   return true;
+}
+/* ---------- หินรูนบอส (bossrune.js): สกิลพิเศษจากบอส ใส่ได้ทีละก้อน ---------- */
+export function brInfo(a) {
+  const p = a.hero; if (!p) return null; const id = BR.brOf(a.bag).eq; if (!id) return null; const D = BR.BRUNES[id], L = BR.brLv(a.bag, id);
+  return { id, def: { type: D.icon, name: D.name, btn: D.btn, desc: D.desc }, L, mp: Math.round(manaMax(a.bag, p.lvl) * D.mp), cd: Math.max(0, a.brCd || 0), max: BR.brCd(id, L), open: true, on: a.rbOn > a.now };
+}
+function brCast(a) {
+  const p = a.hero, I = p && brInfo(a); if (!I || a.brCd > 0) return false;
+  if (a.mp < I.mp) { if (!(a.mpSay > a.now)) { a.mpSay = a.now + 1.2; say(a, p.x, p.y - 2.3, "มานาไม่พอ", "#7fb8ff"); } return false; }
+  const tgt = nearest(a, 9);
+  if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; } else if (tgt) { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
+  const id = I.id, D = BR.BRUNES[id], P = power(a, p) * BR.brK(I.L), fx = a.face.x, fy = a.face.y, now = a.now, ang = Math.atan2(fy, fx), mh = maxHp(a, p), FX = "rune_" + id;
+  const ev = (type, x, y, size, an) => { if (a.events.length < 80) a.events.push({ type, x, y, size, ang: an || 0 }); };
+  const foes = (x, y, r) => a.monsters.filter(m => m.hp > 0 && !m.pyl && Math.hypot(m.x - x, m.y - y) < r);
+  const big = m => m.inst || m.beast || BOSSY[m.kind];
+  const later = (t, f) => a.seq.push({ t, cx: null, f: () => { if (a.hero) f(a.hero); } });
+  const front = m => { const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 1; return d < 1.5 || (dx * fx + dy * fy) / d > 0.45; };
+  a.swing = 0.3; a.calm = 0; a.mounted = false; ev(FX, p.x, p.y, 2.2);
+  switch (id) {
+    case "boss": for (const m of foes(p.x, p.y, 6)) if (front(m)) { hit(a, m, P * 2.5, fx * 3, fy * 3); freeze(m, 2); } for (let j = 1; j <= 3; j++) ev("frost", p.x + fx * j * 1.7, p.y + fy * j * 1.7, 0.9 + j * 0.5); break;
+    case "dgboss": for (const m of foes(p.x, p.y, 5.5)) { hit(a, m, P, 0, 0); freeze(m, 4); ev("pillar", m.x, m.y, 1.2); } a.rbRed = { t: now + 4, k: 0.3 }; a.rbOn = now + 4; break;
+    case "wboss": for (const m of foes(p.x, p.y, 8)) if (!big(m) && !m.pvp) m.fear = 3; a.rbAlly = now + 8; a.rbOn = now + 8; ev("roar", p.x, p.y, 7); break;
+    case "orcmage": for (let j = 0; j < 12; j++) later(0.5 + j * 0.62, h => { let t = null, bd = 6.5; for (const m of foes(h.x, h.y, 6.5)) { const d = Math.hypot(m.x - h.x, m.y - h.y); if (d < bd) { bd = d; t = m; } } if (t) { hit(a, t, P * 0.9, 0, 0); ev(FX, t.x, t.y, 0.9); } }); a.rbOn = now + 8; break;
+    case "iceemp": a.zones.push({ type: "frost", x: p.x, y: p.y, r: 6, life: 8, max: 8, dps: P * 0.3, tick: 0, slow: 1, chill: 1 }); a.rbSpd = now + 8; a.rbOn = now + 8; ev("frost", p.x, p.y, 6); break;
+    case "bloodknight": p.hp = Math.max(1, p.hp - Math.round(mh * 0.2)); a.rbPow = { t: now + 10, k: 1.6 }; a.rbLeech = now + 10; a.rbOn = now + 10; ev("form", p.x, p.y, 1.4); break;
+    case "archmage": { const ox = p.x, oy = p.y; for (let d = 6; d >= 1; d -= 0.5) if (walkable(a, ox + fx * d, oy + fy * d, true)) { p.x = ox + fx * d; p.y = oy + fy * d; break; } ev("dark", ox, oy, 1.4); ev(FX, p.x, p.y, 1.6);
+      later(0.8, () => { sweep(a, ox, oy, 3.5, P * 4); ev("blast", ox, oy, 3.5); ev(FX, ox, oy, 3); }); break; }
+    case "stormknight": a.evadeT = Math.max(a.evadeT || 0, now + 0.95);
+      for (let j = 0; j < 3; j++) later(j * 0.28, h => { let t = null, bd = 8; for (const m of foes(h.x, h.y, 8)) { const d = Math.hypot(m.x - h.x, m.y - h.y); if (d < bd) { bd = d; t = m; } } if (!t) return;
+        const dx = t.x - h.x, dy = t.y - h.y, q = Math.hypot(dx, dy) || 1, nx = t.x + dx / q * 1.4, ny = t.y + dy / q * 1.4; ev("dash", h.x, h.y, 1, Math.atan2(dy, dx)); sweep(a, (h.x + t.x) / 2, (h.y + t.y) / 2, 2.4, P * 2); ev("shock", t.x, t.y, 1.6); ev(FX, t.x, t.y, 1.2);
+        if (walkable(a, nx, ny, true)) { h.x = nx; h.y = ny; } a.face.x = dx / q; a.face.y = dy / q; }); break;
+    case "spiderq": for (const m of foes(p.x, p.y, 6)) { hit(a, m, P * 0.8, 0, 0); freeze(m, 3); ev("trap", m.x, m.y, 1.2); }
+      for (let k = 0; k < 4; k++) { const an = k * 1.57 + 0.6; addAlly(a, "spider", "ลูกแมงมุมราชินี", p.x + Math.cos(an) * 1.4, p.y + Math.sin(an) * 1.4, Math.round(mh * 0.35), P * 0.5, 4.2, 12, null); } break;
+    case "magmatitan": { const cx = p.x + fx * 2.5, cy = p.y + fy * 2.5; sweep(a, cx, cy, 3.5, P * 3); ev("quake", cx, cy, 3.5); ev(FX, cx, cy, 3); a.zones.push({ type: "fire", x: cx, y: cy, r: 3.5, life: 6, max: 6, dps: P * 0.6, tick: 0 }); break; }
+    case "nagaking": for (const m of foes(p.x, p.y, 7)) if (front(m)) { hit(a, m, P * 2, 0, 0); if (m.hp > 0 && !m.pvp) { if (!big(m)) { m.kx = fx * 10; m.ky = fy * 10; } m.dot = { t: 5, tk: 1, d: Math.max(1, P * 0.3) }; ev("toxic", m.x, m.y, 0.9); } } for (let j = 1; j <= 3; j++) ev(FX, p.x + fx * j * 2, p.y + fy * j * 2, 1.6); break;
+    case "redwyrm": { const ox = p.x, oy = p.y; a.evadeT = Math.max(a.evadeT || 0, now + 1); ev("flame", ox, oy, 10, ang);
+      for (let j = 1; j <= 5; j++) later(0.15 + j * 0.12, () => { const x = ox + fx * 2 * j, y = oy + fy * 2 * j; sweep(a, x, y, 2.2, P * 1.6); a.zones.push({ type: "fire", x, y, r: 2, life: 4, max: 4, dps: P * 0.4, tick: 0 }); ev("fire", x, y, 2); }); break; }
+    case "rockbear": a.rbRed = { t: now + 6, k: 0.5 }; a.rbOn = now + 6; later(6, h => { sweep(a, h.x, h.y, 4, P * 3.5); ev("quake", h.x, h.y, 4); ev(FX, h.x, h.y, 3); }); break;
+    case "lichking": a.rbLich = { t: now + 8, n: 8, P }; a.rbOn = now + 8; ev("soul", p.x, p.y, 2); break;
+    case "minotaur": { const seen = new Set(); let blocked = false, x = p.x, y = p.y; ev("dash", x, y, 1, ang);
+      for (let i = 0; i < 14; i++) { const nx = x + fx * 0.5, ny = y + fy * 0.5; if (!walkable(a, nx, ny, true)) { blocked = true; break; } x = nx; y = ny;
+        for (const m of foes(x, y, 1.5)) { if (!seen.has(m)) { seen.add(m); hit(a, m, P * 2.5, 0, 0); } if (m.hp > 0 && !big(m) && !m.pvp) moveBy(a, m, fx * 0.5, fy * 0.5); } }
+      p.x = x; p.y = y; for (const m of seen) if (m.hp > 0) freeze(m, blocked ? 3 : 1); if (blocked) { ev("quake", x, y, 2.5); say(a, x, y - 2, "อัดผนัง!", D.col); } ev(FX, x, y, 1.6); break; }
+    case "hydra": { const T0 = tgt ? { x: tgt.x, y: tgt.y } : { x: p.x + fx * 4, y: p.y + fy * 4 }, heads = [0, 1, 2].map(k => ({ x: T0.x + Math.cos(k * 2.094 + 0.5) * 2.5, y: T0.y + Math.sin(k * 2.094 + 0.5) * 2.5 })); for (const h of heads) ev(FX, h.x, h.y, 1.4);
+      for (let j = 0; j < 9; j++) later(0.4 + j * 0.45, () => { const hd = heads[j % 3], el = j % 3; let t = null, bd = 6; for (const m of foes(hd.x, hd.y, 6)) { const d = Math.hypot(m.x - hd.x, m.y - hd.y); if (d < bd) { bd = d; t = m; } } if (!t) return;
+        sweep(a, t.x, t.y, 1.8, P * 1.1); if (el === 0) { if (t.hp > 0 && !t.pvp) t.dot = { t: 4, tk: 1, d: Math.max(1, P * 0.25) }; ev("toxic", t.x, t.y, 1.2); } else if (el === 1) { a.zones.push({ type: "fire", x: t.x, y: t.y, r: 1.6, life: 3, max: 3, dps: P * 0.3, tick: 0 }); ev("fire", t.x, t.y, 1.4); } else { if (t.hp > 0) freeze(t, 1); ev("frost", t.x, t.y, 1.2); } }); break; }
+    case "abyssknight": { const pt = tgt ? { x: tgt.x, y: tgt.y } : { x: p.x + fx * 4, y: p.y + fy * 4 };
+      for (const m of foes(pt.x, pt.y, 6)) { if (!big(m) && !m.pvp) { const dx = pt.x - m.x, dy = pt.y - m.y, d = Math.hypot(dx, dy); if (d > 0.8) moveBy(a, m, dx * (1 - 0.8 / d), dy * (1 - 0.8 / d)); } hit(a, m, P * 2, 0, 0); }
+      ev(FX, pt.x, pt.y, 3); ev("slash", p.x + fx, p.y - 0.4 + fy, 2, ang); later(0.6, () => { sweep(a, pt.x, pt.y, 3, P * 2.5); ev("dark", pt.x, pt.y, 3); }); break; }
+    case "eldertreant": { const fs = foes(p.x, p.y, 5.5); for (const m of fs) { hit(a, m, P, 0, 0); freeze(m, 2.5); ev("trap", m.x, m.y, 1.2); } const k = 0.05 + 0.03 * Math.min(8, fs.length);
+      p.hp = Math.min(mh, p.hp + Math.round(mh * k)); for (const u of a.allies) if (u.hp > 0) u.hp = Math.min(u.max, u.hp + Math.round(u.max * k)); ev("heal", p.x, p.y, 2); say(a, p.x, p.y - 1.6, `+${Math.round(k * 100)}%`, "#8af09a"); break; }
+    case "demonemp": a.rbPow = { t: now + 12, k: 1.25 }; a.rbBlood = now + 12; a.rbOn = now + 12; ev("form", p.x, p.y, 1.6); break;
+  }
+  a.mp -= I.mp; a.brCd = I.max; say(a, p.x, p.y - 2.7, D.name + "!", D.col); if (a.onRune) a.onRune(id); return true;
 }
 function stlCast(a, p, L) {                                            // ล่องหน: มอนที่ไม่ได้ไล่อยู่มองไม่เห็นเรา · Lv2 ขึ้นไปตัวที่ไล่อยู่ก็ลืมเรา
   const S = TRN.STL_LV[L]; a.buff.vanish = S.t; a.vanL = L; a.vanRe = S.re || 0;
@@ -2015,7 +2078,7 @@ export function update(a, dt, input) {
   if (a.ss || SW.ssKey(a)) { const sk = SW.ssKey(a); if (sk && !a.ss) SW.ssGauge(a); const j = SW.ssTick(a, dt, sk ? wcdOf(a, sk) : [0, 0, 0, 0], TS); if (j) wcast(a, j); }   // ชุดท่าดาบ: เกจ คำสาบาน ปล่อยชาร์จเมื่อเต็ม
   BK.tick(a, K, p, dt);                                // ตำราเผ่า: ความคลั่ง ติดตัวเผ่า ผลต่อเนื่องของท่าใหม่
   for (let i = a.corpses.length - 1; i >= 0; i--) if ((a.corpses[i].t -= dt) <= 0) a.corpses.splice(i, 1);
-  a.dashCd = (a.dashCd || 0) - dt; a.atkCd -= dt; a.chgCd -= dt; a.secCd -= dt; a.artCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt; if (a.second > 0) a.second -= dt; if (a.tcd) for (let i = 0; i < 3; i++) a.tcd[i] -= dt;
+  a.dashCd = (a.dashCd || 0) - dt; a.atkCd -= dt; a.chgCd -= dt; a.secCd -= dt; a.artCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt; if (a.second > 0) a.second -= dt; if (a.tcd) for (let i = 0; i < 3; i++) a.tcd[i] -= dt; a.brCd = (a.brCd || 0) - dt;
 
   a.now += dt; a.smart = zoneDepth(a) >= SMART_DEPTH;                    // เขตลึก: มอนใช้สมองเต็ม (ความแค้น สมองฝูง หลบ อ่านทาง)
   if (a.cave) { a.cave.time = (a.cave.time || 0) + dt; a.mounted = false; if (instMod(a) === "bleed" && p.hp > 1) p.hp = Math.max(1, p.hp - maxHp(a, p) * 0.01 * dt); }
@@ -2052,7 +2115,7 @@ export function update(a, dt, input) {
   if (a.dashT > 0) { const st = Math.min(dt, a.dashT); a.dashT -= dt; moveBy(a, p, a.dashV.x * st, a.dashV.y * st);
     if (a.dashHit) { const pw = power(a, p) * 0.8; for (const m of a.monsters) if (m.hp > 0 && !m.pyl && !a.dashHit.has(m) && Math.hypot(m.x - p.x, m.y - p.y) < 1.2) { a.dashHit.add(m); hit(a, m, pw, a.face.x, a.face.y); a.events.push({ type: "slash", x: m.x, y: m.y - 0.4, ang: Math.atan2(a.face.y, a.face.x), size: 1.2 }); } if (a.dashT <= 0) a.dashHit = null; } }   // ก้าวไร้เงา
   if (a.moving) {
-    const k = Math.min(1, len) / len, sp = (BD.canWalk(a.bag) ? 1 : 0) * (a.swim ? TRN.swimSp(a.bag) : 1) * c.speed * M(a, p).speed * (a.guard > 0 ? 0.6 : 1) * (a.chg > 0 ? 0.5 : 1) * (a.buff.frenzy > 0 ? 1.4 : 1) * (a.sprint ? SPRINT_K * rk.sp : 1) * (a.buff.vanish > 0 ? (TRN.STL_LV[a.vanL] || TRN.STL_LV[1]).slow : 1) * dt;
+    const k = Math.min(1, len) / len, sp = (BD.canWalk(a.bag) ? 1 : 0) * (a.swim ? TRN.swimSp(a.bag) : 1) * c.speed * M(a, p).speed * (a.guard > 0 ? 0.6 : 1) * (a.chg > 0 ? 0.5 : 1) * (a.buff.frenzy > 0 ? 1.4 : 1) * (a.rbSpd > a.now ? 1.3 : 1) * (a.sprint ? SPRINT_K * rk.sp : 1) * (a.buff.vanish > 0 ? (TRN.STL_LV[a.vanL] || TRN.STL_LV[1]).slow : 1) * dt;
     moveBy(a, p, input.mx * k * sp, input.my * k * sp);
     if (a.swing <= 0) { a.face.x = input.mx / len; a.face.y = input.my / len; }
   }
@@ -2065,6 +2128,7 @@ export function update(a, dt, input) {
   if (input.skill) tryCast(a, CLS);
   if (input.path >= 0 && input.path < SL_N && input.path !== CLS) tryCast(a, input.path);   // ช่อง 0..3 · 5..8 = ตำรา · 9 = อัลติ
   if (input.wsk > 0 && input.wsk < 5) wcast(a, input.wsk);
+  if (input.rune) brCast(a);                                         // หินรูนบอส (ช่องปุ่ม r)
   if (input.trk >= 0 && input.trk < 3) trCast(a, input.trk);         // ทักษะฝึกฝนแบบกดใช้ (ช่องปุ่ม t0..t2)
   if (input.swap) swapWeapon(a);
   for (let i = 0; i < a.seq.length; i++) { const q = a.seq[i]; if ((q.t -= dt * cs) > 0) continue; a.seq.splice(i--, 1); a.ctx = q.cx; q.f(); a.ctx = null; if (!a.hero) return; }   // จังหวะถัดไปของท่าต่อเนื่อง
