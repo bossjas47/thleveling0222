@@ -32,7 +32,8 @@ const METEOR_K = 1.3;                             // พายุไฟจาก
 export const lvHp = L => (L <= 10 ? 1 : 1 + 0.06 * (L - 10) + 0.0016 * (L - 10) * (L - 10)), lvDmg = L => Math.max(1, 1 + 0.02 * (L - 10));
 // ความแรงของมอนทั่วไปตามเลเวล (เดิมโต 30% ต่อเลเวล ผู้เล่นเลือดไม่ทัน ลดเหลือ 24%)
 const mDmgL = L => (1 + 0.24 * (L - 1)) * lvDmg(L);
-export const lvBoss = L => Math.max(1, 1 + 0.05 * (L - 10));       // บอสในด่านเฉพาะตัว (หอคอย เกต ซาก) ถึกขึ้นอีกชั้น: เลเวล 30 = 2 เท่า · 60 = 3.5 เท่า
+export const BOSS_K = 4, SHADE_DMG_N = 6;          // บอสด่านถึกขึ้น 4 เท่าหลังลดพลังผู้เล่น · ดาเมจรวมของทหารเงาเท่ากับ 6 ตนไม่ว่าจะปล่อยกี่ตน
+export const lvBoss = L => BOSS_K * Math.max(1, 1 + 0.05 * (L - 10));       // บอสในด่านเฉพาะตัว (หอคอย เกต ซาก) ถึกขึ้นอีกชั้น: เลเวล 30 = 2 เท่า · 60 = 3.5 เท่า
 export function createAction(sim) {
   let seed = (sim.world.seed ^ 0x5bd1e995) | 0;
   return {
@@ -89,7 +90,7 @@ const M = (a, p) => {
   const m = mods(a.bag, p.cls), F = m.F, bs = 1 + Math.min(0.6, F.sup);
   if (a.pvpN) { m.speed -= F.move * 0.5; m.atkSpd -= F.aspd * 0.5; }          // สู้ผู้เล่นด้วยกัน: ได้ความเร็วจากความว่องไวครึ่งเดียว
   if (a.buff.awake > 0) { m.atk *= awakePow(awakeLv(a.bag)); m.speed *= 1.2; m.cd *= 0.7; }
-  if (a.buff.monarch > 0) { m.atk *= 1 + 0.4 * bs; m.taken *= 0.7; }                     // ร่างราชันย์เงา
+  if (a.buff.monarch > 0) { m.atk *= 1 + 0.15 * bs; m.taken *= 0.7; }                     // ร่างราชันย์เงา
   if (PATHS[p.nation].spd) m.speed *= PATHS[p.nation].spd;                      // สายสัตว์ป่าเร็วที่สุด
   if (a.form === "beast") { m.speed *= 1.35; m.atk *= 1.15; }
   else if (a.form === "dragon") { m.atk *= dragonMul(dragonLv(a.bag)); m.taken *= 0.65; m.speed *= 1.25; }
@@ -1987,7 +1988,7 @@ export function update(a, dt, input) {
   if (ord === "focus" && !(a.ordM && a.ordM.hp > 0 && a.ordM.fr === F)) { a.order = ord = "follow"; a.ordM = null; say(a, p.x, p.y - 2.4, "เป้าล้มแล้ว ลูกน้องกลับมาตาม", "#ffe08a"); }
   const rng = ord === "attack" ? 12 : ord === "hunt" ? 16 : 7, far = ord === "attack" ? 20 : ord === "hunt" ? 28 : ord === "hold" ? HOLD_R + 3 : 12;
   const bl = ord === "attack" && !a.cave ? a.sim.buildings.filter(b => b.nation !== p.nation && b.type !== "gone" && !b.broken && b.type !== "capital" && Math.abs(b.x - p.x) < 16 && Math.abs(b.y - p.y) < 16) : [];
-  const aSp = SK(a, "aspd") + SF(a).sSpd, aAk = SK(a, "aatk") + SF(a).sAtk, shB = BLD(a, "shadow", 1) ? 1.08 : 1, mk = SR(a, "mark") && a.markM && a.markM.hp > 0 && a.markM.fr === F ? a.markM : null, mend = SR(a, "mend"), front = SR(a, "front"); let near = 0;
+  const aSp = SK(a, "aspd") + SF(a).sSpd, aAk = SK(a, "aatk") + SF(a).sAtk, shB = (BLD(a, "shadow", 1) ? 1.08 : 1) * Math.min(1, SHADE_DMG_N / (a.allies.filter(u => u.tint === "shadow" && !u.decoy).length || 1)), mk = SR(a, "mark") && a.markM && a.markM.hp > 0 && a.markM.fr === F ? a.markM : null, mend = SR(a, "mend"), front = SR(a, "front"); let near = 0;
   const RC = a.rcnt || (a.rcnt = [0, 0, 0]); RC[0] = RC[1] = RC[2] = 0;           // นับตามแถว (นักล่าอยู่แถวหน้า) · sk = ลำดับในแถว
   for (const u of a.allies) { u.fr = F; u.pkN = 0; if (u.ro === undefined) u.ro = allyRole(u); u.sk = RC[u.ro === 3 ? 0 : u.ro]++; if (u.tm && u.tm.fr === F && u.tm.hp > 0) u.tm.aN++; }
   const hold = ord === "hold" && a.ordAt, ax0 = hold ? a.ordAt.x : p.x, ay0 = hold ? a.ordAt.y : p.y, spr = ord === "spread" ? 2.1 : 1, W0 = rowW(RC[0]), W1 = rowW(RC[1]), W2 = rowW(RC[2]);

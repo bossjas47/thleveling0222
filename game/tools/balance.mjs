@@ -123,7 +123,7 @@ function wipe(E, keepArmy) {
 const NUM = /^(\d+)!?$/;
 function frame(E, d, input, heal = true) {
   const a = E.a, p = E.p; if (!a.hero) return { dmg: 0, hits: [] };
-  if (d) { d.x = p.x + 1.2; d.y = p.y; d.kx = d.ky = 0; d.hp = d.max; }      // target never dies and never drops below 30% (execute bonuses are not measured)
+  if (d) { d.x = p.x + 1.2; d.y = p.y; d.kx = d.ky = 0; d.hp = d.max; d.fogT = 0; }      // target never dies and never drops below 30% (execute bonuses are not measured)
   if (E.hold && a.buff.awake > 0 && a.buff.awake < 2) a.buff.awake += 10;      // "kept active": top the 20 s awakening timer up
   const h0 = d ? d.hp : 0; E.log.length = 0; ACT.update(a, DT, { mx: 0, my: 0, ...input });
   const hits = []; if (d) for (const t of E.log) { const m = NUM.exec(t.text); if (m && Math.abs(t.x - d.x) < 3 && Math.abs(t.y - d.y) < 3) hits.push(+m[1]); }
