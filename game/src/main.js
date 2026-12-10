@@ -1556,7 +1556,7 @@ function openHunter(page) {
   choose(`สมาคมนักล่า · ระดับ ${HN.HRANKS[r]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}`, `แต้มสมาคม ${h.rep}${next ? ` (ระดับถัดไป ${next})` : " (สูงสุด)"} · ล่าไปแล้ว ${h.kills} ตัว · ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50% แต้ม +2)${sets.length ? " · ชุด: " + sets.join(", ") : ""} · ระดับยิ่งสูงโจมตียิ่งแรง (+2% ต่อระดับ)`, [
     ...(h.lvls >= 1 && !h.cb ? [{ html: `<b>รับของชดเชยการรีเซ็ตโลก</b><span>${hero ? `กู้เลเวลร่างนี้เป็น ${Math.max(hero.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · แต้มสกิล 2 แต้ม · ${PATHS[me].unit.name} 3 หน่วยและเสบียงให้เมือง · รับได้ครั้งเดียว` : "ต้องอยู่ในร่างผู้กล้า"}</span>`, off: !hero, fn: () => comeback() }] : []),
     ...qs.map((q, i) => ({ html: `<b>${q.done ? "✔ " : ""}ภารกิจ: ${HN.questText(q)}</b><span>${q.done ? "รับรางวัลแล้ว" : `${Math.min(q.have, q.need)}/${q.need} · รางวัล ${q.gold} ทอง แต้มสมาคม ${q.rep}${q.have >= q.need ? " · แตะเพื่อรับ" : ""}`}</span>`, off: q.done || q.have < q.need, fn: () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); } re()(); } })),
-    { html: `<b>สนามประลอง · ท้าดวล</b><span>ดวลกับเพื่อนด้วยเลเวลและของจริง แพ้ไม่ตาย ของไม่ตก · ชนะ ${h.dw || 0} แพ้ ${h.dl || 0}</span>`, fn: () => duelPick() },
+    { html: `<b>สนามประลอง · ท้าดวล</b><span>ดวลกับเพื่อนด้วยเลเวลและของจริง แพ้ไม่ตาย ของไม่ตก · ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</span>`, fn: () => duelPick() },
     { html: `<b>หน้าต่างสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} อึด ${h.st.vit} ว่องไว ${h.st.agi} ปัญญา ${h.st.int} สัมผัส ${h.st.per}</span>`, fn: () => openStatUI(() => openHunter()) },
     { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
     { html: `<b>แผนภูมิวิญญาณ</b><span>เหลือ ${HN.skillLeft(h)} แต้ม · 5 สาย 65 จุด</span>`, fn: () => openHunter("tree") },
@@ -3346,7 +3346,7 @@ function duelMsg(m) {
     const mine = duel && duel.id === m.id; if (!mine) return; duel = null;
     if (act.cave && act.cave.inst && act.cave.inst.duel === m.id) leaveCave(act);
     const h = act.hero, hh = HN.H(act.bag); if (h) h.hp = maxHp(act, h);
-    if (m.win === me) { hh.dw = (hh.dw || 0) + 1; sfx("level"); toast(`ชนะการดวล! (ชนะ ${hh.dw} แพ้ ${hh.dl || 0})`, "good"); } else { hh.dl = (hh.dl || 0) + 1; toast(`แพ้การดวล ของและเลเวลไม่หาย (ชนะ ${hh.dw || 0} แพ้ ${hh.dl})`, "bad"); }
+    if (m.win === me) { hh.duW = (hh.duW || 0) + 1; sfx("level"); toast(`ชนะการดวล! (ชนะ ${hh.duW} แพ้ ${hh.duL || 0})`, "good"); } else { hh.duL = (hh.duL || 0) + 1; toast(`แพ้การดวล ของและเลเวลไม่หาย (ชนะ ${hh.duW || 0} แพ้ ${hh.duL})`, "bad"); }
     saveBag();
   }
 }
