@@ -154,11 +154,13 @@ const CAST = {
   chitin(a, K, c) { a.buff.chitin = 5; c.ev("form", c.p.x, c.p.y, 1.5); K.say(a, c.p.x, c.p.y - 2.2, "เปลือกไคติน", "#c8ff9a"); },
   locust(a, K, c) {
     const t = c.tgt && dist(c.tgt, c.p) < 9 ? c.tgt : null; if (!t) return c.fail("ไม่มีเป้าหมาย");
-    c.zone("toxic", t.x, t.y, 1.4, 6, c.base * 1.1, { bz: "swarm", tgt: t }); c.ev("toxic", t.x, t.y, 1.4); K.say(a, t.x, t.y - 2.2, "ฝูงตั๊กแตน!", "#c8ff9a");
+    c.zone("toxic", t.x, t.y, 2.5, 6, c.base * 1.1, { bz: "swarm", tgt: t }); c.ev("toxic", t.x, t.y, 2.5); K.say(a, t.x, t.y - 2.2, "ฝูงตั๊กแตน!", "#c8ff9a");
   },
   hiveswap(a, K, c) {
-    const p = c.p, bs = a.allies.filter(u => isBug(u) && u.hp > 0); if (!bs.length) return c.fail("ยังไม่มีแมลงฝ่ายเราในสนาม");
+    const p = c.p, bs = a.allies.filter(u => isBug(u) && u.hp > 0);
+    if (!bs.length) { for (let k = 0; k < 2; k++) bug(a, K, p.x + c.fx * 1.4 + (k - 0.5) * 0.9, p.y + c.fy * 1.4, 20); c.ev("summon", p.x + c.fx * 1.4, p.y + c.fy * 1.4, 1); return; }   // ไม่มีแมลง: วางแมลง 2 ตัวแทน
     const ref = c.tgt || p, b = bs.sort((x, y) => dist(x, ref) - dist(y, ref))[0], x = p.x, y = p.y;
+    K.sweep(a, x, y, 3, c.base * 1.5); for (const m of a.monsters) if (live(m) && dist(m, { x, y }) < 3.2) infect(a, m, 6); c.ev("poison", x, y, 3);      // ระเบิดพิษที่จุดเดิม
     c.ev("toxic", x, y, 1); p.x = b.x; p.y = b.y; b.x = x; b.y = y; c.ev("toxic", p.x, p.y, 1.2);
     for (const u of bs) u.hp = Math.min(u.max, u.hp + u.max * 0.5);
   },
@@ -293,6 +295,7 @@ const ZONE = {
   swarm(a, K, z, dt) {                                  // ฝูงตั๊กแตน: ไล่ตามเป้า เป้าตายกระโดดไปตัวที่ใกล้ที่สุด
     let t = z.tgt; if (!t || !(t.hp > 0) || !a.monsters.includes(t)) { t = null; let bd = 6; for (const m of a.monsters) if (live(m) && dist(m, z) < bd) { bd = dist(m, z); t = m; } z.tgt = t; }
     if (t) { const d = dist(t, z), s = Math.min(d, 9 * dt); if (d > 0.05) { z.x += (t.x - z.x) / d * s; z.y += (t.y - z.y) / d * s; } }
+    if ((z.infT = (z.infT || 0) - dt) <= 0) { z.infT = 1; for (const m of a.monsters) if (live(m) && dist(m, z) < z.r) infect(a, m, 6); }   // ตัวที่อยู่ในฝูงติดเชื้อ
   },
   icewall(a, K, z, dt) {                                // กำแพงน้ำแข็ง (วงแรกคุมทั้งแนว): ศัตรูข้ามไม่ได้ (ดันกลับฝั่งเดิม อ้อมปลายได้ บอสฝ่าได้) · วงเตือนที่ยิงข้ามแนวถูกกัน · ตัวที่ชิดกำแพงช้าลงและเสียเลือด
     const L = z.wl, S = z.side || (z.side = new Map()), ln = Math.hypot(L.x2 - L.x1, L.y2 - L.y1) || 1, nx = -(L.y2 - L.y1) / ln, ny = (L.x2 - L.x1) / ln;

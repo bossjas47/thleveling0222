@@ -410,7 +410,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     for (let k = 0; k < 60; k++) frame(a); ok(m.hp < m.max && o.hp < o.max, "ฝนไฟต้องทำดาเมจ");
     h.ul = 1; clear(a); a.formCd = 0; ok(cast(SK.ULT) && a.form === "dragon" && a.buff.dheart > 0, "หัวใจมังกรเฒ่าต้องแปลงร่างมังกรให้ทันที");
     a.mp = 50; for (let k = 0; k < 30; k++) frame(a); ok(a.form === "dragon" && near(a.mp, 50), `หัวใจมังกรเฒ่า: ร่างมังกรไม่กินมานา (${a.mp})`);
-    const fa = ACT.heroMods(a, p).atk; a.buff.dheart = 0; frame(a); ok(near(fa, ACT.heroMods(a, p).atk * 1.5, 1e-9) && a.mp < 50, "หัวใจมังกรเฒ่า: ร่างมังกรแรงขึ้น 50% · หมดบัฟแล้วกินมานาตามเดิม");
+    const fa = ACT.heroMods(a, p).atk; a.buff.dheart = 0; frame(a); ok(near(fa, ACT.heroMods(a, p).atk * 1.25, 1e-9) && a.mp < 50, "หัวใจมังกรเฒ่า: ร่างมังกรแรงขึ้น 25% · หมดบัฟแล้วกินมานาตามเดิม");
     // ร่างมังกร: ท่าใหม่ 2 ท่าใช้ระดับร่วมกับช่อง 5 และ 6 · ช่อง 7-8 ว่าง
     m = scene(a, p); a.form = "dragon"; m.x = p.x + 3.5; const d1 = Math.hypot(m.x - p.x, m.y - p.y);
     ok(cast(5) && a.zones.some(z => z.bz === "dtail"), "หางพายุต้องใช้ได้ในร่างมังกร"); for (let k = 0; k < 20; k++) frame(a);
