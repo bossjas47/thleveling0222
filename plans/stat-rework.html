@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>รีเวิร์กค่าสถานะ</title>
+<meta name="claude:search" content="แผนรีเวิร์กค่าสถานะของเกมเจ็ดอาณาจักร ห้าค่า พลัง ความอึด ความว่องไว สติปัญญา ประสาทสัมผัส ที่มีผลกับทุกสกิล และความเร็วที่มีผลจริง มีหน้าต่างสถานะตัวอย่างแบบกดลงแต้มได้ ดูผลกับสกิลและความเร็วสด ๆ พร้อมตารางสูตร ขีดทะลุ และแผนทำงานเป็นเฟส คล้ายหน้าต่างสถานะของนิยายนักล่าที่ตื่นพลัง">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=Noto+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game screen pitched to friends, then a dense design doc
+   IDEA the hunter's status window: glass panel, cold blue light, numbers that move when you add a point
+   PICTURE a working phone mockup: allocate points, watch every skill and the speed chart change
+   COLOUR deep blue glass #0a1424, ice line #8fe3ff, five stat colours, gold only for points
+   TYPE Kanit for titles and numbers, Noto Sans Thai for text
+   LAYOUT laptop: window left, finding and figures right; phone: title, window, figures */
+:root[data-theme=light]{color-scheme:light;--bg:#eef3fa;--p1:#fff;--p2:#f3f7fd;--p3:#e3ebf6;--ln:#cdd9ea;--ink:#0d1a2e;--mut:#51627d;--ice:#0b6fa3;--gold:#b07d10;--good:#137a3f;--bad:#c0392b;--str:#d63a2a;--vit:#1f9a55;--agi:#0f8f7d;--int:#6b4ce0;--per:#b86e00}
+:root[data-theme=light] body{background:var(--bg)}
+:root[data-theme=light] .band+.band{border-top-color:var(--ln)}
+:root[data-theme=light] td{border-bottom-color:var(--p3)}
+:root{color-scheme:dark;--bg:#070d18;--p1:#0d1829;--p2:#122038;--p3:#1a2b48;--ln:#25395c;--ink:#e9f2ff;--mut:#9cb0cf;--ice:#8fe3ff;--gold:#f0c35a;--good:#7fe7a5;--bad:#ff8f86;--str:#ff6b5a;--vit:#5bd48a;--agi:#3fe0c5;--int:#a98bff;--per:#ffb44a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 700px at 20% -10%,#12264a 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Kanit,"Noto Sans Thai",sans-serif;font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px);color:var(--ice)}
+h2{font-size:clamp(24px,3vw,30px);color:var(--ice);margin-bottom:12px}
+h3{font-size:19px}
+p{margin:0 0 12px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(16px,4vw)}
+.band{padding-block:clamp(28px,4vw,56px)}
+.band+.band{border-top:1px solid #16243c}
+.first{display:grid;grid-template-columns:400px minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start;padding-top:clamp(20px,3vw,40px)}
+.lead{font-size:18px;max-width:60ch;margin-top:14px}
+.note{font-size:13px;color:var(--mut)}
+.kf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0}
+.kf div{background:var(--p1);border:1px solid var(--ln);border-radius:14px;padding:14px 16px}
+.kf b{display:block;font:600 clamp(26px,3.4vw,34px)/1.1 Kanit,sans-serif;color:var(--ice);white-space:nowrap}
+.kf span{font-size:14px;color:var(--mut)}
+ul.pl{padding-left:20px;margin:0 0 12px}
+ul.pl li{margin-bottom:6px}
+.nav{display:flex;gap:8px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+.nav a{flex:none;color:var(--ice);text-decoration:none;border:1px solid var(--ln);border-radius:999px;padding:4px 12px;font-size:14px;background:var(--p1)}
+/* หน้าต่างสถานะ */
+.phone{--bg:#070d18;--p1:#0d1829;--p2:#122038;--p3:#1a2b48;--ln:#25395c;--ink:#e9f2ff;--mut:#9cb0cf;--ice:#8fe3ff;--gold:#f0c35a;--good:#7fe7a5;--bad:#ff8f86;--str:#ff6b5a;--vit:#5bd48a;--agi:#3fe0c5;--int:#a98bff;--per:#ffb44a;color:var(--ink);position:relative;height:800px;border-radius:34px;padding:10px;background:#04080f;box-shadow:0 0 0 1px #1d2c47,0 24px 60px #000c}
+.win{position:relative;height:100%;border-radius:26px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(#0f1f3a,#0a1528);border:1px solid #3d6a9a;box-shadow:inset 0 0 0 1px #8fe3ff22,inset 0 0 40px #4fb3ff1a}
+.wh{display:flex;align-items:center;gap:10px;padding:14px 14px 8px;border-bottom:1px solid #8fe3ff33}
+.wh h3{flex:1;font-size:20px;color:var(--ice);letter-spacing:.01em}
+.pts{font:600 15px Kanit,sans-serif;color:#1b1406;background:var(--gold);border-radius:999px;padding:3px 12px;white-space:nowrap}
+.pts.zero{background:var(--p3);color:var(--mut)}
+.who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 12px 6px;font-size:13px;color:var(--mut)}
+.who b{display:block;color:var(--ink);font:600 15px Kanit,sans-serif}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:6px 12px 10px}
+.tab{min-height:38px;border-radius:10px;border:1px solid var(--ln);background:var(--p1);color:var(--mut);font:600 14px "Noto Sans Thai",sans-serif;cursor:pointer}
+.tab.on{border-color:var(--ice);color:var(--ice);background:#13284a}
+.body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 12px}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 12px;margin-bottom:8px;border-radius:14px;background:#0d1a30;border:1px solid #1f3355;border-left:4px solid var(--c)}
+.st.sel{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}
+.st h4{font-size:16px;color:var(--c);display:flex;gap:8px;align-items:baseline}
+.st h4 small{font:400 12px "Noto Sans Thai",sans-serif;color:var(--mut)}
+.val{font:600 24px/1 Kanit,sans-serif;text-align:right;white-space:nowrap}
+.val i{font-style:normal;color:var(--ice);font-size:16px;margin-left:4px}
+.bar{grid-column:1/-1;position:relative;height:10px;border-radius:5px;background:#162640;overflow:hidden}
+.bar span{position:absolute;inset:0 auto 0 0;background:var(--c);opacity:.85}
+.bar em{position:absolute;inset:0 auto 0 0;background:var(--ice);opacity:.55}
+.mk{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.mk b{font:600 12px Kanit,sans-serif;border:1px solid #2a4066;border-radius:999px;padding:0 8px;color:var(--mut)}
+.mk b.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.pm{display:flex;gap:6px}
+.pm button{width:40px;height:40px;border-radius:10px;border:1px solid #2a4066;background:#13233d;color:var(--ink);font:600 20px/1 Kanit,sans-serif;cursor:pointer}
+.pm button:disabled{opacity:.35;cursor:default}
+.pm button.plus{background:color-mix(in srgb,var(--c) 30%,#13233d);border-color:var(--c)}
+.eff{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.eff b{color:var(--ink);font-weight:600}
+.act{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:10px 12px;border-top:1px solid #8fe3ff33;background:#0a1424}
+.act button{min-height:44px;border-radius:12px;border:1px solid var(--ln);background:var(--p2);color:var(--ink);font:600 15px Kanit,sans-serif;cursor:pointer}
+.act .ok{background:linear-gradient(#a6ecff,#4fb8e8);color:#06192b;border:0}
+.act button:disabled{opacity:.4;cursor:default}
+.sk{padding:10px 12px;margin-bottom:8px;border-radius:14px;background:#0d1a30;border:1px solid #1f3355}
+.sk h4{font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.sk h4 small{font:400 12px "Noto Sans Thai",sans-serif;color:var(--mut);white-space:nowrap}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;margin:6px 0}
+.kv div{font-size:12px;color:var(--mut)}
+.kv b{display:block;font:600 15px Kanit,sans-serif;color:var(--ink);white-space:nowrap}
+.kv b i{font-style:normal;font-size:12px;color:var(--good);margin-left:3px}
+.mix{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:6px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips span{font-size:11.5px;line-height:1.4;border-radius:6px;padding:1px 6px;background:color-mix(in srgb,var(--c) 16%,#0d1a30);color:var(--c)}
+.sp{padding:10px 12px;margin-bottom:8px;border-radius:14px;background:#0d1a30;border:1px solid #1f3355}
+.sp h4{font-size:15px;margin-bottom:6px}
+.rw{display:grid;grid-template-columns:88px minmax(0,1fr) 54px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.rw .tr{height:12px;border-radius:6px;background:#162640;overflow:hidden}
+.rw .tr span{display:block;height:100%;border-radius:6px}
+.rw b{font:600 14px Kanit,sans-serif;text-align:right;white-space:nowrap}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.big div{background:#0a1424;border:1px solid #1f3355;border-radius:12px;padding:8px 10px;font-size:12px;color:var(--mut)}
+.big b{display:block;font:600 20px Kanit,sans-serif;color:var(--ink);white-space:nowrap}
+.big b i{font-style:normal;font-size:13px;color:var(--good);margin-left:4px}
+.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:#000c;border:1px solid var(--ice);color:var(--ice);border-radius:999px;padding:5px 14px;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}
+/* เอกสาร */
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.fig{position:relative;min-height:320px;background:var(--p1);border:1px solid var(--ln);border-radius:16px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:13px "Noto Sans Thai",sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--p1);stroke-width:4px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mut);font-weight:600;border-bottom:1px solid var(--ln);padding:7px 6px;white-space:nowrap}
+td{border-bottom:1px solid #16243c;padding:8px 6px;vertical-align:top}
+td small{display:block;color:var(--mut);font-size:13px}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mx td,.mx th{text-align:center}
+.mx td:first-child,.mx th:first-child{text-align:left}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);vertical-align:-1px;margin-right:6px}
+.cell{display:inline-block;min-width:74px;border-radius:8px;padding:3px 6px;font-size:12.5px;line-height:1.3;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--ink)}
+.ms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px}
+.ms>div{background:var(--p1);border:1px solid var(--ln);border-top:3px solid var(--c);border-radius:14px;padding:14px 16px}
+.ms h3{color:var(--c);margin-bottom:8px}
+.ms ol{list-style:none;margin:0;padding:0}
+.ms li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid #16243c;font-size:14.5px}
+.ms li:first-child{border-top:0}
+.ms li b{font:600 15px Kanit,sans-serif;color:var(--c)}
+.ms li strong{display:block;color:var(--ink)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.steps div{background:var(--p1);border:1px solid var(--ln);border-radius:16px;padding:16px}
+.steps b{display:block;font:600 20px Kanit,sans-serif;color:var(--ice);margin-bottom:6px}
+.steps ul{padding-left:18px;margin:0;font-size:15px}
+.dec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.dec div{background:var(--p1);border:1px solid var(--ln);border-radius:16px;padding:16px}
+.dec h3{margin-bottom:8px}
+.dec .rec{color:var(--gold)}
+.good{color:var(--good)}.bad{color:var(--bad)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+@media(max-width:960px){.first{grid-template-columns:minmax(0,1fr)}.phone{max-width:430px;margin:0 auto;width:100%}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.cols,.dec{grid-template-columns:minmax(0,1fr)}.phone{padding:0;border-radius:22px;height:760px;box-shadow:none}.win{border-radius:22px}.steps{grid-template-columns:minmax(0,1fr)}table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<section class="first band">
+  <div class="phone" aria-label="หน้าต่างสถานะตัวอย่าง">
+    <div class="win">
+      <div class="wh"><h3>หน้าต่างสถานะ</h3><span class="pts" id="pts"></span></div>
+      <div class="who"><div>ระดับ<b>เลเวล 124</b></div><div>อาชีพ<b>ดาบคู่</b></div><div>เผ่า<b>ชาวเงา</b></div></div>
+      <nav class="tabs" id="tabs"><button class="tab on" data-t="st">ค่าสถานะ</button><button class="tab" data-t="sk">ผลต่อสกิล</button><button class="tab" data-t="sp">ความเร็ว</button></nav>
+      <div class="body" id="body"></div>
+      <div class="act"><button id="undo">ยกเลิก</button><button id="auto">แนะนำ</button><button class="ok" id="ok">ยืนยัน</button></div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+  <div>
+    <h1>รีเวิร์กค่าสถานะ: ทุกแต้มแรงขึ้นทุกสกิล และความเร็วมีผลจริง</h1>
+    <p class="lead">ตอนนี้ความว่องไวเพิ่มความเร็วได้แค่ 30 แต้มแรก สูงสุด 15% แต้มที่ลงต่อแทบไม่มีผล ส่วนความอึดกับประสาทสัมผัสไม่แตะสกิลเลย แผนนี้ทำให้ทั้ง 5 ค่าส่งผลถึงทุกสกิลคนละทาง ความว่องไวเร่งทั้งเดิน ตี ร่าย แดช และทำให้ศัตรูดูช้าลงในสายตาคุณ และค่าที่สูงถึง 50, 100, 150 จะปลดความสามารถใหม่</p>
+    <p class="note">หน้าจอทางซ้ายกดเล่นได้จริง ลองกด + แล้วดูแท็บ "ผลต่อสกิล" กับ "ความเร็ว" ตัวเลขเปลี่ยนตามทันที ตัวอย่างเป็นจักรพรรดิเงาดาบคู่ เลเวล 124 ค่าสกิลเป็นตัวเลขตัวอย่าง</p>
+    <div class="kf">
+      <div><b id="kfMove">+15% → +30%</b><span>ความเร็วเดินของตัวอย่างนี้ (ว่องไว 95)</span></div>
+      <div><b>0 → 15</b><span>ความสามารถพิเศษที่ปลดจากค่าสถานะ</span></div>
+      <div><b>2 → 5</b><span>ค่าที่มีผลกับสกิล (เดิมมีแค่พลังกับปัญญา)</span></div>
+      <div><b>30 → ไม่จำกัด</b><span>แต้มว่องไวที่ยังเพิ่มความเร็ว (ลดทอนเป็นขั้น)</span></div>
+    </div>
+    <h3>สิ่งที่เปลี่ยน</h3>
+    <ul class="pl">
+      <li>ทุกสกิลแยกดาเมจเป็นส่วน<b style="color:var(--str)">กายภาพ</b>กับส่วน<b style="color:var(--int)">เวท</b> พลังเร่งส่วนกายภาพ ปัญญาเร่งส่วนเวท สกิลเวทของสายเลือดเลยได้จากปัญญาจริง</li>
+      <li>อีก 3 ค่าแตะทุกสกิลด้วย: ความว่องไวลดเวลาร่ายและพัก ความอึดลดดาเมจที่รับระหว่างร่ายและเพิ่มโล่ ฮีล ทหาร ประสาทสัมผัสขยายรัศมีและคริของสกิล</li>
+      <li>ลงแต้มแบบนักล่า: กด + หลายครั้ง ดูผลล่วงหน้าเป็นสีฟ้า แล้วค่อยกดยืนยัน</li>
+      <li>หลังอัปเดตล้างแต้มสถานะฟรี 1 ครั้ง แต้มที่ได้ต่อเลเวลเท่าเดิม</li>
+    </ul>
+  </div>
+</section>
+
+<nav class="nav" aria-label="หัวข้อ"><a href="#why">ปัญหาเดิม</a><a href="#five">5 ค่า</a><a href="#skills">ผลต่อสกิล</a><a href="#speed">ความเร็ว</a><a href="#ms">ขีดทะลุ</a><a href="#curve">การลดทอน</a><a href="#plan">แผนทำงาน</a><a href="#ask">ให้ตัดสิน</a></nav>
+
+<section class="band" id="why">
+  <div class="cols">
+    <div>
+      <h2>ความเร็วตันที่ 30 แต้ม แต้มหลังจากนั้นเกือบสูญเปล่า</h2>
+      <p>ระบบเดิมได้ 3 แต้มทุกเลเวล และ 5 แต้มเมื่อเลื่อนระดับนักล่า พอเลเวล 200 มีราว 620 แต้ม แต่ทุกค่าได้ผลเต็มแค่ 40 แต้มแรก เกินจากนั้นได้ 40% และความว่องไวเพิ่มความเร็วแค่ 30 แต้มแรก</p>
+      <div class="scroll"><table>
+        <thead><tr><th>ค่า</th><th>ตอนนี้ทำอะไร</th><th>ปัญหา</th></tr></thead>
+        <tbody>
+          <tr><td><span class="dot" style="--c:var(--str)"></span>พลัง</td><td>โจมตี +1.2%</td><td>ไม่มีอะไรนอกจากดาเมจ</td></tr>
+          <tr><td><span class="dot" style="--c:var(--vit)"></span>กาย</td><td>ชีวิต +1.8% รับดาเมจ −0.2%</td><td>ไม่แตะสกิล</td></tr>
+          <tr><td><span class="dot" style="--c:var(--agi)"></span>ว่องไว</td><td>เร็ว +0.5% (30 แต้ม) คริ +0.2%</td><td>ตันที่ +15% ตีเร็วเท่าเดิม</td></tr>
+          <tr><td><span class="dot" style="--c:var(--int)"></span>ปัญญา</td><td>มานา สกิล +1.5% พัก −0.4%</td><td>สกิลกายภาพได้เท่าสกิลเวท</td></tr>
+          <tr><td><span class="dot" style="--c:var(--per)"></span>สัมผัส</td><td>คริ แรงคริ ทอง</td><td>ไม่แตะสกิล</td></tr>
+        </tbody></table></div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:8px">ความเร็วเดินที่ได้จากความว่องไว</h3>
+      <div class="fig" id="fig1"><svg aria-label="กราฟเทียบความเร็วเดินจากความว่องไว ระบบเดิมกับระบบใหม่"></svg></div>
+      <p class="note" style="margin-top:8px">เส้นเทาคือระบบเดิม ตันที่ +15% ตั้งแต่แต้มที่ 30 เส้นฟ้าคือระบบใหม่ ขึ้นต่อจนถึงเพดาน +45%</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="five">
+  <h2>5 ค่า แต่ละค่าแตะทุกสกิลคนละทาง</h2>
+  <p>ทุกตัวเลขคิดจาก "แต้มที่มีผล" หลังลดทอน (ดูหัวข้อการลดทอน) ตัวเลขในตารางคือผลต่อ 1 แต้มในช่วงเต็ม</p>
+  <div class="scroll"><table>
+    <thead><tr><th>ค่า</th><th>ตัวละคร</th><th>ทุกสกิลได้</th><th>เพดาน</th></tr></thead>
+    <tbody id="fiveT"></tbody></table></div>
+</section>
+
+<section class="band" id="skills">
+  <h2>ตารางนี้คือหัวใจของแผน: ไม่มีช่องว่าง ทุกค่าแตะทุกสกิล</h2>
+  <div class="scroll"><table class="mx">
+    <thead><tr><th>ส่วนของสกิล</th><th style="color:var(--str)">พลัง</th><th style="color:var(--vit)">ความอึด</th><th style="color:var(--agi)">ว่องไว</th><th style="color:var(--int)">ปัญญา</th><th style="color:var(--per)">สัมผัส</th></tr></thead>
+    <tbody id="mxT"></tbody></table></div>
+  <h3 style="margin:24px 0 8px">สัดส่วนกายภาพกับเวทของแต่ละสกิล</h3>
+  <p class="note">ดาเมจสกิล = ฐาน × (1 + พลัง × 1.2% × ส่วนกายภาพ + ปัญญา × 1.5% × ส่วนเวท) ตีปกติใช้สัดส่วนของอาชีพ สกิลอาวุธใช้สัดส่วนของอาวุธ</p>
+  <div class="cols">
+    <div class="scroll"><table><thead><tr><th>อาชีพ</th><th class="n">กายภาพ</th><th class="n">เวท</th></tr></thead><tbody id="clsT"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>สกิลประจำเผ่า</th><th class="n">กายภาพ</th><th class="n">เวท</th></tr></thead><tbody id="natT"></tbody></table></div>
+  </div>
+</section>
+
+<section class="band" id="speed">
+  <div class="cols">
+    <div>
+      <h2>ความเร็วเร่งทั้งตัว ไม่ใช่แค่ขาเดิน</h2>
+      <ul class="pl">
+        <li><b>เดิน</b> +0.35% ต่อแต้ม เพดาน +45%</li>
+        <li><b>ตีปกติ</b> ถี่ขึ้น 0.4% ต่อแต้ม เพดาน +50%</li>
+        <li><b>ร่ายสกิลและท่าต่อเนื่อง</b> เร็วขึ้น 0.25% ต่อแต้ม เพดาน −30% (ยืนนิ่งสั้นลง)</li>
+        <li><b>แดช</b> ไกลขึ้นตามความเร็ว พักแดช −0.25% ต่อแต้ม</li>
+        <li><b>สายตาไว</b> ศัตรูง้างก่อนตีนานขึ้น 0.15% ต่อแต้ม เพดาน +30% (บวกอีก 15% ที่ขีดทะลุ 100) เห็นวงเตือนนานขึ้น หลบทันมากขึ้น เฉพาะสู้กับมอนสเตอร์</li>
+        <li><b>ในการสู้ผู้เล่นด้วยกัน</b> ได้โบนัสความเร็วครึ่งเดียว กันวิ่งหนีจนไล่ไม่ทัน</li>
+      </ul>
+    </div>
+    <div class="fig" id="fig2" style="min-height:300px"><svg aria-label="แถบเทียบความเร็วเดินของฮีโร่กับมอนสเตอร์"></svg></div>
+  </div>
+</section>
+
+<section class="band" id="ms">
+  <h2>ขีดทะลุ: ค่าถึง 50, 100, 150 ปลดความสามารถใหม่</h2>
+  <p>เหมือนนักล่าที่ฝึกจนร่างกายเปลี่ยน แต่ละค่ามี 3 ขั้น ทุกขั้นเป็นของใหม่ ไม่ซ้ำกับแผนภูมิวิญญาณ นับจากแต้มที่ลงจริง ไม่ใช่แต้มหลังลดทอน</p>
+  <div class="ms" id="msL"></div>
+</section>
+
+<section class="band" id="curve">
+  <div class="cols">
+    <div>
+      <h2>การลดทอนแบบ 3 ช่วง แทนเพดาน 40 แต้ม</h2>
+      <p>แต้ม 1–60 ได้ผลเต็ม 61–150 ได้ 70% และ 151 ขึ้นไปได้ 45% ทุ่มค่าเดียวยังแรงขึ้นเรื่อย ๆ แต่กระจายคุ้มกว่า และไม่มีจุดที่แต้มสูญเปล่า</p>
+      <div class="scroll"><table><thead><tr><th>ลงจริง</th><th class="n">มีผลแบบเดิม</th><th class="n">มีผลแบบใหม่</th></tr></thead><tbody id="cvT"></tbody></table></div>
+    </div>
+    <div class="fig" id="fig3"><svg aria-label="กราฟแต้มที่มีผล เทียบระบบเดิมกับใหม่"></svg></div>
+  </div>
+</section>
+
+<section class="band" id="plan">
+  <h2>ทำเป็น 4 เฟส ขึ้นเว็บทีละเฟส</h2>
+  <div class="steps">
+    <div><b>S1 สูตรใหม่</b><ul><li>ลดทอน 3 ช่วง</li><li>5 ค่าแตะทุกสกิล</li><li>ความเร็วเดิน ตี ร่าย แดช</li><li>ล้างแต้มฟรี 1 ครั้งพร้อมแจ้ง</li></ul></div>
+    <div><b>S2 หน้าต่างสถานะ</b><ul><li>ลงแต้มแล้วยืนยัน</li><li>แท็บผลต่อสกิล ตัวเลขจริงของตัวเอง</li><li>แท็บความเร็วเทียบมอน</li><li>ปุ่มแนะนำตามอาชีพ</li></ul></div>
+    <div><b>S3 ขีดทะลุ</b><ul><li>15 ความสามารถ</li><li>สายตาไว ศัตรูง้างนานขึ้น</li><li>จุดอ่อนเรืองแสง ภาพติดตา</li><li>เอฟเฟกต์ตอนปลด</li></ul></div>
+    <div><b>S4 เกลี่ยสมดุล</b><ul><li>ความเร็วมอนและบอส</li><li>ความเร็วในการสู้ผู้เล่น</li><li>เทสต์ทุกเผ่าทุกอาชีพ</li><li>มือถือและรายงาน</li></ul></div>
+  </div>
+</section>
+
+<section class="band" id="ask">
+  <h2>ต้องตัดสิน 4 เรื่องก่อนเริ่ม</h2>
+  <div class="dec">
+    <div><h3>1. แยกดาเมจกายภาพกับเวท</h3><p class="rec">แนะนำ: แยก ตามตารางสัดส่วน</p><p class="note">ทางเลือก: ไม่แยก ทุกสกิลได้จากพลังและปัญญาเท่ากัน (ง่ายกว่า แต่ปัญญาของสายดาบจะคุ้มเกินไป)</p></div>
+    <div><h3>2. การลดทอน</h3><p class="rec">แนะนำ: 3 ช่วง 60 / 150</p><p class="note">ทางเลือก: ไม่ลดทอนเลย (ทุ่มค่าเดียวแรงมาก) หรือคงเพดาน 40 แบบเดิม</p></div>
+    <div><h3>3. สายตาไว (ศัตรูง้างนานขึ้น)</h3><p class="rec">แนะนำ: ใส่ เฉพาะสู้มอน</p><p class="note">ทางเลือก: ไม่ใส่ ให้ความว่องไวเร่งแค่ตัวเรา</p></div>
+    <div><h3>4. แต้มต่อเลเวล</h3><p class="rec">แนะนำ: คง 3 แต้มต่อเลเวล และ 5 แต้มต่อระดับนักล่า</p><p class="note">ทางเลือก: 5 แต้มต่อเลเวล (ต้องหารตัวเลขทุกอันลง ตัวเลขบนจอจะใหญ่ขึ้น)</p></div>
+  </div>
+  <p class="note" style="margin-top:16px">ชื่อขีดทะลุและชื่อในหน้าต่างสถานะทั้งหมดตั้งใหม่เอง ไม่ได้ใช้ชื่อหรือคำพูดจากเรื่องต้นฉบับ</p>
+</section>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const K = ["str", "vit", "agi", "int", "per"];
+const NM = { str: "พลัง", vit: "ความอึด", agi: "ความว่องไว", int: "สติปัญญา", per: "ประสาทสัมผัส" };
+const SH = { str: "STR", vit: "VIT", agi: "AGI", int: "INT", per: "PER" };
+const eff = n => n <= 60 ? n : n <= 150 ? 60 + (n - 60) * 0.7 : 123 + (n - 150) * 0.45;
+const effOld = n => n <= 40 ? n : 40 + (n - 40) * 0.4;
+const cap = (v, m) => Math.min(m, v);
+// ค่าตัวละครจากแต้ม (สูตรที่เสนอ)
+function derive(s) {
+  const e = {}; for (const k of K) e[k] = eff(s[k]);
+  const move = 1 + cap(0.0035 * e.agi, 0.45), aspd = 1 + cap(0.004 * e.agi, 0.5), cast = 1 - cap(0.0025 * e.agi, 0.3);
+  return { e, phys: 0.012 * e.str, mag: 0.015 * e.int, hp: Math.round(2380 * (1 + 0.016 * e.vit)), taken: 1 - cap(0.0015 * e.vit, 0.2), mana: Math.round(140 + 10 * e.int + 369),
+    move, aspd, cast, cd: 1 - cap(0.0015 * e.agi + 0.002 * e.int, 0.4), dashD: Math.min(9, 2.6 + 9 * (move - 1)), dashCd: 1.1 * (1 - cap(0.0025 * e.agi, 0.4)),
+    react: cap(0.0015 * e.agi, 0.3) + (s.agi >= 100 ? 0.15 : 0), crit: Math.min(0.5, 0.1 + 0.001 * e.agi + 0.003 * e.per), critMul: 1.5 + 0.008 * e.per,
+    rad: 1 + cap(0.0025 * e.per, 0.3), dur: 1 + 0.004 * e.int, mp: 1 - cap(0.001 * e.int, 0.2), sup: 1 + 0.008 * e.vit, cguard: cap(0.002 * e.vit, 0.25),
+    sAtk: 1 + 0.004 * e.str + 0.006 * e.int, sHp: 1 + 0.008 * e.vit, stc: 0.003 * e.per };
+}
+// สกิลตัวอย่างของจักรพรรดิเงาดาบคู่ (ตัวเลขฐานเป็นตัวอย่าง)
+const SKILLS = [
+  { n: "ตีปกติ", t: "ดาบคู่", ph: 1, base: 180, cd: 0.32, atk: 1 },
+  { n: "กากบาทคู่", t: "สกิลอาชีพ", ph: 1, base: 900, cd: 6, cast: 0.4, r: 2.4, mp: 30 },
+  { n: "หนามเงา", t: "สกิลเผ่า · ตรึง", ph: 0.6, base: 1100, cd: 8, cast: 0.5, r: 3, mp: 45, st: 3 },
+  { n: "ก้าวเงา", t: "สกิลเผ่า", ph: 0.6, base: 800, cd: 10, cast: 0.3, r: 2.6, mp: 35 },
+  { n: "สกัดเงา", t: "สกิลเรียก", sum: 1, base: 120, hp: 3000, cd: 4, cast: 0.6, mp: 40 },
+  { n: "ร่างราชันย์เงา", t: "สกิลบัฟ", buff: 1, base: 40, dur: 12, cd: 60, cast: 0.5, mp: 80 },
+];
+const BASE = { str: 120, vit: 70, agi: 95, int: 50, per: 40 }, TOTAL = 389;
+const S = { cur: { ...BASE }, add: { str: 0, vit: 0, agi: 0, int: 0, per: 0 }, tab: "st", sel: "agi" };
+const used = () => K.reduce((a, k) => a + S.cur[k] + S.add[k], 0), left = () => TOTAL - used();
+const now = () => { const o = {}; for (const k of K) o[k] = S.cur[k] + S.add[k]; return o; };
+const pct = v => `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v * 1000) / 10)}%`;
+const f1 = v => (Math.round(v * 10) / 10).toLocaleString("th-TH");
+const fi = v => Math.round(v).toLocaleString("th-TH");
+const dl = (a, b, f, inv) => { const d = b - a; if (Math.abs(d) < 1e-6) return ""; const good = inv ? d < 0 : d > 0; return `<i style="color:var(--${good ? "good" : "bad"})">${d > 0 ? "▲" : "▼"}</i>`; };
+const MS = {
+  str: [["หมัดหนัก", "จังหวะสุดท้ายของคอมโบตีปกติทำให้ศัตรูทั่วไปล้ม 0.5 วิ"], ["แรงกดทับ", "ตีโล่พลังและเกราะของบอสแรงขึ้น 30%"], ["ฟาดซ้ำ", "ตีปกติมีโอกาส 10% ฟาดซ้ำทันทีฟรี"]],
+  vit: [["กายไม่ล้ม", "ไม่ล้มและไม่มึนจากศัตรูทั่วไป"], ["เลือดเหล็ก", "ฟื้นเลือด 0.5% ต่อวินาทีแม้กำลังสู้"], ["ปราการเนื้อ", "ดาเมจครั้งเดียวที่เกิน 20% ของเลือดสูงสุด ส่วนที่เกินลดลงครึ่ง"]],
+  agi: [["ภาพติดตา", "แดชทิ้งภาพติดตาให้ศัตรูตีหลอก 1 ครั้ง"], ["โลกเชื่องช้า", "ศัตรูง้างนานขึ้นอีก 15% ในสายตาคุณ หลบได้ฉิวเฉียดแล้วจอช้าลงชั่วครู่"], ["ก้าวไร้เงา", "แดชผ่านศัตรูทำดาเมจ 80% ของพลังโจมตี"]],
+  int: [["จิตตั้งมั่น", "สกิลแรกหลังไม่ร่ายมา 5 วิ แรงขึ้น 20%"], ["ธารมานาไหลกลับ", "สกิลที่โดนศัตรูคืนมานา 10% ของที่ใช้"], ["ร่ายซ้อน", "ทุกสกิลที่ 5 ไม่ใช้มานาและไม่ติดพัก"]],
+  per: [["ตาเห็นจุดอ่อน", "ศัตรูที่กำลังง้างมีจุดเรืองแสง ตีตอนนั้นติดคริแน่นอน"], ["สัมผัสภัย", "เห็นศัตรูล่องหน กับดัก และวงเตือนบอสก่อนคนอื่น 0.3 วิ"], ["นัยน์ตานักล่า", "ตีคริแล้วเป้ารับดาเมจ +8% นาน 3 วิ"]],
+};
+function drawStats() {
+  const s = now(), d = derive(s), d0 = derive(S.cur);
+  const tx = { str: `ดาเมจกายภาพ ${pct(d.phys)} · ทหารโจมตี ${pct(d.sAtk - 1)}`, vit: `ชีวิต ${fi(d.hp)} · ระหว่างร่ายรับดาเมจ ${pct(-d.cguard)} · โล่ฮีลบัฟ ${pct(d.sup - 1)}`,
+    agi: `เดิน ${pct(d.move - 1)} · ตีถี่ ${pct(d.aspd - 1)} · ร่ายไว ${pct(d.cast - 1)} · ศัตรูง้างนาน ${pct(d.react)}`, int: `ดาเมจเวท ${pct(d.mag)} · มานา ${fi(d.mana)} · สถานะนาน ${pct(d.dur - 1)}`,
+    per: `คริ ${Math.round(d.crit * 100)}% · แรงคริ ×${f1(d.critMul)} · รัศมีสกิล ${pct(d.rad - 1)}` };
+  $("body").innerHTML = K.map(k => { const v = s[k], a = S.add[k];
+    return `<div class="st ${S.sel === k ? "sel" : ""}" style="--c:var(--${k})" data-k="${k}"><h4>${NM[k]} <small>${SH[k]} · มีผล ${f1(eff(v))}</small></h4>
+      <div class="pm"><button aria-label="ลด${NM[k]}" data-m="${k}" ${a ? "" : "disabled"}>−</button><button class="plus" aria-label="เพิ่ม${NM[k]}" data-p="${k}" ${left() > 0 ? "" : "disabled"}>+</button></div>
+      <div class="val" style="grid-column:1/-1;text-align:left">${S.cur[k]}${a ? `<i>+${a}</i>` : ""}</div>
+      <div class="bar"><em style="width:${Math.min(100, v / 2)}%"></em><span style="width:${Math.min(100, S.cur[k] / 2)}%"></span></div>
+      <div class="mk">${[50, 100, 150].map((t, i) => `<b class="${v >= t ? "on" : ""}" title="${MS[k][i][1]}">${t} ${MS[k][i][0]}</b>`).join("")}</div>
+      <div class="eff">${tx[k]}</div></div>`; }).join("");
+}
+function drawSkills() {
+  const s = now(), d = derive(s), o = derive(S.cur);
+  $("body").innerHTML = SKILLS.map(k => {
+    const dm = x => k.base * (1 + (k.ph || 0) * x.phys + (1 - (k.ph || 0)) * x.mag);
+    let cells;
+    if (k.atk) cells = [["ดาเมจ", fi(dm(d)), dl(dm(o), dm(d))], ["ตีต่อวิ", f1(d.aspd / k.cd), dl(o.aspd, d.aspd)], ["คริ", Math.round(d.crit * 100) + "%", dl(o.crit, d.crit)]];
+    else if (k.sum) cells = [["ทหารเงาตี", fi(k.base * d.sAtk), dl(o.sAtk, d.sAtk)], ["ชีวิตทหาร", fi(k.hp * d.sHp), dl(o.sHp, d.sHp)], ["พัก", f1(k.cd * d.cd) + " วิ", dl(o.cd, d.cd, 0, 1)]];
+    else if (k.buff) cells = [["บัฟโจมตี", "+" + f1(k.base * d.sup) + "%", dl(o.sup, d.sup)], ["อยู่นาน", f1(k.dur * d.dur) + " วิ", dl(o.dur, d.dur)], ["พัก", f1(k.cd * d.cd) + " วิ", dl(o.cd, d.cd, 0, 1)]];
+    else cells = [["ดาเมจ", fi(dm(d)), dl(dm(o), dm(d))], ["พัก", f1(k.cd * d.cd) + " วิ", dl(o.cd, d.cd, 0, 1)], ["รัศมี", f1(k.r * d.rad) + " ช่อง", dl(o.rad, d.rad)]];
+    if (k.cast) cells.push(["ร่าย", f1(k.cast * d.cast) + " วิ", dl(o.cast, d.cast, 0, 1)]);
+    if (k.mp) cells.push(["มานา", fi(k.mp * d.mp), dl(o.mp, d.mp, 0, 1)]);
+    if (k.st) cells.push(["ตรึงนาน", f1(k.st * d.dur) + " วิ", dl(o.dur, d.dur)]);
+    const ph = k.sum || k.buff ? null : k.ph;
+    const ch = [["str", k.sum ? "ทหารตี" : ph ? `ดาเมจ ${Math.round(ph * 100)}%` : "—"], ["vit", k.sum ? "ชีวิตทหาร" : k.buff ? "บัฟแรง" : "ร่ายแล้วทนขึ้น"], ["agi", k.atk ? "ตีถี่" : "ร่ายไว พักสั้น"], ["int", k.sum ? "ทหารตี" : k.buff ? "อยู่นาน" : ph !== null && ph < 1 ? `ดาเมจ ${Math.round((1 - ph) * 100)}% มานาถูก` : "มานาถูก พักสั้น"], ["per", k.atk || k.sum ? "คริ" : "รัศมี คริ"]];
+    return `<div class="sk"><h4>${k.n} <small>${k.t}</small></h4>
+      ${ph !== null ? `<div class="mix" aria-label="กายภาพ ${Math.round(ph * 100)}% เวท ${Math.round((1 - ph) * 100)}%"><span style="width:${ph * 100}%;background:var(--str)"></span><span style="width:${(1 - ph) * 100}%;background:var(--int)"></span></div>` : ""}
+      <div class="kv">${cells.map(c => `<div>${c[0]}<b>${c[1]}${c[2]}</b></div>`).join("")}</div>
+      <div class="chips">${ch.map(c => `<span style="--c:var(--${c[0]})">${SH[c[0]]} ${c[1]}</span>`).join("")}</div></div>`;
+  }).join("");
+}
+const MOBS = [["ก็อบลิน", 2.8], ["หมาป่า", 3.6], ["ออร์ค", 2.4], ["อัศวินพายุ (บอส)", 3.6]];
+function drawSpeed() {
+  const d = derive(now()), o = derive(S.cur), old = 1 + 0.005 * Math.min(30, S.cur.agi), hs = 5 * d.move, mx = 8;
+  const rows = [["คุณ (ใหม่)", hs, "var(--agi)"], ["คุณ (ระบบเดิม)", 5 * old, "#5d7290"], ...MOBS.map(m => [m[0], m[1], "#a05a5a"])];
+  $("body").innerHTML = `<div class="sp"><h4>ความเร็วเดิน ช่องต่อวินาที</h4>${rows.map(r => `<div class="rw"><span>${r[0]}</span><div class="tr"><span style="width:${r[1] / mx * 100}%;background:${r[2]}"></span></div><b>${f1(r[1])}</b></div>`).join("")}
+    <p class="note" style="margin:6px 0 0">เร็วกว่าหมาป่า ${f1(hs / 3.6)} เท่า · ดาบคู่ฐาน 5 ช่องต่อวิ</p></div>
+    <div class="big">
+      <div>ตีปกติต่อวินาที<b>${f1(d.aspd / 0.32)}${dl(o.aspd, d.aspd)}</b>เดิม ${f1(1 / 0.32)}</div>
+      <div>ระยะแดช<b>${f1(d.dashD)} ช่อง${dl(o.dashD, d.dashD)}</b>เดิม ${f1(2.6 + 9 * (old - 1))}</div>
+      <div>พักแดช<b>${f1(d.dashCd)} วิ${dl(o.dashCd, d.dashCd, 0, 1)}</b>เดิม 1.1</div>
+      <div>ศัตรูง้างนานขึ้น<b>${pct(d.react)}${dl(o.react, d.react)}</b>เดิม 0%</div>
+      <div>ร่ายสกิล<b>${pct(d.cast - 1)}${dl(o.cast, d.cast, 0, 1)}</b>ยืนนิ่งสั้นลง</div>
+      <div>สู้ผู้เล่น<b>${pct((d.move - 1) / 2)}</b>ได้ความเร็วครึ่งเดียว</div>
+    </div>`;
+}
+function render() {
+  const l = left(); $("pts").textContent = `แต้มเหลือ ${l}`; $("pts").classList.toggle("zero", !l);
+  for (const b of document.querySelectorAll(".tab")) b.classList.toggle("on", b.dataset.t === S.tab);
+  const any = K.some(k => S.add[k]); $("ok").disabled = $("undo").disabled = !any;
+  if (S.tab === "st") drawStats(); else if (S.tab === "sk") drawSkills(); else drawSpeed();
+  const d = derive(now()); $("kfMove").textContent = `+15% → ${pct(d.move - 1)}`;
+}
+let tt = 0;
+const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("on"), 1500); };
+$("tabs").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; S.tab = b.dataset.t; $("body").scrollTop = 0; render(); };
+$("body").onclick = e => {
+  const p = e.target.closest("[data-p]"), m = e.target.closest("[data-m]"), c = e.target.closest("[data-k]");
+  if (p && left() > 0) { const k = p.dataset.p; const was = S.cur[k] + S.add[k]; S.add[k]++; S.sel = k; const t = [50, 100, 150].find(x => was < x && was + 1 >= x); render(); if (t) toast(`ปลดขีดทะลุ: ${MS[k][[50, 100, 150].indexOf(t)][0]}`); return; }
+  if (m) { const k = m.dataset.m; if (S.add[k] > 0) S.add[k]--; render(); return; }
+  if (c) { S.sel = c.dataset.k; render(); }
+};
+$("undo").onclick = () => { for (const k of K) S.add[k] = 0; render(); toast("ยกเลิกแต้มที่ยังไม่ยืนยัน"); };
+$("ok").onclick = () => { for (const k of K) { S.cur[k] += S.add[k]; S.add[k] = 0; } render(); toast("ยืนยันแล้ว"); };
+$("auto").onclick = () => { const w = { str: 0.4, vit: 0.15, agi: 0.3, int: 0.05, per: 0.1 }; let l = left(); const add = {}; for (const k of K) add[k] = Math.floor(l * w[k]); let r = l - K.reduce((a, k) => a + add[k], 0); add.agi += r; for (const k of K) S.add[k] += add[k]; render(); toast("แนะนำสายดาบ: พลัง 40% ว่องไว 30%"); };
+
+/* ---------- ตารางในเอกสาร ---------- */
+const FIVE = [
+  ["str", "ดาเมจกายภาพ +1.2%", "ส่วนกายภาพของดาเมจสกิล +1.2% · ทหารที่เรียกโจมตี +0.4%", "—"],
+  ["vit", "ชีวิต +1.6% · รับดาเมจ −0.15%", "ระหว่างร่ายรับดาเมจ −0.2% · โล่ ฮีล บัฟ +0.8% · ทหารที่เรียกชีวิต +0.8%", "รับดาเมจ −20% · ระหว่างร่าย −25%"],
+  ["agi", "เดิน +0.35% · ตีถี่ +0.4% · คริ +0.1% · พักแดช −0.25%", "ร่ายไว −0.25% · พักสกิล −0.15% · ศัตรูง้างนาน +0.15%", "เดิน +45% · ตี +50% · ร่าย −30% · ง้าง +30%"],
+  ["int", "มานา +10 · ฟื้นมานา +0.3/วิ", "ส่วนเวทของดาเมจสกิล +1.5% · สถานะและโซนนาน +0.4% · มานาที่ใช้ −0.1% · พักสกิล −0.2% · ทหารโจมตี +0.6%", "มานาที่ใช้ −20% · พักรวม −40%"],
+  ["per", "คริ +0.3% · แรงคริ +0.8%", "รัศมีและระยะสกิล +0.25% · โอกาสติดสถานะ +0.3% · คริของสกิลใช้ค่าเดียวกัน", "คริรวม 50% · รัศมี +30%"],
+];
+$("fiveT").innerHTML = FIVE.map(r => `<tr><td style="white-space:nowrap"><span class="dot" style="--c:var(--${r[0]})"></span><b>${NM[r[0]]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td><small>${r[3]}</small></td></tr>`).join("");
+const MX = [
+  ["ดาเมจ", "ส่วนกายภาพ", "—", "—", "ส่วนเวท", "คริ แรงคริ"],
+  ["เวลาร่ายและยืนนิ่ง", "—", "ทนขึ้นระหว่างร่าย", "สั้นลง", "—", "—"],
+  ["พักสกิล", "—", "—", "สั้นลง", "สั้นลง", "—"],
+  ["มานาที่ใช้", "—", "—", "—", "ถูกลง", "—"],
+  ["รัศมี ระยะ", "แรงผลัก", "—", "กระสุนเร็วขึ้น", "—", "กว้างขึ้น"],
+  ["สถานะ โซน บัฟ", "—", "บัฟ โล่ ฮีลแรงขึ้น", "—", "อยู่นานขึ้น", "ติดง่ายขึ้น"],
+  ["ทหารที่เรียก", "โจมตี", "ชีวิต", "เดินเร็ว", "โจมตี", "คริ"],
+];
+const cols = ["str", "vit", "agi", "int", "per"];
+$("mxT").innerHTML = MX.map(r => `<tr><td><b>${r[0]}</b></td>${r.slice(1).map((c, i) => `<td>${c === "—" ? '<span class="note">·</span>' : `<span class="cell" style="--c:var(--${cols[i]})">${c}</span>`}</td>`).join("")}</tr>`).join("");
+const CLS = [["ดาบ กระบี่ ดาบยักษ์ โล่ ไฟเตอร์ แอสซาซิน ดาบคู่", 100], ["ธนู", 80], ["เวทย์", 20], ["รักษา", 30]];
+$("clsT").innerHTML = CLS.map(c => `<tr><td>${c[0]}</td><td class="n">${c[1]}%</td><td class="n">${100 - c[1]}%</td></tr>`).join("");
+const NAT = [["ผู้ปลุกวิญญาณ", 20], ["ชาวเงา", 60], ["ครึ่งคนครึ่งสัตว์ (ร่างอสูร 80)", 80], ["ชาวแมลง", 20], ["เอลฟ์น้ำแข็ง", 30], ["อสูรเพลิง", 10], ["เผ่ามังกร (ร่างมังกร 80)", 60]];
+$("natT").innerHTML = NAT.map(c => `<tr><td>${c[0]}</td><td class="n">${c[1]}%</td><td class="n">${100 - c[1]}%</td></tr>`).join("");
+$("msL").innerHTML = K.map(k => `<div style="--c:var(--${k})"><h3>${NM[k]}</h3><ol>${MS[k].map((m, i) => `<li><b>${[50, 100, 150][i]}</b><span><strong>${m[0]}</strong>${m[1]}</span></li>`).join("")}</ol></div>`).join("");
+$("cvT").innerHTML = [30, 60, 100, 150, 200, 250].map(n => `<tr><td>${n}</td><td class="n">${f1(effOld(n))}</td><td class="n">${f1(eff(n))}</td></tr>`).join("");
+
+/* ---------- กราฟ ---------- */
+const line = (pts, X, Y) => pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+function chart(svg, series, yMax, yFmt, labels) {
+  const W = svg.clientWidth, H = svg.clientHeight, m = { l: 46, r: W < 520 ? 16 : 120, t: 18, b: 34 };
+  const X = x => m.l + x / 250 * (W - m.l - m.r), Y = y => H - m.b - y / yMax * (H - m.t - m.b);
+  let s = "";
+  for (let i = 0; i <= 4; i++) { const v = yMax * i / 4; s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--ln)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${yFmt(v)}</text>`; }
+  for (const x of W < 520 ? [0, 100, 200] : [0, 50, 100, 150, 200, 250]) s += `<text x="${X(x)}" y="${H - 10}" text-anchor="middle">${x}</text>`;
+  s += `<text x="${W - m.r}" y="${H - 10}" text-anchor="end">แต้ม</text>`;
+  series.forEach(se => { s += `<path d="${line(se.p, X, Y)}" fill="none" style="stroke:${se.c}" stroke-width="${se.w}"/>`; const last = se.p[se.p.length - 1];
+    if (W >= 520) s += `<text x="${X(last[0]) + 8}" y="${Y(last[1]) + 4}" style="fill:${se.c}">${se.l}</text>`; else s += `<text x="${W - m.r - 4}" y="${Y(last[1]) - 8}" text-anchor="end" style="fill:${se.c}">${se.l}</text>`; });
+  svg.innerHTML = s;
+}
+const P = f => Array.from({ length: 251 }, (_, n) => [n, f(n)]);
+const svg1 = $("fig1").querySelector("svg"), svg3 = $("fig3").querySelector("svg"), svg2 = $("fig2").querySelector("svg");
+const draw1 = () => chart(svg1, [{ p: P(n => 0.5 * Math.min(30, n)), c: "var(--mut)", w: 2.5, l: "เดิม +15%" }, { p: P(n => 100 * Math.min(0.45, 0.0035 * eff(n))), c: "var(--ice)", w: 3, l: "ใหม่ +45%" }], 50, v => `+${Math.round(v)}%`);
+const draw3 = () => chart(svg3, [{ p: P(effOld), c: "var(--mut)", w: 2.5, l: `เดิม ${f1(effOld(250))}` }, { p: P(eff), c: "var(--ice)", w: 3, l: `ใหม่ ${f1(eff(250))}` }, { p: P(n => n), c: "var(--ln)", w: 1.5, l: "ลงจริง" }], 250, v => Math.round(v));
+function draw2() {
+  const W = svg2.clientWidth, H = svg2.clientHeight, rows = [["ว่องไว 0", 5], ["ว่องไว 95 เดิม", 5.75], ["ว่องไว 95 ใหม่", 5 * (1 + Math.min(0.45, 0.0035 * eff(95)))], ["ว่องไว 200 ใหม่", 5 * (1 + Math.min(0.45, 0.0035 * eff(200)))], ["หมาป่า", 3.6], ["อัศวินพายุ", 3.6], ["ก็อบลิน", 2.8]];
+  const l = W < 420 ? 104 : 124, r = 50, bh = Math.min(26, (H - 40) / rows.length - 8), X = v => l + v / 8 * (W - l - r);
+  let s = `<text x="${l}" y="18">ความเร็วเดิน (ช่องต่อวินาที) ดาบคู่</text>`;
+  rows.forEach((q, i) => { const y = 34 + i * (bh + 8), hero = i < 4; s += `<text x="${l - 8}" y="${y + bh / 2 + 5}" text-anchor="end">${q[0]}</text><rect x="${l}" y="${y}" width="${X(q[1]) - l}" height="${bh}" rx="5" style="fill:${hero ? (i === 2 || i === 3 ? "var(--agi)" : "var(--mut)") : "#b86464"}"/><text x="${X(q[1]) + 6}" y="${y + bh / 2 + 5}" style="fill:var(--ink)">${f1(q[1])}</text>`; });
+  svg2.innerHTML = s;
+}
+const ro = new ResizeObserver(() => { draw1(); draw2(); draw3(); }); ro.observe(svg1); ro.observe(svg2); ro.observe(svg3);
+render();
+}
+</script>
+</body>
+</html>
