@@ -200,7 +200,7 @@ export function stepBeasts(s, api) {
       const g = guardPower(s, nat);                 // ชาวบ้านสู้ตามอาชีพและเลเวล หน่วยพิเศษ และกำลังเสริมจากพันธมิตร
       const winter = nat.id === 4 && Math.floor(s.t / (DAY * CFG.DAYS_PER_SEASON)) % 4 === 3 ? 2 : 1;      // น้ำแข็ง: ฤดูหนาวป้องกันเมืองเก่งขึ้น 2 เท่า
       b.hp -= (g.power * (boss ? 2 : 1) * (PATHS[nat.id].defend || 1) + nat.troops * 7 * PATHS[nat.id].unit.power * armsBonus(nat) * vetBonus(nat) * warMul(nat) * (from ? counter(nat.id, from.id) : 1)) * winter + aidPower(s, nat);
-      if (nat.pop > 6 && !(nat.aegis > s.t) && api.rand(s) < (boss ? 0.12 : 0.03) * g.safe) {
+      if (nat.pop > 6 && api.rand(s) < (boss ? 0.12 : 0.03) * g.safe) {
         const near = s.people.filter(p => p.alive && p.nation === nat.id && !p.controlled && p.state !== "sleep" && hyp(p.x - b.x, p.y - b.y) < 8);
         if (near.length) api.kill(s, near[Math.floor(api.rand(s) * near.length)], `ถูก${def.name}ฆ่า`);
       }

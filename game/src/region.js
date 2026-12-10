@@ -18,7 +18,7 @@ export const UNDER = {
   iron:    { name: "สายแร่เหล็ก", desc: "เหมืองเหล็กในพื้นที่นี้ได้เหล็กเพิ่มวันละ 2 · เหมืองลึกได้เหล็กวันละ 8" },
   gold:    { name: "สายแร่ทอง", desc: "เหมืองลึกได้ทองวันละ 25" },
   gems:    { name: "อัญมณี", desc: "เหมืองลึกได้อัญมณีวันละ 1 (ใช้ฝังของ ขายได้ และเพิ่มบารมี)" },
-  crystal: { name: "ผลึกเวท", desc: "เหมืองลึกได้ศรัทธาวันละ 4 และแก่นดันเจี้ยน 1 ทุก 4 วัน" },
+  crystal: { name: "ผลึกเวท", desc: "เหมืองลึกได้มานาวันละ 4 และแก่นดันเจี้ยน 1 ทุก 4 วัน" },
   coal:    { name: "ถ่านหิน", desc: "เหมืองลึกได้เครื่องมือวันละ 2 และอาวุธวันละ 1" },
 };
 const SK = Object.keys(SURFACE), UK = Object.keys(UNDER);
@@ -72,7 +72,7 @@ export function dailyRegion(s, api) {
       if (U === "iron") nat.iron = (nat.iron || 0) + 8;
       else if (U === "gold") { nat.gold += 25; if (nat.today) nat.today.tax += 25; }
       else if (U === "gems") nat.gems = (nat.gems || 0) + 1;
-      else if (U === "crystal") { nat.faith = Math.min(300, (nat.faith || 0) + 4); if (day % 4 === 0) nat.ess = (nat.ess || 0) + 1; }
+      else if (U === "crystal") { if (day % 4 === 0) nat.ess = (nat.ess || 0) + 1; }
       else if (U === "coal") { nat.tools = (nat.tools || 0) + 2; nat.arms = (nat.arms || 0) + 1; }
     }
   }

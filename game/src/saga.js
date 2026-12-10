@@ -1,42 +1,17 @@
-// มหากาพย์: แม่ทัพ · ศรัทธาและปาฏิหาริย์ · ท่าเรือและกองเรือ · ภัยพิบัติปลายฤดูกาล · ราชวงศ์และมรดก
+// มหากาพย์: แม่ทัพ · ท่าเรือและกองเรือ · ภัยพิบัติปลายฤดูกาล · ราชวงศ์และมรดก
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
-import { CFG, MONSTERS, PATHS } from "./config.js";
+import { CFG, MONSTERS } from "./config.js";
 import { T, passable } from "./world.js";
 import { allied, relate, relOf, moodAll } from "./society.js";
 import { bound, rulerRank, seasonYear } from "./realm.js";
 import { raidLvl } from "./frontier.js";
-import { spawnBeasts } from "./events.js";
+import { spawnBeasts, news } from "./events.js";
 
 const DAY = CFG.DAY, YEAR = DAY * CFG.DAYS_PER_SEASON * 4, hyp = (x, y) => Math.sqrt(x * x + y * y);
 const adult = (s, p) => (s.t - p.born) / YEAR >= CFG.ADULT_AGE;
-export const CATA_YEAR = 40, CHAMP_COST = 150, FAITH_MAX = 300, SHIP_COST = { wood: 80, gold: 40 };
-export const MIRACLES = {
-  manna: { name: "ฝนอาหาร", cost: 60, desc: "อาหารตกจากฟ้า ได้อาหาร 40 + ประชากร × 6" },
-  bless: { name: "พรแห่งความสุข", cost: 80, desc: "ทั้งเมืองเฉลิมฉลอง 1 วัน ความสุข +12 เด็กเกิดง่ายขึ้น" },
-  aegis: { name: "เกราะคุ้มเมือง", cost: 100, desc: "2 วัน: ความเสียหายจากการล้อมเมืองเหลือ 30% และผู้บุกรุกฆ่าชาวบ้านไม่ได้" },
-  smite: { name: "อัสนีบาต", cost: 120, desc: "ฟ้าผ่าผู้บุกรุกและกองทัพศัตรูทุกตัวที่กำลังตีเมืองเรา เสียพลังชีวิต 40% + 100" },
-  preach: { name: "เผยแผ่ศรัทธา", cost: 150, desc: "นักบวชไปเปลี่ยนใจชาวเมืองอื่น ผู้ใหญ่ที่ไม่มีความสุขที่สุด 2 คนย้ายมาอยู่กับเรา", target: true },
-};
-
-MIRACLES.divine = { name: "ปาฏิหาริย์ประจำเทพ", cost: 140, desc: "พลังเฉพาะของเทพประจำสาย" };
-// พลังของเทพองค์ละ 3 อย่าง: [ชื่อ, ศรัทธา, คำอธิบาย] ลำดับแรกคือพรเดิม
-export const POWERS = [
-  [["ปลุกกระดูก", 140, "โครงกระดูกแรงงาน 4 ตน อยู่ 1 ปี"], ["เก็บเกี่ยววิญญาณ", 110, "ได้แก่นดันเจี้ยน 2"], ["พิธีอมตะ", 90, "ผู้ปกครองอายุยืนขึ้น รัชกาลยืดออก 3 ปี"]],
-  [["กองทัพเงา", 140, "ทหารเงา 3 หน่วยเข้าประจำการทันที"], ["ลอบสังหาร", 110, "ผู้บุกรุกตัวที่แข็งแกร่งที่สุดที่ตีเมืองเราตายทันที"], ["ล้วงคลัง", 120, "ขโมยทอง 10% (สูงสุด 200) จากประเทศที่รวยที่สุดที่ไม่ได้ผูกพันกับเรา"]],
-  [["ฝูงสัตว์ส่งเสบียง", 140, "อาหาร ประชากร × 5 และหน่วยพิเศษ +2"], ["เลียแผล", 70, "นักสู้ทุกคนฟื้นพลังชีวิตเต็ม"], ["ป่าคืนชีพ", 80, "ได้ไม้ ประชากร × 6"]],
-  [["โรคร้าย", 140, "ผู้บุกรุกทุกตัวที่ตีเมืองเราเสียพลังชีวิต 60%"], ["ยาถอนพิษ", 80, "ความสุข +10 และนักสู้ทุกคนฟื้นพลังชีวิตเต็ม"], ["ส่งออกโรค", 130, "ประเทศที่ความสัมพันธ์กับเราแย่ที่สุดเสียอาหาร 20%"]],
-  [["แช่แข็ง", 140, "แช่แข็งผู้บุกรุก 6 ชั่วโมง และความมั่นคงเมืองหลวง +30"], ["คลังน้ำแข็ง", 80, "ได้อาหาร ประชากร × 4"], ["กำแพงน้ำแข็ง", 110, "เกราะคุ้มเมือง 3 วัน"]],
-  [["เตาเทพ", 140, "ได้อาวุธ 6 และเครื่องมือ 6"], ["เพลิงชำระ", 100, "ผู้บุกรุกทุกตัวที่ตีเมืองเราเสียพลังชีวิต 250"], ["เตาหลวง", 90, "ได้เหล็ก 60 และหิน 60"]],
-  [["มังกรคายสมบัติ", 140, "ได้ทอง 250"], ["ลมหายใจมังกร", 160, "พ่นไฟใส่บอสโลกหรือประตูอสูร ความเสียหาย 1,500 นับเป็นของเรา"], ["เกล็ดมังกร", 100, "ความมั่นคงเมืองหลวง +40 และเกราะคุ้มเมือง 1 วัน"]],
-];
+export const CATA_YEAR = 40, CHAMP_COST = 150, SHIP_COST = { wood: 80, gold: 40 };
 // แม่ทัพแต่ละคนมีสกิลติดตัว 1 อย่าง (p.champ = ลำดับ + 1)
 export const CHAMP_SKILLS = [{ name: "โล่เหล็ก", desc: "รับความเสียหายน้อยลง 40%" }, { name: "คลั่งศึก", desc: "พลังชีวิตต่ำกว่าครึ่ง โจมตีแรงขึ้น 60%" }, { name: "ผู้นำทัพ", desc: "นักสู้ในกองตีแรงขึ้น 45% (ปกติ 25%)" }, { name: "นักล่าอสูร", desc: "ตีสัตว์ประหลาดแรง 2 เท่า" }];
-// เทพประจำสาย 7 องค์ (ลำดับเดียวกับ PATHS) แต่ละองค์มีปาฏิหาริย์เฉพาะ
-export const DEITIES = [
-  { name: "มรณเทพ", desc: "ปลุกโครงกระดูกแรงงาน 4 ตน อยู่ 1 ปี" }, { name: "เทพีรัตติกาล", desc: "ทหารเงา 3 หน่วยเข้าประจำการทันที เกินขีดค่ายได้" },
-  { name: "พญาพงไพร", desc: "ฝูงสัตว์นำอาหารมาให้ ประชากร × 5 และหน่วยพิเศษ +2" }, { name: "เจ้าแห่งโรคา", desc: "ผู้บุกรุกทุกตัวที่ตีเมืองเราติดโรค เสียพลังชีวิต 60%" },
-  { name: "เทพีเหมันต์", desc: "แช่แข็งผู้บุกรุก 6 ชั่วโมง และความมั่นคงเมืองหลวง +30" }, { name: "เทพอัคคี", desc: "เตาเทพหลอมอาวุธ 6 และเครื่องมือ 6" }, { name: "บรรพมังกร", desc: "มังกรคายสมบัติ ได้ทอง 250" },
-];
 const ISLES = [[0.06, 0.5], [0.94, 0.5], [0.5, 0.05], [0.5, 0.95]];
 function isleSpot(s, fx, fy) {
   const n = s.world.n, cx = Math.floor(fx * n), cy = Math.floor(fy * n), sea = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= n || Y >= n || s.world.tile[Y * n + X] > T.WATER) return false; } return true; };
@@ -83,8 +58,21 @@ export function saga(s) {
   if (!R.saga) R.saga = { cata: null, fleets: [], wed: [], nextFleet: 1 };
   if (!R.saga.isles) R.saga.isles = ISLES.map(([fx, fy], i) => { const [x, y] = isleSpot(s, fx, fy); return { x, y, name: ["เกาะหัวกะโหลก", "เกาะมรกต", "เกาะหมอก", "เกาะใต้สุด"][i], ready: s.t }; });
   for (const nat of s.nations) if (nat.heir === undefined) nat.heir = 0;
-  for (const nat of s.nations) if (nat.faith === undefined) Object.assign(nat, { faith: 0, ships: 0, cataPts: 0, gen: nat.gen || 1, legacy: nat.legacy || 0, crownAt: s.t, reign: 10 + (nat.id * 3) % 5, aegis: 0 });
+  for (const nat of s.nations) if (nat.ships === undefined) Object.assign(nat, { ships: 0, cataPts: 0, gen: nat.gen || 1, legacy: nat.legacy || 0, crownAt: s.t, reign: 10 + (nat.id * 3) % 5 });
   return R.saga;
+}
+// ตัดระบบขอพร ศรัทธา ปาฏิหาริย์ พลังเทพ และเกราะคุ้มเมืองแล้ว: โลกที่บันทึกก่อนหน้านั้นแปลงศรัทธาที่สะสมไว้เป็นทอง 1 ต่อ 1
+// ทำครั้งเดียวตอนโหลด (แปลงแล้ว nat.faith หายไป จึงไม่แปลงซ้ำ) · เรียกจาก restoreInto ทั้งบนเซิร์ฟเวอร์และเครื่องผู้เล่น ผลจึงตรงกันทุกเครื่อง
+export const FAITH_GOLD = 1;
+export function unfaith(s) {
+  for (const nat of s.nations) {
+    if (nat.faith === undefined) continue;
+    const g = Math.max(0, Math.floor((Number(nat.faith) || 0) * FAITH_GOLD));
+    delete nat.faith; delete nat.aegis;
+    if (!g) continue;
+    nat.gold = (nat.gold || 0) + g;
+    if (nat.player) news(s, nat, "quest", `ยกเลิกระบบขอพรและปาฏิหาริย์แล้ว ศรัทธาที่สะสมไว้ ${g} แปลงเป็นทอง ${g} เข้าคลัง`, nat.cx, nat.cy, "ศรัทธาแปลงเป็นทอง", "good");
+  }
 }
 export const wed = (s, a, b) => !!(s.realm.saga && s.realm.saga.wed.some(w => (w[0] === a && w[1] === b) || (w[0] === b && w[1] === a)));
 export const spouseOf = (s, a) => { const w = s.realm.saga && s.realm.saga.wed.find(w => w[0] === a || w[1] === a); return w ? (w[0] === a ? w[1] : w[0]) : -1; };
@@ -190,15 +178,10 @@ export function stepGate(s, api, b, i) {
   }
 }
 
-/* ---------- ทุกวัน: ศรัทธา · ท่าเรือ · ราชวงศ์ ---------- */
+/* ---------- ทุกวัน: ท่าเรือ · ราชวงศ์ ---------- */
 export function dailySaga(s, api) {
   const S = saga(s), ports = s.nations.map(nat => count(s, nat, "port"));
   for (const nat of s.nations) {
-    const temples = s.buildings.reduce((a, b) => a + (b.nation === nat.id && b.type === "temple" ? (b.lv || 1) : 0), 0);
-    if (temples) nat.faith = Math.min(FAITH_MAX, nat.faith + temples * 6 + Math.floor(nat.pop / 10));
-    if (!nat.player && nat.faith >= 60 && nat.foodDays < 3) miracle(s, api, nat, "manna");
-    if (!nat.player && nat.faith >= 280 && temples) { const k = Math.floor(s.t / DAY) % 3; if (POWERS[nat.id][k][0] !== "ล้วงคลัง" && POWERS[nat.id][k][0] !== "ส่งออกโรค") miracle(s, api, nat, "divine", null, k); }
-    if (!nat.player && nat.faith >= 120 && s.beasts.filter(b => b.target === nat.id && !b.gone).length >= 3) miracle(s, api, nat, "smite");
     // ทายาท: คนจริงในเมือง ถ้าตายราษฎรเสียขวัญและต้องตั้งคนใหม่
     let heir = nat.heir ? s.people.find(p => p.id === nat.heir && p.alive && p.nation === nat.id) : null;
     if (nat.heir && !heir) { nat.heir = 0; moodAll(s, nat, -8); api.news(s, nat, "nobles", "ทายาทสิ้นชีวิตแล้ว ราษฎรเสียขวัญ ความสุข −8 ราชสำนักจะตั้งทายาทคนใหม่", nat.cx, nat.cy, "สิ้นทายาท", "bad"); }
@@ -242,52 +225,6 @@ export function dailySaga(s, api) {
   // ประเทศที่ระบบคุมยกย่องนักสู้เก่งสุดเป็นแม่ทัพ
   for (const nat of s.nations) if (!nat.player && nat.gold >= CHAMP_COST + 300 && champsOf(s, nat.id).length < 1) { const c = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.undead && adult(s, p)).sort((a, b) => (b.lvl || 1) - (a.lvl || 1))[0]; if (c) { c.champ = true; nat.gold -= CHAMP_COST; } }
 }
-function miracle(s, api, nat, kind, tgt, pw = 0) {
-  const M = MIRACLES[kind]; nat.faith -= kind === "divine" ? POWERS[nat.id][pw][1] : M.cost;
-  if (kind === "divine" && pw > 0) {
-    const id = PATHS[nat.id].id, P = POWERS[nat.id][pw], foes = s.beasts.filter(b => b.target === nat.id && !b.world && !b.gone && b.hp > 0);
-    const heal = () => { for (const p of s.people) if (p.nation === nat.id && p.alive && p.life !== undefined) p.life = undefined; };
-    const hurt = (b, d) => { b.hp -= d; if (b.hp <= 0) { b.hp = 0; b.gone = true; } s.events.push({ type: "siege", x: Math.floor(b.x), y: Math.floor(b.y) }); };
-    let extra = "";
-    if (id === "necro") { if (pw === 1) nat.ess = (nat.ess || 0) + 2; else nat.reign += 3; }
-    else if (id === "shadow") {
-      if (pw === 1) { const b = foes.sort((x, y) => y.max - x.max || x.id - y.id)[0]; if (b) hurt(b, b.hp); extra = b ? "" : " (ไม่มีผู้บุกรุกอยู่)"; }
-      else { const o = s.nations.filter(o => o.id !== nat.id && !bound(s, nat.id, o.id) && !wed(s, nat.id, o.id) && !allied(s, nat.id, o.id) && !(o.player && !o.online)).sort((x, y) => y.gold - x.gold || x.id - y.id)[0], g = o ? Math.min(200, Math.floor(o.gold * 0.1)) : 0; if (o) { o.gold -= g; nat.gold += g; relate(s, nat.id, o.id, -10); api.news(s, o, "strike", `สายลับเงาของ${nat.name}ล้วงคลังเรา เสียทอง ${g}`, o.cx, o.cy, "ถูกล้วงคลัง", "bad"); } extra = o ? ` ได้ทอง ${g} จาก${o.name}` : " (ไม่มีเป้าหมาย)"; }
-    }
-    else if (id === "beast") { if (pw === 1) heal(); else nat.wood += nat.pop * 6; }
-    else if (id === "plague") {
-      if (pw === 1) { moodAll(s, nat, 10); heal(); }
-      else { const o = s.nations.filter(o => o.id !== nat.id && !bound(s, nat.id, o.id) && !wed(s, nat.id, o.id) && !allied(s, nat.id, o.id) && !(o.player && !o.online)).sort((x, y) => relOf(s, nat.id, x.id) - relOf(s, nat.id, y.id) || x.id - y.id)[0], f = o ? Math.floor(o.food * 0.2) : 0; if (o) { o.food -= f; relate(s, nat.id, o.id, -15); api.news(s, o, "strike", `โรคระบาดจาก${nat.name}ทำเสบียงเราเน่า เสียอาหาร ${f}`, o.cx, o.cy, "เสบียงติดโรค", "bad"); } extra = o ? ` ${o.name}เสียอาหาร ${f}` : " (ไม่มีเป้าหมาย)"; }
-    }
-    else if (id === "ice") { if (pw === 1) nat.food += nat.pop * 4; else nat.aegis = Math.max(nat.aegis || 0, s.t) + 3 * DAY; }
-    else if (id === "fire") { if (pw === 1) for (const b of foes) hurt(b, 250); else { nat.iron = (nat.iron || 0) + 60; nat.stone = (nat.stone || 0) + 60; } }
-    else {
-      if (pw === 1) { const b = s.beasts.filter(b => b.world && !b.gone && b.hp > 0).sort((x, y) => (y.gate ? 1 : 0) - (x.gate ? 1 : 0) || x.id - y.id)[0]; if (b) { const d = Math.min(b.hp, 1500); b.hp -= d; b.hit[nat.id] = (b.hit[nat.id] || 0) + d; if (b.hp <= 0) { b.hp = 0; b.gone = true; } s.events.push({ type: "siege", x: Math.floor(b.x), y: Math.floor(b.y) }); } extra = b ? "" : " (ตอนนี้ไม่มีบอสโลกหรือประตูอสูร)"; }
-      else { nat.hold = Math.min(100, (nat.hold || 0) + 40); nat.aegis = Math.max(nat.aegis || 0, s.t) + DAY; }
-    }
-    return `${DEITIES[nat.id].name}ประทาน "${P[0]}": ${P[2]}${extra}`;
-  }
-  if (kind === "divine") {
-    const id = PATHS[nat.id].id;
-    if (id === "necro") { for (let i = 0; i < 4; i++) { const u = api.addPerson(s, nat.id, nat.cx + 0.5, nat.cy + 1.5, "M", s.t - 20 * YEAR, 0, 0); u.name = "โครงกระดูกของมรณเทพ"; u.undead = true; u.expire = s.t + YEAR; } }
-    else if (id === "shadow") { nat.troops += 3; if (nat.units) nat.units.push(0, 0, 0); }
-    else if (id === "beast") { nat.food += nat.pop * 5; nat.troops += 2; if (nat.units) nat.units.push(0, 0); }
-    else if (id === "plague") { for (const b of s.beasts) if (b.target === nat.id && !b.world && !b.gone) { b.hp -= b.max * 0.6; if (b.hp <= 0) { b.hp = 0; b.gone = true; } } }
-    else if (id === "ice") { for (const b of s.beasts) if (b.target === nat.id && !b.world && !b.gone) b.hold = Math.max(b.hold || 0, s.t + 360); nat.hold = Math.min(100, (nat.hold || 0) + 30); }
-    else if (id === "fire") { nat.arms = (nat.arms || 0) + 6; nat.tools = (nat.tools || 0) + 6; }
-    else nat.gold += 250;
-    return `${DEITIES[nat.id].name}ประทานพร: ${DEITIES[nat.id].desc}`;
-  }
-  if (kind === "manna") { const a = 40 + nat.pop * 6; nat.food += a; return `อาหารตกจากฟ้า ${a}`; }
-  if (kind === "bless") { nat.festival = s.t + DAY; moodAll(s, nat, 12); return "ทั้งเมืองเฉลิมฉลอง"; }
-  if (kind === "aegis") { nat.aegis = s.t + 2 * DAY; return "เกราะคุ้มเมือง 2 วัน"; }
-  if (kind === "smite") { let k = 0; for (const b of s.beasts) if (b.target === nat.id && !b.world && !b.gone && b.hp > 0) { b.hp -= b.max * 0.4 + 100; if (b.hp <= 0) { b.hp = 0; b.gone = true; } s.events.push({ type: "siege", x: Math.floor(b.x), y: Math.floor(b.y) }); k++; } return `ฟ้าผ่าผู้บุกรุก ${k} ตัว`; }
-  const c = s.people.filter(p => p.alive && p.nation === tgt.id && !p.cls && !p.undead && !p.controlled && !p.champ && adult(s, p)).sort((a, b) => a.mood - b.mood || a.id - b.id).slice(0, 2);
-  for (const p of c) { api.release(s, p); if (p.carry) p.carry = null; p.nation = nat.id; p.home = -1; p.spouse = 0; p.x = nat.cx + 0.5; p.y = nat.cy + 1.5; p.state = "idle"; p.path = null; p.mood = 70; p.atk = null; }
-  relate(s, nat.id, tgt.id, -15);
-  api.news(s, tgt, "strike", `นักบวชของ${nat.name}เปลี่ยนใจชาวเมืองเรา ${c.length} คนให้ย้ายไปอยู่กับเขา`, tgt.cx, tgt.cy, "ชาวเมืองเปลี่ยนศรัทธา", "bad");
-  return `ชาวเมือง${tgt.name} ${c.length} คนย้ายมาอยู่กับเรา`;
-}
 // เริ่มฤดูกาลใหม่: มรดกราชวงศ์จากฤดูกาลก่อนให้ทองและบารมีตั้งต้น
 export function sagaSeason(s, keep) {
   saga(s);
@@ -322,21 +259,6 @@ export function sagaCommand(s, nat, cmd, api) {
     case "heir": {
       const p = s.people.find(q => q.id === cmd.person); if (!p || !p.alive || p.nation !== nat.id || p.undead) return fail("ไม่ใช่ประชากรของคุณ");
       nat.heir = p.id; return { ok: true };
-    }
-    case "miracle": {
-      const M = MIRACLES[cmd.kind]; if (!M) return fail("ไม่รู้จักปาฏิหาริย์นี้");
-      if (!count(s, nat, "temple")) return fail("ต้องมีวิหารก่อน");
-      const pw = cmd.kind === "divine" && POWERS[nat.id][cmd.power] ? cmd.power : 0, cost = cmd.kind === "divine" ? POWERS[nat.id][pw][1] : M.cost;
-      if (nat.faith < cost) return fail(`ศรัทธาไม่พอ ต้องใช้ ${cost}`);
-      let tgt = null;
-      if (M.target) {
-        tgt = s.nations[cmd.target]; if (!tgt || tgt.id === nat.id) return fail("เลือกประเทศเป้าหมายไม่ถูกต้อง");
-        if (tgt.pop < 12) return fail("ประเทศนั้นคนน้อยเกินไป");
-        if (tgt.player && !tgt.online) return fail("เจ้าของประเทศไม่อยู่ เผยแผ่ไม่ได้");
-        if (bound(s, nat.id, tgt.id) || wed(s, nat.id, tgt.id)) return fail("ประเทศที่ผูกพันกันอยู่เผยแผ่ใส่กันไม่ได้");
-      }
-      if (cmd.kind === "aegis" && nat.aegis > s.t) return fail("เกราะคุ้มเมืองยังทำงานอยู่");
-      return { ok: true, text: miracle(s, api, nat, cmd.kind, tgt, pw) };
     }
     case "ship": {
       const np = count(s, nat, "port"); if (!np) return fail("ต้องมีท่าเรือก่อน");

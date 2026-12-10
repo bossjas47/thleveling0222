@@ -16,7 +16,7 @@ import { stepIntrigue, dailyIntrigue, intrigueCommand } from "./intrigue.js";
 import { wound as woundP } from "./war.js";
 import { stepCorps, dailyCorps, corpsCommand } from "./corps.js";
 import { stepAssault, mend, warCommand, dailyTowns, ambush, dailyWorks, armCommand } from "./war.js";
-import { stepSaga, dailySaga, sagaCommand, sagaSeason, wed, band } from "./saga.js";
+import { stepSaga, dailySaga, sagaCommand, sagaSeason, wed, band, unfaith } from "./saga.js";
 import { rollEvents, stepBeasts, castCurse, sendTroops, news, spawnBeasts } from "./events.js";
 import { maxHp as bldMax, raidPylon } from "./realm.js";
 import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBirth, allied, takeUnits, relate, assignHomes } from "./society.js";
@@ -926,6 +926,7 @@ export function restoreInto(s, d, base) {
   for (const p of s.people) { if (p.home === undefined) { p.home = -1; old = true; } if (p.mood === undefined) p.mood = 60; }
   for (const nat of s.nations) { if (nat.jc.post === undefined) nat.jc.post = 0; if (!nat.units) nat.units = new Array(Math.max(0, nat.troops)).fill(Math.round((nat.vet || 0) / 3)); }
   s.realm = d.realm || null; migrateRealm(s);
+  unfaith(s);                                       // ตัดระบบขอพรแล้ว: ศรัทธาที่ค้างในเซฟเก่าแปลงเป็นทองครั้งเดียว
   for (const nat of s.nations) if (nat.bread === undefined) nat.bread = 0;
   if (old) assignHomes(s);
   s.events.length = 0; if (!base) s.dirty.length = 0;
