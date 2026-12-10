@@ -385,8 +385,9 @@ console.log("ผ่าน");
   A.troops = 8; assert.equal(cmd({ type: "bossAid" }).ok, true);
   assert.equal(cmd({ type: "beast", id: boss.id, dmg: 100 }).ok, true);
   const gold0 = A.gold; let k = 0; boss.until = g.t + 8 * CFG.DAY;   // บอส ×4: ทหารช่วยตีอย่างเดียวต้องใช้เวลานานกว่าที่บอสอยู่ ทดสอบแค่ว่าล้มแล้วได้รางวัล
-  while (g.beasts.some(b => b.world && b.dg === undefined) && k++ < 200) { A.troops = 8; run(60); }
-  assert(!g.beasts.some(b => b.world && b.dg === undefined) && A.bossKills === 1 && A.gold > gold0, "ปราบบอสโลกแล้วต้องได้รางวัล");
+  let gain = 0; while (g.beasts.some(b => b.world && b.dg === undefined) && k++ < 200) { A.troops = 8; const gb = A.gold, kb = A.bossKills || 0; run(60); if ((A.bossKills || 0) > kb) gain = A.gold - gb; }
+  // รอบ 6B: ประเทศใช้ทองสร้าง/อัปเกรด/ตีของระหว่างรอ จึงวัดทองที่ได้ในชั่วโมงที่บอสล้ม แทนคลังรวม
+  assert(!g.beasts.some(b => b.world && b.dg === undefined) && A.bossKills === 1 && gain > 0, "ปราบบอสโลกแล้วต้องได้รางวัล " + [A.bossKills, gold0, A.gold, gain, k]);
   // บันทึกและโหลด
   const snap = JSON.parse(JSON.stringify(serializeSim(g, orig))), g2 = restoreSim(generateWorld(), snap);
   assert.equal(g2.realm.season, 1); assert.equal(g2.nations[5].tech.tactics, 1); assert.equal(g2.nations[5].popCap, A.popCap);
