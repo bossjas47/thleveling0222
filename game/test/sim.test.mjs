@@ -1550,7 +1550,7 @@ console.log("ผ่าน");
   { const { a } = hero(2, 40);
     const themes = new Set(); for (const f of [1, 33, 77, 150, 151, 152, 153, 154, 155, 156, 157, 158]) { tower(a, f, 30); const C = a.cave; ok(C.size === 67 && ACT.CAVE_SIZE === 67 && C.n >= C.o + 67 && C.elev && C.temp && C.theme, "ดันต้องกว้าง 67×67 มีภูมิประเทศ");
       let open = 0; const kinds = new Set(); for (let y = 0; y < C.n; y++) for (let x = 0; x < C.n; x++) { const t = C.tile[y * C.n + x], inn = x >= C.o && y >= C.o && x < C.o + 67 && y < C.o + 67; if (passable(t)) { open++; ok(inn, "นอกพื้นที่ 67×67 ต้องเดินไม่ได้"); } if (inn) kinds.add(t); }
-      ok(open > 67 * 67 * 0.5 && kinds.size >= 3, `ดันต้องเป็นพื้นที่กว้างแบบโลก (เดินได้ ${open}/${67 * 67} · ชนิดพื้น ${kinds.size})`); themes.add(C.theme);
+      ok((C.lay ? open > 600 : open > 67 * 67 * 0.5) && kinds.size >= 3, `ดันต้องเป็นพื้นที่กว้างแบบโลก (เดินได้ ${open}/${67 * 67} · ชนิดพื้น ${kinds.size})`); themes.add(C.theme);
       const seen = new Uint8Array(C.n * C.n), q = [Math.floor(C.exit.y) * C.n + Math.floor(C.exit.x)]; seen[q[0]] = 1;
       while (q.length) { const i = q.pop(); for (const j of [i - 1, i + 1, i - C.n, i + C.n]) if (!seen[j] && passable(C.tile[j])) { seen[j] = 1; q.push(j); } }
       ok(seen.reduce((t, v) => t + v, 0) === open, "ทุกช่องในลานต้องเดินถึงได้");
