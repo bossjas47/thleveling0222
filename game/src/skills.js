@@ -119,6 +119,7 @@ const T_CAT = { raise: "summon", extract: "summon", knight: "summon", pack: "sum
   howl: "control", roar: "control", parasite: "control", heal: "support",
   bonearmor: "support", debt: "control", soulchain: "control", bonerush: "buff", debtnight: "buff", veil: "control", pin: "control", devour: "support", twin: "buff", recall: "support",   // ตำราเผ่า (รอบ 3)
   icewall: "control", snowstep: "control", frostarmor: "buff", iceage: "control", ancient: "summon",   // เอลฟ์น้ำแข็ง (ทุบผลึก = วง)
+  firewall: "control", bellows: "support", brand: "control", lavaform: "buff",   // อสูรเพลิง (รอบ 3)
   prey: "control", leap: "control", herb: "support", packhowl: "buff", wolfking: "summon", bloodmoon: "buff", chitin: "buff", hiveswap: "support", queen: "summon" };
 export const catOf = type => T_CAT[type] || "blast";
 export const brOf = (bag, i) => { const h = skSync(bag); return (h.br && h.br[i]) || [-1, -1, -1]; };

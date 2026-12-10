@@ -172,7 +172,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     for (let k = 0; k < 30; k++) frame(a);
     ACT.leave(a);
   }
-  { const bag = { gold: 9999, h: { lvls: 60 } }; SK.skSync(bag, 5); ok(SK.ultPick(bag, 5, 0) === "ไม่มีอัลติให้เลือก" && !SK.hasSk(5, SK.ULT), "เผ่าที่ยังไม่มีตำราใหม่ต้องไม่มีอัลติ"); }
+  { const n = PATHS.findIndex(P => !P.book), bag = { gold: 9999, h: { lvls: 60 } }; if (n >= 0) { SK.skSync(bag, n); ok(SK.ultPick(bag, n, 0) === "ไม่มีอัลติให้เลือก" && !SK.hasSk(n, SK.ULT), "เผ่าที่ยังไม่มีตำราใหม่ต้องไม่มีอัลติ"); } }
   console.log("อัลติ: ปลดเลเวล 25 เลือก 1 ใน 2 ใส่ปุ่ม u ให้เอง เปลี่ยนได้ด้วยทอง ✔");
 }
 
@@ -440,5 +440,117 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     a.bag.gold = 1000; const k0 = ACT.heroMods(a, p).atk; a.bag.gold = 1001; ok(near(ACT.heroMods(a, p).atk, k0 * 1.05, 1e-9), "เกล็ดหนา: พกทองเกิน 1,000 ตีแรงขึ้น 5%");
     ACT.leave(a); }
   console.log("เผ่ามังกร: ตำรา 8 ท่า อัลติ 2 ทาง ร่างมังกร 6 ท่า · ทองคืนมานา ร่างมังกรใช้เลือดแทน · เกล็ดหนา ✔");
+}
+
+// ---------- อสูรเพลิง: ตำรา 8 ท่า อัลติ 2 ทาง · เกจความร้อน หลอมละลาย · ท่าใหม่ · ทางคืนมานา · ติดตัว ----------
+{
+  const n = 5, P = PATHS[n], at = type => SK.BOOK[P.skills.findIndex(d => d.type === type)];
+  ok(P.id === "fire" && P.skills.length === 8 && P.ults && P.ults.length === 2 && P.book && P.book.v >= 1 && P.book.mana && P.book.pas && P.book.sig, "อสูรเพลิง: ตำราต้องมี 8 ท่า อัลติ 2 ทาง ทางคืนมานาและติดตัว");
+  for (const d of [...P.skills, ...P.ults]) ok(TIERS.includes(d.tier) && d.cd > 0 && d.name && d.desc && d.tag && !d.mp, `อสูรเพลิง ${d.name}: ต้องมีขั้นราคามานา เวลาพัก ป้าย และไม่มีค่ามานาแบบเก่า`);
+  ok(P.ults.every(d => d.tier === "U") && P.ults[0].type === "meteor" && P.ults[0].from === 3 && P.ults[0].cd === 60 && P.skills[2].type === "firesol", "พายุไฟจากฟ้าต้องย้ายไปเป็นอัลติแรก ทหารไฟอยู่ช่องเดิม");
+  ok(SK.slotsOf(n).join() === "0,1,2,3,5,6,7,8,9,4", `อสูรเพลิง: ลำดับช่องในหน้าสกิลผิด (${SK.slotsOf(n)})`);
+  { const bag = { gold: 0, h: { sv: 2, sl: [3, 2, 4, 5, 6], lvls: 40, mx: { 3: 120 } } }, h = SK.skSync(bag, n);
+    ok(h.bk === P.book.v && h.bkN === 1 && h.mx[SK.ULT] === 120 && h.mx[3] === undefined && h.sl.join() === "1,0,0,0,1,0,0,0,0,0", "อสูรเพลิง: เซฟเก่าต้องคืนแต้มครั้งเดียว ดาวชำนาญของพายุไฟจากฟ้าตามไปอัลติ"); }
+  const fireAt = (a, x, y, o) => { const z = { type: "fire", x, y, r: 1.5, life: 9, max: 9, dps: 0, tick: 99, ...o }; a.zones.push(z); return z; };
+  { // ทุกท่าปลดตามเลเวล ใช้ได้ทันทีที่ปลด เสียมานาตามขั้น (สูบลมเตาต้องมีไฟบนพื้น)
+    const { a, p } = hero(n, 1), h = a.bag.h; a.rand = () => 0.01;
+    for (let b = 0; b < 8; b++) {
+      const i = SK.BOOK[b], req = SK.SK_REQ[i], d = P.skills[b];
+      h.sl = [1, 0, 0, 0, 1, 0, 0, 0, 0, 0]; h.lvls = req - 1; p.lvl = req; ok(b === 0 || (SK.skWhy(a.bag, i, n) === "" && SK.skUp(a.bag, i, n)), `${d.name}: ถึงเลเวล ${req} ต้องอัปได้`);
+      scene(a, p); if (d.type === "bellows") fireAt(a, p.x + 1, p.y);
+      const mx = mxOf(a, p), info = ACT.slotInfo(a, i), cost = SK.tierMp(d.tier, p.lvl);
+      ok(info && info.def === d && info.mp === cost, `${d.name}: ราคามานาต้องเป็นขั้น ${d.tier} (${info && info.mp} / ${cost})`);
+      a.mp = mx * 0.5; a.pcd[i] = 0; a.heat = 0; p.hp = ACT.maxHp(a, p); const mp0 = a.mp; frame(a, { path: i });
+      ok(a.pcd[i] > 0, `อสูรเพลิง ${d.name} (ช่อง ${i}): ใช้ไม่ได้ที่เลเวลปลด ${req}`);
+      const back = d.type === "bellows" ? mx * BK.BELLOWS_MP : 0; ok(near(mp0 - a.mp + back, cost, 0.5), `${d.name}: ต้องเสียมานา ${cost} (เสีย ${mp0 - a.mp + back})`);
+      ok(a.heat === BK.HEAT_GAIN[d.type in BK.HEAT_GAIN ? d.type : d.tier], `${d.name}: ความร้อนหลังร่ายผิด (${a.heat})`);
+      for (let k = 0; k < 20; k++) frame(a);
+      ok(Number.isFinite(p.x + p.y + p.hp + a.mp + a.heat) && a.hero, `${d.name}: ค่าเพี้ยนหลังใช้ท่า`);
+    }
+    console.log(`  อสูรเพลิง: ใช้ได้ครบ 8 ท่าที่เลเวลปลด ${SK.BOOK.map(i => SK.SK_REQ[i]).join("/")} เสียมานาตามขั้น ร้อนขึ้นตามขั้น`);
+    ACT.leave(a);
+  }
+  { // อัลติ: เลเวล 25 เลือก 1 ใน 2 · พายุไฟจากฟ้า (วงลูกไฟ 6 วิ) · ร่างลาวา
+    const { a, p } = hero(n, 24), h = a.bag.h; a.rand = () => 0.5;
+    ok(SK.ultPick(a.bag, n, 0) === `ปลดที่เลเวลจักรพรรดิ ${SK.SK_REQ[SK.ULT]}`, "อสูรเพลิง: เลือกอัลติก่อนเลเวล 25 ได้");
+    h.lvls = 24; p.lvl = 25; ok(SK.ultPick(a.bag, n, 0) === "" && h.ul === 0 && LD.ldOf(h).u === "u" && SK.skUp(a.bag, SK.ULT, n), "อสูรเพลิง: เลือกอัลติไม่ได้");
+    for (const k of [0, 1]) {
+      h.ul = k; const d = P.ults[k], info = ACT.slotInfo(a, SK.ULT); ok(info.def === d && info.mp === SK.tierMp("U", p.lvl), `${d.name}: ราคาขั้น U`);
+      scene(a, p); a.heat = 0; const mx = mxOf(a, p); a.mp = mx; a.pcd[SK.ULT] = 0; frame(a, { path: SK.ULT });
+      ok(a.pcd[SK.ULT] > 0 && near(mx - a.mp, info.mp), `${d.name}: ใช้อัลติไม่ได้ หรือเสียมานาผิด`);
+      if (d.type === "meteor") ok(a.zones.some(z => z.type === "meteor" && z.r === 6 && z.max >= 6) && a.heat === BK.HEAT_GAIN.U, "พายุไฟจากฟ้าต้องวางวงลูกไฟ 6 ช่อง และร้อน +20");
+      else ok(a.buff.lava > 0 && a.heat >= BK.LAVA_HEAT && a.zones.some(z => z.lava), "ร่างลาวาต้องแปลงร่าง ร้อนค้าง 80 และทิ้งลาวาใต้เท้า");
+      for (let k = 0; k < 30; k++) frame(a); ok(Number.isFinite(p.hp + a.mp + a.heat) && a.hero, `${d.name}: ค่าเพี้ยน`);
+    }
+    // ร่างลาวา: ความร้อนไม่ล้น · เดินทิ้งลาวา · ตีติดไฟ · รับดาเมจลดลง 20%
+    clear(a); frame(a); const t0 = ACT.heroMods(a, p).taken; a.buff.lava = 10; a.lavaP = 100; a.lavaX = p.x; a.lavaY = p.y; a.heat = 98; a.pcd[0] = 0; a.mp = mxOf(a, p); frame(a, { path: 0 });
+    ok(a.pcd[0] > 0 && a.heat === BK.HEAT_MAX - 1 && !(a.buff.melt > 0), `ร่างลาวา: ความร้อนต้องไม่ล้นจนหลอมละลาย (${a.heat})`);
+    const n0 = a.zones.filter(z => z.lava).length; for (let k = 0; k < 30; k++) frame(a, { mx: 1 }); ok(a.zones.filter(z => z.lava).length > n0, "ร่างลาวา: เดินแล้วต้องทิ้งลาวา");
+    const m = mob(a, p.x + 1, p.y); ACT.hit(a, m, 10, 0, 0); ok(m.dot && m.dot.t > 0, "ร่างลาวา: ตีแล้วต้องติดไฟ");
+    ok(ACT.heroMods(a, p).taken <= t0 * (1 - BK.LAVA_DR) + 1e-9, "ร่างลาวา: รับดาเมจต้องลดลง 20%");
+    ACT.leave(a);
+  }
+  { // เกจความร้อน: ร้อนขึ้นตามขั้น · เกิน 70 สกิลแรงขึ้น 25% (อัลติไม่เพิ่ม) · ไม่ร่าย 4 วิค่อย ๆ เย็น · ถึง 100 หลอมละลาย
+    const { a, p } = hero(n, 40), h = a.bag.h; a.rand = () => 0.5; for (const i of SK.BOOK) h.sl[i] = 1;
+    const cast = i => { a.pcd[i] = 0; a.mp = mxOf(a, p); frame(a, { path: i }); return a.pcd[i] > 0; };
+    scene(a, p); frame(a); a.heat = 0; ok(cast(0) && a.heat === BK.HEAT_GAIN.S && cast(1) && a.heat === BK.HEAT_GAIN.S + BK.HEAT_GAIN.M, `ร่ายท่าเล็ก +8 ท่ากลาง +12 (${a.heat})`);
+    ok(BK.hud(a) === ` · ร้อน ${BK.HEAT_GAIN.S + BK.HEAT_GAIN.M}`, `หลอดมานาต้องบอกความร้อน (${BK.hud(a)})`);
+    a.heat = 50; a.heatT = a.now; for (let k = 0; k < 100; k++) frame(a); ok(a.heat === 50, "ยังไม่ครบ 4 วิความร้อนต้องไม่ลด");
+    for (let k = 0; k < 60; k++) frame(a); ok(a.heat < 50 - BK.HEAT_DECAY && a.heat > 50 - BK.HEAT_DECAY * 2, `ไม่ร่าย 4 วิแล้วต้องเย็นลงวิละ 8 (${a.heat})`);
+    a.heat = 70; const s0 = ACT.heroMods(a, p).skill; a.heat = 71; ok(near(ACT.heroMods(a, p).skill, s0 * BK.HEAT_K), "เกิน 70 สกิลต้องแรงขึ้น 25%");
+    a.ctx = { id: 1, slot: SK.ULT }; ok(near(ACT.heroMods(a, p).skill, s0), "ความร้อนต้องไม่เพิ่มแรงอัลติ"); a.ctx = null;
+    // หลอมละลาย: ไม่ใช้มานา เสียเลือด 2%/วิ ไม่ตาย ครบ 5 วิแล้วเย็นเหลือ 0 · ระบายเตาดับได้
+    scene(a, p); a.heat = 95; ok(cast(1) && a.heat === BK.HEAT_MAX && a.buff.melt > 0 && BK.freeCast(a), "ถึง 100 ต้องหลอมละลาย");
+    ok(ACT.slotInfo(a, 0).mp === 0 && ACT.slotInfo(a, 1).mp === 0 && BK.hud(a).includes("หลอม 5 วิ"), "หลอมละลาย: ท่าในตำราต้องไม่ใช้มานา และหลอดมานาบอกเวลาหลอมละลาย");
+    a.mp = 0; a.pcd[0] = 0; frame(a, { path: 0 }); ok(a.pcd[0] > 0 && a.mp >= 0 && a.heat === BK.HEAT_MAX, "หลอมละลาย: มานาหมดก็ต้องร่ายได้ ความร้อนค้าง 100");
+    clear(a); a.buff.melt = BK.MELT_T; a.meltOn = true; a.heat = BK.HEAT_MAX; const mh = ACT.maxHp(a, p); p.hp = mh; for (let k = 0; k < 30; k++) frame(a);
+    ok(near(mh - p.hp, mh * BK.MELT_HP, mh * 0.004), `หลอมละลาย: ต้องเสียเลือด 2%/วิ (${mh - p.hp} / ${mh * BK.MELT_HP})`);
+    p.hp = 2; for (let k = 0; k < 30; k++) frame(a); ok(p.hp >= 1 && a.hero, "หลอมละลายต้องไม่ทำให้ตาย");
+    for (let k = 0; k < 130; k++) frame(a); ok(!(a.buff.melt > 0) && a.heat === 0 && !BK.freeCast(a) && ACT.slotInfo(a, 0).mp > 0, `ครบ 5 วิแล้วต้องเย็นเหลือ 0 (${a.heat})`);
+    // ระบายเตา: ยิ่งร้อนยิ่งแรง แล้วเหลือ 0 · ใช้ตอนหลอมละลายแล้วดับ
+    const vent = heat => { const m = scene(a, p); a.heat = heat; if (heat >= BK.HEAT_MAX) { a.buff.melt = 3; a.meltOn = true; } const h0 = m.hp; ok(cast(at("vent")), "ใช้ระบายเตาไม่ได้"); return h0 - m.hp; };
+    const v0 = vent(0); ok(a.heat === 0, "ระบายเตาแล้วความร้อนต้องเป็น 0"); const v100 = vent(100);
+    ok(v100 > v0 * 5 && a.heat === 0 && !(a.buff.melt > 0) && !BK.freeCast(a), `ระบายเตาตอนร้อน 100 ต้องแรงกว่าตอนเย็นมากและดับหลอมละลาย (${v0} → ${v100})`);
+    ACT.leave(a);
+  }
+  { // ท่าใหม่: ค้อน (กายภาพ กระเด็น เหล็กหลอม) · กำแพงเพลิง (ติดไฟ ไม่ตีซ้ำ) · สูบลมเตา · ตีตราเหล็กร้อน
+    const { a, p } = hero(n, 40), h = a.bag.h, mx = mxOf(a, p); a.rand = () => 0.5; for (const i of SK.BOOK) h.sl[i] = 1;
+    const cast = i => { a.pcd[i] = 0; a.mp = mxOf(a, p); frame(a, { path: i }); return a.pcd[i] > 0; };
+    let m = scene(a, p); ok(cast(at("hammer")) && m.hp < m.max && m.kx > 3 && a.zones.some(z => z.type === "fire" && near(z.r, 1.8)), `ค้อนเตาหลอมต้องทุบ กระเด็นแรงกว่าตีปกติ และทิ้งเหล็กหลอม (${m.kx})`);
+    h.st = { str: 60, int: 0 }; m = scene(a, p); m.x = p.x + 1.5; let h0 = m.hp; cast(at("hammer")); const dS = h0 - m.hp;
+    h.st = { str: 0, int: 60 }; m = scene(a, p); m.x = p.x + 1.5; h0 = m.hp; cast(at("hammer")); const dI = h0 - m.hp; h.st = { str: 0, int: 0 };
+    ok(dS > dI * 1.3, `ค้อนเตาหลอมต้องแรงตามค่าพลัง ไม่ใช่สติปัญญา (พลัง ${dS} · สติปัญญา ${dI})`);
+    m = scene(a, p); ok(cast(at("firewall")) && a.zones.filter(z => z.bz === "wall").length === 7, "กำแพงเพลิงต้องมี 7 ท่อน");
+    const w = a.zones.filter(z => z.bz === "wall"); ok(Math.hypot(w[0].x - w[6].x, w[0].y - w[6].y) > 5.9, "กำแพงเพลิงต้องยาวราว 7 ช่อง");
+    for (let k = a.zones.length - 1; k >= 0; k--) if (a.zones[k].bz !== "wall") a.zones.splice(k, 1);          // เหลือแต่กำแพง (ทิ้งไฟของธาตุ)
+    m.dot = null; h0 = m.hp; const t0 = a.now; while (a.now - t0 < 1.2) { m.x = w[3].x + 0.3; m.y = w[3].y; frame(a); }
+    ok(m.dot && m.dot.t > 0, "เดินผ่านกำแพงเพลิงต้องติดไฟ"); const got = h0 - m.hp; ok(near(got, w[3].dps, w[3].dps * 0.05), `แตะกำแพงหลายท่อนต้องโดนครั้งเดียวทุก 0.5 วิ (${got} / ${w[3].dps})`);
+    // สูบลมเตา: ดูดไฟในระยะ 6 ช่อง คืนมานา 15% ร้อน +30 · ไม่มีไฟใช้ไม่ได้
+    clear(a); const near1 = fireAt(a, p.x + 2, p.y), far1 = fireAt(a, p.x + 9, p.y); a.heat = 0; a.mp = mx * 0.5; a.pcd[at("bellows")] = 0; frame(a, { path: at("bellows") });
+    ok(a.pcd[at("bellows")] > 0 && !a.zones.includes(near1) && a.zones.includes(far1) && a.heat === 30 && a.mp > mx * 0.6, `สูบลมเตาต้องดูดไฟใกล้ตัว คืนมานา และร้อน +30 (${a.heat})`);
+    clear(a); a.pcd[at("bellows")] = 0; a.mp = mx; frame(a, { path: at("bellows") }); ok(!(a.pcd[at("bellows")] > 0) && a.mp === mx, "ไม่มีไฟบนพื้นต้องใช้สูบลมเตาไม่ได้");
+    // ตีตราเหล็กร้อน: ไฟทุกชนิดแรงขึ้น 50% (ตีธรรมดาไม่เพิ่ม) ตายแล้วระเบิดลามไฟ
+    m = scene(a, p); ok(cast(at("brand")) && m.brandT > a.now, "ตีตราเหล็กร้อนต้องติดเป้า");
+    const fdmg = () => { a.ctx = { id: 77, st: "burn" }; const q = m.hp; ACT.hit(a, m, 1000, 0, 0); a.ctx = null; return q - m.hp; }, plain = () => { const q = m.hp; ACT.hit(a, m, 1000, 0, 0); return q - m.hp; };
+    a.now += 0.1; const b1 = fdmg(), p1 = plain(), T = m.brandT; m.brandT = 0; const b0 = fdmg(), p0 = plain(); m.brandT = T;
+    ok(near(b1 / b0, BK.BRAND_K, 0.01) && p1 === p0, `ตีตรา: ไฟต้องแรงขึ้น 50% ตีธรรมดาเท่าเดิม (${b0} → ${b1} · ${p0} → ${p1})`);
+    a.proc = true; const q0 = m.hp; ACT.hit(a, m, 1000, 0, 0); a.proc = false; ok(near((q0 - m.hp) / b0, BK.BRAND_K, 0.01), "ตีตรา: ไฟติดตัวต้องแรงขึ้น 50%");
+    const o = mob(a, m.x + 1, m.y), z0 = a.zones.length; m.hp = 1; a.mp = 0; ACT.hit(a, m, 999, 0, 0);
+    ok(o.hp < o.max && o.dot && a.zones.length > z0 && !(m.brandT > a.now), "ตัวที่ตีตราตายแล้วต้องระเบิดลามไฟ");
+    ok(near(a.mp, mx * BK.BURN_MP), `ตัวที่ติดไฟตายต้องคืนมานา 3% (${a.mp})`);
+    ACT.leave(a);
+  }
+  { // ทางคืนมานา: ติดไฟตายคืน 3% (ไม่ติดไฟไม่คืน) · ยืนบนไฟของตัวเองฟื้นมานา 2 เท่า · ติดตัว: ยืนบนไฟรับดาเมจลด 15% ไฟของเราไม่ทำร้ายเรา
+    const { a, p } = hero(n, 40); a.rand = () => 0.5; const mx = mxOf(a, p);
+    const b = mob(a, p.x + 2, p.y, { hp: 1, max: 50, dot: { t: 2, tk: 1, d: 1 } }); a.mp = 0; ACT.hit(a, b, 999, 0, 0); ok(near(a.mp, mx * BK.BURN_MP), `ติดไฟตายต้องคืนมานา 3% (${a.mp})`);
+    const c = mob(a, p.x + 2, p.y, { hp: 1, max: 50, st: { k: "burn", t: 2, id: 1, fin: 0 } }); a.mp = 0; ACT.hit(a, c, 999, 0, 0); ok(near(a.mp, mx * BK.BURN_MP), "สถานะไฟจากสกิลก็นับว่าติดไฟ");
+    const d = mob(a, p.x + 2, p.y, { hp: 1, max: 50 }); a.mp = 0; ACT.hit(a, d, 999, 0, 0); ok(a.mp === 0, "ไม่ติดไฟตายต้องไม่คืนมานา");
+    clear(a); a.calm = 0; a.mp = 0; frame(a, {}, 0.5); const base = a.mp, tk0 = ACT.heroMods(a, p).taken;
+    clear(a); fireAt(a, p.x, p.y, { dps: 1e6, tick: 0 }); a.calm = 0; a.mp = 0; const hp0 = p.hp; frame(a, {}, 0.5);
+    ok(a.onFire && near(a.mp, base * 2, 1e-3), `ยืนบนไฟของตัวเองต้องฟื้นมานา 2 เท่า (${base} → ${a.mp})`);
+    ok(near(ACT.heroMods(a, p).taken, tk0 * (1 - BK.FIRE_DR)) && p.hp >= hp0, "ยืนบนไฟของตัวเองต้องรับดาเมจลด 15% และไฟไม่ไหม้เรา");
+    ACT.leave(a);
+  }
+  console.log("อสูรเพลิง: 8 ท่า อัลติ 2 ทาง เกจความร้อน หลอมละลาย ระบายเตา สูบลมเตา ตีตรา กำแพงเพลิง ค้อน ร่างลาวา ทางคืนมานา ติดตัว ✔");
 }
 console.log("ตำราเผ่า (รอบ 3): ผ่านทั้งหมด ✔");
