@@ -30,7 +30,7 @@ import { saga, CATA_YEAR, CHAMP_COST, CHAMP_SKILLS, champsOf, champLimit } from 
 import { buildArt, HOUSE, STORE, CASTLE, CAMP, WONDER } from "./art.js";
 import { createNet } from "./net.js";
 import { ZONES, ZONE_SIDE, zoneCount } from "./zone.js";
-import { GOODS, GOOD_IDS, TAXES, SMITH, SHOP, price, capacity, hasMarket, feastCost, nameOf as dealName } from "./economy.js";
+import { GOODS, GOOD_IDS, TAXES, SMITH, SHOP, price, capacity, hasMarket, feastCost, BANK_K, nameOf as dealName } from "./economy.js";
 import { ECO } from "./art.js";
 import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
@@ -2976,15 +2976,16 @@ function openTab(k, s) {
       grp([[`${ic("auto")}สร้างบ้าน·ไร่เอง: ${nat.autoBuild ? "เปิด" : "ปิด"}`, () => order({ type: "policy", nation: me, autoBuild: !nat.autoBuild }, again), nat.autoBuild]]);
       sec("smith", "โรงตีเหล็กผลิต");
       seg(Object.entries(SMITH).map(([id, name]) => [name, () => order({ type: "smith", nation: me, mode: id }, again), nat.smith === id]));
-      sec("gold", "ใช้ทอง", "ทองในกระเป๋าผู้ปกครองใช้ตอนเป็นผู้กล้า ทองในคลังใช้สร้างและบริหารเมือง · งานฉลองทำให้ทั้งเมืองมีความสุข 1 วัน", chip("bag", act.bag.gold, "ทองในกระเป๋า"));
+      sec("gold", "ใช้ทอง", `ทองในกระเป๋าผู้ปกครองใช้ตอนเป็นผู้กล้า ทองในคลังใช้สร้างและบริหารเมือง (1 ทองคลัง = ${BANK_K} ทองกระเป๋า) · งานฉลองทำให้ทั้งเมืองมีความสุข 1 วัน`, chip("bag", act.bag.gold, "ทองในกระเป๋า"));
       const move = (type, amt) => () => {
-        if (amt < 1) return toast(type === "deposit" ? "กระเป๋าไม่มีทอง ออกไปล่าสัตว์ประหลาดก่อน" : "คลังไม่มีทอง", "bad");
-        if (type === "deposit") act.bag.gold -= amt;
-        order({ type, nation: me, amt }, r => { if (type === "deposit") act.bag.gold += amt - (r.ok ? r.amt : 0); else if (r.ok) act.bag.gold += r.amt; toast(r.ok ? `${type === "deposit" ? "ฝาก" : "ถอน"} ${r.amt} ทองแล้ว` : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("coin"); saveBag(); again(); });
+        if (amt < 1) return toast(type === "deposit" ? `ทองกระเป๋าไม่ถึง ${BANK_K} ลงเกตขุดหินมานามาขายก่อน` : "คลังไม่มีทอง", "bad");
+        if (type === "deposit") act.bag.gold -= amt * BANK_K;
+        order({ type, nation: me, amt }, r => { if (type === "deposit") act.bag.gold += (amt - (r.ok ? r.amt : 0)) * BANK_K; else if (r.ok) act.bag.gold += r.amt * BANK_K; toast(r.ok ? (type === "deposit" ? `ฝาก ${nf(r.amt * BANK_K)} ทองกระเป๋า เข้าคลัง +${nf(r.amt)}` : `ถอนจากคลัง ${nf(r.amt)} ได้ทองกระเป๋า ${nf(r.amt * BANK_K)}`) : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("coin"); saveBag(); again(); });
       };
       grp([[`${ic("feast")}จัดงานฉลอง ${ic("gold")}${feastCost(nat)}`, () => order({ type: "feast", nation: me }, say("ทั้งเมืองฉลองกัน")), undefined, lack({ gold: feastCost(nat) }), "up"],
-        [`${ic("dep")}ฝากเข้าคลัง ${act.bag.gold}`, move("deposit", act.bag.gold), undefined, undefined, "go"],
-        [`${ic("wd")}ถอน 50`, move("withdraw", Math.min(50, Math.floor(nat.gold)))], [`${ic("wd")}ถอน 200`, move("withdraw", Math.min(200, Math.floor(nat.gold)))]]);
+        ...[1, 0.5, 0.1].map(k => { const n = Math.floor(act.bag.gold * k / BANK_K); return [`${ic("dep")}ฝาก ${k === 1 ? "ทั้งหมด" : k === 0.5 ? "ครึ่งหนึ่ง" : "10%"} (คลัง +${nf(n)})`, move("deposit", n), undefined, undefined, k === 1 ? "go" : undefined]; }),
+        ...[50, 500, 0].map(k => { const n = k ? Math.min(k, Math.floor(nat.gold)) : Math.floor(nat.gold); return [`${ic("wd")}ถอน ${k ? nf(k) : "ทั้งหมด"} (กระเป๋า +${nf(n * BANK_K)})`, move("withdraw", n)]; })]);
+      note("", `ทองกระเป๋า ${BANK_K} = ทองคลัง 1 ทั้งฝากและถอน`, "ฝากถอนได้ไม่จำกัด · คลังไม่รั่วแล้ว");
     } else if (sub === "civic") {
       const Ls = nat.laws || {}, wait = (nat.lawAt || 0) > sim.t ? Math.ceil((nat.lawAt - sim.t) / 60) : 0;
       sec("policy", `กฎหมาย ${Object.keys(Ls).length}/${LAW_MAX}`, "เปลี่ยนกฎหมายแล้วต้องรอ 2 วันจึงเปลี่ยนได้อีก", wait ? tchip(`เปลี่ยนได้ใน ${wait} ชม.`) : "");

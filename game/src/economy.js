@@ -178,7 +178,7 @@ export function dailyEconomy(s, api) {
       nat.gold = 0;
       if (nat.troops > 0) { nat.troops--; api.news(s, nat, "trade", `คลังไม่พอจ่ายค่าเลี้ยงดู ${P.unit.name} 1 หน่วยทิ้งกองทัพไป`, nat.cx, nat.cy, "ทองไม่พอเลี้ยงกองทัพ", "bad"); }
     }
-    if (nat.gold > 2000) { const leak = (nat.gold - 2000) * 0.03; nat.gold -= leak; T_.upkeep -= leak; }      // คลังใหญ่เกินไปรั่วไหลวันละ 3% ของส่วนที่เกิน 2,000
+    // คลังไม่รั่วแล้ว (เดิมรั่ววันละ 3% ของส่วนที่เกิน 2,000)      // คลังใหญ่เกินไปรั่วไหลวันละ 3% ของส่วนที่เกิน 2,000
     if (nat.tools > 0) nat.tools = Math.max(0, nat.tools - Math.ceil(nat.adults / 16));           // เครื่องมือสึกหรอ
     const cap = capacity(s, nat);
     if (!P.keep && nat.food > cap) nat.food -= (nat.food - cap) * 0.1;                              // อาหารเกินความจุเน่า
@@ -196,6 +196,7 @@ export const armsBonus = nat => 1 + 0.3 * Math.min(1, nat.arms / Math.max(1, nat
 
 /* ---------- คำสั่งของผู้เล่น ---------- */
 const okGood = (g, allowGold) => !!GOODS[g] || (allowGold && g === "gold");
+export const BANK_K = 50;      // ทองกระเป๋าผู้กล้า 50 = ทองคลังเมือง 1 (ทั้งฝากและถอน) เท่ากับขึ้นราคาฝั่งเมือง ×50 โดยชาติ AI ไม่กระทบ
 const qtyOf = v => (Number.isFinite(v) ? Math.floor(v) : 0);
 export function econCommand(s, nat, cmd, api) {
   const fail = error => ({ ok: false, error });
@@ -215,7 +216,7 @@ export function econCommand(s, nat, cmd, api) {
     }
     case "feast": if (s.t < (nat.feastAt || 0)) return fail(`ฉลองได้อีกครั้งใน ${Math.ceil((nat.feastAt - s.t) / 60)} ชั่วโมงในเกม`); return feast(s, nat) ? { ok: true } : fail(`ทองไม่พอ ต้องใช้ ${feastCost(nat)}`);
     case "withdraw": { const a = qtyOf(cmd.amt); if (a < 1) return fail("จำนวนทองไม่ถูกต้อง"); if (nat.gold < a) return fail("ทองในคลังไม่พอ"); nat.gold -= a; return { ok: true, amt: a }; }
-    case "deposit": { const a = qtyOf(cmd.amt); if (a < 1 || a > 100000) return fail("ฝากไม่ได้ จำนวนไม่ถูกต้องหรือครบโควตาฝากของวันนี้แล้ว"); nat.gold += a; return { ok: true, amt: a }; }
+    case "deposit": { const a = qtyOf(cmd.amt); if (a < 1 || a > 1e9) return fail("ฝากไม่ได้ จำนวนไม่ถูกต้อง"); nat.gold += a; return { ok: true, amt: a }; }
     case "loot": {                                    // วัตถุดิบที่ผู้กล้าเก็บจากมอน เข้าคลังประเทศ (เซิร์ฟเวอร์จำกัดต่อวัน)
       const i = Math.max(0, Math.min(LOOT_IRON, Math.floor(Number(cmd.iron) || 0))), e = Math.max(0, Math.min(LOOT_ESS, Math.floor(Number(cmd.ess) || 0)));
       if (i + e < 1) return fail("ไม่มีวัตถุดิบ"); nat.iron += i; nat.ess = (nat.ess || 0) + e; return { ok: true, iron: i, ess: e };

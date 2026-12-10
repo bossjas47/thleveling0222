@@ -14,6 +14,9 @@ import { seasonNow } from "../src/season.js";
 import { CW_R, cwTowers } from "../src/cwar.js";
 import { createSim, step, command, serializeSim, restoreSim, simHash, applyHero, hashTiles } from "../src/sim.js";
 import { news } from "../src/events.js";
+import { PRICE_K, lvRank } from "../src/price.js";
+import { stonePrice } from "../src/peril.js";
+import { BANK_K } from "../src/economy.js";
 import { recountCap } from "../src/realm.js";
 
 const TICK_MS = 1000;            // 1 วินาทีจริง = 1 นาทีเกม
@@ -189,6 +192,7 @@ export class World extends DurableObject {
   apply(cmd, by, seq) {
     const r = command(this.sim, cmd); this.cast({ type: "cmd", cmd, by, seq });
     if (r && r.ok && (cmd.type === "mkBuy" || cmd.type === "mkTake")) for (const p of Object.values(this.players)) if (p.nation === by) { if (cmd.type === "mkBuy") p.debit = (p.debit || 0) + r.price; else p.credit = (p.credit || 0) + r.gold; }   // ตลาด: หักทองผู้ซื้อ เติมทองผู้ขาย
+    if (cmd.type === "gateMine" && r && r.ok && r.n > 0) for (const p of Object.values(this.players)) if (p.nation === by) p.credit = (p.credit || 0) + r.n * stonePrice(r.rank);   // หินมานาที่ขุดได้ ขายเป็นทองได้
     if ((cmd.type === "wkClaim" || cmd.type === "ssClaim") && r && r.ok && r.gold) for (const p of Object.values(this.players)) if (p.nation === by) p.credit = (p.credit || 0) + r.gold;   // ทองรางวัลกิจกรรมเข้ากระเป๋าได้
   }
   // กิจกรรมโลกรายสัปดาห์: เวลาจริงขึ้นสัปดาห์ใหม่ (จันทร์ 00:00 เวลาไทย) สั่งทุกเครื่องเริ่มธีมใหม่พร้อมกัน
@@ -236,7 +240,7 @@ export class World extends DurableObject {
     if (!d || typeof d !== "object") return null;
     const top = this.sim.people.reduce((a, q) => (q.nation === c.nation && q.alive && q.lvl > a ? q.lvl : a), 1), now = Date.now();
     const b = d.bag && typeof d.bag === "object" ? d.bag : {}, old = pl.save && pl.save.bag ? pl.save.bag : null, int = (v, lo, hi) => clamp(Math.floor(Number(v) || 0), lo, hi);
-    const mins = clamp((now - (pl.saveAt || now)) / 60000, 2, 30), room = (old ? old.gold || 0 : 200) + (pl.credit || 0) - (pl.debit || 0) + Math.round(mins * (80 + 50 * top));
+    const mins = clamp((now - (pl.saveAt || now)) / 60000, 2, 30), room = (old ? old.gold || 0 : 200) + (pl.credit || 0) - (pl.debit || 0) + Math.round(mins * (80 + 50 * top) * PRICE_K[lvRank(top)]);      // เผื่อทองจากการขายของ (ราคาคูณตามแรงค์แล้ว)
     const K = RANKS.map(r => r.k), MAXL = Math.max(top + 12, 20, ((old && old.h && old.h.lvls) || 0) + 13);   // นับเลเวลสะสมของผู้เล่นด้วย: หลังโลกรีเซ็ตร่างใหม่เลเวล 1 ของเดิมต้องไม่ถูกบีบ
     const item = it => this.cleanItem(it, MAXL);
     const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), mpots: int(b.mpots, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 40).map(item).filter(Boolean), eq: {} };
@@ -259,10 +263,8 @@ export class World extends DurableObject {
     const hero = this.heroOf(c.nation), lvl = hero ? hero.lvl || 1 : 1, pl = this.players[c.name];
     if (cmd.type === "release" && cmd.h) cmd.h = hero ? this.cleanHero(cmd.h, hero, c) : undefined;
     if (cmd.type === "deposit" && pl) {              // ฝากทองได้จำกัดต่อวันในเกม ตามเลเวลสูงสุดของนักสู้ในประเทศ
-      const day = Math.floor(this.sim.t / CFG.DAY), top = this.sim.people.reduce((a, q) => (q.nation === c.nation && q.alive && q.lvl > a ? q.lvl : a), 1);
-      if (!pl.dep || pl.dep.day !== day) pl.dep = { day, amt: 0 };
-      const amt = clamp(Math.floor(Number(cmd.amt) || 0), 0, 300 + 200 * top - pl.dep.amt);
-      cmd.amt = amt; pl.dep.amt += amt;
+      const amt = clamp(Math.floor(Number(cmd.amt) || 0), 0, 1e9);      // หน่วยเป็นทองคลัง · ไม่จำกัดต่อวันแล้ว
+      cmd.amt = amt; pl.debit = (pl.debit || 0) + amt * BANK_K;
     }
     if ((cmd.type === "loot" || cmd.type === "salvage") && pl) {   // วัตถุดิบเข้าคลัง: จำกัดรวมต่อผู้เล่นต่อวันในเกม (ดรอปและย่อยรวมกัน)
       const day = Math.floor(this.sim.t / CFG.DAY); if (!pl.mat || pl.mat.day !== day) pl.mat = { day, iron: 0, ess: 0 };
@@ -289,7 +291,7 @@ export class World extends DurableObject {
       else delete cmd.dmg;
       if (b && !b.world) { if (cmd.gone && b.hp > cap) { delete cmd.gone; cmd.hp = b.hp - cap; } else if (num(cmd.hp)) cmd.hp = Math.max(cmd.hp, b.hp - cap); }
     }
-    if (cmd.type === "withdraw" && pl) { const a = Math.floor(Number(cmd.amt) || 0); if (a >= 1 && this.sim.nations[c.nation].gold >= a) pl.credit = (pl.credit || 0) + a; }   // ทองที่ถอนจากคลังเข้ากระเป๋า เซิร์ฟเวอร์รู้เอง
+    if (cmd.type === "withdraw" && pl) { const a = Math.floor(Number(cmd.amt) || 0); if (a >= 1 && this.sim.nations[c.nation].gold >= a) pl.credit = (pl.credit || 0) + a * BANK_K; }   // ทองที่ถอนจากคลังเข้ากระเป๋า เซิร์ฟเวอร์รู้เอง
     if (cmd.type === "slay" && !hero) return false;
     if (cmd.type === "cwPush" || cmd.type === "cwHit") {    // สงครามเมือง: ต้องอยู่ในร่างและอยู่ในวงธง/ใกล้หอรบจริง (ตำแหน่งตามเซิร์ฟเวอร์) ไม่ถี่เกินไป
       const w = this.sim.realm && this.sim.realm.cw && this.sim.realm.cw.list.find(x => x.id === Math.floor(Number(cmd.id)) && x.state === "on"), now = Date.now();
