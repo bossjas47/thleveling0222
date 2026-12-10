@@ -278,7 +278,7 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0;
   a.cave = { n, tile, elev, temp, lay, theme: th.name, o: O, size: S, idx, floor, name, back: { x: p.x, y: p.y }, exit: { ...CAVE_EXIT }, boss: { ...CAVE_BOSS }, won: false, inst: inst || null };
   a.raidTank = null; a.raidSeal = false;
-  p.x = CAVE_IN.x; p.y = CAVE_IN.y; if (arena) { p.x = ACX + (inst.side ? 8 : -8); p.y = ACY; a.cave.exit = { x: -99, y: -99 }; a.cave.boss = { x: ACX, y: ACY }; }
+  p.x = CAVE_IN.x; p.y = CAVE_IN.y; if (arena) { p.x = ACX + (inst.side === 2 ? 0 : inst.side ? 8 : -8); p.y = ACY + (inst.side === 2 ? 10 : 0); a.cave.exit = { x: -99, y: -99 }; a.cave.boss = { x: ACX, y: ACY }; }
   a.allies.forEach((u, i) => { u.x = p.x - 1 + (i % 3); u.y = p.y + 1; });
   const kinds = inst && inst.kinds || CAVE_KINDS[idx % 3], lvl = inst ? inst.lvl : floor * 2 + Math.floor(T0 / 2), soft = lvl <= 3 ? 0.6 : lvl <= 6 ? 0.8 : 1;   // ถ้ำและด่านเลเวลต้นเบาลง ให้ผู้กล้าใหม่ฝึกได้
   if (inst && inst.boss) { const B = inst.boss, hp = Math.round(B.hp * lvHp(lvl) * lvBoss(lvl)); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: CAVE_BOSS.x, y: CAVE_BOSS.y, hp, max: hp, base: hp, elite: true, dmg: B.dmg * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name });

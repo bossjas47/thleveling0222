@@ -380,10 +380,11 @@ export class World extends DurableObject {
       case "duelAns": {
         const did = Math.floor(Number(m.id)), D = this.duels, d = D && D.get(did); if (!d || d.state !== "ask" || d.b !== c.nation) return;
         if (!m.ok || !this.heroOf(d.a) || !this.heroOf(d.b)) { D.delete(did); for (const [o, oc] of this.conns) if (oc.nation === d.a) this.send(o, { type: "duelNo", text: `${c.name} ไม่รับคำท้า` }); return; }
-        d.state = "on"; d.at = Date.now();
+        d.state = "on"; d.at = Date.now(); this.cast({ type: "duelLive", id: did, a: d.a, b: d.b });
         for (const [o, oc] of this.conns) if (oc.nation === d.a || oc.nation === d.b) this.send(o, { type: "duelGo", id: did, foe: oc.nation === d.a ? d.b : d.a, side: oc.nation === d.a ? 0 : 1 });
         return;
       }
+      case "duelList": { if (this.duels) for (const [id, d] of this.duels) if (d.state === "on") this.send(ws, { type: "duelLive", id, a: d.a, b: d.b }); return; }
       case "duelEnd": { this.duelOver(Math.floor(Number(m.id)), c.nation); return; }      // ฝ่ายที่ส่งมาคือผู้แพ้ (ล้มหรือยอมแพ้)
       case "pvp": {                                  // ผู้เล่นโจมตีร่างของผู้เล่นอีกคน: ส่งต่อให้เครื่องของผู้ถูกตีตัดสิน
         const du = this.duels && [...this.duels.entries()].find(([, d]) => d.state === "on" && (d.a === c.nation || d.b === c.nation));
@@ -424,6 +425,7 @@ export class World extends DurableObject {
     if (d.state !== "on") return;
     const win = d.a === loser ? d.b : d.a, nm = k => { const e = Object.entries(this.players).find(([, p]) => p.nation === k); return e ? e[0] : "?"; };
     for (const [o, oc] of this.conns) if (oc.nation === d.a || oc.nation === d.b) this.send(o, { type: "duelEnd", id, win });
+    this.cast({ type: "duelDone", id, win });
     const msg = { type: "chat", name: "สนามประลอง", nation: -1, text: `${nm(win)} ชนะ ${nm(loser)} ในการดวล`, at: Date.now() }; this.chat.push(msg); if (this.chat.length > 40) this.chat.shift(); this.cast(msg);
   }
   onClose(ws) {
