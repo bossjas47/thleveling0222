@@ -943,7 +943,7 @@ function pathSkill(a, i) {
       a.buff.thorns = 10; ev("form", p.x, p.y, 1.2);
       const left = sumLeft(a, "fire"); if (left <= 0) { say(a, p.x, p.y - 2.2, "ทหารไฟเต็มจำนวนแล้ว (ได้เกราะเพลิง)", "#ffb070"); break; }
       const gl = 3 + L, d = MONSTERS.troop5;
-      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "fire", kind: "troop5", name: `อสูรเพลิง ขั้น ${L}`, max: Math.round(d.hp * HARD_HP * 1.6 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * lvl)), dmg: d.dmg * HARD_DMG * 1.3 * (1 + 0.3 * (gl - 1)) * (1 + 0.015 * lvl), speed: d.speed + 1, tint: null };
+      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "fire", kind: "troop5", name: `อสูรเพลิง ขั้น ${L}`, max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * lvl)), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * (1 + 0.0275 * lvl), speed: d.speed + 1, tint: null };
         a.army.push(u); const al = fieldUnit(a, u, p.x + fx * 1.5 + (k ? -fy : fy) * 0.9, p.y + fy * 1.5 + (k ? fx : -fx) * 0.9); ev("flame", al.x, al.y - 0.4, 1.4); }
       say(a, p.x, p.y - 2.4, "อสูรเพลิงรับใช้!", "#ffb070"); break;
     }
@@ -1782,7 +1782,12 @@ export function update(a, dt, input) {
     const z = a.zones[i]; z.life -= dt; z.tick -= dt; a.ctx = z.cx || null; a.zt = true;
     if (z.tick <= 0) {
       z.tick = z.type === "meteor" ? 0.3 : 0.5;
-      if (z.type === "meteor") { const an = a.rand() * 6.283, d = Math.sqrt(a.rand()) * z.r, x = z.x + Math.cos(an) * d, y = z.y + Math.sin(an) * d; sweep(a, x, y, 1.6, z.dps); a.events.push({ type: "firestorm", x, y, size: 1.6 }); }
+      if (z.type === "meteor") {              // ลูกไฟตกทุก 0.3 วิ: ลูกเว้นลูกเล็งศัตรูที่ยังอยู่ในวง (สุ่มตัว เยื้องไม่เกิน 0.8) ที่เหลือตกจุดสุ่มในวง
+        let t = null, c = 0;
+        if ((z.k = (z.k | 0) + 1) & 1) for (const m of a.monsters) if (m.hp > 0 && Math.hypot(m.x - z.x, m.y - z.y) < z.r && a.rand() * ++c < 1) t = m;
+        const an = a.rand() * 6.283, d = t ? a.rand() * 0.8 : Math.sqrt(a.rand()) * z.r, x = (t ? t.x : z.x) + Math.cos(an) * d, y = (t ? t.y : z.y) + Math.sin(an) * d;
+        sweep(a, x, y, 1.6, z.dps); a.events.push({ type: "firestorm", x, y, size: 1.6 });
+      }
       else sweep(a, z.x, z.y, z.r, z.dps * 0.5);
     }
     if (z.root) for (const m of a.monsters) if (m.hp > 0 && !m.pvp && !m.pyl && !z.used.has(m) && Math.hypot(m.x - z.x, m.y - z.y) < z.r) { z.used.add(m); freeze(m, z.root); hit(a, m, z.dmg, 0, 0); a.events.push({ type: "trap", x: m.x, y: m.y, size: 1.2 }); }
