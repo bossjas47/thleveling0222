@@ -1285,7 +1285,7 @@ console.log("ผ่าน");
   ok(a.army.length === n0 + 1 && ids.size === mine.length, `สกัดแล้วต้องได้ทหารเพิ่ม 1 ไม่ซ้ำ (${n0} → ${a.army.length}, ซ้ำ ${mine.length - ids.size})`);
   ok(a.army[a.army.length - 1].pid !== undefined || mine.length === n0 + 1, "เงาที่สกัดได้ต้องเป็นประชาชนด้วย");
   console.log(`เงาประชาชนเป็นทหาร: ${total} ตน · ออกสนาม ${out} · ตายในเมืองหายจากกองทัพ · สกัดแล้วผูกไม่ซ้ำ: ผ่าน`);
-  { const L = ACT.lvHp; ok(L(1) === 1 && L(10) === 1 && Math.abs(L(30) - 2.84) < 1e-9 && Math.abs(L(60) - 8) < 1e-9 && ACT.lvBoss(10) === 1 && Math.abs(ACT.lvBoss(60) - 3.5) < 1e-9, "ตัวคูณเลือดมอนตามเลเวลผิด"); }
+  { const L = ACT.lvHp; ok(L(1) === 1 && L(10) === 1 && Math.abs(L(30) - 2.84) < 1e-9 && Math.abs(L(60) - 8) < 1e-9 && ACT.lvBoss(10) === ACT.BOSS_K && Math.abs(ACT.lvBoss(60) / ACT.BOSS_K - 3.5) < 1e-9, "ตัวคูณเลือดมอนตามเลเวลผิด"); }
   console.log("สมดุลความแรง: มอนเลเวล 30 เลือด ×2.84 · 60 เลือด ×8 · บอสในด่านเลเวล 60 ×3.5 อีกชั้น: ผ่าน");
 }
 
