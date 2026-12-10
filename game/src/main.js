@@ -713,7 +713,7 @@ function drawStill(m) {
 function drawMonster(m, ally) {
   if (m.pyl) return drawPylon(m);
   if (m.still) return drawStill(m);
-  const def = MONSTERS[m.kind], s = cam.s, k = s / 16 * (def.scale || 1) * (m.gen !== undefined ? 0.9 : 1), A = def.art === "dragon" ? DRAGON_ART : hart.monsters[def.art || m.kind] || hart.monsters.golem, f = Math.floor((performance.now() + m.id * 90) / 260) % 2;
+  const def = MONSTERS[m.kind], s = cam.s, k = s / 16 * (def.scale || 1) * (m.gen !== undefined ? 0.9 : 1) * (m.sc || 1), A = def.art === "dragon" ? DRAGON_ART : hart.monsters[def.art || m.kind] || hart.monsters.golem, f = Math.floor((performance.now() + m.id * 90) / 260) % 2;   // m.sc = ขนาดเฉพาะตัว (ยักษ์บรรพชน)
   const w = A.w * k, h = A.h * k, px = Math.round(cam.x + m.x * s), py = Math.round(cam.y + m.y * s + 2 * k);
   ctx.save(); ctx.translate(px, py);
   if (m.wind > 0) ctx.translate(m.dirX * 3 * k * Math.sin((0.4 - m.wind) / 0.4 * Math.PI), 0);   // พุ่งเข้าตี
