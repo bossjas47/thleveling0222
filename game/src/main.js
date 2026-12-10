@@ -611,8 +611,8 @@ function drawHero(p, A) {
 function drawHero0(p, A) {
   const s = cam.s, k = s / 16, now = performance.now(), flip = A.face.x < 0;
   if (p === act.hero) drawAim(p);
-  if (A.form === "dragon") {                     // ร่างมังกร: ตัวใหญ่ขึ้นตามระดับร่าง
-    const D = hart.dragon, DW = hart.dragonW, DH = hart.dragonH, q = k * (1.15 + (A === act ? SK.dragonLv(act.bag) : 1) * 0.004), w = DW * q, hh = DH * q;
+  if (A.form === "dragon") {                     // ร่างมังกร: ตัวใหญ่ขึ้นตามระดับร่าง · หัวใจมังกรเฒ่าใหญ่ขึ้นอีก 30%
+    const D = hart.dragon, DW = hart.dragonW, DH = hart.dragonH, q = k * (1.15 + (A === act ? SK.dragonLv(act.bag) : 1) * 0.004) * (A.buff && A.buff.dheart > 0 ? 1.3 : 1), w = DW * q, hh = DH * q;
     ctx.save(); ctx.translate(Math.round(cam.x + p.x * s), Math.round(cam.y + p.y * s + 2 * k - 6 * k * (1 + Math.sin(now / 200))));
     if (flip) ctx.scale(-1, 1);
     if (A.hurt > 0 && Math.floor(now / 60) % 2) ctx.globalAlpha = 0.5;

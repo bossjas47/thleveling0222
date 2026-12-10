@@ -1739,7 +1739,7 @@ export function update(a, dt, input) {
   a.syncT = (a.syncT || 0) - dt; if (a.syncT <= 0) { a.syncT = 5; shadeSync(a); }
   a.formCd -= dt; a.stored = a.fell = 0; for (const u of a.army) { if (u.in && !u.dead) a.stored++; if (u.dead) a.fell++; }
   { const mx = manaMax(a.bag, p.lvl);                // มานา: ระหว่างสู้ฟื้นช้า · ไม่ตีไม่โดนตี 4 วิ (จิตสงบ 2 วิ) ฟื้น 8% ของหลอดต่อวิ · ร่างมังกรกินมานาต่อเนื่อง
-    if (a.form === "dragon") { a.mp -= 2 * (1 - dragonLv(a.bag) / 200) * (1 - 0.15 * SR(a, "rouse")) * (BLD(a, "dragon", 1) ? 0.85 : 1) * dt; if (a.mp <= 0) { a.mp = 0; a.form = null; a.formCd = 2; say(a, p.x, p.y - 2.4, "มานาหมด คืนร่างมนุษย์", "#7fb8ff"); a.events.push({ type: "form", x: p.x, y: p.y, size: 1.5 }); } }
+    if (a.form === "dragon") { const d = 2 * (1 - dragonLv(a.bag) / 200) * (1 - 0.15 * SR(a, "rouse")) * (BLD(a, "dragon", 1) ? 0.85 : 1) * dt; if (!BK.drain(a, K, p, d) && (a.mp -= d) <= 0) { a.mp = 0; a.form = null; a.formCd = 2; say(a, p.x, p.y - 2.4, "มานาหมด คืนร่างมนุษย์", "#7fb8ff"); a.events.push({ type: "form", x: p.x, y: p.y, size: 1.5 }); } }
     else { const kc = SR(a, "kCalm"), calm = a.calm >= (kc ? 2 : MP_CALM); a.mpCalm = calm;
       a.mp = Math.min(mx, a.mp + (calm ? calmRegen(a.bag, p.lvl) : manaRegen(a.bag, p.lvl) * (kc ? 1.5 : 1)) * (a.wk && a.wk.mp ? 2 : 1) * (a.med ? TRN.MED_LV[a.med].k : 1) * dt); }      // สมาธิ: ฟื้น 2–3 เท่า
     if (a.mp > mx) a.mp = mx;
