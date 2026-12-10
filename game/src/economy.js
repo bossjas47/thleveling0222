@@ -1,11 +1,11 @@
 // ระบบเศรษฐกิจ: ของ 3 ชั้น คลังทอง ภาษี ค่าเลี้ยงดู ตลาดกลางที่ราคาขึ้นลง การค้าระหว่างประเทศด้วยคาราวาน
 // ไม่แตะหน้าจอ และให้ผลซ้ำเดิมได้ (เป็นส่วนหนึ่งของตัวจำลอง)
 import { steward } from "./brain.js";
-import { CFG, PATHS, BUILD, WEAPONS, RULER } from "./config.js";
+import { CFG, PATHS, BUILD, WEAPONS } from "./config.js";
 import { T } from "./world.js";
 import { LOOT_IRON, LOOT_ESS, salvageAll } from "./blade.js";
 import { relate } from "./society.js";
-import { lvMul, lv, knows, taxMul, rulerRank } from "./realm.js";
+import { lvMul, lv, knows, taxMul, rulerRank, rankNeed } from "./realm.js";
 
 const DAY = CFG.DAY;
 export const SPEC = ["ผงกระดูก", "ผลึกเงา", "หนังสัตว์", "สมุนไพรพิษ", "ผลึกน้ำแข็ง", "ถ่านเพลิง", "เกล็ดมังกร"];
@@ -162,7 +162,7 @@ function aiEconomy(s, nat, cap) {
 // งานฉลอง: จ่ายทองให้ทั้งเมืองฉลอง 1 วัน เด็กเกิดเร็วขึ้น (ทางใช้ทองของประเทศที่รวยแล้ว)
 export const feastCost = nat => 40 + nat.pop * 3;
 function feast(s, nat) { const c = feastCost(nat); if (nat.gold < c || s.t < (nat.feastAt || 0)) return false; nat.feastAt = s.t + 4 * DAY;   // ฉลองได้ทุก 4 วัน
-  nat.gold -= c; nat.today.upkeep -= c; nat.festival = s.t + DAY; return true; }
+  nat.gold -= c; nat.today.upkeep -= c; nat.festival = s.t + DAY; nat.feasts = (nat.feasts || 0) + 1; return true; }   // feasts = จำนวนครั้งที่ฉลอง (เป้าหมายระดับเมือง)
 // ค่าบริหารเมือง: โตเร็วกว่าภาษีเมื่อเมืองใหญ่ขึ้น เมืองใหญ่จึงต้องค้าขายหรือขึ้นภาษี
 export const adminCost = nat => nat.adults * nat.adults / 100;
 
@@ -228,7 +228,7 @@ export function econCommand(s, nat, cmd, api) {
     case "craft": {                                   // ตีอาวุธ 1 ใน 50 ชิ้นที่โรงตีเหล็ก ของเข้ากระเป๋าผู้ปกครอง
       const w = WEAPONS[cmd.item | 0]; if (!w || !Number.isInteger(cmd.item)) return fail("ไม่มีอาวุธชิ้นนี้");
       if (!s.buildings.some(b => b.nation === nat.id && b.type === "smith")) return fail("ต้องมีโรงตีเหล็กก่อน");
-      if (rulerRank(nat) < w.rank) return fail(`ต้องมียศ${RULER[w.rank].name}ขึ้นไป`);
+      if (rulerRank(nat) < w.rank) return fail(rankNeed(w.rank));
       for (const k in w.cost) if (nat[k] < w.cost[k]) return fail(`${k === "ess" ? "แก่นดันเจี้ยน" : GOODS[k] ? GOODS[k].name : "ทอง"}ไม่พอ ต้องใช้ ${w.cost[k]}`);
       for (const k in w.cost) nat[k] -= w.cost[k];
       nat.today.upkeep -= w.cost.gold;

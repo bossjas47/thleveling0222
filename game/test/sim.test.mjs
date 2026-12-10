@@ -330,26 +330,27 @@ console.log("ผ่าน");
   console.log("สังคม: ผ่าน");
 }
 
-// ---------- อาณาจักร: ภารกิจ ยศ อัปเกรด วิจัย ขุนนาง ล้อมเมือง บอสโลก ฤดูกาล ----------
+// ---------- อาณาจักร: ระดับเมือง ยศ อัปเกรด วิจัย ขุนนาง ล้อมเมือง บอสโลก ฤดูกาล ----------
 {
   const { createSim, step, command, serializeSim, restoreSim } = await import("../src/sim.js");
   const { generateWorld } = await import("../src/world.js");
-  const { rulerRank, questState, vassalsOf, troopCap } = await import("../src/realm.js");
+  const { rulerRank, vassalsOf, troopCap } = await import("../src/realm.js");
   const { capacity } = await import("../src/economy.js");
   const w = generateWorld(), orig = w.tile.slice(), g = createSim(w), A = g.nations[5], B = g.nations[2], n = w.n;
   const cmd = (c, id = 5) => command(g, { nation: id, ...c });
   const run = m => { for (let i = 0; i < m; i++) step(g); };
   run(CFG.DAY * 30);
-  assert(g.nations.every(q => q.renown > 0), "ทุกประเทศควรทำภารกิจแรก ๆ สำเร็จเองใน 30 วัน");
-  assert(questState(g, A).some(x => x.done), "ต้องมีภารกิจที่สำเร็จ");
-  // ยศปลดล็อกสิ่งก่อสร้าง
-  A.renown = 0; A.wood = 2000; A.stone = 2000; A.gold = 3000;
+  assert(g.nations.every(q => q.reqDone > 0 && q.renown > 0), "ทุกประเทศควรทำคำขอชาวเมืองสำเร็จเองใน 30 วัน");
+  assert(g.nations.filter(q => q.clv >= 2).length >= 3, `ประเทศ AI ควรเลื่อนระดับเมืองเองได้ใน 30 วัน (ได้ ${g.nations.map(q => q.clv)})`);
+  assert(g.nations.every(q => rulerRank(q) === q.clv - 1), "ยศต้องตามระดับเมือง");
+  // ยศ (ระดับเมือง) ปลดล็อกสิ่งก่อสร้าง
+  A.clv = 1; A.wood = 2000; A.stone = 2000; A.gold = 3000;
   const spot = (dx0) => { for (let r = 6; r < 24; r++) for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) { const x = A.cx + dx + dx0, y = A.cy + dy; if (cmd({ type: "build", kind: "house", x, y }).ok) return [x, y]; } };
   const [hx, hy] = spot(0), hid = g.bgrid[hy * n + hx];
   let ranked = false; for (let r = 6; r < 24 && !ranked; r++) for (let dx = -r; dx <= r; dx++) { const e = cmd({ type: "build", kind: "academy", x: A.cx + dx, y: A.cy - r }); assert.equal(e.ok, false, "ยศไม่ถึงต้องสร้างสำนักปราชญ์ไม่ได้"); if (e.error.includes("ยศ")) { ranked = true; break; } }
   assert(ranked, "ต้องถูกปฏิเสธเพราะยศ");
   assert.equal(cmd({ type: "build", kind: "house", x: hx + 1, y: hy }).ok, false, "ห้ามสร้างชิดกัน");
-  g.buildings[hid].type = "house"; A.renown = 100;
+  g.buildings[hid].type = "house"; A.clv = 3;
   const cap0 = (command(g, { nation: 5, type: "policy" }), A.popCap);
   assert.equal(cmd({ type: "upgrade", building: hid }).ok, true);
   assert.equal(cmd({ type: "upgrade", building: hid }).ok, false, "ระดับ 3 ต้องมีวิทยาการ");
@@ -390,7 +391,7 @@ console.log("ผ่าน");
   const snap = JSON.parse(JSON.stringify(serializeSim(g, orig))), g2 = restoreSim(generateWorld(), snap);
   assert.equal(g2.realm.season, 1); assert.equal(g2.nations[5].tech.tactics, 1); assert.equal(g2.nations[5].popCap, A.popCap);
   // สิ่งมหัศจรรย์ → ชนะ → โลกใหม่
-  A.tech.philosophy = 1; A.renown = 200; A.wood = 999; A.stone = 999; A.gold = 999;
+  A.tech.philosophy = 1; A.clv = 4; A.wood = 999; A.stone = 999; A.gold = 999;
   let wx = -1, wy = -1; outer: for (let r = 5; r < 24; r++) for (let dx = -r; dx <= r; dx++) { if (cmd({ type: "build", kind: "wonder", x: A.cx + dx, y: A.cy + r }).ok) { wx = A.cx + dx; wy = A.cy + r; break outer; } }
   assert(wx >= 0, "ต้องวางมหาวิหารได้");
   g.buildings[g.bgrid[wy * n + wx]].progress = 8990;
@@ -402,6 +403,116 @@ console.log("ผ่าน");
   assert(g.realm.season === 1 && !g.realm.winner, "ผู้ชนะที่ค้างจากเซฟเก่าต้องถูกยกเลิก ไม่รีเซ็ตโลก");
   console.log(`  โลกไม่รีเซ็ต: จารึก "${g.realm.hall[0].how}" · ประชากร ${A.pop} · ความจุคลัง ${capacity(g, A)} · ขีดหน่วย ${troopCap(g, A)}`);
   console.log("อาณาจักร: ผ่าน");
+}
+
+// ---------- ระดับเมือง 5 ขั้น · คำขอชาวเมือง · ลานเมืองยามเย็น ----------
+{
+  const { createSim, step, command, serializeSim, restoreSim, simHash } = await import("../src/sim.js");
+  const { generateWorld } = await import("../src/world.js");
+  const RM = await import("../src/realm.js"), RQ = await import("../src/requests.js"), CU = await import("../src/cityui.js"), { moodWhy } = await import("../src/townlife.js");
+  const { readFileSync } = await import("node:fs");
+  const ok = (c, m) => { if (!c) throw new Error(m); }, J = JSON.stringify, DAY = CFG.DAY, notes = [];
+  const stub = { news: (s, nat, kind, text) => notes.push(text), logEvent: () => {}, rand: () => 0.5 };
+  const fake = (s, nat, type, x = 2, y = 2) => { const b = { ...nat.capital, id: s.buildings.length, type, kind: type, x, y, lv: 1, on: 0, broken: false }; s.buildings.push(b); return b; };
+  const adultOf = (s, id) => s.people.find(p => p.alive && p.nation === id && p.home >= 0 && (s.t - p.born) / (DAY * CFG.DAYS_PER_SEASON * 4) >= CFG.ADULT_AGE);
+  // เซฟเก่า (ยศคิดจากบารมี): ระดับเมือง = ยศเดิม + 1 ไม่มีใครตกขั้น ธงภารกิจเก่าไม่มีผล
+  {
+    const w = generateWorld(), orig = w.tile.slice(), s = createSim(w);
+    for (let i = 0; i < 120; i++) step(s);
+    const snap = JSON.parse(J(serializeSim(s, orig))), olds = [0, 29, 30, 80, 160, 300, 999], want = [1, 1, 2, 3, 4, 5, 5];
+    snap.nations.forEach((q, i) => { for (const k of ["clv", "reqs", "reqDone", "reqN", "feasts", "cityNote"]) delete q[k]; q.renown = olds[i]; q.done = { well: 1, farm4: 1, house5: 1 }; });
+    const m = restoreSim(generateWorld(), snap);
+    ok(J(m.nations.map(q => q.clv)) === J(want), `แปลงเซฟเก่าได้ระดับเมือง ${m.nations.map(q => q.clv)} ต้องเป็น ${want}`);
+    ok(m.nations.every((q, i) => RM.rulerRank(q) === want[i] - 1 && q.renown === olds[i] && Array.isArray(q.reqs) && q.reqDone === 0 && q.reqN === 0), "แปลงเซฟเก่าต้องเติมค่าเริ่มต้นและยศต้องเท่าเดิม");
+    for (let i = 0; i < DAY; i++) step(m);
+    ok(m.nations.every((q, i) => q.clv >= want[i] && q.renown >= olds[i]), "หลังแปลงเซฟ ระดับเมืองและบารมีต้องไม่ลด");
+    ok(m.nations.some(q => q.reqs.length), "เซฟเก่าต้องเริ่มมีคำขอชาวเมืองในวันใหม่");
+  }
+  // เลื่อนระดับเมือง: เป้าหมายไม่ครบต้องถูกปฏิเสธ ครบแล้วผู้เล่นกดเลื่อนเอง ประเทศ AI เลื่อนเอง
+  {
+    const s = createSim(generateWorld()); command(s, { type: "join", nation: 5 });
+    const A = s.nations[5], C = s.nations[6], cmd = c => command(s, { nation: 5, ...c });
+    for (let i = 0; i < 60; i++) step(s);
+    ok(A.clv === 1 && C.clv === 1 && RM.rulerRank(A) === 0, "เริ่มเกมต้องเป็นหมู่บ้าน");
+    let e = cmd({ type: "cityUp" }); ok(!e.ok && e.error.includes("ยังขาด"), `เป้าหมายไม่ครบต้องเลื่อนไม่ได้ (${e.error})`);
+    ok(RM.cityGoals(s, A).length === 4 && RM.cityGoals(s, A).some(g => g.desc.includes("บ่อน้ำ")) && RM.cityGoals(s, s.nations[1]).some(g => g.desc.includes("เหมืองหิน")), "เป้าหมายหมู่บ้านต้องมี 4 ข้อ และเผ่าที่ไม่กินได้เป้าแทน");
+    for (const nat of [A, C]) { fake(s, nat, "well"); for (let k = 0; k < 4; k++) { fake(s, nat, "farm"); fake(s, nat, "house"); } nat.pop = 15; }
+    const g0 = A.gold, w0 = A.wood, r0 = A.renown;
+    RM.stepRealm(s, stub);
+    ok(C.clv === 2, "ประเทศ AI ต้องเลื่อนระดับเมืองเองเมื่อเป้าหมายครบ");
+    ok(A.clv === 1 && notes.some(t => t.includes("เลื่อน")), "ผู้เล่นต้องไม่ถูกเลื่อนเอง แต่ได้ข่าวว่าพร้อมเลื่อน");
+    e = cmd({ type: "cityUp" });
+    ok(e.ok && e.clv === 2 && A.clv === 2 && RM.cityName(A) === "ตำบล" && RM.rulerRank(A) === 1, "เป้าหมายครบต้องเลื่อนเป็นตำบลได้");
+    ok(A.renown === r0 + 30 && A.gold === g0 + 80 && A.wood === w0 + 60, "เลื่อนขั้นต้องได้บารมีและของขวัญ");
+    e = cmd({ type: "cityUp" }); ok(!e.ok && e.error.includes("ตลาด") && A.clv === 2, "ขั้นถัดไปเป้าหมายยังไม่ครบต้องเลื่อนไม่ได้");
+    A.clv = 5; e = cmd({ type: "cityUp" }); ok(!e.ok && e.error.includes("สูงสุด") && A.clv === 5 && RM.cityGoals(s, A).length === 0, "ขั้นสูงสุดต้องเลื่อนต่อไม่ได้");
+    const src = readFileSync(new URL("../server/worker.js", import.meta.url), "utf8");
+    ok(/"cityUp"/.test(src) && /"reqGive"/.test(src), "เซิร์ฟเวอร์ต้องรับคำสั่ง cityUp และ reqGive");
+    // หน้าจอระดับเมืองและคำขอ (สตริง HTML ล้วน ใช้ใน Node ได้)
+    A.clv = 1; const h1 = CU.cityLevelPanel(s, A), h2 = CU.requestsPanel(s, A);
+    ok(typeof h1 === "string" && h1.includes("ตำบล") && h1.includes('data-cui="up"') && typeof h2 === "string" && CU.reqKey(A) !== undefined, "หน้าระดับเมืองหรือคำขอแสดงไม่ได้");
+  }
+  // คำขอชาวเมือง: เกิดตรงกันทุกเครื่อง (ตัวสุ่มของโลก) และตรงกันหลังโหลดเซฟ
+  {
+    const w = generateWorld(), orig = w.tile.slice(), a = createSim(w), b = createSim(generateWorld());
+    for (let i = 0; i < 2 * DAY - 6 * 60 - 1; i++) { step(a); step(b); }
+    const c = restoreSim(generateWorld(), JSON.parse(J(serializeSim(a, orig))));
+    for (let i = 0; i < 3; i++) { step(a); step(b); step(c); }
+    ok(a.t === 2 * DAY + 2, `เวลาทดสอบผิด ${a.t}`);
+    const reqs = s => J(s.nations.map(q => q.reqs));
+    ok(reqs(a) === reqs(b) && simHash(a) === simHash(b), "สองเครื่องต้องได้คำขอชาวเมืองตรงกัน");
+    ok(reqs(a) === reqs(c), "หลังโหลดเซฟต้องได้คำขอชาวเมืองตรงกัน");
+    const today = a.nations.map(q => q.reqs.filter(r => r.at === 2 * DAY).length);
+    ok(today.every(k => k <= RQ.REQ_PER_DAY) && today.filter(k => k === RQ.REQ_PER_DAY).length >= 5, `แต่ละประเทศต้องได้คำขอวันละ 3 ข้อ (${today})`);
+    for (const q of a.nations) for (const r of q.reqs) {
+      const p = a.people.find(x => x.id === r.who);
+      ok(p && p.name === r.name && p.nation === q.id && RQ.reqText(r).startsWith(r.name) && RQ.reqHint(r) && RQ.REQ_KINDS[r.k] && r.gold > 0, `คำขอต้องมาจากชาวเมืองจริง ${J(r)}`);
+      ok(r.until - r.at === (r.k === "fest" ? DAY : RQ.REQ_DAYS * DAY), "คำขอต้องหมดเวลาใน 2 วัน (ฉลองในวันนั้น)");
+      if (r.k === "goods") ok(RQ.REQ_GOODS[r.g] && r.n >= RQ.REQ_GOODS[r.g].n, "คำขอของต้องระบุชนิดและจำนวน");
+    }
+    for (let i = 0; i < 3 * DAY; i++) step(a);
+    ok(a.nations.every(q => q.reqs.every(r => a.t < r.until)), "คำขอที่หมดเวลาต้องถูกลบตอนเช้า");
+    ok(a.nations.every(q => q.reqN >= q.reqs.length) && a.nations.some(q => q.reqDone > 0), "ประเทศ AI ต้องทำคำขอสำเร็จเองได้บ้าง");
+    // ลานเมืองยามเย็น: ผู้ใหญ่ว่างงานบางคนเดินไปลานหน้าเมืองหลวง (หรือโรงเตี๊ยม) ช่วง 17:00–20:00
+    while (Math.floor((a.t % DAY) / 60) !== 19) step(a);
+    const day = Math.floor(a.t / DAY), eve = a.people.filter(p => p.alive && p.eve === day);
+    ok(eve.length > 0, "ตอนเย็นต้องมีชาวบ้านไปเดินเล่นที่ลานเมือง");
+    ok(eve.length < a.people.filter(p => p.alive).length / 2, "ไปลานเมืองต้องเป็นบางคน ไม่ใช่ทุกคน");
+    const kinds = {}; for (const q of a.nations) for (const r of q.reqs) kinds[r.k] = (kinds[r.k] || 0) + 1;
+    console.log(`  คำขอค้างอยู่ ${J(kinds)} · สำเร็จแล้ว ${a.nations.map(q => q.reqDone).join("/")} · ลานเมืองตอนหนึ่งทุ่ม ${eve.length} คน`);
+  }
+  // ทำคำขอสำเร็จ: บ่อน้ำ บ้าน อาคาร ฉลอง สำเร็จเอง · ขอของต้องให้จากคลัง · หมดเวลาแล้วตกไป
+  {
+    const s = createSim(generateWorld()); command(s, { type: "join", nation: 5 });
+    for (let i = 0; i < DAY; i++) step(s);
+    const A = s.nations[5], cmd = c => command(s, { nation: 5, ...c }), p = adultOf(s, 5), q = s.people.find(x => x.alive && x.nation === 5 && x !== p);
+    ok(p && q, "ต้องมีชาวเมืองให้ทดสอบ");
+    A.reqs = []; const mk = (k, more) => { const r = { id: ++A.reqN, k, who: p.id, name: p.name, at: s.t, until: s.t + RQ.REQ_DAYS * DAY, x: 3, y: 3, done: 0, gold: 20, ...more }; A.reqs.push(r); return r; };
+    const well = mk("well"), fest = mk("fest", { until: s.t + DAY }), build = mk("build", { b: "tavern" });
+    const home0 = p.home; p.home = -1; const home = mk("home");
+    RQ.stepRequests(s, stub);
+    ok(!well.done && !fest.done && !build.done && !home.done && A.reqDone === 0, "คำขอที่ยังไม่ได้ทำต้องยังไม่สำเร็จ");
+    p.home = home0; fake(s, A, "well", 10, 10); fake(s, A, "tavern", 60, 60);
+    A.gold = 5000; A.feastAt = 0; ok(cmd({ type: "feast" }).ok, "ฉลองไม่ได้");
+    const gold0 = A.gold, ren0 = A.renown;
+    RQ.stepRequests(s, stub);
+    ok(well.done && fest.done && build.done && home.done && A.reqDone === 4, "บ่อน้ำใกล้บ้าน บ้าน อาคาร และงานฉลอง ต้องทำให้คำขอสำเร็จเอง");
+    ok(A.gold === gold0 + 80 && A.renown === ren0 + 4 * RQ.REQ_RENOWN && p.glad === s.t + RQ.REQ_GLAD_DAYS * DAY, "คำขอสำเร็จต้องได้ทอง บารมี และชาวเมืองอารมณ์ดี");
+    ok(moodWhy(s, p).some(([v, why]) => v === RQ.REQ_GLAD && why.includes("ที่ขอ")), "เหตุผลความสุขต้องบอกว่าได้ตามที่ขอ");
+    // ขอของ: ของไม่พอต้องให้ไม่ได้ · ให้แล้วหักของจากคลัง
+    A.reqs = []; const iron = mk("goods", { who: q.id, name: q.name, g: "iron", n: 10, gold: 45 }), wl = mk("well", { who: q.id, name: q.name }), late = mk("goods", { g: "wood", n: 20, until: s.t + 1 });
+    A.iron = 5; let e = cmd({ type: "reqGive", req: 0, id: iron.id });
+    ok(!e.ok && e.error.includes("ไม่พอ") && A.iron === 5 && !iron.done, `ของไม่พอต้องให้ไม่ได้ (${e.error})`);
+    ok(!cmd({ type: "reqGive", req: 0, id: iron.id + 99 }).ok && !cmd({ type: "reqGive", req: 7 }).ok && !cmd({ type: "reqGive", req: 1 }).ok, "คำขอผิดข้อหรือไม่ใช่คำขอของต้องให้ไม่ได้");
+    A.iron = 12; const g1 = A.gold, d1 = A.reqDone; e = cmd({ type: "reqGive", req: 0, id: iron.id });
+    ok(e.ok && e.gold === 45 && A.iron === 2 && A.gold === g1 + 45 && A.reqDone === d1 + 1 && iron.done && q.glad > s.t, "ให้ของตามคำขอต้องหักของและได้รางวัล");
+    ok(!cmd({ type: "reqGive", req: 0, id: iron.id }).ok && A.iron === 2, "ให้ของซ้ำต้องไม่ได้");
+    s.t += 2; A.wood = 999;
+    e = cmd({ type: "reqGive", req: 2, id: late.id }); ok(!e.ok && e.error.includes("หมดเวลา") && A.wood === 999 && !late.done, "คำขอที่หมดเวลาต้องให้ไม่ได้");
+    RQ.dailyRequests(s, stub);
+    ok(!A.reqs.includes(late) && A.reqs.includes(iron) && A.reqs.includes(wl) && A.reqs.filter(r => r.at === s.t).length === RQ.REQ_PER_DAY, "ตอนเช้าคำขอที่หมดเวลาต้องถูกลบ คำขอที่ยังไม่หมดต้องอยู่ และมีคำขอใหม่ 3 ข้อ");
+  }
+  console.log("ระดับเมือง 5 ขั้น · คำขอชาวเมือง · ลานเมืองยามเย็น: ผ่าน");
 }
 
 // ---------- ขั้นสาย 100 ขั้น ----------
@@ -439,7 +550,7 @@ console.log("ผ่าน");
   s.buildings.push({ id: s.nextId++, nation: 5, type: "smith", kind: "smith", x: 1, y: 1 });
   r = command(s, { type: "craft", nation: 5, item: 0 }); if (!r.ok || r.id !== 0 || nat.gold !== 4990 || nat.wood !== 494) throw new Error("คราฟดาบไม้ผิด " + JSON.stringify(r));
   r = command(s, { type: "craft", nation: 5, item: 19 }); if (r.ok) throw new Error("ขั้นสูงสุดต้องติดยศ");
-  nat.renown = 999; nat.ess = 8; r = command(s, { type: "craft", nation: 5, item: 19 }); if (!r.ok || nat.arms !== 4) throw new Error("ยศถึงแล้วต้องคราฟได้ " + JSON.stringify(r));
+  nat.clv = 5; nat.ess = 8; r = command(s, { type: "craft", nation: 5, item: 19 }); if (!r.ok || nat.arms !== 4) throw new Error("ยศถึงแล้วต้องคราฟได้ " + JSON.stringify(r));
   nat.gold = 5; if (command(s, { type: "craft", nation: 5, item: 1 }).ok || command(s, { type: "craft", nation: 5, item: 177 }).ok) throw new Error("ทองไม่พอหรือรหัสผิดต้องคราฟไม่ได้");
   nat.gold = 500; nat.stone = 50; for (const id of [50, 61, 72, 80]) { r = command(s, { type: "craft", nation: 5, item: id }); if (!r.ok) throw new Error("คราฟเกราะ/เครื่องรางไม่ได้ " + id + JSON.stringify(r)); }
   console.log(`คราฟ: 90 ชิ้น · ${WEAPONS[59].item.name} กันภัย +${WEAPONS[59].item.def || 0} ชีวิต +${WEAPONS[59].item.hp} · ${WEAPONS[89].item.name} ชีวิต +${WEAPONS[89].item.hp}`);
@@ -470,7 +581,7 @@ console.log("ผ่าน");
   run(12 * 60 + 61); const g2 = s.beasts.find(b => b.dg === 0); if (!g2 || g2.max <= gd.max) throw new Error("ชั้นถัดไปต้องมีผู้เฝ้าที่แกร่งขึ้น");
   hero.controlled = false;
   // คราฟขั้นสูงต้องใช้แก่น
-  s.buildings.push({ id: s.nextId++, nation: 5, type: "smith", kind: "smith", x: 1, y: 1 }); Object.assign(nat, { wood: 900, iron: 900, stone: 900, gold: 9000, arms: 9, renown: 999, ess: 0 });
+  s.buildings.push({ id: s.nextId++, nation: 5, type: "smith", kind: "smith", x: 1, y: 1 }); Object.assign(nat, { wood: 900, iron: 900, stone: 900, gold: 9000, arms: 9, clv: 5, ess: 0 });
   if (command(s, { type: "craft", nation: 5, item: 7 }).ok) throw new Error("ขั้นเพชรต้องใช้แก่นดันเจี้ยน"); nat.ess = 2; if (!command(s, { type: "craft", nation: 5, item: 7 }).ok || nat.ess !== 0) throw new Error("มีแก่นแล้วต้องคราฟได้");
   // เมืองรอง: ยศ ระยะ และเขตแดนใหม่
   if (townLimit(1) !== 0 || townLimit(4) !== 3) throw new Error("ขีดเมืองรองผิด");

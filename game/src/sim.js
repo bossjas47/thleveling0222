@@ -1,7 +1,7 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
 import { frontier, stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
-import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, RULER, TECH, counter } from "./config.js";
+import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 import { steward, nextBuild, dailyBrain } from "./brain.js";
 import { stepParty, partyCommand } from "./party.js";
@@ -24,7 +24,8 @@ import { weekStart, weekCommand, wkFarm } from "./weekly.js";
 import { seasonStart, seasonCommand } from "./season.js";
 import { marketCommand } from "./market.js";
 import { cwarCommand, stepCwar, cwOpen } from "./cwar.js";
-import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, farmMul, knows, rulerRank, bound, win, mendB } from "./realm.js";
+import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, farmMul, knows, rulerRank, rankNeed, bound, win, mendB } from "./realm.js";
+import { stepRequests, dailyRequests, requestCommand } from "./requests.js";
 import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
 
 const DAY = CFG.DAY;
@@ -290,6 +291,21 @@ function stroll(s, p, nat, far) {
   const i = ringSearch(s, x, y, 0, rad, (i, tx, ty) => passable(s.world.tile[i]) && s.bgrid[i] < 0 && (rand(s) < 0.4 || tx === x && ty === y));
   if (i < 0 || !goTo(s, p, i, "stroll", 900)) { p.wait = 20; return; }
 }
+// ช่วงเย็น (17:00–20:00): ผู้ใหญ่ที่ว่างงานบางคนไปเที่ยวลานหน้าเมืองหลวง หรือโรงเตี๊ยมถ้ามี แล้วกลับบ้านนอนตามปกติ
+// คนละไม่เกินหนึ่งรอบต่อเย็น (p.eve = วันที่ไปแล้ว) เลือกจากเลขประจำตัวกับวันที่ ปกติราว 1 ใน 3 วันฉลองราว 2 ใน 3
+// แทนการเดินเล่นที่จะเกิดอยู่แล้ว จึงไม่เพิ่มการหาเส้นทาง คืน true เมื่อออกเดินไปแล้ว
+function evening(s, p, nat) {
+  const day = Math.floor(s.t / DAY); if (p.eve === day) return false;
+  const roll = (Math.imul(p.id, 2654435761) + Math.imul(day + 1, 40503)) >>> 0, fest = (nat.festival || 0) > s.t;
+  if (roll % 3 !== 0 && !(fest && roll % 3 === 1)) return false;
+  p.eve = day;
+  const taverns = s.buildings.filter(b => b.nation === nat.id && b.type === "tavern" && !b.broken), b = taverns.length ? taverns[roll % taverns.length] : null;
+  const x = b ? b.x : nat.cx, y = b ? b.y + 1 : nat.cy + 3;
+  const i = ringSearch(s, x, y, 0, 3, (i, tx, ty) => passable(s.world.tile[i]) && s.bgrid[i] < 0 && (rand(s) < 0.35 || (tx === x && ty === y)));
+  if (i < 0 || !goTo(s, p, i, "stroll", 900)) return false;
+  p.plaza = 1;
+  return true;
+}
 // อาคารเศรษฐกิจที่ยังไม่มีคนประจำ
 const POSTS = { quarry: 1, mine: 1, smith: 1, healer: 1, market: 1, bakery: 1, academy: 1 };
 function postJob(s, p, nat) {
@@ -506,7 +522,7 @@ function stepPerson(s, p, c, night) {
   const routine = !p.undead && !PATHS[p.nation].sleepless, hr = c.hour;
   if (p.state === "sleep") { if (!night && (hr > 5 || c.minute >= (p.id % 4) * 15)) p.state = "idle"; return; }   // ตื่นไม่พร้อมกัน
   if (night && p.state !== "gohome" && routine) {
-    releaseWork(s, p);
+    releaseWork(s, p); if (p.plaza) p.plaza = 0;
     if (!goTo(s, p, homeTile(s, p), "gohome")) p.state = "sleep";
     return;
   }
@@ -529,14 +545,15 @@ function stepPerson(s, p, c, night) {
         const h = rand(s) < 0.6 ? homeTile(s, p) : nat.cy * n + nat.cx;
         const i = ringSearch(s, h % n, (h / n) | 0, 1, 5, i => passable(s.world.tile[i]) && s.bgrid[i] < 0 && rand(s) < 0.3);
         if (i < 0 || !goTo(s, p, i, "play", 900)) p.wait = 20;
-      } else if (routine && hr >= 18 && !crisis && !p.carry) stroll(s, p, nat, false);
+      } else if (routine && hr >= 17 && hr < 20 && !crisis && !p.carry && evening(s, p, nat)) break;
+      else if (routine && hr >= 18 && !crisis && !p.carry) stroll(s, p, nat, false);
       else chooseJob(s, p, c.season);
       break;
     case "play":
       if (follow(s, p)) { p.state = "idle"; p.wait = 5 + Math.floor(rand(s) * 25); }
       break;
     case "stroll":
-      if (follow(s, p)) { p.state = "idle"; p.wait = 15 + Math.floor(rand(s) * 45); }
+      if (follow(s, p)) { p.state = "idle"; p.wait = (p.plaza ? 45 : 15) + Math.floor(rand(s) * 45); if (p.plaza) p.plaza = 0; }      // ถึงลานเมืองหรือโรงเตี๊ยมแล้วอยู่นานกว่าเดินเล่นทั่วไป
       break;
     case "defend":
       if (follow(s, p)) { p.state = "idle"; p.wait = 20; }
@@ -616,6 +633,7 @@ function daily(s) {
     }
   }
   dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyIntrigue(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
+  dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
@@ -664,7 +682,7 @@ export function step(s) {
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
   stepCwar(s, API);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepGrand(s, API); stepIntrigue(s, API); stepCivic(s, API); stepParty(s); if (s.realm.fresh) migrants(s); }
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepGrand(s, API); stepIntrigue(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -688,14 +706,14 @@ export function command(s, cmd) {
       if (s.bgrid[i] >= 0) return fail("มีสิ่งก่อสร้างอยู่แล้ว");
       if (cmd.kind === "town") {                     // เมืองรอง: ตั้งนอกเขตแดนได้ แต่ต้องไม่ไกลเกินและไม่รุกเขตใคร
         const d = hyp(x - nat.cx, y - nat.cy), have = s.buildings.filter(b => b.nation === nat.id && b.kind === "town" && b.type !== "gone").length;
-        if (have >= townLimit(rulerRank(nat))) return fail(have ? "ยศตอนนี้มีเมืองรองได้เท่านี้ เลื่อนยศเพื่อเพิ่ม" : `ต้องมียศ "${RULER[2].name}" ก่อน`);
+        if (have >= townLimit(rulerRank(nat))) return fail(have ? "ระดับเมืองตอนนี้มีเมืองรองได้เท่านี้ เลื่อนระดับเมืองเพื่อเพิ่ม" : rankNeed(2));
         if (d < 30 || d > 90) return fail("เมืองรองต้องห่างเมืองหลวง 30 ถึง 90 ช่อง");
         if (s.nations.some(o => o.id !== nat.id && inTerritory(s, o, x, y))) return fail("อยู่ในเขตแดนของประเทศอื่น");
       } else if (!inTerritory(s, nat, x, y)) return fail("อยู่นอกเขตแดน");
       if (nat.wood < def.wood) return fail(`ไม้ไม่พอ ต้องใช้ ${def.wood}`);
       if (def.stone && nat.stone < def.stone) return fail(`หินไม่พอ ต้องใช้ ${def.stone}`);
       if (def.gold && nat.gold < def.gold) return fail(`ทองไม่พอ ต้องใช้ ${def.gold}`);
-      if (def.rank && rulerRank(nat) < def.rank) return fail(`ต้องมียศ "${RULER[def.rank].name}" ก่อน (ทำภารกิจเพิ่มบารมี)`);
+      if (def.rank && rulerRank(nat) < def.rank) return fail(rankNeed(def.rank));
       if (def.tech && !knows(nat, def.tech)) return fail(`ต้องค้นคว้า "${TECH[def.tech].name}" ก่อน`);
       if (cmd.kind !== "farm" && !def.fence) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {      // อาคารใหญ่ต้องเว้นระยะ ไม่อย่างนั้นภาพซ้อนกัน
         const q = s.bgrid[(y + dy) * n + x + dx]; if (q >= 0 && s.buildings[q].type !== "farm" && !(BUILD[s.buildings[q].kind] || {}).fence) return fail("ชิดสิ่งก่อสร้างอื่นเกินไป เว้นอย่างน้อย 1 ช่อง");
@@ -873,7 +891,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || requestCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 const BEAST_EL = { fire: 1, frost: 1, venom: 1, shock: 1, dark: 1 };

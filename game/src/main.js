@@ -1,6 +1,6 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
 import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
-import { lv, rulerRank, knows, questState, giftText, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
+import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
 import { buildSprites, TOOL, DECOR } from "./sprites.js";
@@ -52,6 +52,7 @@ import * as LD from "./loadout.js";
 import * as BK from "./book.js";
 import * as PD from "./padui.js";
 import * as TRN from "./train.js";
+import * as CU from "./cityui.js";
 
 const world = generateWorld(), origTiles = world.tile.slice(), sim = createSim(world, { fresh: true }), n = world.n;
 const spr = buildSprites(), art = buildArt();
@@ -2421,10 +2422,10 @@ const adv = id => { const k = counter(me, id); return k > 1 ? `<span class="up2"
 // ลายเซ็นของข้อมูลในแต่ละแผง เปลี่ยนเมื่อไรจึงวาดแผงใหม่
 const KEY = {
   city: () => { const nat = sim.nations[me]; return sub + Object.entries(BUILD).map(([k, d]) => (nat.wood >= d.wood && nat.stone >= (d.stone || 0) && nat.gold >= (d.gold || 0) ? 1 : 0)).join("") + sim.buildings.length + sim.buildings.reduce((a, b) => a + (b.nation === me ? (b.type === "gone" ? 1 : lv(b) * 7 + (b.hp !== undefined ? 3 : 0)) : 0), 0) + rulerRank(nat) + Object.keys(nat.tech).length + nat.policy + nat.autoBuild + nat.ai + JSON.stringify(nat.jc) + (sub === "land" ? Object.keys(nat.survey || {}).length + ":" + (nat.gems || 0) + ":" + (nat.gold >= SURVEY_COST) : "") + (sub === "up" ? Math.floor(nat.gold / 20) + ":" + Math.floor(nat.wood / 10) + ":" + Math.floor(nat.stone / 10) : ""); },
-  people: () => sub + sim.nations[me].pop + ":" + Math.floor(sim.t / 90),
+  people: () => sub + sim.nations[me].pop + ":" + Math.floor(sim.t / 90) + CU.reqKey(sim.nations[me]),
   army: () => { const nat = sim.nations[me]; return sub + (sub === "siege" ? JSON.stringify(nat.eng || 0) + JSON.stringify(war2(sim).prisoners.map(q => q.id)) + Math.round(morale(nat)) + (nat.noSupply || 0) + (nat.blockade || 0) + Math.floor(nat.gold / 10) + Math.floor(sim.t / 720) : "") + (sub === "lead" ? JSON.stringify(saga(sim)) + nat.ships + ":" + Math.floor(nat.gold / 20) + champsOf(sim, me).map(p => p.id + ":" + (p.lvl || 1) + ":" + Math.round(p.life || 0)).join() + Math.floor(sim.t / 60) : "") + (sub === "front" ? JSON.stringify(frontier(sim)) + (nat.ess || 0) + Math.floor(sim.t / 30) + fog.count : "") + (sub === "path" ? plv(nat) + ":" + Math.floor(nat.gold / 10) : "") + nat.troops + ":" + sim.beasts.filter(b => b.from === me).length + (nat.curseAt > sim.t ? Math.ceil((nat.curseAt - sim.t) / 60) : 0) + sim.pacts.length + rankCounts(nat) + Math.floor(nat.arms) + ":" + Math.round(nat.hold) + sim.beasts.reduce((a, b) => a + (b.world ? Math.ceil(b.hp / b.max * 50) + (b.aid[me] ? 100 : 0) : 0), 0) + sim.realm.lord.join(""); },
   diplo: () => JSON.stringify(sim.realm.intr || 0) + (sim.nations[me].counter || 0) + Math.ceil(Math.max(0, (sim.nations[me].spyAt || 0) - sim.t) / 60) + Math.floor(sim.nations[me].gold / 10) + JSON.stringify(sim.pacts) + sim.proposals.length + sim.envoys.length + sim.nations.map(q => q.pop + q.troops + (q.online ? "o" : "")).join() + sim.rel.reduce((a, b) => a + Math.round(b), 0) + sim.realm.lord.join(""),
-  policy: () => { const nat = sim.nations[me]; return sub + (sub === "civic" ? JSON.stringify([nat.laws, nat.cls3, nat.spells, nat.relics, nat.lux]) + Math.floor(nat.mana || 0) + ":" + (nat.ess || 0) + ":" + Math.floor(nat.cloth || 0) + Math.floor(nat.wine || 0) + Math.floor(nat.jewel || 0) + Math.ceil(Math.max(0, (nat.lawAt || 0) - sim.t) / 60) : "") + (sub === "faith" ? Math.floor(nat.faith || 0) + ":" + nat.gen + ":" + nat.heir + ":" + spouseOf(sim, me) + ":" + Math.floor(nat.gold / 50) + Math.floor(sim.t / 720) : "") + (sub === "quest" ? nat.renown + ":" + Math.floor(sim.t / 120) : sub === "tech" ? Math.floor(nat.rp) + nat.study + Object.keys(nat.tech).length : sub === "court" ? JSON.stringify(nat.office) + Math.floor(sim.t / 240) : sub === "season" ? sim.nations.map(q => q.glory).join() + sim.realm.season + !!sim.realm.winner + Math.floor(sim.t / 240) : "" + Math.round(nat.gold / 10) + nat.tax + nat.smith + nat.policy + nat.autoBuild + nat.happy + act.bag.gold); },
+  policy: () => { const nat = sim.nations[me]; return sub + (sub === "civic" ? JSON.stringify([nat.laws, nat.cls3, nat.spells, nat.relics, nat.lux]) + Math.floor(nat.mana || 0) + ":" + (nat.ess || 0) + ":" + Math.floor(nat.cloth || 0) + Math.floor(nat.wine || 0) + Math.floor(nat.jewel || 0) + Math.ceil(Math.max(0, (nat.lawAt || 0) - sim.t) / 60) : "") + (sub === "faith" ? Math.floor(nat.faith || 0) + ":" + nat.gen + ":" + nat.heir + ":" + spouseOf(sim, me) + ":" + Math.floor(nat.gold / 50) + Math.floor(sim.t / 720) : "") + (sub === "quest" ? CU.cityKey(sim, nat) + ":" + Math.floor(sim.t / 120) : sub === "tech" ? Math.floor(nat.rp) + nat.study + Object.keys(nat.tech).length : sub === "court" ? JSON.stringify(nat.office) + Math.floor(sim.t / 240) : sub === "season" ? sim.nations.map(q => q.glory).join() + sim.realm.season + !!sim.realm.winner + Math.floor(sim.t / 240) : "" + Math.round(nat.gold / 10) + nat.tax + nat.smith + nat.policy + nat.autoBuild + nat.happy + act.bag.gold); },
   trade: () => tradeKey(),
   news: () => sub + sim.news.length + (sub === "log" ? sim.log.length + ":" + sim.t : sub === "chat" ? chatLog.length : ""),
 };
@@ -2496,7 +2497,7 @@ function openTab(k, s) {
       grp([[`${ic("auto")}สร้างบ้าน·ไร่เอง: ${nat.autoBuild ? "เปิด" : "ปิด"}`, () => order({ type: "policy", nation: me, autoBuild: !nat.autoBuild }, again), nat.autoBuild],
         [`${ic("auto")}ผู้ช่วย AI: ${AI_MODES[aiMode(nat)]}`, () => order({ type: "policy", nation: me, ai: (aiMode(nat) + 1) % 3 }, again), aiMode(nat) > 0]]);
     } else {
-      sec("build", "สร้าง", "กด สร้าง แล้วแตะช่องว่างในเขตแดน (เส้นสีรอบเมือง) ชาวบ้านจะมาสร้างเอง · เลขสีทองมุมซ้ายคือจำนวนที่มีแล้ว · ยศสูงขึ้น (ทำภารกิจเพิ่มบารมี) และวิทยาการปลดล็อกสิ่งก่อสร้างเพิ่ม", chip("crown", RULER[rk].name, "ยศของคุณ"));
+      sec("build", "สร้าง", "กด สร้าง แล้วแตะช่องว่างในเขตแดน (เส้นสีรอบเมือง) ชาวบ้านจะมาสร้างเอง · เลขสีทองมุมซ้ายคือจำนวนที่มีแล้ว · ระดับเมืองสูงขึ้น (แท็บปกครอง หน้าระดับเมือง) และวิทยาการปลดล็อกสิ่งก่อสร้างเพิ่ม", chip("crown", RULER[rk].name, "ยศของคุณ"));
       const grid = add(el("div", "grid")), locked = [];
       const card = (kind, d, lock) => {
         const own = sim.buildings.reduce((a, b) => a + (b.nation === me && b.kind === kind && b.type !== "gone"), 0), cost = { wood: d.wood, stone: d.stone || 0, gold: d.gold || 0 }, why = lock || lack(cost), ok = "b" + kind;
@@ -2527,6 +2528,7 @@ function openTab(k, s) {
     const kids = list.filter(p => !adult(p)).length, homeless = list.filter(p => p.home < 0).length;
     sec("pop", `${list.length} คน`, "แตะหมุดเพื่อดูคนนั้นบนแผนที่ · สิงร่าง = เข้าไปควบคุมคนนั้นออกล่าสัตว์ประหลาดเอง · หน้ายิ้มคือความสุข ต่ำกว่า 45 คือไม่มีความสุข",
       `${tchip(`เด็ก ${kids}`)}${chip("home", homeless, "ไม่มีบ้าน", homeless ? "no" : "")}${chip("water", nat.dry || 0, "ขาดน้ำ", nat.dry ? "no" : "")}${chip("sick", nat.sickCount, "ป่วย", nat.sickCount ? "no" : "")}`);
+    if (sub === "all") CU.cityMount(body, CU.requestsPanel(sim, nat, { ic, chip, tchip, meter }), me, { order, done: (r, t) => say(t)(r), look: (x, y) => { lookAt(x, y); closeSheet(); } });   // คำขอชาวเมือง (cityui.js)
     if (sub === "hero") list = list.filter(p => p.cls && adult(p)).sort((a, b) => (b.lvl || 0) - (a.lvl || 0));
     else if (sub === "sad") list = list.filter(p => p.mood < 45).sort((a, b) => a.mood - b.mood);
     else if (sub === "sick") list = list.filter(p => p.sick > sim.t);
@@ -2690,7 +2692,7 @@ function openTab(k, s) {
       if (!I.props.length && others.length) { const d = note("", "เสนอญัตติต่อสภาโลก", `ครั้งละ ${PROP_COST} ทอง · ทุกประเทศมี 1 เสียง ลงคะแนน 12 ชั่วโมง ผ่านเมื่อเห็นด้วยมากกว่าและอย่างน้อย 2 เสียง มีผล 10 วัน`);
         d.appendChild(btn(`เสนอญัตติ ${ic("gold")}${PROP_COST}`, () => choose("ญัตติอะไร", "", Object.entries(PROPS).map(([pk, pn]) => ({ html: `<b>${pn}...</b>`, fn: () => choose(`${pn}ประเทศไหน`, "", [...(pk === "lift" ? sim.nations.filter(o => !o.dormant) : others)].map(o => ({ html: `<b>${o.name}</b>`, fn: () => order({ type: "propose", nation: me, kind: pk, target: o.id }, say("เสนอญัตติแล้ว")) })), () => {}) })), () => {}), { cls: "go", off: lack({ gold: PROP_COST }) })); } }
   } else if (k === "policy") {
-    pills([["rule", "บริหาร"], ["quest", "ภารกิจ"], ["tech", "วิจัย"], ["court", "ขุนนาง"], ["faith", "ศรัทธา"], ["civic", "กฎหมาย"], ["season", "ฤดูกาล"]]);
+    pills([["rule", "บริหาร"], ["quest", "ระดับเมือง"], ["tech", "วิจัย"], ["court", "ขุนนาง"], ["faith", "ศรัทธา"], ["civic", "กฎหมาย"], ["season", "ฤดูกาล"]]);
     if (sub === "rule") {
       const L = nat.ledger, net1 = Math.round(L.tax + L.upkeep);
       sec("gold", "คลัง", `เมื่อวาน: ภาษี +${Math.round(L.tax)} · รายจ่าย ${Math.round(L.upkeep)} · การค้า ${L.trade >= 0 ? "+" : ""}${Math.round(L.trade)} · ปล้น ${L.loot >= 0 ? "+" : ""}${Math.round(L.loot)}`, `${chip("gold", num(nat.gold), "ทองในคลัง")}${tchip(`${net1 >= 0 ? "+" : ""}${net1} ต่อวัน`, net1 < 0 ? "no" : "ok")}`);
@@ -2741,13 +2743,8 @@ function openTab(k, s) {
       { const h = nat.heir ? sim.people.find(p => p.id === nat.heir && p.alive) : null; const d = note(h ? "good" : "", h ? `ทายาท: ${h.name} · ${Math.floor(ageYears(sim, h))} ปี${h.cls ? ` · ${CLASSES[h.cls].name} เลเวล ${h.lvl || 1}` : ""}` : "ยังไม่มีทายาท (ราชสำนักจะเลือกให้ในวันถัดไป)", "ทายาทเป็นคนจริงในเมือง มีเครื่องหมายสีม่วงเหนือหัว ถ้ารอดถึงวันผลัดแผ่นดินจะขึ้นครองอย่างราบรื่น บารมีเพิ่มตามเลเวล (สูงสุด +10) ถ้าตายก่อนจะเกิดศึกชิงบัลลังก์ · เปลี่ยนทายาทได้โดยแตะคนบนแผนที่แล้วกด ทายาท"); if (h) d.appendChild(look(Math.floor(h.x), Math.floor(h.y))); }
       if (sp >= 0) { const o = sim.nations[sp], c = consortOf(sim, me, sp), d = note("good", `เกี่ยวดองกับ <i style="background:${o.color}"></i> ${o.name}`, `${c ? `คู่อภิเษก: ${c.name} อยู่ในเมืองเรา (มีเครื่องหมายราชวงศ์) ` : "คู่อภิเษกกำลังเดินทางมา "}· ทั้งสองประเทศได้ทองวันละ 10 และโจมตีกันไม่ได้ · ผลัดแผ่นดินราบรื่นได้บารมีเพิ่ม +3 · ถ้าคู่อภิเษกฝ่ายใดสิ้นชีวิต พันธะสิ้นสุดทันที ต้องคุ้มครองให้ดี`); if (c) d.appendChild(look(Math.floor(c.x), Math.floor(c.y))); d.appendChild(btn("หย่า", () => order({ type: "divorce", nation: me }, say("หย่าขาดแล้ว")), { cls: "bad", tip: "หย่า ความสัมพันธ์ −40" })); }
       else { sec("rel", "อภิเษกสมรสข้ามประเทศ", "สินสอด 100 ทอง · ประเทศที่ระบบคุมต้องมีความสัมพันธ์ +10 ขึ้นไป · ผู้เล่นต้องมีสนธิสัญญากันก่อน · ทั้งสองประเทศได้ทองวันละ 10 และโจมตีกันไม่ได้"); grp(sim.nations.filter(o => !o.dormant && o.id !== me && spouseOf(sim, o.id) < 0).map(o => [`<i style="background:${o.color}"></i> ${o.name}`, () => order({ type: "marry", nation: me, target: o.id }, say("ราชวงศ์เกี่ยวดองกันแล้ว")), undefined, nat.gold < 100])); }
-    } else if (sub === "quest") {
-      const rk = rulerRank(nat), nx = RULER[rk + 1], qs = questState(sim, nat);
-      sec("crown", `ยศ ${RULER[rk].name}`, "ทำภารกิจสำเร็จได้บารมี ยศสูงขึ้นปลดล็อกสิ่งก่อสร้างและการอัปเกรด", chip("crown", nat.renown, "บารมี"));
-      if (nx) { add(el("div", "", meter(nat.renown - RULER[rk].at, nx.at - RULER[rk].at))); add(el("p", "pinfo", `อีก ${nx.at - nat.renown} บารมีเป็น${nx.name}`)); } else add(el("p", "pinfo", "ยศสูงสุดแล้ว"));
-      for (const x of qs.filter(x => !x.done)) { const gt = giftText(x.q.gift), d = note("", `${ic("quest")}${x.q.name}`, x.q.desc); d.insertAdjacentHTML("beforeend", `${meter(x.cur, x.goal)}<div class="cost">${tchip(`${x.cur}/${x.goal}`)}${chip("crown", "+" + x.q.renown, "บารมี")}${gt ? tchip(gt) : ""}</div>`); }
-      sec("ok", `สำเร็จแล้ว ${qs.filter(x => x.done).length}/${qs.length}`);
-      for (const x of qs.filter(x => x.done)) note("good", `${ic("ok")}${x.q.name}`, x.q.desc);
+    } else if (sub === "quest") {                     // ระดับเมือง 5 ขั้น (cityui.js)
+      CU.cityMount(body, CU.cityLevelPanel(sim, nat, { ic, chip, tchip, meter }), me, { order, done: (r, t) => say(t)(r), look: (x, y) => { lookAt(x, y); closeSheet(); } });
     } else if (sub === "tech") {
       const labs = sim.buildings.reduce((a, b) => a + (b.nation === me && b.type === "academy"), 0);
       sec("tech", "วิทยาการ", labs ? `สำนักปราชญ์ ${labs} หลัง ได้แต้มเฉพาะชั่วโมงที่มีคนประจำ (2 แต้มต่อชั่วโมง)` : `ยังไม่มีสำนักปราชญ์ สร้างที่แท็บ "เมือง" ก่อนจึงเริ่มค้นคว้าได้`, chip("tech", Math.floor(nat.rp), "แต้มวิจัย"));
