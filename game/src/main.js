@@ -46,6 +46,7 @@ import { openSoul, soulOpen } from "./soului.js";
 import { openStat, statOpen } from "./statui.js";
 import * as SOUL from "./soul.js";
 import { artInfo, formMp, secMp, artMp, dashDist, heroMods, DASH_MP, gensOf, genRelease, GEN_ROLE, GEN_MAX, genStats } from "./action.js";
+import { setOrder, ORDER_TH, ORDER_KEYS, ORDER_DESC } from "./action.js";
 import * as LD from "./loadout.js";
 import * as PD from "./padui.js";
 import * as TRN from "./train.js";
@@ -1686,6 +1687,7 @@ $("bDash").addEventListener("pointerdown", e => { e.preventDefault(); if (act.he
 tapBtn("bMp", () => { input.mana = true; });
 $("bArt").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) { input.art = true; input.aim = mouseAim(); } });
 tapBtn("bRally", () => rallyNow());
+tapBtn("bCmd", () => { cmdOpen = !cmdOpen; cmdAuto = 0; });                   // วงคำสั่งลูกน้อง 7 แบบ
 $("hudface").onclick = () => openHero();
 $("hmx").onclick = () => closeHero();
 $("hmenu").addEventListener("pointerdown", e => { if (e.target === $("hmenu")) closeHero(); });
@@ -1720,6 +1722,7 @@ const KEYDO = {
   t0: () => useRef("t0", mouseAim()), t1: () => useRef("t1", mouseAim()), t2: () => useRef("t2", mouseAim()),
   rally: () => rallyNow(), awk: () => $("bAwk").click(), mount: () => $("bMount").click(), menu: () => { if ($("hmenu").style.display === "flex") closeHero(); else openHero(); },
 };
+KEYDO.cmd = () => cmdNext();                          // U: วนคำสั่งลูกน้องทีละแบบ
 window.addEventListener("keydown", e => {
   if (!act.hero || soulOpen() || statOpen() || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
   if (KEYMAP[e.code]) { keys.add(e.code); keyMove(); e.preventDefault(); return; }
@@ -1736,8 +1739,8 @@ window.addEventListener("keyup", e => {
 });
 
 /* ---------- หน้าจอฮีโร่ ---------- */
-const HERO_UI = ["hud", "pad", "combo", "leave", "hint", "bBag", "bHunt", "bHome", "bAwk", "bMount", "bRally", "rallybar", "hmenu", "mini", "minilab", "bParty", "raid", "bWeek"];
-function heroUiOff() { for (const id of HERO_UI) $(id).style.display = "none"; if ($("wrap").classList.contains("hero")) { $("wrap").classList.remove("hero"); resize(); } dropAims(); hideTip(); padEditEnd(); rallyOpen = false; $("rallybar")._k = ""; }
+const HERO_UI = ["hud", "pad", "combo", "leave", "hint", "bBag", "bHunt", "bHome", "bAwk", "bMount", "bRally", "rallybar", "hmenu", "mini", "minilab", "bParty", "raid", "bWeek", "bCmd", "cmdring"];
+function heroUiOff() { for (const id of HERO_UI) $(id).style.display = "none"; if ($("wrap").classList.contains("hero")) { $("wrap").classList.remove("hero"); resize(); } dropAims(); hideTip(); padEditEnd(); rallyOpen = false; $("rallybar")._k = ""; cmdOpen = false; $("cmdring")._k = ""; }
 function faceInto(c, p) { const g = c.getContext("2d"), sh = (EA[p.sex === "F" ? "F" : "M"] || EA.M)[p.nation] || EA.M[0]; g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.drawImage(sh, 2, 0, 20, 20, 0, 0, c.width, c.height); }
 function heroUiInit() {
   $("bHome").innerHTML = ic("home", 26); $("bRally").innerHTML = `${ic("troop", 26)}<b class="bd" style="display:none"></b>`;
@@ -1747,7 +1750,7 @@ function heroUiInit() {
   for (const b of [...document.querySelectorAll("#pad .sk"), $("hud"), $("hudlv"), $("hudname"), $("hudhp"), $("hudmp"), $("hudbag"), $("bAwk"), $("bMount")]) for (const k of Object.keys(b)) if (k[0] === "_" && k !== "_built") b[k] = undefined;
   badgeAt = 0;
 }
-let badgeAt = 0, badges = { char: 0, skill: 0, army: 0, adv: 0 }, rallyOpen = false;
+let badgeAt = 0, badges = { char: 0, skill: 0, army: 0, adv: 0 }, rallyOpen = false, cmdOpen = false, cmdAuto = 0;
 const setT = (o, k, v, f) => { if (o["_" + k] !== v) { o["_" + k] = v; f(v); } };
 function skBtn(b, inf, pal, lockT, canUp) {
   if (!b._built) { b._built = 1; b.innerHTML = `<i class="ico"></i><i class="cdv"></i><b class="cdt"></b><b class="nm"></b><em class="mp"></em><u class="up">+</u>`; }
@@ -1809,7 +1812,7 @@ function renderHud() {
     setT(b, "l", on ? `ตื่นพลัง ${Math.ceil(act.buff.awake)}` : act.rage >= 100 ? "ตื่นพลัง!" : `ตื่นพลัง ${Math.floor(act.rage)}%`, v => { b.dataset.l = v; }); }
   { const bm = $("bMount"); setT(bm, "show", EX.mountOf(B) && !act.cave ? "block" : "none", v => { bm.style.display = v; }); setT(bm, "l", act.mounted ? "ลงพาหนะ" : "ขี่พาหนะ", v => { bm.dataset.l = v; }); }
   { const bd = $("bRally").querySelector(".bd"); if (bd) setT(bd, "t", tr ? String(tr) : "", v => { bd.textContent = v; bd.style.display = v ? "" : "none"; }); }
-  rallyBar(); flushLoss(false);
+  rallyBar(); cmdBar(); flushLoss(false);
 }
 
 /* ---------- รวมพล: ทหารจากค่ายออกรบข้างจักรพรรดิ ล้มแล้วประเทศเสียกำลังพลจริง ---------- */
@@ -1823,18 +1826,38 @@ function rallyNow() {
   order({ type: "heroRally", nation: me, n: want }, r => {
     if (!r.ok) return toast(r.error, "bad"); if (!act.hero) return;
     const made = rally(act, r.n); rallyOpen = true; $("rallybar")._k = "";
-    if (made) { toast(`รวมพล${U.name} ${made} หน่วย · สั่ง ตาม/บุก/ถอย ได้ที่แถบข้างปุ่ม`, "good"); sfx("horn"); }
+    if (made) { toast(`รวมพล${U.name} ${made} หน่วย · กดปุ่มสั่งการ (คีย์ U) เลือกคำสั่ง 7 แบบ`, "good"); sfx("horn"); }
     if ($("hmenu").style.display === "flex") openHero();
   });
 }
-const ORDER_SHORT = { follow: "ตาม", attack: "บุก", retreat: "ถอย" };
 function rallyBar() {
   const out = act.hero ? troopsOut(act) : 0, bar = $("rallybar"), show = out > 0 && rallyOpen, more = show ? rallyMore() : 0, key = show ? `${act.order}|${out}|${more}` : "";
   if (bar._k === key) return; bar._k = key; bar.style.display = show ? "flex" : "none"; if (!show) return;
   bar.innerHTML = "";
-  for (const [k, name] of Object.entries(ORDERS)) bar.appendChild(btn(ORDER_SHORT[k], () => { act.order = k; bar._k = ""; toast(`สั่งทหาร: ${name}`); }, { on: act.order === k }));
   if (more > 0) bar.appendChild(btn(`+${more}`, rallyNow));
   bar.appendChild(btn("กลับค่าย", () => { const k = disband(act); rallyOpen = false; bar._k = ""; toast(`ทหาร ${k} หน่วยกลับเข้าค่าย`); }));
+}
+/* ---------- รอบ 4: วงคำสั่งลูกน้อง 7 แบบ (แตะปุ่มสั่งการเปิดวง · คีย์บอร์ด U วนทีละคำสั่ง) ใช้กับลูกน้องทุกชนิด ---------- */
+const CMD_LB = { follow: "ตาม", attack: "บุก", retreat: "ถอย", hold: "เฝ้า<br>จุด", focus: "รุม<br>เป้า", spread: "กระจาย", hunt: "ล่า<br>อิสระ" }, CMD_IC = { follow: "move", attack: "atk", retreat: "home", hold: "hold", focus: "boss", spread: "people", hunt: "forage" };
+function cmdSet(k) {
+  if (!act.hero || !act.allies.length) { toast("ยังไม่มีลูกน้องในสนาม", "bad"); return false; }
+  if (!setOrder(act, k)) { toast("ไม่มีศัตรูข้างหน้าให้รุม · หันไปทางศัตรูก่อน", "bad"); return false; }
+  toast(`สั่งลูกน้อง: ${ORDER_TH[k]}`, "good"); $("rallybar")._k = ""; $("cmdring")._k = null; return true;
+}
+function cmdNext() {
+  if (!act.hero || !act.allies.length) return toast("ยังไม่มีลูกน้องในสนาม", "bad");
+  let i = ORDER_KEYS.indexOf(act.order); for (let n = 0; n < ORDER_KEYS.length; n++) { i = (i + 1) % ORDER_KEYS.length; if (setOrder(act, ORDER_KEYS[i])) break; }   // รุมเป้าที่ชี้ไม่มีเป้า = ข้าม
+  toast(`สั่งลูกน้อง: ${ORDER_TH[act.order]}`, "good"); cmdOpen = true; cmdAuto = performance.now() + 2500; $("rallybar")._k = ""; $("cmdring")._k = null;
+}
+function cmdBar() {
+  const b = $("bCmd"), ring = $("cmdring"), rb = $("rallybar"), on = !!act.hero && act.allies.length > 0, o = act.order || "follow";
+  if (cmdAuto && performance.now() > cmdAuto) { cmdOpen = false; cmdAuto = 0; }
+  if (!on) cmdOpen = false;
+  const dv = on ? "block" : "none"; if (b.style.display !== dv) b.style.display = dv;
+  if (b._o !== (on ? o : "")) { b._o = on ? o : ""; b.innerHTML = on ? `<span>${CMD_LB[o]}</span>` : ""; }
+  const key = on && cmdOpen ? o : "", vis = key ? "hidden" : ""; if (rb.style.visibility !== vis) rb.style.visibility = vis;     // วงเปิดอยู่: ซ่อนแถบรวมพลที่ทับกัน
+  if (ring._k === key) return; ring._k = key; ring.style.display = key ? "block" : "none"; b.classList.toggle("on", !!key); ring.innerHTML = ""; if (!key) return;
+  ORDER_KEYS.forEach((k, j) => { const e = btn(CMD_LB[k], () => { if (cmdSet(k)) { cmdOpen = false; cmdAuto = 0; } }, { on: o === k, tip: `${ORDER_TH[k]} · ${ORDER_DESC[k]}` }); e.style.setProperty("--a", `${(j - 3) * 24}deg`); ring.appendChild(e); });
 }
 
 /* ---------- เมนูจักรพรรดิ: 4 แท็บ ตัวละคร สกิล กองทัพ ผจญภัย (จุดแดง = มีอะไรให้กด) ---------- */
@@ -2189,7 +2212,7 @@ const HPAGE = {
       body.appendChild(hmH(`ขุนพลเงา ${G.length}/${GEN_MAX}`, "สกัดเงาจากศพบอสเพื่อได้ขุนพล · เลเวลขึ้นตามราชันย์ · ล้มแล้วฟื้นเองใน 30 วินาที"));
       if (!G.length) body.appendChild(el("div", "gnote", "ยังไม่มีขุนพล · ล้มบอส (ผู้เฝ้าดัน หอคอย เกต หรือบอสโลก) แล้วใช้ \"สกัดเงา\" กับศพบอส"));
       G.forEach((g, i) => { const R = GEN_ROLE[g.role] || GEN_ROLE.knight, st = genStats(act, g), u = act.allies.find(x => x.gen === i);
-        const card = el("div", "gitem tall"); card.innerHTML = `<img class="ic gi" src="${skillIcon(g.role === "mage" ? "eye" : g.role === "beast" ? "jaws" : "sword", 5)}" width="42" height="42"><b style="color:#ffd86a">${R.title} "${g.name}"</b><span class="cmp">${u ? "อยู่ในสนาม" : "รอฟื้น"}</span><small>ร่างเดิม: ${MONSTERS[g.kind] ? MONSTERS[g.kind].name : g.kind} · ชีวิต ${st.max} · แรง ${Math.round(st.dmg)}<br>ท่า "${R.move}": ${R.desc} · พักท่า ${R.cd} วิ</small>`;
+        const card = el("div", "gitem tall"); card.innerHTML = `<img class="ic gi" src="${skillIcon(g.role === "mage" ? "eye" : g.role === "beast" ? "jaws" : "sword", 5)}" width="42" height="42"><b style="color:#ffd86a">${R.title} "${g.name}"</b><span class="cmp">${u ? "อยู่ในสนาม" : "รอฟื้น"}</span><small>ร่างเดิม: ${MONSTERS[g.kind] ? MONSTERS[g.kind].name : g.kind} · ชีวิต ${st.max} · แรง ${Math.round(st.dmg)}<br>ท่า "${R.move}": ${R.desc} · พักท่า ${R.cd} วิ${R.ai ? `<br>นิสัย: ${R.ai}` : ""}</small>`;
         body.appendChild(card);
         body.appendChild(goBtn(`ปลดขุนพล${g.name}<small> · คืนที่ว่างให้ขุนพลตนใหม่</small>`, () => choose(`ปลดขุนพล${g.name}?`, "ขุนพลจะสลายไปถาวร", [{ html: "<b>ยืนยันปลด</b>", fn: () => { genRelease(act, i); saveBag(); $("hmbody")._tab = null; openHero("army"); } }], () => {}), "dark")); });
     }
@@ -2197,7 +2220,7 @@ const HPAGE = {
     body.appendChild(hmH("รวมพล", `${U.name}ในค่าย ${nat.troops || 0} · พาออกได้สูงสุด ${cap} หน่วย (เพิ่มตามเลเวลจักรพรรดิ)`));
     body.appendChild(hmCard(iconURL("troop"), p.nation, `${U.name} ออกรบ ${out} หน่วย`, `<span class="lv">คำสั่ง: ${ORDERS[act.order] || ORDERS.follow}</span>`, "ทหารที่ล้มในการรบหายจากประเทศจริง · สั่งกลับค่ายแล้วคนที่เหลือกลับครบ · คีย์บอร์ดกด Y",
       out < want ? goBtn(out ? `เพิ่ม ${want - out}` : `รวมพล ${want}`, () => rallyNow(), "green") : out ? goBtn("กลับค่าย", () => { const k = disband(act); rallyOpen = false; toast(`ทหาร ${k} หน่วยกลับเข้าค่าย`); openHero(); }, "dark") : goBtn("ไม่มีทหาร", null, "", true)));
-    if (out) { const g = el("div", "hm-grid"); body.appendChild(g); for (const [k, name] of Object.entries(ORDERS)) g.appendChild(hmTile(ic(k === "attack" ? "atk" : k === "retreat" ? "home" : "move", 28), `${act.order === k ? "✔ " : ""}${name}`, k === "follow" ? "เดินตามและช่วยตีรอบตัว" : k === "attack" ? "บุกทุกเป้าในระยะไกล รวมถึงสิ่งก่อสร้างศัตรู" : "เลิกสู้ กลับมาอยู่ข้างตัว", () => { act.order = k; $("rallybar")._k = ""; openHero(); })); }
+    if (out || act.allies.length) { const g = el("div", "hm-grid"); body.appendChild(g); for (const [k, name] of Object.entries(ORDERS)) g.appendChild(hmTile(ic(CMD_IC[k] || "move", 28), `${act.order === k ? "✔ " : ""}${name}`, ORDER_DESC[k], () => { if (cmdSet(k)) openHero(); })); }   // คำสั่งลูกน้อง 7 แบบ (คีย์ U)
     const sum = Object.keys(SK.SUMS).find(k => SK.SUMS[k] === p.nation);
     if (sum) {
       if (sum === "shadow") shadeSync(act);

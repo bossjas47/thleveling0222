@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/sim.test.mjs && node test/train.test.mjs"
+    "test": "node test/sim.test.mjs && node test/train.test.mjs && node test/ai.test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.171.1"
