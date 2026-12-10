@@ -32,6 +32,11 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === "/api/ping") return new Response("ok", { headers: { "cache-control": "no-store" } });
+    if (url.pathname === "/api/rs") {             // สถานะห้องแบบย่อ (ฤดูกาล จำนวนผู้เล่น) ระบุด้วยรหัสภายในของห้อง ไม่มีชื่อผู้เล่น
+      let id; try { id = env.WORLD.idFromString(String(url.searchParams.get("id") || "")); } catch { return new Response("bad id", { status: 400 }); }
+      try { return await env.WORLD.get(id).fetch("https://room/__status"); }
+      catch (e) { return Response.json({ stubError: String(e && e.message || e).slice(0, 600), remote: !!(e && e.remote), retryable: !!(e && e.retryable), overloaded: !!(e && e.overloaded) }); }
+    }
     if (url.pathname === "/ws") {
       const room = (url.searchParams.get("room") || "").trim().toLowerCase();
       if (!/^[a-z0-9ก-๙_-]{1,24}$/.test(room)) return new Response("รหัสห้องไม่ถูกต้อง", { status: 400 });
@@ -112,7 +117,7 @@ export class World extends DurableObject {
     const had = this.hadWin || !!(R && R.winner); if (R) R.winner = null;
     if (back || had) for (const q of this.sim.nations) if (q.player) news(this.sim, q, "quest", back ? "ย้อนโลกกลับไปก่อนเริ่มฤดูกาลที่ 2 แล้ว เมืองทุกเมืองกลับมาเหมือนเดิม ข้อมูลร่างและของล่าสุดอยู่ครบ และโลกจะไม่รีเซ็ตอีก" : "ยกเลิกการเริ่มโลกใหม่แล้ว โลกนี้จะไม่รีเซ็ต เล่นต่อได้เลย", q.cx, q.cy, "โลกเดิมกลับมาแล้ว", "good");
     if (back || had) console.log(`unseason ${tag}: season ${R ? R.season : "-"}, players restored ${back}, winner cleared ${had}`);
-    M.unseason = 1; await this.save();
+    M.unseason = 1; M.unseasonInfo = { season: R ? R.season : 0, back, had, still, at: Date.now() }; await this.save();
   }
   // ที่ฝากข้อมูลผู้เล่นตอนย้อนโลก: เป็น Durable Object คนละตัว จึงไม่ถูกย้อนไปด้วย · เรียกได้จากในเซิร์ฟเวอร์เท่านั้น
   async keepBox(req) {
@@ -142,7 +147,14 @@ export class World extends DurableObject {
   }
 
   async fetch(req) {
-    if (new URL(req.url).pathname === "/__keep") return this.keepBox(req);
+    const path = new URL(req.url).pathname;
+    if (path === "/__keep") return this.keepBox(req);
+    if (path === "/__status") {
+      const meta = await this.ctx.storage.get("meta"); if (!meta) return Response.json({ empty: true });
+      try { await this.load(); } catch (e) { this.ready = null; return Response.json({ error: String(e && (e.stack || e.message) || e).slice(0, 900), chunks: meta.chunks, n: meta.n, mig: meta.mig || null, lastReal: meta.lastReal }); }
+      const R = this.sim.realm, M = this.mig || {};
+      return Response.json({ season: R ? R.season : 0, winner: !!(R && R.winner), hall: R ? R.hall.length : 0, t: this.sim.t, t0: R ? R.t0 : 0, players: Object.keys(this.players).length, online: this.conns.size, unseason: !!M.unseason, info: M.unseasonInfo || null, lastReal: this.lastReal });
+    }
     await this.load();
     const pair = new WebSocketPair(), ws = pair[1];
     ws.accept();
