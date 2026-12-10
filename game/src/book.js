@@ -147,8 +147,8 @@ const CAST = {
   },
   /* ---------- ชาวแมลง ---------- */
   acid(a, K, c) {
-    const p = c.p, R = 5 * c.rk; for (const m of c.foes(5.4)) { let da = Math.atan2(m.y - p.y, m.x - p.x) - c.dir; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.6 && !m.pvp) m.acidT = a.now + 6; }
-    K.sweep(a, p.x, p.y, R, c.base * 1.5, c.dir, 0.6); for (let k = 1; k <= 3; k++) c.ev("poison", p.x + c.fx * k * 1.5, p.y + c.fy * k * 1.5, 0.6 + k * 0.3);
+    const p = c.p, R = 5 * c.rk; for (const m of c.foes(5.4)) { let da = Math.atan2(m.y - p.y, m.x - p.x) - c.dir; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.6 && !m.pvp) m.acidT = a.now + 8; }
+    K.sweep(a, p.x, p.y, R, c.base * 2, c.dir, 0.6); for (let k = 1; k <= 3; k++) c.ev("poison", p.x + c.fx * k * 1.5, p.y + c.fy * k * 1.5, 0.6 + k * 0.3);
   },
   egg(a, K, c) { const t = c.tgt && dist(c.tgt, c.p) < 5 ? c.tgt : null, x = t ? t.x : c.p.x + c.fx * 1.6, y = t ? t.y : c.p.y + c.fy * 1.6; c.zone("toxic", x, y, 0.9, 2, 0, { tick: 99, bz: "egg", pw: c.base }); c.ev("summon", x, y, 0.8); },
   chitin(a, K, c) { a.buff.chitin = 5; c.ev("form", c.p.x, c.p.y, 1.5); K.say(a, c.p.x, c.p.y - 2.2, "เปลือกไคติน", "#c8ff9a"); },
@@ -160,7 +160,7 @@ const CAST = {
     const p = c.p, bs = a.allies.filter(u => isBug(u) && u.hp > 0); if (!bs.length) return c.fail("ยังไม่มีแมลงฝ่ายเราในสนาม");
     const ref = c.tgt || p, b = bs.sort((x, y) => dist(x, ref) - dist(y, ref))[0], x = p.x, y = p.y;
     c.ev("toxic", x, y, 1); p.x = b.x; p.y = b.y; b.x = x; b.y = y; c.ev("toxic", p.x, p.y, 1.2);
-    for (const u of bs) u.hp = Math.min(u.max, u.hp + u.max * 0.2);
+    for (const u of bs) u.hp = Math.min(u.max, u.hp + u.max * 0.5);
   },
   queen(a, K, c) {
     const p = c.p, u = K.addAlly(a, "spiderq", "ราชินีรัง", p.x + c.fx * 1.6, p.y + c.fy * 1.6, Math.round(K.maxHp(a, p) * 1.5), K.power(a, p) * 1.2, 2.4, 30, BUG);
@@ -285,8 +285,8 @@ const ZONE = {
   egg(a, K, z) {
     const p = a.hero; if (!p) return true;
     if (a.monsters.some(m => live(m) && dist(m, z) < z.r + 0.3)) {           // ศัตรูเหยียบก่อนฟัก: แตกเป็นพิษ
-      a.zones.push({ type: "toxic", x: z.x, y: z.y, r: 2.2, life: 4, max: 4, dps: z.pw * 0.8, tick: 0, cx: z.cx }); K.sweep(a, z.x, z.y, 2.2, z.pw * 1.2);
-      for (const m of a.monsters) if (live(m) && dist(m, z) < 2.4) infect(a, m, 6); a.events.push({ type: "poison", x: z.x, y: z.y, size: 2.2 }); return true;
+      a.zones.push({ type: "toxic", x: z.x, y: z.y, r: 3, life: 6, max: 6, dps: z.pw * 1, tick: 0, cx: z.cx }); K.sweep(a, z.x, z.y, 3, z.pw * 1.5);
+      for (const m of a.monsters) if (live(m) && dist(m, z) < 3.2) infect(a, m, 6); a.events.push({ type: "poison", x: z.x, y: z.y, size: 3 }); return true;
     }
     if (z.life <= 0) { for (let k = 0; k < 3; k++) bug(a, K, z.x + Math.cos(k * 2.1) * 0.6, z.y + Math.sin(k * 2.1) * 0.6, 20); a.events.push({ type: "summon", x: z.x, y: z.y, size: 1 }); return true; }
   },
@@ -402,7 +402,7 @@ const RACE = {
     },
     mods(a, p, m) { if (a.bugN) m.taken *= 1 - 0.01 * Math.min(12, a.bugN); if (a.buff.chitin > 0) m.taken *= 0.6; },   // เปลือกแข็ง · เปลือกไคติน
     hurt(a, K, m, dmg) { const p = a.hero; if (m && a.buff.chitin > 0 && m.id !== undefined && m.hp > 0 && !m.pvp && dist(m, p) < 2.6) m.dot = { t: 4, tk: 1, d: Math.max(1, K.power(a, p) * 0.3) }; return dmg; },
-    hit(a, K, m, dmg) { return m.acidT > a.now ? dmg * 1.2 : dmg; },          // ถุยกรด: เกราะลด โดนแรงขึ้น
+    hit(a, K, m, dmg) { return m.acidT > a.now ? dmg * 1.4 : dmg; },          // ถุยกรด: เกราะลด โดนแรงขึ้น
     kill(a, K, m) { if (m.inf > a.now && a.allies.length < 60) bug(a, K, m.x, m.y, 20, "แมลงเชื้อ"); },   // ติดเชื้อตายแล้วแตกเป็นแมลงฝ่ายเรา
     noPoison: true,                                                            // เปลือกแข็ง: ติดพิษไม่ได้
   },
