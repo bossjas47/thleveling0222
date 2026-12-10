@@ -11,6 +11,7 @@ import { gradeRGB } from "./grade.js";
 import * as HN from "./hunter.js";
 import * as EX from "./extra.js";
 import { createJuice } from "./juice.js";
+import { sysInit, bossBar } from "./sysui.js";
 import { grand, RELICS as GRELICS, WONDERS, WONDER_PARTS } from "./grand.js";
 import { civic, roadPlan, LUX, LAWS, LAW_MAX, law, RELICS, routeMax, routeIncome, seaRoute } from "./civic.js";
 import { ENGINES, eng, morale, moraleName, war2, ransomCost, SUPPLY_RANGE } from "./siege.js";
@@ -169,8 +170,17 @@ function buildRoads() {
 // ตัวคุมความลื่น: เฟรมช้าต่อเนื่อง ลดความละเอียดจอและจำนวนเอฟเฟกต์ลงทีละขั้น · ลื่นแล้วค่อยคืน
 let perfQ = 0, perfMs = 16, perfT = 0;
 const PERF = [[9, 40, 900, 1], [2, 18, 420, 0.75], [1.5, 9, 200, 0.6]];      // [เพดาน dpr, เอฟเฟกต์สกิลพร้อมกัน, อนุภาค, อัตราเฟรมเอฟเฟกต์]
+const bossEl = sysInit(document.getElementById("stage")); let hudAt = 0, viewPx = 30; try { const v = +localStorage.getItem("seven-view"); if (v >= 18 && v <= 40) viewPx = v; } catch { /* ไม่มีที่เก็บ */ }
+// มุมมองโหมดผู้กล้า: ขนาดช่องบนจอ (พิกเซล) ยิ่งเล็กยิ่งเห็นกว้าง
+function setView(px) { viewPx = Math.max(18, Math.min(40, Math.round(px))); try { localStorage.setItem("seven-view", viewPx); } catch { /* ไม่มีที่เก็บ */ } const h = act.hero; if (h) { cam.s = viewPx * dpr; cam.x = cv.width / 2 - h.x * cam.s; cam.y = cv.height / 2 - (h.y - 0.6) * cam.s; } }
+function hudTick(now) {
+  if (now - hudAt < 100) return; hudAt = now; const h = act.hero, st = document.getElementById("stage");
+  let b = null; if (h) { let bd = 81; for (const m of act.monsters) { if (m.hp <= 0 || m.pvp || !(m.inst || m.beast)) continue; const d = (m.x - h.x) ** 2 + (m.y - h.y) ** 2; if (m.inst) { if (d < 196 || m.hp < m.max) { b = m; break; } } else if (d < bd && m.hp < m.max) { bd = d; b = m; } } }
+  bossBar(bossEl, b, b ? (b.name || MONSTERS[b.kind].name) + (b.lvl ? ` ลว.${b.lvl}` : "") : "", b ? BOSS_TIP[b.kind] : "");
+  const f = !!h && act.calm < 3 && h.hp > 0 && act.monsters.some(m => m.hp > 0 && (m.x - h.x) ** 2 + (m.y - h.y) ** 2 < 100); if (st._f !== f) { st._f = f; st.classList.toggle("fight", f); }
+}
 function perfSet(q) {
-  perfQ = q; perfT = 0; const [, fc, pc, sl] = PERF[q]; fxl.cap = fc; fxl.slow = sl; juice.cap = pc;
+  document.getElementById("stage").classList.toggle("lowfx", q > 0); perfQ = q; perfT = 0; const [, fc, pc, sl] = PERF[q]; fxl.cap = fc; fxl.slow = sl; juice.cap = pc;
   const o = dpr; resize(); if (o > 0 && dpr !== o && started) { const k = dpr / o; cam.x *= k; cam.y *= k; cam.s *= k; }
 }
 function perfTick(dt) {
@@ -1168,7 +1178,7 @@ const dropInput = () => { stick = null; input.mx = input.my = 0; input.attack = 
 cv.addEventListener("lostpointercapture", e => { if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; } });
 window.addEventListener("blur", dropInput); document.addEventListener("visibilitychange", () => { if (document.hidden) { dropInput(); if (net && me >= 0) saveBag(); } }); window.addEventListener("pagehide", () => { if (net && me >= 0) saveBag(); });
 cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", e => { if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; } ptrs.delete(e.pointerId); downAt = null; });
-cv.addEventListener("wheel", e => { e.preventDefault(); if (act.hero) return; const p = local(e); zoomAt(p[0], p[1], e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
+cv.addEventListener("wheel", e => { e.preventDefault(); if (act.hero) return setView(viewPx * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); const p = local(e); zoomAt(p[0], p[1], e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
 
 function tap(px, py) {
   const wx = (px - cam.x) / cam.s, wy = (py - cam.y) / cam.s;
@@ -1314,7 +1324,7 @@ function possess(p) {
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
     for (const id of ["hud", "pad", "leave", "bHunt", "bHome", "bAwk", "bRally", "hint"]) $(id).style.display = "block"; autoHome = null; rallyOpen = false; $("wrap").classList.add("hero"); resize();
     setTimeout(() => { $("hint").style.display = "none"; }, 6000);
-    cam.s = Math.max(cam.s, 34 * dpr);
+    cam.s = viewPx * dpr;
     toast(`${SK.titleOf(me)} ${p.name} ลงสนาม · แตะรูปหน้าหรือปุ่มเมนูเพื่อดูสกิลและกองทัพ`);
    });
   };
@@ -1968,7 +1978,7 @@ function cmdBar() {
 
 /* ---------- เมนูจักรพรรดิ: 4 แท็บ ตัวละคร สกิล กองทัพ ผจญภัย (จุดแดง = มีอะไรให้กด) ---------- */
 let heroTab = "skill";
-const HTABS = { char: ["ตัวละคร", "crown"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], adv: ["ผจญภัย", "quest"], shop: ["ร้านหลวง", "gold"], market: ["ตลาด", "trade"], pad: ["ปุ่ม", "tools"] };
+const HTABS = { char: ["ตัวละคร", "crown"], adv: ["ผจญภัย", "quest"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], shop: ["ร้านหลวง", "gold"], market: ["ตลาด", "trade"], pad: ["ปุ่ม", "tools"] };
 const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a5020"], ["#14200a", "#4a6a20"], ["#0e2238", "#3a7aa8"], ["#2a0c06", "#8a3a14"], ["#2a0808", "#8a1a14"], ["#20232e", "#5a6070"]];
 const CLS_DESC = { xslash: "ฟันกากบาทสองมือใส่ข้างหน้า 2 จังหวะ (มีดาบสั้นมือรองแรงเต็ม) · ท่าพิเศษดาบคู่ (ออกเอง): ฟันต่อเนื่องครบ 6 ครั้ง = พายุคมคู่ · เป้าเลือดต่ำกว่า 20% = ปิดฉาก (แรง 2 เท่า) · โดนตีมีโอกาสปัดป้องแล้วสวนกลับ · สลับเข้าดาบคู่ = ชักดาบพุ่งฟัน", spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
 const SUMS = { undead: ["ทหารอันเดด", "ฟื้นจากศพด้วยสกิลปลุกศพ แรงเต็มเท่าตอนมีชีวิต · ตายแล้วหายไปตลอดกาล"], fire: ["ทหารไฟ", "สกิล \"อัญเชิญทหารไฟ\" เรียกอสูรเพลิงครั้งละ 2 ตน อยู่ถาวร ตีแล้วศัตรูติดไฟ · ตายแล้วหายไป"], shadow: ["ทหารเงา", "ผูกเงาจากศพ (ศัตรูยิ่งแรงยิ่งสำเร็จยาก) · ล้มแล้วฟื้นเองอัตโนมัติหลัง 6 วินาที หักมานาตัวละ 5 + 15% ของเลเวลเงา (ใช้เฉพาะมานาที่เกิน 20% ของหลอด) · ปุ่มเก็บเงาเก็บเข้าร่างได้ (โจมตี +2% ต่อเงา)"], roach: ["แมลงสาบยักษ์", "สกิลแรกเรียกครั้งละ 2 ตัว อยู่ถาวร · ถึกมากแต่ตีเบา"], golem: ["โกเลมน้ำแข็ง", "สกิลแรกเรียก 1 ตัว อยู่ถาวร · สกิลยิ่งสูงโกเลมยิ่งแรงและมีได้มากขึ้น"] };
@@ -2354,6 +2364,7 @@ const HPAGE = {
       q.done ? goBtn("รับแล้ว", null, "", true) : goBtn(q.have >= q.need ? "รับรางวัล" : "ยังไม่ครบ", () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); saveBag(); badgeAt = 0; } openHero(); }, "green", q.have < q.need))));
     body.appendChild(hmH("สถานที่และกิจกรรม"));
     const g = el("div", "hm-grid"); body.appendChild(g);
+    if (net) g.appendChild(hmTile(ic("army", 28), "สนามประลอง", `ท้าดวลเพื่อน · ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}`, () => { closeHero(); duelPick(); }, [...duelLive].some(([, d]) => d.a !== me && d.b !== me) ? "ดู" : ""));
     g.appendChild(hmTile(ic("time", 28), "ท้าทายประจำวัน", `${EX.dailyMod(sim.world.seed, day).name}${h.dc && h.dc.d === day ? ` · ดีสุด ${h.dc.best.toFixed(1)} วิ` : " · ยังไม่ได้ทำ"}`, toPage("daily")));
     g.appendChild(hmTile(ic("world", 28), "ประตูมิติ", `ใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}`, toPage("realm")));
     g.appendChild(hmTile(ic("info", 28), "ซากปริศนา", EX.puzzleReady(B, day) ? "จำสัญลักษณ์ ได้รูน" : "วันนี้ไขแล้ว", () => { closeHero(); puzzleStart(); }, EX.puzzleReady(B, day) ? "!" : "", !EX.puzzleReady(B, day)));
@@ -2393,6 +2404,8 @@ HPAGE.pad = (body, B, h, p) => {
     row.appendChild(btn(padCfg.left ? "ปุ่มอยู่ซ้าย (มือซ้าย)" : "ปุ่มอยู่ขวา", () => { padCfg.left = !padCfg.left; PD.savePad(padCfg); padLayout(); openHero("pad"); }, { on: !!padCfg.left }));
     row.appendChild(btn(`ดันจอยสุด = วิ่ง: ${padCfg.run ? "เปิด" : "ปิด"}`, () => { padCfg.run = !padCfg.run; PD.savePad(padCfg); openHero("pad"); }, { on: !!padCfg.run }));
     body.appendChild(row); }
+  body.appendChild(hmH("มุมมอง", "เห็นกว้างขึ้น = ตัวละครเล็กลง · คอมพิวเตอร์หมุนล้อเมาส์ได้"));
+  { const row = el("div", "hm-btns"); for (const [px, nm] of [[38, "ใกล้"], [30, "ปกติ"], [25, "กว้าง"], [21, "กว้างมาก"], [18, "กว้างสุด"]]) row.appendChild(btn(nm, () => { setView(px); openHero("pad"); }, { on: viewPx === px })); body.appendChild(row); }
   { const row = el("div", "hm-btns"); row.appendChild(goBtn("จัดตำแหน่งปุ่มเอง (ลากวาง)", padEditStart, "gold")); row.appendChild(goBtn("คืนตำแหน่งเดิม", () => { padCfg.pos = {}; PD.savePad(padCfg); padLayout(); toast("คืนตำแหน่งปุ่มแล้ว"); }, "dark")); body.appendChild(row); }
   body.appendChild(hmH("คีย์บอร์ด", "แตะคำสั่งแล้วกดคีย์ใหม่ (Esc = ยกเลิก) · Shift แตะ = แดช กดค้าง = วิ่ง · WASD/ลูกศร = เดิน"));
   { const box = el("div", "kb-list");
@@ -2412,7 +2425,7 @@ function openHero(tab) {
   const tabs = $("hmtabs"); tabs.innerHTML = "";
   for (const [k, [name, icn]] of Object.entries(HTABS)) tabs.appendChild(btn(`${ic(icn, 22)}${name}${badges[k] ? `<b class="bd">${badges[k] > 99 ? "99+" : badges[k]}</b>` : ""}`, () => openHero(k), { on: k === heroTab }));
   body.innerHTML = ""; body._tab = heroTab; HPAGE[heroTab](body, B, h, p);
-  if (net) { const live = [...duelLive].some(([, d]) => d.a !== me && d.b !== me), db = btn(`${ic("army", 20)}<b>สนามประลอง · ท้าดวล${live ? " / เข้าดู" : ""}</b> <small>ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</small>`, () => { closeHero(); duelPick(); }); db.style.cssText = "display:block;width:100%;margin:0 0 10px;padding:12px;font-size:15px;border:1px solid #c9a44a;border-radius:10px;background:#3a2412;color:#ffe9a0"; body.prepend(db); }
+  if (net) { const live = [...duelLive].some(([, d]) => d.a !== me && d.b !== me), db = btn(`${ic("army", 20)}<b>สนามประลอง · ท้าดวล${live ? " / เข้าดู" : ""}</b> <small>ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</small>`, () => { closeHero(); duelPick(); }); db.className = "hm-duel"; body.prepend(db); }
   body.scrollTop = same ? top : 0;
 }
 
@@ -3286,7 +3299,7 @@ let frameErr = "", frameErrN = 0;
 let stopT = 0, stopAt = 0;                         // จังหวะหยุดตอนคริ/ล้มตัวใหญ่ (ฝั่งแสดงผล): เวลาต่อสู้เดินช้าลงชั่วพริบตา เว้นช่วงไม่ให้หน่วงตอนตีรัว
 const hitStop = t => { const n = performance.now(); if (n - stopAt > 350) { stopAt = n; stopT = t; } };
 function frame(now) {
-  try { frameBody(now); guideTick(now); perfTick(frameDt); }
+  try { frameBody(now); guideTick(now); perfTick(frameDt); hudTick(now); }
   catch (e) { const m = String(e && e.message || e); frameErrN++; if (m !== frameErr || frameErrN % 600 === 0) { frameErr = m; console.error(e); try { toast(`เกิดข้อผิดพลาด: ${m.slice(0, 90)} · แจ้งผู้ทำเกมได้เลย`, "bad"); } catch (_) {} } }
   requestAnimationFrame(frame);
 }

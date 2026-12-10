@@ -1,0 +1,119 @@
+// ธีม "หน้าต่างระบบ": น้ำเงินเข้ม ขอบฟ้าเรืองแสง มุมเหลี่ยม · ทับสไตล์เดิมทั้งโหมดผู้กล้า เมนูผู้กล้า และโหมดปกครอง
+// แยกไฟล์จาก index.html เพื่อไม่ชนกับงานหน้าเมือง · แสงเรืองลดลงเองเมื่อเครื่องช้า (คลาส lowfx ที่ #stage)
+const CSS = `
+:root { --s0:#05080f; --s1:rgba(8,15,30,.92); --s2:#0d1c38; --s3:#12305e; --sl:#2f6fd0; --sc:#5cc8ff; --st:#eaf3ff; --sd:#a9bbd6; --sg:#f5c85a; --glow:0 0 14px rgba(60,140,255,.32);
+  --p1:#17263f; --p2:#0d172b; --p3:#081020; --hi:#3d6fb866; --lo:#02040a; --text:#e4ecfa; --dim:#9fb0cc; --line:#24406e; --gold:#f0cf7a;
+  --u0:#05080f; --u1:#15264a; --u2:#0c1830; --u3:#070d1a; --ul:#24406e; --ul2:#2f6fd0; --ut:#eaf3ff; --ud:#a9bbd6; --ug:#f5c85a; }
+.lowfx { --glow:0 0 0 transparent; }
+@keyframes sysin { from { opacity:0; transform:scaleY(.6); } to { opacity:1; transform:none; } }
+@keyframes syspulse { 50% { box-shadow:0 0 0 1px var(--sc), 0 0 18px rgba(92,200,255,.7); } }
+
+/* ---------- โหมดผู้กล้า: HUD ---------- */
+#hud { background:linear-gradient(180deg, rgba(20,40,78,.94), rgba(6,12,26,.94)); border:1px solid var(--sl); border-radius:4px; box-shadow:var(--glow), inset 0 1px 0 rgba(140,200,255,.3); }
+#hud::before, #hmbox::before { content:""; position:absolute; left:-1px; top:-1px; width:14px; height:14px; border-left:2px solid var(--sc); border-top:2px solid var(--sc); pointer-events:none; }
+#hud::after, #hmbox::after { content:""; position:absolute; right:-1px; bottom:-1px; width:14px; height:14px; border-right:2px solid var(--sc); border-bottom:2px solid var(--sc); pointer-events:none; }
+#hudface { border-radius:4px; border:1px solid var(--sc); background:radial-gradient(#1d3a6c,#081020); }
+#hudlv { border-radius:2px; background:var(--sg); }
+#hudname { color:var(--st); font-weight:700; letter-spacing:.2px; } #hudname b { color:var(--sc); }
+#hud .bar { border-radius:2px; background:#060d1c; box-shadow:inset 0 0 0 1px #24406e; overflow:hidden; } #hud .bar > div { border-radius:0; transition:width .25s ease-out; }
+#hudbag { color:var(--sd); } #hudbag b { color:var(--sg); }
+#bHunt, #leave { border-radius:4px; background:linear-gradient(180deg, rgba(20,40,78,.95), rgba(6,12,26,.95)); border:1px solid var(--sl); box-shadow:var(--glow), inset 0 1px 0 rgba(140,200,255,.3); color:var(--st); }
+#bHunt { border-color:var(--sg); color:#ffe9a8; } #bHunt:active, #leave:active { transform:translateY(1px); background:var(--s3); }
+.rbtn .bd, #bHunt .bd, #hmtabs .bd, .hm-tile .bd { border-radius:2px; background:#d8414a; border:1px solid #05080f; }
+#stage > #mini { border-radius:4px; border:1px solid var(--sl); box-shadow:var(--glow); } #stage > #minilab { color:var(--sc); background:rgba(5,10,20,.8); border-radius:0 0 3px 3px; }
+#cave { border-radius:4px; background:linear-gradient(180deg,#f5c85a,#b8892a); color:#1a1300; border:1px solid #05080f; box-shadow:0 0 12px rgba(245,200,90,.45); font-weight:800; text-align:center; }
+.rbtn { background:radial-gradient(circle at 34% 30%, #24508f, #0a1730 72%); border:1px solid var(--sc); box-shadow:0 0 8px rgba(92,200,255,.35), 0 3px 8px #000a; }
+.rbtn::after { color:var(--st); font-weight:700; }
+#pad .sk { --ring:rgba(92,200,255,.6); border:2px solid #05080fcc; }
+#toast, #news { border-radius:4px !important; }
+#toast > *, #news > * { border-radius:4px !important; }
+#stage.hero #toast > * { background:rgba(6,12,26,.92); border:1px solid var(--sl); color:var(--st); }
+/* ตอนกำลังสู้: ปุ่มที่ไม่เกี่ยวกับการสู้จางลง จอโล่งขึ้น · หยุดสู้ 3 วินาทีกลับมาชัด */
+#stage.fight .rbtn:not(#bAwk):not(#bCmd), #stage.fight #leave, #stage.fight #hudbag, #stage.fight #minilab, #stage.fight #bFold { opacity:.3; transition:opacity .4s; }
+.rbtn, #leave, #hudbag, #minilab { transition:opacity .4s; }
+/* พับปุ่มข้างจอ */
+#bFold { position:absolute; left:8px; bottom:8px; z-index:3; display:none; width:44px; height:44px; min-height:0; padding:0; border-radius:4px; text-align:center; font:800 18px/1 system-ui,sans-serif; color:var(--sc); background:var(--s1); border:1px solid var(--sl); box-shadow:none; }
+#stage.hero #bFold { display:block; } #stage.lefty #bFold { left:auto; right:8px; }
+#stage.rbfold .rbtn:not(#bAwk) { display:none !important; } #stage.rbfold #rallybar, #stage.rbfold #cmdring { display:none !important; }
+#stage.padedit.rbfold .rbtn { display:block !important; }
+/* แถบเลือดบอส */
+#bossbar { position:absolute; left:50%; top:84px; transform:translateX(-50%); width:min(44%,380px); z-index:2; display:none; pointer-events:none; }
+#bossbar .bsn { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-weight:800; font-size:13px; color:#ffdede; text-shadow:0 1px 3px #000, 0 0 4px #000; white-space:nowrap; }
+#bossbar .bsn span:first-child { overflow:hidden; text-overflow:ellipsis; }
+#bossbar .bsb { position:relative; height:12px; margin-top:2px; background:#1a0b10; border:1px solid #a8323c; box-shadow:0 0 10px rgba(255,70,70,.35); }
+#bossbar .bsb i { position:absolute; left:0; top:0; bottom:0; width:100%; height:auto; box-shadow:none; background:#ffd9a0; transition:width .7s ease-out; }
+#bossbar .bsb b { position:absolute; left:0; top:0; bottom:0; background:linear-gradient(90deg,#a8232e,#ff5a5a); transition:width .12s linear; }
+#bossbar .bst { margin-top:2px; font-size:11.5px; color:#f3dede; text-shadow:0 1px 3px #000, 0 0 4px #000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; }
+@media (max-height:430px) { #bossbar { top:80px; } #bossbar .bst { display:none; } }
+@media (max-width:640px) and (orientation:portrait) { #bossbar { top:262px; width:70%; } }
+
+/* ---------- เมนูผู้กล้า: หน้าต่างระบบ ---------- */
+#hmenu { padding:6px; background:rgba(2,5,12,.72); }
+#hmbox { max-width:960px; background:linear-gradient(180deg,#0e1b36,#070d1c); border:1px solid var(--sl); border-radius:4px; box-shadow:var(--glow), 0 16px 50px #000; overflow:visible; animation:sysin .16s ease-out; }
+#hmhd { background:linear-gradient(90deg, rgba(47,111,208,.35), rgba(5,10,20,.2)); border-bottom:1px solid var(--sl); padding:5px 6px 5px 10px; border-radius:3px 3px 0 0; }
+#hmface { border-radius:4px; border:1px solid var(--sc); background:radial-gradient(#1d3a6c,#081020); width:40px; height:40px; }
+#hmttl b { color:var(--sc); letter-spacing:.4px; } #hmttl span { color:var(--sd); }
+#hmx { border-radius:4px; background:var(--s2); border:1px solid var(--sl); color:var(--st); box-shadow:none; }
+#hmtabs { background:rgba(5,10,20,.6); gap:4px; }
+#hmtabs button { border-radius:3px; background:transparent; border:1px solid #1b335e; box-shadow:none; color:var(--sd); }
+#hmtabs button[aria-pressed="true"] { background:var(--s3); border-color:var(--sc); color:#fff; box-shadow:inset 3px 0 0 var(--sc), 0 0 10px rgba(92,200,255,.3); }
+#hmbody { min-height:0; flex:1; }
+.hm-h { color:var(--sc); letter-spacing:.6px; text-transform:none; } .hm-h small { color:var(--sd); }
+.hm-h::before { content:""; width:3px; height:13px; background:var(--sc); box-shadow:0 0 6px var(--sc); flex:none; }
+.hm-card, .hm-tile, .hm-stat { border-radius:4px; background:linear-gradient(180deg,#10224a,#0a1630); border:1px solid #24406e; box-shadow:inset 0 1px 0 rgba(140,200,255,.12); }
+.hm-card b, .hm-tile b, .hm-stat b { color:#fff; } .hm-card p, .hm-tile span, .hm-stat span { color:var(--sd); } .hm-card .lv, .hm-stat em { color:var(--sg); }
+.hm-card .gi { border-radius:4px; border:1px solid #05080f; }
+.hm-tile:active, #hmtabs button:active { transform:translateY(1px); }
+.hm-go { border-radius:3px; background:linear-gradient(180deg,#ffd978,#c9972c); border:1px solid #05080f; }
+.hm-go.blue { background:linear-gradient(180deg,#58a6ff,#1f56c0); } .hm-go.dark { background:var(--s2); border-color:var(--sl); color:var(--st); }
+.hm-go.green { background:linear-gradient(180deg,#63e08a,#1f8a4a); }
+.gacts .hm-go, .gbtns .hm-go { border-radius:3px; }
+#hmbody > .hm-btns > button:not(.hm-go) { border-radius:3px; background:transparent; border:1px solid #24406e; color:var(--sd); box-shadow:none; }
+#hmbody > .hm-btns > button[aria-pressed="true"] { background:var(--s3); border-color:var(--sc); color:#fff; }
+.hm-stat button { border-radius:4px; }
+#hmbody > .hm-duel { display:flex; align-items:center; gap:8px; width:100%; flex:none; min-height:48px; padding:6px 12px; border-radius:4px; font-size:14.5px; text-align:left; color:#ffe9a8; background:linear-gradient(90deg, rgba(245,200,90,.28), rgba(245,200,90,.06)); border:1px solid #c9972c; box-shadow:0 0 10px rgba(245,200,90,.25); }
+#hmbody > .hm-duel small { margin-left:auto; color:var(--sd); font-weight:600; }
+@media (min-width:640px) and (orientation:landscape) {
+  #hmbox { display:grid; grid-template-columns:164px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); height:100%; }
+  #hmhd { grid-column:1 / -1; }
+  #hmtabs { grid-template-columns:1fr 1fr; align-content:start; overflow-y:auto; border-right:1px solid #1b335e; scrollbar-width:none; }
+  #hmtabs button { min-height:50px; font-size:12px; }
+}
+@media (max-height:430px) { #hmhd { padding:3px 5px 3px 8px; } #hmface { width:34px; height:34px; } #hmttl b { font-size:14.5px; } #hmtabs button { min-height:46px; } #hmx { width:40px; height:40px; } }
+
+/* ---------- หน้าต่างเลือก/ยืนยัน และโหมดปกครอง: ใช้โทนเดียวกัน ---------- */
+#pickbox, #loginbox { background:linear-gradient(180deg,#0e1b36,#070d1c) !important; border:1px solid var(--sl) !important; border-radius:4px !important; box-shadow:var(--glow), 0 16px 50px #000 !important; }
+.ui button, button.ui { border-radius:4px; border:1px solid #24406e; background:linear-gradient(180deg,#17305c,#0d1c38); box-shadow:inset 0 1px 0 rgba(140,200,255,.16); color:var(--st); }
+.ui button[aria-pressed="true"], button.ui[aria-pressed="true"] { background:var(--s3); border-color:var(--sc); color:#fff; box-shadow:inset 0 -3px 0 var(--sc), 0 0 10px rgba(92,200,255,.3); }
+.hm-go:disabled { background:#16233c; border-color:#24406e; color:#8fa0bc; box-shadow:none; }
+header.ui { background:linear-gradient(180deg,#12244a,#070d1c); border-bottom:1px solid var(--sl); box-shadow:0 2px 10px rgba(47,111,208,.25); }
+#ctl.ui { background:#05080f; }
+#sheet, #card.ui { background:linear-gradient(180deg,#0f1f40,#070d1c); border-top:1px solid var(--sc); border-radius:6px 6px 0 0; box-shadow:0 -4px 16px rgba(47,111,208,.25); }
+#card h2 { background:#0a1630; border-radius:6px 6px 0 0; border-bottom:1px solid var(--sl); }
+#tabs { background:linear-gradient(180deg,#0a1630,#05080f); border-top:1px solid var(--sl); }
+#ctl #tabs button { border-radius:3px; }
+#ctl #tabs button[aria-pressed="true"], #ctl #cgrp button[aria-pressed="true"], #squadbar.ui #squadrow button[aria-pressed="true"] { background:var(--s3); border-color:var(--sc); color:#fff; box-shadow:inset 0 3px 0 var(--sc), 0 0 10px rgba(92,200,255,.3); }
+#ctl #cgrp button, #ctl #pills button { border-radius:4px; }
+.ui button:disabled, .ui button.go:disabled, .ui button.up:disabled, .ui button.bad:disabled { background:#101a2e; border-color:#1b2c4c; color:#7f90ad; }
+.ui #picklist button:disabled { background:#0c1526; border-color:#1b2c4c; color:#9fb0cc; }
+#pickbox h1, #pickbox #picktitle { color:var(--sc); }
+#enter.ui { border-radius:4px; box-shadow:0 0 14px rgba(245,200,90,.5), 0 3px 0 #000a; }
+`;
+export function sysInit(stage) {
+  const st = document.createElement("style"); st.id = "sysui"; st.textContent = CSS; document.head.appendChild(st);
+  const bb = document.createElement("div"); bb.id = "bossbar"; bb.innerHTML = '<div class="bsn"><span></span><span></span></div><div class="bsb"><i></i><b></b></div><div class="bst"></div>'; stage.appendChild(bb);
+  const f = document.createElement("button"); f.id = "bFold"; f.setAttribute("aria-label", "พับ/กางปุ่มข้างจอ"); stage.appendChild(f);
+  let fold = false; try { fold = localStorage.getItem("seven-fold") === "1"; } catch { /* ไม่มีที่เก็บ */ }
+  const set = v => { fold = v; stage.classList.toggle("rbfold", v); f.textContent = v ? "›" : "‹"; try { localStorage.setItem("seven-fold", v ? "1" : "0"); } catch { /* ไม่มีที่เก็บ */ } };
+  set(fold); f.onclick = () => set(!fold);
+  return bb;
+}
+// อัปเดตแถบบอส: m = บอสที่กำลังสู้ (หรือ null) · เรียกไม่เกิน 10 ครั้ง/วินาที
+export function bossBar(bb, m, name, tip) {
+  if (!m) { if (bb._on) { bb._on = 0; bb.style.display = "none"; } return; }
+  const k = Math.max(0, Math.min(1, m.hp / (m.max || 1))), pc = Math.ceil(k * 100);
+  if (!bb._on) { bb._on = 1; bb.style.display = "block"; }
+  if (bb._n !== name) { bb._n = name; bb.querySelector(".bsn span").textContent = name; bb.querySelector(".bst").textContent = tip || ""; }
+  if (bb._p !== pc) { bb._p = pc; bb.querySelector(".bsn span:last-child").textContent = pc + "%"; }
+  const w = (k * 100).toFixed(1) + "%"; if (bb._w !== w) { bb._w = w; bb.querySelector(".bsb b").style.width = w; bb.querySelector(".bsb i").style.width = w; }
+}
