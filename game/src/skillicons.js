@@ -56,6 +56,7 @@ const SHAPE = {
   // ตำราเผ่า (รอบ 3)
   bonearmor: "shield", debt: "soul", soulchain: "swoosh", bonerush: "skull", gravefog: "cloud", debtnight: "gate", veil: "eye", pin: "spikes", devour: "soul", twin: "swap", recall: "waves", nightstorm: "burst",
   prey: "cross", leap: "dash", herb: "heart", packhowl: "waves", wolfking: "paw", bloodmoon: "drop", rend: "claw", clawstorm: "swoosh", acid: "drop", egg: "spore", chitin: "shield", locust: "bug", hiveswap: "swap", queen: "bug",
+  shatter: "burst", icewall: "spikes", snowstep: "dash", frostarmor: "shield", iceage: "mountain", ancient: "fist",
 };
 
 function outline(cv) {

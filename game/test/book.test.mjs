@@ -20,7 +20,7 @@ const TIERS = ["S", "M", "L", "U"];
     for (const d of P.ults) ok(d.tier === "U", `${d.name}: อัลติต้องเป็นขั้น U`);
     ok(SK.slotsOf(n).join() === "0,1,2,3,5,6,7,8,9,4", `${P.race}: ลำดับช่องในหน้าสกิลผิด (${SK.slotsOf(n)})`);
   }
-  for (let n = 4; n < 7; n++) { const P = PATHS[n]; ok(P.skills.length === 4 && !P.ults && !P.book && SK.slotsOf(n).join() === "0,1,2,3,4", `${P.race}: เผ่าที่ยังไม่ได้ตำราใหม่ต้องมี 4 ท่าเดิม`); }
+  for (let n = 4; n < 7; n++) { const P = PATHS[n]; if (P.book) continue; ok(P.skills.length === 4 && !P.ults && !P.book && SK.slotsOf(n).join() === "0,1,2,3,4", `${P.race}: เผ่าที่ยังไม่ได้ตำราใหม่ต้องมี 4 ท่าเดิม`); }
   ok(PATHS[1].skills[0].name === "ผูกเงา" && PATHS[1].ults[0].name === "บัลลังก์ราตรี" && PATHS[1].ults[0].type === "domain", "เปลี่ยนชื่อท่าของชาวเงาไม่ครบ");
   ok(PATHS[2].form.fury && PATHS[2].form.skills.length === 6 && PATHS[2].form.skills.every(d => d.fu > 0), "ร่างอสูรต้องมี 6 ท่าที่ใช้ความคลั่ง");
   console.log("ข้อมูลตำรา 4 เผ่า: 8 ท่า อัลติ 2 ทาง ขั้นราคาครบ · 3 เผ่าหลังยังเป็น 4 ท่า ✔");
@@ -46,10 +46,10 @@ const TIERS = ["S", "M", "L", "U"];
     ok(again.sl[1] === 1 && again.sl[5] === 1 && !again.bkN && SK.skPts(bag) === tot - 2, "คืนแต้มต้องเกิดครั้งเดียว");
   }
   { const bag = old(), h = SK.skSync(bag, 2); ok(h.mx[3] === 120 && h.mx[SK.ULT] === undefined, "สัตว์ป่าไม่มีท่าย้ายไปเป็นอัลติ ดาวชำนาญต้องอยู่ที่เดิม"); }
-  { const bag = old(), h = SK.skSync(bag, 4); ok(h.sl.slice(0, 5).join() === "3,2,4,5,6" && h.bk === undefined && !h.bkN, "เผ่าที่ยังไม่ได้ตำราใหม่ต้องไม่ถูกคืนแต้ม"); }
+  { const bag = old(), h = SK.skSync(bag, 7); ok(h.sl.slice(0, 5).join() === "3,2,4,5,6" && h.bk === undefined && !h.bkN, "เผ่าที่ยังไม่ได้ตำราใหม่ต้องไม่ถูกคืนแต้ม"); }   // 7 = เผ่าที่ไม่มีตำรา
   { const bag = { gold: 0, h: {} }, h = SK.skSync(bag, 0); ok(h.bk === 1 && !h.bkN && h.sl.join() === "1,0,0,0,1,0,0,0,0,0", "ตัวละครใหม่ไม่ต้องแจ้งคืนแต้ม"); }
   // ช่องที่เผ่านั้นไม่มี อัปไม่ได้
-  { const bag = { gold: 0, h: { lvls: 60 } }; SK.skSync(bag, 4); ok(SK.skWhy(bag, 5, 4) === "ไม่มีสกิลนี้" && SK.skWhy(bag, SK.ULT, 4) === "ไม่มีสกิลนี้" && !SK.skUp(bag, 6, 4) && SK.skWhy(bag, 11, 0) === "ไม่มีสกิลนี้", "อัปช่องที่ไม่มีได้"); }
+  { const bag = { gold: 0, h: { lvls: 60 } }; SK.skSync(bag, 7); ok(SK.skWhy(bag, 5, 7) === "ไม่มีสกิลนี้" && SK.skWhy(bag, SK.ULT, 7) === "ไม่มีสกิลนี้" && !SK.skUp(bag, 6, 7) && SK.skWhy(bag, 11, 0) === "ไม่มีสกิลนี้", "อัปช่องที่ไม่มีได้"); }
   console.log("เซฟเก่า h.sl 5 ช่องใช้ต่อได้ สกิลอาชีพอยู่ช่อง 4 · คืนแต้มฟรีครั้งเดียวเมื่อตำราใหม่มาถึง ✔");
 }
 
@@ -223,6 +223,99 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
   const r1 = real(); a.now += 2; const r2 = real(); ok(r1 > 0 && Math.abs(r2 / r1 - BK.RESIST_K) < 0.02 && b2.rsI > a.now, `ร่ายจริงซ้ำใส่บอสต้องถูกต้าน (${r1} → ${r2})`);
   ACT.leave(a);
   console.log("บอสต้านท่าซ้ำ 20% ภายใน 10 วินาที มีไอคอนบอก ✔");
+}
+
+// ---------- เอลฟ์น้ำแข็ง (รอบ 3 ชุดหลัง): ข้อมูล คืนแต้ม ใช้ได้ทันทีที่ปลด อัลติ ผลของท่าใหม่ ทางคืนมานา ติดตัวเผ่า ----------
+{
+  const n = 4, P = PATHS[n], at = type => SK.BOOK[P.skills.findIndex(d => d.type === type)];
+  ok(P.id === "ice" && P.skills.length === 8 && P.ults && P.ults.length === 2 && P.book && P.book.v === 1 && P.book.sig && P.book.mana && P.book.pas, "เอลฟ์น้ำแข็ง: ตำราต้องมี 8 ท่า อัลติ 2 ทาง ทางคืนมานาและติดตัว");
+  ok(P.skills.slice(0, 4).map(d => d.type).join() === "golem,lance,blizzard,bridge" && P.ults.every(d => d.tier === "U" && !d.from), "เอลฟ์น้ำแข็ง: ท่าเดิมต้องอยู่ช่องเดิม อัลติไม่ได้ย้ายท่าเดิม");
+  for (const d of [...P.skills, ...P.ults]) ok(TIERS.includes(d.tier) && d.cd > 0 && d.name && d.desc && d.mp === undefined, `เอลฟ์น้ำแข็ง ${d.name}: ต้องมีขั้นราคามานาและเวลาพัก`);
+  ok(SK.slotsOf(n).join() === "0,1,2,3,5,6,7,8,9,4", `เอลฟ์น้ำแข็ง: ลำดับช่องในหน้าสกิลผิด (${SK.slotsOf(n)})`);
+  { // เซฟเก่า: คืนแต้มครั้งเดียว ดาวชำนาญเหมันต์นิรันดร์อยู่ช่อง 3 เหมือนเดิม
+    const bag = { gold: 0, h: { sv: 2, sl: [3, 2, 4, 5, 6], lvls: 40, mx: { 3: 120 } } }, h = SK.skSync(bag, n), tot = SK.skTotal(h);
+    ok(h.bk === 1 && h.bkN === 1 && h.sl.join() === "1,0,0,0,1,0,0,0,0,0" && SK.skPts(bag) === tot && h.mx[3] === 120 && h.mx[SK.ULT] === undefined, `เอลฟ์น้ำแข็ง: คืนแต้มเซฟเก่าผิด (${h.sl})`);
+    h.bkN = 0; ok(SK.skUp(bag, 5, n) && SK.skSync(bag, n).sl[5] === 1 && !h.bkN, "เอลฟ์น้ำแข็ง: คืนแต้มต้องเกิดครั้งเดียว");
+  }
+  { // ทุกท่าปลดตามเลเวล ใช้ได้ทันทีที่ปลด เสียมานาตามขั้น
+    const { a, p } = hero(n, 1), h = a.bag.h; a.rand = () => 0.01;
+    for (let b = 0; b < 8; b++) {
+      const i = SK.BOOK[b], req = SK.SK_REQ[i], d = P.skills[b]; h.sl = [1, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+      if (req > 1) { h.lvls = req - 2; ok(SK.skWhy(a.bag, i, n) === `ปลดที่เลเวลจักรพรรดิ ${req}` && !SK.skUp(a.bag, i, n), `${d.name}: ต้องยังอัปไม่ได้ก่อนเลเวล ${req}`); }
+      h.lvls = req - 1; p.lvl = req; ok(SK.skWhy(a.bag, i, n) === "" && SK.skUp(a.bag, i, n), `${d.name}: ถึงเลเวล ${req} ต้องอัปได้`);
+      scene(a, p); const mx = mxOf(a, p), info = ACT.slotInfo(a, i), cost = SK.tierMp(d.tier, p.lvl);
+      ok(info && info.def === d && info.mp === cost && mx >= cost, `${d.name}: ราคามานาต้องเป็นขั้น ${d.tier} (${info && info.mp} / ${cost})`);
+      a.mp = mx; a.pcd[i] = 0; p.hp = ACT.maxHp(a, p); frame(a, { path: i });
+      ok(a.pcd[i] > 0 && near(mx - a.mp, cost), `เอลฟ์น้ำแข็ง ${d.name} (ช่อง ${i}): ใช้ไม่ได้ที่เลเวลปลด ${req} หรือเสียมานาผิด (${mx - a.mp} / ${cost})`);
+      for (let k = 0; k < 20; k++) frame(a); ok(Number.isFinite(p.x + p.y + p.hp + a.mp) && a.hero, `${d.name}: ค่าเพี้ยนหลังใช้ท่า`);
+    }
+    ACT.leave(a);
+  }
+  { // อัลติ: เลือกได้ทั้งสองทาง ราคาขั้น U
+    const { a, p } = hero(n, 25), h = a.bag.h; a.rand = () => 0.5;
+    ok(SK.ultPick(a.bag, n, 0) === "" && SK.skUp(a.bag, SK.ULT, n) && LD.ldOf(h).u === "u", "เอลฟ์น้ำแข็ง: เลือกอัลติไม่ได้");
+    for (const k of [0, 1]) {
+      const d = P.ults[k]; if (k) { a.bag.gold = SK.ULT_SWAP; ok(SK.ultPick(a.bag, n, 1) === "" && h.sl[SK.ULT] === 1, "เปลี่ยนอัลติไม่ได้"); }
+      const info = ACT.slotInfo(a, SK.ULT); ok(info.def === d && info.mp === SK.tierMp("U", p.lvl), `${d.name}: ช่องอัลติต้องชี้ท่าที่เลือก ราคาขั้น U`);
+      scene(a, p); const mx = mxOf(a, p); a.mp = mx; a.pcd[SK.ULT] = 0; frame(a, { path: SK.ULT });
+      ok(a.pcd[SK.ULT] > 0 && near(mx - a.mp, info.mp), `${d.name}: ใช้อัลติไม่ได้ หรือเสียมานาผิด`);
+      for (let f = 0; f < 30; f++) frame(a); ok(Number.isFinite(p.hp + a.mp) && a.hero, `${d.name}: ค่าเพี้ยน`);
+    }
+    ACT.leave(a);
+  }
+  { // ผลของท่าใหม่ ทางคืนมานา ติดตัวเผ่า (ในถ้ำ: ลานบอสพื้นโล่ง ไม่มีหิมะ ไม่มีฤดู)
+    const { a, p } = hero(n, 40), h = a.bag.h; a.rand = () => 0.5; for (const i of SK.BOOK) h.sl[i] = 1;
+    ACT.enterCave(a, 611, 30, "ถ้ำ", { tag: "tower", floor: 30, lvl: 20, kinds: ["orc"], boss: { kind: "dgboss", name: "x", hp: 1e7, dmg: 1 } }); for (const m of a.monsters) m.hp = 0; frame(a);
+    const C = { x: a.cave.boss.x, y: a.cave.boss.y }, home = () => { clear(a); p.x = C.x; p.y = C.y; a.face.x = 1; a.face.y = 0; a.lhx = p.x; a.lhy = p.y; a.ctx = null; p.hp = ACT.maxHp(a, p); };
+    const cast = (i, inp) => { a.pcd[i] = 0; a.mp = mxOf(a, p); frame(a, { path: i, ...inp }); a.ctx = null; return a.pcd[i] > 0; }, lost = m => m.max - m.hp;
+    const noEnv = () => { for (let k = a.zones.length - 1; k >= 0; k--) if (a.zones[k].env) a.zones.splice(k, 1); };   // สนามธาตุที่ทุกท่าทิ้งไว้ (ช้า + ดาเมจ) ไม่ให้ปนผลที่ตรวจ
+    // ทุบผลึก: ตัวที่แข็ง 2.5 เท่า (+25% แช่แข็ง) แล้วหลุดจากน้ำแข็ง · ตัวที่ไม่แข็ง 1.2 เท่า · เศษน้ำแข็งโดนตัวข้าง ๆ 0.6 เท่า · ไม่มีศัตรูใกล้ใช้ไม่ได้
+    home(); mob(a, p.x - 1.5, p.y); const fz = mob(a, p.x + 2, p.y, { frozen: 9 }), wm = mob(a, p.x + 0.5, p.y + 2.6), sh = mob(a, p.x + 3.9, p.y);   // ตัวแรกใกล้สุด: สนามธาตุลงที่ตัวนั้น ไม่โดนสามตัวที่วัด
+    ok(cast(at("shatter")) && !(fz.frozen > 0) && near(lost(fz) / lost(wm), 2.5 * 1.25 / 1.2, 0.03) && near(lost(fz) / lost(sh), 2.5 * 1.25 / 0.6, 0.06), `ทุบผลึก: ตัวที่แข็งต้องแตก (${lost(fz)} / ${lost(wm)} / ${lost(sh)})`);
+    clear(a); a.mp = mxOf(a, p); a.pcd[at("shatter")] = 0; frame(a, { path: at("shatter") }); ok(!(a.pcd[at("shatter")] > 0) && a.mp === mxOf(a, p) && a.texts.some(t => t.text === "ไม่มีศัตรูอยู่ใกล้"), "ไม่มีศัตรูใกล้ ทุบผลึกต้องไม่เสียมานาและไม่ติดพัก");
+    // กำแพงน้ำแข็ง: ศัตรูเดินผ่านไม่ได้ (ช้าลง เสียเลือด) · หลุดเข้าแนวถูกดันกลับฝั่งเดิม · กันการโจมตีที่ยิงข้ามแนว · บอสฝ่าได้
+    home(); const m = mob(a, p.x + 5, p.y, { alert: 99 }); ok(cast(at("icewall")) && (noEnv(), a.zones.filter(z => z.type === "frost").length === 6), "กำแพงน้ำแข็งต้องวาง 6 วงเรียงเป็นแนว"); m.slow = 0; m.hp = m.max;
+    const wx = a.zones.find(z => z.bz === "icewall").wl.x1; ok(near(wx, C.x + 2.5, 0.01), `กำแพงต้องขวางหน้า 2.5 ช่อง (${wx - C.x})`);
+    for (let f = 0; f < 60; f++) frame(a); ok(m.x > wx + 0.7 && lost(m) > 0 && m.slow > 0, `ศัตรูต้องติดอยู่อีกฝั่งกำแพง ช้าลงและเสียเลือด (${(m.x - wx).toFixed(2)})`);
+    m.x = wx - 0.3; frame(a); ok(m.x > wx + 0.7, `ศัตรูที่หลุดเข้าแนวกำแพงต้องถูกดันกลับฝั่งเดิม (${(m.x - wx).toFixed(2)})`);
+    const far = mob(a, wx + 3, p.y + 1, { cd: 99 }), nr = mob(a, p.x - 2, p.y, { cd: 99 }), h1 = { x: p.x, y: p.y, r: 1, t: 0.5, max: 0.5, dmg: 5, m: far }, h2 = { ...h1, m: nr };
+    a.hazards.push(h1, h2); frame(a); ok(!a.hazards.includes(h1) && a.hazards.includes(h2), "กำแพงต้องกันการโจมตีที่ยิงข้ามแนว แต่ไม่กันฝั่งเดียวกัน");
+    const bs = mob(a, wx + 0.3, p.y, { kind: "dgboss" }); frame(a); ok(bs.x < wx + 0.5, "บอสต้องฝ่ากำแพงได้");
+    // ก้าวเกล็ดหิมะ: วาร์ป 5 ช่องไปทางที่เล็ง ทิ้งลานน้ำแข็งที่จุดเดิม ศัตรูในลานลื่นและช้า
+    home(); const o = { x: p.x, y: p.y }; ok(cast(at("snowstep"), { aim: { x: 0, y: 1 } }) && p.y - o.y > 4.5 && Math.abs(p.x - o.x) < 0.01, `ก้าวเกล็ดหิมะต้องวาร์ปไปทางที่เล็ง (${(p.y - o.y).toFixed(2)})`);
+    ok(a.zones.some(z => z.bz === "snowstep" && z.x === o.x && z.y === o.y), "ก้าวเกล็ดหิมะต้องทิ้งลานน้ำแข็งที่จุดเดิม");
+    noEnv(); a.zones.find(z => z.bz === "snowstep").tick = 99; const sl = mob(a, o.x + 0.5, o.y); for (let f = 0; f < 25 && !(sl.kx || sl.ky); f++) frame(a); ok((sl.kx || sl.ky) && sl.slow > 0, "ศัตรูบนลานน้ำแข็งต้องลื่นไถลและช้า");   // ปิดดาเมจของลาน (ตีแล้วกระเด็นออก) ให้เหลือแต่การลื่น
+    // เกราะน้ำค้างแข็ง: โล่ 20% ของเลือดเต็มรับดาเมจแทน · ใครตีเราเดินช้าลงและตีช้าลง
+    home(); ok(cast(at("frostarmor")) && a.buff.frostarmor > 0 && near(a.fsh, ACT.maxHp(a, p) * 0.2, 1), "เกราะน้ำค้างแข็งต้องให้โล่ 20% ของเลือดเต็ม"); noEnv();
+    const atk = mob(a, p.x + 0.8, p.y, { cd: 0, dmg: 40 }), f0 = a.fsh, hp0 = p.hp; for (let f = 0; f < 30 && a.fsh === f0; f++) frame(a);
+    ok(a.fsh < f0 && p.hp >= hp0 && atk.slow >= 2 && atk.cd > 1, `เกราะต้องรับดาเมจแทน และศัตรูที่ตีต้องช้าลง (${f0} → ${a.fsh} · cd ${atk.cd.toFixed(2)})`);
+    a.buff.frostarmor = 0; frame(a); ok(a.fsh === 0, "หมดเวลาเกราะ โล่ต้องหายไปด้วย");
+    // ยุคน้ำแข็ง: แช่แข็งทุกตัวในวง · ตัวที่แข็งในวงโดนแรงขึ้น 1.6 เท่า (รวมแช่แข็ง +25% = 2 เท่า)
+    home(); ok(SK.ultPick(a.bag, n, 0) === "", "เลือกยุคน้ำแข็งไม่ได้"); h.sl[SK.ULT] = 1;
+    const m1 = mob(a, p.x + 3, p.y), m2 = mob(a, p.x + 30, p.y, { frozen: 99 }); ok(cast(SK.ULT) && a.zones.some(z => z.bz === "iceage") && m1.frozen > 0 && lost(m1) > 0, "ยุคน้ำแข็งต้องแช่แข็งและตีศัตรูในวง");
+    const dmg = q => { const h0 = q.hp; ACT.hit(a, q, 1000, 0, 0); return h0 - q.hp; }, d1 = dmg(m1), d2 = dmg(m2); ok(near(d1 / d2, 1.6, 0.01), `ตัวที่แข็งในวงยุคน้ำแข็งต้องโดนแรงขึ้น 1.6 เท่า (${d1} / ${d2})`);
+    // บรรพชนตื่น: ยักษ์ตัวใหญ่ 30 วิ ทุบพื้นแช่แข็งศัตรูรอบตัว
+    home(); a.bag.gold = SK.ULT_SWAP; ok(SK.ultPick(a.bag, n, 1) === "", "เปลี่ยนเป็นบรรพชนตื่นไม่ได้");
+    const m3 = mob(a, p.x + 3, p.y); ok(cast(SK.ULT), "ใช้บรรพชนตื่นไม่ได้"); const g = a.allies.find(u => u.anc); ok(g && g.sc > 1 && g.life > 20, "บรรพชนตื่นต้องปลุกยักษ์ตัวใหญ่");
+    for (let f = 0; f < 30 && !(m3.frozen > 0); f++) frame(a); ok(m3.frozen > 0 && lost(m3) > 0, "ยักษ์บรรพชนต้องทุบพื้นแช่แข็งศัตรู");
+    // ความนิ่ง: ยืนนิ่งครบ 1 วิระหว่างสู้ฟื้นมานา 3 เท่า · ศัตรูที่แข็งในระยะ 10 คืนมานา 2% ทุก 1 วิ
+    const r = SK.manaRegen(a.bag, p.lvl); home(); a.calm = 0; a.stillT = 0; a.mp = 0; frame(a, {}, 0.5); const g0 = a.mp; a.calm = 0; frame(a, {}, 0.6); const g1 = a.mp - g0;
+    ok(near(g0, r * 0.5, 1e-3) && near(g1, r * 0.6 * 3, 1e-3), `ความนิ่ง: ยืนนิ่งครบ 1 วิระหว่างสู้ต้องฟื้นมานา 3 เท่า (${g0} → ${g1})`);
+    home(); const fm = mob(a, p.x + 3, p.y, { frozen: 9 }); a.calm = 0; a.stillT = 0; a.frzT = 0; a.mp = 0; frame(a, {}, 0.2);
+    ok(near(a.mp - r * 0.2, mxOf(a, p) * 0.02, 1e-3), `ศัตรูที่แข็งอยู่ใกล้ต้องคืนมานา 2% (${a.mp - r * 0.2})`);
+    fm.x = p.x + 12; a.calm = 0; a.frzT = 0; a.mp = 0; frame(a, {}, 0.2); ok(near(a.mp, r * 0.2, 1e-3), "ศัตรูที่แข็งไกลกว่า 10 ช่องต้องไม่คืนมานา");
+    // เลือดเย็น: ยืนบนลานน้ำแข็งของเรารับดาเมจลด 10%
+    home(); frame(a); const t0 = ACT.heroMods(a, p).taken; a.zones.push({ type: "frost", x: p.x, y: p.y, r: 3, life: 5, max: 5, dps: 0, tick: 99 }); frame(a);
+    ok(a.coldG && near(ACT.heroMods(a, p).taken, t0 * 0.9, 1e-6), `เลือดเย็น: ยืนบนลานน้ำแข็งต้องรับดาเมจลด 10% (${t0} → ${ACT.heroMods(a, p).taken})`);
+    ACT.leave(a);
+  }
+  { // เลือดเย็น: ฤดูหนาวสกิลแรงขึ้น 10% (นอกถ้ำ)
+    const { clock } = await import("../src/sim.js"), { a, p } = hero(n, 40), t0 = s.t, when = q => { let t = t0; while (clock(t).season !== q) t += 30; return t; };
+    s.t = when(0); frame(a); const k0 = ACT.heroMods(a, p).skill; s.t = when(3); frame(a); const k1 = ACT.heroMods(a, p).skill; s.t = t0;
+    ok(!a.cave && a.winter === true && near(k1, k0 * 1.1, 1e-6), `ฤดูหนาวสกิลต้องแรงขึ้น 10% (${k0} → ${k1})`);
+    ACT.leave(a);
+  }
+  console.log("เอลฟ์น้ำแข็ง: 8 ท่า อัลติ 2 ทาง คืนแต้มครั้งเดียว · ทุบผลึก กำแพง ก้าวเกล็ดหิมะ เกราะ ยุคน้ำแข็ง บรรพชน · ความนิ่ง เลือดเย็น ✔");
 }
 
 // ---------- ทางคืนมานาของแต่ละเผ่า ----------

@@ -5,6 +5,7 @@
 import { PATHS, MONSTERS } from "./config.js";
 import { clock, isNight } from "./sim.js";
 import { manaMax, manaRegen, calmRegen } from "./skills.js";
+import { T } from "./world.js";
 
 export const FURY_MAX = 100, FURY_HIT = 4, FURY_HURT = 6, FURY_DECAY = 8, FURY_CALM = 3;   // ความคลั่ง: ตี +4 โดนตี +6 · เลิกสู้ 3 วิลดวิละ 8
 export const RESIST_T = 10, RESIST_K = 0.8;                                                // บอสต้านท่าเดิมที่ใช้ซ้ำใน 10 วิ: แรงเหลือ 80%
@@ -22,6 +23,18 @@ const undead = u => u.tint === "undead" && u.hp > 0;
 const shade = u => u.src && u.src.sum === "shadow" && u.hp > 0;
 const bug = (a, K, x, y, life, name) => { const p = a.hero, u = K.addAlly(a, "slime", name || "แมลงกัด", x, y, 30 + p.lvl * 6, 5 + p.lvl * 2, 3.8, life, BUG); return u; };
 const infect = (a, m, t) => { if (live(m)) m.inf = Math.max(m.inf || 0, a.now + t); };
+// เอลฟ์น้ำแข็ง (รอบ 3 ชุดหลัง) · ค่าความแรงที่ปรับบ่อยรวมไว้ตรงนี้
+const ICEAGE_K = 1.1, SHATTER_K = 2.5, ICEWALL_T = 0.9;                                    // ยุคน้ำแข็ง: แรงต่อครั้ง · ทุบผลึก: ตัวที่แข็ง · กำแพงน้ำแข็ง: ครึ่งความหนา
+const ICE_GROUND = { [T.TUNDRA]: 1, [T.SNOW]: 1 };                                          // พื้นที่นับเป็นหิมะ/น้ำแข็ง (เลือดเย็น)
+const iceTile = (a, x, y) => { if (a.cave) return -1; const w = a.sim.world; return w.tile[(y | 0) * w.n + (x | 0)]; };
+const iceBig = m => !!(m.still || m.beast || m.inst || m.wild);                             // ตัวที่ผลักหรือกันไม่อยู่ (บอส หอรบ)
+// ก้าวเกล็ดหิมะ: ทิศ = ลากเล็ง > ทางที่กำลังเดิน > ยืนนิ่งมีศัตรูถอยห่าง ไม่มีศัตรูไปข้างหน้า · ลงได้เฉพาะจุดที่เดินได้ (ข้ามสิ่งกีดขวางกลางทาง) ทางนั้นลงไม่ได้ลองทางกลับ
+const iceDir = (a, c) => { if (a.aim) return [a.aim.x, a.aim.y]; const v = Math.hypot(a.hvx || 0, a.hvy || 0); if (v > 0.5) return [a.hvx / v, a.hvy / v]; return c.tgt ? [-c.fx, -c.fy] : [c.fx, c.fy]; };
+const iceBlink = (a, K, p, ux, uy, d) => { for (const k of [1, -1]) for (let s = d; s >= 0.5; s -= 0.25) { const x = p.x + ux * k * s, y = p.y + uy * k * s; if (K.walkable(a, x, y, true)) { p.x = x; p.y = y; return s; } } return 0; };
+// กำแพงน้ำแข็ง: แนว L (ปลายสองข้าง) · จุดบนแนวที่ใกล้ o ที่สุด (t = 0..1) · อยู่ฝั่งไหนของแนว · เส้น s→h ผ่านแนวไหม
+const iceQ = (L, o) => { const vx = L.x2 - L.x1, vy = L.y2 - L.y1, t = Math.max(0, Math.min(1, ((o.x - L.x1) * vx + (o.y - L.y1) * vy) / (vx * vx + vy * vy || 1))); return { x: L.x1 + vx * t, y: L.y1 + vy * t, t }; };
+const iceSide = (L, x, y) => Math.sign((L.x2 - L.x1) * (y - L.y1) - (L.y2 - L.y1) * (x - L.x1));
+const iceCross = (L, s, h) => { const S = { x1: s.x, y1: s.y, x2: h.x, y2: h.y }; return iceSide(L, s.x, s.y) * iceSide(L, h.x, h.y) < 0 && iceSide(S, L.x1, L.y1) * iceSide(S, L.x2, L.y2) < 0; };
 
 /* ---------- ท่าในตำรา: c = { p, sk, i, L, lvl, base, tgt, dir, fx, fy, rk, bm, zone, fail, ev, foes, knock, near, want } · คืน false = ใช้ไม่สำเร็จ (ไม่เสียมานา ไม่ติดพัก) ---------- */
 const CAST = {
@@ -139,6 +152,28 @@ const CAST = {
     const p = c.p, u = K.addAlly(a, "spiderq", "ราชินีรัง", p.x + c.fx * 1.6, p.y + c.fy * 1.6, Math.round(K.maxHp(a, p) * 1.5), K.power(a, p) * 1.2, 2.4, 30, BUG);
     u.queen = 1; u.eggT = 1; c.ev("summon", u.x, u.y, 2); K.say(a, u.x, u.y - 2.8, "ราชินีตื่น!", "#c8ff9a");
   },
+  /* ---------- เอลฟ์น้ำแข็ง ---------- */
+  shatter(a, K, c) {                                    // ทุบผลึก: ตัวที่แข็งอยู่แตกออก (หลุดจากน้ำแข็ง) เศษน้ำแข็งกระเด็นโดนตัวข้าง ๆ (ตัวละครั้ง) · ตัวที่ไม่แข็งโดนเบากว่า
+    const fs = c.foes(3.2); if (!fs.length) return c.fail("ไม่มีศัตรูอยู่ใกล้"); const fz = fs.filter(m => m.frozen > 0 && !m.pvp), hs = new Set(fz);
+    for (const m of fs) K.hit(a, m, c.base * (m.frozen > 0 && !m.pvp ? SHATTER_K : 1.2), 0, 0);
+    a.proc = true; for (const m of fz) { m.frozen = 0; c.ev("frost", m.x, m.y, 1.6); for (const o of a.monsters) if (!hs.has(o) && live(o) && dist(o, m) < 2.2) { hs.add(o); K.hit(a, o, c.base * 0.6, 0, 0); } } a.proc = false;
+    c.ev("nova", c.p.x, c.p.y, 3.2); if (fz.length) K.say(a, c.p.x, c.p.y - 2.6, `ผลึกแตก ${fz.length}`, "#c8f0ff");
+  },
+  icewall(a, K, c) {                                    // กำแพงน้ำแข็ง: วงเล็ก 6 วงเรียงเป็นแนวขวางหน้าห่างตัว 2.5 ช่อง (ที่เห็น) · วงแรกคุมทั้งแนว (ZONE.icewall)
+    const p = c.p, cx = p.x + c.fx * 2.5, cy = p.y + c.fy * 2.5, nx = -c.fy, ny = c.fx, L = { x1: cx - nx * 2.5, y1: cy - ny * 2.5, x2: cx + nx * 2.5, y2: cy + ny * 2.5 };
+    for (let k = 0; k < 6; k++) { const x = cx + nx * (k - 2.5), y = cy + ny * (k - 2.5); c.zone("frost", x, y, 0.75, 6, 0, k ? { tick: 99 } : { tick: 99, bz: "icewall", wl: L, pw: c.base }); c.ev("spikes", x, y, 1); }
+    K.say(a, cx, cy - 2.4, "กำแพงน้ำแข็ง", "#bfeaff");
+  },
+  snowstep(a, K, c) {                                   // ก้าวเกล็ดหิมะ: วาร์ป 5 ช่อง ทิ้งลานน้ำแข็งลื่นที่จุดเดิม (ZONE.snowstep)
+    const p = c.p, ox = p.x, oy = p.y, [ux, uy] = iceDir(a, c); if (!iceBlink(a, K, p, ux, uy, 5 * c.rk)) return c.fail("วาร์ปไปทางนั้นไม่ได้");
+    a.evadeT = Math.max(a.evadeT || 0, a.now + 0.25); c.zone("frost", ox, oy, 2.4, 5, c.base * 0.35, { slow: true, bz: "snowstep" }); c.ev("frost", ox, oy, 2); c.ev("dash", ox, oy); c.ev("frost", p.x, p.y, 1.2);
+  },
+  frostarmor(a, K, c) { const p = c.p; a.fsh = Math.max(a.buff.frostarmor > 0 ? a.fsh || 0 : 0, K.maxHp(a, p) * 0.2); a.buff.frostarmor = 10; c.ev("frost", p.x, p.y, 1.6); c.ev("form", p.x, p.y, 1.4); K.say(a, p.x, p.y - 2.4, "เกราะน้ำค้างแข็ง", "#bfeaff"); },   // โล่แยกของตัวเอง (ดู RACE.ice.hurt)
+  iceage(a, K, c) { const p = c.p; c.zone("frost", p.x, p.y, 8, 6, 0, { tick: 99, bz: "iceage", pw: c.base, pk: 0 }); c.ev("nova", p.x, p.y, 8); K.say(a, p.x, p.y - 2.8, "ยุคน้ำแข็ง!", "#bfeaff"); },
+  ancient(a, K, c) {                                    // บรรพชนตื่น: ยักษ์น้ำแข็ง 30 วิ ตัวใหญ่ ทุบพื้นแช่แข็งเป็นวงทุก 3 วิ (ดู RACE.ice.tick)
+    const p = c.p, u = K.addAlly(a, "golem", "ยักษ์น้ำแข็งบรรพชน", p.x + c.fx * 1.6, p.y + c.fy * 1.6, Math.round(K.maxHp(a, p) * 2), K.power(a, p) * 1.2, 2.6, 30, null);
+    u.anc = 1; u.ancT = 0.5; u.pw = c.base; u.sc = 1.45; c.ev("spikes", u.x, u.y, 2.5); c.ev("nova", u.x, u.y, 3.5); K.say(a, u.x, u.y - 3.4, "บรรพชนตื่น!", "#bfeaff");
+  },
 };
 export const cast = (a, K, c, type) => { const f = CAST[type || c.sk.type]; return !!f && f(a, K, c) !== false; };
 
@@ -161,6 +196,29 @@ const ZONE = {
   swarm(a, K, z, dt) {                                  // ฝูงตั๊กแตน: ไล่ตามเป้า เป้าตายกระโดดไปตัวที่ใกล้ที่สุด
     let t = z.tgt; if (!t || !(t.hp > 0) || !a.monsters.includes(t)) { t = null; let bd = 6; for (const m of a.monsters) if (live(m) && dist(m, z) < bd) { bd = dist(m, z); t = m; } z.tgt = t; }
     if (t) { const d = dist(t, z), s = Math.min(d, 9 * dt); if (d > 0.05) { z.x += (t.x - z.x) / d * s; z.y += (t.y - z.y) / d * s; } }
+  },
+  icewall(a, K, z, dt) {                                // กำแพงน้ำแข็ง (วงแรกคุมทั้งแนว): ศัตรูข้ามไม่ได้ (ดันกลับฝั่งเดิม อ้อมปลายได้ บอสฝ่าได้) · วงเตือนที่ยิงข้ามแนวถูกกัน · ตัวที่ชิดกำแพงช้าลงและเสียเลือด
+    const L = z.wl, S = z.side || (z.side = new Map()), ln = Math.hypot(L.x2 - L.x1, L.y2 - L.y1) || 1, nx = -(L.y2 - L.y1) / ln, ny = (L.x2 - L.x1) / ln;
+    z.hk = (z.hk || 0) - dt; const tk = z.hk <= 0; if (tk) z.hk = 0.5;
+    for (const m of a.monsters) {
+      if (!live(m) || iceBig(m) || K.isBoss(m)) continue; const q = iceQ(L, m), d = Math.hypot(m.x - q.x, m.y - q.y), s = iceSide(L, m.x, m.y);
+      if (d >= ICEWALL_T) { if (s) S.set(m, s); continue; }
+      const s0 = S.get(m) || s || 1, end = (q.t <= 0 || q.t >= 1) && d > 0.05, ux = end ? (m.x - q.x) / d : nx * s0, uy = end ? (m.y - q.y) / d : ny * s0;
+      K.moveBy(a, m, q.x + ux * ICEWALL_T - m.x, q.y + uy * ICEWALL_T - m.y);
+      if (tk) { m.slow = 0.6; K.hit(a, m, z.pw * 0.2, 0, 0); }
+    }
+    for (let i = a.hazards.length - 1; i >= 0; i--) { const h = a.hazards[i], o = h.m; if (h.wz || h.goal || h.big || h.vol !== undefined) continue; h.wz = 1; if (!o || o.x === undefined || !iceCross(L, o, h)) continue;
+      a.hazards.splice(i, 1); const q = iceQ(L, h); a.events.push({ type: "frost", x: q.x, y: q.y, size: 1.2 }); if (!(z.sayT > a.now)) { z.sayT = a.now + 1; K.say(a, q.x, q.y - 1.6, "กำแพงกัน!", "#bfeaff"); } }
+  },
+  snowstep(a, K, z, dt) {                               // ลานน้ำแข็งจากก้าวเกล็ดหิมะ: ศัตรูในวงลื่นไถลไปทางสุ่มเป็นพัก ๆ (บอสไม่ลื่น)
+    z.sk = (z.sk || 0) - dt; if (z.sk > 0) return; z.sk = 0.6;
+    for (const m of a.monsters) if (live(m) && !iceBig(m) && !K.isBoss(m) && dist(m, z) < z.r && !(m.kx || m.ky)) { const an = a.rand() * 6.283; m.kx = Math.cos(an) * 5; m.ky = Math.sin(an) * 5; }
+  },
+  iceage(a, K, z, dt) {                                 // ยุคน้ำแข็ง: วงตามตัว แช่แข็งทุกตัวในวงแล้วตีซ้ำ ทุก 2 วิ (3 ครั้ง) · ตัวที่แข็งในวงรับดาเมจ 2 เท่า (ดู RACE.ice.hit)
+    const h = a.hero; if (h) { z.x = h.x; z.y = h.y; }
+    z.pt = (z.pt || 0) - dt; if (z.pt > 0 || z.pk >= 3) return; z.pt = 2; z.pk++;
+    const ms = a.monsters.filter(m => live(m) && dist(m, z) < z.r); for (const m of ms) K.freeze(m, 1.8); for (const m of ms) K.hit(a, m, z.pw * ICEAGE_K, 0, 0);
+    a.events.push({ type: "nova", x: z.x, y: z.y, size: z.r }, { type: "spikes", x: z.x, y: z.y, size: 4 });
   },
 };
 export const zone = (a, K, z, dt) => { const f = ZONE[z.bz]; return f ? !!f(a, K, z, dt) : false; };
@@ -231,6 +289,30 @@ const RACE = {
     hit(a, K, m, dmg) { return m.acidT > a.now ? dmg * 1.2 : dmg; },          // ถุยกรด: เกราะลด โดนแรงขึ้น
     kill(a, K, m) { if (m.inf > a.now && a.allies.length < 60) bug(a, K, m.x, m.y, 20, "แมลงเชื้อ"); },   // ติดเชื้อตายแล้วแตกเป็นแมลงฝ่ายเรา
     noPoison: true,                                                            // เปลือกแข็ง: ติดพิษไม่ได้
+  },
+  ice: {
+    tick(a, K, p, dt) {
+      a.stillT = Math.hypot(a.hvx || 0, a.hvy || 0) < 0.3 ? (a.stillT || 0) + dt : 0;            // ความนิ่ง: ยืนนิ่งครบ 1 วิ ระหว่างสู้ฟื้นมานา 3 เท่า
+      if (a.stillT >= 1 && !a.mpCalm) { const mx = manaMax(a.bag, p.lvl); a.mp = Math.min(mx, a.mp + manaRegen(a.bag, p.lvl) * 2 * dt); }
+      const t = iceTile(a, p.x, p.y); a.coldG = !!(ICE_GROUND[t] || (t >= 0 && t <= T.WATER && a.buff.bridge > 0) || a.zones.some(z => z.type === "frost" && dist(p, z) < z.r));   // เลือดเย็น: หิมะ น้ำแข็ง ลานน้ำแข็งของเรา
+      a.winter = !a.cave && clock(a.sim.t).season === 3;
+      if (!(a.buff.frostarmor > 0)) a.fsh = 0; else if ((a.faT = (a.faT || 0) - dt) <= 0) { a.faT = 0.35; const an = a.now * 7; a.events.push({ type: "frost", x: p.x + Math.cos(an) * 0.6, y: p.y - 0.7 + Math.sin(an) * 0.5, size: 0.5 }); }   // เกล็ดน้ำแข็งรอบตัวตอนมีเกราะ
+      for (const u of a.allies) if (u.anc && u.hp > 0 && (u.ancT -= dt) <= 0) {                   // ยักษ์บรรพชน: ทุบพื้นแช่แข็งเป็นวงทุก 3 วิ เมื่อมีศัตรูใกล้
+        if (!a.monsters.some(m => live(m) && dist(m, u) < 3.5)) { u.ancT = 0.3; continue; } u.ancT = 3;
+        a.byAlly = true; a.hitU = u; K.sweep(a, u.x, u.y, 3.5, u.pw * 1.8); a.byAlly = false; a.hitU = null;
+        for (const m of a.monsters) if (live(m) && dist(m, u) < 3.5) K.freeze(m, 1.5);
+        a.events.push({ type: "spikes", x: u.x, y: u.y, size: 3 }, { type: "nova", x: u.x, y: u.y, size: 3.5 });
+      }
+      a.frzT = (a.frzT || 0) - dt; if (a.frzT > 0) return; a.frzT = 1;                              // ศัตรูที่แข็งอยู่ใกล้ตัว: คืนมานา 2% ทุก 1 วิ
+      if (a.monsters.some(m => live(m) && !m.still && m.frozen > 0 && dist(m, p) < 10)) mana(a, 0.02);
+    },
+    mods(a, p, m) { if (a.coldG) m.taken *= 0.9; if (a.winter) m.skill *= 1.1; },                  // เลือดเย็น · ฤดูหนาว
+    hit(a, K, m, dmg) { return m.frozen > 0 && a.zones.some(z => z.bz === "iceage" && dist(m, z) < z.r) ? dmg * 1.6 : dmg; },   // ยุคน้ำแข็ง: ตัวที่แข็งในวง ×1.6 (รวมแช่แข็ง +25% เดิม = 2 เท่า)
+    hurt(a, K, m, dmg) {                                // เกราะน้ำค้างแข็ง: โล่ดูดดาเมจจนหมด · ใครตีเราเดินช้าลงครึ่งหนึ่งและตีช้าลง
+      if (!(a.buff.frostarmor > 0)) return dmg;
+      if (m && m.id !== undefined && m.hp > 0 && !m.pvp) { m.slow = Math.max(m.slow || 0, 3); m.cd = Math.max(0, m.cd || 0) + 0.5; }
+      if (!(a.fsh > 0)) return dmg; const s = Math.min(a.fsh, dmg); a.fsh -= s; if (s >= dmg) { const p = a.hero; K.say(a, p.x, p.y - 1.2, "เกราะน้ำแข็งรับไว้", "#bfeaff"); } return dmg - s;
+    },
   },
 };
 const raceOf = a => RACE[idOf(a)];
