@@ -2365,6 +2365,18 @@ function openHero(tab) {
 // แผงล่าง: เมนูไอคอน 7 หมวด แต่ละหมวดเปิดเป็นแผงการ์ด แตะหมวดเดิมซ้ำเพื่อพับแผงดูแผนที่
 const TABS = { city: ["เมือง", "city"], people: ["ประชากร", "people"], army: ["กองทัพ", "army"], diplo: ["การทูต", "diplo"], policy: ["ปกครอง", "policy"], trade: ["การค้า", "trade"], news: ["รายงาน", "news"] };
 const ALIAS = { build: "city", path: "army:path", world: "diplo" };
+// หน้าเมืองหน้าเดียว: แถบล่างเหลือ 4 ปุ่ม เรื่องเมืองทั้งหมดอยู่ใต้ปุ่ม "เมือง" แบ่ง 4 แท็บ (สร้าง ชาวเมือง คลัง ปกครอง)
+const CITYG = { city: ["สร้าง", "build"], people: ["ชาวเมือง", "people"], trade: ["คลัง", "gold"], policy: ["ปกครอง", "crown"] }, BAR = ["city", "army", "diplo", "news"];
+let cityLast = "city";
+const barOf = k => (CITYG[k] ? "city" : k);
+// ได้/ใช้ต่อวัน: จดของในคลังทุกชั่วโมงเกม แล้วคิดอัตราต่อวันจากช่วงที่มี (คำนวณบนเครื่องนี้ ไม่แตะระบบเกม)
+const flow = []; let flowNat = -1;
+function flowTick() {
+  if (me < 0) return; const nat = sim.nations[me]; if (flowNat !== me) { flow.length = 0; flowNat = me; }
+  const L = flow[flow.length - 1]; if (L && sim.t - L.t < 60 && sim.t >= L.t) return; if (L && sim.t < L.t) flow.length = 0;
+  flow.push({ t: sim.t, food: nat.food, wood: nat.wood, stone: nat.stone, iron: nat.iron, gold: nat.gold, tools: nat.tools || 0, bread: nat.bread || 0 }); if (flow.length > 25) flow.shift();
+}
+const flowRate = g => { if (flow.length < 3) return null; const a = flow[0], b = flow[flow.length - 1], dt = b.t - a.t; return dt >= 180 ? (b[g] - a[g]) / dt * CFG.DAY : null; };
 let tab = "city", sub = "", tabKey = "", sheetOpen = false, newsSeen = 0;
 const infoOpen = new Set();                          // คำอธิบาย "?" ที่ผู้เล่นเปิดค้างไว้ (คงไว้ตอนแผงวาดใหม่)
 const el = (tag, cls, html) => { const d = document.createElement(tag); if (cls) d.className = cls; if (html !== undefined) d.innerHTML = html; return d; };
@@ -2399,8 +2411,8 @@ function face(p) {
 }
 for (const id of ["card", "ctl", "pick", "login", "modebar", "news", "squadbar", "guide", "toast", "enter", "bSel"]) $(id).classList.add("ui");
 document.querySelector("header").classList.add("ui"); $("modedone").classList.add("go");
-Object.entries(TABS).forEach(([k, [label, icon]]) => {
-  const b = btn(`${ic(icon, 32)}<span>${label}</span><b class="bdg" hidden></b>`, () => { if (tab === k && sheetOpen) closeSheet(); else openTab(k); }); b._k = k; b.title = label;
+Object.entries(TABS).filter(([k]) => BAR.includes(k)).forEach(([k, [label, icon]]) => {
+  const b = btn(`${ic(icon, 32)}<span>${label}</span><b class="bdg" hidden></b>`, () => { if (barOf(tab) === k && sheetOpen) closeSheet(); else openTab(k === "city" ? cityLast : k); }); b._k = k; b.title = label;
   $("tabs").appendChild(b);
 });
 // ป้ายแดงบนแท็บ: นับเฉพาะเรื่องที่รอให้ผู้เล่นตัดสินใจ
@@ -2408,12 +2420,17 @@ function tabBadges() {
   const I = sim.realm.intr, n = {
     news: sim.news.reduce((a, x) => a + (x.nation === me && x.t > newsSeen), 0),
     diplo: sim.proposals.filter(p => p[1] === me).length + (I ? (!fedOf(sim, me) && I.feds.some(g => (g.inv || []).includes(me)) ? 1 : 0) + I.props.filter(P => !P.votes[me] && !(P.target === me && P.kind !== "lift")).length : 0),
-    trade: sim.offers.filter(o => o.from !== me && (o.to === -1 || o.to === me)).length,
+    city: sim.offers.filter(o => o.from !== me && (o.to === -1 || o.to === me)).length,
     army: sim.beasts.filter(b => b.target === me).length,
   };
   for (const b of $("tabs").children) { const v = n[b._k] || 0, e = b.querySelector(".bdg"), t = v > 99 ? "99+" : v ? String(v) : ""; if (e.textContent !== t) { e.textContent = t; e.hidden = !v; } }
 }
 function closeSheet() { sheetOpen = false; $("sheet").style.display = "none"; [...$("tabs").children].forEach(b => b.setAttribute("aria-pressed", false)); }
+function cityGroups(k) {                              // แถว 4 แท็บของหน้าเมือง
+  const g = $("cgrp"); g.innerHTML = ""; g.classList.toggle("on", !!CITYG[k]); $("sheet").classList.toggle("cg", !!CITYG[k]); if (!CITYG[k]) return;
+  cityLast = k; for (const [id, [label, icon]] of Object.entries(CITYG)) g.appendChild(btn(`${ic(icon, 20)}<span>${label}</span>`, () => openTab(id), { on: id === k }))._id = id;
+  g.appendChild(btn("×", closeSheet, { cls: "x", tip: "พับแผง" }));
+}
 $("sheetx").onclick = closeSheet;
 const when = t => { const c = clock(t); return `ปี ${c.year} วัน ${c.dayOfYear}`; };
 const KIND = { 1: "สนธิสัญญาไม่รุกราน", 2: "พันธมิตรทางทหาร" };
@@ -2435,8 +2452,8 @@ function openTab(k, s) {
   tab = k; sheetOpen = true; $("sheet").style.display = "flex";
   if (sel) { sel = null; renderCard(); }            // แผงล่างกับการ์ดไม่ซ้อนกัน
   if (k === "news") newsSeen = sim.t;
-  [...$("tabs").children].forEach(b => b.setAttribute("aria-pressed", b._k === k));
-  $("sheettitle").innerHTML = ic(TABS[k][1], 24) + TABS[k][0];
+  [...$("tabs").children].forEach(b => b.setAttribute("aria-pressed", b._k === barOf(k)));
+  $("sheettitle").innerHTML = CITYG[k] ? ic("city", 24) + "เมือง" : ic(TABS[k][1], 24) + TABS[k][0]; cityGroups(k);
   const draft = $("chatinp") ? $("chatinp").value : "", typing = document.activeElement && document.activeElement.id === "chatinp";
   const body = $("tabbody"), keep = body._k === k + sub ? body.scrollTop : 0; body._k = k + sub; body.innerHTML = ""; $("pills").innerHTML = "";
   const nat = sim.nations[me], again = () => openTab(k), P = PATHS[me];
@@ -2779,6 +2796,10 @@ function openTab(k, s) {
       if (R.hall.length) { sec("crown", "ทำเนียบผู้ยิ่งใหญ่"); for (const h of [...R.hall].reverse()) note("", `ฤดูกาลที่ ${h.season}`, `${sim.nations[h.nation].name} — ${h.how}`); }
     }
   } else if (k === "trade") {
+    { const L = nat.ledger || {}, sg = v => `${v > 0 ? "+" : ""}${Math.round(v || 0)}`, rows = [["food", "อาหาร"], ["wood", "ไม้"], ["stone", "หิน"], ["iron", "เหล็ก"], ["gold", "ทอง"], ["tools", "เครื่องมือ"], ["bread", "ขนมปัง"]];
+      sec("gold", "ได้/ใช้ต่อวัน", "ตัวเลขต่อวันคิดจากของในคลังช่วงที่คุณเปิดเกมอยู่ (เปิดเกมไว้สักพักตัวเลขจะขึ้น) · ทองเมื่อวานแยกตามที่มาและที่ไป");
+      add(el("div", "chips flow", `<b class="fl">${ic("gold", 18)}ทองเมื่อวาน</b>${tchip(`รายได้ ${sg(L.tax)}`)}${tchip(`ซื้อขาย ${sg(L.trade)}`)}${tchip(`ปล้น ${sg(L.loot)}`)}${tchip(`ค่าใช้จ่าย ${sg(L.upkeep)}`, (L.upkeep || 0) < 0 ? "no" : "")}`));
+      const fl = add(el("div", "chips flow")); for (const [g, nm] of rows) { const r = flowRate(g); fl.insertAdjacentHTML("beforeend", chip(g, `${num(nat[g] || 0)} <small>${r === null ? "· รอข้อมูล" : `${r >= 0 ? "▲+" : "▼"}${Math.round(r)}/วัน`}</small>`, nm, r !== null && r < -1 ? "no" : "")); } }
     const mk = hasMarket(sim, nat);
     sec("trade", "ตลาด", `ซื้อขายกับตลาดกลาง ราคาขึ้นลงตามของในตลาด (▲ แพง ▼ ถูก) · ความจุคลังชนิดละ ${capacity(sim, nat)} เกินแล้วเน่า · อัตโนมัติ: แตะวนเลือก ขายเมื่อเกิน 100 → ขายเมื่อเกิน 200 → ซื้อให้ถึง 20 → ปิด`, `${chip("gold", num(nat.gold), "ทองในคลัง")}${tchip(`จุ ${capacity(sim, nat)}`)}`);
     if (!mk) note("bad", "ยังไม่มีตลาด", "สร้างตลาดก่อนจึงซื้อขายได้").appendChild(btn(`${ic("build")}สร้างตลาด`, () => setMode({ type: "build", kind: "market" }), { cls: "go" }));
@@ -3034,7 +3055,7 @@ function renderUI(c) {
     const ah = al.map(a => { const info = a[0].startsWith("info"), icn = info ? a[0].split(":")[1] || "info" : a[0]; return `<span class="alert ${info ? "info" : ""}" data-go="${a[2]}">${ic(icn)}${a[1]}</span>`; }).join("");
     if ($("alerts")._h !== ah) { $("alerts").innerHTML = ah; $("alerts")._h = ah; }
     if (sheetOpen && !act.hero && KEY[tab]() !== tabKey) openTab(tab);
-    tabBadges();
+    tabBadges(); flowTick();
     music(night);
   }
   $("feed").innerHTML = act.hero ? "" : sim.log.slice(-3).map(l => `<div><b style="color:${sim.nations[l.nation].color}">${sim.nations[l.nation].name}</b> ${l.text}</div>`).join("");
@@ -3057,7 +3078,7 @@ const guideSave = () => { try { localStorage.setItem("seven-guide", JSON.stringi
 // แต่ละขั้น: [ชื่อ, ทิปบรรทัดเดียว (ข้อความหรือฟังก์ชัน), เสร็จหรือยัง, ปุ่มที่ต้องกดต่อ (ลูกศรชี้)]
 const tabBtn = k => [...$("tabs").children].find(b => b._k === k);
 // ชี้ทีละชั้น: แท็บเมือง → ปุ่มหน้าย่อย → ปุ่มในแผง
-const cityStep = (id, want) => () => !sheetOpen || tab !== "city" ? tabBtn("city") : sub !== id ? [...$("pills").children].find(b => b._id === id) : document.querySelector(want);
+const cityStep = (id, want) => () => !sheetOpen || !CITYG[tab] ? tabBtn("city") : tab !== "city" ? [...$("cgrp").children].find(b => b._id === "city") : sub !== id ? [...$("pills").children].find(b => b._id === id) : document.querySelector(want);
 const heroBtn = id => () => (act.hero ? $(id) : $("enter"));
 const GUIDE = [
   ["เปิดดูเมือง", "แตะแท็บ “เมือง” ที่แถบล่าง", () => guide.f.city, () => tabBtn("city")],
@@ -3070,7 +3091,7 @@ const GUIDE = [
   ["เปิดสมาคมนักล่า", () => (act.hero ? "กด “สมาคม” ดูภารกิจประจำวัน" : "เข้าร่างแล้วเปิดสมาคม"), () => guide.f.hunt, heroBtn("bHunt")],
   ["กลับเมืองเอง", () => (act.hero ? "กด “กลับเมือง” ให้เดินกลับเอง" : "เข้าร่างแล้วลองกดกลับเมือง"), () => guide.f.home, heroBtn("bHome")],
   ["ลองหอคอย", "ไปหน้าประตูปราสาท แล้วเข้าหอคอย", () => guide.f.tower || HN.H(act.bag).tower > 1, () => (act.hero && $("cave").style.display !== "none" ? $("cave") : null)],
-  ["ดูตลาดกลาง", () => (act.hero ? "กลับโหมดปกครอง แล้วเปิดการค้า" : "เปิดแท็บ “การค้า” ดูตลาดกลาง"), () => guide.f.trade, () => (act.hero ? $("leave") : tabBtn("trade"))],
+  ["ดูตลาดกลาง", () => (act.hero ? "กลับโหมดปกครอง แล้วเปิดการค้า" : "เปิดแท็บ “เมือง” แล้วแตะ “คลัง” ดูตลาดกลาง"), () => guide.f.trade, () => (act.hero ? $("leave") : !sheetOpen || !CITYG[tab] ? tabBtn("city") : [...$("cgrp").children].find(b => b._id === "trade"))],
 ];
 let gTarget = null, gSeen = "";
 function guideAim(t) {
