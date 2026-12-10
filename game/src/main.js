@@ -78,13 +78,13 @@ const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
-const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && act.cave.inst.run ? [act.cave.inst.run, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p), au: auPack() });
+const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) ? [act.cave.inst.run || act.cave.inst.arid, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p), au: auPack() });
 // ออร่าปาร์ตี้จากแผนภูมิวิญญาณ (ทัพปาร์ตี้ คุ้มกัน) ส่งให้เพื่อนรอบตัว
 const auPack = () => { const r = SOUL.soulFx(HN.H(act.bag)).r, A = Math.min(2, r.aura | 0), E = Math.min(2, r.escort | 0); return A || E ? [A, E] : undefined; };
 // รับออร่าจากเพื่อนที่อยู่ใกล้ (พันธมิตรบนแผนที่ หรือปาร์ตี้เดียวกันในดันเจี้ยน) · ไม่ซ้อนกัน เอาค่าสูงสุด
 function partyAura() {
   const p = act.hero; if (!p || !net) { act.pAura = null; return; }
-  const rid = act.cave && act.cave.inst && act.cave.inst.run; let at = 0, dr = 0;
+  const rid = act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid); let at = 0, dr = 0;
   for (const q of sim.people) { if (!q.controlled || !q.alive || q.nation === me || !q.rh || !Array.isArray(q.rh.au)) continue;
     const cv = q.rh.cv, pos = rid ? (cv && cv[0] === rid ? [cv[1], cv[2]] : null) : (!cv && allied(sim, me, q.nation) ? [q.x, q.y] : null);
     if (!pos || Math.hypot(pos[0] - p.x, pos[1] - p.y) > 6) continue; at = Math.max(at, 0.03 * q.rh.au[0]); dr = Math.max(dr, 0.05 * q.rh.au[1]); }
@@ -855,7 +855,7 @@ function drawCave(c) {
   const ents = [{ y: h0.y, p: h0 }];
   for (const m of act.monsters) if (!m.pvp) ents.push({ y: m.y, m });
   shadeLod = act.allies.length <= 60; for (const m of act.allies) ents.push({ y: m.y, m, ally: true });
-  const rid = C.inst && C.inst.run;                // เพื่อนร่วมปาร์ตี้ที่อยู่ในถ้ำเดียวกัน
+  const rid = C.inst && (C.inst.run || C.inst.arid);                // เพื่อนร่วมปาร์ตี้ หรือคู่ดวล ที่อยู่ในถ้ำเดียวกัน
   if (rid) remoteArmy(ents, rid, null);             // กองทัพของเพื่อนในถ้ำปาร์ตี้
   if (rid) for (const q of sim.people) if (q.controlled && q.alive && q.nation !== me && q.cls && q.rh && q.rh.cv && q.rh.cv[0] === rid) { const g = Object.create(q); g.x = q.rh.cv[1]; g.y = q.rh.cv[2]; ents.push({ y: g.y, p: g, mate: q }); }
   ents.sort((a, b) => a.y - b.y);
@@ -1017,6 +1017,7 @@ function caveUi() {
 document.getElementById("cave").onclick = () => {
   const h = act.hero; if (!h) return;
   if (act.cave && act.cave.inst && act.cave.inst.red && !act.cave.won && h.hp > 0) { toast("เกตแดง: ออกไม่ได้จนกว่าจะล้มบอส", "bad"); return; }
+  if (duel && act.cave && act.cave.inst && act.cave.inst.duel === duel.id) { choose("ยอมแพ้การดวล?", "ออกจากสนามตอนนี้ถือว่าแพ้ ของและเลเวลไม่หาย", [{ html: "<b>ยอมแพ้</b>", fn: () => net && net.duel({ type: "duelEnd", id: duel.id }) }, { html: "<b>สู้ต่อ</b>", fn: () => {} }], () => {}); return; }
   if (act.cave) { const rid = act.cave.inst && act.cave.inst.run; if (rid) { order({ type: "runLeave", nation: me, id: rid }, () => {}); party.last = null; party.pend = party.unack = 0; } leaveCave(act); toast("ออกจากถ้ำแล้ว"); }
   else if (e_cave_text().startsWith("บุก")) {
     const CV = civic(sim), i = CV.ruins.findIndex(r => r.ready <= sim.t && Math.hypot(r.x + 0.5 - h.x, r.y + 0.5 - h.y) < 4); if (i < 0) return; const lvl = 4 + threat(sim) * 2;
@@ -1555,6 +1556,7 @@ function openHunter(page) {
   choose(`สมาคมนักล่า · ระดับ ${HN.HRANKS[r]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}`, `แต้มสมาคม ${h.rep}${next ? ` (ระดับถัดไป ${next})` : " (สูงสุด)"} · ล่าไปแล้ว ${h.kills} ตัว · ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50% แต้ม +2)${sets.length ? " · ชุด: " + sets.join(", ") : ""} · ระดับยิ่งสูงโจมตียิ่งแรง (+2% ต่อระดับ)`, [
     ...(h.lvls >= 1 && !h.cb ? [{ html: `<b>รับของชดเชยการรีเซ็ตโลก</b><span>${hero ? `กู้เลเวลร่างนี้เป็น ${Math.max(hero.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · แต้มสกิล 2 แต้ม · ${PATHS[me].unit.name} 3 หน่วยและเสบียงให้เมือง · รับได้ครั้งเดียว` : "ต้องอยู่ในร่างผู้กล้า"}</span>`, off: !hero, fn: () => comeback() }] : []),
     ...qs.map((q, i) => ({ html: `<b>${q.done ? "✔ " : ""}ภารกิจ: ${HN.questText(q)}</b><span>${q.done ? "รับรางวัลแล้ว" : `${Math.min(q.have, q.need)}/${q.need} · รางวัล ${q.gold} ทอง แต้มสมาคม ${q.rep}${q.have >= q.need ? " · แตะเพื่อรับ" : ""}`}</span>`, off: q.done || q.have < q.need, fn: () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); } re()(); } })),
+    { html: `<b>สนามประลอง · ท้าดวล</b><span>ดวลกับเพื่อนด้วยเลเวลและของจริง แพ้ไม่ตาย ของไม่ตก · ชนะ ${h.dw || 0} แพ้ ${h.dl || 0}</span>`, fn: () => duelPick() },
     { html: `<b>หน้าต่างสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} อึด ${h.st.vit} ว่องไว ${h.st.agi} ปัญญา ${h.st.int} สัมผัส ${h.st.per}</span>`, fn: () => openStatUI(() => openHunter()) },
     { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
     { html: `<b>แผนภูมิวิญญาณ</b><span>เหลือ ${HN.skillLeft(h)} แต้ม · 5 สาย 65 จุด</span>`, fn: () => openHunter("tree") },
@@ -3233,6 +3235,7 @@ function frameBody(now) {
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
     input.sprint = shiftOn || !!(stick && stick.run); actUpdate(act, stopT > 0 ? (stopT -= dt, dt * 0.08) : dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.trk = -1; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
+    else if (net && duel) { net.duel({ type: "duelEnd", id: duel.id }); duel = null; }      // ออกจากร่างกลางการดวล: ยอมแพ้
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
     if (net && act.hero && now - heroAt > 200) { heroAt = now; partyAura(); net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
     const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร
@@ -3317,11 +3320,51 @@ function startSolo() {
 /* ---------- โหมดหลายคน ---------- */
 // ร่างที่ผู้เล่นประเทศอื่นสิงอยู่ กลายเป็นเป้าโจมตีได้ (ยกเว้นประเทศที่มีสนธิสัญญา) ความเสียหายส่งให้เครื่องของเขาตัดสิน
 // ใครอยู่ในถ้ำ/ดันเจี้ยน (เราหรือเขา) ตีกันไม่ได้: พิกัดในถ้ำไม่ใช่พิกัดโลก และคนในถ้ำมองไม่เห็นคนข้างนอก
-let pvpAt = 0, pvpWarnAt = 0;
+let pvpAt = 0, pvpWarnAt = 0, duel = null;       // duel = { id, foe, t0 } การดวลในสนามประลองที่กำลังเล่น
+// สนามประลอง: ใช้เลเวล ของ สกิล และกองทัพจริงของเรา · แพ้ไม่ตาย ของไม่ตก
+function duelPick() {
+  if (!net) return toast("สนามประลองใช้ได้ในห้องออนไลน์", "bad"); if (!act.hero) return toast("เข้าร่างผู้กล้าก่อน", "bad"); if (act.cave) return toast("ออกจากถ้ำหรือด่านที่อยู่ก่อน", "bad");
+  const L = sim.people.filter(q => q.controlled && q.alive && q.nation !== me && q.cls);
+  choose("สนามประลอง · ท้าดวล", L.length ? "เลือกคู่ดวล ใช้เลเวล ของ และสกิลจริงของทั้งคู่ · แพ้ไม่ตาย ของไม่ตก" : "ยังไม่มีผู้เล่นอื่นเข้าร่างผู้กล้าอยู่ตอนนี้", [
+    ...L.map(q => ({ html: `<b>${sim.nations[q.nation].name} · ${q.name}</b><span>เลเวล ${q.lvl} · ${CLASSES[q.cls] ? CLASSES[q.cls].name : ""}</span>`, fn: () => { net.duel({ type: "duel", to: q.nation }); toast("ส่งคำท้าแล้ว รออีกฝ่ายตอบรับ"); } })),
+    { html: "<b>ปิด</b>", fn: () => {} }], () => {});
+}
+function duelMsg(m) {
+  if (m.type === "duelNo") return toast(m.text || "คำท้าถูกปฏิเสธ", "bad");
+  if (m.type === "duelAsk") {
+    if (!act.hero || act.cave) { net.duel({ type: "duelAns", id: m.id, ok: 0 }); return toast(`${m.name} ท้าดวล แต่ตอนนี้เรารับไม่ได้ (ต้องอยู่ในร่างผู้กล้าและไม่อยู่ในถ้ำ)`); }
+    sfx("good"); return choose(`${m.name} ท้าดวล!`, "เข้าสนามประลองด้วยเลเวล ของ และสกิลจริงของเรา · แพ้ไม่ตาย ของไม่ตก", [{ html: "<b>รับคำท้า</b>", fn: () => net.duel({ type: "duelAns", id: m.id, ok: act.hero && !act.cave ? 1 : 0 }) }, { html: "<b>ปฏิเสธ</b>", fn: () => net.duel({ type: "duelAns", id: m.id, ok: 0 }) }], () => net.duel({ type: "duelAns", id: m.id, ok: 0 }));
+  }
+  if (m.type === "duelGo") {
+    const h = act.hero; if (!h || act.cave) return net.duel({ type: "duelEnd", id: m.id });
+    closeSheet(); duel = { id: m.id, foe: m.foe, t0: performance.now() + 4000 };
+    enterCave(act, 7000 + m.id % 40, 1, "สนามประลอง", { tag: "arena", duel: m.id, arid: 5e8 + m.id, side: m.side, lvl: h.lvl });
+    h.hp = maxHp(act, h); act.mp = SK.manaMax(act.bag, h.lvl);
+    return toast(`ดวลกับ${sim.nations[m.foe].name} · เริ่มใน 4 วินาที`, "good");
+  }
+  if (m.type === "duelEnd") {
+    const mine = duel && duel.id === m.id; if (!mine) return; duel = null;
+    if (act.cave && act.cave.inst && act.cave.inst.duel === m.id) leaveCave(act);
+    const h = act.hero, hh = HN.H(act.bag); if (h) h.hp = maxHp(act, h);
+    if (m.win === me) { hh.dw = (hh.dw || 0) + 1; sfx("level"); toast(`ชนะการดวล! (ชนะ ${hh.dw} แพ้ ${hh.dl || 0})`, "good"); } else { hh.dl = (hh.dl || 0) + 1; toast(`แพ้การดวล ของและเลเวลไม่หาย (ชนะ ${hh.dw || 0} แพ้ ${hh.dl})`, "bad"); }
+    saveBag();
+  }
+}
+act.onDuelLose = () => { if (net && duel) net.duel({ type: "duelEnd", id: duel.id }); };
 const rhCave = p => !!(p.rh && (p.rh.ic || p.rh.cv));       // ผู้เล่นคนนั้นอยู่ในถ้ำ (ic) หรือดันเจี้ยนปาร์ตี้ (cv)
 function syncRivals() {
   const h = act.hero, now = performance.now();
-  if (act.cave) { for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1); return; }
+  if (act.cave) {
+    const ar = duel && act.cave.inst && act.cave.inst.duel === duel.id ? act.cave.inst.arid : 0, p = ar && sim.people.find(q => q.controlled && q.alive && q.nation === duel.foe && q.rh && q.rh.cv && q.rh.cv[0] === ar);
+    let m = act.monsters.find(q => q.pvp);
+    if (!p) { for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1); }
+    else { if (!m) { m = { id: 100000 + p.id, kind: "rival", lvl: p.lvl, x: 0, y: 0, hp: 1, max: 1, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pvp: p.id }; act.monsters.push(m); }
+      m.x = p.rh.cv[1]; m.y = p.rh.cv[2]; m.max = p.rh.max || 100; m.hp = Math.max(1, p.rh.hp || 1); m.lvl = p.lvl;
+      if (now < duel.t0) m.pvpDmg = 0; else if (m.pvpDmg > 0 && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg)); m.pvpDmg = 0; } }
+    if (duel && now > duel.t0 && !duel.go) { duel.go = 1; toast("เริ่มดวล!", "good"); sfx("level"); }
+    return;
+  }
+  if (duel) { net.duel({ type: "duelEnd", id: duel.id }); duel = null; }      // หลุดออกจากสนามกลางคัน: ถือว่ายอมแพ้
   for (const p of sim.people) {
     if (!p.controlled || !p.alive || p.nation === me || !p.cls || !p.rh || rhCave(p) || allied(sim, me, p.nation)) continue;
     let m = act.monsters.find(q => q.pvp === p.id);
@@ -3358,8 +3401,10 @@ function startNet(room, name, pin) {
     claimed(m) { if (m.ok) { rule(m.nation); toast("เริ่มปกครองแล้ว เพื่อนเข้าห้องเดียวกันด้วยรหัสห้องนี้"); incarnate(); } else pickNation("ประเทศนั้นมีคนเลือกไปแล้ว เลือกประเทศอื่น"); },
     players() { if ($("pick").style.display !== "none" && me < 0) pickNation(); },
     cmd() {},
+    duel(m) { duelMsg(m); },
     down(text) { toast(text); },
     pvp(m) {                                       // ถูกผู้เล่นอื่นตี: ไม่รับตอนเราอยู่ในถ้ำ หรือคนตีอยู่ไกลเกินจริง
+      if (m.duel) { if (duel && duel.id === m.duel && act.cave && performance.now() >= duel.t0) strike(act, m.dmg, m.by); return; }
       const h = act.hero; if (!h || act.cave || (Number.isFinite(m.x) && Number.isFinite(m.y) && Math.hypot(m.x - h.x, m.y - h.y) > 18)) return;
       strike(act, m.dmg, m.by); const now = performance.now(); if (act.hero && now - pvpWarnAt > 8000) { pvpWarnAt = now; toast(`โดน${m.by}โจมตี!`, "bad"); }
     },
@@ -3490,4 +3535,4 @@ function weekClaim(t, prev) {
   });
 }
 $("bWeek").onclick = () => weekOpen();
-window.__game = { EX, HN, sim, cam, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, tower: enterTower, gate: enterGate, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; } };
+window.__game = { EX, HN, sim, cam, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, tower: enterTower, gate: enterGate, duelPick, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; } };

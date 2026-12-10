@@ -205,10 +205,10 @@ export class World extends DurableObject {
     if (num(h.max)) o.max = clamp(Math.round(h.max), 1, 200000);
     if (num(h.hp)) o.hp = clamp(Math.round(h.hp), 0, o.max || 200000);
     if (num(h.lvl) && h.lvl > (p.lvl || 1) && now - (c.lvlAt || 0) > 1500) {
-      const pl = this.players[c.name], had = Math.max(pl && pl.save && pl.save.bag && pl.save.bag.h ? Math.min(200, (pl.save.bag.h.lvls || 0) + 1) : 1, (pl && (pl.grant || pl.lvOk)) || 0);   // เลเวลที่เคยไปถึงแล้วกู้คืนได้ทันที
+      const pl = this.players[c.name], had = Math.max(pl && pl.save && pl.save.bag && pl.save.bag.h ? Math.min(300, (pl.save.bag.h.lvls || 0) + 1) : 1, (pl && (pl.grant || pl.lvOk)) || 0);   // เลเวลที่เคยไปถึงแล้วกู้คืนได้ทันที
       o.lvl = h.lvl <= had ? Math.floor(h.lvl) : (p.lvl || 1) + 1; c.lvlAt = now;
     }
-    if (num(h.xp)) o.xp = clamp(h.xp, 0, 1e6);
+    if (num(h.xp)) o.xp = clamp(h.xp, 0, 1e8);
     for (const k of ["fx", "fy"]) if (num(h[k])) o[k] = clamp(h[k], -1, 1);
     o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0; if (h.fm === 1 || h.fm === 2) o.fm = h.fm;   // ร่างแปลง: 1 อสูร 2 มังกร
     if (typeof h.wc === "string" && Object.hasOwn(CLASSES, h.wc)) o.wc = h.wc;      // อาวุธรองที่สลับถืออยู่ (ให้เพื่อนเห็น ไม่เปลี่ยนอาชีพของร่าง)
@@ -246,7 +246,7 @@ export class World extends DurableObject {
     // ลูกน้องถาวร: ทหารเงา ศพคืนชีพ โกเลม แมลงสาบ (เก็บเฉพาะค่าที่ใช้ และจำกัดจำนวน)
     const SUM = ["shadow", "undead", "golem", "roach", "fire"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 400).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
       const o = { sum: SUM.includes(u.sum) ? u.sum : "shadow", kind: u.kind.slice(0, 16), name: String(u.name || "").slice(0, 40), max: int(u.max, 1, 2e5), dmg: clamp(Number(u.dmg) || 1, 1, 2e4), speed: clamp(Number(u.speed) || 2.5, 0.5, 8) };
-      if (typeof u.tint === "string") o.tint = u.tint.slice(0, 12); if (u.dead) o.dead = true; if (u.in) o.in = true; if (u.lvl0) o.lvl0 = int(u.lvl0, 1, 200); if (u.elite) o.elite = true; return o; });
+      if (typeof u.tint === "string") o.tint = u.tint.slice(0, 12); if (u.dead) o.dead = true; if (u.in) o.in = true; if (u.lvl0) o.lvl0 = int(u.lvl0, 1, 300); if (u.elite) o.elite = true; return o; });
     const f = d.fog, fog = f && typeof f.k === "string" && typeof f.d === "string" && f.d.length <= 4000 && /^[A-Za-z0-9+/=]*$/.test(f.d) ? { k: f.k.slice(0, 40), d: f.d } : pl.save && pl.save.fog ? pl.save.fog : undefined;   // แผนที่ที่สำรวจแล้ว
     return { bag, army, fog };
   }
@@ -366,7 +366,29 @@ export class World extends DurableObject {
         this.cast({ type: "hero", id: p.id, h }, ws);
         return;
       }
+      case "duel": {                                 // ท้าดวลในสนามประลอง: ส่งคำท้าให้อีกฝ่าย
+        const to = Math.floor(Number(m.to)), now = Date.now(), D = this.duels || (this.duels = new Map());
+        for (const [id, d] of D) if (d.state === "ask" && now - d.at > 30000) D.delete(id);
+        if (c.nation < 0 || to === c.nation || !this.heroOf(c.nation) || now - (c.duelAt || 0) < 3000) return;
+        const busy = k => [...D.values()].some(d => d.a === k || d.b === k);
+        if (!this.heroOf(to) || ![...this.conns.values()].some(oc => oc.nation === to)) return this.send(ws, { type: "duelNo", text: "อีกฝ่ายยังไม่ได้เข้าร่างผู้กล้า" });
+        if (busy(c.nation) || busy(to)) return this.send(ws, { type: "duelNo", text: "มีคำท้าหรือการดวลค้างอยู่ รอสักครู่" });
+        c.duelAt = now; const id = (this.duelId = (this.duelId || 0) + 1); D.set(id, { a: c.nation, b: to, state: "ask", at: now });
+        for (const [o, oc] of this.conns) if (oc.nation === to) this.send(o, { type: "duelAsk", id, from: c.nation, name: c.name });
+        return;
+      }
+      case "duelAns": {
+        const did = Math.floor(Number(m.id)), D = this.duels, d = D && D.get(did); if (!d || d.state !== "ask" || d.b !== c.nation) return;
+        if (!m.ok || !this.heroOf(d.a) || !this.heroOf(d.b)) { D.delete(did); for (const [o, oc] of this.conns) if (oc.nation === d.a) this.send(o, { type: "duelNo", text: `${c.name} ไม่รับคำท้า` }); return; }
+        d.state = "on"; d.at = Date.now();
+        for (const [o, oc] of this.conns) if (oc.nation === d.a || oc.nation === d.b) this.send(o, { type: "duelGo", id: did, foe: oc.nation === d.a ? d.b : d.a, side: oc.nation === d.a ? 0 : 1 });
+        return;
+      }
+      case "duelEnd": { this.duelOver(Math.floor(Number(m.id)), c.nation); return; }      // ฝ่ายที่ส่งมาคือผู้แพ้ (ล้มหรือยอมแพ้)
       case "pvp": {                                  // ผู้เล่นโจมตีร่างของผู้เล่นอีกคน: ส่งต่อให้เครื่องของผู้ถูกตีตัดสิน
+        const du = this.duels && [...this.duels.entries()].find(([, d]) => d.state === "on" && (d.a === c.nation || d.b === c.nation));
+        if (du) { const foe = du[1].a === c.nation ? du[1].b : du[1].a, now = Date.now(); if (now - (c.pvpAt || 0) < 60) return; c.pvpAt = now;
+          const dmg = clamp(Number(m.dmg) || 0, 1, 1e8); for (const [o, oc] of this.conns) if (oc.nation === foe) this.send(o, { type: "pvp", dmg, by: c.name, duel: du[0] }); return; }
         const me = c.nation >= 0 && !c.cave && this.heroOf(c.nation); if (!me) return;     // คนตีอยู่ในถ้ำ: พิกัดในถ้ำไม่ใช่พิกัดโลก ตีคนข้างนอกไม่ได้
         const p = this.sim.people.find(q => q.id === m.to && q.controlled && q.alive), now = Date.now();
         if (!p || p.nation === c.nation || allied(this.sim, c.nation, p.nation)) return;
@@ -396,9 +418,18 @@ export class World extends DurableObject {
     }
   }
 
+  // จบการดวล: loser = ประเทศที่แพ้ · แจ้งทั้งสองฝ่ายและประกาศในแชต
+  duelOver(id, loser) {
+    const D = this.duels, d = D && D.get(id); if (!d || (d.a !== loser && d.b !== loser)) return; D.delete(id);
+    if (d.state !== "on") return;
+    const win = d.a === loser ? d.b : d.a, nm = k => { const e = Object.entries(this.players).find(([, p]) => p.nation === k); return e ? e[0] : "?"; };
+    for (const [o, oc] of this.conns) if (oc.nation === d.a || oc.nation === d.b) this.send(o, { type: "duelEnd", id, win });
+    const msg = { type: "chat", name: "สนามประลอง", nation: -1, text: `${nm(win)} ชนะ ${nm(loser)} ในการดวล`, at: Date.now() }; this.chat.push(msg); if (this.chat.length > 40) this.chat.shift(); this.cast(msg);
+  }
   onClose(ws) {
     const c = this.conns.get(ws); if (!c) return;
     this.conns.delete(ws);
+    if (this.duels && c.nation >= 0 && ![...this.conns.values()].some(oc => oc.nation === c.nation)) for (const [id, d] of [...this.duels]) if (d.a === c.nation || d.b === c.nation) { if (d.state === "on") this.duelOver(id, c.nation); else this.duels.delete(id); }
     if (c.nation >= 0) {
       this.apply({ type: "release", nation: c.nation }, c.nation);
       this.apply({ type: "join", nation: c.nation, online: false }, c.nation);

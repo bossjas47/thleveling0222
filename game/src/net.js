@@ -35,6 +35,7 @@ export function createNet(sim, on) {
     if (m.type === "kicked") { net.closed = true; return on.kicked(m.text); }
     if (m.type === "denied") { net.closed = true; return on.kicked(m.text); }
     if (m.type === "error") return on.down(m.text);
+    if (typeof m.type === "string" && m.type.startsWith("duel")) return on.duel && on.duel(m);
     if (m.type === "players") { net.players = m.players; return on.players(); }
     if (m.type === "unclaimed") { net.nation = -1; return on.unclaimed && on.unclaimed(); }
     if (m.type === "claimed") { if (m.ok) net.nation = m.nation; else net.players = m.players; return on.claimed(m); }
@@ -63,6 +64,7 @@ export function createNet(sim, on) {
   net.hero = h => send({ type: "hero", h });
   net.pvp = (to, dmg) => send({ type: "pvp", to, dmg });
   net.save = data => send({ type: "save", data });
+  net.duel = o => send(o);
   net.grantOk = () => send({ type: "grantOk" });
   net.chat = text => send({ type: "chat", text });
   net.ping = (x, y) => send({ type: "ping", x, y });

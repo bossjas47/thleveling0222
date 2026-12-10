@@ -177,7 +177,7 @@ export const WEAPONS = [];
 // ของคราฟรหัส id ที่เลเวล lvl (ไม่ต่ำกว่าเลเวลฐานของขั้นวัสดุ = ขั้น × 2) · ค่าพลังโตตามเลเวลแบบเดียวกับของดรอป
 export function craftItem(id, lvl) {
   const i = Math.floor(id / 10), j = id % 10, ty = WTYPES[i], tr = WTIERS[j]; if (!ty || !tr) return null;
-  const L = Math.max((j + 1) * 2, Math.min(200, lvl | 0)), k = [1, 1.6, 2.4, 3.6][tr.q] * (1 + L * 0.25), q = CRAFT_RANK[j], item = { slot: ty.slot, q, ty: i, gv: 2, lvl: L, name: `${ty.name}${tr.name}`, craft: id };
+  const L = Math.max((j + 1) * 2, Math.min(300, lvl | 0)), k = [1, 1.6, 2.4, 3.6][tr.q] * (1 + L * 0.25), q = CRAFT_RANK[j], item = { slot: ty.slot, q, ty: i, gv: 2, lvl: L, name: `${ty.name}${tr.name}`, craft: id };
   for (const s of ["atk", "def", "hp"]) if (ty[s]) item[s] = Math.round(k * ty[s]);
   const fx = craftAffixes(id, ty.slot, q); if (Object.keys(fx).length) item.fx = fx;     // ค่าเสริมของคราฟคงที่ตามรหัสของ
   elSync(item);                                     // ขั้นเกล็ดมังกรและเทพประทาน (แรงค์ A–S) ของอาวุธมีธาตุประจำ

@@ -911,7 +911,7 @@ export function applyHero(s, p, h) {
   const n = s.world.n;
   if (num(h.x) && num(h.y)) { p.x = Math.max(1, Math.min(n - 2, h.x)); p.y = Math.max(1, Math.min(n - 2, h.y)); }
   if (num(h.hp)) p.hp = h.hp;
-  if (num(h.lvl)) p.lvl = Math.max(1, Math.min(200, Math.floor(h.lvl)));   // เพดานเลเวลร่าง = LV_CAP ใน hunter.js
+  if (num(h.lvl)) p.lvl = Math.max(1, Math.min(300, Math.floor(h.lvl)));   // เพดานเลเวลร่าง = LV_CAP ใน hunter.js
   if (num(h.xp)) p.xp = Math.max(0, h.xp);
 }
 // ลายนิ้วมือของสถานะ ใช้ตรวจว่าโลกบนเครื่องผู้เล่นยังตรงกับเซิร์ฟเวอร์

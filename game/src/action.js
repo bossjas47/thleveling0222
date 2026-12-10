@@ -269,13 +269,17 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   const reach = new Uint8Array(n * n), st = [Math.floor(CAVE_IN.y) * n + Math.floor(CAVE_IN.x)]; reach[st[0]] = 1;
   while (st.length) { const i = st.pop(); for (const j of [i - 1, i + 1, i - n, i + n]) if (!reach[j] && passable(tile[j])) { reach[j] = 1; st.push(j); } }
   for (let i = 0; i < n * n; i++) if (passable(tile[i]) && !reach[i]) tile[i] = T.MOUNT;      // พื้นที่ปิดตาย เดินไปไม่ถึง: ให้เป็นเนินเขา
+  const arena = inst && inst.tag === "arena", ACX = CAVE_CX, ACY = O + S / 2;      // สนามประลอง: ลานกลมโล่ง ไม่มีมอน
+  if (arena) for (let y = O; y < O + S; y++) for (let x = O; x < O + S; x++) { const i = y * n + x, d = Math.hypot(x + 0.5 - ACX, y + 0.5 - ACY);
+    if (d < 13) { if (!passable(tile[i])) tile[i] = th.floor; elev[i] = SEA + 0.04; reach[i] = 1; } else { tile[i] = d < 14.5 || hash(x, y, ns + 9) < 0.3 ? T.PEAK : T.MOUNT; elev[i] = SEA + 0.25; reach[i] = 0; } }
   const spot = (x, y) => { for (let r = 0; r < 24; r += 0.5) for (let k = 0; k < Math.max(1, r * 6); k++) { const an = k / Math.max(1, r * 6) * 6.283, qx = x + Math.cos(an) * r, qy = y + Math.sin(an) * r;
     if (inside(qx | 0, qy | 0) && reach[(qy | 0) * n + (qx | 0)]) return { x: (qx | 0) + 0.5, y: (qy | 0) + 0.5 }; } return { ...CAVE_IN }; };
   for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
   a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0;
   a.cave = { n, tile, elev, temp, lay, theme: th.name, o: O, size: S, idx, floor, name, back: { x: p.x, y: p.y }, exit: { ...CAVE_EXIT }, boss: { ...CAVE_BOSS }, won: false, inst: inst || null };
   a.raidTank = null; a.raidSeal = false;
-  p.x = CAVE_IN.x; p.y = CAVE_IN.y; a.allies.forEach((u, i) => { u.x = CAVE_IN.x - 1 + (i % 3); u.y = CAVE_IN.y + 1; });
+  p.x = CAVE_IN.x; p.y = CAVE_IN.y; if (arena) { p.x = ACX + (inst.side ? 8 : -8); p.y = ACY; a.cave.exit = { x: -99, y: -99 }; a.cave.boss = { x: ACX, y: ACY }; }
+  a.allies.forEach((u, i) => { u.x = p.x - 1 + (i % 3); u.y = p.y + 1; });
   const kinds = inst && inst.kinds || CAVE_KINDS[idx % 3], lvl = inst ? inst.lvl : floor * 2 + Math.floor(T0 / 2), soft = lvl <= 3 ? 0.6 : lvl <= 6 ? 0.8 : 1;   // ถ้ำและด่านเลเวลต้นเบาลง ให้ผู้กล้าใหม่ฝึกได้
   if (inst && inst.boss) { const B = inst.boss, hp = Math.round(B.hp * lvHp(lvl) * lvBoss(lvl)); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: CAVE_BOSS.x, y: CAVE_BOSS.y, hp, max: hp, base: hp, elite: true, dmg: B.dmg * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name });
     const bm = a.monsters[a.monsters.length - 1]; if (B.kind === "iceemp") for (let k = 0; k < 4; k++) addMinion(a, bm, "iceelf", bm.x + Math.cos(k * 1.57 + 0.6) * 3, bm.y + 2 + Math.sin(k * 1.57 + 0.6) * 2, true);
@@ -287,7 +291,7 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
     a.monsters.push({ id: a.nextId++, kind: kd, lvl, ...spot(CAVE_CX + (wr() - 0.5) * 8, O + 23 + wr() * 6), hp, max: hp, elite: true, dmg: B.dmg * 1.1 * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, mech: 1, wild: 1, title: MONSTERS[kd].name, ck: 399 });
     a.cave.wild = kd; if (a.onWild) a.onWild(kd); }
   let ckN = 0;                                       // เลขประจำตัวมอนในถ้ำ ตรงกันทุกเครื่อง (ปาร์ตี้ใช้ซิงก์เลือดและการตาย)
-  for (const r of inst && inst.tag === "trial" ? [] : packs) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
+  for (const r of inst && (inst.tag === "trial" || arena) ? [] : packs) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
     const kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < (soft < 1 ? 0.1 : inst && inst.tag === "gate" && inst.rank >= 3 ? 0.2 + 0.08 * (inst.rank - 2) + (inst.red ? 0.1 : 0) : 0.2), hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * (elite ? 2.2 : 1));
     a.monsters.push({ id: a.nextId++, kind, lvl, ...spot(r.x + (rnd() - 0.5) * 4, r.y + (rnd() - 0.5) * 3), hp, max: hp, elite, dmg: def.dmg * HARD_DMG * soft * mDmgL(lvl) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ck: ckN++ });
   }
@@ -1166,6 +1170,7 @@ export function strike(a, raw, by) {
   if (!(a.buff.awake > 0)) a.rage = Math.min(100, a.rage + 5 * rz(a));
   say(a, p.x, p.y - 1.2, `-${dmg}`, "#ff6a5a");
   if (p.hp > 0) return;
+  if (a.cave && a.cave.inst && a.cave.inst.tag === "arena") { p.hp = 1; a.events.push({ type: "poof", x: p.x, y: p.y }); if (a.onDuelLose) a.onDuelLose(); return; }   // สนามประลอง: แพ้แล้วไม่ตาย ของไม่ตก
   a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by }; a.fallen.lost = Math.floor(a.bag.gold * 0.1); a.bag.gold -= a.fallen.lost;
   a.events.push({ type: "poof", x: p.x, y: p.y });
   a.onSlay(p.id, `ถูก${by}สังหาร`);

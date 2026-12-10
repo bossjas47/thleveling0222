@@ -21,7 +21,7 @@ export function towerSpec(f) {
   const kinds = GATE_MOBS[tk] || (deep ? GATE_MOBS[DEEP_BOSSES[f % 5]] : undefined);
   return { big, deep, mid, top, tk, lvl, kinds, hp: MONSTERS.dgboss.hp * fk * (big ? 2.2 : mid ? 1.5 : 1) * (top ? 1.6 : 1) * K[0], dmg: MONSTERS.dgboss.dmg * dk * (big ? 1.3 : mid ? 1.15 : 1) * (top ? 1.2 : 1) * K[1] };
 }
-const GATE_LV = [10, 30, 60, 100, 150, 200, 230];          // เลเวลมอนตามแรงค์ E–S · ช่องสุดท้าย = เกตแดงแรงค์ S
+const GATE_LV = [10, 30, 60, 100, 150, 220, 300];          // เลเวลมอนตามแรงค์ E–S · ช่องสุดท้าย = เกตแดงแรงค์ S
 export const gateLvl = (rank, red) => GATE_LV[Math.min(6, rank + (red ? 1 : 0))];      // เกตแดง: มอนเลเวลสูงกว่าแรงค์หนึ่งขั้น
 export const gateGold = g => Math.round(100 * (g.rank + 1) ** 1.5 / 10) * 10 * (g.red ? 2 : 1), gateEss = g => (3 + g.rank * 2) * (g.red ? 2 : 1);
 export const gateRep = g => (30 + g.rank * 40) * (g.red ? 2 : 1), gateGems = g => Math.max(0, g.rank - 1) * (g.red ? 2 : 1);
