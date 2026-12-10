@@ -29,7 +29,7 @@ export const SPECIALS = {
   focus:  { name: "จิตสงบ",      v: [0.08, 0.14],   text: v => `คูลดาวน์สกิลลดลง ${pct(v)}` },
   combo:  { name: "หมัดพายุ",    v: [2, 3],         text: v => `โจมตีปกติครั้งที่ 4 แรง ×${v}` },
   dodge:  { name: "ก้าวสายลม",   v: [0.08, 0.14],   text: v => `โอกาส ${pct(v)} หลบการโจมตีของศัตรูได้ทั้งหมด` },
-  fang:   { name: "คมคู่",        v: [0.25, 0.45],   text: v => `ถือดาบคู่: มือรองฟันแรงขึ้น ${pct(v)}` },
+  fang:   { name: "คมคู่",        v: [0.25, 0.45],   text: v => `ถือสองมือ: มือรองฟันแรงขึ้น ${pct(v)}` },
 };
 
 // 12 ประเภท (ลำดับตรงกับ WTYPES ใน config.js และไอคอนใน gearart.js) · ชื่อของแต่ละแรงค์ E..S
@@ -47,10 +47,11 @@ export const TYPES = [
   { slot: "gloves", name: "ถุงมือ",    atk: 0.9, def: 0.2, sp: "combo",  names: ["ถุงมือผ้า", "ถุงมือหนัง", "สนับมือเหล็ก", "กำปั้นอัสนี", "กำปั้นพายุ", "หัตถ์เทพสายฟ้า"] },
   { slot: "boots",  name: "รองเท้า",   def: 0.3, hp: 5,    sp: "dodge",  names: ["รองเท้าฟาง", "รองเท้าหนัง", "รองเท้าเดินทาง", "รองเท้าเงาแมว", "รองเท้าสายลม", "ปีกเท้าเทพวายุ"] },
 ];
-// ดาบสั้น (ประเภทที่ 12): ถือมือเดียวได้ทุกอาชีพ · อาวุธดาบคู่ใส่ช่อง "มือรอง" ได้อีกเล่ม (ไม่ต้องเหมือนกัน) · ตกจากมอนเท่านั้น ไม่มีให้ตี
+// ดาบสั้น (ประเภทที่ 12): ถือมือเดียวได้ทุกอาชีพ · สายดาบ กระบี่ แอสซาซินใส่ช่อง "มือรอง" ได้อีกเล่ม (ดาบก็ได้ ไม่ต้องเหมือนกัน) · ตกจากมอนเท่านั้น ไม่มีให้ตี
 export const SHORT = 12;
 TYPES.push({ slot: "weapon", name: "ดาบสั้น", atk: 1.35, sp: "fang", names: ["ดาบสั้นสนิม", "ดาบสั้นเหล็ก", "ดาบสั้นปีกนางแอ่น", "ดาบสั้นเงาอสนี", "ดาบสั้นเขี้ยวพยัคฆ์", "ดาบสั้นจันทราคราส"] });
 export const isShort = it => !!it && it.slot === "weapon" && it.ty === SHORT;
+export const offOK = it => !!it && it.slot === "weapon" && (it.ty === SHORT || it.ty === 0);     // ใส่มือรองได้: ดาบสั้นและดาบ
 export const TYPES_OF = {}; TYPES.forEach((t, i) => { (TYPES_OF[t.slot] ||= []).push(i); });
 
 // ค่าเสริมสุ่ม: base = ค่าที่แรงค์ D (ตัวคูณ rf ของแรงค์) · neg = แสดงเป็นลบ (ลดคูลดาวน์ ลดดาเมจที่รับ)
@@ -161,7 +162,7 @@ export function gearBonus(bag) {
   const o = { sp: {} }; for (const k in AFFIX) o[k] = 0;
   const eq = (bag && bag.eq) || {};
   for (const s in eq) {
-    const it = eq[s]; if (!it || (s === "off" && !bag.dw)) continue;          // มือรองนับเฉพาะตอนถือดาบคู่
+    const it = eq[s]; if (!it || (s === "off" && !bag.dw)) continue;          // มือรองนับเฉพาะตอนถือสองมือ
     if (it.fx) for (const k in it.fx) if (AFFIX[k] && Number.isFinite(it.fx[k])) o[k] += it.fx[k];
     const sp = spOf(it); if (sp) o.sp[sp.id] = sp.id === "ward" ? Math.min(o.sp[sp.id] || 1e9, sp.val) : Math.max(o.sp[sp.id] || 0, sp.val);
   }

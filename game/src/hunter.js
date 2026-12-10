@@ -26,7 +26,7 @@ export const MILES = {
 };
 export const msOn = (h, k, i) => ((h && h.st && h.st[k]) || 0) >= MS_AT[i];
 // สัดส่วนกายภาพของตีปกติตามอาชีพ (ที่เหลือเป็นเวท ได้จากสติปัญญา)
-export const CLS_PH = { sword: 1, saber: 1, great: 1, shield: 1, fighter: 1, assassin: 1, dual: 1, bow: 0.8, mage: 0.2, healer: 0.3 };
+export const CLS_PH = { sword: 1, saber: 1, great: 1, shield: 1, fighter: 1, assassin: 1, bow: 0.8, mage: 0.2, healer: 0.3 };
 // สัดส่วนกายภาพของสกิลประจำเผ่า [ร่างคน, ร่างแปลง]
 export const NAT_PH = [[0.2, 0.2], [0.6, 0.6], [0.8, 0.8], [0.2, 0.2], [0.3, 0.3], [0.1, 0.1], [0.6, 0.8]];
 // ผลของค่าสถานะทุกช่องทาง (ค่าเป็นสัดส่วน 0.1 = 10%) · ใช้ทั้งในเกมและในหน้าต่างสถานะ
@@ -64,7 +64,6 @@ export const ADV = {
   mage:     [A("จอมเวท", "โจมตี +30% สกิลไวขึ้น 10%", { atk: 1.3, cd: 0.9 }), A("นักเวทศึก", "ชีวิต +30% โจมตี +12%", { hp: 1.3, atk: 1.12 })],
   healer:   [A("นักบุญ", "ชีวิต +25% สกิลไวขึ้น 20%", { hp: 1.25, cd: 0.8 }), A("ผู้พิพากษา", "โจมตี +30%", { atk: 1.3 })],
   assassin: [A("เงามรณะ", "คริติคอล +20%", { crit: 0.2 }), A("นักฆ่าพายุ", "เร็ว +12% โจมตี +18%", { speed: 1.12, atk: 1.18 })],
-  dual:     [A("ระบำคู่ใบมีด", "เร็ว +12% คริติคอล +12%", { speed: 1.12, crit: 0.12 }), A("ราชันย์ดาบคู่", "โจมตี +22% ชีวิต +10%", { atk: 1.22, hp: 1.1 })],
 };
 export const ADV_LVL = 20, ADV_LV2 = 50, ADV_LV3 = 100, LV_CAP = 300;
 // เลื่อนขั้นต่อ: ขั้น 2 (เลเวล 50) และขั้น 3 (เลเวล 100) แตกต่อจากสายที่เลือกในขั้นแรก · [อาชีพ] = [[สาย 1 ขั้น 2, ขั้น 3], [สาย 2 ขั้น 2, ขั้น 3]]
@@ -78,7 +77,6 @@ const NAMES2 = {
   mage:     [["มหาเวท", "จอมปราชญ์อัคนีดารา"], ["เวทศึกเหล็ก", "ขุนพลมนตรา"]],
   healer:   [["มหานักบุญ", "ผู้ประทานชีวิต"], ["ผู้พิพากษาสวรรค์", "ตุลาการแห่งแสง"]],
   assassin: [["เงาไร้เสียง", "มัจจุราชเงา"], ["พายุใบมีด", "เทพพายุสังหาร"]],
-  dual:     [["ระบำใบมีดจันทรา", "ระบำพันใบมีด"], ["จักรพรรดิดาบคู่", "เทพสงครามดาบคู่"]],
 };
 // สกิลอาชีพร่างใหม่ตามขั้น: ขั้น 2 แรงขึ้น วงกว้างขึ้น · ขั้น 3 เพิ่มคลื่นพลังซ้ำหลังร่าย (ท่าไม้ตาย)
 export const CLS_EVO = {
@@ -158,7 +156,15 @@ export function H(bag) {
   for (const k of ["lvls", "bonus"]) if (h[k] !== undefined && !Number.isFinite(h[k])) h[k] = 0; for (const k in h.st) if (!Number.isFinite(h.st[k])) h.st[k] = 0;
   { const l = statLeft(h); if (l < 0) h.bonus = (h.bonus || 0) - l; }                // แต้มติดลบ (เซฟย้อน/ค่าเพี้ยน): เติมแต้มพิเศษให้พอดี ไม่ริบค่าที่ลงไปแล้ว
   if (!h.sk) h.sk = {}; if (!h.adv) h.adv = {}; if (!h.got) h.got = []; if (!h.q) h.q = { day: -1, list: [] };
+  if (h.cls2 === "dual") delete h.cls2;              // อาชีพดาบคู่ยุบแล้ว (รอบ 6A-1): อาวุธรองที่เป็นดาบคู่ให้เลือกใหม่
   return h;
+}
+// ร่างที่เคยเป็นดาบคู่เลือกสายใหม่: ย้ายความคืบหน้าของดาบคู่ (เลื่อนขั้น ความชำนาญ) ไปสายใหม่ ถ้าสายนั้นยังไม่มีของตัวเอง
+export function takeDual(h, cls) {
+  if (!h || !cls || cls === "dual") return;
+  if (h.adv && h.adv.dual && !h.adv[cls]) { h.adv[cls] = h.adv.dual; if (h.adt && h.adt.dual) h.adt[cls] = h.adt.dual; }
+  if (h.wm && h.wm.dual) h.wm[cls] = Math.max(Number(h.wm[cls]) || 0, Number(h.wm.dual) || 0);
+  if (h.adv) delete h.adv.dual; if (h.adt) delete h.adt.dual; if (h.wm) delete h.wm.dual; if (h.ws) delete h.ws.dual; if (h.wb) delete h.wb.dual;
 }
 export const rankOf = h => { let r = 0; for (let i = 0; i < HRANK_REP.length; i++) if (h.rep >= HRANK_REP[i]) r = i; return r; };
 export const statLeft = h => h.lvls * 3 + rankOf(h) * 5 + (h.bonus || 0) - (h.st.str + h.st.vit + h.st.agi + h.st.int + h.st.per);

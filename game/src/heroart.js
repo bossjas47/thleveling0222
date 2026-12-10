@@ -122,7 +122,7 @@ const WEAPONS = {
   healer: [7, 22, p => { p.rect(3, 5, 1, 17, hex("#d8c898")); p.rect(1, 2, 5, 1, GOLD); p.rect(3, 0, 1, 5, GOLD); p.px(3, 2, WHITE); p.px(2, 6, GOLD); p.px(4, 6, GOLD); }],
   assassin: [5, 11, p => { p.rect(1, 0, 3, 7, K); p.rect(2, 0, 1, 7, STEEL[4]); p.rect(1, 7, 3, 1, hex("#6a5aa0")); p.rect(2, 8, 1, 3, K); }],
 };
-WEAPONS.dual = [5, 12, p => { p.rect(1, 0, 3, 8, K); p.rect(2, 0, 1, 8, STEEL[4]); p.px(1, 1, STEEL[3]); p.rect(0, 8, 5, 1, GOLD); p.rect(2, 9, 1, 2, LEATHER[1]); p.px(2, 11, GOLD); }];     // ดาบสั้น (ถือสองมือเมื่อเป็นดาบคู่)
+WEAPONS.off = [5, 12, p => { p.rect(1, 0, 3, 8, K); p.rect(2, 0, 1, 8, STEEL[4]); p.px(1, 1, STEEL[3]); p.rect(0, 8, 5, 1, GOLD); p.rect(2, 9, 1, 2, LEATHER[1]); p.px(2, 11, GOLD); }];     // ดาบสั้นมือรองสำรอง (ถือสองมือ ตอนของในมือรองไม่มีภาพ)
 WEAPONS.buckler = [9, 11, p => { p.ellipse(4.5, 5.5, 4.5, 5.5, K); p.ellipse(4.5, 5.5, 3.5, 4.5, (d, a) => (Math.cos(a) < -0.2 ? STEEL[4] : STEEL[2])); p.rect(4, 2, 1, 7, GOLD); p.rect(2, 5, 5, 1, GOLD); }];
 const SHOTS = {
   bow: [10, 3, p => { p.rect(0, 1, 8, 1, LEATHER[3]); p.px(8, 1, STEEL[4]); p.px(9, 1, STEEL[3]); p.px(7, 0, STEEL[2]); p.px(7, 2, STEEL[2]); p.px(0, 0, WHITE); p.px(0, 2, WHITE); }],

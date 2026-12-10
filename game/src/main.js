@@ -1,5 +1,5 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
-import { CFG, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
+import { CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
 import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
@@ -29,7 +29,7 @@ import { ECO } from "./art.js";
 import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
-import { createAction, enter, leave, escort, special, slotInfo, wslot, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, giftShort, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
+import { createAction, enter, leave, escort, special, slotInfo, wslot, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded } from "./society.js";
 import { ic, iconURL } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
@@ -745,8 +745,8 @@ function drawHero0(p, A) {
   if (A.guard > 0) { ctx.strokeStyle = "rgba(160,220,255,.85)"; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.ellipse(0, -h * 0.45, w * 0.75, h * 0.62, 0, 0, 6.283); ctx.stroke(); }
   if (flip) ctx.scale(-1, 1);
   if (A.hurt > 0 && Math.floor(now / 60) % 2) ctx.globalAlpha = 0.45;
-  const th = Math.atan2(A.face.y, Math.abs(A.face.x)), cls = A.wc || p.cls, cw = p === act.hero && cls !== "fighter" ? heldSprite(act.bag.eq.weapon) : null, wp = cls === "dual" ? (cw && act.bag.eq.weapon.ty === GR.SHORT ? cw : hart.weapons.dual) : cw && (Math.floor(act.bag.eq.weapon.craft / 10) === 3) === (cls === "bow") ? cw : hart.weapons[cls], ww = wp.width * k, wh = wp.height * k;
-  const op = cls === "dual" ? (p === act.hero && act.bag.eq.off ? heldSprite(act.bag.eq.off) || hart.weapons.dual : hart.weapons.dual) : null;     // ดาบคู่: ดาบสั้นมือรอง
+  const th = Math.atan2(A.face.y, Math.abs(A.face.x)), cls = A.wc || p.cls, cw = p === act.hero && cls !== "fighter" ? heldSprite(act.bag.eq.weapon) : null, wp = cw && (Math.floor(act.bag.eq.weapon.craft / 10) === 3) === (cls === "bow") ? cw : hart.weapons[cls], ww = wp.width * k, wh = wp.height * k;
+  const op = p === act.hero && act.bag.dw ? heldSprite(act.bag.eq.off) || hart.weapons.off : null;     // ถือสองมือ: วาดของในมือรองจริง
   const hx = (EMP.hand[0] - EMP.w / 2) * k, hy = (EMP.hand[1] - EMP.h) * k, sw = A.swing > 0 ? 1 - Math.min(1, A.swing / 0.2) : -1;
   const weapon = () => {
     ctx.save(); ctx.translate(hx, hy);
@@ -1337,8 +1337,10 @@ function newHero() { order({ type: "newHero", nation: me }, r => { if (!r.ok) re
 function bookNote() { const h = HN.H(act.bag); if (!h.bkN) return; h.bkN = 0; saveBag(); setTimeout(() => toast("ตำราเผ่าใหม่มาถึง: คืนแต้มสกิลทั้งหมดให้ฟรี 1 ครั้ง · จัดใหม่ที่เมนูฮีโร่ > สกิล · ท่าใหม่ใส่ปุ่มได้ที่เมนู > ปุ่ม", "good"), 2600); }
 function possess(p) {
   const go = cls => {
+   const re = !!(p.recls && cls);
    order({ type: "possess", nation: me, person: p.id, cls }, r => {
     if (!r.ok) return toast(r.error);
+    if (re) { HN.takeDual(HN.H(act.bag), cls); saveBag(); toast(`${p.name} เป็นสาย${CLASSES[cls].name}แล้ว · เลเวลและของคงเดิม`, "good"); }
     if (!p.alive || !p.controlled) p = sim.people.find(q => q.id === p.id) || p;     // ซิงก์ใหม่ระหว่างรอ วัตถุร่างเปลี่ยน
     const home = sim.nations[me];                  // ถ้าอยู่ในปราสาท ให้ออกมายืนหน้าประตู
     if (Math.hypot(p.x - home.cx - 0.5, p.y - home.cy - 0.5) < 1.6) { p.x = home.cx + 0.5; p.y = home.cy + 2.4; }
@@ -1350,10 +1352,11 @@ function possess(p) {
     toast(`${SK.titleOf(me)} ${p.name} ลงสนาม · แตะรูปหน้าหรือปุ่มเมนูเพื่อดูสกิลและกองทัพ`);
    });
   };
-  if (p.cls) return go();
-  choose(`เลือกอาชีพให้ ${p.name}`, "อาชีพกำหนดอาวุธ ท่าโจมตี และสกิลอาชีพ 1 ท่า ส่วนสกิลอีก 4 ท่ามาจากสายของประเทศ", Object.entries(CLASSES).map(([id, c]) => ({
-    html: `<b>${c.name}</b><span>พลังชีวิต ${c.hp} · ${c.atk.kind === "shot" ? "ยิงไกล" : "ประชิด"} · ${c.atk.cd <= 0.3 ? "ตีเร็ว" : c.atk.cd >= 0.7 ? "ตีหนัก" : "สมดุล"}</span>`, fn: () => go(id),
-  })), () => {});
+  if (p.cls && !p.recls) return go();
+  const re = !!p.recls;                            // อดีตดาบคู่ (ยุบอาชีพในรอบ 6A-1): เลือกสายใหม่ฟรี · ปิดหน้านี้ = ใช้กระบี่ไปก่อน
+  choose(re ? `${p.name}: เลือกสายใหม่ฟรี 1 ครั้ง` : `เลือกอาชีพให้ ${p.name}`, re ? "อาชีพดาบคู่ถูกยุบเป็นท่าถือสองมือของสายดาบ กระบี่ และแอสซาซิน (ใส่ดาบสั้นหรือดาบในช่องมือรอง) · เลเวล ของ และความชำนาญดาบคู่ย้ายไปสายใหม่ · ปิดหน้านี้ = ใช้กระบี่ไปก่อน เลือกได้ตอนสิงร่างครั้งหน้า" : "อาชีพกำหนดอาวุธ ท่าโจมตี และสกิลอาชีพ 1 ท่า ส่วนสกิลอีก 4 ท่ามาจากสายของประเทศ", Object.entries(CLASSES).map(([id, c]) => ({
+    html: `<b>${c.name}${re && DUAL_CLS.includes(id) ? " · ถือสองมือได้" : ""}</b><span>พลังชีวิต ${c.hp} · ${c.atk.kind === "shot" ? "ยิงไกล" : "ประชิด"} · ${c.atk.cd <= 0.3 ? "ตีเร็ว" : c.atk.cd >= 0.7 ? "ตีหนัก" : "สมดุล"}</span>`, fn: () => go(id),
+  })), () => { if (re) go(); });
 }
 function unpossess() {
   const h = act.hero;
@@ -1407,7 +1410,7 @@ function openBag(view) {
       worn ? { html: "<b>ถอดออก</b><span>กลับเข้ากระเป๋า</span>", fn: () => { unequip(B, slot); bagFix(); openBag(); } }
            : { html: `<b>ใส่</b><span>${bagDiff(it)}</span>`, fn: () => { equip(B, it); bagFix(); sfx("build"); openBag(); } },
       ...(!worn && it.slot === "charm" && B.eq.charm && B.eq.charm2 ? ["charm", "charm2"].map(sl => ({ html: `<b>ใส่แทน${SLOTS[sl]}</b><span>${B.eq[sl].name}</span>`, fn: () => { equip(B, it, sl); bagFix(); openBag(); } })) : []),
-      ...(!worn && GR.isShort(it) ? [{ html: "<b>ใส่มือรอง</b><span>ใช้ตอนถือดาบคู่</span>", fn: () => { equip(B, it, "off"); bagFix(); openBag(); } }] : []),
+      ...(!worn && GR.offOK(it) ? [{ html: `<b>ใส่มือรอง</b><span>${DUAL_TXT}</span>`, fn: () => { equip(B, it, "off"); bagFix(); openBag(); } }] : []),
       { html: "<b>ตีบวกและฝังอัญมณี</b><span>ที่สมาคมนักล่า</span>", fn: () => openHunter({ it }) },
       ...(worn ? [] : [{ html: `<b>ขาย ${sellPrice(it)} ทอง</b>`, fn: () => { const k = B.items.indexOf(it); if (k >= 0) { B.items.splice(k, 1); B.gold += sellPrice(it); bagFix(); toast(`ขาย ${it.name} ได้ ${sellPrice(it)} ทอง`); } openBag(); } }]),
       back], () => {});
@@ -2002,7 +2005,8 @@ function cmdBar() {
 let heroTab = "skill";
 const HTABS = { char: ["ตัวละคร", "crown"], adv: ["ผจญภัย", "quest"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], shop: ["ร้านหลวง", "gold"], market: ["ตลาด", "trade"], pad: ["ปุ่ม", "tools"] };
 const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a5020"], ["#14200a", "#4a6a20"], ["#0e2238", "#3a7aa8"], ["#2a0c06", "#8a3a14"], ["#2a0808", "#8a1a14"], ["#20232e", "#5a6070"]];
-const CLS_DESC = { xslash: "ฟันกากบาทสองมือใส่ข้างหน้า 2 จังหวะ (มีดาบสั้นมือรองแรงเต็ม) · ท่าพิเศษดาบคู่ (ออกเอง): ฟันต่อเนื่องครบ 6 ครั้ง = พายุคมคู่ · เป้าเลือดต่ำกว่า 20% = ปิดฉาก (แรง 2 เท่า) · โดนตีมีโอกาสปัดป้องแล้วสวนกลับ · สลับเข้าดาบคู่ = ชักดาบพุ่งฟัน", spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
+const DUAL_TXT = "ใช้ตอนถือสองมือ (สายดาบ กระบี่ แอสซาซิน) · ค่าพลังนับเต็ม มือรองฟันซ้ำ";
+const CLS_DESC = { spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
 const SUMS = { undead: ["ทหารอันเดด", "ฟื้นจากศพด้วยสกิลปลุกศพ แรงเต็มเท่าตอนมีชีวิต · ตายแล้วหายไปตลอดกาล"], fire: ["ทหารไฟ", "สกิล \"อัญเชิญทหารไฟ\" เรียกอสูรเพลิงครั้งละ 2 ตน อยู่ถาวร ตีแล้วศัตรูติดไฟ · ตายแล้วหายไป"], shadow: ["ทหารเงา", "ผูกเงาจากศพ (ศัตรูยิ่งแรงยิ่งสำเร็จยาก) · ล้มแล้วฟื้นเองอัตโนมัติหลัง 6 วินาที หักมานาตัวละ 5 + 15% ของเลเวลเงา (ใช้เฉพาะมานาที่เกิน 20% ของหลอด) · ปุ่มเก็บเงาเก็บเข้าร่างได้ (โจมตี +2% ต่อเงา)"], roach: ["แมลงสาบยักษ์", "สกิลแรกเรียกครั้งละ 2 ตัว อยู่ถาวร · ถึกมากแต่ตีเบา"], golem: ["โกเลมน้ำแข็ง", "สกิลแรกเรียก 1 ตัว อยู่ถาวร · สกิลยิ่งสูงโกเลมยิ่งแรงและมีได้มากขึ้น"] };
 const closeHero = () => { $("hmenu").style.display = "none"; };
 const toPage = pg => () => { closeHero(); openHunter(pg); };
@@ -2176,7 +2180,7 @@ function gearDetail(body, B, it, slot) {
   else {
     g.appendChild(goBtn(c.k === "dn" ? "ใส่ (แย่กว่าของเดิม)" : "ใส่เลย", () => { equip(B, it, c.sl); sfx("build"); done(`ใส่${it.name}แล้ว`); }, c.k === "dn" ? "dark" : "green"));
     if (it.slot === "charm" && B.eq.charm && B.eq.charm2) for (const sl of ["charm", "charm2"]) if (sl !== c.sl) g.appendChild(goBtn(`ใส่แทน${B.eq[sl].name}`, () => { equip(B, it, sl); sfx("build"); done(`ใส่${it.name}แล้ว`); }, "dark"));
-    if (GR.isShort(it)) g.appendChild(goBtn(`ใส่มือรอง${B.eq.off ? ` (แทน${B.eq.off.name})` : ""}<small>ใช้ตอนถือดาบคู่ · ไม่ต้องเหมือนเล่มหลัก</small>`, () => { equip(B, it, "off"); sfx("build"); done(`ใส่${it.name}ที่มือรองแล้ว`); }, "green"));
+    if (GR.offOK(it) && B.eq.weapon !== it) g.appendChild(goBtn(`ใส่มือรอง${B.eq.off ? ` (แทน${B.eq.off.name})` : ""}<small>${DUAL_TXT}</small>`, () => { equip(B, it, "off"); sfx("build"); done(`ใส่${it.name}ที่มือรองแล้ว`); }, "green"));
     g.appendChild(goBtn(`ขาย ${sellPrice(it)} ทอง`, () => { const k = B.items.indexOf(it); if (k >= 0) { B.items.splice(k, 1); B.gold += sellPrice(it); } done(`ขาย${it.name} ได้ ${sellPrice(it)} ทอง`); }, "dark"));
     { const y = BL.salvage(it); g.appendChild(goBtn(`ย่อยเป็นวัตถุดิบ<small>เหล็ก ${y.iron}${y.ess ? ` · แก่นดันเจี้ยน ${y.ess}` : ""} เข้าคลังประเทศ (ใช้ตีอาวุธ)</small>`, () => salvageItems(B, [it], () => done("")), "dark", me < 0)); }
   }
@@ -2205,7 +2209,7 @@ function gearPage(body, B, h, p) {
   for (const sl in SLOTS) {
     const it = B.eq[sl], n = ups.filter(x => gCmp(B, x).sl === sl).length, b = el("button", "eqs" + (it ? "" : " empty"));
     b.innerHTML = `${it ? gearIc(it, 40) : skillImg(SLOT_IC[sl], 7, 40)}<span class="sn">${SLOTS[sl]}</span><span class="nm">${it ? `<span style="color:${RARITY[it.q].color}">${RARITY[it.q].short} · ${it.name}${it.up ? ` +${it.up}` : ""}</span>` : "ว่าง"}</span>${n ? `<b class="upb">${n}</b>` : ""}`;
-    b.onclick = () => { if (it) gearOpen({ it, slot: sl }); else if (sl === "off") toast(B.items.some(GR.isShort) ? "เลือกดาบสั้นในกระเป๋า แล้วกด \"ใส่มือรอง\"" : "ยังไม่มีดาบสั้น · ตกจากมอนสเตอร์ เกต และบอส (แรงค์ E ถึง S)"); else { gearF = sl === "charm2" ? "charm" : sl; openHero("gear"); } };
+    b.onclick = () => { if (it) gearOpen({ it, slot: sl }); else if (sl === "off") toast(B.items.some(GR.offOK) ? `เลือกดาบสั้นหรือดาบในกระเป๋า แล้วกด "ใส่มือรอง" · ${DUAL_TXT}` : `ยังไม่มีดาบสั้นหรือดาบในกระเป๋า · ${DUAL_TXT}`); else { gearF = sl === "charm2" ? "charm" : sl; openHero("gear"); } };
     grid.appendChild(b);
   }
   { const b = el("button", "eqs"); b.innerHTML = `${skillImg("burst", 7, 40)}<span class="sn">พลังจากของ</span><span class="nm">${Math.round(Object.values(B.eq).reduce((t, it) => t + (it ? itemScore(it) : 0), 0))}</span>`; b.onclick = () => toast("คะแนนรวมของที่ใส่ (โจมตี×3 + กันภัย×4 + ชีวิต×0.5 + ค่าเสริม) ยิ่งสูงยิ่งดี"); grid.appendChild(b); }
@@ -2335,7 +2339,7 @@ const HPAGE = {
       }
       body.appendChild(hmH("อาวุธรอง", `สลับกลางสนามได้ทุก ${SWAP_CD} วินาที (ปุ่ม "ชุด" ปัดปุ่มโจมตีขึ้น หรือคีย์ X · สลับชุดสกิลไปพร้อมกัน) · เลือดคงสัดส่วนเดิม · ออกจากร่างแล้วร่างกลับเป็นอาวุธเดิม`));
       body.appendChild(hmCard(skillIcon("swap", 7), 7, c2 ? `อาวุธรอง: ${CLASSES[c2].name}` : "ยังไม่ได้เลือกอาวุธรอง", `<span class="lv">อาวุธหลักของร่างนี้: ${CLASSES[base].name}</span>`, c2 ? WSK[c2].map(d => d.name).join(" · ") : "เลือกได้ฟรี เปลี่ยนเมื่อไรก็ได้",
-        goBtn(c2 ? "เปลี่ยน" : "เลือก", () => choose("เลือกอาวุธรอง", "สลับใช้คู่กับอาวุธหลักของร่าง · สกิลอาวุธเปลี่ยนตามอาวุธที่ถืออยู่", Object.keys(CLASSES).filter(k => k !== base).map(k => ({ html: `<b>${CLASSES[k].name}${k === c2 ? " ✔" : ""}</b><span>${WSK[k].map(d => d.name).join(" · ")}</span>`, fn: () => { h.cls2 = k; if (k === "dual" && !h.dualGift) { h.dualGift = 1; const L = Math.max(1, act.hero ? act.hero.lvl : 1), g = [giftShort(act, L, 0), giftShort(act, L, 1)].filter(Boolean); if (g.length) { saveBag(); toast(`อาวุธรอง: ดาบคู่ · ของขวัญ ${g.map(x => x.name).join(" + ")} (ใส่เล่มหนึ่งเป็นอาวุธ อีกเล่มกด "ใส่มือรอง")`, "good"); return openHero("skill"); } } saveBag(); toast(`อาวุธรอง: ${CLASSES[k].name}`, "good"); openHero("skill"); } })), () => openHero("skill")), "green")));
+        goBtn(c2 ? "เปลี่ยน" : "เลือก", () => choose("เลือกอาวุธรอง", "สลับใช้คู่กับอาวุธหลักของร่าง · สกิลอาวุธเปลี่ยนตามอาวุธที่ถืออยู่", Object.keys(CLASSES).filter(k => k !== base).map(k => ({ html: `<b>${CLASSES[k].name}${k === c2 ? " ✔" : ""}</b><span>${WSK[k].map(d => d.name).join(" · ")}</span>`, fn: () => { h.cls2 = k; saveBag(); toast(`อาวุธรอง: ${CLASSES[k].name}`, "good"); openHero("skill"); } })), () => openHero("skill")), "green")));
       body.appendChild(hmH("คอมโบ", `สกิลสายของคุณใส่สถานะ "${S.name}" 3 วินาที → ใช้สกิลอาวุธใส่ตัวนั้น แรงขึ้น ${Math.round(COMBO_K * 100)}% และครั้งแรกเกิดท่าปิด "${S.fin}" (${S.finText}) · สกิลอาวุธบางท่าก็ใส่สถานะเองได้ (มึนงง ลอย ล้ม ตรึง พิษ) ใช้อีกท่าตามต่อก็เป็นคอมโบ · ใช้สกิลต่างท่าต่อกันภายใน 3 วินาที (รวมสลับอาวุธ) ขั้นคอมโบเพิ่ม แรง ×1.15 / ×1.3 / ×1.5 · สู้กับผู้เล่น โบนัสคอมโบเหลือครึ่ง และไม่ติดอาการขยับไม่ได้`)); }
     if (P.form) {
       const open = SK.formOpen(B, p.nation);

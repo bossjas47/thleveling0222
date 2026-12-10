@@ -43,7 +43,7 @@ export const personWork = p => 0.85 + 0.25 * (p.mood === undefined ? 60 : p.mood
 export const happyBirth = nat => 0.6 + 0.8 * nat.happy / 100;          // 0.6–1.4
 export const wellsNeeded = nat => Math.max(0, Math.ceil((nat.pop - 15) / 20));
 const count = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type) k++; return k; };
-const GUARD = { sword: 0.6, saber: 0.55, great: 0.7, shield: 0.6, fighter: 0.6, bow: 0.55, mage: 0.6, healer: 0.2, assassin: 0.6, dual: 0.6 };
+const GUARD = { sword: 0.6, saber: 0.55, great: 0.7, shield: 0.6, fighter: 0.6, bow: 0.55, mage: 0.6, healer: 0.2, assassin: 0.6 };
 
 export function initSociety(s) {
   s.pacts = []; s.proposals = []; s.envoys = []; s.rel = new Array(49).fill(0);

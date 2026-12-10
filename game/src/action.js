@@ -1,6 +1,6 @@
 // ชั้นแอ็กชัน: ตอนผู้เล่นสิงร่างตัวละคร เดินและต่อสู้แบบเรียลไทม์ (หน่วยเวลาเป็นวินาทีจริง)
 // ไม่แตะ DOM เลย เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง ส่วนวาดภาพอ่านสถานะจากที่นี่อย่างเดียว
-import { CFG, CLASSES, MONSTERS, PATHS, WILD_BOSSES } from "./config.js";
+import { CFG, CLASSES, MONSTERS, PATHS, WILD_BOSSES, DUAL_CLS } from "./config.js";
 import { T, passable, vnoise, hash } from "./world.js";
 import { raidPylon } from "./realm.js";
 import { allied } from "./society.js";
@@ -11,7 +11,7 @@ import { threat } from "./frontier.js";
 import { cursed } from "./peril.js";
 import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, mountGrant, SHADE_MOUNT, MOUNTS, weatherOf, WEATHER, crewOf } from "./extra.js";
 import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CAP, statFx, msOn, CLS_PH, NAT_PH } from "./hunter.js";
-import { RANKS, makeGear, typeFor, rollRank, gearSync, fxLines, spOf, extraScore, gearBonus, isShort } from "./gear.js";
+import { RANKS, makeGear, typeFor, rollRank, gearSync, fxLines, spOf, extraScore, gearBonus, isShort, offOK } from "./gear.js";
 import { WSK, WS_REQ, SWAP_CD, wskDef, STATUS, PATH_ST, ST_CC, ST_TIME, COMBO_K, CHAIN_K, pvpK } from "./wskill.js";
 import * as BL from "./blade.js";
 import { soulFx } from "./soul.js";
@@ -50,7 +50,7 @@ export function createAction(sim) {
 
 // ของสวมใส่เป็นชิ้น: 3 ช่อง (อาวุธ เกราะ เครื่องราง) ตกจากสัตว์ประหลาด ยิ่งเลเวลสูงยิ่งดี
 // ช่องสวมใส่ 7 ช่อง · ของมี 6 ประเภท (เครื่องรางใส่ได้ 2 ชิ้น)
-export const SLOTS = { weapon: "อาวุธ", off: "มือรอง (ดาบสั้น)", helm: "หมวก", armor: "เกราะ", gloves: "ถุงมือ", boots: "รองเท้า", charm: "เครื่องราง 1", charm2: "เครื่องราง 2" };
+export const SLOTS = { weapon: "อาวุธ", off: "มือรอง", helm: "หมวก", armor: "เกราะ", gloves: "ถุงมือ", boots: "รองเท้า", charm: "เครื่องราง 1", charm2: "เครื่องราง 2" };
 export const KINDS = { weapon: "อาวุธ", helm: "หมวก", armor: "เกราะ", gloves: "ถุงมือ", boots: "รองเท้า", charm: "เครื่องราง" };
 // ค่าพลังต่อหน่วยความแรงของแต่ละประเภท
 // ของชิ้นนี้ควรลงช่องไหน: เครื่องรางเลือกช่องว่างก่อน ไม่ว่างก็แทนชิ้นที่อ่อนกว่า
@@ -63,9 +63,10 @@ export function equip(bag, it, slot) { slot = slot || slotOf(bag, it); const i =
 export function unequip(bag, slot) { const it = bag.eq[slot]; if (it) { bag.items.push(it); delete bag.eq[slot]; } return it; }
 export const sellPrice = it => 5 * (it.q + 1) * (1 + it.lvl) + (it.up || 0) * 10 * (it.q + 1);
 export const RARITY = RANKS.map(r => ({ name: `แรงค์ ${r.id} · ${r.word}`, short: r.id, color: r.color, k: r.k }));
-export const eqStat = (a, key) => { let v = 0; for (const slot in SLOTS) { const it = a.bag.eq && a.bag.eq[slot]; if (it && (slot !== "off" || a.bag.dw)) v += itemStat(it, key); } return v; };   // มือรองนับเฉพาะตอนถือดาบคู่
-// ถือดาบคู่อยู่ไหม (อาชีพหรืออาวุธรองที่สลับมาเป็นดาบคู่) · ช่องมือรองนับค่าพลังเฉพาะตอนนี้
-export const dualOn = a => !!(a.hero && a.hero.cls === "dual");
+export const eqStat = (a, key) => { let v = 0; for (const slot in SLOTS) { const it = a.bag.eq && a.bag.eq[slot]; if (it && (slot !== "off" || a.bag.dw)) v += itemStat(it, key); } return v; };   // มือรองนับเฉพาะตอนถือสองมือ
+// ถือสองมืออยู่ไหม: สายดาบ กระบี่ แอสซาซิน (รวมอาวุธรองที่สลับมา) + มือรองมีดาบสั้นหรือดาบ · ช่องมือรองนับค่าพลังเต็มเฉพาะตอนนี้
+export const dualOn = a => !!(a.hero && DUAL_CLS.includes(a.hero.cls) && offOK(a.bag && a.bag.eq && a.bag.eq.off));
+const bladeKey = a => (dualOn(a) ? "dual" : a.hero.cls);      // ท่าชาร์จ/ท่าลับ: ถือสองมือใช้ชุดท่าสองมือ
 export const dualPair = a => dualOn(a) && isShort(a.bag.eq && a.bag.eq.weapon) && isShort(a.bag.eq && a.bag.eq.off);
 // ตัวคูณของผู้กล้า + ผลจากร่างตื่นพลัง พาหนะ สภาพอากาศ กติกาท้าทาย และสมบัติเอกของประเทศ
 const outdoor = a => !a.cave;
@@ -126,7 +127,6 @@ function rollItem(a, lvl, table = "common") {
 }
 // ของชดเชย: ของแรงค์ C-B n ชิ้นตามเลเวล ใส่กระเป๋า
 export function giftT(a, lvl, n, table) { const out = []; for (let i = 0; i < n && a.bag.items.length < 40; i++) { const it = rollItem(a, lvl, table); a.bag.items.push(it); out.push(it); } return out; }
-export function giftShort(a, lvl, q) { if (a.bag.items.length >= 40) return null; const it = makeGear(a.rand, a.nextId++, 12, q | 0, lvl, SETS.length); a.bag.items.push(it); return it; }   // ดาบสั้นเล่มเริ่มต้นของดาบคู่
 export function gift(a, lvl, n) { const out = []; for (let i = 0; i < n && a.bag.items.length < 40; i++) { const it = rollItem(a, lvl, "gift"); a.bag.items.push(it); out.push(it); } return out; }
 // ของถ้ำ: ตกจากผู้เฝ้าดันเจี้ยนเท่านั้น แรงค์ A หรือ S ยิ่งชั้นลึกยิ่งเลเวลสูง
 function relic(a, floor) {
@@ -823,8 +823,9 @@ function attack(a) {
     a.bldHint = a.now; say(a, p.x, p.y - 1.6, "ไม่ตีบ้านคนอื่น (สั่งทหาร \"บุก\" ก่อนถ้าจะโจมตี)", "#ffd27a");
   }
   a.combo = (a.combo || 0) + 1;
-  let fin = false;                                                                                  // ตีปกติเป็นชุด: จังหวะสุดท้ายแรง กว้าง ผลักศัตรู (ดาบคู่ใช้ชุด 6 ของตัวเอง)
-  if (!a.form && p.cls !== "dual") { a.ac = a.now - a.acT < BL.COMBO_GAP ? a.ac + 1 : 1; a.acT = a.now; if (a.ac >= BL.comboLen(p.cls)) { a.ac = 0; fin = true; } }
+  let fin = false;                                                                                  // ตีปกติเป็นชุด: จังหวะสุดท้ายแรง กว้าง ผลักศัตรู (ถือสองมือใช้ชุด 6 ของตัวเอง)
+  const dw = !a.form && dualOn(a);
+  if (!a.form && !dw) { a.ac = a.now - a.acT < BL.COMBO_GAP ? a.ac + 1 : 1; a.acT = a.now; if (a.ac >= BL.comboLen(p.cls)) { a.ac = 0; fin = true; } }
   const big = sp.combo && a.combo % 4 === 0, pw = power(a, p) * (big ? sp.combo : 1) * (fin ? BL.comboFin(wL) * (1 + 0.2 * SR(a, "combo")) : 1);                 // ถุงมือ: ครั้งที่ 4 แรงพิเศษ
   if (big) { say(a, p.x, p.y - 1.9, "หมัดพายุ!", "#ffe27a"); a.events.push({ type: "blast", x: p.x + a.face.x * 1.2, y: p.y - 0.3 + a.face.y * 1.2, size: 0.9 }); }
   const W = !a.form && a.bag.eq ? a.bag.eq.weapon : null, E = BL.elOf(W), eh = E && a.rand() < BL.elChance(W);          // อาวุธธาตุ: มีโอกาสใส่สถานะของธาตุ
@@ -836,14 +837,13 @@ function attack(a) {
   a.ctx = null;
   if (fin) { a.finHit = a.now; a.events.push({ type: "blast", x: p.x + a.face.x * 1.3, y: p.y - 0.3 + a.face.y * 1.3, size: 0.8 }); }
   if (eh) a.events.push({ type: "blast", x: p.x + a.face.x * 1.1, y: p.y - 0.3 + a.face.y * 1.1, size: 0.5 });
-  if (k.dual && !a.form) {                                                                         // ดาบคู่: มือรองฟันซ้ำตามทันที (ต้องมีดาบสั้นในช่องมือรอง)
-    const off = a.bag.eq && a.bag.eq.off;
-    if (isShort(off)) {
+  if (dw) {                                                                                        // ถือสองมือ: มือรองฟันซ้ำตามทันที
+    {
       const f = 0.3 * (1 + (sp.fang || 0)), d2 = dir + (a.combo % 2 ? 0.35 : -0.35);
       a.seq.push({ t: 0.09, cx: null, f: () => { const h = a.hero; if (!h) return; sweep(a, h.x, h.y, k.range, pw * f, d2, k.arc); a.events.push({ type: "slash", x: h.x + a.face.x * 0.8, y: h.y - 0.4 + a.face.y * 0.8, ang: d2 + Math.PI * 0.15, size: k.range * 0.9 }); } });
       if (dualPair(a)) a.atkCd *= 0.94;                // ดาบสั้นทั้งสองมือ: ฟันเร็วขึ้นอีก 6%
     }
-    // ท่าพิเศษดาบคู่ (ออกเอง): ฟันต่อเนื่องครบ 6 = พายุคมคู่ · เป้าเลือดต่ำกว่า 20% = ปิดฉาก
+    // ท่าพิเศษถือสองมือ (ออกเอง): ฟันต่อเนื่องครบ 6 = พายุคมคู่ · เป้าเลือดต่ำกว่า 20% = ปิดฉาก
     if (a.now - (a.dwT === undefined ? -9 : a.dwT) > 2.5) a.dwN = 0; a.dwN = (a.dwN || 0) + 1; a.dwT = a.now;
     if (a.dwN >= 6) { a.dwN = 0; a.seq.push({ t: 0.2, cx: null, f: () => { const h = a.hero; if (!h) return; sweep(a, h.x, h.y, 2.6, pw * 1.6); say(a, h.x, h.y - 2.1, "พายุคมคู่!", "#9fe8ff"); a.events.push({ type: "slash", x: h.x, y: h.y - 0.4, ang: dir + 0.8, size: 2.6 }, { type: "slash", x: h.x, y: h.y - 0.4, ang: dir + 0.8 + Math.PI, size: 2.6 }, { type: "slash", x: h.x, y: h.y - 0.4, ang: dir - 0.8, size: 2.6 }); } }); }
     if (tgt && !tgt.pvp && !tgt.pyl && tgt.hp > 0 && tgt.hp < tgt.max * 0.2 && !(a.exT > a.now)) { a.exT = a.now + 4; const T = tgt;
@@ -866,12 +866,6 @@ function skill(a) {
   say(a, p.x, p.y - 1.7, sk.name, "#ffe9a0");
   switch (sk.type) {
     case "spin": sweep(a, p.x, p.y, sk.radius, dmg); a.events.push({ type: "slash", x: p.x, y: p.y - 0.4, ang: dir, size: sk.radius * 1.5 }, { type: "slash", x: p.x, y: p.y - 0.4, ang: dir + Math.PI, size: sk.radius * 1.5 }); break;
-    case "xslash": {                                  // ดาบคู่: กากบาท 2 จังหวะข้างหน้า มือรองฟันซ้ำ
-      const fx0 = a.face.x, fy0 = a.face.y, cx0 = a.ctx;
-      sweep(a, p.x, p.y, sk.radius, dmg, dir, 1.35); a.events.push({ type: "slash", x: p.x + fx0, y: p.y - 0.4 + fy0, ang: dir - 0.6, size: sk.radius * 1.3 });
-      a.seq.push({ t: 0.14, cx: cx0, f: () => { const h = a.hero; if (!h) return; sweep(a, h.x, h.y, sk.radius, dmg * (isShort(a.bag.eq && a.bag.eq.off) ? 1 : 0.6), dir, 1.35); a.events.push({ type: "slash", x: h.x + fx0, y: h.y - 0.4 + fy0, ang: dir + 0.6, size: sk.radius * 1.3 }, { type: "blast", x: h.x + fx0 * 1.4, y: h.y - 0.3 + fy0 * 1.4, size: 0.9 }); } });
-      break;
-    }
     case "slam": sweep(a, p.x + a.face.x * 1.6, p.y + a.face.y * 1.6, sk.radius, dmg); a.events.push({ type: "blast", x: p.x + a.face.x * 1.6, y: p.y + a.face.y * 1.6, size: sk.radius }); break;
     case "punch": sweep(a, p.x, p.y, sk.radius, dmg, dir, 1.0); a.events.push({ type: "blast", x: p.x + a.face.x, y: p.y - 0.3 + a.face.y, size: 1.2 }); break;
     case "guard": a.guard = sk.power; sweep(a, p.x, p.y, sk.radius, dmg * 0.1); if (isRaid(a) && a.onRaid) { a.onRaid("runTaunt"); say(a, p.x, p.y - 2.3, "ยั่วยุ! บอสหันมาหาเรา", "#9fd8ff"); } break;
@@ -1127,13 +1121,13 @@ function hurtHero(a, m) {
   if (TRN.pryPre(a, m, TK)) return;                   // ปัดป้อง Lv2+: กดโจมตีพอดีปัดได้แน่นอน · โอกาสรวม ×1.5
   const p = a.hero, gsp = gearBonus(a.bag).sp;
   if (a.buff.stealth > 0 || BK.miss(a, m)) return;   // หายตัวอยู่ ศัตรูตีไม่โดน · ม่านราตรี: ศัตรูในม่านตีพลาด
-  if (p.cls === "dual" && !a.form && m.id !== undefined && m.hp > 0 && !m.pvp && !(a.parryT > a.now) && a.rand() < 0.18) {    // ดาบคู่: ปัดป้องแล้วสวนกลับสองดาบ
+  if (dualOn(a) && !a.form && m.id !== undefined && m.hp > 0 && !m.pvp && !(a.parryT > a.now) && a.rand() < Math.max(0.18, BL.parryChance(p.cls, BL.wmLv(H(a.bag), p.cls)))) {    // ถือสองมือ: ปัดป้องแล้วสวนกลับสองดาบ
     a.parryT = a.now + 3; say(a, p.x, p.y - 1.7, "ปัดป้อง!", "#e8f4ff"); const pw = power(a, p) * 0.8;
     TRN.pryHit(a, m, TK);                              // ปัดป้อง (ทักษะฝึกฝน): นับปลด แต้ม ปัดพอดี
     for (let j = 0; j < 2; j++) a.seq.push({ t: 0.08 + j * 0.11, cx: null, f: () => { const h = a.hero; if (!h || m.hp <= 0) return; const dx = m.x - h.x, dy = m.y - h.y, q = Math.hypot(dx, dy) || 1; if (q > 3) return; hit(a, m, pw, dx / q, dy / q); a.events.push({ type: "slash", x: m.x, y: m.y - 0.4, ang: j ? -0.7 : 0.7, size: 1.2 }); } });
     return;
   }
-  if (!a.form && BL.parryOK(p.cls) && m.id !== undefined && m.hp > 0 && !m.pvp && !(a.parryT > a.now)) {      // อาวุธประชิด: ปัดป้องแล้วสวนกลับ (โอกาสขึ้นตามความชำนาญ โล่สองเท่า)
+  if (!a.form && !a.bag.dw && BL.parryOK(p.cls) && m.id !== undefined && m.hp > 0 && !m.pvp && !(a.parryT > a.now)) {      // อาวุธประชิด: ปัดป้องแล้วสวนกลับ (โอกาสขึ้นตามความชำนาญ โล่สองเท่า)
     const wL = BL.wmLv(H(a.bag), p.cls);
     if (a.rand() < BL.parryChance(p.cls, wL)) {
       a.parryT = a.now + BL.PARRY_CD * (1 - 0.15 * SR(a, "parry")); a.parried = (a.parried || 0) + 1; if (SR(a, "parry")) p.hp = Math.min(maxHp(a, p), p.hp + maxHp(a, p) * 0.04 * SR(a, "parry")); say(a, p.x, p.y - 1.7, "ปัดป้อง!", "#e8f4ff"); const pw = power(a, p) * BL.riposte(wL);
@@ -1548,14 +1542,14 @@ export function release(a) {
   const wL = BL.wmLv(H(a.bag), p.cls), lv = BL.chargeLv(t, wL); if (!lv) return 0;
   if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; }
   a.swing = 0.3; a.calm = 0;
-  const S = BL.SECRET[p.cls];
+  const S = BL.SECRET[bladeKey(a)];
   if (lv === 2 && S && wL >= BL.WM_SECRET && !(a.secCd > 0) && a.mp >= secMp(a)) {
     a.mp -= secMp(a); a.secCd = BL.SECRET_CD; a.secN = (a.secN || 0) + 1; chainStep(a, "sec");
     for (const d of S.seq) { if (d.at) a.seq.push({ t: d.at, cx: null, f: () => wgo(a, d, 1) }); else wgo(a, d, 1); }
     say(a, p.x, p.y - 2.6, `ท่าลับ · ${S.name}!`, "#ffd08a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); a.finT = a.now + 1.6; a.finName = S.name;
     return 3;
   }
-  const d0 = BL.CHARGE[p.cls]; if (!d0) return 0;
+  const d0 = BL.CHARGE[bladeKey(a)]; if (!d0) return 0;
   const d = lv === 2 ? { ...d0, r: d0.r ? d0.r * 1.2 : d0.r, ar: d0.ar ? d0.ar * 1.2 : d0.ar } : d0;
   chainStep(a, "chg"); wgo(a, d, (lv === 2 ? 1.9 : 1) * (1 + 0.2 * SR(a, "pierce"))); a.chgN = (a.chgN || 0) + 1;
   say(a, p.x, p.y - 2, lv === 2 ? `${d.name} เต็มพลัง!` : d.name, lv === 2 ? "#ffd08a" : "#ffe9a0");
@@ -1586,7 +1580,7 @@ export function swapWeapon(a) {
   if (a.wcls) { p.cls = a.base; a.wcls = a.base = null; } else { a.base = p.cls; p.cls = a.wcls = alt; }
   p.hp = Math.max(1, Math.round(r * maxHp(a, p))); a.swapCd = SWAP_CD; a.atkCd = 0; a.form = a.form === "beast" ? null : a.form; chainStep(a, "s" + p.cls);
   say(a, p.x, p.y - 2.2, `สลับเป็น${CLASSES[p.cls].name}`, "#ffe9a0"); a.events.push({ type: "form", x: p.x, y: p.y, size: 1 });
-  if (p.cls === "dual" && !a.form) {                    // ชักดาบคู่: สลับเข้าดาบคู่แล้วพุ่งฟันไปข้างหน้า 4 ช่อง
+  if (dualOn(a) && !a.form) {                           // ชักดาบคู่: สลับเข้าสายถือสองมือแล้วพุ่งฟันไปข้างหน้า 4 ช่อง
     const tg = nearest(a, 6); if (tg) { const q = Math.hypot(tg.x - p.x, tg.y - p.y) || 1; a.face.x = (tg.x - p.x) / q; a.face.y = (tg.y - p.y) / q; }
     const pw = power(a, p) * 1.2, done = new Set();
     for (let i = 0; i < 16; i++) { const ox = p.x, oy = p.y; moveBy(a, p, a.face.x * 0.25, a.face.y * 0.25); if (ox === p.x && oy === p.y) break;
@@ -1837,7 +1831,7 @@ export function update(a, dt, input) {
   const p = a.hero;
   if (!p) return;
   if (!p.alive) { a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by: null }; leave(a); return; }   // ตายจากเหตุอื่น เช่น อดอาหารหรือแก่
-  a.bag.dw = p.cls === "dual" ? 1 : 0;
+  a.bag.dw = dualOn(a) ? 1 : 0;
   const c = CLASSES[p.cls];
   { const am = input.aim, L = am ? Math.hypot(am.x, am.y) : 0; a.aim = L > 0.01 && Number.isFinite(L) ? { x: am.x / L, y: am.y / L } : null; }
   for (let i = 0; i < SL_N; i++) { a.pcd[i] = (a.pcd[i] || 0) - dt; a.fcd[i] = (a.fcd[i] || 0) - dt; }   // ตำรา 8 ท่า + สกิลอาชีพ + อัลติ

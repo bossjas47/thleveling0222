@@ -1328,7 +1328,7 @@ console.log("ผ่าน");
 // แขนงสกิล + ชำนาญ · กิจกรรมรายสัปดาห์ · อาคารพังแต่ไม่หาย ซ่อมฟรี · เดินผ่านไม่ตีบ้าน · ดาบคู่และดาบสั้น E–S
 {
   const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim, command, step } = await import("../src/sim.js");
-  const SK = await import("../src/skills.js"), WK = await import("../src/weekly.js"), GR = await import("../src/gear.js"), { CLASSES, NPC_CLASSES } = await import("../src/config.js");
+  const SK = await import("../src/skills.js"), WK = await import("../src/weekly.js"), GR = await import("../src/gear.js"), { CLASSES, NPC_CLASSES, DUAL_CLS } = await import("../src/config.js");
   const ok = (c, m) => { if (!c) throw new Error(m); };
   const I = (o = {}) => ({ mx: 0, my: 0, attack: false, skill: false, potion: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false, ...o });
   const hook = a => { for (const k of ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"]) a[k] = () => {}; return a; };
@@ -1349,8 +1349,8 @@ console.log("ผ่าน");
   const c1 = command(s, { type: "wkClaim", nation: 1, t: 0 }), c2 = command(s, { type: "wkClaim", nation: 1, t: 0 });
   ok(c1.ok && !c2.ok, "รับรางวัลขั้นเดียวกันได้ครั้งเดียว");
   ok(!command(s, { type: "wkAdd", nation: 1, k: "gate", n: 300 }).ok, "แต้มเกตส่งตรงจากเครื่องไม่ได้");
-  // ดาบคู่: ไม่ใช่อาชีพชาวเมือง · ดาบสั้นครบ E–S · มือรองนับเฉพาะตอนถือดาบคู่ · แรงใกล้สายเร็ว
-  ok(CLASSES.dual && !NPC_CLASSES.includes("dual"), "ดาบคู่ต้องเป็นอาวุธของผู้กล้าเท่านั้น");
+  // ถือสองมือ (รอบ 6A-1): ไม่มีอาชีพดาบคู่แล้ว · ดาบสั้นครบ E–S · มือรองนับเฉพาะสายดาบ กระบี่ แอสซาซิน
+  ok(!CLASSES.dual && !NPC_CLASSES.includes("dual") && DUAL_CLS.join() === "sword,saber,assassin", "อาชีพดาบคู่ต้องถูกยุบ เหลือท่าถือสองมือของ 3 สาย");
   const r = GR.rng(7), sh = [0, 1, 2, 3, 4, 5].map(q => GR.makeGear(r, 800 + q, GR.SHORT, q, 20));
   ok(sh.every((it, q) => it.ty === 12 && it.slot === "weapon" && it.q === q && it.atk > 0) && GR.spOf(sh[5]).id === "fang", "ดาบสั้นต้องมีครบ E ถึง S");
   const dps = (cls, eq) => {
@@ -1360,10 +1360,12 @@ console.log("ผ่าน");
     for (let t = 0; t < 10; t += 0.05) { p.hp = ACT.maxHp(a, p); m.x = p.x + 1; m.y = p.y; ACT.update(a, 0.05, I({ attack: true })); }
     const mh = ACT.maxHp(a, p); ACT.leave(a); p.cls = c0; return { d: (1e7 - m.hp) / 10, mh };
   };
-  const sw = GR.makeGear(r, 850, 0, 2, 20), dS = dps("sword", { weapon: sw }), dSo = dps("sword", { weapon: sw, off: sh[5] }), d1 = dps("dual", { weapon: sh[2] }), d2 = dps("dual", { weapon: sh[2], off: sh[2] }), dA = dps("assassin", { weapon: sw });
-  ok(dSo.d === dS.d && dSo.mh === dS.mh, "ช่องมือรองต้องไม่นับเมื่อไม่ได้ถือดาบคู่");
-  ok(d2.d > d1.d * 1.3, `มือรองต้องฟันซ้ำ (${d1.d} → ${d2.d})`);
-  ok(d2.d < dA.d * 1.35, `ดาบคู่ต้องไม่แรงเกินสายเร็ว (${d2.d} เทียบแอสซาซิน ${dA.d})`);
+  const sw = GR.makeGear(r, 850, 0, 2, 20), ax = GR.makeGear(r, 851, 1, 2, 20), dS = dps("sword", { weapon: sw }), dSo = dps("sword", { weapon: sw, off: sh[5] }), dSs = dps("sword", { weapon: sw, off: sw }), dSx = dps("sword", { weapon: sw, off: ax });
+  const dG = dps("great", { weapon: sw }), dGo = dps("great", { weapon: sw, off: sh[5] }), d1 = dps("saber", { weapon: sh[2] }), d2 = dps("saber", { weapon: sh[2], off: sh[2] }), dA = dps("assassin", { weapon: sw }), dAo = dps("assassin", { weapon: sw, off: sh[2] });
+  ok(dGo.d === dG.d && dGo.mh === dG.mh, "ช่องมือรองต้องไม่นับในสายที่ถือสองมือไม่ได้");
+  ok(dSx.d === dS.d && dSx.mh === dS.mh, "ขวานในมือรองต้องไม่นับ");
+  ok(dSo.d > dS.d * 1.3 && dSs.d > dS.d * 1.3, `สายดาบถือดาบสั้นหรือดาบมือรองต้องฟันซ้ำ (${dS.d} → ${dSo.d} / ${dSs.d})`);
+  ok(d2.d > d1.d * 1.3 && dAo.d > dA.d * 1.3, `กระบี่และแอสซาซินมือรองต้องฟันซ้ำ (${d1.d} → ${d2.d} · ${dA.d} → ${dAo.d})`);
   // เดินผ่านบ้านเมืองอื่นตอน "ตาม" ไม่ตี · สั่ง "บุก" ถึงตี
   for (let i = 0; i < 4000; i++) step(s);
   { const b = s.buildings.find(q => q.nation === 3 && q.type === "house" && !q.broken), p = s.people.find(q => q.alive && q.nation === 0 && !q.controlled && !q.undead && !q.child); if (p && !p.cls) { p.cls = "sword"; p.lvl = 1; }       // ชาวบ้านไม่มีอาชีพนักสู้แล้ว ให้อาชีพก่อนสิงร่าง (เหมือนคำสั่ง possess)
@@ -1382,7 +1384,7 @@ console.log("ผ่าน");
     const rp = command(s, { type: "repair", nation: 2, building: -1 });
     ok(rp.ok && !b.broken && b.hp === undefined && foe.popCap === cap0 && foe.gold === gold0, "เจ้าของซ่อมฟรีได้เต็มหลอด");
     h.controlled = false; }
-  console.log(`แขนงสกิล+ชำนาญ · กิจกรรม${th.name} ${w.prog}/${w.need} · ดาบคู่ ${Math.round(d2.d)} (ดาบ ${Math.round(dS.d)} แอสซาซิน ${Math.round(dA.d)}) · เดินผ่านไม่ตีบ้าน · อาคารพังแล้วซ่อมฟรี: ผ่าน`);
+  console.log(`แขนงสกิล+ชำนาญ · กิจกรรม${th.name} ${w.prog}/${w.need} · ถือสองมือ กระบี่ ${Math.round(d1.d)}→${Math.round(d2.d)} ดาบ ${Math.round(dS.d)}→${Math.round(dSo.d)} แอสซาซิน ${Math.round(dA.d)}→${Math.round(dAo.d)} · เดินผ่านไม่ตีบ้าน · อาคารพังแล้วซ่อมฟรี: ผ่าน`);
 }
 
 // ---------- ชุดภัยชั้นลึก: มอนใหม่ 5 บอสใหม่ 5 (มีจอมเวท อัศวินเร็วแรง) · หอคอยชั้น 101–200 · ท่าพิเศษดาบคู่ · ทหารสายไฟ ----------
@@ -1423,14 +1425,15 @@ console.log("ผ่าน");
   has("nagaking", "คลื่นยักษ์"); has("nagaking", "น้ำวนดูด"); has("nagaking", "หางกวาด");
   // ท่าพิเศษดาบคู่
   const a = ACT.createAction(s); hooks(a);
-  const p = s.people.find(q => q.alive && q.nation === 2 && !q.undead); p.cls = "sword"; p.lvl = 40; ACT.enter(a, p); HN.H(a.bag).cls2 = "dual";
+  const p = s.people.find(q => q.alive && q.nation === 2 && !q.undead); p.cls = "bow"; p.lvl = 40; ACT.enter(a, p); HN.H(a.bag).cls2 = "saber";
+  a.bag.eq.off = (await import("../src/gear.js")).makeGear(() => 0.5, 9901, 12, 2, 40);     // ดาบสั้นมือรอง: สลับเข้ากระบี่ = ถือสองมือ
   ACT.enterCave(a, 602, 40, "หอ", { tag: "tower", floor: 40, lvl: 30, kinds: ["orc"], boss: { kind: "dgboss", name: "x", hp: 1e7, dmg: 1 } });
   const said = new Set(), grab = () => { for (const t of a.texts) said.add(t.text); a.texts.length = 0; a.events.length = 0; };
   const L = a.monsters.filter(m => !m.inst).slice(0, 3); L.forEach((m, i) => { m.x = p.x + 2.5; m.y = p.y + (i - 1) * 0.6; m.hp = m.max = 1e6; m.dmg = 5; });
-  ok(ACT.swapWeapon(a) && p.cls === "dual", "สลับเข้าดาบคู่ไม่ได้"); grab();
+  ok(ACT.swapWeapon(a) && p.cls === "saber" && ACT.dualOn(a), "สลับเข้ากระบี่ถือสองมือไม่ได้"); grab();
   for (let f = 0; f < 30 * 12; f++) { p.hp = 1e9; L.forEach((m, i) => { if (f % 30 === 0) { m.x = p.x + 1; m.y = p.y + (i - 1) * 0.5; } }); if (f === 200) L.forEach(m => m.hp = m.max * 0.1); ACT.update(a, 1 / 30, { mx: 0, my: 0, attack: true }); grab(); }
   for (let f = 0; f < 30 * 20; f++) { p.hp = 1e9; L.forEach((m, i) => { m.hp = m.max; if (f % 15 === 0) { m.x = p.x + 0.8; m.y = p.y + (i - 1) * 0.4; } }); ACT.update(a, 1 / 30, { mx: 0, my: 0 }); grab(); }
-  for (const t of ["ชักดาบคู่!", "พายุคมคู่!", "ปิดฉาก!", "ปัดป้อง!"]) ok(said.has(t), `ดาบคู่ต้องมีท่าพิเศษ ${t}`);
+  for (const t of ["ชักดาบคู่!", "พายุคมคู่!", "ปิดฉาก!", "ปัดป้อง!"]) ok(said.has(t), `ถือสองมือต้องมีท่าพิเศษ ${t}`);
   console.log(`ภัยชั้นลึก: มอน ${MOBS.length} บอส ${DEEP_BOSSES.length} · หอคอย ${TOWER_TOP} ชั้น (บอสชั้น 100 ${Math.round(T100.hp)} → 200 ${Math.round(T200.hp)}) · ท่าพิเศษดาบคู่ 4 ท่า ผ่าน`);
 }
 

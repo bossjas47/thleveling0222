@@ -53,7 +53,7 @@ const SHAPE = {
   fireball: "fireball", flame: "flame", thorns: "spikes", meteor: "meteor", breath: "flame", tail: "swoosh", roar: "waves", scales: "shield",
   dfire: "fireball", gust: "wing", dive: "dive", crush: "mountain",
   dclaw: "claw", dwing: "wing", dboil: "drop", dgold: "shield", dsky: "meteor", dheart: "heart", dtail: "swoosh", droar: "waves",   // ตำราเผ่ามังกร (รอบ 3)
-  spin: "swoosh", xslash: "cross", dash: "dash", slam: "burst", guard: "shield", punch: "fist", volley: "dart", blast: "burst", heal: "heart", blink: "swap",
+  spin: "swoosh", dash: "dash", slam: "burst", guard: "shield", punch: "fist", volley: "dart", blast: "burst", heal: "heart", blink: "swap",
   // ตำราเผ่า (รอบ 3)
   bonearmor: "shield", debt: "soul", soulchain: "swoosh", bonerush: "skull", gravefog: "cloud", debtnight: "gate", veil: "eye", pin: "spikes", devour: "soul", twin: "swap", recall: "waves", nightstorm: "burst",
   prey: "cross", leap: "dash", herb: "heart", packhowl: "waves", wolfking: "paw", bloodmoon: "drop", rend: "claw", clawstorm: "swoosh", acid: "drop", egg: "spore", chitin: "shield", locust: "bug", hiveswap: "swap", queen: "bug",

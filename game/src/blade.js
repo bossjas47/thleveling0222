@@ -86,7 +86,7 @@ export const CHARGE = {
   mage:     { name: "ลูกเวทชาร์จ",       kind: "shot", n: 1, pw: 2.5, boom: 2.2, speed: 14, icon: "fireball" },
   healer:   { name: "แสงชาร์จ",         kind: "shot", n: 1, pw: 2.1, pierce: 1, heal: 0.05, icon: "flake" },
   assassin: { name: "แทงเงาชาร์จ",      kind: "dash", r: 4.5, pw: 2.3, crit: 1, icon: "fang" },
-  dual:     { name: "ไขว้คมชาร์จ",       kind: "arc", n: 4, gap: 0.06, r: 2.4, arc: 1.3, pw: 0.72, step: 0.3, icon: "cross" },
+  dual:     { name: "ไขว้คมชาร์จ",       kind: "arc", n: 4, gap: 0.06, r: 2.4, arc: 1.3, pw: 0.72, step: 0.3, icon: "cross" },     // ท่าถือสองมือ (ดาบ กระบี่ แอสซาซิน + มือรอง) ไม่ใช่อาชีพ
 };
 // ท่าลับ (ความชำนาญขั้น 10 + ชาร์จเต็ม): ชุดท่าต่อกัน at = เวลาเริ่มของแต่ละท่า
 export const SECRET = {
@@ -99,7 +99,7 @@ export const SECRET = {
   mage:     { name: "สุริยคราส",        seq: [{ kind: "pull", r: 7, ar: 3, pw: 1.8 }, { at: 0.5, kind: "rain", n: 6, gap: 0.18, r: 3.2, pw: 1.3, icon: "meteor" }] },
   healer:   { name: "อรุณสวรรค์",       seq: [{ kind: "heal", n: 1, heal: 0.5, all: 1, r: 3.5, pw: 1.8 }, { at: 0.3, kind: "rain", n: 3, gap: 0.25, r: 3, pw: 1.4, st: "stun", cc: 0.8 }] },
   assassin: { name: "ราตรีพันเงา",      seq: [{ kind: "chain", n: 8, gap: 0.09, r: 7, pw: 1.4, crit: 1 }, { at: 0.8, kind: "stealth", t: 2 }] },
-  dual:     { name: "พายุพันคม",        seq: [{ kind: "chain", n: 12, gap: 0.07, r: 7, pw: 0.95, crit: 1 }, { at: 0.9, kind: "circle", n: 2, gap: 0.12, r: 3, pw: 1.3 }] },
+  dual:     { name: "พายุพันคม",        seq: [{ kind: "chain", n: 12, gap: 0.07, r: 7, pw: 0.95, crit: 1 }, { at: 0.9, kind: "circle", n: 2, gap: 0.12, r: 3, pw: 1.3 }] },     // ท่าถือสองมือ
 };
 
 /* ---------- ธาตุประจำอาวุธแรงค์ A–S ---------- */

@@ -823,7 +823,8 @@ export function command(s, cmd) {
       if (!p || !p.alive || p.nation !== nat.id) return fail("ไม่ใช่ประชากรของคุณ");
       if (p.undead) return fail("สิงร่างโครงกระดูกไม่ได้");
       if (ageYears(s, p) < CFG.ADULT_AGE) return fail("เด็กยังสิงร่างไม่ได้");
-      if (!p.cls) { if (!CLASSES[cmd.cls]) return fail("ต้องเลือกอาชีพก่อน"); p.cls = cmd.cls; p.lvl = 1; p.xp = 0; p.hp = -1; }
+      if (!p.cls) { if (!Object.hasOwn(CLASSES, cmd.cls)) return fail("ต้องเลือกอาชีพก่อน"); p.cls = cmd.cls; p.lvl = 1; p.xp = 0; p.hp = -1; }
+      else if (p.recls && typeof cmd.cls === "string" && Object.hasOwn(CLASSES, cmd.cls)) { p.cls = cmd.cls; delete p.recls; }   // อดีตดาบคู่: เลือกสายใหม่ฟรี เลเวลคงเดิม
       if (p.shade) delete p.shade;                   // เงาสัตว์ประหลาดที่ถูกสิง คืนรูปเป็นคน
       for (const q of s.people) if (q.nation === nat.id && q.controlled) q.controlled = false;
       releaseWork(s, p);
@@ -955,6 +956,7 @@ export function restoreInto(s, d, base) {
   for (const p of s.people) { if (p.home === undefined) { p.home = -1; old = true; } if (p.mood === undefined) p.mood = 60; }
   for (const nat of s.nations) { if (nat.jc.post === undefined) nat.jc.post = 0; if (!nat.units) nat.units = new Array(Math.max(0, nat.troops)).fill(Math.round((nat.vet || 0) / 3)); }
   s.realm = d.realm || null; migrateRealm(s);
+  undual(s);
   unfaith(s);                                       // ตัดระบบขอพรแล้ว: ศรัทธาที่ค้างในเซฟเก่าแปลงเป็นทองครั้งเดียว
   retire(s);
   mergeBuildings(s, releaseWork);                   // เมืองรอบ 4: รวมอาคารเดิม (ยุ้งฉาง ธนาคาร เหมืองลึก ...) เข้าชนิดใหม่ คงตำแหน่งและขั้น
@@ -963,6 +965,12 @@ export function restoreInto(s, d, base) {
   if (old) assignHomes(s);
   s.events.length = 0; if (!base) s.dirty.length = 0;
   return s;
+}
+
+// รอบ 6A-1: ยุบอาชีพดาบคู่เป็นท่าถือสองมือ · ร่างที่เป็นดาบคู่ใช้กระบี่ชั่วคราว และเลือกสายใหม่ฟรี 1 ครั้งตอนสิงร่างครั้งต่อไป (ธง recls)
+export function undual(s) {
+  for (const p of s.people) if (p.cls === "dual") { p.cls = "saber"; p.recls = 1; }
+  const W = s.realm && s.realm.war2; if (W && Array.isArray(W.prisoners)) for (const q of W.prisoners) if (q.cls === "dual") q.cls = "saber";
 }
 
 export function hashTiles(a) { let h = 2166136261; for (let i = 0; i < a.length; i++) h = Math.imul(h ^ a[i], 16777619); return h | 0; }

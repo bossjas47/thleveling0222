@@ -137,7 +137,7 @@ export const PF_WIN = 0.2, PF_GAP = 0.35;          // ปัดพอดี: ก
 const R5 = a => a.r5 || (a.r5 = { pt: -9, pp: -9, pu: -9, atk: false, g: {}, sw: 0, sxA: 0, dn: 0, dsh: false });
 const acc = (a, K, id, n) => { const g = R5(a).g, v = (g[id] || 0) + n; if (v < 1) { g[id] = v; return; } const w = Math.floor(v); g[id] = v - w; K.gain(a, id, w); };   // แต้มทีละเศษ: รวมให้ครบ 1 ก่อนบันทึก (เซฟไม่รก)
 const cnt = (a, K, id, n) => { const u = UNLOCK[id]; if (u && !trOpen(a.bag, id)) K.open(a, trCount(a.bag, u[0], n)); };    // ตัวนับปลด: ปลดแล้วหยุดนับ
-const meleeP = cls => cls === "dual" || BL.parryOK(cls);                   // อาวุธที่ปัดได้ (ประชิดทุกแบบ + ดาบคู่)
+const meleeP = cls => BL.parryOK(cls);                                     // อาวุธที่ปัดได้ (ประชิดทุกแบบ)
 const timed = (a, R) => a.now - R.pt <= PF_WIN && R.pt - R.pp >= PF_GAP && R.pt > R.pu;
 const BIGK = k => !!(MONSTERS[k] && MONSTERS[k].hp >= 1000);              // ชนิดบอส (เลือดฐานหลักพัน)
 const fire = z => z.fx === "flame" || !!(z.m && (z.m.kind === "magmatitan" || (z.m.kind === "redwyrm" && z.fx !== "roar")));   // วงไฟของยักษ์ลาวา/มังกรเพลิง
@@ -210,9 +210,9 @@ function meteor(a, p, z, din, K) {                         // ลานทดส
 // ปัดป้อง: ตะขอก่อนการปัดปกติ (Lv2+) · คืน true = ปัดได้ (ไม่โดนตี)
 export function pryPre(a, m, K) {
   const p = a.hero; if (!p || a.form || m.id === undefined || !(m.hp > 0) || m.pvp || a.buff.stealth > 0 || !meleeP(p.cls) || trLv(a.bag, "parry") < 2) return false;
-  const R = R5(a), dual = p.cls === "dual";
+  const R = R5(a), dual = !!a.bag.dw;                    // ถือสองมือ: สวนกลับสองดาบ
   if (!timed(a, R)) {                                         // ไม่ได้กดพอดี: ทอยโบนัสให้รวมแล้วโอกาส ×1.5 (พักปัดตามเดิม)
-    if (a.parryT > a.now) return false; const c = dual ? 0.18 : BL.parryChance(p.cls, BL.wmLv(H(a.bag), p.cls));
+    if (a.parryT > a.now) return false; const c0 = BL.parryChance(p.cls, BL.wmLv(H(a.bag), p.cls)), c = dual ? Math.max(0.18, c0) : c0;
     if (!(a.rand() < PARRY_LV[2].more * c / (1 - c))) return false;
   }
   riposte(a, p, m, K, dual); pryHit(a, m, K); return true;
