@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ปรับระบบพัฒนาเมืองครั้งใหญ่</title>
+<meta name="claude:search" content="แผนปรับระบบพัฒนาเมืองของเกมเจ็ดอาณาจักร ตัดระบบขอพร รวมระบบที่ซ้ำซ้อน หน้าเมืองหน้าเดียว ระดับเมืองและเป้าหมาย ชาวเมือง NPC มีตารางชีวิตกลางวันกลางคืน ทำงานตามอาชีพ พูดคุย มีชื่อและนิสัย มีหมู่บ้านตัวอย่างที่เดินเวลาและแตะดูชาวบ้านได้ คล้ายเกมสร้างเมืองแบบ city builder หรือ colony sim">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=Noto+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE a design doc for seven friends who play every night: warm, concrete, dense enough to build from
+   IDEA the town itself at dusk: a living village you can watch through one day and tap to meet its people
+   PICTURE the playable village (canvas) with a clock, then old vs new city panel, then the rounds
+   COLOUR night ink #0f1420 with lamplight gold #ffd76a as the one accent, field green for growth, red only for "cut"
+   TYPE Kanit for titles and numbers, Noto Sans Thai for reading
+   LAYOUT laptop: title, wide village, two-column sections; phone: everything stacks, the village keeps its ratio */
+:root{color-scheme:dark;--bg:#0f1420;--p1:#161d2c;--p2:#1c2537;--ln:#2c3954;--ink:#eef2fa;--mut:#a7b3c8;--gold:#ffd76a;--grow:#86d38a;--cut:#ff8f86;--sky:#7fb4ff}
+:root[data-theme=light]{color-scheme:light;--bg:#f4f1ea;--p1:#fff;--p2:#faf7f0;--ln:#ddd5c4;--ink:#1a1d26;--mut:#5c6070;--gold:#9a6a00;--grow:#2a7a35;--cut:#b8352a;--sky:#2463b8}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#f4f1ea;--p1:#fff;--p2:#faf7f0;--ln:#ddd5c4;--ink:#1a1d26;--mut:#5c6070;--gold:#9a6a00;--grow:#2a7a35;--cut:#b8352a;--sky:#2463b8}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+h1,h2,h3{font-family:Kanit,"Noto Sans Thai",sans-serif;font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4.6vw,48px);margin:28px 0 8px}
+h2{font-size:clamp(23px,3vw,30px);color:var(--gold);margin-bottom:12px}
+h3{font-size:18px;margin-bottom:6px}
+p{margin:0 0 10px;max-width:70ch}
+.lead{color:var(--mut);font-size:17px}
+.band{padding-block:clamp(26px,4vw,48px);border-top:1px solid var(--ln)}
+.nav{display:flex;gap:8px;overflow-x:auto;padding:10px 0 14px}
+.nav a{flex:none;color:var(--ink);text-decoration:none;border:1px solid var(--ln);border-radius:999px;padding:6px 12px;font-size:14px}
+.town{background:var(--p1);border:1px solid var(--ln);border-radius:18px;padding:12px}
+#town{display:block;width:100%;aspect-ratio:360/170;image-rendering:pixelated;border-radius:10px;cursor:pointer;background:#2a3a30}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.bar b{font-family:Kanit;font-size:20px;color:var(--gold);margin-right:auto}
+button{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--ln);background:var(--p2);color:var(--ink);cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#who{margin-top:10px;background:var(--p2);border-left:3px solid var(--gold);border-radius:8px;padding:8px 12px}
+#who span{display:block;color:var(--mut);font-size:14px}
+.note{color:var(--mut);font-size:14px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{background:var(--p1);border:1px solid var(--ln);border-radius:16px;padding:14px 16px}
+.card ul,.card ol{margin:6px 0 0;padding-left:20px}
+.card li{margin-bottom:4px}
+.big{font-family:Kanit;font-size:34px;color:var(--gold);line-height:1}
+.cut{color:var(--cut)}.grow{color:var(--grow)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--ln);vertical-align:top}
+th{font-family:Kanit;font-weight:500;color:var(--mut)}
+.tag{display:inline-block;font-size:12px;border-radius:6px;padding:1px 7px;margin-right:4px;background:var(--p2);border:1px solid var(--ln)}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.steps>div{background:var(--p1);border:1px solid var(--ln);border-radius:14px;padding:12px}
+.steps b{font-family:Kanit;display:block;color:var(--gold);margin-bottom:4px}
+.steps ul{margin:0;padding-left:18px;font-size:14px}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.g2,.g3,.steps{grid-template-columns:minmax(0,1fr)}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<h1>ปรับระบบพัฒนาเมืองครั้งใหญ่: เมืองเดียว หน้าเดียว และชาวเมืองที่มีชีวิต</h1>
+<p class="lead">จาก 7 แท็บ 27 หน้าย่อย 60 กว่าคำสั่ง และสิ่งก่อสร้าง 40 ชนิด เหลือหน้าเมือง 4 แท็บ สิ่งก่อสร้างราว 22 ชนิดที่อัปได้ 3 ขั้นและหน้าตาเปลี่ยนทุกขั้น มีระดับเมืองให้ไล่ คำขอจากชาวบ้านให้ทำทุกวัน ตัดระบบขอพรออก และไม่ต้องรีเซ็ตโลก เมืองเดิมแปลงเป็นระบบใหม่ได้เลย</p>
+<nav class="nav" aria-label="ส่วนของแผน"><a href="#now">ตอนนี้</a><a href="#panel">หน้าเมือง</a><a href="#tier">ระดับเมือง</a><a href="#life">ชาวเมือง</a><a href="#grow">วางเอง/โตเอง</a><a href="#bld">สิ่งก่อสร้าง</a><a href="#cut">ตัดและรวม</a><a href="#look">หน้าตาเมือง</a><a href="#move">ย้ายเมืองเดิม</a><a href="#plan">ลำดับงาน</a><a href="#dec">ต้องตัดสินใจ</a></nav>
+
+<div class="town">
+  <canvas id="town" width="720" height="340" aria-label="หมู่บ้านตัวอย่าง ชาวบ้าน 8 คนใช้ชีวิตตามเวลา แตะคนเพื่อดูประวัติ"></canvas>
+  <div class="bar"><b id="clock">06:30</b>
+    <button data-hour="6.8">เช้า</button><button data-hour="9">ทำงาน</button><button data-hour="12.1">เที่ยง</button><button data-hour="18.6">เย็น</button><button data-hour="22.4">กลางคืน</button><button id="play">หยุดเวลา</button></div>
+  <div id="who" hidden><b></b><span></span></div>
+  <p class="note" style="margin:8px 0 0">ตัวอย่างหน้าตาเป้าหมาย ไม่ใช่โค้ดเกมจริง · หนึ่งวันในเกมใช้ 48 วินาที · แตะชาวบ้านเพื่อดูชื่อ นิสัย อารมณ์ และสิ่งที่กำลังทำ</p>
+</div>
+</div>
+
+<div class="wrap">
+<section class="band" id="now">
+  <h2>ตอนนี้: ระบบเยอะจนหาของไม่เจอ แต่ชาวเมืองแทบไม่มีอะไรให้ดู</h2>
+  <div class="g3">
+    <div class="card"><div class="big">60+</div>คำสั่งเกี่ยวกับเมือง กระจายอยู่ใน 7 แท็บล่าง 27 หน้าย่อย บางอย่างซ่อนอยู่หลังปุ่มธง</div>
+    <div class="card"><div class="big">~40</div>ชนิดสิ่งก่อสร้าง แต่อัปขั้นได้แค่ 12 ชนิด และหน้าตาไม่เปลี่ยนตามขั้น</div>
+    <div class="card"><div class="big">7+ / 8+</div>ทางหาทอง และทางเพิ่มความสุข ซ้อนกันจนไม่รู้ว่าอะไรได้ผล</div>
+  </div>
+  <div class="g2" style="margin-top:14px">
+    <div class="card"><h3>ระบบซ้อนกัน</h3><ul>
+      <li>เวทและเงินพิเศษ 4 ชั้น: ศรัทธากับปาฏิหาริย์ พลังเทพ มานาเมืองกับเวท และวัตถุโบราณ</li>
+      <li>สิ่งมหัศจรรย์ 2 ระบบ: มหาวิหาร (ชนะเกม) กับมหาสมบัติ 3 ชิ้นที่ซ่อนหลังปุ่มธง</li>
+      <li>สำนักปราชญ์ถูกนิยามซ้ำเป็นหอเวท ชื่อในเกมไม่ตรงกับสิ่งที่ทำ</li>
+      <li>นโยบายแรงงานกับสร้างบ้านเองมีปุ่มอยู่ 2 ที่</li>
+      <li>ด่านกักโรคอยู่ในแท็บกองทัพ ราชวงศ์และงานแต่งอยู่ในแท็บศรัทธา</li></ul></div>
+    <div class="card"><h3>ชาวเมืองดูไม่มีชีวิต</h3><ul>
+      <li>ไม่หันหน้าตามทางเดิน ไม่โยกตัว มีแค่ 2 เฟรม</li>
+      <li>คนที่กำลังกินข้าวหรือนอนถูกซ่อนไปเลย เมืองเลยดูว่างตอนเที่ยงและกลางคืน</li>
+      <li>ไม่มีคำพูด อีโมต หรือเอฟเฟกต์ตอนทำงาน งานประจำตึกใช้รูปค้อนอันเดียวกันหมด</li>
+      <li>หิว ขาดน้ำ ป่วย หรือมีความสุข ดูจากตัวไม่ออกเลย</li>
+      <li>ผู้ใหญ่ทุกคนได้อาชีพนักสู้ ไม่มีใครเป็นแค่ชาวบ้าน</li></ul></div>
+  </div>
+  <p class="note" style="margin-top:10px">ข้อดีที่มีอยู่แล้ว: ชาวบ้านมีตารางชีวิตในระบบอยู่แล้ว (นอน 21:00–05:00 กินข้าวเที่ยง เลิกงาน 18:00) มีนิสัย คู่ครอง ความหิว ความกระหาย อารมณ์ แค่ยังไม่มีใครเห็น งานรอบแรกจึงเริ่มเห็นผลได้เร็ว</p>
+</section>
+
+<section class="band" id="panel">
+  <h2>หน้าเมืองหน้าเดียว 4 แท็บ แทน 7 แท็บ 27 หน้าย่อย</h2>
+  <div class="g2">
+    <div class="card"><h3>สร้าง</h3><p>วางสิ่งก่อสร้าง อัปขั้น ซ่อม รื้อ ทาสีผังเขต (บ้าน ไร่ โรงงาน) และวางถนน ทุกการ์ดบอกผลเป็นตัวเลขจริง เช่น "+16 อาหาร/วัน" ไม่ใช่คำอธิบายยาว</p></div>
+    <div class="card"><h3>ชาวเมือง</h3><p>รายชื่อทุกคนพร้อมอาชีพ อารมณ์ และสิ่งที่ขาด คำขอประจำวัน 3 ข้อ ปุ่มจัดเทศกาล และแตะชื่อเพื่อไปดูตัวจริงบนแผนที่</p></div>
+    <div class="card"><h3>คลัง</h3><p>ของทุกชนิดพร้อมลูกศรรายวัน (ได้/ใช้) ราคาตลาด ซื้อขาย ภาษี และเส้นทางการค้า บอกชัดว่าทองมาจากไหนและหายไปไหน</p></div>
+    <div class="card"><h3>ปกครอง</h3><p>เป้าหมายระดับเมือง กฎ 3 ข้อ งานวิจัย ตำแหน่งขุนนาง และโหมดให้ AI ดูเมืองตอนออฟไลน์</p></div>
+  </div>
+  <p class="note" style="margin-top:10px">ส่วนทัพ ทูต และฮีโร่ยังอยู่ในแท็บของตัวเอง แผนนี้ย้ายเฉพาะเรื่องเมืองมาไว้ที่เดียว</p>
+</section>
+
+<section class="band" id="tier">
+  <h2>ระดับเมือง: มีเป้าหมายให้ไล่ทุกช่วงของเกม</h2>
+  <p>ยศบารมีกับภารกิจอัตโนมัติ 22 ข้อรวมกันเป็นระดับเมือง 5 ขั้น แต่ละขั้นมีเป้าหมาย 4–6 ข้อ ทำครบกดเลื่อนขั้น แล้วปลดสิ่งก่อสร้างใหม่ ขั้นอาคารสูงขึ้น และเมืองหน้าตาใหญ่ขึ้น</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>ขั้น</th><th>เป้าหมายตัวอย่าง</th><th>ปลดล็อก</th></tr></thead><tbody>
+    <tr><td>1 หมู่บ้าน</td><td>ชาวบ้าน 15 คน · บ่อน้ำ 1 · ไร่ 4</td><td>บ้าน ไร่ บ่อน้ำ โกดัง ค่ายประจำสาย · อาคารขั้น 1</td></tr>
+    <tr><td>2 ตำบล</td><td>ชาวบ้าน 30 · อารมณ์เฉลี่ย 60 · มีตลาด</td><td>เหมือง โรงตีเหล็ก โรงเตี๊ยม กำแพง · อาคารขั้น 2 · ถนนหิน</td></tr>
+    <tr><td>3 เมือง</td><td>ชาวบ้าน 60 · คำขอสำเร็จ 10 ข้อ · วิจัย 3 อย่าง</td><td>โรงช่าง วัด สำนักปราชญ์ หอคอย เมืองรอง · ธงประจำเมือง</td></tr>
+    <tr><td>4 นคร</td><td>ชาวบ้าน 100 · เส้นทางการค้า 2 · จัดเทศกาล 3 ครั้ง</td><td>อาคารขั้น 3 · โรงเครื่องยิงหิน · ไฟถนนกลางคืน</td></tr>
+    <tr><td>5 มหานคร</td><td>ชาวบ้าน 150 · อารมณ์ 75 · อาคารขั้น 3 ครบ 8 หลัง</td><td>มหาสิ่งก่อสร้าง (ชนะเกม) · รูปปั้นผู้ปกครอง</td></tr>
+  </tbody></table></div>
+  <div class="g2" style="margin-top:14px">
+    <div class="card"><h3>คำขอชาวเมือง (ทุกวัน 3 ข้อ)</h3><p>มาจากคนจริงในเมือง เช่น "บุญมีบ้านอยู่ไกลบ่อน้ำ อยากได้บ่อใหม่ทางตะวันตก" หรือ "ทองดีขอเหล็ก 10 ก้อน" ทำสำเร็จแล้วคนนั้นอารมณ์ดีขึ้น และได้ทองหรือบารมี มีงานเล็ก ๆ ให้ทำทุกครั้งที่เข้าเมือง</p></div>
+    <div class="card"><h3>เทศกาลที่เห็นได้</h3><p>จัดงานเลี้ยงแล้วลานเมืองมีโคม แผงขายของ ชาวบ้านมาเต้นและคุยกันจริง ไม่ใช่แค่ตัวเลขความสุข +1 วัน</p></div>
+  </div>
+</section>
+
+<section class="band" id="life">
+  <h2>ชาวเมืองมีชีวิต: 4 อย่างที่ขอ ทำครบ</h2>
+  <div class="g2">
+    <div class="card"><h3>ตารางชีวิตกลางวันกลางคืน</h3><ul>
+      <li>เช้าตักน้ำที่บ่อ สายไปทำงาน เที่ยงกินที่โรงเตี๊ยมหรือที่บ้าน เย็นไปลานเมืองหรือโรงเตี๊ยม ดึกกลับบ้าน</li>
+      <li>คนที่กินหรือนอนยังอยู่ให้เห็น: นั่งโต๊ะ ไฟในหน้าต่างบ้านเปิดจนดึก แล้วมี z ลอยขึ้น</li>
+      <li>เด็กวิ่งเล่นที่ลาน ทหารยามเปลี่ยนเวรตอนค่ำ</li></ul></div>
+    <div class="card"><h3>ทำงานให้เห็นตามอาชีพ</h3><ul>
+      <li>ชาวนาจอบขึ้นลง คนตัดไม้มีเศษไม้กระเด็น คนขุดเหมืองมีฝุ่นหิน ช่างเหล็กมีประกายไฟ แม่ค้าโบกมือเรียกลูกค้า</li>
+      <li>คนแบกของมีห่อบนหลังตามชนิดของ อาคารที่มีคนทำงานมีควันจากปล่อง</li>
+      <li>ใช้ไลบรารีเอฟเฟกต์พิกเซลที่ใช้ทำบอสอยู่แล้ว</li></ul></div>
+    <div class="card"><h3>พูดคุยและอารมณ์</h3><ul>
+      <li>บับเบิลคำพูดสั้น ๆ ตามสถานการณ์: หิว ขาดน้ำ ป่วย ข้าวงาม ข่าวผู้กล้ากลับเมือง เทศกาลใกล้มา</li>
+      <li>อีโมตเหนือหัว (หัวใจ เมฆฝน หยดน้ำ) บอกอารมณ์ได้แม้ซูมออก</li>
+      <li>สองคนที่ยืนใกล้กันตอนเย็นจะคุยกันเป็นบทสั้น ๆ</li></ul></div>
+    <div class="card"><h3>ชื่อ นิสัย เรื่องราว</h3><ul>
+      <li>แตะคนแล้วเห็นชื่อ อายุ อาชีพ นิสัย ครอบครัว ที่ชอบไป และเหตุผลที่อารมณ์ดีหรือแย่</li>
+      <li>บันทึกชีวิตสั้น ๆ: เกิด แต่งงาน มีลูก ย้ายมาจากเมืองอื่น รอดจากไฟไหม้</li>
+      <li>แยกชาวบ้านกับทหาร: ชาวบ้านทั่วไปไม่มีอาชีพนักสู้ ทหารมาจากการเกณฑ์หรือค่ายเท่านั้น</li></ul></div>
+  </div>
+  <p class="note" style="margin-top:10px">เบื้องหลัง: ทุกคนต้องเห็นเมืองตรงกัน การเดินไปไหนจึงอยู่ในระบบเกมที่เซิร์ฟเวอร์คุม ส่วนท่าทาง บับเบิล และอีโมตคำนวณบนเครื่องแต่ละคนจากสถานะเดียวกัน จึงไม่เพิ่มภาระเซิร์ฟเวอร์และไม่ทำให้เกมหลุดซิงก์</p>
+</section>
+
+<section class="band" id="grow">
+  <h2>วางเองหรือให้โตเอง: ผู้เล่นคุมของสำคัญ เมืองเติมส่วนที่เหลือ</h2>
+  <div class="g2">
+    <div class="card"><h3>ผู้เล่นวางเอง</h3><p>ตลาด เหมือง โรงช่าง วัด หอคอย และสิ่งก่อสร้างพิเศษทั้งหมด วางตรงไหนก็ได้ในเขตแดนตามกฎเดิม</p></div>
+    <div class="card"><h3>เมืองโตเองในผังเขต</h3><p>ทาสีเขตบ้าน เขตไร่ และเขตโรงงานไว้บนแผนที่ แล้วช่างก่อสร้างเติมบ้าน ไร่ บ่อน้ำ และถนนเชื่อมให้เองเมื่อคนใกล้เต็มหรืออาหารเหลือน้อย แทนกติกาตารางทุก 3 ช่องแบบเดิม ปิดได้ตลอด</p></div>
+  </div>
+  <p class="note" style="margin-top:10px">ตอนออฟไลน์ AI ยังดูเมืองให้เหมือนเดิม แต่จะสร้างตามผังเขตของเจ้าของเมือง ไม่วางมั่ว</p>
+</section>
+
+<section class="band" id="bld">
+  <h2>สิ่งก่อสร้าง: จากราว 40 เหลือราว 22 ทุกหลังอัปได้ 3 ขั้น</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>กลุ่ม</th><th>ใหม่</th><th>รวมมาจาก</th></tr></thead><tbody>
+    <tr><td>ที่อยู่</td><td>บ้าน · บ่อน้ำ</td><td>บ้าน บ่อน้ำ</td></tr>
+    <tr><td>อาหาร</td><td>ไร่ · คอกสัตว์ · โรงอบ · ท่าเรือ</td><td>ไร่ คอกสัตว์ โรงอบขนมปัง ท่าเรือ (เหลือประมงและเส้นทางเรือ)</td></tr>
+    <tr><td>วัตถุดิบ</td><td>โรงไม้ · เหมืองหิน · เหมืองแร่</td><td>โรงเลื่อย · เหมืองหิน · เหมืองเหล็กกับปล่องเหมือง</td></tr>
+    <tr><td>คลังและเงิน</td><td>โกดัง · ตลาด</td><td>โกดัง ยุ้งฉาง · ตลาด ธนาคาร (ดอกเบี้ยเป็นตลาดขั้น 3)</td></tr>
+    <tr><td>งานช่าง</td><td>โรงตีเหล็ก · โรงช่าง</td><td>โรงตีเหล็ก · โรงทอ โรงไวน์ ช่างอัญมณี (โรงช่างเลือกผลิตได้ทีละอย่าง)</td></tr>
+    <tr><td>ชีวิตในเมือง</td><td>โรงเตี๊ยม · วัด · ลานเมือง · สถานรักษา</td><td>โรงเตี๊ยม · วิหาร (ไม่มีขอพร) · อนุสาวรีย์ · กระท่อมหมอ โรงพยาบาล</td></tr>
+    <tr><td>ความรู้</td><td>สำนักปราชญ์</td><td>สำนักปราชญ์กับหอเวทที่ซ้ำกัน เหลือหน้าที่วิจัย</td></tr>
+    <tr><td>ทหาร</td><td>ค่ายประจำสาย · ค่ายฝึก · คอกม้า</td><td>ค่าย · ลานฝึกทหาร คลังอาวุธ · คอกม้า</td></tr>
+    <tr><td>ป้องกัน</td><td>กำแพง · หอคอย · โรงเครื่องยิงหิน</td><td>กำแพง รั้ว ประตู · หอคอย หอสังเกตการณ์ · โรงเครื่องยิงหิน</td></tr>
+    <tr><td>พิเศษ</td><td>เมืองรอง · มหาสิ่งก่อสร้าง</td><td>เมืองรอง · มหาวิหารกับมหาสมบัติ 3 ชิ้น</td></tr>
+  </tbody></table></div>
+  <p class="note" style="margin-top:10px">ขั้น 2 และ 3 เพิ่มผลราว +50% ต่อขั้นตามสูตรเดิม และต้องมีคนประจำถึงจะทำงาน (เหมือนเดิม) แต่การ์ดจะบอกว่าขาดคนกี่คน</p>
+</section>
+
+<section class="band" id="cut">
+  <h2>ตัดและรวมระบบเก่า: เหลือแกนที่มีคนเล่นจริง</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>ระบบ</th><th>ใหม่</th></tr></thead><tbody>
+    <tr><td class="cut">ขอพร ศรัทธา ปาฏิหาริย์ พลังเทพ</td><td>ตัดทั้งหมด ศรัทธาที่สะสมไว้แปลงเป็นทอง เกราะเทพที่กันการล้อมเมืองหายไปด้วย</td></tr>
+    <tr><td>เวทเมือง (มานาเมือง เรียนเวท ร่ายเวท)</td><td>ผลที่ดีย้ายไปเป็นงานวิจัย ไม่มีสกุลเงินพิเศษเพิ่ม</td></tr>
+    <tr><td>ยศบารมี + ภารกิจอัตโนมัติ 22 ข้อ</td><td>รวมเป็นระดับเมือง 5 ขั้น</td></tr>
+    <tr><td class="cut">ชนชั้น 3 ชั้น</td><td>ตัด ใช้อารมณ์รายคนแทน</td></tr>
+    <tr><td>กฎหมาย 3 ข้อ</td><td>เก็บไว้ ย้ายไปแท็บปกครอง</td></tr>
+    <tr><td>เส้นทางการค้า คาราวาน กองเรือ</td><td>รวมเป็นเส้นทางการค้าอย่างเดียว ทางบกหรือทางเรือ</td></tr>
+    <tr><td>ทางหาทอง 7 ทาง</td><td>เหลือ ภาษี การค้า เมืองรอง และดอกเบี้ยตลาดขั้น 3</td></tr>
+    <tr><td>ทางเพิ่มความสุข 8 ทาง</td><td>เหลือ อาหารและน้ำ บ้าน โรงเตี๊ยม วัด เทศกาล และคำขอที่ทำสำเร็จ</td></tr>
+    <tr><td class="cut">สายลับ สหพันธ์ สภาโลก คว่ำบาตร</td><td>ตัด หอคอยยังเปิดหมอกให้เห็นเมืองข้าง ๆ</td></tr>
+    <tr><td class="cut">ราชวงศ์ รัชทายาท แต่งงานกษัตริย์</td><td>ตัด ผู้เล่นคือผู้ปกครองอยู่แล้ว</td></tr>
+    <tr><td>เหตุการณ์สุ่มและภัยพิบัติ</td><td>เก็บไว้แต่ให้เห็นในเมือง: ไฟไหม้มีคนวิ่งถือถังน้ำ โรคระบาดมีคนนอนป่วยในบ้าน</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="band" id="look">
+  <h2>เมืองสวยขึ้นและโตให้เห็น</h2>
+  <div class="g3">
+    <div class="card"><h3>อาคาร 3 หน้าตา</h3><p>ขั้น 1 ไม้ ขั้น 2 หลังคากระเบื้องและรั้ว ขั้น 3 อิฐใหญ่และป้ายประจำเผ่า มองแวบเดียวรู้ว่าเมืองไหนโตกว่า</p></div>
+    <div class="card"><h3>ระดับเมืองเปลี่ยนภาพรวม</h3><p>ทางดินกลายเป็นถนนหิน มีธง ไฟถนน รูปปั้น และกำแพงเมืองตามขั้น ซูมออกแล้วเห็นเงาเมืองใหญ่ขึ้นจริง</p></div>
+    <div class="card"><h3>กลางคืนและฤดูกาล</h3><p>หน้าต่างบ้านเปิดไฟ ควันจากปล่องอาคารที่มีคนทำงาน หลังคาขาวตอนหน้าหนาว ใช้ศิลปะประจำเผ่าเดิมทั้ง 7 เผ่า</p></div>
+  </div>
+</section>
+
+<section class="band" id="move">
+  <h2>ย้ายเมืองเดิมเข้าระบบใหม่ ไม่ต้องรีเซ็ตโลก</h2>
+  <div class="g2">
+    <div class="card"><h3>แปลงครั้งเดียวตอนอัปเดต</h3><ul>
+      <li>อาคารที่ถูกรวมเปลี่ยนชนิดโดยคงตำแหน่งและขั้นไว้ (ยุ้งฉาง → โกดัง, ธนาคาร → ตลาดขั้น 3)</li>
+      <li>ระดับเมืองคิดจากสภาพเมืองตอนนี้ ไม่มีใครตกขั้น</li>
+      <li>ศรัทธาและมานาเมืองคืนเป็นทอง ชนชั้นกับสายลับที่ค้างอยู่ปิดไปเฉย ๆ</li>
+      <li>ชาวบ้านได้ชื่อ นิสัย และบันทึกชีวิตย้อนหลังจากข้อมูลที่มีอยู่แล้ว</li></ul></div>
+    <div class="card"><h3>ทดสอบก่อนปล่อย</h3><ul>
+      <li>ทดลองแปลงกับสำเนาของโลกเพื่อนในห้องทดสอบใหม่ ไม่แตะห้องจริง</li>
+      <li>เทสเดิมทั้งหมดต้องผ่าน และเพิ่มเทสการแปลง</li>
+      <li>วัดว่าเมือง AI ยังโตได้และเศรษฐกิจไม่พัง ก่อนขึ้นเซิร์ฟ</li></ul></div>
+  </div>
+</section>
+
+<section class="band" id="plan">
+  <h2>ลำดับงาน: 5 รอบ รอบแรกเห็นชาวเมืองมีชีวิตทันที</h2>
+  <div class="steps">
+    <div><b>รอบ 1 ชาวเมือง</b><ul><li>หันหน้า โยกตัว ท่าทางตามอาชีพ</li><li>คนกินและนอนยังอยู่ให้เห็น ไฟบ้าน</li><li>บับเบิล อีโมต</li><li>การ์ดคนแบบใหม่ ชื่อ นิสัย ครอบครัว</li></ul></div>
+    <div><b>รอบ 2 หน้าเมือง</b><ul><li>หน้าเมือง 4 แท็บ</li><li>ตัดขอพร แปลงศรัทธาเป็นทอง</li><li>ย้ายปุ่มที่ซ่อนอยู่มาไว้ที่เดียว</li><li>ตัวเลขได้/ใช้รายวัน</li></ul></div>
+    <div><b>รอบ 3 เป้าหมาย</b><ul><li>ระดับเมือง 5 ขั้น</li><li>คำขอชาวเมืองวันละ 3 ข้อ</li><li>เทศกาลที่เห็นได้</li><li>ตารางเย็นไปลานเมือง/โรงเตี๊ยม</li></ul></div>
+    <div><b>รอบ 4 สิ่งก่อสร้าง</b><ul><li>รวมเหลือ ~22 ชนิด อัปได้ 3 ขั้น</li><li>หน้าตาตามขั้นและตามระดับเมือง</li><li>ผังเขตให้เมืองโตเอง</li><li>แปลงอาคารเดิม</li></ul></div>
+    <div><b>รอบ 5 ตัดที่เหลือ</b><ul><li>สายลับ สภาโลก ชนชั้น ราชวงศ์ เวทเมือง</li><li>รวมทางหาทอง</li><li>AI เมืองใช้ระบบใหม่</li><li>วัดสมดุลเศรษฐกิจแล้วปรับ</li></ul></div>
+  </div>
+  <p class="note" style="margin-top:10px">ทุกรอบ: เทสอัตโนมัติ ลองบนจอมือถือ ขึ้นเซิร์ฟ แล้วแจ้งเพื่อนให้รีโหลด รอบ 1 แตะระบบเกมน้อยที่สุดจึงปลอดภัยที่สุด</p>
+</section>
+
+<section class="band" id="dec">
+  <h2>ต้องตัดสินใจ: ทุกข้อมีตัวเลือกที่แนะนำ</h2>
+  <div class="g2">
+    <div class="card"><h3>1. ศรัทธาที่สะสมไว้</h3><ol><li><b>แปลงเป็นทอง (แนะนำ)</b></li><li>หายไปเฉย ๆ</li></ol></div>
+    <div class="card"><h3>2. สายลับ สหพันธ์ สภาโลก</h3><ol><li><b>ตัดทั้งหมด (แนะนำ)</b></li><li>เก็บสายลับสอดแนมอย่างเดียว</li></ol></div>
+    <div class="card"><h3>3. ราชวงศ์และแต่งงานกษัตริย์</h3><ol><li><b>ตัด (แนะนำ)</b></li><li>ย้ายไปแท็บปกครอง</li></ol></div>
+    <div class="card"><h3>4. เวทเมืองและมานาเมือง</h3><ol><li><b>รวมเป็นงานวิจัย (แนะนำ)</b></li><li>ตัดทิ้งทั้งหมด</li></ol></div>
+    <div class="card"><h3>5. ชาวบ้านทุกคนเป็นนักสู้</h3><ol><li><b>แยกชาวบ้านกับทหาร (แนะนำ)</b></li><li>คงเดิม ทุกคนสู้ได้</li></ol></div>
+    <div class="card"><h3>6. กองเรือ โจรสลัด เกาะ</h3><ol><li><b>รวมเป็นเส้นทางการค้าทางเรือ (แนะนำ)</b></li><li>ตัดทิ้ง เหลือแค่ประมง</li></ol></div>
+  </div>
+  <p class="note" style="margin-top:10px">ตัวเลขในแผน (จำนวนคน เป้าหมาย % ผลอาคาร) เป็นค่าตั้งต้น จะวัดด้วยตัววัดสมดุลแล้วปรับก่อนปล่อยแต่ละรอบ</p>
+</section>
+</div>
+
+<script>
+{
+// หมู่บ้านตัวอย่าง: หนึ่งวันของชาวเมืองใน 48 วินาที · แตะคนเพื่อดูประวัติ
+const cv = document.getElementById('town'), g = cv.getContext('2d');
+const clockEl = document.getElementById('clock'), card = document.getElementById('who'), playBtn = document.getElementById('play');
+const W = 360, H = 170;                        // พิกเซลจริงของฉาก แล้วขยายแบบพิกเซลอาร์ต
+const P = { // จุดในฉาก
+  home: [[40, 62], [80, 58], [300, 60], [330, 66]], farm: [70, 128], wood: [22, 118], smith: [196, 62], market: [250, 112], tavern: [150, 66], plaza: [190, 112], gate: [345, 118], well: [150, 120]
+};
+const JOBS = {
+  farmer: { th: 'ชาวนา', c: '#d9a441', at: 'farm', say: ['ข้าวปีนี้งามจัง', 'ฝนช่วยหน่อยเถอะ', 'ยุ้งฉางจะเต็มแล้ว'] },
+  logger: { th: 'คนตัดไม้', c: '#7b9a3c', at: 'wood', say: ['ไม้ซุงพอสร้างบ้านอีกหลัง', 'ขวานทื่อแล้ว ต้องไปโรงตีเหล็ก'] },
+  smith: { th: 'ช่างเหล็ก', c: '#c4643a', at: 'smith', say: ['ดาบเล่มนี้ให้ท่านผู้กล้า', 'เหล็กใกล้หมดแล้วนะ'] },
+  vendor: { th: 'แม่ค้า', c: '#d0679a', at: 'market', say: ['ผลไม้สด ๆ จ้า', 'วันนี้ขายดี!', 'ทองเข้าคลังเมืองแล้ว'] },
+  guard: { th: 'ทหารยาม', c: '#5f7fd0', at: 'gate', say: ['ประตูเมืองปลอดภัย', 'เห็นหมาป่าแถวป่าเหนือ'] },
+  kid: { th: 'เด็ก', c: '#7fd0c8', at: 'plaza', say: ['เล่นไล่จับกัน!', 'โตขึ้นจะเป็นทหาร'] }
+};
+const TRAIT = ['ขยัน', 'ขี้เกียจนิด ๆ', 'ช่างพูด', 'ใจดี', 'ขี้บ่น', 'กล้าหาญ'];
+const PEOPLE = [['บุญมี', 'farmer', 0], ['มะลิ', 'vendor', 0], ['ทองดี', 'smith', 1], ['แก้ว', 'kid', 1], ['สมปอง', 'logger', 2], ['จันทร์', 'farmer', 2], ['ศักดิ์', 'guard', 3], ['ดาว', 'vendor', 3]]
+  .map(([name, job, h], i) => ({ name, job, h, i, x: P.home[h][0], y: P.home[h][1], tx: 0, ty: 0, trait: TRAIT[(i * 5) % 6], mood: 70 + (i * 7) % 25, bub: '', bubT: 0, act: 'นอน' }));
+let t = 6.5, run = !matchMedia('(prefers-reduced-motion: reduce)').matches, last = 0, sel = null, rnd = 7;
+const rand = () => ((rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+// ตารางชีวิต: ชั่วโมง → จะไปไหน ทำอะไร
+function plan(p) {
+  const j = JOBS[p.job], hm = P.home[p.h];
+  if (t < 6 || t >= 22) return [hm, 'นอน'];
+  if (t < 7) return [P.well, 'ตักน้ำ'];
+  if (t >= 12 && t < 13) return [P.tavern, 'กินข้าวเที่ยง'];
+  if (t >= 18 && t < 21) return [p.i % 2 ? P.tavern : P.plaza, p.i % 2 ? 'ดื่มที่โรงเตี๊ยม' : 'คุยที่ลานเมือง'];
+  if (t >= 21) return [hm, 'กลับบ้าน'];
+  return [P[j.at], 'ทำงาน'];
+}
+const sky = () => { const d = Math.max(0, Math.sin((t - 6) / 12 * Math.PI)); return d; };
+function px(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
+function house(x, y, lit, c) { px(x - 10, y - 8, 20, 12, '#8a6a4a'); px(x - 12, y - 14, 24, 6, c); px(x - 2, y - 2, 4, 6, '#3a2a1a'); px(x + 4, y - 5, 4, 3, lit ? '#ffd76a' : '#2a3340'); px(x - 8, y - 5, 4, 3, lit ? '#ffd76a' : '#2a3340'); }
+function tree(x, y) { px(x - 1, y - 2, 3, 6, '#5a3d22'); px(x - 5, y - 11, 11, 9, '#2f6b33'); px(x - 3, y - 14, 7, 4, '#3f8a42'); }
+function scene() {
+  const d = sky(), night = 1 - d;
+  g.fillStyle = `rgb(${40 + 60 * d | 0},${70 + 90 * d | 0},${60 + 50 * d | 0})`; g.fillRect(0, 0, W, H);
+  for (let k = 0; k < 90; k++) px((k * 97) % W, (k * 53) % H, 2, 1, 'rgba(255,255,255,.07)');                  // หญ้า
+  px(0, 88, W, 10, '#a88a5e'); px(180, 40, 10, 130, '#a88a5e');                         // ถนน
+  for (let k = 0; k < 6; k++) px(48 + k * 8, 118, 6, 22, k % 2 ? '#9a8a3a' : '#b4a24a');    // ไร่
+  for (const [x, y] of [[10, 110], [24, 128], [34, 112], [12, 140], [350, 30], [20, 30]]) tree(x, y);
+  const lit = t > 18 || t < 6.5;
+  P.home.forEach(([x, y], k) => house(x, y, lit && !(t > 22.5 || t < 5), ['#b04a3a', '#3a6ab0', '#6a8a3a', '#9a4ab0'][k]));
+  house(150, 66, lit || (t > 11.5 && t < 13), '#c08a2a'); px(140, 46, 20, 4, '#5a3d22');   // โรงเตี๊ยม
+  px(186, 52, 22, 14, '#4a4a52'); px(192, 46, 4, 6, '#2a2a2a');                            // โรงตีเหล็ก
+  if (t > 7 && t < 18) px(194 + (t * 37 % 3), 40 - (t * 53 % 6), 2, 2, '#ffb347');
+  px(240, 104, 22, 3, '#d0679a'); px(240, 107, 22, 8, '#8a6a4a');                          // แผงตลาด
+  px(146, 116, 8, 6, '#5a6a7a'); px(147, 114, 6, 2, '#7fb4ff');                             // บ่อน้ำ
+  px(340, 100, 4, 30, '#6a6a72'); px(352, 100, 4, 30, '#6a6a72');                           // ประตูเมือง
+  if (night > 0.3) for (const [x, y] of [[176, 84], [214, 84], [176, 128]]) { px(x, y - 8, 2, 8, '#3a3a3a'); px(x - 1, y - 10, 4, 3, '#ffd76a'); g.fillStyle = 'rgba(255,215,106,.12)'; g.beginPath(); g.arc(x + 1, y - 8, 12, 0, 7); g.fill(); }
+  if (night > 0) { g.fillStyle = `rgba(10,14,40,${0.32 * night})`; g.fillRect(0, 0, W, H); }
+}
+function person(p, dt) {
+  const [goal, act] = plan(p), dx = goal[0] + ((p.i * 13) % 17) - 8 - p.x, dy = goal[1] + ((p.i * 7) % 9) - 4 - p.y, dist = Math.hypot(dx, dy), walk = dist > 2;
+  if (walk) { const s = Math.min(dist, 26 * dt); p.x += dx / dist * s; p.y += dy / dist * s; }
+  p.act = walk ? (act === 'นอน' ? 'กลับบ้าน' : 'เดินไป' + (act === 'ทำงาน' ? 'ทำงาน' : act.replace(/^กิน|^ดื่ม|^คุย/, m => m))) : act;
+  const asleep = !walk && act === 'นอน'; if (asleep) { if ((t * 2 | 0) % 2) { g.fillStyle = '#cfe0ff'; g.font = '6px sans-serif'; g.fillText('z', p.x + 4, p.y - 12); } return; }
+  const bob = walk ? ((t * 40 + p.i) | 0) % 2 : 0, j = JOBS[p.job], kid = p.job === 'kid';
+  px(p.x - 2, p.y - (kid ? 7 : 10) + bob, 5, kid ? 5 : 7, j.c); px(p.x - 2, p.y - (kid ? 11 : 14) + bob, 5, 4, '#f0c8a0');
+  px(p.x - 2, p.y - 3, 2, 3, '#3a2a1a'); px(p.x + 1, p.y - 3 + bob, 2, 3, '#3a2a1a');
+  if (!walk && act === 'ทำงาน') { const ph = (t * 60 + p.i * 3) % 4 < 2;                       // ท่าทางตามอาชีพ
+    if (p.job === 'farmer') px(p.x + 3, p.y - (ph ? 9 : 5), 1, 6, '#ddd');
+    if (p.job === 'logger') { px(p.x + 3, p.y - (ph ? 12 : 8), 4, 2, '#bbb'); if (ph) px(p.x + 7, p.y - 6, 1, 1, '#c8a060'); }
+    if (p.job === 'smith' && ph) { px(p.x + 4, p.y - 9, 2, 2, '#ffb347'); px(p.x + 7, p.y - 12, 1, 1, '#ffe08a'); }
+    if (p.job === 'vendor') px(p.x + 3, p.y - (ph ? 14 : 11), 2, 3, '#f0c8a0');
+    if (p.job === 'guard') px(p.x + 3, p.y - 16, 1, 14, '#c0c0c8');
+    if (p.job === 'kid') p.x += Math.sin(t * 9 + p.i) * 0.6; }
+  if (p === sel) { g.strokeStyle = '#ffd76a'; g.strokeRect(p.x - 5, p.y - 17, 11, 19); }
+  p.bubT -= dt; if (p.bubT <= 0 && !walk && rand() < dt * 0.25) { const L = act === 'ทำงาน' ? j.say : act.includes('เตี๊ยม') || act.includes('ลาน') ? ['ได้ข่าวว่าจะมีงานเทศกาล!', 'เมืองเราโตขึ้นเยอะนะ', 'ท่านผู้กล้ากลับมาแล้ว'] : act.includes('น้ำ') ? ['น้ำเย็นชื่นใจ'] : ['หิวแล้ว ข้าวมาเร็ว ๆ']; p.bub = L[(rand() * L.length) | 0]; p.bubT = 3.2; }
+  if (p.bubT > 0 && p.bub) { g.font = '600 9px "Noto Sans Thai",sans-serif'; const w = g.measureText(p.bub).width + 8, bx = Math.max(2, Math.min(W - w - 2, p.x - w / 2)); px(bx, p.y - 31, w, 13, 'rgba(255,255,255,.94)'); px(p.x - 1, p.y - 18, 3, 2, 'rgba(255,255,255,.94)'); g.fillStyle = '#1a2030'; g.fillText(p.bub, bx + 4, p.y - 21.5); }
+}
+function show(p) { sel = p; if (!p) { card.hidden = true; return; } const j = JOBS[p.job]; card.hidden = false;
+  card.querySelector('b').textContent = `${p.name} · ${j.th}`; card.querySelector('span').textContent = `นิสัย${p.trait} · อารมณ์ ${p.mood}/100 · ตอนนี้: ${p.act}`; }
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
+  if (run) t = (t + dt * 0.5) % 24;                                                        // 1 วินาทีจริง = ครึ่งชั่วโมงในเกม
+  g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); g.imageSmoothingEnabled = false; scene();
+  for (const p of [...PEOPLE].sort((a, b) => a.y - b.y)) person(p, run ? dt : 0);
+  const hh = t | 0, mm = ((t % 1) * 60) | 0; clockEl.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${t >= 6 && t < 18 ? 'กลางวัน' : 'กลางคืน'}`;
+  if (sel) show(sel); requestAnimationFrame(frame);
+}
+function fit() { const r = cv.getBoundingClientRect(), k = Math.max(1, Math.floor(r.width / W * (devicePixelRatio || 1))); cv.width = W * k; cv.height = H * k; }
+new ResizeObserver(fit).observe(cv);
+cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  let best = null, bd = 14; for (const p of PEOPLE) { const d = Math.hypot(p.x - x, p.y - 8 - y); if (d < bd) { bd = d; best = p; } } show(best); });
+playBtn.addEventListener('click', () => { run = !run; playBtn.textContent = run ? 'หยุดเวลา' : 'เดินเวลา'; });
+playBtn.textContent = run ? 'หยุดเวลา' : 'เดินเวลา';
+document.querySelectorAll('[data-hour]').forEach(b => b.addEventListener('click', () => { t = +b.dataset.hour; }));
+requestAnimationFrame(frame);
+}
+</script>
+</body></html>
