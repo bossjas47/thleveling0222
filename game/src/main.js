@@ -1,4 +1,5 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
+import * as BD from "./body.js";
 import * as HU from "./hunters.js";
 import { initAdmin } from "./admin.js";
 import * as PR from "./price.js";
@@ -1026,6 +1027,19 @@ function hunterMenu() {
   if (act.cave) rows.unshift({ html: `<b>เรียกปาร์ตี้เข้ามาตอนนี้</b><span>อยู่ในเกตแล้ว ${huntersOut(act).length} คน</span>`, fn: () => { const n = hunJoin(); toast(n ? `ฮันเตอร์ ${n} คนเข้ามาแล้ว` : "ไม่มีฮันเตอร์ในปาร์ตี้ที่พร้อม", n ? "good" : "bad"); } });
   choose(`ฮันเตอร์ของเมือง · ปาร์ตี้ ${ids.length}/${HU.HUN_PARTY}`, `ประชาชนผู้ใหญ่ทุกคนคือฮันเตอร์ · ${cnt.map((n, r) => `${HU.H_RANKS[r]} ${n}`).join(" · ")} · แตะเพื่อเลือกเข้าปาร์ตี้ คนในปาร์ตี้ตามเข้าเกตเอง ปิดเกตแล้วได้ประสบการณ์ ล้มในเกตต้องพัก ${HU.HUN_REST} วัน`, rows.length ? rows : [{ html: "<b>ยังไม่มีผู้ใหญ่ในเมือง</b>", off: true }], () => {});
 }
+/* ---------- ร่างกาย: แขนขาหัก/ขาด ---------- */
+act.fat = true;
+act.onBody = r => { saveBag(); toast(r.lv === 2 ? `${BD.PARTS[r.part]}ขาด! ต้องใช้ยาคืนร่าง (ดรอปจากบอสเกต) หรือตายแล้วเกิดใหม่` : `${BD.PARTS[r.part]}หัก! รักษาด้วยเฝือกหรือฮีลเลอร์ในเมนูร่างกาย`, "bad"); };
+function bodyMenu() {
+  const B = act.bag, b = BD.bodyOf(B), cost = BD.BODY.splint * PR.feeK(B), broke = BD.PART_IDS.filter(k => b[k] === 1).length, cut = BD.PART_IDS.filter(k => b[k] === 2).length;
+  const doc = me >= 0 && sim.people.some(q => q.nation === me && !q.controlled && HU.isHunter(sim, q) && HU.hLine(q) === "healer");
+  choose("ร่างกาย", `${BD.PART_IDS.map(k => `${BD.PARTS[k]}: ${BD.ST_TH[b[k]]}`).join(" · ")} · มือที่ถืออาวุธ: ${BD.PARTS[b.hand]} · โดนตีครั้งเดียวเกิน ${BD.BODY.breakHit * 100}% ของเลือด = หัก · ส่วนที่หักโดนซ้ำเกิน ${BD.BODY.cutHit * 100}% = ขาด · แขนที่ถืออาวุธเสีย = ตีไม่ได้ · ขาหัก = แดชและวิ่งไม่ได้ · ขาขาด = เดินไม่ได้ · ตายแล้วเกิดใหม่ร่างกายครบ`, [
+    { html: `<b>สลับมือถืออาวุธ</b><span>ตอนนี้ ${BD.PARTS[b.hand]} (${BD.ST_TH[b[b.hand]]})</span>`, fn: () => { BD.swapHand(B); saveBag(); toast(`ถืออาวุธด้วย${BD.PARTS[b.hand]}`, BD.armOK(B) ? "good" : "bad"); bodyMenu(); } },
+    { html: `<b>ใส่เฝือก · ${nf(cost)} ทอง</b><span>รักษาส่วนที่หักทั้งหมด (${broke} ส่วน)</span>`, off: !broke || B.gold < cost, fn: () => { B.gold -= cost; BD.splint(B); saveBag(); toast("ใส่เฝือกแล้ว กระดูกกลับมาใช้ได้", "good"); bodyMenu(); } },
+    { html: `<b>ให้ฮีลเลอร์ของเมืองรักษา · ฟรี</b><span>${doc ? "ต้องอยู่นอกเกตและถ้ำ" : "เมืองยังไม่มีฮันเตอร์สายฮีลเลอร์"}</span>`, off: !broke || !doc || !!act.cave, fn: () => { BD.splint(B); saveBag(); toast("ฮีลเลอร์รักษากระดูกให้แล้ว", "good"); bodyMenu(); } },
+    { html: `<b>ใช้ยาคืนร่าง</b><span>มี ${B.rg || 0} ขวด · ต่อส่วนที่ขาด 1 ส่วน (${cut} ส่วน) · ดรอปจากบอสเกต ${Math.round(BD.BODY.potP * 100)}%</span>`, off: !cut || !(B.rg > 0), fn: () => { const k = BD.regrow(B); saveBag(); toast(k ? `${BD.PARTS[k]}งอกคืนแล้ว` : "ใช้ไม่ได้", k ? "good" : "bad"); bodyMenu(); } },
+  ], () => {});
+}
 act.onHunter = u => { hunHurt()[u.pid] = sim.t + HU.HUN_REST * CFG.DAY; saveBag(); toast(`${u.name} บาดเจ็บถอนตัวจากเกต ต้องพัก ${HU.HUN_REST} วัน`, "bad"); };
 act.onMiner = u => { toast(`${u.name} ถูกสัตว์ประหลาดฆ่าในเกต${u.carry ? ` · หินที่ถืออยู่ ${u.carry} ก้อนหายไป` : ""}`, "bad"); if (me >= 0) order({ type: "minerLoss", nation: me, pid: u.pid }, () => {}); };
 function oreBar() {                                  // ปุ่มขุดหิน: อยู่ใต้ปุ่มออกจากเกต · ส่งหินที่ขุดได้เข้าบัญชีทุกวินาที
@@ -2008,6 +2022,7 @@ function renderHud() {
   { const fo = BK.furyOn(act), fu = Math.floor(act.fury || 0);                                   // ร่างอสูร: หลอดนี้เป็นความคลั่งแทนมานา
     $("mpbar").firstChild.style.width = Math.max(0, Math.min(1, fo ? fu / BK.FURY_MAX : act.mp / mm)) * 100 + "%"; setT($("mpbar"), "fu", fo ? 1 : 0, v => $("mpbar").classList.toggle("fury", !!v));
     setT($("hudmp"), "t", fo ? `ความคลั่ง ${fu} / ${BK.FURY_MAX}` : `มานา ${Math.floor(act.mp)} / ${mm}${fu && BK.furyRace(act) ? ` · คลั่ง ${fu}` : ""}${BK.hud(act)}`, v => { $("hudmp").textContent = v; }); }
+  { const st = act.st === undefined ? BD.FAT.max : act.st, hp = BD.hurtParts(act.bag); $("stbar").firstChild.style.width = Math.max(0, Math.min(1, st / BD.FAT.max)) * 100 + "%"; setT($("stbar"), "lo", st < 15 ? 1 : 0, v => $("stbar").classList.toggle("low", !!v)); setT($("hudst"), "t", `แรง ${Math.floor(st)}${hp.length ? " · " + hp.join(" ") : ""}`, v => { $("hudst").textContent = v; }); }
   { const g = swGauge(act), b = $("ssbar");                                                      // เกจกลไกของชุดดาบ (จังหวะ ชาร์จ ถังเลือด ความร้อน ฯลฯ)
     setT(b, "k", g ? g.key : "", v => { b.style.display = v ? "block" : "none"; if (g) b.style.setProperty("--gc", g.color); });
     if (g) { b.firstChild.style.width = Math.max(0, Math.min(1, g.v / g.max)) * 100 + "%"; setT(b, "on", g.on ? 1 : 0, v => b.classList.toggle("on", !!v));
@@ -2485,6 +2500,7 @@ const HPAGE = {
     g.appendChild(hmTile(ic("arms", 28), "ตีบวกและฝังอัญมณี", `ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, toPage("forge")));
     g.appendChild(hmTile(ic("up", 28), "คลาสขั้นสูง", HN.advOf(B, p.cls) ? `ขั้น ${HN.advTier(B, p.cls)} · ${HN.advName(B, p.cls)}` : `เลือกได้เมื่อร่างเลเวล ${HN.ADV_LVL}`, toPage("adv"), (!HN.advOf(B, p.cls) && p.lvl >= HN.ADV_LVL) || (HN.advNext(B, p.cls) && p.lvl >= HN.advNextLv(HN.advTier(B, p.cls))) ? "!" : ""));
     g.appendChild(hmTile(ic("glory", 28), "ตื่นพลังและพาหนะ", `ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name : "ยังไม่มีพาหนะ"}`, toPage("form")));
+    g.appendChild(hmTile(ic("heal", 28), "ร่างกาย", BD.hurtParts(B).join(" ") || "ครบทุกส่วน", bodyMenu, BD.hurtParts(B).length ? "!" : undefined));
     g.appendChild(hmTile(ic("rank", 28), "ตั้งชื่อจักรพรรดิ", `ตอนนี้: ${esc(p.name)} · 2 ถึง 18 ตัวอักษร`, () => { const nm = window.prompt("ชื่อจักรพรรดิ (2 ถึง 18 ตัวอักษร) · ร่างใหม่หลังตายก็ใช้ชื่อนี้", p.name); if (nm) order({ type: "rename", nation: me, person: p.id, name: nm }, r => { if (r.ok) { h.nm = r.name; saveBag(); toast(`ชื่อจักรพรรดิ: ${r.name}`, "good"); } else toast(r.error, "bad"); openHero("char"); }); }));
     g.appendChild(hmTile(ic("rank", 28), "ฉายาและความสำเร็จ", `${h.got.length}/${HN.ACH.length}`, toPage("title")));
     g.appendChild(hmTile(ic("auto", 28), "หน้าต่างสถานะ", h.frR ? "ล้างแต้มฟรี 1 ครั้ง" : `ลงแต้ม · ล้าง ${HN.resetCost(B)} ทอง`, () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }), h.stNw ? "!" : ""));

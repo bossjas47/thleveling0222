@@ -82,7 +82,7 @@
   #hudname { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#e9e4d4; } #hudname b { color:var(--gold); }
   .bar { height:9px; background:#0b0c09; border:1px solid #000; margin:3px 0; overflow:hidden; } .bar > div { height:100%; width:0; }
   #hud .bar { position:relative; height:14px; border-radius:7px; margin:3px 0 0; } #hud .bar span { position:absolute; inset:0; font:700 10px/13px system-ui,sans-serif; text-align:center; color:#fff; text-shadow:0 1px 1px #000; }
-  #hpbar > div { background:linear-gradient(#6ade6a,#2a8a3a); } #hpbar.low > div { background:linear-gradient(#ff6a4a,#a8281a); } #mpbar > div { background:linear-gradient(#6aa8ff,#2050b8); }
+  #hpbar > div { background:linear-gradient(#6ade6a,#2a8a3a); } #hpbar.low > div { background:linear-gradient(#ff6a4a,#a8281a); } #mpbar > div { background:linear-gradient(#6aa8ff,#2050b8); } #stbar > div { background:linear-gradient(#ffd86a,#b8801a); } #stbar.low > div { background:linear-gradient(#ff9a5a,#a8401a); } #stbar { height:9px; } #stbar span { font-size:8.5px; line-height:9px; }
   #hud #xpbar { height:4px; margin-top:3px; } #xpbar > div { background:var(--gold); }
   #hudbag { margin-top:2px; font-size:11px; color:#b9b3a0; white-space:nowrap; } #hudbag b { color:#f1e6c0; }
   /* ปุ่มต่อสู้: ตำแหน่งและขนาดทุกปุ่มตั้งจาก JS (src/padui.js layoutPad) และ --k = สเกลบน #pad · CSS แต่งหน้าตาอย่างเดียว */
@@ -647,7 +647,7 @@
     <div id="news"><div><b id="newstitle"></b><p id="newstext"></p></div><button id="newsgo">ไปดู</button></div>
     <div id="toast"></div>
     <div id="feed"></div>
-    <div id="hud"><canvas id="hudface" width="20" height="20"></canvas><b id="hudlv"></b><div id="hudname"></div><div class="bar" id="hpbar"><div></div><span id="hudhp"></span></div><div class="bar" id="mpbar"><div></div><span id="hudmp"></span></div><div class="bar" id="ssbar"><div></div><span id="hudss"></span></div><div class="bar" id="xpbar"><div></div></div><div id="hudbag"></div></div>
+    <div id="hud"><canvas id="hudface" width="20" height="20"></canvas><b id="hudlv"></b><div id="hudname"></div><div class="bar" id="hpbar"><div></div><span id="hudhp"></span></div><div class="bar" id="mpbar"><div></div><span id="hudmp"></span></div><div class="bar" id="stbar"><div></div><span id="hudst"></span></div><div class="bar" id="ssbar"><div></div><span id="hudss"></span></div><div class="bar" id="xpbar"><div></div></div><div id="hudbag"></div></div>
     <button id="leave">กลับโหมดปกครอง</button>
     <button id="cave" aria-pressed="true"></button>
     <button id="mine" aria-pressed="true"></button>
