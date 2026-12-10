@@ -943,7 +943,7 @@ function pathSkill(a, i) {
       a.buff.thorns = 10; ev("form", p.x, p.y, 1.2);
       const left = sumLeft(a, "fire"); if (left <= 0) { say(a, p.x, p.y - 2.2, "ทหารไฟเต็มจำนวนแล้ว (ได้เกราะเพลิง)", "#ffb070"); break; }
       const gl = 3 + L, d = MONSTERS.troop5;
-      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "fire", kind: "troop5", name: `อสูรเพลิง ขั้น ${L}`, max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * lvl)), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * (1 + 0.0275 * lvl), speed: d.speed + 1, tint: null };
+      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "fire", kind: "troop5", name: `อสูรเพลิง ขั้น ${L}`, max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * lvl)), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * (1 + 0.0175 * lvl), speed: d.speed + 1, tint: null };
         a.army.push(u); const al = fieldUnit(a, u, p.x + fx * 1.5 + (k ? -fy : fy) * 0.9, p.y + fy * 1.5 + (k ? fx : -fx) * 0.9); ev("flame", al.x, al.y - 0.4, 1.4); }
       say(a, p.x, p.y - 2.4, "อสูรเพลิงรับใช้!", "#ffb070"); break;
     }
