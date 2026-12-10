@@ -686,6 +686,14 @@ console.log("ผ่าน");
     HN.learn(b2, "skin"); ok(!SO.soulRespec(h2, b2, 131).ok && b2.gold === 0, "ล้างผังครั้งต่อไปต้องใช้ทอง"); b2.gold = 5000; ok(SO.soulRespec(h2, b2, 131).cost === 2620 && b2.gold === 2380, "ค่าล้างผังผิด");
     ok(!SO.soulSwap(h2, 1, 2, 1000, false).ok && SO.soulSwap(h2, 1, 3, 1000, false).ok && !SO.soulSwap(h2, 0, 3, 1030, false).ok && SO.soulSwap(h2, 0, 3, 1061, false).ok, "สลับชุดผังผิด");
     const b3 = { gold: 0 }, h3 = HN.H(b3); h3.sk = { edge: 2 }; ok(SO.soulOf(h3).nw === 1, "ผังเดิมต้องได้แจ้งคืนแต้ม");
+    { // กลไกในการต่อสู้: ป้อมปราการแดชไม่ได้ · เวทโลหิตใช้เลือดแทนมานา · รวมพลไวได้ทหารเพิ่ม
+      const a2 = ACT.createAction(s), q = s.people.find(x => x.nation === 2 && x.alive && x.id !== p.id); q.cls = "sword"; q.lvl = 30; a2.onSlay = () => {}; ACT.enter(a2, q);
+      const T = SO.soulOf(HN.H(a2.bag)); T.s[0] = { kFort: 1 }; T.rev = 9; const inp = { mx: 1, my: 0, dash: true };
+      a2.mp = 999; ACT.update(a2, 0.05, inp); ok(!(a2.dashT > 0), "ป้อมปราการต้องแดชไม่ได้");
+      T.s[0] = { kGale: 1 }; T.rev++; a2.dashCd = 0; a2.mp = 999; ACT.update(a2, 0.05, inp); const c1 = a2.dashCd; a2.dashT = 0; a2.dashCd = 0; ACT.update(a2, 0.05, inp); ok(c1 < 0.3 && a2.dashCd > 0.5, "พายุกรรโชกต้องแดชติดกันได้ 2 ครั้ง");
+      const cap0 = ACT.rallyCap(a2.bag); T.s[0] = { muster: 2 }; T.rev++; ok(ACT.rallyCap(a2.bag) === cap0 + 4, "รวมพลไวต้องได้ทหารเพิ่ม");
+      ACT.leave(a2);
+    }
   }
   // ภารกิจและค่าหัว
   const qs = HN.quests(a.bag, w.seed, s.t); ok(qs.length === 3 && HN.claimQuest(a.bag, 0) === null, "ภารกิจต้องมี 3 และยังรับไม่ได้");
@@ -911,6 +919,7 @@ console.log("ผ่าน");
     const p = s.people.find(q => q.nation === nid && q.alive && !q.undead && (s.t - q.born) / 1440 / 8 >= 16);
     ok(command(s, { type: "possess", nation: nid, person: p.id, cls: "sword" }).ok, "สิงร่างไม่ได้");
     const a = ACT.createAction(s); a.onSlay = (id, c) => slay(s, id, c); a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: 30, st: { str: 20, vit: 40, agi: 0, int: 0, per: 0 }, rs: { 4: ["split", "nova"], 0: ["pull", "frost"], 1: ["shock"], 2: ["venom"] }, runes: {}, crew: [{ id: 1, kind: "wolf", lvl: 5, xp: 0, star: 2, on: 1, away: 0 }], crewId: 1, mount: { lvl: 1, kind: "golem", own: ["golem", "slime"] } };
+    { const SOm = await import("../src/soul.js"), F = { core: 3 }; for (const b of SOm.SOUL_BR) for (const n of b.nodes) if (n.id !== "kFort" && n.id !== "kBlood") F[n.id] = n.m; a.bag.h.tr = { v: 1, s: [F, {}], cur: 0, fr: 0, nw: 0 }; }   // ผังวิญญาณเต็มทุกจุด: กลไกทุกอันต้องไม่พัง
     const g0 = a.bag.gold || 0; ACT.enter(a, p); ok(!a.allies.length && !EX.crewOf(a.bag).length && a.bag.gold === g0 + 30, "ลูกน้องเก่าต้องถูกคืนเป็นทอง ไม่ออกมาสู้");
     const nat = s.nations[nid]; p.hp = 1e6;
     for (let d = 34; d < 90 && Math.hypot(p.x - nat.cx, p.y - nat.cy) < 33; d++) for (let an = 0; an < 6.28; an += 0.3) { const x = nat.cx + Math.cos(an) * d, y = nat.cy + Math.sin(an) * d, t = s.world.tile[(y | 0) * s.world.n + (x | 0)]; if (t >= 2 && t <= 8) { p.x = x; p.y = y; break; } }

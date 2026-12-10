@@ -43,6 +43,7 @@ import * as MK from "./market.js";
 import * as CW from "./cwar.js";
 import * as BL from "./blade.js";
 import { openSoul, soulOpen } from "./soului.js";
+import * as SOUL from "./soul.js";
 import { artInfo, dashDist, heroMods, DASH_MP, gensOf, genRelease, GEN_ROLE, GEN_MAX, genStats } from "./action.js";
 
 const world = generateWorld(), origTiles = world.tile.slice(), sim = createSim(world, { fresh: true }), n = world.n;
@@ -68,7 +69,18 @@ const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
-const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, cv: act.cave && act.cave.inst && act.cave.inst.run ? [act.cave.inst.run, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p) });
+const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, cv: act.cave && act.cave.inst && act.cave.inst.run ? [act.cave.inst.run, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p), au: auPack() });
+// ออร่าปาร์ตี้จากแผนภูมิวิญญาณ (ทัพปาร์ตี้ คุ้มกัน) ส่งให้เพื่อนรอบตัว
+const auPack = () => { const r = SOUL.soulFx(HN.H(act.bag)).r, A = Math.min(2, r.aura | 0), E = Math.min(2, r.escort | 0); return A || E ? [A, E] : undefined; };
+// รับออร่าจากเพื่อนที่อยู่ใกล้ (พันธมิตรบนแผนที่ หรือปาร์ตี้เดียวกันในดันเจี้ยน) · ไม่ซ้อนกัน เอาค่าสูงสุด
+function partyAura() {
+  const p = act.hero; if (!p || !net) { act.pAura = null; return; }
+  const rid = act.cave && act.cave.inst && act.cave.inst.run; let at = 0, dr = 0;
+  for (const q of sim.people) { if (!q.controlled || !q.alive || q.nation === me || !q.rh || !Array.isArray(q.rh.au)) continue;
+    const cv = q.rh.cv, pos = rid ? (cv && cv[0] === rid ? [cv[1], cv[2]] : null) : (!cv && allied(sim, me, q.nation) ? [q.x, q.y] : null);
+    if (!pos || Math.hypot(pos[0] - p.x, pos[1] - p.y) > 6) continue; at = Math.max(at, 0.03 * q.rh.au[0]); dr = Math.max(dr, 0.05 * q.rh.au[1]); }
+  act.pAura = at || dr ? { atk: at, dr } : null;
+}
 // กองทัพติดตามตัว (สูงสุด 24 ตัวที่ใกล้ที่สุด) ส่งไปกับสถานะผู้กล้า ให้ทุกเครื่องเห็นกองทัพของกันและกัน · ในถ้ำส่งเฉพาะถ้ำปาร์ตี้
 function alPack(p) {
   if (!act.allies.length || (act.cave && !(act.cave.inst && act.cave.inst.run))) return undefined;
@@ -2912,6 +2924,7 @@ function drawMini(now) {
   let [hx, hy] = P(nat.cx + 0.5, nat.cy + 0.5); const out = hx < 5 || hy < 5 || hx > MINI - 5 || hy > MINI - 5;
   if (out) { const cx = MINI / 2, cy = MINI / 2, dx = hx - cx, dy = hy - cy, s = (MINI / 2 - 6) / Math.max(Math.abs(dx), Math.abs(dy)); hx = cx + dx * s; hy = cy + dy * s; }      // บ้านอยู่นอกกรอบ: ปักหมุดไว้ที่ขอบตามทิศ
   dot(hx, hy, 3, "#ffd24a"); g.fillStyle = "#7a4a12"; g.fillRect(Math.round(hx) - 1, Math.round(hy) - 1, 2, 2);
+  { const sc = Math.min(3, SOUL.soulFx(HN.H(act.bag)).r.scout | 0); if (sc) { const R = 30 * (1 + 0.2 * sc); for (const gt of peril(sim).gates) if (Math.hypot(gt.x - h.x, gt.y - h.y) < R) { const [gx, gy] = P(gt.x + 0.5, gt.y + 0.5); if (gx > 2 && gy > 2 && gx < MINI - 2 && gy < MINI - 2) dot(gx, gy, 2, GATE_COLORS[gt.rank] || "#c79bff"); } } }   // สอดแนม: เห็นเกตบนแผนที่เล็ก
   const [mx, my] = P(h.x, h.y); dot(mx, my, 2, "#fff");
   const dist = Math.round(Math.hypot(h.x - nat.cx - 0.5, h.y - nat.cy - 0.5)), ang = Math.atan2(nat.cy + 0.5 - h.y, nat.cx + 0.5 - h.x), arrow = "→↘↓↙←↖↑↗"[(Math.round(ang / (Math.PI / 4)) + 8) % 8];
   lab.textContent = dist < 4 ? "อยู่ที่บ้าน" : `บ้าน ${arrow} ${dist} ช่อง`;
@@ -2966,7 +2979,7 @@ function frameBody(now) {
     actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
-    if (net && act.hero && now - heroAt > 200) { heroAt = now; net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
+    if (net && act.hero && now - heroAt > 200) { heroAt = now; partyAura(); net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
     const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร
     for (const e of act.events) sfx(e.type === "slash" ? "swing" : e.type === "hit" ? "hit" : e.type === "levelup" ? "level" : e.type === "poof" ? "kill" : "skill");
     if (act.hurt > 0.2) { sfx("hurt"); juice.hurt(); }
