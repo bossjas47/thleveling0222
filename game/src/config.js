@@ -23,10 +23,12 @@ export const CFG = {
   WOOD_WORK: 90,
   WOOD_YIELD: 8,
   FOREST_HP: 5,
-  ADULT_AGE: 14,
+  ADULT_AGE: 4,           // โตเป็นผู้ใหญ่ (และเป็นฮันเตอร์) ที่ 4 ปี = 32 วันในเกม (เดิม 14)
   OLD_AGE: 50,
   MEAL_EVERY: 480,
-  PREGNANCY_DAYS: 3,
+  BIRTH_P: 0.30,          // โอกาสตั้งครรภ์ต่อวันของคู่ที่แต่งแล้ว (เดิม 0.12)
+  BIRTH_FEST: 0.5,        // ช่วงงานฉลอง (เดิม 0.3)
+  PREGNANCY_DAYS: 1,      // เดิม 3
   TERRITORY: 28,          // รัศมีเขตแดนรอบเมืองหลวง (ช่อง)
   STORE_RADIUS: 12,       // โกดังขยายเขตแดนรอบตัวเอง
 };

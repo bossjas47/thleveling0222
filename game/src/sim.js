@@ -1,6 +1,6 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
-import { hunterCommand, stepHunters } from "./hunters.js";
+import { hunterCommand, stepHunters, inheritRank, hRank } from "./hunters.js";
 import { frontier, stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
@@ -631,6 +631,7 @@ function daily(s) {
       if (w.pregnantUntil && w.pregnantUntil <= s.t) {
         w.pregnantUntil = 0;
         const baby = addPerson(s, nat.id, w.x, w.y, rand(s) < 0.5 ? "M" : "F", s.t, w.id, w.spouse);
+        { const fa = w.spouse ? s.people.find(q => q.id === w.spouse) : null; baby.hr = inheritRank(baby.id, hRank(w), fa ? hRank(fa) : undefined, rand(s)); }      // สืบทอดแรงค์ฮันเตอร์จากพ่อแม่
         nat.births++; pop++;
         logEvent(s, nat.id, `${w.name} ให้กำเนิด ${baby.name}`);
         continue;
@@ -639,7 +640,7 @@ function daily(s) {
         const k = singlesM.findIndex(m => m.id !== w.father && m.father !== w.father || !w.father);
         if (k >= 0) { const m = singlesM.splice(k, 1)[0]; w.spouse = m.id; m.spouse = w.id; }
       }
-      if (w.spouse && !w.pregnantUntil && ageYears(s, w) < 40 && pop < nat.popCap && nat.foodDays > 3 && !(nat.plague > s.t) && !(nat.fear > s.t) && rand(s) < (nat.festival > s.t - DAY ? 0.3 : 0.12) * PATHS[nat.id].birth * econBirth(nat) * happyBirth(nat)) {
+      if (w.spouse && !w.pregnantUntil && ageYears(s, w) < 40 && pop < nat.popCap && nat.foodDays > 3 && !(nat.plague > s.t) && !(nat.fear > s.t) && rand(s) < (nat.festival > s.t - DAY ? CFG.BIRTH_FEST : CFG.BIRTH_P) * PATHS[nat.id].birth * econBirth(nat) * happyBirth(nat)) {
         w.pregnantUntil = s.t + CFG.PREGNANCY_DAYS * DAY; pop++;
       }
     }

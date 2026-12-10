@@ -18,6 +18,13 @@ export const H_LINES = {
 export const LINE_IDS = Object.keys(H_LINES);
 const hash = (id, salt) => { let t = (Math.imul(id | 0, 0x9e3779b1) ^ Math.imul(salt, 0x85ebca6b)) >>> 0; t ^= t >>> 15; t = Math.imul(t, 0x2c1b3c6d) >>> 0; t ^= t >>> 12; t = Math.imul(t, 0x297a2d39) >>> 0; t ^= t >>> 15; return (t >>> 0) / 4294967296; };
 const rank0 = id => { let v = hash(id, 1), r = 0; for (; r < 5; r++) { v -= H_ODDS[r]; if (v < 0) break; } return r; };
+// ลูกสืบทอดแรงค์: ฐาน = ค่าเฉลี่ยแรงค์พ่อแม่ ปัดขึ้น · สุ่มรอบฐาน แล้วเทียบกับการสุ่มแบบคนทั่วไป เอาผลที่ดีกว่า
+export const INHERIT = [[0, 0.55], [-1, 0.25], [1, 0.17], [2, 0.03]];      // [ต่างจากฐานกี่ขั้น, โอกาส]
+export function inheritRank(id, mr, fr, v) {
+  const base = Math.ceil(((mr === undefined ? fr : mr) + (fr === undefined ? mr : fr)) / 2); let d = 0, x = v;
+  for (const [k, p] of INHERIT) { x -= p; if (x < 0) { d = k; break; } }
+  return Math.max(rank0(id), Math.max(0, Math.min(5, base + d)));
+}
 export const hRank = p => (p.hr !== undefined ? p.hr : rank0(p.id));
 export const hLine = p => LINE_IDS[Math.floor(hash(p.id, 2) * LINE_IDS.length)];
 export const hLv = p => p.hl || 1;
