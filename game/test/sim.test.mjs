@@ -392,7 +392,7 @@ console.log("ผ่าน");
   assert.equal(g2.realm.season, 1); assert.equal(g2.nations[5].tech.tactics, 1); assert.equal(g2.nations[5].popCap, A.popCap);
   // สิ่งมหัศจรรย์ → ชนะ → โลกใหม่
   A.tech.philosophy = 1; A.clv = 4; A.wood = 999; A.stone = 999; A.gold = 999;
-  let wx = -1, wy = -1; outer: for (let r = 5; r < 24; r++) for (let dx = -r; dx <= r; dx++) { if (cmd({ type: "build", kind: "wonder", x: A.cx + dx, y: A.cy + r }).ok) { wx = A.cx + dx; wy = A.cy + r; break outer; } }
+  let wx = -1, wy = -1; outer: for (let r = 5; r < 24; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; if (cmd({ type: "build", kind: "wonder", x: A.cx + dx, y: A.cy + dy }).ok) { wx = A.cx + dx; wy = A.cy + dy; break outer; } }    // หาทั้งวงรอบเมือง ไม่ใช่แค่ทางใต้
   assert(wx >= 0, "ต้องวางมหาวิหารได้");
   g.buildings[g.bgrid[wy * n + wx]].progress = 8990;
   for (let h = 0; h < 72 && !g.realm.hall.length; h++) run(60);
