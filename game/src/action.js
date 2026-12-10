@@ -265,12 +265,13 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
     a.cave.wild = kd; if (a.onWild) a.onWild(kd); }
   let ckN = 0;                                       // เลขประจำตัวมอนในถ้ำ ตรงกันทุกเครื่อง (ปาร์ตี้ใช้ซิงก์เลือดและการตาย)
   for (const r of inst && inst.tag === "trial" ? [] : packs) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
-    const kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < (soft < 1 ? 0.1 : 0.2), hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * (elite ? 2.2 : 1));
+    const kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < (soft < 1 ? 0.1 : inst && inst.tag === "gate" && inst.rank >= 3 ? 0.2 + 0.08 * (inst.rank - 2) + (inst.red ? 0.1 : 0) : 0.2), hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * (elite ? 2.2 : 1));
     a.monsters.push({ id: a.nextId++, kind, lvl, ...spot(r.x + (rnd() - 0.5) * 4, r.y + (rnd() - 0.5) * 3), hp, max: hp, elite, dmg: def.dmg * HARD_DMG * soft * mDmgL(lvl) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ck: ckN++ });
   }
   if (inst && inst.mod === "fierce") for (const m of a.monsters) m.dmg *= 1.35;
   a.cave.ak = !inst ? 1 : inst.tag === "gate" ? 3 : inst.tag === "tower" ? 2 : 1;      // มอนในเกตโหด ×3 · ในหอคอยนิรันดร์ ×2 (บอส ×4 อยู่แล้วจากค่าตั้งต้น)
   if (a.cave.ak > 1) for (const m of a.monsters) if (!m.inst && !m.wild) { m.hp = m.max = Math.round(m.hp * a.cave.ak); m.dmg *= a.cave.ak; }
+  if (inst && inst.tag === "gate") { const ref = a.monsters.find(m => !m.inst && !m.wild && !m.elite), bs = a.monsters.find(m => m.inst); if (ref && bs) bs.dmg = Math.max(bs.dmg, ref.dmg * 2.2); }      // บอสเกตต้องตีแรงกว่าลูกสมุนเสมอ (สูตรบอสเดิมโตตามเลเวลช้ากว่ามอน)
   a.trial = null; if (inst && inst.tag === "trial") trialSetup(a);       // ลานทดสอบทักษะฝึกฝน: ลานสร้างโจทย์เอง
 }
 export function leaveCave(a) { a.seq.length = 0;
@@ -2038,7 +2039,8 @@ export function update(a, dt, input) {
       else if (m.slamT <= 0) { m.slamT = m.rage ? 3.5 : 6; a.hazards.push({ x: p.x, y: p.y, r: 2.6, t: 1.3, max: 1.3, dmg: m.dmg * 1.6, m, col: TELE.dmg }); if (m.rage) a.hazards.push({ x: m.x, y: m.y, r: 3.6, t: 1.8, max: 1.8, dmg: m.dmg * 1.3, m, col: TELE.dmg }); }
       if (!m.called && m.hp < m.max * 0.5 && !NOCALL[m.kind]) { m.called = true; say(a, m.x, m.y - 2.4, "เรียกลูกสมุน!", "#ff9a8a"); const kd = CALLS[m.kind] || (a.cave ? CAVE_KINDS[a.cave.idx % 3][0] : "skeleton"), df = MONSTERS[kd];
         for (let j = 0; j < 3; j++) { const ak = a.cave && a.cave.ak || 1, hp = Math.round(df.hp * HARD_HP * ak * (1 + 0.35 * (m.lvl - 1)) * lvHp(m.lvl)); a.monsters.push({ id: a.nextId++, kind: kd, lvl: m.lvl, x: m.x + Math.cos(j * 2.1) * 2, y: m.y + Math.sin(j * 2.1) * 2, hp, max: hp, dmg: df.dmg * HARD_DMG * 0.7 * ak * mDmgL(m.lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, alert: 20 }); } }
-      if (!m.rage && m.hp < m.max * 0.25) { m.rage = true; m.dmg *= 1.4; say(a, m.x, m.y - 2.4, "คลั่ง!", "#ff4a3a"); a.events.push({ type: "blast", x: m.x, y: m.y, size: 2 }); }
+      const gA = a.cave && a.cave.inst && a.cave.inst.tag === "gate" && a.cave.inst.rank >= 4;      // บอสเกต A/S: คลั่งเร็วขึ้นและเรียกลูกสมุนอีกระลอก
+      if (!m.rage && m.hp < m.max * (gA ? 0.35 : 0.25)) { m.rage = true; m.dmg *= 1.4; if (gA && m.inst) m.called = false; say(a, m.x, m.y - 2.4, "คลั่ง!", "#ff4a3a"); a.events.push({ type: "blast", x: m.x, y: m.y, size: 2 }); }
     }
     if (m.kx || m.ky) { moveBy(a, m, m.kx * dt, m.ky * dt); m.kx *= 0.8; m.ky *= 0.8; if (Math.abs(m.kx) + Math.abs(m.ky) < 0.2) m.kx = m.ky = 0; }
     if (m.dot && m.hp > 0) { m.dot.t -= dt; m.dot.tk -= dt; if (m.dot.tk <= 0) { m.dot.tk = 1; a.proc = true; hit(a, m, m.dot.d, 0, 0); a.proc = false; } if (m.dot.t <= 0) m.dot = null; if (m.hp <= 0) continue; }   // ไฟ/พิษจากสกิลอาวุธ

@@ -861,7 +861,7 @@ console.log("ผ่าน");
   command(s, { type: "join", nation: 5 }); const A = s.nations[5], P = PR.peril(s);
   run(1440 * 8); ok(P.gates.length >= 1 && P.gates.every(g => g.rank >= 0 && g.rank <= 5 && passable(w.tile[g.y * w.n + g.x])), "ต้องมีเกตเปิด");
   const g0 = P.gates[0], gold0 = A.gold, c = command(s, { type: "gateClear", nation: 5, id: g0.id });
-  ok(c.ok && A.gold === gold0 + 60 * (g0.rank + 1) && !P.gates.includes(g0) && !command(s, { type: "gateClear", nation: 5, id: g0.id }).ok, "เคลียร์เกตผิด");
+  ok(c.ok && A.gold === gold0 + c.gold && c.gold >= 100 && !P.gates.includes(g0) && !command(s, { type: "gateClear", nation: 5, id: g0.id }).ok, "เคลียร์เกตผิด");
   // เกตหมดเวลา → แตกเป็นฝูงบุก
   P.gates.push({ id: 999, x: A.cx + 40, y: A.cy, rank: 2, until: s.t + 30 }); s.beasts.length = 0; const nb = 0; run(120);
   ok(!P.gates.some(g => g.id === 999) && s.beasts.length >= nb + 7, "เกตแตกต้องมีฝูงบุก");

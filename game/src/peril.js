@@ -18,7 +18,11 @@ export function towerSpec(f) {
   const kinds = GATE_MOBS[tk] || (deep ? GATE_MOBS[DEEP_BOSSES[f % 5]] : undefined);
   return { big, deep, mid, top, tk, lvl, kinds, hp: MONSTERS.dgboss.hp * fk * (big ? 2.2 : mid ? 1.5 : 1) * (top ? 1.6 : 1) * K[0], dmg: MONSTERS.dgboss.dmg * dk * (big ? 1.3 : mid ? 1.15 : 1) * (top ? 1.2 : 1) * K[1] };
 }
-export const gateLvl = rank => 2 + rank * 4;
+const GATE_LV = [10, 30, 60, 100, 150, 200, 230];          // เลเวลมอนตามแรงค์ E–S · ช่องสุดท้าย = เกตแดงแรงค์ S
+export const gateLvl = (rank, red) => GATE_LV[Math.min(6, rank + (red ? 1 : 0))];      // เกตแดง: มอนเลเวลสูงกว่าแรงค์หนึ่งขั้น
+export const gateGold = g => Math.round(100 * (g.rank + 1) ** 1.5 / 10) * 10 * (g.red ? 2 : 1), gateEss = g => (3 + g.rank * 2) * (g.red ? 2 : 1);
+export const gateRep = g => (30 + g.rank * 40) * (g.red ? 2 : 1), gateGems = g => Math.max(0, g.rank - 1) * (g.red ? 2 : 1);
+export const gateName = g => `เกต${g.red ? "แดง" : ""}ระดับ ${GATE_RANKS[g.rank]}`;
 export function peril(s) {
   const R = s.realm; if (!R.peril) R.peril = { gates: [], nextGate: s.t + 2 * DAY, nextId: 1, curse: 0 };
   return R.peril;
@@ -54,9 +58,9 @@ export function stepPeril(s, api) {
         if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || !passable(s.world.tile[y * n + x]) || s.bgrid[y * n + x] >= 0) continue;
         if (A.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 8) || P.gates.some(g => hyp(g.x - x, g.y - y) < 12)) continue;
         const r0 = api.rand(s), rank = Math.min(5, Math.floor(r0 ** (blood ? 1.05 : 1.5) * (4.5 + th * 0.8 + (blood ? 1.5 : 0))));
-        const g = { id: P.nextId++, x, y, rank, until: s.t + GATE_DAYS * DAY };
+        const g = { id: P.nextId++, x, y, rank, until: s.t + GATE_DAYS * DAY }; if ((r0 * 997) % 1 < 0.13) g.red = 1;      // เกตแดง ~13%: โหดกว่าแรงค์ ออกกลางทางไม่ได้ รางวัลสองเท่า (ไม่สุ่มเพิ่ม ใช้เศษของ r0)
         P.gates.push(g);
-        for (const o of s.nations) if (o.player) api.news(s, o, "boss", `เกตระดับ ${GATE_RANKS[rank]} เปิดใกล้${nat.name} เข้าร่างผู้กล้าไปเคลียร์ภายใน ${GATE_DAYS} วัน ไม่อย่างนั้นเกตจะแตก`, x, y, "เกตเปิด", "bad");
+        for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${gateName(g)} เปิดใกล้${nat.name} เข้าร่างผู้กล้าไปเคลียร์ภายใน ${GATE_DAYS} วัน ไม่อย่างนั้นเกตจะแตก`, x, y, "เกตเปิด", "bad");
         break;
       }
     }
@@ -67,8 +71,8 @@ export function stepPeril(s, api) {
     let near = null, bd = 1e9; for (const q of A) { const d = hyp(q.cx - g.x, q.cy - g.y); if (d < bd) { bd = d; near = q; } }
     if (!near || s.beasts.filter(b => b.target === near.id && !b.gone).length >= 8) continue;      // เมืองที่โดนบุกหนักอยู่แล้วไม่ซ้ำเติม
     const kind = ["goblin", "ant", "orc", "golem", "highorc", "highorc"][g.rank];
-    api.spawnBeasts(s, api, near, kind, 3 + g.rank * 2, gateLvl(g.rank));
-    for (const o of s.nations) if (o.player) api.news(s, o, "raid", `เกตระดับ ${GATE_RANKS[g.rank]} แตกแล้ว ฝูง${MONSTERS[kind].name} ${3 + g.rank * 2} ตัวกำลังบุก${near.name}`, g.x, g.y, "เกตแตก", "bad");
+    const cnt = Math.round((5 + g.rank * 3) * (g.red ? 1.5 : 1)); const blv = Math.round((2 + (g.rank + (g.red ? 1 : 0)) * 4) * 2.5); api.spawnBeasts(s, api, near, kind, cnt, blv);      // ฝูงที่บุกเมือง: แรงกว่าเดิม 2.5 เท่า แต่ไม่ใช้เลเวลในเกต (เมืองจะรับไม่ไหว)
+    for (const o of s.nations) if (o.player) api.news(s, o, "raid", `${gateName(g)} แตกแล้ว ฝูง${MONSTERS[kind].name} ${cnt} ตัว (เลเวล ${blv}) กำลังบุก${near.name}`, g.x, g.y, "เกตแตก", "bad");
   }
 }
 
@@ -113,11 +117,11 @@ export function perilCommand(s, nat, cmd, api) {
   const fail = error => ({ ok: false, error }), P = peril(s);
   if (cmd.type === "gateClear") {
     const i = P.gates.findIndex(g => g.id === cmd.id); if (i < 0) return fail("เกตนี้ปิดไปแล้ว");
-    const g = P.gates[i], gold = 60 * (g.rank + 1), ess = 2 + g.rank; P.gates.splice(i, 1);
-    nat.gold += gold; nat.ess = (nat.ess || 0) + ess; nat.renown = (nat.renown || 0) + g.rank + 1; nat.gatesWon = (nat.gatesWon || 0) + 1;
+    const g = P.gates[i], gold = gateGold(g), ess = gateEss(g); P.gates.splice(i, 1);
+    nat.gold += gold; nat.ess = (nat.ess || 0) + ess; nat.renown = (nat.renown || 0) + (g.rank + 1) * (g.red ? 2 : 1); nat.gatesWon = (nat.gatesWon || 0) + 1;
     weekAdd(s, nat, "gate", g.rank + 1, api.news);   // จันทร์เลือด: แต้มเกตตามแรงค์
-    for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${nat.name}เคลียร์เกตระดับ ${GATE_RANKS[g.rank]} สำเร็จ`, g.x, g.y, "เกตปิดแล้ว", o === nat ? "good" : "");
-    return { ok: true, rank: g.rank, gold, ess };
+    for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${nat.name}เคลียร์${gateName(g)} สำเร็จ`, g.x, g.y, "เกตปิดแล้ว", o === nat ? "good" : "");
+    return { ok: true, rank: g.rank, red: g.red, gold, ess };
   }
   if (cmd.type === "towerTop") {
     const f = Math.max(0, Math.min(TOWER_TOP, Math.floor(cmd.floor || 0))); if (f <= (nat.tower || 0)) return { ok: true, floor: nat.tower || 0 };
