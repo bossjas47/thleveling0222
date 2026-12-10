@@ -243,6 +243,29 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   for (let y = CAVE_IN.y; y >= CAVE_BOSS.y; y -= 0.5) clear(CAVE_CX + Math.sin(y * 0.13 + ph) * 9 * Math.min(1, (CAVE_IN.y - y) / 8, (y - CAVE_BOSS.y) / 8), y, 1.7);
   clear(CAVE_IN.x, CAVE_IN.y, 3.2); clear(CAVE_BOSS.x, CAVE_BOSS.y, 5.5);
   const packs = CAVE_PACKS.map(([x, y]) => ({ x: O + x + (rnd() - 0.5) * 6, y: O + y + (rnd() - 0.5) * 4 })); for (const q of packs) clear(q.x, q.y, 2.2);
+  // ผังดันเจี้ยน: 0 = ที่โล่ง (ภูมิประเทศเดิม) · 1 = ห้องต่อกันด้วยทางเดินยาวคดไปมา · 2 = โพรงถ้ำ · ใช้กับถ้ำทั่วไป เกต และหอคอย (เรด อีเวนต์ ลานทดสอบคงที่โล่ง)
+  const lay = !inst || inst.tag === "gate" || inst.tag === "tower" ? Math.floor(rnd() * 3) : 0;
+  if (lay) {
+    const orig = tile.slice(), wallAt = i => { tile[i] = hash(i % n, (i / n) | 0, ns + 9) < 0.3 ? T.PEAK : T.MOUNT; elev[i] = SEA + 0.22 + hash(i % n, (i / n) | 0, ns + 8) * 0.12; };
+    const carve = (cx, cy, r) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+      if (x <= O || y <= O || x >= O + S - 1 || y >= O + S - 1 || Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > r) continue; const i = y * n + x; tile[i] = passable(orig[i]) ? orig[i] : th.floor; elev[i] = SEA + 0.04; } };
+    if (lay === 1) {
+      for (let y = O; y < O + S; y++) for (let x = O; x < O + S; x++) wallAt(y * n + x);
+      const nodes = [{ x: CAVE_IN.x, y: CAVE_IN.y, r: 3.2 }, ...packs.slice().sort((p1, p2) => p2.y - p1.y || p1.x - p2.x).map(q => ({ x: q.x, y: q.y, r: 3.2 + rnd() * 1.6 })), { x: CAVE_BOSS.x, y: CAVE_BOSS.y, r: 6.5 }];
+      for (let k = 0; k < nodes.length; k++) {
+        const A = nodes[k]; carve(A.x, A.y, A.r); if (k === nodes.length - 1) break;
+        const B = nodes[k + 1], hx = k % 2 === 0;                    // ทางเดินรูปตัว L สลับแนวนอนก่อน/แนวตั้งก่อน
+        const mx = hx ? B.x : A.x, my = hx ? A.y : B.y, seg = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0); for (let d = 0; d <= L; d += 0.5) carve(x0 + (x1 - x0) * d / (L || 1), y0 + (y1 - y0) * d / (L || 1), 1.9); };
+        seg(A.x, A.y, mx, my); seg(mx, my, B.x, B.y);
+      }
+    } else {
+      const N2 = S * S; let w = new Uint8Array(N2); for (let i = 0; i < N2; i++) w[i] = rnd() < 0.46 ? 1 : 0;
+      for (let it = 0; it < 4; it++) { const v = new Uint8Array(N2); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= S || yy >= S || w[yy * S + xx]) c++; } v[y * S + x] = c >= 5 ? 1 : 0; } w = v; }
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = (y + O) * n + x + O; if (w[y * S + x] || x === 0 || y === 0 || x === S - 1 || y === S - 1) wallAt(i); else { tile[i] = passable(orig[i]) ? orig[i] : th.floor; elev[i] = SEA + 0.04; } }
+      for (let y = CAVE_IN.y; y >= CAVE_BOSS.y; y -= 0.5) carve(CAVE_CX + Math.sin(y * 0.13 + ph) * 9 * Math.min(1, (CAVE_IN.y - y) / 8, (y - CAVE_BOSS.y) / 8), y, 1.5);
+      carve(CAVE_IN.x, CAVE_IN.y, 3.2); carve(CAVE_BOSS.x, CAVE_BOSS.y, 5.5); for (const q of packs) carve(q.x, q.y, 2.6);
+    }
+  }
   const reach = new Uint8Array(n * n), st = [Math.floor(CAVE_IN.y) * n + Math.floor(CAVE_IN.x)]; reach[st[0]] = 1;
   while (st.length) { const i = st.pop(); for (const j of [i - 1, i + 1, i - n, i + n]) if (!reach[j] && passable(tile[j])) { reach[j] = 1; st.push(j); } }
   for (let i = 0; i < n * n; i++) if (passable(tile[i]) && !reach[i]) tile[i] = T.MOUNT;      // พื้นที่ปิดตาย เดินไปไม่ถึง: ให้เป็นเนินเขา
@@ -250,7 +273,7 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
     if (inside(qx | 0, qy | 0) && reach[(qy | 0) * n + (qx | 0)]) return { x: (qx | 0) + 0.5, y: (qy | 0) + 0.5 }; } return { ...CAVE_IN }; };
   for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
   a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0;
-  a.cave = { n, tile, elev, temp, theme: th.name, o: O, size: S, idx, floor, name, back: { x: p.x, y: p.y }, exit: { ...CAVE_EXIT }, boss: { ...CAVE_BOSS }, won: false, inst: inst || null };
+  a.cave = { n, tile, elev, temp, lay, theme: th.name, o: O, size: S, idx, floor, name, back: { x: p.x, y: p.y }, exit: { ...CAVE_EXIT }, boss: { ...CAVE_BOSS }, won: false, inst: inst || null };
   a.raidTank = null; a.raidSeal = false;
   p.x = CAVE_IN.x; p.y = CAVE_IN.y; a.allies.forEach((u, i) => { u.x = CAVE_IN.x - 1 + (i % 3); u.y = CAVE_IN.y + 1; });
   const kinds = inst && inst.kinds || CAVE_KINDS[idx % 3], lvl = inst ? inst.lvl : floor * 2 + Math.floor(T0 / 2), soft = lvl <= 3 ? 0.6 : lvl <= 6 ? 0.8 : 1;   // ถ้ำและด่านเลเวลต้นเบาลง ให้ผู้กล้าใหม่ฝึกได้

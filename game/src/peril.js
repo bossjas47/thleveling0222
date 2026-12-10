@@ -50,8 +50,8 @@ export function stepPeril(s, api) {
     api.news(s, q, "raid", `ทัพออร์กบุก${q.name}! (กิจกรรมออร์กบุกทั้งทวีป)`, q.cx, q.cy, "ออร์กบุก", "bad");
   }
   if (s.t >= P.nextGate) {
-    P.nextGate = s.t + (1.2 + api.rand(s) * 0.8) * DAY * (blood ? 0.55 : 1);
-    if (PL.length && P.gates.length < 2 + PL.length + (blood ? 3 : 0)) {
+    P.nextGate = s.t + (0.6 + api.rand(s) * 0.4) * DAY * (blood ? 0.55 : 1);      // เกตเปิดถี่ขึ้นสองเท่า
+    if (PL.length && P.gates.length < 4 + PL.length * 2 + (blood ? 3 : 0)) {
       const nat = PL[Math.floor(api.rand(s) * PL.length)], th = Math.max(1, Math.floor((s.t - s.realm.t0) / (CFG.DAYS_PER_SEASON * 4 * DAY)) + 1);
       for (let tries = 0; tries < 60; tries++) {
         const an = api.rand(s) * 6.283, d = CFG.TERRITORY + 14 + api.rand(s) * 40, x = Math.floor(nat.cx + Math.cos(an) * d), y = Math.floor(nat.cy + Math.sin(an) * d);
