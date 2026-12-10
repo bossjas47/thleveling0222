@@ -73,7 +73,7 @@ const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
-const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, cv: act.cave && act.cave.inst && act.cave.inst.run ? [act.cave.inst.run, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p), au: auPack() });
+const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && act.cave.inst.run ? [act.cave.inst.run, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p), au: auPack() });
 // ออร่าปาร์ตี้จากแผนภูมิวิญญาณ (ทัพปาร์ตี้ คุ้มกัน) ส่งให้เพื่อนรอบตัว
 const auPack = () => { const r = SOUL.soulFx(HN.H(act.bag)).r, A = Math.min(2, r.aura | 0), E = Math.min(2, r.escort | 0); return A || E ? [A, E] : undefined; };
 // รับออร่าจากเพื่อนที่อยู่ใกล้ (พันธมิตรบนแผนที่ หรือปาร์ตี้เดียวกันในดันเจี้ยน) · ไม่ซ้อนกัน เอาค่าสูงสุด
@@ -3147,11 +3147,14 @@ function startSolo() {
 }
 /* ---------- โหมดหลายคน ---------- */
 // ร่างที่ผู้เล่นประเทศอื่นสิงอยู่ กลายเป็นเป้าโจมตีได้ (ยกเว้นประเทศที่มีสนธิสัญญา) ความเสียหายส่งให้เครื่องของเขาตัดสิน
-let pvpAt = 0;
+// ใครอยู่ในถ้ำ/ดันเจี้ยน (เราหรือเขา) ตีกันไม่ได้: พิกัดในถ้ำไม่ใช่พิกัดโลก และคนในถ้ำมองไม่เห็นคนข้างนอก
+let pvpAt = 0, pvpWarnAt = 0;
+const rhCave = p => !!(p.rh && (p.rh.ic || p.rh.cv));       // ผู้เล่นคนนั้นอยู่ในถ้ำ (ic) หรือดันเจี้ยนปาร์ตี้ (cv)
 function syncRivals() {
   const h = act.hero, now = performance.now();
+  if (act.cave) { for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1); return; }
   for (const p of sim.people) {
-    if (!p.controlled || !p.alive || p.nation === me || !p.cls || !p.rh || allied(sim, me, p.nation)) continue;
+    if (!p.controlled || !p.alive || p.nation === me || !p.cls || !p.rh || rhCave(p) || allied(sim, me, p.nation)) continue;
     let m = act.monsters.find(q => q.pvp === p.id);
     if (!m && Math.hypot(p.x - h.x, p.y - h.y) < 24) { m = { id: 100000 + p.id, kind: "rival", lvl: p.lvl, x: p.x, y: p.y, hp: 1, max: 1, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pvp: p.id }; act.monsters.push(m); }
     if (m) { m.x = p.x; m.y = p.y; m.max = p.rh.max || 100; m.hp = Math.max(1, p.rh.hp || 1); }
@@ -3159,7 +3162,7 @@ function syncRivals() {
   for (let i = act.monsters.length - 1; i >= 0; i--) {
     const m = act.monsters[i]; if (!m.pvp) continue;
     const p = sim.people.find(q => q.id === m.pvp);
-    if (!p || !p.alive || !p.controlled || allied(sim, me, p.nation) || Math.hypot(p.x - h.x, p.y - h.y) > 30) { act.monsters.splice(i, 1); continue; }
+    if (!p || !p.alive || !p.controlled || rhCave(p) || allied(sim, me, p.nation) || Math.hypot(p.x - h.x, p.y - h.y) > 30) { act.monsters.splice(i, 1); continue; }
     if (m.pvpDmg > 0 && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg)); m.pvpDmg = 0; }
   }
 }
@@ -3187,7 +3190,10 @@ function startNet(room, name, pin) {
     players() { if ($("pick").style.display !== "none" && me < 0) pickNation(); },
     cmd() {},
     down(text) { toast(text); },
-    pvp(m) { if (act.hero) strike(act, m.dmg, m.by); },
+    pvp(m) {                                       // ถูกผู้เล่นอื่นตี: ไม่รับตอนเราอยู่ในถ้ำ หรือคนตีอยู่ไกลเกินจริง
+      const h = act.hero; if (!h || act.cave || (Number.isFinite(m.x) && Number.isFinite(m.y) && Math.hypot(m.x - h.x, m.y - h.y) > 18)) return;
+      strike(act, m.dmg, m.by); const now = performance.now(); if (act.hero && now - pvpWarnAt > 8000) { pvpWarnAt = now; toast(`โดน${m.by}โจมตี!`, "bad"); }
+    },
     chat(m) { chatLog.push(m); if (chatLog.length > 80) chatLog.shift(); if (!(sheetOpen && tab === "news" && sub === "chat")) toast(`${m.name}: ${m.text}`); sfx("click"); },
     ping(m) { pings.push({ x: m.x, y: m.y, t: performance.now(), color: m.nation >= 0 ? sim.nations[m.nation].color : "#fff", name: m.name }); sfx("good"); toast(`${m.name} ปักหมุดบนแผนที่`); },
     kicked(text) { choose("หลุดจากห้อง", text, [{ html: "เข้าใหม่", fn: () => location.reload() }]); },
