@@ -31,7 +31,18 @@ export function createJuice() {
     hit(x, y, ang, el, crit) {
       const c = COL[el] || COL.none, n = crit ? 14 : 7;
       for (let i = 0; i < n; i++) { const an = (ang || 0) + (rnd() - 0.5) * 1.6, sp = 3 + rnd() * 6; part(x, y - 0.4, Math.cos(an) * sp, Math.sin(an) * sp - 1, 0.18 + rnd() * 0.25, c[(rnd() * 2) | 0], 2, 8); }
-      if (crit) shake = Math.max(shake, 0.2);
+      if (crit) {                                    // คริ: วงกระแทกเล็ก + เส้นประกายยาวพุ่งตามแรงฟัน
+        shake = Math.max(shake, 0.2); R.push({ x, y: y - 0.4, r: 0.15, to: 1.1, life: 0.18, max: 0.18, col: "#ffffff" });
+        for (let i = 0; i < 6; i++) { const an = (ang || 0) + (rnd() - 0.5) * 0.9, sp = 9 + rnd() * 7; part(x, y - 0.4, Math.cos(an) * sp, Math.sin(an) * sp, 0.12 + rnd() * 0.1, "#ffffff", 3, 0, 4); }
+      }
+    },
+    // ศัตรูตาย: เศษกระเด็นตามทิศที่โดนฟัน สีตามธาตุ · big = หัวหน้าฝูง/บอส (วงคลื่น แสงวาบ จอสั่น)
+    kill(x, y, ang, el, big) {
+      const c = COL[el] || ["#ffffff", "#d8d0e8", "#8a7aa8", "#4a3c66"], n = big ? 46 : 18, dx = Math.cos(ang || 0), dy = Math.sin(ang || 0);
+      for (let i = 0; i < n; i++) { const an = rnd() * 6.283, sp = (1 + rnd() * 4) * (big ? 1.5 : 1); part(x, y - 0.4, Math.cos(an) * sp + dx * 4, Math.sin(an) * sp * 0.8 + dy * 4 - 2.5, 0.4 + rnd() * 0.55, c[(rnd() * 4) | 0], rnd() < (big ? 0.5 : 0.25) ? 3 : 2, 10, 1.6); }
+      for (let i = 0; i < (big ? 10 : 4); i++) part(x + (rnd() - 0.5) * 0.8, y - rnd() * 0.8, (rnd() - 0.5), -1.2 - rnd() * 1.8, 0.6 + rnd() * 0.7, "#e8e0f4", 2, -1, 1);      // วิญญาณลอยขึ้น
+      R.push({ x, y: y - 0.3, r: 0.2, to: big ? 3.2 : 1.3, life: big ? 0.4 : 0.22, max: big ? 0.4 : 0.22, col: c[1] });
+      if (big) { R.push({ x, y: y - 0.3, r: 0.2, to: 1.8, life: 0.28, max: 0.28, col: "#ffffff" }); shake = Math.max(shake, 0.5); flash = 0.1; flashCol = "255,255,255"; }
     },
     // เศษกระจายตอนศัตรูตาย
     poof(x, y) { for (let i = 0; i < 16; i++) { const an = rnd() * 6.283, sp = 1 + rnd() * 3.5; part(x, y - 0.3, Math.cos(an) * sp, Math.sin(an) * sp - 2.5, 0.4 + rnd() * 0.5, i & 1 ? "#d8d0e8" : "#8a7aa8", 2, 9); } },

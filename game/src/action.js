@@ -304,7 +304,7 @@ function moveBy(a, o, dx, dy, wildOnly) {
   if (ok(o.x + dx, o.y)) o.x += dx;
   if (ok(o.x, o.y + dy)) o.y += dy;
 }
-const say = (a, x, y, text, color) => a.texts.push({ x, y, text, color, t: 0 });
+const say = (a, x, y, text, color, big) => a.texts.push({ x, y, text, color, t: 0, big });      // big: 1 = ตัวเลขความเสียหาย (เด้ง) 2 = คริ (ใหญ่และเด้งแรง)
 
 // ---------- ขุนพลเงา: ศพบอสที่สกัดได้กลายเป็นขุนพลมีชื่อ สูงสุด 3 ตน เลเวลตามราชันย์ มีท่าเฉพาะตัว ----------
 export const GEN_MAX = 3, GEN_DOWN = 30;
@@ -534,8 +534,8 @@ export function hit(a, m, dmg, kx, ky) {
   { const kb = (m.elite ? 2 : 5) * (cx && cx.kb && !m.inst && !BOSSY[m.kind] && !m.beast ? 2.4 : 1) * (a.byAlly ? 1 : 1 + hm.F.kb); m.kx = kx * kb; m.ky = ky * kb; }
   for (const o of a.monsters) if (o !== m && !o.pvp && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) < (p.lvl <= 3 ? 3.5 : 7)) o.alert = 6;     // ตีตัวหนึ่ง ทั้งฝูงรู้ตัว
   const crowd = a.byAlly && a.allies.length > 12;      // ทหารเยอะ: ตัวเลขและประกายจากทหารแสดงบางส่วน ไม่ให้จอรกและเครื่องหน่วง
-  if (!crowd || (crit && a.texts.length < 40) || a.texts.length < 14) say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), crit ? "#ffd24a" : "#ffffff");
-  if (!crowd || a.rand() < 12 / a.allies.length) a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx), crit, el: a.el });
+  if (!crowd || (crit && a.texts.length < 40) || a.texts.length < 14) say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), crit ? "#ffd24a" : "#ffffff", crit ? 2 : 1);
+  if (!crowd || a.rand() < 12 / a.allies.length) a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx), crit, el: a.el, own: !a.byAlly });
   if (m.hp > 0) return;
   if (m.still || m.trm) return;                       // หอรบ/ผลึก/มอนลานทดสอบ: ไม่มีของ ไม่มีศพ
   if (!a.byAlly && !m.saw && !m.pvp && !m.pyl) trOpenEv(a, TRN.trCount(a.bag, "st"));      // ปลดล่องหน: ฆ่ามอนที่ยังไม่เห็นเรา
@@ -555,7 +555,7 @@ export function hit(a, m, dmg, kx, ky) {
   const bossy = !!(m.inst || BOSSY[m.kind]), day = Math.floor(a.sim.t / CFG.DAY), rk = bossy ? 1 : gapK(p.lvl, m.lvl) * tire(a.bag, m.kind, day);
   const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, bk = m.kind === bountyKind(a.sim.world.seed, day) ? 1.5 : 1, gold = Math.round(def.gold * 0.6 * rk * ek * m.lvl * (0.7 + a.rand() * 0.6) * (PATHS[a.hero.nation].hunt || 1) * hm.gold * bk * (a.wk && a.wk.gold || 1)), xp = Math.max(1, Math.round(def.xp * m.lvl * ek * hm.xp * rk * (a.wk && a.wk.xp || 1)));
   if (!m.beast || guardian) { const k = onKill(a.bag, a.sim.world.seed, a.sim.t, m, gold, guardian, a.cave ? a.cave.floor : 0); if (k.bounty) say(a, m.x, m.y - 2.2, "ค่าหัว! ทอง +50%", "#ffd24a"); if ((m.elite || guardian) && a.rand() < (guardian ? 1 : 0.25)) { H(a.bag).gems++; say(a, p.x, p.y - 2.3, "ได้อัญมณี 1 เม็ด", "#7fd8ff"); } }
-  a.events.push({ type: "poof", x: m.x, y: m.y });
+  a.events.push({ type: "poof", x: m.x, y: m.y, kill: m.elite || m.inst || BOSSY[m.kind] || m.beast ? 2 : 1, ang: Math.atan2(ky, kx), el: a.el, own: !a.byAlly });
   if (!m.pyl) a.corpses.push({ x: m.x, y: m.y, kind: m.kind, lvl: m.lvl, max: m.max, dmg: m.dmg, t: 30, boss: !!(m.inst || BOSSY[m.kind] || (m.beast && (m.beast.world || m.beast.dg !== undefined))) });
   if (m.parasite) for (let i = 0; i < 2; i++) addAlly(a, "slime", "แมลงปรสิต", m.x + i * 0.5, m.y, 30 + p.lvl * 6, 5 + p.lvl * 2, 3.6, 30, "#9be04a");
   BK.onKill(a, K, m);                                  // ตำราเผ่า: ทางคืนมานา ทวงหนี้ เหยื่อที่ตีตรา ติดเชื้อแตกเป็นแมลง

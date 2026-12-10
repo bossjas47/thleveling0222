@@ -1021,7 +1021,11 @@ function drawShotsAndTexts() {
   ctx.font = `800 ${14 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 4 * dpr;
   for (const t of act.texts) {
     const px = cam.x + t.x * s, py = cam.y + (t.y - t.t * 0.9) * s;
-    ctx.globalAlpha = Math.min(1, (1.1 - t.t) * 3); ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(t.text, px, py); ctx.fillStyle = t.color; ctx.fillText(t.text, px, py);
+    ctx.globalAlpha = Math.min(1, (1.1 - t.t) * 3); ctx.strokeStyle = "rgba(0,0,0,.85)";
+    if (t.big) {                                     // ตัวเลขความเสียหาย: เด้งขยายตอนโผล่แล้วหดเข้าที่ คริใหญ่กว่าและเอียงเล็กน้อย
+      const pop = Math.max(0, 1 - t.t / 0.16), z = (t.big > 1 ? 1.45 : 1) * (1 + pop * pop * (t.big > 1 ? 0.9 : 0.45)), jx = ((t.x * 7.3 + t.y * 3.1) % 1 - 0.5) * 0.5 * s;
+      ctx.save(); ctx.translate(px + jx, py); if (t.big > 1) ctx.rotate(((t.x * 5.7) % 1 - 0.5) * 0.24); ctx.scale(z, z); ctx.strokeText(t.text, 0, 0); ctx.fillStyle = pop > 0.5 ? "#ffffff" : t.color; ctx.fillText(t.text, 0, 0); ctx.restore();
+    } else { ctx.strokeText(t.text, px, py); ctx.fillStyle = t.color; ctx.fillText(t.text, px, py); }
   }
   ctx.globalAlpha = 1;
   TRN.senseDraw(ctx, act, cam, cv.width, cv.height, dpr);      // สัมผัสอันตราย: ลูกศรเตือนรอบตัว · ป้ายท่าพิเศษ
@@ -3167,7 +3171,7 @@ function frameBody(now) {
   if (!net) while (ticks-- > 0) step(sim);
   weekTick(now);
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
-    input.sprint = shiftOn || !!(stick && stick.run); actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.trk = -1; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
+    input.sprint = shiftOn || !!(stick && stick.run); actUpdate(act, stopT > 0 ? (stopT -= dt, dt * 0.08) : dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.trk = -1; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
     if (net && act.hero && now - heroAt > 200) { heroAt = now; partyAura(); net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
@@ -3176,8 +3180,8 @@ function frameBody(now) {
     if (act.hurt > 0.2) { sfx("hurt"); juice.hurt(); }
     for (const e of act.events) {
       if (e.type === "blast") juice.blast(e.x, e.y, e.size || 1, e.el || act.el);
-      else if (e.type === "hit") juice.hit(e.x, e.y, e.ang, e.el, e.crit);
-      else if (e.type === "poof") juice.poof(e.x, e.y);
+      else if (e.type === "hit") { juice.hit(e.x, e.y, e.ang, e.el, e.crit); if (e.crit && e.own) hitStop(0.045); }
+      else if (e.type === "poof") { if (e.kill) { juice.kill(e.x, e.y, e.ang, e.el, e.kill > 1); if (e.own && e.kill > 1) hitStop(0.09); } else juice.poof(e.x, e.y); }
       else if (e.type === "levelup") juice.levelup(e.x, e.y);
       else if (e.type === "dark") juice.blast(e.x, e.y, 0.8, "dark");
       else if (e.type === "summon" || e.type === "rally" || e.type === "form") sfx("skill");
@@ -3214,6 +3218,8 @@ function frameBody(now) {
 }
 // ถ้ามีข้อผิดพลาดในเฟรมใด เกมต้องไม่ค้างทั้งจอ: แจ้งข้อความให้เห็นแล้วเดินเฟรมต่อไป
 let frameErr = "", frameErrN = 0;
+let stopT = 0, stopAt = 0;                         // จังหวะหยุดตอนคริ/ล้มตัวใหญ่ (ฝั่งแสดงผล): เวลาต่อสู้เดินช้าลงชั่วพริบตา เว้นช่วงไม่ให้หน่วงตอนตีรัว
+const hitStop = t => { const n = performance.now(); if (n - stopAt > 350) { stopAt = n; stopT = t; } };
 function frame(now) {
   try { frameBody(now); guideTick(now); }
   catch (e) { const m = String(e && e.message || e); frameErrN++; if (m !== frameErr || frameErrN % 600 === 0) { frameErr = m; console.error(e); try { toast(`เกิดข้อผิดพลาด: ${m.slice(0, 90)} · แจ้งผู้ทำเกมได้เลย`, "bad"); } catch (_) {} } }
