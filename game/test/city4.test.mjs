@@ -130,3 +130,41 @@ for (let i = 0; i < 1440 * 4; i++) step(s);
   const b = s3.buildings[id]; ok(b.kind === "market" && b.type === "site" && b.lv === 3, "ไซต์ธนาคารต้องเป็นไซต์ตลาดขั้น 3 " + JSON.stringify(b));
   console.log("คำสั่งแปลก ๆ ถูกปฏิเสธ · ไซต์ที่ถูกรวมได้ขั้นตามชนิดใหม่ ✔");
 }
+
+// ---------- ประเทศ AI ทาเขตเอง: ครบทุกชนิด บ้าน/ไร่ใหม่อยู่ในเขต ผลตรงกันทุกเครื่อง · ผู้เล่นไม่ถูกทาให้ถ้าไม่ได้เปิดผู้ช่วยตลอดเวลา ----------
+{
+  const { ZONE_MAX, zoneCount } = await import("../src/zone.js"), { PATHS } = await import("../src/config.js"), { inTerritory } = await import("../src/sim.js");
+  const DAYS = 20;
+  const run = () => {
+    const s = createSim(generateWorld());
+    s.nations[0].player = true; s.nations[0].online = false;                  // ผู้เล่นออฟไลน์ ผู้ช่วยแบบเริ่มต้น (เฉพาะตอนออฟไลน์): ต้องไม่ถูกทาเขตให้
+    s.nations[5].player = true; s.nations[5].online = true; s.nations[5].ai = 2; // ผู้เล่นที่เปิดผู้ช่วยตลอดเวลา: ทาให้ได้
+    for (let i = 0; i < 1440 + 1; i++) step(s);                                  // ผ่านวันแรก: ทาเขตชุดแรกแล้ว
+    const old = new Set(s.buildings.map(b => b.id)), zones0 = s.nations.map(q => JSON.stringify(q.zone || {}));
+    for (let i = 0; i < 1440 * DAYS; i++) step(s);
+    return { s, old, zones0 };
+  };
+  const A = run(), B = run(), s = A.s, n = s.world.n;
+  const ai = s.nations.filter(q => !q.dormant && (!q.player || q.ai === 2));
+  ok(ai.length >= 5, "ต้องมีประเทศที่ AI ดูแลผังเมืองหลายประเทศ");
+  ok(!s.nations[0].zone || zoneCount(s.nations[0]) === 0, "ผู้เล่นที่ไม่ได้เปิดผู้ช่วยตลอดเวลาต้องไม่ถูกทาเขตให้");
+  let houses = 0, farms = 0;
+  for (const nat of ai) {
+    const eats = PATHS[nat.id].eat > 0, has = z => zoneCount(nat, z) > 0;
+    ok(A.zones0[nat.id] !== "{}", `${nat.name}: ต้องทาเขตตั้งแต่วันแรก`);
+    ok(has(1) && has(3) && has(2) === eats, `${nat.name}: ต้องมีเขตบ้าน เขตโรงงาน${eats ? " และเขตไร่" : " (ไม่กินอาหาร ไม่ต้องมีเขตไร่)"}`);
+    ok(zoneCount(nat) <= ZONE_MAX, `${nat.name}: เขตรวมเกินเพดาน`);
+    const tiles = Object.keys(nat.zone).map(Number);
+    ok(tiles.every(i => inTerritory(s, nat, i % n, (i / n) | 0)), `${nat.name}: เขตต้องอยู่ในเขตแดน`);
+    // เว้นลานรอบเมืองหลวงไว้ ไม่ทาทับ
+    ok(tiles.every(i => Math.max(Math.abs(i % n - nat.cx), Math.abs(((i / n) | 0) - nat.cy)) > 2), `${nat.name}: เขตต้องไม่ทับลานหน้าเมือง`);
+    const fresh = s.buildings.filter(b => !A.old.has(b.id) && b.nation === nat.id && (b.kind === "house" || b.kind === "farm") && b.type !== "gone");
+    ok(fresh.every(b => nat.zone[b.y * n + b.x] === (b.kind === "house" ? 1 : 2)), `${nat.name}: บ้านและไร่ใหม่ต้องอยู่ในเขตของมัน`);
+    houses += fresh.filter(b => b.kind === "house").length; farms += fresh.filter(b => b.kind === "farm").length;
+  }
+  ok(houses >= ai.length && farms >= 1, `เมืองต้องโตในเขต (บ้านใหม่ ${houses} ไร่ใหม่ ${farms})`);
+  const owner = {}; for (const nat of ai) for (const i in nat.zone) { ok(owner[i] === undefined, `เขตของ${nat.name}ทับเขตประเทศอื่น`); owner[i] = nat.id; }
+  ok(JSON.stringify(A.s.nations.map(q => q.zone || {})) === JSON.stringify(B.s.nations.map(q => q.zone || {})), "สองรอบจากเมล็ดเดียวกันต้องได้เขตตรงกันทุกช่อง");
+  ok(JSON.stringify(A.s.buildings) === JSON.stringify(B.s.buildings), "สองรอบจากเมล็ดเดียวกันต้องได้อาคารตรงกัน");
+  console.log(`AI ทาเขตเอง: ${ai.length} ประเทศครบทุกชนิดเขต · ${DAYS} วันบ้านใหม่ ${houses} หลัง ไร่ใหม่ ${farms} แปลง อยู่ในเขตทั้งหมด · สองรอบได้เขตตรงกัน ✔`);
+}
