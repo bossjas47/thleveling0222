@@ -22,10 +22,10 @@ export function mergeBuildings(s, release) {
     if (!alive(b) || !nat) continue;
     const site = b.type === "site";
     if (UNIQUE[to]) {
-      const other = s.buildings.find(q => q !== b && q.nation === b.nation && alive(q) && q.kind === to && !MERGED[q.kind]);
+      const same = q => q !== b && q.nation === b.nation && alive(q) && q.kind === to && !MERGED[q.kind], other = s.buildings.find(q => same(q) && q.type === to) || s.buildings.find(same);   // ของที่สร้างเสร็จแล้วมาก่อนไซต์ (เดิมเจอไซต์ก่อน ขั้นเลยไม่ถูกย้ายให้)
       if (other) {                                     // ซ้ำกับของที่มีอยู่: รื้อ คืนค่าก่อสร้างเต็ม ของเดิมได้ขั้นแทน
         const c = OLD_COST[old] || BUILD[to]; nat.wood += c.wood || 0; nat.stone += c.stone || 0; nat.gold += c.gold || 0;
-        if (!site && other.type === to) other.lv = Math.max(other.lv || 1, minLv);
+        if (!site) other.lv = Math.max(other.lv || 1, minLv);
         for (const p of s.people) if (p.bld === b.id) { release(s, p); p.state = "idle"; }
         b.type = "gone"; b.gone = true; s.bgrid[b.y * n + b.x] = -1;
         refund[nat.id][old] = (refund[nat.id][old] || 0) + 1; continue;

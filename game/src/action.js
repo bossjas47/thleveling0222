@@ -163,7 +163,7 @@ function bossXp(a, p, m, xp, bossy) {
   return bossy ? Math.min(xp, Math.round(need * BOSS_XP)) : xp;
 }
 export const gapK = (hl, ml) => { const d = hl - ml; return d >= 3 ? Math.max(0.25, 1 - 0.25 * (d - 2)) : d < 0 ? Math.min(1.5, 1 - 0.1 * d) : 1; };
-const BOSSY = { boss: 1, dgboss: 1, wboss: 1, gate: 1, orcmage: 1, iceemp: 1, bloodknight: 1, archmage: 1, stormknight: 1, spiderq: 1, magmatitan: 1, nagaking: 1, redwyrm: 1, rockbear: 1, lichking: 1, minotaur: 1, hydra: 1, abyssknight: 1, eldertreant: 1 };
+const BOSSY = { demonemp: 1, boss: 1, dgboss: 1, wboss: 1, gate: 1, orcmage: 1, iceemp: 1, bloodknight: 1, archmage: 1, stormknight: 1, spiderq: 1, magmatitan: 1, nagaking: 1, redwyrm: 1, rockbear: 1, lichking: 1, minotaur: 1, hydra: 1, abyssknight: 1, eldertreant: 1 };
 const NOCALL = { bloodknight: 1, stormknight: 1, redwyrm: 1, rockbear: 1 };      // บอสที่ไม่เรียกลูกสมุนตอนครึ่งเลือด
 export const skillOpen = (a, i) => skLv(a.bag, i) > 0;
 // สายมังกร: ทองในคลังทุก 200 เพิ่มพลัง 2% สูงสุด 20%
@@ -309,7 +309,7 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   const dl = inst ? Math.max(inst.floor || 0, inst.lvl || 0) : 0;      // ดันชั้น/เลเวล 70–200: สุ่มมีบอสสัตว์ยักษ์ (มังกรหรือหมี) เดินอยู่กลางลาน
   let ws = (inst && inst.run ? inst.run * 9973 + (inst.floor || inst.rank || 0) * 31 : 0) | 0;      // ปาร์ตี้: ทุกเครื่องสุ่มบอสสัตว์ยักษ์ได้ผลเดียวกัน
   const wr = inst && inst.run ? () => { ws = (ws + 0x6d2b79f5) | 0; let t = Math.imul(ws ^ (ws >>> 15), ws | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } : a.rand;
-  if (inst && inst.boss && inst.tag !== "event" && dl >= WILD_MIN && dl <= WILD_MAX && wr() < WILD_P) { const kd = WILD_BOSSES[wr() < 0.5 ? 0 : 1], B = inst.boss, hp = Math.round(B.hp * 1.3 * lvHp(lvl) * lvBoss(lvl));
+  if (inst && inst.boss && inst.tag !== "event" && inst.boss.kind !== "demonemp" && dl >= WILD_MIN && dl <= WILD_MAX && wr() < WILD_P) { const kd = WILD_BOSSES[wr() < 0.5 ? 0 : 1], B = inst.boss, hp = Math.round(B.hp * 1.3 * lvHp(lvl) * lvBoss(lvl));
     a.monsters.push({ id: a.nextId++, kind: kd, lvl, ...spot(CAVE_CX + (wr() - 0.5) * 8, O + 23 + wr() * 6), hp, max: hp, elite: true, dmg: B.dmg * 1.1 * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, mech: 1, wild: 1, title: MONSTERS[kd].name, ck: 399 });
     a.cave.wild = kd; if (a.onWild) a.onWild(kd); }
   let ckN = 0;                                       // เลขประจำตัวมอนในถ้ำ ตรงกันทุกเครื่อง (ปาร์ตี้ใช้ซิงก์เลือดและการตาย)
@@ -2333,7 +2333,7 @@ export function update(a, dt, input) {
     if (m.st && (m.st.t -= dt) <= 0) m.st = null;
     if (m.pvp) { m.flash -= dt; continue; }           // ร่างของผู้เล่นอื่น: เครื่องเขาเป็นคนขยับ
     if (m.inst && m.hp > 0 && isRaid(a) && raidBoss(a, m, p, dt)) continue;
-    if (m.inst && m.hp > 0 && isEvent(a)) empBoss(a, m, p, dt);
+    if (m.inst && m.hp > 0 && m.kind === "demonemp") empBoss(a, m, p, dt);
     const heroD = Math.hypot(p.x - m.x, p.y - m.y), hid = van && !m.vanSaw && !m.pvp;      // ล่องหน: มอนที่ไม่ได้ไล่อยู่ตอนหายตัวมองไม่เห็นเรา
     let tu = null, td = hid ? 1e9 : heroD;       // เป้าหมาย = ตัวที่ใกล้สุดระหว่างผู้ปกครองกับพวกพ้อง
     const sm = smart && !m.mech && !m.beast && !m.inst && !m.gd && !BOSSY[m.kind];      // sm = มอนเขตลึก (ไม่รวมบอส/สัตว์โลก/ยาม)

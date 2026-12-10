@@ -289,7 +289,8 @@ export class World extends DurableObject {
     }
     if (cmd.type === "gateMine") { if (!hero) return false; cmd.n = clamp(Math.floor(Number(cmd.n) || 0), 0, 4000); cmd.id = Math.floor(Number(cmd.id) || 0); if (cmd.n < 1) return false; }
     if (cmd.type === "hunterXp") { if (!hero || !pl) return false; const now = Date.now(); if (now - (pl.hxAt || 0) < 20000) return false; pl.hxAt = now; cmd.xp = clamp(Math.floor(Number(cmd.xp) || 0), 0, 960); if (cmd.xp < 1 || !Array.isArray(cmd.ids)) return false; cmd.ids = cmd.ids.slice(0, 4).map(x => Math.floor(Number(x) || 0)); }
-    if (cmd.type === "expedition") { cmd.gate = Math.floor(Number(cmd.gate) || 0); if (!Array.isArray(cmd.ids)) return false; cmd.ids = cmd.ids.slice(0, 4).map(x => Math.floor(Number(x) || 0)); }
+    if (cmd.type === "expedition" && cmd.ruin !== undefined) { cmd.ruin = Math.floor(Number(cmd.ruin) || 0); delete cmd.gate; delete cmd.ids; }
+    else if (cmd.type === "expedition") { cmd.gate = Math.floor(Number(cmd.gate) || 0); if (!Array.isArray(cmd.ids)) return false; cmd.ids = cmd.ids.slice(0, 4).map(x => Math.floor(Number(x) || 0)); }
     if (cmd.type === "huntAuto") cmd.on = !!cmd.on;
     if (cmd.type === "runeGift") { cmd.id = String(cmd.id || "").slice(0, 20); cmd.target = cmd.target | 0; }
     if (cmd.type === "minerLoss") { if (!hero) return false; cmd.pid = Math.floor(Number(cmd.pid) || 0); }

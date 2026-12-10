@@ -27,7 +27,7 @@ const okSoul = so => so && typeof so === "object" && so.id > 0 && TRAITS[so.tr] 
 export function soulOf(bag, u, nation) {
   const S = soBag(bag);
   if (u.pid !== undefined) { if (!okSoul(S.c[u.pid])) S.c[u.pid] = newSoul(bag, nation, u.name); return (u.so = S.c[u.pid]); }
-  if (!okSoul(u.so)) u.so = newSoul(bag, nation); return u.so;
+  if (!okSoul(u.so)) u.so = newSoul(bag, nation, /^ทหารชั้นยอด/.test(u.name || "") ? u.name : undefined); return u.so;   // ทหารชั้นยอดจากท่าทวงหนี้ใช้ชื่อเดิม
 }
 export function rosterAt(bag, i, nation) { const S = soBag(bag); while (S.tr.length <= i) S.tr.push(null); if (!okSoul(S.tr[i])) S.tr[i] = newSoul(bag, nation); return S.tr[i]; }
 export const wpnOf = (bag, so) => { soBag(bag); return (so && bag.sw[so.id]) || null; };

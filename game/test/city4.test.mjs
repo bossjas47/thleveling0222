@@ -162,7 +162,8 @@ for (let i = 0; i < 1440 * 4; i++) step(s);
     ok(fresh.every(b => nat.zone[b.y * n + b.x] === (b.kind === "house" ? 1 : 2)), `${nat.name}: บ้านและไร่ใหม่ต้องอยู่ในเขตของมัน`);
     houses += fresh.filter(b => b.kind === "house").length; farms += fresh.filter(b => b.kind === "farm").length;
   }
-  ok(houses >= ai.length && farms >= 1, `เมืองต้องโตในเขต (บ้านใหม่ ${houses} ไร่ใหม่ ${farms})`);
+  // ไร่ถูกสร้างครบตั้งแต่วันแรก (ก่อนจุดเทียบ) และอาหารเหลือเฟือ จึงไม่บังคับว่าต้องมีไร่ใหม่ใน 20 วัน · ไร่ใหม่ที่มีถูกตรวจแล้วว่าอยู่ในเขต
+  ok(houses >= ai.length && ai.filter(q => PATHS[q.id].eat > 0).every(q => s.buildings.some(b => b.nation === q.id && b.type === "farm")), `เมืองต้องโตในเขต (บ้านใหม่ ${houses} ไร่ใหม่ ${farms})`);
   const owner = {}; for (const nat of ai) for (const i in nat.zone) { ok(owner[i] === undefined, `เขตของ${nat.name}ทับเขตประเทศอื่น`); owner[i] = nat.id; }
   ok(JSON.stringify(A.s.nations.map(q => q.zone || {})) === JSON.stringify(B.s.nations.map(q => q.zone || {})), "สองรอบจากเมล็ดเดียวกันต้องได้เขตตรงกันทุกช่อง");
   ok(JSON.stringify(A.s.buildings) === JSON.stringify(B.s.buildings), "สองรอบจากเมล็ดเดียวกันต้องได้อาคารตรงกัน");

@@ -21,7 +21,7 @@ export const runName = r => (r.tag === "event" ? `อีเวนต์${EVENT.n
 
 export function stepParty(s) {                      // ทุกชั่วโมง: เก็บปาร์ตี้ที่จบแล้วหรือเงียบเกิน 4 ชั่วโมง
   const R = runs(s);
-  for (let i = R.length - 1; i >= 0; i--) if ((R[i].done && s.t - R[i].doneAt >= 60) || (R[i].tag !== "event" && s.t - R[i].at > 240)) R.splice(i, 1);
+  for (let i = R.length - 1; i >= 0; i--) if ((R[i].done && s.t - R[i].doneAt >= 60) || R[i].tag === "event" || s.t - R[i].at > 240) R.splice(i, 1);   // ห้องบอสโลกเดิมถูกเก็บ: บอสย้ายไปอยู่ท้ายเกตระดับ S
 }
 
 export function partyCommand(s, nat, cmd, api) {
@@ -29,7 +29,8 @@ export function partyCommand(s, nat, cmd, api) {
   switch (cmd.type) {
     case "runOpen": {
       const tag = cmd.tag === "gate" ? "gate" : cmd.tag === "raid" ? "raid" : cmd.tag === "event" ? "event" : "tower"; let key, rank = 0;
-      if (tag === "event") {                         // อีเวนต์: มีห้องเดียว ใครกดก็เข้าห้องเดิม
+      if (tag === "event") return fail("จักรพรรดิอสูรโลหิตย้ายไปเป็นบอสของเกตระดับ S แล้ว");
+      if (tag === "event") {                         // (เลิกใช้) อีเวนต์: มีห้องเดียว ใครกดก็เข้าห้องเดิม
         for (const r of R) if (!r.done && r.tag !== "event") r.members = r.members.filter(m => m !== nat.id);
         let ev = R.find(r => r.tag === "event" && !r.done);
         if (!ev) { ev = { id: s.realm.nextRun++, tag, key: 0, rank: 0, leader: nat.id, members: [], dmg: 0, by: {}, at: s.t, done: false, doneAt: 0 }; R.push(ev);

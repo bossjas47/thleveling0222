@@ -84,7 +84,7 @@ export function stepHunters(s, api) {
 }
 export function hunterCommand(s, nat, cmd, api) {
   const fail = error => ({ ok: false, error });
-  if (cmd.type === "expedition") {
+  if (cmd.type === "expedition" && cmd.ruin === undefined) {   // มี ruin = คณะสำรวจซากโบราณ (civic.js) ไม่ใช่ทีมฮันเตอร์เคลียร์เกต
     const P = peril(s), g = P.gates.find(q => q.id === cmd.gate); if (!g) return fail("เกตนี้ปิดไปแล้ว"); if (exList(s).some(e => e.gate === g.id)) return fail("มีทีมอื่นกำลังเคลียร์เกตนี้อยู่");
     const ids = Array.isArray(cmd.ids) ? [...new Set(cmd.ids)].slice(0, HUN_PARTY) : [], team = ids.map(id => s.people.find(p => p.id === id && p.nation === nat.id)).filter(p => p && !p.controlled && isHunter(s, p) && !hBusy(s, p));
     if (!team.length) return fail("ไม่มีฮันเตอร์ที่ว่าง"); return exSend(s, nat, g, team, api);

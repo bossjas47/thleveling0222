@@ -924,21 +924,21 @@ const BOSS_TIP = { orcmage: "วงเขียวคือเสาเวทก
   nagaking: "ราชานาคา: คลื่นน้ำเป็นแนวยาว น้ำวนดูดเราเข้าหา หางกวาดรอบตัว หนีออกนอกวงฟ้า" };
 Object.assign(BOSS_TIP, { redwyrm: "มังกร: พ่นไฟเป็นกรวยด้านหน้า ตีปีกผลักออกเมื่ออยู่ใกล้ ทะยานฟ้าแล้วโฉบลงตรงวงแดง · สายเงาสกัดศพได้เป็นพาหนะบิน",
   rockbear: "หมี: พุ่งชนเป็นแนวตรง ตบพื้นเป็นวงซ้อน คำรามทำให้เดินช้า ขว้างหินจากไกล · สายเงาสกัดศพได้เป็นพาหนะ" });
-Object.assign(BOSS_TIP, { lichking: "ราชันลิช: วงวิญญาณล้อมรอบตัวเรา วิ่งทะลุออกก่อนระเบิด วงกลางดูดเลือดคืนให้มัน เสาเพลิงเขียวไล่ดักทาง ฆ่าองครักษ์กระดูกก่อน",
+Object.assign(BOSS_TIP, { demonemp: "หลบวงแดงทุกวง: ดาบโลหิตผ่าปฐพี (แนวตรง) ฝนดาวโลหิต บัลลังก์นรก (วงใหญ่รอบตัวบอส) · เลือดต่ำกว่า 30% จะคลั่ง ท่าถี่ขึ้น", lichking: "ราชันลิช: วงวิญญาณล้อมรอบตัวเรา วิ่งทะลุออกก่อนระเบิด วงกลางดูดเลือดคืนให้มัน เสาเพลิงเขียวไล่ดักทาง ฆ่าองครักษ์กระดูกก่อน",
   minotaur: "มิโนทอร์: ขวานกวาดครึ่งวงด้านหน้า อ้อมไปข้างหลัง กระทืบพื้นเป็นคลื่นสองชั้น ยืนระหว่างวงในกับวงนอก",
   hydra: "ไฮดรา: สามหัวพ่นพิษสามแนว ยืนในช่องระหว่างแนว ฉกดักทางแล้วทิ้งบ่อพิษ อย่าเดินทางตรง",
   abyssknight: "อัศวินเหวลึก: ฟันกากบาทสองจังหวะ ถอยออกนอกระยะ ดาบม่วงร่วงไล่ตามทางเดิน หักเลี้ยวตลอด",
   eldertreant: "พฤกษาโบราณ: รากแทงเป็นแนวยาวหาเรา หลบข้าง สปอร์โปรยรอบตัวมัน ถอยออกแล้วค่อยกลับเข้าไปตี" });
 act.onWild = kd => setTimeout(() => toast(`${MONSTERS[kd].name} ปรากฏกลางลาน! · ${BOSS_TIP[kd]}`, "bad"), 1200);
 act.onMount = mk => { toast(`ได้พาหนะเงา: ${EX.MOUNTS[mk].name} · กดปุ่ม "ขี่พาหนะ" นอกดันได้เลย`, "good"); sfx("build"); saveBag(); };
-const gateBoss = g => { const th = WK.themeNow(sim); if (th && th.boss && g.rank >= 4) return th.boss; return g.rank >= 5 ? ["bloodknight", ...DEEP_BOSSES, ...NEW_BOSSES][g.id % 11] : g.rank === 4 ? ["iceemp", "orcmage", ...NEW_BOSSES][g.id % 7] : g.rank === 3 && g.id % 2 ? NEW_BOSSES[(g.id >> 1) % 5] : g.rank >= 1 && g.rank <= 2 && g.id % 3 === 0 ? "boss" : "dgboss"; };   // กิจกรรมโลก: บอสประจำธีม
+const gateBoss = g => { const th = WK.themeNow(sim); if (g.rank >= 5) return "demonemp"; if (th && th.boss && g.rank >= 4) return th.boss; return g.rank === 4 ? ["iceemp", "orcmage", "bloodknight", ...DEEP_BOSSES, ...NEW_BOSSES][g.id % 12] : g.rank === 3 && g.id % 2 ? NEW_BOSSES[(g.id >> 1) % 5] : g.rank >= 1 && g.rank <= 2 && g.id % 3 === 0 ? "boss" : "dgboss"; };   // กิจกรรมโลก: บอสประจำธีม
 // เข้าถ้ำเฉพาะตัว: run = รหัสปาร์ตี้ (0 = เข้าคนเดียว)
 function gateLock(g) { const need = gateNeed(g), lv = act.hero ? act.hero.lvl || 1 : 0; if (lv >= need) return false; toast(`${gateName(g)}: ต้องเลเวล ${need} ขึ้นไป (ตอนนี้เลเวล ${lv})`, "bad"); return true; }
 function enterGate(g, run) {
   if (gateLock(g)) return;
   guideMark("gate");
   const bk = gateBoss(g), GT = GATE_T[g.rank];
-  enterCave(act, 100 + g.id, g.rank + 1, gateName(g), { tag: "gate", id: g.id, rank: g.rank, red: g.red, run, lvl: gateLvl(g), mobs: gateMobs(g), zones: GT.zones, elite: GT.elite, live: GATE_LIVE, zoneR: GATE_ZONE_R, mobX: GATE_MOB_X, redX: GATE_RED_X, bossK: GATE_BOSS_HP, stones: gateStones(g), left: gateLeft(sim, g), nodes: GATE_NODES, mineT: GATE_MINE_T, mineS: GATE_MINE_SOL, mineC: GATE_MINE_CIT, kinds: GATE_MOBS[bk] || GATE_SETS[g.id % GATE_SETS.length], boss: { kind: bk, name: bk === "dgboss" ? `จ้าวเกตระดับ ${GATE_RANKS[g.rank]}` : `${MONSTERS[bk].name} (เกต ${GATE_RANKS[g.rank]}${bk === "orcmage" ? "+" : ""})`, hp: (DEEP_K[bk] ? MONSTERS.bloodknight.hp * DEEP_K[bk][0] : MONSTERS[bk].hp) * (1 + g.rank * 0.3) * (g.red ? 1.3 : 1), dmg: (DEEP_K[bk] ? MONSTERS.bloodknight.dmg * DEEP_K[bk][1] : MONSTERS[bk].dmg) * (1 + g.rank * 0.1) * (g.red ? 1.15 : 1) } });
+  enterCave(act, 100 + g.id, g.rank + 1, gateName(g), { tag: "gate", id: g.id, rank: g.rank, red: g.red, run, lvl: gateLvl(g), mobs: gateMobs(g), zones: GT.zones, elite: GT.elite, live: GATE_LIVE, zoneR: GATE_ZONE_R, mobX: GATE_MOB_X, redX: GATE_RED_X, bossK: GATE_BOSS_HP, stones: gateStones(g), left: gateLeft(sim, g), nodes: GATE_NODES, mineT: GATE_MINE_T, mineS: GATE_MINE_SOL, mineC: GATE_MINE_CIT, kinds: GATE_MOBS[bk] || GATE_SETS[g.id % GATE_SETS.length], boss: { kind: bk, name: bk === "dgboss" ? `จ้าวเกตระดับ ${GATE_RANKS[g.rank]}` : `${MONSTERS[bk].name} (เกต ${GATE_RANKS[g.rank]}${bk === "orcmage" ? "+" : ""})`, hp: (bk === "demonemp" ? MONSTERS.bloodknight.hp * 1.25 : DEEP_K[bk] ? MONSTERS.bloodknight.hp * DEEP_K[bk][0] : MONSTERS[bk].hp) * (1 + g.rank * 0.3) * (g.red ? 1.3 : 1), dmg: (bk === "demonemp" ? MONSTERS.bloodknight.dmg * 0.6 : DEEP_K[bk] ? MONSTERS.bloodknight.dmg * DEEP_K[bk][1] : MONSTERS[bk].dmg) * (1 + g.rank * 0.1) * (g.red ? 1.15 : 1) } });
   toast(bk === "dgboss" ? `เกตระดับ ${GATE_RANKS[g.rank]}: จ้าวเกตอยู่ห้องในสุด ระวังวงแดงบนพื้น ออกจากวงก่อนระเบิด` : `เกตระดับ ${GATE_RANKS[g.rank]}: ${MONSTERS[bk].name} รออยู่ห้องในสุด · ${BOSS_TIP[bk]}`);
   toast(`หินมานา${GATE_RANKS[g.rank]} เหลือ ${gateLeft(sim, g)}/${gateStones(g)} ก้อน · ยืนนิ่งข้างแร่เพื่อขุด หรือกดปุ่ม "ขุดหิน" สั่งทหารและประชาชน`);
   toast(`มอนเลเวล ${gateLvl(g)} · ${gateMobs(g)} ตัว · ${GT.zones} โซน · เดินถึงโซนไหนมอนโซนนั้นจึงออกมา`);
@@ -967,7 +967,7 @@ function mobSync(run, rid, now) {
     if (hits.length) order({ type: "runMob", nation: me, id: rid, hits }, () => {});
   }
 }
-const openRuns = () => (net && sim.realm ? runs(sim).filter(r => !r.done && (r.tag === "raid" || r.tag === "event" || peril(sim).gates.some(g => g.id === r.key))) : []);
+const openRuns = () => (net && sim.realm ? runs(sim).filter(r => !r.done && (r.tag === "raid" || peril(sim).gates.some(g => g.id === r.key))) : []);
 // เรดปาร์ตี้: บอสเลือดหนา ×2.5 ผนึกจนคนครบ 3 · ผลึกโล่ · แท็งก์/ฮีลเลอร์ · ชนะได้อุปกรณ์ S คนละชิ้น
 function enterRaid(key, run) {
   const R = RAIDS[key] || RAIDS[0], D = MONSTERS[R.boss];
@@ -1187,7 +1187,7 @@ function partyTick(now) {                           // ทุกเฟรมใ�
       const base = Math.round(m.base || C.inst.boss.hp), max = run.tag === "event" ? EVENT_HP : Math.round(base * partyHp(run.members.length));   // เลือดตั้งต้นตามเลเวลด่าน (เดิมใช้ค่าดิบ บอสปาร์ตี้เลยบางกว่าตอนลงคนเดียว)
       if (party.last !== null && m.hp < party.last) party.pend += party.last - m.hp; if (ev) party.pend = Math.min(EVENT_HIT * 2, party.pend);   // ดาเมจเกินที่ส่งทันถือว่าเสียเปล่า เลือดในจอจึงตรงกับเซิร์ฟเวอร์
       m.max = max; m.hp = Math.max(run.done ? 0 : 1, max - run.dmg - party.unack - party.pend);
-      if (run.done || max - run.dmg - party.unack - (ev ? 0 : party.pend) <= 0) { party.last = null; if (!run.done) order({ type: "runHit", nation: me, id: rid, dmg: Math.round(party.pend) }, () => {}); party.pend = 0; finish(act, m); }
+      if (run.done || max - run.dmg - party.unack - (ev ? 0 : party.pend) <= (ev ? max * 0.0005 : 0)) { party.last = null; if (!run.done) order({ type: "runHit", nation: me, id: rid, dmg: Math.round(party.pend) }, () => {}); party.pend = 0; finish(act, m); }
       else party.last = m.hp;
       if (party.pend >= 1 && now - party.at > 300) { const d = Math.min(ev ? EVENT_HIT : 1e9, Math.round(party.pend)); party.at = now; party.pend -= d; party.unack += d; order({ type: "runHit", nation: me, id: rid, dmg: d }, () => { party.unack = Math.max(0, party.unack - d); }); }
     }
@@ -2661,7 +2661,7 @@ const HPAGE = {
     g.appendChild(hmTile(ic("world", 28), "ประตูมิติ", `ใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}`, toPage("realm")));
     g.appendChild(hmTile(ic("info", 28), "ซากปริศนา", EX.puzzleReady(B, day) ? "จำสัญลักษณ์ ได้รูน" : "วันนี้ไขแล้ว", () => { closeHero(); puzzleStart(); }, EX.puzzleReady(B, day) ? "!" : "", !EX.puzzleReady(B, day)));
     g.appendChild(hmTile(ic("gold", 28), "ลานละเล่น", "ทอยเต๋า แข่งพาหนะ", toPage("play")));
-    { const ev = openRuns().find(r => r.tag === "event"); g.appendChild(hmTile(ic("raid", 28), "อีเวนต์บอสโลก", net ? (ev ? `จักรพรรดิอสูรโลหิต เหลือ ${Math.max(0, Math.round((EVENT_HP - ev.dmg) / 10000) / 100)} ล้าน · ${ev.members.length} คน` : "จักรพรรดิอสูรโลหิต เลือด 20 ล้าน") : "ต้องเล่นออนไลน์", () => { closeHero(); eventJoin(); }, ev ? "!" : "")); }
+    g.appendChild(hmTile(ic("raid", 28), "จักรพรรดิอสูรโลหิต", "ย้ายไปเป็นบอสของเกตระดับ S ทุกเกตแล้ว", () => toast("จักรพรรดิอสูรโลหิตรออยู่ท้ายเกตระดับ S ทุกเกต · ล้มครั้งแรกได้หินรูนบัลลังก์โลหิต")));
     { const n = openRuns().filter(r => r.tag === "raid").length; g.appendChild(hmTile(ic("people", 28), "เรดปาร์ตี้", net ? (n ? `เปิดอยู่ ${n} ห้อง` : `${RAID_MIN}–7 คน · ดรอป S`) : "ต้องเล่นออนไลน์", () => { closeHero(); raidPick(); }, n ? "!" : "")); }
     { const th = WK.themeNow(sim), w = WK.wkOf(sim); if (th) g.appendChild(hmTile(`<img src="${skillIcon(th.icon, 7)}" width="28" height="28" alt="" style="image-rendering:pixelated">`, "กิจกรรมโลก", `${th.name} ${Math.min(100, Math.floor(w.prog / w.need * 100))}%`, () => { closeHero(); weekOpen(); }, wkClaimable() || "")); }
     { const c = SS.ssOf(sim), w = sim.realm && sim.realm.ssPrev, cl = w && SS.ssPlace(w, me) >= 0 && !w.got[me]; g.appendChild(hmTile(ic("rank", 28), "ฤดูกาลและอันดับ", c ? `ฤดูกาล ${SS.ssLabel(c.n)} · แต้ม ${c.pts[me] || 0}` : `ระดับ ${HN.HRANKS[HN.rankOf(h)]}`, toPage("rank"), cl ? "!" : "")); }

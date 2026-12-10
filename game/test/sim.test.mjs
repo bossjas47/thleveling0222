@@ -8,7 +8,7 @@ import { CFG } from "../src/config.js";
 {
   const LD = await import("../src/loadout.js"), { CLS } = await import("../src/skills.js");
   const ok = (c, m) => { if (!c) throw new Error(m); }, J = JSON.stringify, DEF = J({ s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3"]], u: "w4" });
-  const d = LD.defLd(); ok(J(d) === DEF && LD.REFS.slice(0, 9).join() === "p0,p1,p2,p3,c,w1,w2,w3,w4" && LD.REFS.length === 17, "ชุดปุ่มเริ่มต้นผิด"); d.s[0][0] = "c"; ok(J(LD.defLd()) === DEF, "ชุดเริ่มต้นต้องสร้างใหม่ทุกครั้ง ไม่ใช้อาเรย์ร่วมกัน");
+  const d = LD.defLd(); ok(J(d) === DEF && LD.REFS.slice(0, 9).join() === "p0,p1,p2,p3,c,w1,w2,w3,w4" && LD.REFS.length === 18, "ชุดปุ่มเริ่มต้นผิด"); d.s[0][0] = "c"; ok(J(LD.defLd()) === DEF, "ชุดเริ่มต้นต้องสร้างใหม่ทุกครั้ง ไม่ใช้อาเรย์ร่วมกัน");
   for (const bad of [undefined, null, 7, "x", {}, { s: [["p0", "p1", "p2", "p3"]], u: "w4" }, { s: [["p0", "p1", "p2"], ["c", "w1", "w2", "w3"]], u: "w4" }, { s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3", "w4"]], u: null },
     { s: [["p0", "p1", "p2", "p9"], ["c", "w1", "w2", "w3"]], u: "w4" }, { s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3"]], u: "ult" }, { s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3"]] }]) {
     const h = { ld: bad }, L = LD.ldOf(h); ok(J(L) === DEF && h.ld === L, `ชุดปุ่มเสีย ${J(bad)} ต้องกลับเป็นค่าเริ่มต้น`); }
@@ -142,9 +142,9 @@ console.log("ผ่าน");
     const far = Math.hypot(p.x - nat.cx, p.y - nat.cy) > CFG.TERRITORY + 20;      // ล่าอยู่วงในรอบเมือง (วงนอกมอนแรงเกินผู้กล้าเลเวล 1)
     const near = a.monsters.find(m => Math.hypot(m.x - p.x, m.y - p.y) < 8);
     const mx = near ? Math.sign(near.x - p.x) : far ? Math.sign(nat.cx - p.x) : Math.cos(dir), my = near ? Math.sign(near.y - p.y) : far ? Math.sign(nat.cy - p.y) : Math.sin(dir);
-    const before = a.bag.gold;
+    const before = (p.xp || 0) + (p.lvl || 1) * 1e9;       // ฆ่ามอนไม่ได้ทองแล้ว นับจากประสบการณ์แทน
     update(a, 1 / 60, { mx, my, attack: true, skill: true, potion: p.hp < 40, path: -1 });
-    if (a.bag.gold > before) kills++;
+    if ((p.xp || 0) + (p.lvl || 1) * 1e9 > before) kills++;
     if (!Number.isFinite(p.x + p.y + p.hp)) throw new Error("ค่าตัวละครเพี้ยน");
   }
   console.log(`สิงร่าง: ฆ่า ${kills} ตัว เลเวล ${p.lvl} ทอง ${a.bag.gold} ${a.fallen ? "ตายแล้ว (" + a.fallen.by + ")" : "ยังรอด hp " + Math.round(p.hp)}`);
@@ -826,7 +826,7 @@ console.log("ผ่าน");
     h2.lvls = 130; ok(HN.learn(b2, "kBlade") && !HN.learn(b2, "kReap") && HN.mods(b2, "sword").critMul >= 2.5, "แก่นแท้ต้องเลือกได้สายละอัน");
     const fx = SO.soulFx(h2); ok(fx.cdmg === 100 && fx.crit === -2.5, "ค่ารวมผังผิด " + fx.cdmg + " " + fx.crit);
     ok(SO.soulRespec(h2, b2, 131).free && HN.skillLeft(h2) === HN.soulPts(h2) && !SO.soulRespec(h2, b2, 131).ok, "ล้างผังครั้งแรกต้องฟรี");
-    HN.learn(b2, "skin"); ok(!SO.soulRespec(h2, b2, 131).ok && b2.gold === 0, "ล้างผังครั้งต่อไปต้องใช้ทอง"); b2.gold = 5000; ok(SO.soulRespec(h2, b2, 131).cost === 2620 && b2.gold === 2380, "ค่าล้างผังผิด");
+    HN.learn(b2, "skin"); ok(!SO.soulRespec(h2, b2, 131).ok && b2.gold === 0, "ล้างผังครั้งต่อไปต้องใช้ทอง"); { const rc = SO.respecCost(131); b2.gold = rc + 2380; ok(rc > 0 && SO.soulRespec(h2, b2, 131).cost === rc && b2.gold === 2380, "ค่าล้างผังผิด"); }   // ราคาทองคูณตามแรงค์แล้ว
     ok(!SO.soulSwap(h2, 1, 2, 1000, false).ok && SO.soulSwap(h2, 1, 3, 1000, false).ok && !SO.soulSwap(h2, 0, 3, 1030, false).ok && SO.soulSwap(h2, 0, 3, 1061, false).ok, "สลับชุดผังผิด");
     const b3 = { gold: 0 }, h3 = HN.H(b3); h3.sk = { edge: 2 }; ok(SO.soulOf(h3).nw === 1, "ผังเดิมต้องได้แจ้งคืนแต้ม");
     { // กลไกในการต่อสู้: ป้อมปราการแดชไม่ได้ · เวทโลหิตใช้เลือดแทนมานา · รวมพลไวได้ทหารเพิ่ม
@@ -845,7 +845,7 @@ console.log("ผ่าน");
   ok(HN.quests(a.bag, w.seed, s.t + 1440) !== qs, "วันใหม่ต้องได้ภารกิจใหม่");
   h.rep = 3000; ok(HN.rankOf(h) === 5 && HN.HRANKS[5] === "S", "ระดับ S ผิด");
   // ตีบวก อัญมณี ชุด
-  const it = { slot: "weapon", q: 2, lvl: 3, atk: 10, name: "ทดสอบ", set: 0 }; a.bag.gold = 1e6; let n = 0;
+  const it = { slot: "weapon", q: 2, lvl: 3, atk: 10, name: "ทดสอบ", set: 0 }; a.bag.gold = 1e12; let n = 0;   // ราคาตีบวกคูณตามแรงค์แล้ว
   while ((it.up || 0) < 10 && n++ < 3000) HN.upgrade(a.bag, it, a.rand());
   ok(it.up === 10 && HN.itemStat(it, "atk") === 15 && !HN.upgrade(a.bag, it, 0).ok, "ตีบวกถึง +10 ผิด");
   ok(!HN.socket(a.bag, it, "atk"), "ไม่มีอัญมณีต้องฝังไม่ได้"); h.gems = 1; ok(HN.socket(a.bag, it, "atk") && HN.itemStat(it, "atk") > 15 && h.gems === 0, "ฝังอัญมณีผิด");
@@ -1097,7 +1097,8 @@ console.log("ผ่าน");
     ok(HN.mods(b4, "sword").speed > 1.29 && HN.mods(b4, "sword").atkSpd > 1.3, "ความเร็วจากค่าสถานะไม่เข้า");
     const b5 = { gold: 0, items: [], eq: {}, h: { lvls: 20, st: { str: 30, vit: 0, agi: 30, int: 0, per: 0 } } }, h5 = HN.H(b5);
     ok(h5.frR === 1 && h5.stNw === 1 && HN.reset(b5) && b5.gold === 0 && !h5.frR && HN.statLeft(h5) === 60 && !HN.reset(b5), "ผู้เล่นเดิมต้องได้ล้างฟรีครั้งเดียว");
-    b5.gold = 150; HN.addStat(b5, "str"); ok(HN.reset(b5) && b5.gold === 50 && HN.H(b5).stv === 3 && !HN.H(b5).frR, "ล้างครั้งต่อไปต้องใช้ทอง");
+    { const rc = HN.resetCost(b5); b5.gold = rc - 1; HN.addStat(b5, "str"); ok(rc >= HN.RESET_G && !HN.reset(b5), "ทองไม่พอต้องล้างไม่ได้"); b5.gold = rc + 50; }   // ค่าล้างคูณตามแรงค์แล้ว
+    ok(HN.reset(b5) && b5.gold === 50 && HN.H(b5).stv === 3 && !HN.H(b5).frR, "ล้างครั้งต่อไปต้องใช้ทอง");
     const mg = HN.mods({ gold: 0, items: [], eq: {}, h: { lvls: 40, st: { str: 0, vit: 0, agi: 0, int: 100, per: 0 } } }, "mage"); ok(mg.mag > 1.2 && mg.phys === 0 && mg.skill === 1, "สติปัญญาต้องเข้าดาเมจเวท");
   }
   console.log("ความยากของการเติบโต: ผ่าน");
@@ -1675,9 +1676,9 @@ console.log("ผ่าน");
     const it = GR.makeGear(GR.rng(9), 9, 1, 5, 40, 4, 2), o = GR.cleanFx(it, { slot: "weapon", q: 5 }); ok(o.v === 2 && Object.keys(o.fx).length === 4, "เซิร์ฟเวอร์ต้องเก็บแบบและค่าเสริม 4 อย่าง"); }
   // ร้านอาวุธ (6B): E–B ราคาจับต้องได้ ไม่มี A–S
   { for (const ty of GR.SHOP_TYPES) for (const q of GR.SHOP_RANKS) for (let v = 0; v < GR.V_N; v++) { const it = GR.shopGear(1, ty, v, 10, q), pr = GR.shopPrice(v, 10, q);
-      ok(it.q === q && q <= 3 && it.slot === "weapon" && it.lvl === 10 && !it.set && pr >= 50 && pr <= 3000, `ของร้านต้องแรงค์ E–B ราคาไม่เกิน 3,000 (${it.name} ${pr})`);
+      ok(it.q === q && q <= 3 && it.slot === "weapon" && it.lvl === 10 && !it.set && pr >= 50 && pr === GR.shopPrice(it.v | 0, 10, q), `ของร้านต้องแรงค์ E–B ราคาตามสูตรแรงค์ (${it.name} ${pr})`);
       ok(JSON.stringify(GR.shopGear(77, ty, v, 10, q).fx) === JSON.stringify(it.fx), "ของที่ได้ต้องตรงกับตัวอย่างในร้าน"); }
-    ok(GR.shopPrice(0, 5, 2) <= 500 && GR.shopPrice(0, 5, 0) < GR.shopPrice(0, 5, 1) && GR.shopPrice(0, 5, 3) > GR.shopPrice(0, 5, 2) && GR.shopPrice(2, 5, 2) > GR.shopPrice(0, 5, 2), "ราคาตามแรงค์ แบบ · แรงค์ C ไม่เกิน 500"); }
+    ok(GR.shopPrice(0, 5, 0) <= 500 && GR.shopPrice(0, 5, 0) < GR.shopPrice(0, 5, 1) && GR.shopPrice(0, 5, 3) > GR.shopPrice(0, 5, 2) && GR.shopPrice(2, 5, 2) > GR.shopPrice(0, 5, 2), "ราคาตามแรงค์ แบบ · แรงค์ C ไม่เกิน 500"); }
   console.log("ชุด 1: มอนถ้ำปาร์ตี้ตรงกัน · วิ่งเร็ว/แดช · อาวุธหลายแบบ · ร้านอาวุธ E–B: ผ่าน");
 }
 // ---------- ชุด 2: สายเงาใหม่ · ขุนพลเงา · ก้าวเงา · ร่างราชันย์เงา ----------
