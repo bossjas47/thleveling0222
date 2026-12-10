@@ -15,6 +15,7 @@ export const EVENT = { name: "บัลลังก์จักรพรรด�
 const RAID_TY = [0, 1, 2, 3, 4, 12];
 
 export const runs = s => { const R = s.realm; if (!R.runs) { R.runs = []; R.nextRun = 1; } return R.runs; };
+export const RUN_HIT = 5000000;                       // ดาเมจต่อคำสั่งของบอสปาร์ตี้ทั่วไป (เดิม 60,000 ทำให้เลือดบอสในจอเพื่อนไม่ตรงกัน)
 export const partyHp = n => 1 + 0.7 * (Math.max(1, n) - 1);
 export const runName = r => (r.tag === "event" ? `อีเวนต์${EVENT.name}` : r.tag === "tower" ? `หอคอยชั้น ${r.key}` : r.tag === "raid" ? `เรด${(RAIDS[r.key] || RAIDS[0]).name}` : `เกตระดับ ${GATE_RANKS[r.rank] || "?"}`);
 
@@ -56,7 +57,7 @@ export function partyCommand(s, nat, cmd, api) {
     }
     case "runHit": {
       if (!run || run.done || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในปาร์ตี้นี้");
-      const d = Math.max(0, Math.min(run.tag === "event" ? EVENT_HIT : 60000, Math.round(Number(cmd.dmg) || 0)));   // บอสโลก: รับดาเมจต่อครั้งได้มากกว่า (เลือด 100 ล้าน)
+      const d = Math.max(0, Math.min(run.tag === "event" ? EVENT_HIT : RUN_HIT, Math.round(Number(cmd.dmg) || 0)));   // บอสโลก: รับดาเมจต่อครั้งได้มากกว่า (เลือด 100 ล้าน)
       run.dmg += d; run.by[nat.id] = (run.by[nat.id] || 0) + d; run.at = s.t;
       return { ok: true };
     }

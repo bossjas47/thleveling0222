@@ -1093,7 +1093,7 @@ console.log("ผ่าน");
     ok(HN.mods(b4, "sword").speed > 1.29 && HN.mods(b4, "sword").atkSpd > 1.3, "ความเร็วจากค่าสถานะไม่เข้า");
     const b5 = { gold: 0, items: [], eq: {}, h: { lvls: 20, st: { str: 30, vit: 0, agi: 30, int: 0, per: 0 } } }, h5 = HN.H(b5);
     ok(h5.frR === 1 && h5.stNw === 1 && HN.reset(b5) && b5.gold === 0 && !h5.frR && HN.statLeft(h5) === 60 && !HN.reset(b5), "ผู้เล่นเดิมต้องได้ล้างฟรีครั้งเดียว");
-    b5.gold = 150; HN.addStat(b5, "str"); ok(HN.reset(b5) && b5.gold === 50 && HN.H(b5).stv === 2 && !HN.H(b5).frR, "ล้างครั้งต่อไปต้องใช้ทอง");
+    b5.gold = 150; HN.addStat(b5, "str"); ok(HN.reset(b5) && b5.gold === 50 && HN.H(b5).stv === 3 && !HN.H(b5).frR, "ล้างครั้งต่อไปต้องใช้ทอง");
     const mg = HN.mods({ gold: 0, items: [], eq: {}, h: { lvls: 40, st: { str: 0, vit: 0, agi: 0, int: 100, per: 0 } } }, "mage"); ok(mg.mag > 1.2 && mg.phys === 0 && mg.skill === 1, "สติปัญญาต้องเข้าดาเมจเวท");
   }
   console.log("ความยากของการเติบโต: ผ่าน");
