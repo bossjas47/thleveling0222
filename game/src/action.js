@@ -356,14 +356,14 @@ function genMake(a, c) {
 export function genStats(a, g) { const st = shadeStats(a, g.kind, a.hero.lvl, true); return { max: Math.round(st.max * 2), dmg: st.dmg * 1.6, speed: st.speed + 0.4 }; }
 function genSync(a, p) {
   if (!PATHS[p.nation] || PATHS[p.nation].id !== "shadow" || a.swim) return;
-  const G = gensOf(a.bag); if (!a.genDown) a.genDown = {};
+  const G = gensOf(a.bag); if (!a.genDown) a.genDown = {}; if (a.genIn) return;
   for (let i = 0; i < G.length; i++) {
     const g = G[i], u = a.allies.find(x => x.gen === i);
     if (u) { const st = genStats(a, g); if (u.max !== st.max) { const f = u.hp / u.max; u.max = st.max; u.hp = Math.max(1, Math.round(st.max * f)); } u.dmg = st.dmg; continue; }
     if (a.genLive && a.genLive[i]) { a.genLive[i] = 0; a.genDown[i] = a.now + GEN_DOWN; say(a, p.x, p.y - 2.2, `ขุนพล${g.name}ล้ม · ฟื้นใน ${GEN_DOWN} วินาที`, "#a89ad8"); }
     if (a.genDown[i] > a.now) continue;
     const st = genStats(a, g), an = i * 2.1, x = walkable(a, p.x + Math.cos(an) * 1.6, p.y + Math.sin(an) * 1.6) ? p.x + Math.cos(an) * 1.6 : p.x, y = x === p.x ? p.y : p.y + Math.sin(an) * 1.6;
-    const al = addAlly(a, g.kind, `ขุนพล${g.name}`, x, y, st.max, st.dmg, st.speed, 1e9, "shadow"); al.gen = i; al.mvT = 2; (a.genLive ||= {})[i] = 1; evA(a, "soul", x, y, 1.5);
+    const al = addAlly(a, g.kind, `ขุนพล${g.name}`, x, y, st.max, st.dmg, st.speed, 1e9, "shadow"); al.gen = i; al.mvT = 2; if (a.genHp && a.genHp[i] > 0) { al.hp = Math.max(1, Math.round(st.max * Math.min(1, a.genHp[i]))); a.genHp[i] = 0; } (a.genLive ||= {})[i] = 1; evA(a, "soul", x, y, 1.5);
   }
 }
 export function genRelease(a, i) { const G = gensOf(a.bag); if (!G[i]) return false; G.splice(i, 1); for (let j = a.allies.length - 1; j >= 0; j--) { const u = a.allies[j]; if (u.gen === i) a.allies.splice(j, 1); else if (u.gen > i) u.gen--; } a.genLive = {}; a.genDown = {}; for (const u of a.allies) if (u.gen !== undefined) a.genLive[u.gen] = 1; return true; }
@@ -1068,8 +1068,12 @@ export function special(a) {
   if (P.id === "shadow") {
     shadeSync(a);
     const out = a.allies.filter(u => u.src && u.src.sum === "shadow");
-    if (out.length) { for (const u of out) { if (!a.army.includes(u.src)) a.army.push(u.src); u.src.in = true; a.allies.splice(a.allies.indexOf(u), 1); a.events.push({ type: "soul", x: u.x, y: u.y, size: 1 }); } say(a, p.x, p.y - 2.4, `เก็บเงาเข้าร่าง ${out.length} ตน`, "#b9a8ff"); a.events.push({ type: "dark", x: p.x, y: p.y, size: 2 }); return true; }
+    const gout = a.allies.filter(u => u.gen !== undefined);                                   // ขุนพลเงากลับเข้าร่างพร้อมกัน
+    if (out.length || gout.length) { for (const u of out) { if (!a.army.includes(u.src)) a.army.push(u.src); u.src.in = true; a.allies.splice(a.allies.indexOf(u), 1); a.events.push({ type: "soul", x: u.x, y: u.y, size: 1 }); }
+      for (const u of gout) { (a.genHp ||= {})[u.gen] = u.hp / u.max; a.allies.splice(a.allies.indexOf(u), 1); a.events.push({ type: "soul", x: u.x, y: u.y, size: 1.5 }); } a.genIn = 1; a.genLive = {};
+      say(a, p.x, p.y - 2.4, `เก็บเงาเข้าร่าง ${out.length + gout.length} ตน`, "#b9a8ff"); a.events.push({ type: "dark", x: p.x, y: p.y, size: 2 }); return true; }
     const all = a.army.filter(u => u.sum === "shadow" && u.in && !u.dead), inn = all;
+    if (a.genIn) { a.genIn = 0; genSync(a, p); if (!inn.length) { say(a, p.x, p.y - 2.4, "ปล่อยขุนพลเงา", "#b9a8ff"); return true; } }
     if (!inn.length) { const fell = a.army.filter(u => u.sum === "shadow" && u.dead).length; say(a, p.x, p.y - 2, fell ? `เงาล้มอยู่ ${fell} ตน · จะฟื้นเองเมื่อมีมานาพอ` : "ยังไม่มีเงาในร่าง", "#b9b4d8"); return false; }
     inn.forEach((u, k) => { u.in = false; const r = 1.6 + Math.sqrt(k) * 0.45, an = k * 2.399; let x = p.x + Math.cos(an) * r, y = p.y + Math.sin(an) * r; if (!walkable(a, x, y)) { x = p.x; y = p.y; } const al = fieldUnit(a, u, x, y); if (k < 24) a.events.push({ type: "soul", x: al.x, y: al.y, size: 1 }); });   // วางเป็นวงก้นหอย ไม่ซ้อนกัน
     say(a, p.x, p.y - 2.4, `ปล่อยเงา ${inn.length} ตน`, "#b9a8ff"); return true;

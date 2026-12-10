@@ -1896,7 +1896,7 @@ function renderHud() {
   { const c = $("combo"), on = act.now < act.cmbT && act.hitN >= 2, st = act.now - act.chain.t < 3 ? act.chain.step : 0, fin = act.now < act.finT ? act.finName : "";
     setT(c, "t", on || fin || st ? `${on ? `${act.hitN} ฮิต` : ""}${st ? `<small>คอมโบขั้น ${st} · แรง ×${CHAIN_K[st].toFixed(2)}</small>` : ""}${fin ? `<em>${fin}!</em>` : ""}` : "", v => { c.innerHTML = v; c.style.display = v ? "block" : "none"; }); }
   { const b = $("bSp"), P = PATHS[p.nation]; let inf = null, lockT = "";
-    if (P.id === "shadow") { const out = act.allies.some(u => u.src && u.src.sum === "shadow"); inf = { def: { type: "soul", name: out ? "เก็บเงา" : !act.stored && act.fell ? `เงาล้ม ${act.fell}` : "ปล่อยเงา" }, open: true, cd: 0, mp: 0 }; }
+    if (P.id === "shadow") { const out = act.allies.some(u => u.src && u.src.sum === "shadow" || u.gen !== undefined); inf = { def: { type: "soul", name: out ? "เก็บเงา" : !act.stored && act.fell ? `เงาล้ม ${act.fell}` : "ปล่อยเงา" }, open: true, cd: 0, mp: 0 }; }
     else if (P.form) { inf = { def: { type: P.id === "dragon" ? "wing" : "paw", name: act.form ? "คืนร่าง" : P.form.name }, open: SK.formOpen(B, p.nation), cd: act.formCd, mp: act.form ? 0 : formMp(act, P), on: !!act.form }; lockT = `ลว.${SK.formReq(p.nation)}`; }
     setT(b, "show", inf ? "block" : "none", v => { b.style.display = v; });
     if (inf) skBtn(b, inf, p.nation, lockT, false); }

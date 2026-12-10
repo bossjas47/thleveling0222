@@ -1700,6 +1700,12 @@ console.log("ผ่าน");
     ok(a.allies.filter(u => u.gen !== undefined).every(u => u.mvT <= 0.1), "ร่างราชันย์รีเซ็ตท่าขุนพล");
     // ปลดขุนพล
     ok(ACT.genRelease(a, 1) && ACT.gensOf(a.bag).length === 2 && !a.allies.some(u => u.gen === 2), "ปลดขุนพลแล้วเหลือ 2 ตน เลขเรียงใหม่");
+    // เก็บเงา: ขุนพลกลับเข้าร่างด้วย และไม่โผล่เองจนกว่าจะปล่อย
+    { for (const u of a.allies.slice()) if (u.src) ACT.special(a);
+      if (a.allies.some(u => u.gen !== undefined)) ACT.special(a);
+      ok(!a.allies.some(u => u.gen !== undefined), "เก็บเงาแล้วขุนพลต้องกลับเข้าร่าง"); a.now += 40; a.genAt = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0 });
+      ok(!a.allies.some(u => u.gen !== undefined), "ขุนพลที่เก็บแล้วต้องไม่ออกมาเอง"); ACT.special(a);
+      ok(a.allies.filter(u => u.gen !== undefined).length === 2, "ปล่อยเงาแล้วขุนพลต้องกลับออกมา"); }
     // ก้าวเงา: มีศัตรู → โผล่ที่ทหารเงาใกล้ศัตรู
     a.buff.monarch = a.buff.domain = 0; const sh = a.allies.find(u => u.gen === 0); sh.x = p.x + 8; sh.y = p.y; const m = mob(a, p.x + 9.5, p.y), sx = sh.x, sy = sh.y; cast(a, 2);
     ok(Math.hypot(p.x - sx, p.y - sy) < 1.2, `ก้าวเงาต้องโผล่ที่ทหารเงาใกล้ศัตรู (ห่าง ${Math.hypot(p.x - sx, p.y - sy).toFixed(2)})`); a.monsters.length = 0;
