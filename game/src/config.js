@@ -46,7 +46,7 @@ export const BUILD = {
   wall:   { name: "กำแพง", wood: 0, stone: 40, work: 480, rank: 1, desc: "ลดของที่ถูกปล้นและความเสียหายตอนถูกล้อมเมืองลงครึ่งหนึ่ง รับการโจมตีแทนอาคารอื่น" },
   bakery: { name: "โรงอบขนมปัง", wood: 25, stone: 10, work: 300, rank: 1, desc: "อบอาหาร 3 กับไม้ 1 เป็นขนมปัง 2 ก้อน ขนมปัง 1 ก้อนอิ่มเท่าอาหาร 2 และคนมีความสุขขึ้น" },
   academy: { name: "สำนักปราชญ์", wood: 40, stone: 30, work: 480, rank: 1, desc: "มีคนประจำจึงได้แต้มวิจัย ใช้ปลดล็อกวิทยาการ" },
-  wonder: { name: "มหาวิหาร", wood: 300, stone: 300, gold: 400, work: 9000, rank: 3, tech: "philosophy", desc: "สิ่งมหัศจรรย์ สร้างเสร็จก่อนใครชนะฤดูกาลทันที" },
+  wonder: { name: "มหาวิหาร", wood: 300, stone: 300, gold: 400, work: 9000, rank: 3, tech: "philosophy", desc: "สิ่งมหัศจรรย์ สร้างเสร็จแล้วจารึกชื่อลงทำเนียบผู้ยิ่งใหญ่ (โลกไม่รีเซ็ต)" },
   tower:  { name: "หอคอยป้องกัน", wood: 40, stone: 40, work: 600, rank: 1, desc: "ยิงผู้บุกรุกและกองทัพศัตรูในระยะ 7 ช่อง ชั่วโมงละครั้ง" },
   siege:  { name: "โรงเครื่องยิงหิน", wood: 80, stone: 40, gold: 100, work: 900, rank: 2, desc: "ทุกครั้งที่ยกทัพจะมีเครื่องยิงหิน 1 คันไปด้วย ตราบที่มันยังไม่พัง กองทัพล้อมเมืองแรงขึ้น 60%" },
   temple: { name: "วิหาร", wood: 80, stone: 60, gold: 60, work: 900, rank: 1, desc: "สะสมศรัทธาวันละ 6 ต่อวิหาร (บวกประชากรทุก 10 คนอีก 1) ใช้ขอปาฏิหาริย์ที่แท็บปกครอง" },
@@ -80,7 +80,7 @@ BUILD.academy = { name: "หอเวท", wood: 60, stone: 80, gold: 100, work:
 export const WORKS = ["tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft", "pillar", "hospital", "weaver", "winery", "jeweler", "academy"];
 // ยศผู้ปกครอง: ได้จากบารมี (ทำภารกิจสำเร็จ) ยศสูงขึ้นปลดล็อกสิ่งก่อสร้างและการอัปเกรด
 export const RULER = [{ name: "ผู้ใหญ่บ้าน", at: 0 }, { name: "เจ้าเมือง", at: 30 }, { name: "เจ้าแคว้น", at: 80 }, { name: "ราชา", at: 160 }, { name: "จักรพรรดิ", at: 300 }];
-export const SEASON_YEARS = 60;       // ฤดูกาลหนึ่งยาว 60 ปีในเกม (ราว 4–8 วันจริง) ครบแล้วประเทศที่เกียรติยศสูงสุดชนะ
+export const SEASON_YEARS = 60;       // (เลิกใช้) เดิมฤดูกาลโลกจบที่ 60 ปีแล้วรีเซ็ตทุกเมือง · ตอนนี้โลกไม่จบฤดูกาล
 export const VASSALS_TO_WIN = 3;
 // วิทยาการ: cost = แต้มวิจัย
 export const TECH = {

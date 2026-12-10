@@ -3,7 +3,7 @@
 import { steward } from "./brain.js";
 import { dungeonCleared, hasSiege } from "./frontier.js";
 import { stepGate } from "./saga.js";
-import { CFG, PATHS, BUILD, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, MONSTERS, counter, PATH_MAX, PATH_UP, PATH_TIERS } from "./config.js";
+import { CFG, PATHS, BUILD, RULER, TECH, OFFICES, VASSALS_TO_WIN, MONSTERS, counter, PATH_MAX, PATH_UP, PATH_TIERS } from "./config.js";
 import { relate, allied, relOf, unitBonus, vetBonus, moodAll } from "./society.js";
 import { passable } from "./world.js";
 import { grandBoss } from "./grand.js";
@@ -98,6 +98,7 @@ export function glory(s, nat, c) {
 export function initRealm(s) { s.realm = null; migrateRealm(s); }
 export function migrateRealm(s) {
   if (!s.realm) s.realm = { season: 1, t0: s.t, winner: null, hall: [], lord: [-1, -1, -1, -1, -1, -1, -1], lordUntil: [0, 0, 0, 0, 0, 0, 0], bossAt: s.t + 3 * DAY };
+  if (s.realm.winner) s.realm.winner = null;        // เซฟเก่าที่มีผู้ชนะค้างอยู่: ยกเลิก ไม่เริ่มโลกใหม่
   for (const nat of s.nations) {
     const d = { renown: 0, done: {}, tech: {}, rp: 0, study: null, office: {}, ob: {}, hold: 100, bread: 0, bake: 0, wins: 0, bossKills: 0, glory: 0, wk: 1, siegeAt: 0, cold: false, plv: 0, ess: 0, pts: 0, dgClears: 0 };
     for (const k in d) if (nat[k] === undefined) nat[k] = d[k];
@@ -108,7 +109,7 @@ export function migrateRealm(s) {
 /* ---------- ทุกชั่วโมงในเกม ---------- */
 export function stepRealm(s, api) {
   const R = s.realm, ctx = contexts(s);
-  if (R.winner) { if (s.t >= R.winner.t + DAY) api.reset(s); return; }
+  if (R.winner) R.winner = null;                      // ฤดูกาลโลกไม่จบแล้ว: ผู้ชนะที่ค้างจากเซฟเก่าไม่ทำให้โลกรีเซ็ต
   for (const nat of s.nations) {
     const c = ctx[nat.id];
     // ภารกิจ
@@ -207,18 +208,13 @@ export function dailyRealm(s, api) {
       if (foe) api.attack(s, nat.id, foe.id);
     }
   }
-  // ครบอายุฤดูกาล: เกียรติยศสูงสุดชนะ (ถ้ามีผู้เล่น นับเฉพาะประเทศที่มีผู้เล่น)
-  if (seasonYear(s) > SEASON_YEARS) {
-    const pool = s.nations.some(n => n.player) ? s.nations.filter(n => n.player) : s.nations;
-    win(s, api, pool.reduce((a, b) => (b.glory > a.glory ? b : a)), `เกียรติยศสูงสุดเมื่อครบ ${SEASON_YEARS} ปี`);
-  }
 }
+// ฤดูกาลโลกไม่จบและไม่รีเซ็ตโลกอีกแล้ว (ผู้เล่นไม่ต้องการให้ทุกเมืองเริ่มใหม่): ผลงานใหญ่ถูกจารึกลงทำเนียบครั้งเดียว แล้วเล่นต่อ
 export function win(s, api, nat, how) {
-  const R = s.realm; if (R.winner) return;
-  R.winner = { nation: nat.id, how, t: s.t, season: R.season };
+  const R = s.realm, key = `${nat.id}:${how}`; if (!R.honor) R.honor = [];
+  if (R.honor.includes(key)) return; R.honor.push(key);
   R.hall.push({ season: R.season, nation: nat.id, how, glory: nat.glory }); if (R.hall.length > 20) R.hall.shift();
-  for (const o of s.nations) if (o.player || o.id === nat.id) api.news(s, o, "quest", `${nat.name}ชนะฤดูกาลที่ ${R.season} ด้วยการ${how} โลกใหม่จะเริ่มในอีก 1 วัน`, nat.cx, nat.cy, o.id === nat.id ? "คุณชนะฤดูกาลนี้" : "ฤดูกาลจบแล้ว", o.id === nat.id ? "good" : "bad");
-  s.events.push({ type: "win", nation: nat.id });
+  for (const o of s.nations) if (o.player || o.id === nat.id) api.news(s, o, "quest", `${nat.name}${how} · จารึกชื่อลงทำเนียบผู้ยิ่งใหญ่ (โลกไม่รีเซ็ต เล่นต่อได้เลย)`, nat.cx, nat.cy, o.id === nat.id ? "จารึกชื่อในทำเนียบ" : "ผลงานยิ่งใหญ่", "good");
 }
 
 /* ---------- ล้อมเมือง: กองทัพที่ถึงเมืองหลวงทุบอาคารและบั่นความมั่นคงของเมืองหลวง หมดเมื่อไรตกเป็นเมืองขึ้น ---------- */
@@ -267,7 +263,7 @@ function conquer(s, api, from, nat) {
   for (const b of s.beasts) if (b.from === from.id && b.target === nat.id) b.leave = s.t;
   relate(s, from.id, nat.id, -20); moodAll(s, nat, -10);
   api.news(s, nat, "war", `เมืองหลวงแตก ประเทศเราตกเป็นเมืองขึ้นของ${from.name} 8 วัน เสียทอง ${g} และต้องส่งส่วยหนึ่งในสี่ของภาษี กู้เอกราชได้ที่แท็บ "การทูต"`, nat.cx, nat.cy, "เมืองหลวงแตก", "bad");
-  api.news(s, from, "war", `ยึดเมืองหลวงของ${nat.name}ได้ ได้ทอง ${g} และ${nat.name}เป็นเมืองขึ้นของเรา 8 วัน (ครบ ${VASSALS_TO_WIN} ประเทศพร้อมกันชนะฤดูกาล)`, nat.cx, nat.cy, "ยึดเมืองหลวงสำเร็จ", "good");
+  api.news(s, from, "war", `ยึดเมืองหลวงของ${nat.name}ได้ ได้ทอง ${g} และ${nat.name}เป็นเมืองขึ้นของเรา 8 วัน (ครบ ${VASSALS_TO_WIN} ประเทศพร้อมกันได้จารึกชื่อในทำเนียบ)`, nat.cx, nat.cy, "ยึดเมืองหลวงสำเร็จ", "good");
   for (const o of s.nations) if (o.player && o.id !== nat.id && o.id !== from.id) api.news(s, o, "war", `${from.name}ยึดเมืองหลวงของ${nat.name}ได้`, nat.cx, nat.cy, "ข่าวสงคราม", "bad");
 }
 

@@ -329,14 +329,13 @@ console.log("ผ่าน");
   let wx = -1, wy = -1; outer: for (let r = 5; r < 24; r++) for (let dx = -r; dx <= r; dx++) { if (cmd({ type: "build", kind: "wonder", x: A.cx + dx, y: A.cy + r }).ok) { wx = A.cx + dx; wy = A.cy + r; break outer; } }
   assert(wx >= 0, "ต้องวางมหาวิหารได้");
   g.buildings[g.bgrid[wy * n + wx]].progress = 8990;
-  for (let h = 0; h < 72 && !g.realm.winner; h++) run(60);
-  assert(g.realm.winner && g.realm.winner.nation === 5, "สร้างมหาวิหารเสร็จต้องชนะ");
-  const idBefore = g.nextId; run(CFG.DAY + 120);
-  assert.equal(g.realm.season, 2); assert.equal(g.realm.hall.length, 1); assert(g.nations.every(q => q.pop <= 10 && q.renown < 30), "โลกใหม่ทุกประเทศเริ่มต้นใหม่");
-  assert(g.people.every(p => p.id >= idBefore - 200) && g.realm.winner === null);
-  let diff = 0; for (let i = 0; i < orig.length; i++) if (w.tile[i] !== orig[i]) diff++;
-  run(CFG.DAY * 10); assert(g.nations.every(q => q.pop >= 6), "โลกใหม่ต้องเดินต่อได้");
-  console.log(`  ฤดูกาลใหม่: ช่องที่ต่างจากแผนที่ตั้งต้นตอนเริ่ม ${diff} · ความจุคลัง ${capacity(g, A)} · ขีดหน่วย ${troopCap(g, A)}`);
+  for (let h = 0; h < 72 && !g.realm.hall.length; h++) run(60);
+  assert(g.realm.hall.length === 1 && g.realm.hall[0].nation === 5 && !g.realm.winner, "สร้างมหาวิหารเสร็จต้องได้จารึกชื่อ แต่ไม่จบฤดูกาล");
+  const pop0 = A.pop, people0 = g.people.filter(p => p.alive).length; run(CFG.DAY + 120);
+  assert.equal(g.realm.season, 1); assert.equal(g.realm.hall.length, 1); assert(!g.realm.winner && A.pop >= pop0 * 0.7 && g.people.filter(p => p.alive).length >= people0 * 0.7, "โลกต้องไม่รีเซ็ต");
+  g.realm.winner = { nation: 5, how: "เซฟเก่า", t: g.t - CFG.DAY, season: 1 }; run(120);
+  assert(g.realm.season === 1 && !g.realm.winner, "ผู้ชนะที่ค้างจากเซฟเก่าต้องถูกยกเลิก ไม่รีเซ็ตโลก");
+  console.log(`  โลกไม่รีเซ็ต: จารึก "${g.realm.hall[0].how}" · ประชากร ${A.pop} · ความจุคลัง ${capacity(g, A)} · ขีดหน่วย ${troopCap(g, A)}`);
   console.log("อาณาจักร: ผ่าน");
 }
 
@@ -353,8 +352,8 @@ console.log("ผ่าน");
   if (!(warMul(nat) > w0 * 1.29 && taxMul(nat) > t0 * 1.49) || (cap0 && troopCap(s, nat) !== cap0 + 10)) throw new Error("โบนัสขั้นสายผิด");
   const s2 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(s, orig)))); if (plv(s2.nations[6]) !== 100) throw new Error("บันทึกขั้นสายหาย");
   s.realm.winner = { nation: 0, how: "ทดสอบ", t: s.t - 1440, season: 1 }; for (let i = 0; i < 61; i++) step(s);
-  if (s.realm.season !== 2 || plv(s.nations[6]) !== 100) throw new Error("ขั้นสายต้องติดตัวข้ามฤดูกาล");
-  console.log(`ขั้นสาย: ครบ 100 ขั้นใช้ทองรวม ${total} · พลังกองทัพ x${(warMul(s.nations[6]) / w0).toFixed(2)} · ข้ามฤดูกาลแล้วยังอยู่`);
+  if (s.realm.season !== 1 || s.realm.winner || plv(s.nations[6]) !== 100) throw new Error("ผู้ชนะค้างต้องไม่รีเซ็ตโลก และขั้นสายต้องอยู่");
+  console.log(`ขั้นสาย: ครบ 100 ขั้นใช้ทองรวม ${total} · พลังกองทัพ x${(warMul(s.nations[6]) / w0).toFixed(2)} · โลกไม่รีเซ็ต`);
   { const { skillPower, skillCd } = await import("../src/realm.js"), N = s.nations[6], f = { id: 6, plv: 0 }, h = { id: 6, plv: 45 };
     if (skillPower(f, 0) !== 1 || skillCd(f, 0) !== 1) throw new Error("ขั้น 0 ต้องไม่มีโบนัสสกิล");
     if (Math.abs(skillPower(h, 0) - 1.18 * 1.1) > 1e-9 || Math.abs(skillPower(h, 2) - 1.18) > 1e-9 || Math.abs(skillCd(h, 0) - 0.925 * 0.8) > 1e-9 || Math.abs(skillCd(h, 1) - 0.925) > 1e-9) throw new Error("โบนัสสายสกิลขั้น 45 ผิด");

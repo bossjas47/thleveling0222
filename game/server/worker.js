@@ -12,6 +12,7 @@ import { weekNow } from "../src/weekly.js";
 import { seasonNow } from "../src/season.js";
 import { CW_R, cwTowers } from "../src/cwar.js";
 import { createSim, step, command, serializeSim, restoreSim, simHash, applyHero, hashTiles } from "../src/sim.js";
+import { news } from "../src/events.js";
 
 const TICK_MS = 1000;            // 1 วินาทีจริง = 1 นาทีเกม
 const OFFLINE_SPEED = 2;         // ไม่มีใครออนไลน์ โลกเดินเร็ว 2 เท่า
@@ -64,9 +65,11 @@ export class World extends DurableObject {
       } else if (meta) {
         const parts = await this.ctx.storage.get(Array.from({ length: meta.chunks }, (_, i) => "snap" + i));
         let json = ""; for (let i = 0; i < meta.chunks; i++) json += parts.get("snap" + i);
-        this.sim = restoreSim(world, JSON.parse(json));
+        const d = JSON.parse(json); this.hadWin = !!(d.realm && d.realm.winner);
+        this.sim = restoreSim(world, d);
         this.players = meta.players; this.lastReal = meta.lastReal; this.lastSeen = meta.lastSeen || meta.lastReal;
         this.mig = meta.mig || {}; this.migrate();
+        try { await this.unseason(); } catch (e) { console.log(`unseason error: ${e && e.message}`); }
       } else {
         this.sim = createSim(world, { fresh: true });   // โลกใหม่ว่างเปล่า ประเทศเกิดเมื่อมีผู้เล่นเลือกสาย
         this.lastReal = this.lastSeen = Date.now();
@@ -78,6 +81,50 @@ export class World extends DurableObject {
   migrate() {
     const M = this.mig || (this.mig = {});
     if (!M.lv40s) { M.lv40s = 1; for (const k in this.players) { const pl = this.players[k]; if (pl && pl.nation === 1) pl.grant = Math.max(pl.grant || 0, 40); } }   // ชดเชยบัคเลเวลหลังตาย: สายเงาได้ร่างเลเวล 40
+  }
+  // ผู้เล่นไม่เอาฤดูกาลที่ 2 ที่รีเซ็ตทุกเมือง: เกมปิดการจบฤดูกาลแล้ว และห้องที่เพิ่งถูกรีเซ็ตถูกย้อนกลับไปก่อนรีเซ็ตด้วย PITR ของ Durable Object
+  // ก่อนย้อน ฝากข้อมูลผู้เล่นล่าสุด (ร่าง เลเวล ของ กองทัพ) ไว้อีกห้องหนึ่งที่ไม่ถูกย้อน แล้วใส่คืนหลังย้อน ทำครั้งเดียวต่อห้อง
+  async unseason() {
+    const M = this.mig; if (M.unseason) return;
+    const R = this.sim.realm, id = this.ctx.id.toString(), tag = id.slice(0, 8), box = this.env.WORLD.get(this.env.WORLD.idFromName("keep:" + id));
+    const call = (method, body) => box.fetch("https://keep/__keep", { method, body: body === undefined ? undefined : JSON.stringify(body) }).then(r => r.json()).catch(() => ({}));
+    if (R && R.season >= 2) {
+      const at = this.lastReal - Math.max(0, this.sim.t - (R.t0 || 0)) * TICK_MS - 10 * 60e3;   // โลกเดินอย่างน้อย 1 นาทีเกมต่อวินาทีจริง ย้อนเท่านี้จึงถึงก่อนรีเซ็ตเสมอ
+      let restoring = false;
+      if (Date.now() - at < 5 * 86400e3) {
+        try {
+          const r = await call("PUT", { kept: JSON.stringify(this.players) });
+          if (!(r.tries >= 1)) { console.log(`unseason ${tag}: keep box unavailable, retry next load`); return; }
+          if (r.tries <= 4) {
+            const bm = await this.ctx.storage.getBookmarkForTime(at), undo = await this.ctx.storage.onNextSessionRestoreBookmark(bm);
+            await call("PUT", { undo });
+            console.log(`unseason ${tag}: season ${R.season}, restore to ${new Date(at).toISOString()} try ${r.tries} undo ${undo}`);
+            restoring = true;
+          } else console.log(`unseason ${tag}: season ${R.season}, gave up after ${r.tries} tries`);
+        } catch (e) { console.log(`unseason ${tag}: restore failed: ${e && e.message}`); }
+      } else console.log(`unseason ${tag}: season ${R.season} started long ago, no restore`);
+      if (restoring) { this.ctx.abort("ย้อนโลกกลับไปก่อนฤดูกาลที่ 2"); return; }   // เริ่มห้องใหม่ทันที ระบบจะคืนข้อมูลตาม bookmark ก่อนโหลด
+    }
+    let back = 0;                                     // ย้อนเสร็จแล้ว (หรือไม่ต้องย้อน): ใส่ข้อมูลผู้เล่นล่าสุดคืน
+    const k = await call("GET"), still = !!(R && R.season >= 2);
+    if (k && k.kept) { if (!still) try { const P = JSON.parse(k.kept); for (const name in P) { this.players[name] = P[name]; back++; } } catch { back = 0; } await call("DELETE"); }
+    if (still) console.log(`unseason ${tag}: still season ${R.season}, world not restored`);
+    const had = this.hadWin || !!(R && R.winner); if (R) R.winner = null;
+    if (back || had) for (const q of this.sim.nations) if (q.player) news(this.sim, q, "quest", back ? "ย้อนโลกกลับไปก่อนเริ่มฤดูกาลที่ 2 แล้ว เมืองทุกเมืองกลับมาเหมือนเดิม ข้อมูลร่างและของล่าสุดอยู่ครบ และโลกจะไม่รีเซ็ตอีก" : "ยกเลิกการเริ่มโลกใหม่แล้ว โลกนี้จะไม่รีเซ็ต เล่นต่อได้เลย", q.cx, q.cy, "โลกเดิมกลับมาแล้ว", "good");
+    if (back || had) console.log(`unseason ${tag}: season ${R ? R.season : "-"}, players restored ${back}, winner cleared ${had}`);
+    M.unseason = 1; await this.save();
+  }
+  // ที่ฝากข้อมูลผู้เล่นตอนย้อนโลก: เป็น Durable Object คนละตัว จึงไม่ถูกย้อนไปด้วย · เรียกได้จากในเซิร์ฟเวอร์เท่านั้น
+  async keepBox(req) {
+    const S = this.ctx.storage;
+    if (req.method === "PUT") {
+      const b = await req.json();
+      if (b.kept && !(await S.get("kept"))) await S.put("kept", b.kept);
+      if (b.undo) { await S.put("undo", b.undo); return Response.json({ ok: 1 }); }
+      const tries = ((await S.get("tries")) || 0) + 1; await S.put("tries", tries); return Response.json({ tries });
+    }
+    if (req.method === "DELETE") { await S.deleteAll(); return Response.json({ ok: 1 }); }
+    return Response.json({ kept: (await S.get("kept")) || null, tries: (await S.get("tries")) || 0 });
   }
   step1() { const s = this.sim; step(s); s.events.length = 0; s.dirty.length = 0; if (s.news.length > 150) s.news.splice(0, s.news.length - 100); }
   async save() {
@@ -95,6 +142,7 @@ export class World extends DurableObject {
   }
 
   async fetch(req) {
+    if (new URL(req.url).pathname === "/__keep") return this.keepBox(req);
     await this.load();
     const pair = new WebSocketPair(), ws = pair[1];
     ws.accept();

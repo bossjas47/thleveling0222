@@ -2578,13 +2578,11 @@ function openTab(k, s) {
       }
     } else {
       const R = sim.realm, y = seasonYear(sim);
-      sec("season", `ฤดูกาลที่ ${R.season}`, `ชนะได้ 3 ทาง: สร้างมหาวิหารเสร็จก่อนใคร · มีเมืองขึ้น ${VASSALS_TO_WIN} ประเทศพร้อมกัน · เกียรติยศสูงสุดเมื่อครบ ${SEASON_YEARS} ปี — จบแล้วทุกประเทศเริ่มใหม่พร้อมกัน ของในกระเป๋าผู้ปกครองยังอยู่`, tchip(`ปี ${Math.min(y, SEASON_YEARS)}/${SEASON_YEARS}`));
-      add(el("div", "", meter(Math.min(y, SEASON_YEARS), SEASON_YEARS)));
-      if (R.winner) note("good", `${sim.nations[R.winner.nation].name}ชนะฤดูกาลนี้`, `${R.winner.how} · โลกใหม่เริ่มในอีก ${Math.max(0, Math.ceil((R.winner.t + CFG.DAY - sim.t) / 60))} ชั่วโมงในเกม`);
+      sec("season", `ปีที่ ${y} ของแผ่นดิน`, `โลกนี้ไม่จบฤดูกาลและไม่เริ่มโลกใหม่ เมือง กองทัพ และของทุกอย่างอยู่ต่อไปเรื่อย ๆ · สร้างมหาวิหารเสร็จ หรือมีเมืองขึ้น ${VASSALS_TO_WIN} ประเทศพร้อมกัน จะได้จารึกชื่อลงทำเนียบผู้ยิ่งใหญ่`);
       sec("glory", "อันดับเกียรติยศ", "คิดใหม่ทุกวัน: ประชากร บารมี กองทัพ เมืองขึ้น วิทยาการ ระดับอาคาร");
       const wp = o => { const w = sim.buildings.find(b => b.nation === o.id && b.kind === "wonder" && b.type !== "gone"); return w ? tchip(`มหาวิหาร ${w.type === "site" ? Math.floor(w.progress / BUILD.wonder.work * 100) + "%" : "เสร็จ"}`, "ok") : ""; };
       [...sim.nations].sort((a, b) => b.glory - a.glory).forEach((o, i) => row(`<i class="sw" style="background:${o.color}"></i>`, `${i + 1}. ${o.name}${o.id === me ? " (เรา)" : ""}`, `${RULER[rulerRank(o)].name} · ขั้นสาย ${plv(o)} · เมืองขึ้น ${vassalsOf(sim, o.id)}`, `<div class="cost">${chip("glory", o.glory, "เกียรติยศ")}${wp(o)}</div>`));
-      if (R.hall.length) { sec("crown", "ทำเนียบผู้ชนะ"); for (const h of [...R.hall].reverse()) note("", `ฤดูกาลที่ ${h.season}`, `${sim.nations[h.nation].name} — ${h.how}`); }
+      if (R.hall.length) { sec("crown", "ทำเนียบผู้ยิ่งใหญ่"); for (const h of [...R.hall].reverse()) note("", `ฤดูกาลที่ ${h.season}`, `${sim.nations[h.nation].name} — ${h.how}`); }
     }
   } else if (k === "trade") {
     const mk = hasMarket(sim, nat);
@@ -2813,8 +2811,6 @@ function renderUI(c) {
     const raid = sim.beasts.filter(b => b.target === me);
     if (raid.length) al.push(["raid", raid.some(b => b.from !== undefined) ? `กองทัพ${sim.nations[raid.find(b => b.from !== undefined).from].name}บุก ${raid.length}` : `ถูกบุก ${raid.length} ตัว`, "raid"]);
     const R = sim.realm;
-    if (R.winner) al.push(["info:season", `${sim.nations[R.winner.nation].name}ชนะฤดูกาล โลกใหม่ใน ${Math.max(0, Math.ceil((R.winner.t + CFG.DAY - sim.t) / 60))} ชม.`, "policy:season"]);
-    else if (seasonYear(sim) > SEASON_YEARS - 3) al.push(["info:season", `ฤดูกาลใกล้จบ ปีที่ ${seasonYear(sim)}/${SEASON_YEARS}`, "policy:season"]);
     if (R.lord[me] >= 0) al.push(["vassal", `เป็นเมืองขึ้นของ${sim.nations[R.lord[me]].name}`, "diplo"]);
     if (nat.hold < 100 && raid.some(b => b.from !== undefined)) al.push(["hold", `เมืองหลวงมั่นคง ${Math.round(nat.hold)}`, "army"]);
     const wb = sim.beasts.find(b => b.world && b.dg === undefined && !b.gone); if (wb) al.push(["info:boss", `บอสโลก ${Math.ceil(wb.hp / wb.max * 100)}%`, "boss"]);
