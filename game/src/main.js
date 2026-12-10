@@ -1,4 +1,5 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
+import { initAdmin } from "./admin.js";
 import * as PR from "./price.js";
 import { CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
 import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
@@ -1416,7 +1417,7 @@ function possess(p) {
     if (!p.alive || !p.controlled) p = sim.people.find(q => q.id === p.id) || p;     // ซิงก์ใหม่ระหว่างรอ วัตถุร่างเปลี่ยน
     const home = sim.nations[me];                  // ถ้าอยู่ในปราสาท ให้ออกมายืนหน้าประตู
     if (Math.hypot(p.x - home.cx - 0.5, p.y - home.cy - 0.5) < 1.6) { p.x = home.cx + 0.5; p.y = home.cy + 2.4; }
-    guideMark("hero"); lastHero = p.id; SK.skSync(act.bag, p.nation); { const h0 = HN.H(act.bag); if (!(h0.lvls >= p.lvl - 1)) h0.lvls = p.lvl - 1; } enter(act, p); bookNote(); if (HN.H(act.bag).stNw) setTimeout(() => toast("ค่าสถานะแบบใหม่: ทุกค่ามีผลกับทุกสกิล · ล้างแต้มฟรี 1 ครั้ง · เปิดที่เมนูฮีโร่ > ตัวละคร"), 1500); if (keepLv) { const L = keepLv; keepLv = 0; lvLift(L, `จุติร่างใหม่ เลเวล ${L} ต่อจากร่างเดิม`); } heroGuard(); heroUiInit(); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
+    guideMark("hero"); lastHero = p.id; SK.skSync(act.bag, p.nation); { const h0 = HN.H(act.bag); if (!(h0.lvls >= p.lvl - 1)) h0.lvls = p.lvl - 1; } enter(act, p); { const nm = HN.H(act.bag).nm; if (nm && p.name !== nm) order({ type: "rename", nation: me, person: p.id, name: nm }, () => {}); } bookNote(); if (HN.H(act.bag).stNw) setTimeout(() => toast("ค่าสถานะแบบใหม่: ทุกค่ามีผลกับทุกสกิล · ล้างแต้มฟรี 1 ครั้ง · เปิดที่เมนูฮีโร่ > ตัวละคร"), 1500); if (keepLv) { const L = keepLv; keepLv = 0; lvLift(L, `จุติร่างใหม่ เลเวล ${L} ต่อจากร่างเดิม`); } heroGuard(); heroUiInit(); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
     for (const id of ["hud", "pad", "leave", "bHunt", "bHome", "bAwk", "bRally", "hint"]) $(id).style.display = "block"; autoHome = null; rallyOpen = false; $("wrap").classList.add("hero"); resize();
     setTimeout(() => { $("hint").style.display = "none"; }, 6000);
@@ -2464,6 +2465,7 @@ const HPAGE = {
     g.appendChild(hmTile(ic("arms", 28), "ตีบวกและฝังอัญมณี", `ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, toPage("forge")));
     g.appendChild(hmTile(ic("up", 28), "คลาสขั้นสูง", HN.advOf(B, p.cls) ? `ขั้น ${HN.advTier(B, p.cls)} · ${HN.advName(B, p.cls)}` : `เลือกได้เมื่อร่างเลเวล ${HN.ADV_LVL}`, toPage("adv"), (!HN.advOf(B, p.cls) && p.lvl >= HN.ADV_LVL) || (HN.advNext(B, p.cls) && p.lvl >= HN.advNextLv(HN.advTier(B, p.cls))) ? "!" : ""));
     g.appendChild(hmTile(ic("glory", 28), "ตื่นพลังและพาหนะ", `ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name : "ยังไม่มีพาหนะ"}`, toPage("form")));
+    g.appendChild(hmTile(ic("rank", 28), "ตั้งชื่อจักรพรรดิ", `ตอนนี้: ${esc(p.name)} · 2 ถึง 18 ตัวอักษร`, () => { const nm = window.prompt("ชื่อจักรพรรดิ (2 ถึง 18 ตัวอักษร) · ร่างใหม่หลังตายก็ใช้ชื่อนี้", p.name); if (nm) order({ type: "rename", nation: me, person: p.id, name: nm }, r => { if (r.ok) { h.nm = r.name; saveBag(); toast(`ชื่อจักรพรรดิ: ${r.name}`, "good"); } else toast(r.error, "bad"); openHero("char"); }); }));
     g.appendChild(hmTile(ic("rank", 28), "ฉายาและความสำเร็จ", `${h.got.length}/${HN.ACH.length}`, toPage("title")));
     g.appendChild(hmTile(ic("auto", 28), "หน้าต่างสถานะ", h.frR ? "ล้างแต้มฟรี 1 ครั้ง" : `ลงแต้ม · ล้าง ${HN.resetCost(B)} ทอง`, () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }), h.stNw ? "!" : ""));
     { const rd = TRN.TR_IDS.filter(id => TRN.trReady(B, id)).length; g.appendChild(hmTile(ic("skill", 28), "ทักษะฝึกฝน", rd ? `พร้อมสอบ ${rd} ทักษะ` : TRN.TR_IDS.filter(id => TRN.trLv(B, id)).map(id => `${TRN.TRAIN[id].name} ${TRN.trLv(B, id)}`).join(" · "), () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }, "tr"), rd ? "!" : "")); }
@@ -3755,4 +3757,5 @@ function weekClaim(t, prev) {
   });
 }
 $("bWeek").onclick = () => weekOpen();
+initAdmin({ act, sim: () => sim, net: () => net, me: () => me, DAY: CFG.DAY, full: p => { p.hp = maxHp(act, p); act.mp = SK.manaMax(act.bag, p.lvl); }, getSpeed: () => speed, setSpeed: v => { speed = v; }, toast, save: saveBag, gate: g => enterGate(g) });
 window.__game = { EX, HN, sim, cam, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, gate: enterGate, duelPick, duelWatch, duelLive, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; } };

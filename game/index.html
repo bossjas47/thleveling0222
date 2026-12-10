@@ -44,7 +44,10 @@
   #news.good div { border-left-color:var(--good); } #news.bad div { border-left-color:var(--bad); }
   #news b { display:block; font-size:14.5px; color:var(--gold); } #news.good b { color:var(--good); } #news.bad b { color:var(--bad); }
   #news p { margin:1px 0 0; font-size:12.5px; } #news button { flex:none; text-align:center; }
-  #stage.hero #news { top:128px; } #stage.hero #toast { bottom:auto; top:128px; }
+  /* โหมดผู้กล้า: ข่าวและข้อความเด้งเป็นแถบเล็กชิดขอบล่างตรงกลาง ไม่บังตัวละครกลางจอ */
+  #stage.hero #news { top:auto; bottom:44px; left:45%; right:auto; transform:translateX(-50%); width:min(340px,40%); opacity:.93; }
+  #stage.hero #news b { font-size:12.5px; } #stage.hero #news p { font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #stage.hero #news div { padding:4px 0 4px 8px; } #stage.hero #news button { padding:4px 8px; font-size:12px; min-height:0; }
+  #stage.hero #toast { top:auto; bottom:8px; left:45%; max-width:40%; white-space:normal; text-align:center; font-size:12.5px; padding:4px 12px; opacity:.95; }
   #pick, #login { position:fixed; z-index:5; inset:0; background:rgba(8,9,6,.86); display:flex; align-items:center; justify-content:center; padding:14px; }
   #login { z-index:6; background:#0c0d09; display:none; }
   img.gi { image-rendering:pixelated; vertical-align:middle; margin-right:6px; float:left; }
