@@ -98,14 +98,46 @@ header.ui { background:linear-gradient(180deg,#12244a,#070d1c); border-bottom:1p
 .ui #picklist button:disabled { background:#0c1526; border-color:#1b2c4c; color:#9fb0cc; }
 #pickbox h1, #pickbox #picktitle { color:var(--sc); }
 #enter.ui { border-radius:4px; box-shadow:0 0 14px rgba(245,200,90,.5), 0 3px 0 #000a; }
+.skc { border-radius:4px; background:linear-gradient(100deg,#12264e 0%,#0a1630 60%); border:1px solid #24406e; }
+.skc.t3 { background:linear-gradient(100deg,#3a2c0c 0%,#0a1630 65%); border-color:#8a6d1e; }
+/* แผงทางลัด: รวมปุ่มข้างจอเป็นการ์ดใหญ่มีชื่อ */
+#bFold { font:800 10px/1.15 system-ui,'Noto Sans Thai',sans-serif; color:var(--st); } #bFold b { display:block; font-size:17px; line-height:.9; color:var(--sc); }
+#qpanel { position:absolute; left:58px; bottom:8px; z-index:6; display:none; grid-template-columns:1fr 1fr; gap:6px; width:236px; padding:6px; background:var(--s1); border:1px solid var(--sl); border-radius:4px; box-shadow:var(--glow), 0 8px 24px #000; transform-origin:0 100%; }
+#qpanel.on { display:grid; animation:sysin .14s ease-out; } #stage.lefty #qpanel { left:auto; right:58px; transform-origin:100% 100%; }
+#qpanel button { min-height:48px; padding:4px 6px; display:flex; align-items:center; gap:6px; border-radius:3px; background:var(--s2); border:1px solid #24406e; box-shadow:none; color:var(--st); font-size:12.5px; font-weight:700; text-align:left; line-height:1.15; }
+#qpanel button:active { background:var(--s3); } #qpanel button img { width:22px; height:22px; image-rendering:pixelated; margin:0; flex:none; }
+#qpanel button.w { grid-column:1 / -1; justify-content:center; min-height:44px; color:var(--sd); font-weight:600; }
+/* เลเวลอัป · เลือดต่ำ */
+@keyframes lvup { 0% { opacity:0; transform:translate(-50%,-50%) scaleX(.2); } 12% { opacity:1; transform:translate(-50%,-50%) scaleX(1); } 80% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-80%); } }
+#lvup { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); z-index:5; pointer-events:none; display:none; padding:7px 44px; text-align:center; white-space:nowrap; background:linear-gradient(90deg, transparent, rgba(8,15,30,.94) 22%, rgba(8,15,30,.94) 78%, transparent); border-top:1px solid var(--sc); border-bottom:1px solid var(--sc); color:#fff; font-weight:800; font-size:21px; letter-spacing:2px; text-shadow:0 0 12px var(--sc); }
+#lvup small { display:block; font-size:12px; font-weight:700; color:var(--sg); letter-spacing:1px; text-shadow:none; } #lvup.on { display:block; animation:lvup 1.9s ease-out forwards; }
+@keyframes hudlow { 50% { border-color:#ff5a5a; box-shadow:0 0 16px rgba(255,70,70,.75); } } #hud.low { animation:hudlow .9s infinite; }
+/* โหมดปกครอง: การ์ด "ต้องทำตอนนี้" */
+#todo { position:absolute; left:8px; bottom:8px; z-index:2; display:none; flex-direction:column; gap:4px; width:min(256px,62%); padding:6px; background:var(--s1); border:1px solid var(--sl); border-radius:4px; box-shadow:var(--glow); }
+#todo.on { display:flex; } #stage.hero #todo { display:none; }
+#todo > b { display:flex; align-items:center; gap:6px; padding:0 2px; font-size:12.5px; color:var(--sc); letter-spacing:.5px; } #todo > b::before { content:""; width:3px; height:12px; background:var(--sc); }
+#todo button { min-height:44px; display:flex; align-items:center; gap:8px; padding:4px 10px; border-radius:3px; background:var(--s2); border:1px solid #24406e; box-shadow:none; text-align:left; color:#fff; font-size:13px; font-weight:700; line-height:1.2; }
+#todo button small { display:block; font-size:11.5px; font-weight:500; color:var(--sd); } #todo button em { margin-left:auto; font-style:normal; font-size:12px; color:var(--sg); white-space:nowrap; }
 `;
 export function sysInit(stage) {
   const st = document.createElement("style"); st.id = "sysui"; st.textContent = CSS; document.head.appendChild(st);
   const bb = document.createElement("div"); bb.id = "bossbar"; bb.innerHTML = '<div class="bsn"><span></span><span></span></div><div class="bsb"><i></i><b></b></div><div class="bst"></div>'; stage.appendChild(bb);
   const f = document.createElement("button"); f.id = "bFold"; f.setAttribute("aria-label", "พับ/กางปุ่มข้างจอ"); stage.appendChild(f);
   let fold = false; try { fold = localStorage.getItem("seven-fold") === "1"; } catch { /* ไม่มีที่เก็บ */ }
-  const set = v => { fold = v; stage.classList.toggle("rbfold", v); f.textContent = v ? "›" : "‹"; try { localStorage.setItem("seven-fold", v ? "1" : "0"); } catch { /* ไม่มีที่เก็บ */ } };
-  set(fold); f.onclick = () => set(!fold);
+  const qp = document.createElement("div"); qp.id = "qpanel"; stage.appendChild(qp);
+  for (const [id, cls] of [["lvup", ""], ["todo", "ui"]]) { const e = document.createElement("div"); e.id = id; if (cls) e.className = cls; stage.appendChild(e); }
+  f.innerHTML = "<b>≡</b>ทางลัด";
+  const set = v => { fold = v; stage.classList.toggle("rbfold", v); try { localStorage.setItem("seven-fold", v ? "1" : "0"); } catch { /* ไม่มีที่เก็บ */ } };
+  const close = () => qp.classList.remove("on");
+  const open = () => {                                // สร้างจากปุ่มข้างจอที่เกมเปิดให้ใช้อยู่ตอนนี้ กดแล้วเรียกปุ่มจริง
+    qp.innerHTML = "";
+    for (const o of stage.querySelectorAll(".rbtn")) { if (o.style.display === "none" || !o.dataset.l || o.id === "bAwk" || o.id === "bCmd") continue;
+      const t = document.createElement("button"), im = o.querySelector("img"); t.innerHTML = (im ? im.outerHTML : "") + "<span></span>"; t.lastChild.textContent = o.dataset.l; t.onclick = () => { close(); o.click(); }; qp.appendChild(t); }
+    const w = document.createElement("button"); w.className = "w"; w.textContent = fold ? "แสดงปุ่มข้างจอตลอด" : "ซ่อนปุ่มข้างจอ (จอโล่ง)"; w.onclick = () => { set(!fold); close(); }; qp.appendChild(w);
+    qp.classList.add("on");
+  };
+  set(fold); f.onclick = () => (qp.classList.contains("on") ? close() : open());
+  stage.addEventListener("pointerdown", e => { if (qp.classList.contains("on") && !qp.contains(e.target) && e.target !== f && !f.contains(e.target)) close(); }, true);
   return bb;
 }
 // อัปเดตแถบบอส: m = บอสที่กำลังสู้ (หรือ null) · เรียกไม่เกิน 10 ครั้ง/วินาที
@@ -116,4 +148,14 @@ export function bossBar(bb, m, name, tip) {
   if (bb._n !== name) { bb._n = name; bb.querySelector(".bsn span").textContent = name; bb.querySelector(".bst").textContent = tip || ""; }
   if (bb._p !== pc) { bb._p = pc; bb.querySelector(".bsn span:last-child").textContent = pc + "%"; }
   const w = (k * 100).toFixed(1) + "%"; if (bb._w !== w) { bb._w = w; bb.querySelector(".bsb b").style.width = w; bb.querySelector(".bsb i").style.width = w; }
+}
+// แถบ "เลเวลอัป" กลางจอ
+export function sysLevel(lv) { const e = document.getElementById("lvup"); if (!e) return; e.innerHTML = ""; const s = document.createElement("small"); s.textContent = "SYSTEM · เลเวลอัป"; e.appendChild(s); e.appendChild(document.createTextNode("LV " + lv)); e.classList.remove("on"); void e.offsetWidth; e.classList.add("on"); }
+export function sysLow(on) { const e = document.getElementById("hud"); if (e && e._low !== on) { e._low = on; e.classList.toggle("low", on); } }
+// การ์ด "ต้องทำตอนนี้" ในโหมดปกครอง: items = [{ t, s, go, fn }] สูงสุด 3 เรื่อง · ว่าง = ซ่อน
+export function sysTodo(items) {
+  const e = document.getElementById("todo"); if (!e) return; const key = items.map(i => i.t + "|" + i.s).join("~"); if (e._k === key) return; e._k = key;
+  e.innerHTML = ""; e.classList.toggle("on", items.length > 0); if (!items.length) return;
+  const h = document.createElement("b"); h.textContent = "ต้องทำตอนนี้ · " + items.length; e.appendChild(h);
+  for (const it of items.slice(0, 3)) { const b = document.createElement("button"), d = document.createElement("div"), sm = document.createElement("small"), em = document.createElement("em"); d.textContent = it.t; sm.textContent = it.s; d.appendChild(sm); em.textContent = it.go + " ›"; b.appendChild(d); b.appendChild(em); b.onclick = it.fn; e.appendChild(b); }
 }

@@ -11,7 +11,7 @@ import { gradeRGB } from "./grade.js";
 import * as HN from "./hunter.js";
 import * as EX from "./extra.js";
 import { createJuice } from "./juice.js";
-import { sysInit, bossBar } from "./sysui.js";
+import { sysInit, bossBar, sysLevel, sysLow, sysTodo } from "./sysui.js";
 import { grand, RELICS as GRELICS, WONDERS, WONDER_PARTS } from "./grand.js";
 import { civic, roadPlan, LUX, LAWS, LAW_MAX, law, RELICS, routeMax, routeIncome, seaRoute } from "./civic.js";
 import { ENGINES, eng, morale, moraleName, war2, ransomCost, SUPPLY_RANGE } from "./siege.js";
@@ -173,10 +173,27 @@ const PERF = [[9, 40, 900, 1], [2, 18, 420, 0.75], [1.5, 9, 200, 0.6]];      // 
 const bossEl = sysInit(document.getElementById("stage")); let hudAt = 0, viewPx = 30; try { const v = +localStorage.getItem("seven-view"); if (v >= 18 && v <= 40) viewPx = v; } catch { /* ไม่มีที่เก็บ */ }
 // มุมมองโหมดผู้กล้า: ขนาดช่องบนจอ (พิกเซล) ยิ่งเล็กยิ่งเห็นกว้าง
 function setView(px) { viewPx = Math.max(18, Math.min(40, Math.round(px))); try { localStorage.setItem("seven-view", viewPx); } catch { /* ไม่มีที่เก็บ */ } const h = act.hero; if (h) { cam.s = viewPx * dpr; cam.x = cv.width / 2 - h.x * cam.s; cam.y = cv.height / 2 - (h.y - 0.6) * cam.s; } }
+let todoN = 0, lvSeen = [0, 0];
+// โหมดปกครอง: เรื่องที่รอเราอยู่ เรียงตามความด่วน แตะแล้วพาไปที่นั้น
+function todoTick() {
+  if (act.hero || me < 0 || !started || sheetOpen) return sysTodo([]);
+  const L = [], nat = sim.nations[me], bs = sim.beasts.filter(b => b.target === me).length, pr = sim.proposals.filter(p => p[1] === me).length, of = sim.offers.filter(o => o.from !== me && (o.to === -1 || o.to === me)).length;
+  if (bs) L.push({ t: `สัตว์ร้ายบุกเมือง ${bs} ฝูง`, s: "ดูกองทัพและตั้งรับ", go: "ไป", fn: () => openTab("army") });
+  const g = peril(sim).gates.filter(g => Math.hypot(g.x - nat.cx, g.y - nat.cy) < 14).sort((a, b) => a.until - b.until)[0];
+  if (g) L.push({ t: `เกตระดับ ${GATE_RANKS[g.rank]} ใกล้เมือง`, s: `อีก ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม. แตก · เข้าร่างไปเคลียร์`, go: "ดู", fn: () => lookAt(Math.floor(g.x), Math.floor(g.y)) });
+  if (openRuns().some(r => r.tag === "event")) L.push({ t: "บอสโลกเปิดอยู่", s: "เข้าร่างผู้กล้า แล้วเข้าที่เมนูผจญภัย", go: "เข้าร่าง", fn: () => $("enter").click() });
+  if (pr) L.push({ t: `ข้อเสนอการทูต ${pr} เรื่อง`, s: "รอคำตอบจากเรา", go: "ดู", fn: () => openTab("diplo") });
+  if (of) L.push({ t: `ข้อเสนอค้าขาย ${of} รายการ`, s: "ดูที่คลัง", go: "ดู", fn: () => openTab("trade") });
+  const nw = sim.news.reduce((a, x) => a + (x.nation === me && x.t > newsSeen), 0); if (nw) L.push({ t: `รายงานใหม่ ${nw} เรื่อง`, s: "ยังไม่ได้อ่าน", go: "อ่าน", fn: () => openTab("news") });
+  sysTodo(L);
+}
 function hudTick(now) {
   if (now - hudAt < 100) return; hudAt = now; const h = act.hero, st = document.getElementById("stage");
   let b = null; if (h) { let bd = 81; for (const m of act.monsters) { if (m.hp <= 0 || m.pvp || !(m.inst || m.beast)) continue; const d = (m.x - h.x) ** 2 + (m.y - h.y) ** 2; if (m.inst) { if (d < 196 || m.hp < m.max) { b = m; break; } } else if (d < bd && m.hp < m.max) { bd = d; b = m; } } }
   bossBar(bossEl, b, b ? (b.name || MONSTERS[b.kind].name) + (b.lvl ? ` ลว.${b.lvl}` : "") : "", b ? BOSS_TIP[b.kind] : "");
+  sysLow(!!h && h.hp > 0 && h.hp < maxHp(act, h) * 0.3);
+  if (h) { if (lvSeen[0] === h.id && h.lvl > lvSeen[1]) sysLevel(h.lvl); lvSeen = [h.id, h.lvl]; } else lvSeen = [0, 0];
+  if (++todoN % 10 === 0) todoTick();
   const f = !!h && act.calm < 3 && h.hp > 0 && act.monsters.some(m => m.hp > 0 && (m.x - h.x) ** 2 + (m.y - h.y) ** 2 < 100); if (st._f !== f) { st._f = f; st.classList.toggle("fight", f); }
 }
 function perfSet(q) {
