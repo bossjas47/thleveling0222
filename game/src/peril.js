@@ -43,6 +43,19 @@ const gfrac = g => { const [a, b] = GATE_T[g.rank].lv; return Math.max(0, Math.m
 export const gateLvl = g => { const [a, b] = GATE_T[g.rank].lv; return g.lv || a + (g.id * 7919) % (b - a + 1); };      // เกตเก่าที่ไม่มีเลเวลติดตัว: คิดจากเลขเกต
 export const gateMobs = g => Math.round(GATE_T[g.rank].mobs * (1 + GATE_GROW * gfrac(g)) * (g.red ? GATE_RED_X : 1));
 export const gateNeed = g => GATE_T[g.rank].need;
+/* ---------- หินมานา (รอบ 2) ---------- */
+export const GATE_NODES = 3;        // จำนวนแร่ต่อโซน (หินของเกตแบ่งเท่าๆ กันทุกก้อนแร่)
+export const GATE_MINE_T = 6;       // ผู้กล้าขุดแร่หนึ่งก้อนจนหมดใช้กี่วินาที
+export const GATE_MINE_SOL = 0.5;   // ทหารขุดเร็วเป็นสัดส่วนของผู้กล้า
+export const GATE_MINE_CIT = 1 / 3; // ประชาชนขุดเร็วเป็นสัดส่วนของผู้กล้า
+export const GATE_CIT_MAX = 5;      // ส่งประชาชนเข้าเกตได้สูงสุดกี่คน
+export const GATE_CIT_HP = 0.3;     // เลือดประชาชนในเกต = สัดส่วนของเลือดสูงสุดผู้กล้า
+export const gateStones = g => Math.round(GATE_T[g.rank].stones * (1 + GATE_GROW * gfrac(g)) * (g.red ? GATE_RED_X : 1));
+export const stonePrice = rank => GATE_T[rank].price;
+// บัญชีหินของเกต (เก็บในโลก): กันเข้าออกขุดซ้ำ และให้ปาร์ตี้ใช้กองหินเดียวกัน · เกตที่ปิดแล้วยังขุดต่อได้จนบัญชีหมดอายุ
+const gmRec = (s, P, id) => { const M = P.gm || (P.gm = {}); for (const k in M) if (M[k].t < s.t - 2 * DAY) delete M[k];
+  if (M[id]) return M[id]; const g = P.gates.find(q => q.id === id); return g ? (M[id] = { rank: g.rank, total: gateStones(g), mined: 0, t: s.t }) : null; };
+export const gateLeft = (s, g) => { const M = peril(s).gm, r = M && M[g.id]; return r ? r.total - r.mined : gateStones(g); };
 export const gateGold = g => Math.round(100 * (g.rank + 1) ** 1.5 / 10) * 10 * (g.red ? 2 : 1), gateEss = g => (3 + g.rank * 2) * (g.red ? 2 : 1);
 export const gateRep = g => (30 + g.rank * 40) * (g.red ? 2 : 1), gateGems = g => Math.max(0, g.rank - 1) * (g.red ? 2 : 1);
 export const gateName = g => `เกต${g.red ? "แดง" : ""}ระดับ ${GATE_RANKS[g.rank]}`;
@@ -138,8 +151,17 @@ export function dailyPeril(s, api) {
 
 export function perilCommand(s, nat, cmd, api) {
   const fail = error => ({ ok: false, error }), P = peril(s);
+  if (cmd.type === "gateMine") {                    // ขุดหินมานา: ให้ตามที่เหลือในบัญชีของเกต
+    const r = gmRec(s, P, cmd.id); if (!r) return fail("เกตนี้หายไปแล้ว");
+    const n = Math.max(0, Math.min(r.total - r.mined, Math.floor(Number(cmd.n) || 0))); r.mined += n; r.t = s.t;
+    return { ok: true, n, rank: r.rank, left: r.total - r.mined };
+  }
+  if (cmd.type === "minerLoss") {                   // ประชาชนที่ส่งเข้าเกตถูกมอนฆ่า: ตายจริง
+    const q = s.people.find(x => x.id === cmd.pid); if (!q || !q.alive || q.nation !== nat.id || q.controlled) return fail("ไม่พบคนนี้");
+    api.kill(s, q, "ถูกสัตว์ประหลาดในเกตฆ่าขณะขุดหินมานา"); return { ok: true };
+  }
   if (cmd.type === "gateClear") {
-    const i = P.gates.findIndex(g => g.id === cmd.id); if (i < 0) return fail("เกตนี้ปิดไปแล้ว");
+    const i = P.gates.findIndex(g => g.id === cmd.id); if (i < 0) return fail("เกตนี้ปิดไปแล้ว"); gmRec(s, P, cmd.id);
     const g = P.gates[i], gold = gateGold(g), ess = gateEss(g); P.gates.splice(i, 1);
     nat.gold += gold; nat.ess = (nat.ess || 0) + ess; nat.renown = (nat.renown || 0) + (g.rank + 1) * (g.red ? 2 : 1); nat.gatesWon = (nat.gatesWon || 0) + 1;
     weekAdd(s, nat, "gate", g.rank + 1, api.news);   // จันทร์เลือด: แต้มเกตตามแรงค์

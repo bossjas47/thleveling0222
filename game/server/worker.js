@@ -22,7 +22,7 @@ const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหล�
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "cwDeclare", "cwPush", "cwHit", "runTaunt", "runHeal", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss",
+const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "cwDeclare", "cwPush", "cwHit", "runTaunt", "runHeal", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss", "gateMine", "minerLoss",
   "tax", "smith", "trade", "auto", "feast", "deposit", "loot", "salvage", "make", "zone", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft", "cityUp", "reqGive", "assault", "townSpec", "champion", "muster", "arm", "stance", "patrol", "unpatrol", "rally", "mount", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "road", "route", "routeEnd", "sellLux", "law", "expedition", "ruinLoot", "guardSlay", "runMob"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
@@ -277,6 +277,8 @@ export class World extends DurableObject {
     if (cmd.type === "guardSlay") {                  // ล้มทหารเงาในเมืองศัตรู: ต้องอยู่ในร่าง และไม่ถี่เกินไป
       if (!hero || !pl) return false; const now = Date.now(); if (now - (pl.gdAt || 0) < 300) return false; pl.gdAt = now;
     }
+    if (cmd.type === "gateMine") { if (!hero) return false; cmd.n = clamp(Math.floor(Number(cmd.n) || 0), 0, 4000); cmd.id = Math.floor(Number(cmd.id) || 0); if (cmd.n < 1) return false; }
+    if (cmd.type === "minerLoss") { if (!hero) return false; cmd.pid = Math.floor(Number(cmd.pid) || 0); }
     if (cmd.type === "heroLoss") { if (!hero) return false; cmd.n = clamp(Math.floor(Number(cmd.n) || 0), 0, 5); if (cmd.n < 1) return false; }
     if (cmd.type === "pylon") { if (!hero) return false; cmd.k = clamp(Math.round(Number(cmd.k) || 0), 0, 2); cmd.dmg = clamp(Math.round(Number(cmd.dmg) || 0), 0, 150 + 80 * lvl); if (cmd.dmg < 1) return false; }
     if (cmd.type === "beast") {                      // ความเสียหายต่อผู้บุกรุกต่อครั้งมีเพดานตามเลเวล

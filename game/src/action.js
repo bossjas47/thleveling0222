@@ -312,6 +312,11 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
     for (let j = 0; j < GT.mobs; j++) { const z = zs[j % Z], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < GT.elite, hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * X * (elite ? 2.2 : 1)), dmg = def.dmg * HARD_DMG * soft * mDmgL(lvl) * X * (elite ? 1.5 : 1);
       z.q.push({ kind, lvl, ...spot(z.x + (rnd() - 0.5) * R, z.y + (rnd() - 0.5) * R), hp, max: hp, elite, dmg, ck: ckN++ }); if (ckN === 399) ckN++; tot += hp; if (!elite && dmg > ref) ref = dmg; }
     a.cave.gate = { zs, live: GT.live, r: GT.zoneR, total: GT.mobs, left: GT.mobs };
+    if (GT.stones > 0) {                               // หินมานา: แร่ nodes ก้อนต่อโซน แบ่งหินเท่ากัน · gone = หินที่ถูกขุดไปแล้วก่อนเข้ามา (หักจากแร่ก้อนแรกๆ)
+      const nodes = [], N = Z * (GT.nodes || 3), per = Math.floor(GT.stones / N); let extra = GT.stones - per * N, gone = Math.max(0, GT.stones - (GT.left === undefined ? GT.stones : GT.left));
+      for (let k = 0; k < N; k++) { const z = zs[k % Z], an = rnd() * 6.283, d = 2.5 + rnd() * R * 0.4, max = per + (extra-- > 0 ? 1 : 0), cut = Math.min(max, gone); gone -= cut; nodes.push({ ...spot(z.x + Math.cos(an) * d, z.y + Math.sin(an) * d), n: max - cut, max, acc: 0 }); }
+      a.cave.ore = { nodes, rank: GT.rank, total: GT.stones, pend: 0, got: 0, mineT: GT.mineT || 6, sol: GT.mineS || 0.5, cit: GT.mineC || 1 / 3, pop: 0, popT: 0 };
+    }
     const bs = a.monsters.find(m => m.inst); if (bs) { bs.hp = bs.max = bs.base = Math.max(1, Math.round(tot * GT.bossK)); bs.dmg = Math.max(bs.dmg, ref * 2.2); }
   }
   for (const r of GT || inst && (inst.tag === "trial" || arena) ? [] : packs) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
@@ -330,8 +335,31 @@ function gateTick(a, p) { const G = a.cave.gate; let live = 0, q = 0; for (const
     if (z.on) while (z.q.length && live < G.live) { a.monsters.push({ id: a.nextId++, ...z.q.shift(), cd: 0.6, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, gz: 1 }); live++; }
     q += z.q.length; }
   G.left = q + live; }
+// หินมานา: ขุดแร่ก้อนหนึ่งด้วยอัตรา k เท่าของผู้กล้า คืนจำนวนก้อนเต็มที่ได้ในเฟรมนี้
+function oreDig(O, nd, k, dt, w) { if (nd.n <= 0) return 0; w.oa = (w.oa || 0) + nd.max / O.mineT * k * dt; const g = Math.min(nd.n, Math.floor(w.oa)); if (g > 0) { w.oa -= g; nd.n -= g; } return g; }      // w = ผู้ขุด (เก็บเศษของตัวเอง)
+const oreNear = (O, x, y, r) => { let b = null, bd = r; for (const nd of O.nodes) if (nd.n > 0) { const d = Math.hypot(nd.x - x, nd.y - y); if (d < bd) { bd = d; b = nd; } } return b; };
+function oreHero(a, p, dt, input) { const O = a.cave.ore; O.popT -= dt;
+  if (O.pop > 0 && O.popT <= 0) { say(a, p.x, p.y - 2.2, `+${O.pop} หินมานา`, "#8fe0ff"); O.pop = 0; O.popT = 1; }
+  const still = !(input && (input.mx || input.my || input.attack)), nd = still ? oreNear(O, p.x, p.y, 1.7) : null; a.mining = nd ? 1 : 0;
+  if (nd) { const g = oreDig(O, nd, 1, dt, O); if (g) { O.pend += g; O.pop += g; if (nd.n <= 0 && a.events.length < 60) a.events.push({ type: "blast", x: nd.x, y: nd.y, size: 0.8 }); } } }
+// ทหารที่สั่งขุด และประชาชนที่ส่งเข้าเกต: เดินไปแร่ที่ใกล้ที่สุด (ไม่ไกลจากผู้กล้าเกิน 14 ช่อง) แล้วขุด · คืน true = จัดการแล้ว
+function oreAlly(a, u, p, dt) { const O = a.cave.ore; let nd = u.nd && u.nd.n > 0 && Math.hypot(u.nd.x - p.x, u.nd.y - p.y) < 16 ? u.nd : null;
+  if (!nd) { let bd = 1e9; for (const q of O.nodes) if (q.n > 0 && Math.hypot(q.x - p.x, q.y - p.y) < 14) { const d = u.miner ? Math.hypot(q.x - p.x, q.y - p.y) : Math.hypot(q.x - u.x, q.y - u.y); if (d < bd) { bd = d; nd = q; } } u.nd = nd; }
+  if (!nd) { if (!u.miner) return false; const dx = p.x - u.x, dy = p.y - u.y, d = Math.hypot(dx, dy); if (d > 2.5) { const st = u.speed * dt; moveBy(a, u, dx / d * st, dy / d * st); u.dirX = dx < 0 ? -1 : 1; } return true; }
+  const dx = nd.x - u.x, dy = nd.y - u.y, d = Math.hypot(dx, dy);
+  if (d > 1.3) { const st = u.speed * dt; moveBy(a, u, dx / d * st, dy / d * st); u.dirX = dx < 0 ? -1 : 1; return true; }
+  const g = oreDig(O, nd, u.miner ? O.cit : O.sol, dt, u); if (g) { if (u.miner) u.carry = (u.carry || 0) + g; else { O.pend += g; O.pop += g; } u.lunge = 0.15; }
+  return true; }
+// ส่งประชาชนเข้าเกต: list = [{ pid, name }] · เลือด = hpK เท่าของเลือดสูงสุดผู้กล้า · ไม่ตี มอนตีได้ ตายแล้วหินที่ถืออยู่หาย
+export function addMiners(a, list, hpK) { const p = a.hero; if (!p || !a.cave || !a.cave.ore) return 0; let n = 0;
+  for (const c of list) { const an = n * 1.3, hp = Math.max(30, Math.round(maxHp(a, p) * hpK)); Object.assign(addAlly(a, "miner", c.name, p.x + Math.cos(an) * 1.5, p.y + Math.sin(an) * 1.5, hp, 0, 2.6, Infinity), { miner: 1, pid: c.pid, carry: 0, ro: 1 }); n++; }
+  return n; }
+export const minersOut = a => a.allies.filter(u => u.miner && u.hp > 0);
+// เรียกประชาชนกลับ / ออกจากเกต: หินที่คนเป็นถืออยู่เข้ากอง pend
+export function minersHome(a) { let c = 0; for (let i = a.allies.length - 1; i >= 0; i--) { const u = a.allies[i]; if (!u.miner) continue; c += u.carry || 0; a.allies.splice(i, 1); } if (a.cave && a.cave.ore) a.cave.ore.pend += c; return c; }
 export function leaveCave(a) { a.seq.length = 0;
   const c = a.cave; if (!c) return;
+  if (c.ore) { minersHome(a); if (a.onOre) a.onOre(c.inst, c.ore.pend); c.ore.pend = 0; } a.mineOrd = null; a.mining = 0;
   let back = 0; for (const u of a.army) if (u.sum === "shadow" && u.dead) { u.dead = false; u.in = true; back++; }      // เงาที่ล้มในถ้ำกลับเข้าร่างตอนออก
   if (back && a.hero) say(a, a.hero.x, a.hero.y - 2.4, `เงาที่ล้ม ${back} ตน กลับเข้าร่างแล้ว`, "#b9a8ff");
   if (a.hero) { a.hero.x = c.back.x; a.hero.y = c.back.y; a.allies.forEach(u => { u.x = c.back.x; u.y = c.back.y; }); }
@@ -1189,6 +1217,7 @@ function hurtAlly(a, u, m) {
   a.events.push({ type: "dark", x: u.x, y: u.y });
   if (u.boom && a.hero) { const c = a.ctx, by = a.byAlly; a.ctx = null; a.byAlly = true; sweep(a, u.x, u.y, 2.2, power(a, a.hero) * 2); a.byAlly = by; a.ctx = c; if (a.events.length < 60) a.events.push({ type: "blast", x: u.x, y: u.y, size: 2.2 }); }   // แขนงระเบิดวิญญาณ
   if (u.src) { if (u.src.sum === "shadow") { if (!a.army.includes(u.src)) a.army.push(u.src); u.src.dead = true; u.src.deadAt = a.now; say(a, u.x, u.y - 0.8, "เงาล้ม (ฟื้นเองด้วยมานา)", "#8a86a8"); } else { const k = a.army.indexOf(u.src); if (k >= 0) a.army.splice(k, 1); if (u.src.sum === "undead") say(a, u.x, u.y - 0.8, "สลายไปตลอดกาล", "#9a9a9a"); } }
+  if (u.miner && a.onMiner) a.onMiner(u);              // ประชาชนที่ส่งเข้าเกตตายจริง หินที่ถืออยู่หาย
   if (u.troop && a.onTroop) a.onTroop(1);              // ทหารที่รวมพลมาล้มจริง ประเทศเสียกำลังพล
   a.allies.splice(a.allies.indexOf(u), 1);
 }
@@ -1919,6 +1948,7 @@ export function update(a, dt, input) {
   if (!p.alive) { a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by: null }; leave(a); return; }   // ตายจากเหตุอื่น เช่น อดอาหารหรือแก่
   a.bag.dw = dualOn(a) ? 1 : 0;
   if (a.cave && a.cave.gate) gateTick(a, p);
+  if (a.cave && a.cave.ore) oreHero(a, p, dt, input);
   { const LG = !a.form && legFx(a.bag); if (LG && LG.counter && !(a.lgCt > a.now)) { const m = a.monsters.find(q => q.hp > 0 && !q.pvp && !q.pyl && !q.still && Math.hypot(q.x - p.x, q.y - p.y) < 1.4);   // หอกยามประตูนรก: แทงสวน
     if (m) { a.lgCt = a.now + 1; const d = Math.hypot(m.x - p.x, m.y - p.y) || 1; hit(a, m, power(a, p) * 0.8, (m.x - p.x) / d, (m.y - p.y) / d); say(a, p.x, p.y - 1.9, "แทงสวน!", "#e8f4ff"); } } }
   const c = CLASSES[p.cls];
@@ -2068,20 +2098,22 @@ export function update(a, dt, input) {
   }
   // พวกพ้อง (รอบ 4): บทบาท แนวหน้า/ตีไกล/สนับสนุน/นักล่า · จัดแถวตอนตาม · แบ่งเป้า (ตัวที่ตีเราได้สิทธิ์ก่อน) · เลือดน้อยถอยไปหลังแนว · วงคำสั่ง 7 แบบ
   const F = a.fr = (a.fr || 0) + 1; for (const m of a.monsters) { m.fr = F; m.aN = 0; }      // ตราเฟรมแทน Set ที่สร้างใหม่ทุกเฟรม · aN = จำนวนลูกน้องที่รุมตัวนี้
-  let ord = a.order || "follow";
+  let ord = a.order || "follow"; const ORE = a.cave && a.cave.ore, mOrd = ORE ? a.mineOrd : null; let gAt = null;
+  if (mOrd === "guard") { let sx = 0, sy = 0, k = 0; for (const u of a.allies) if (u.miner && u.hp > 0) { sx += u.x; sy += u.y; k++; } ord = "hold"; gAt = k ? { x: sx / k, y: sy / k, fx: a.face.x, fy: a.face.y } : { x: p.x, y: p.y, fx: a.face.x, fy: a.face.y }; }      // คุ้มกันคนขุด: เฝ้าจุดกลางกลุ่มประชาชน (ไม่มีประชาชน = เฝ้าผู้กล้า)
   if (ord === "focus" && !(a.ordM && a.ordM.hp > 0 && a.ordM.fr === F)) { a.order = ord = "follow"; a.ordM = null; say(a, p.x, p.y - 2.4, "เป้าล้มแล้ว ลูกน้องกลับมาตาม", "#ffe08a"); }
   const rng = ord === "attack" ? 12 : ord === "hunt" ? 16 : 7, far = ord === "attack" ? 20 : ord === "hunt" ? 28 : ord === "hold" ? HOLD_R + 3 : 12;
   const bl = ord === "attack" && !a.cave ? a.sim.buildings.filter(b => b.nation !== p.nation && b.type !== "gone" && !b.broken && b.type !== "capital" && Math.abs(b.x - p.x) < 16 && Math.abs(b.y - p.y) < 16) : [];
   const aSp = SK(a, "aspd") + SF(a).sSpd, aAk = SK(a, "aatk") + SF(a).sAtk, shB = (BLD(a, "shadow", 1) ? 1.08 : 1) * Math.min(1, SHADE_DMG_N / (a.allies.filter(u => u.tint === "shadow" && !u.decoy).length || 1)), mk = SR(a, "mark") && a.markM && a.markM.hp > 0 && a.markM.fr === F ? a.markM : null, mend = SR(a, "mend"), front = SR(a, "front"); let near = 0;
   const RC = a.rcnt || (a.rcnt = [0, 0, 0]); RC[0] = RC[1] = RC[2] = 0;           // นับตามแถว (นักล่าอยู่แถวหน้า) · sk = ลำดับในแถว
   for (const u of a.allies) { u.fr = F; u.pkN = 0; if (u.ro === undefined) u.ro = allyRole(u); u.sk = RC[u.ro === 3 ? 0 : u.ro]++; if (u.tm && u.tm.fr === F && u.tm.hp > 0) u.tm.aN++; }
-  const hold = ord === "hold" && a.ordAt, ax0 = hold ? a.ordAt.x : p.x, ay0 = hold ? a.ordAt.y : p.y, spr = ord === "spread" ? 2.1 : 1, W0 = rowW(RC[0]), W1 = rowW(RC[1]), W2 = rowW(RC[2]);
-  { const fx = hold ? a.ordAt.fx : a.face.x, fy = hold ? a.ordAt.fy : a.face.y, k = Math.min(1, dt * 4); a.ffx = a.ffx === undefined ? fx : a.ffx + (fx - a.ffx) * k; a.ffy = a.ffy === undefined ? fy : a.ffy + (fy - a.ffy) * k; const L = Math.hypot(a.ffx, a.ffy) || 1; a.ffx /= L; a.ffy /= L; }   // แถวหันตามทิศเราแบบค่อยๆ หมุน
+  const oAt = gAt || a.ordAt, hold = ord === "hold" && oAt, ax0 = hold ? oAt.x : p.x, ay0 = hold ? oAt.y : p.y, spr = ord === "spread" ? 2.1 : 1, W0 = rowW(RC[0]), W1 = rowW(RC[1]), W2 = rowW(RC[2]);
+  { const fx = hold ? oAt.fx : a.face.x, fy = hold ? oAt.fy : a.face.y, k = Math.min(1, dt * 4); a.ffx = a.ffx === undefined ? fx : a.ffx + (fx - a.ffx) * k; a.ffy = a.ffy === undefined ? fy : a.ffy + (fy - a.ffy) * k; const L = Math.hypot(a.ffx, a.ffy) || 1; a.ffx /= L; a.ffy /= L; }   // แถวหันตามทิศเราแบบค่อยๆ หมุน
   const fX = a.ffx, fY = a.ffy;
   for (let i = a.allies.length - 1; i >= 0; i--) {
     const u = a.allies[i]; u.life -= dt; u.cd -= dt; u.flash -= dt;
     if (u.life <= 0) { u.fr = -1; a.events.push({ type: "dark", x: u.x, y: u.y }); a.allies.splice(i, 1); continue; }
-    if (u.decoy) { u.tm = null; continue; }                                     // เงาลวง: ยืนล่อเฉย ๆ
+    if (u.decoy) { u.tm = null; continue; }
+    if (ORE && (u.miner || mOrd === "mine") && oreAlly(a, u, p, dt)) { if (u.tm) { if (u.tm.fr === F) u.tm.aN--; u.tm = null; } continue; }      // ขุดหินมานา: ไม่สู้                                     // เงาลวง: ยืนล่อเฉย ๆ
     if (!u.ret && u.hp < u.max * RET_HP && ord !== "attack" && ord !== "focus") { u.ret = 1; if (a.allies.length <= 12) say(a, u.x, u.y - 1, "ถอย!", "#9fd0ff"); }   // เลือดน้อย: ถอยไปหลังแนว ฟื้นแล้วกลับมา (บุก/รุมเป้า = ไม่ถอย)
     else if (u.ret && (u.hp >= u.max * RET_BACK || ord === "attack" || ord === "focus")) u.ret = 0;
     if (u.ret) u.hp = Math.min(u.max, u.hp + u.max * RET_REG * dt);

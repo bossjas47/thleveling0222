@@ -64,6 +64,7 @@
   .grp { flex:none; display:flex; gap:4px; flex-wrap:wrap; } .grp button { min-height:32px; padding:3px 10px; font-size:13px; flex:none; }
   .bar { height:9px; background:#0b0c09; border:1px solid #000; margin:3px 0; overflow:hidden; box-shadow:0 1px 0 var(--hi); }
   .bar > div { height:100%; width:0; }
+  #mine { position:absolute; display:none; min-height:30px; padding:3px 8px; font-size:11px; line-height:1.25; z-index:3; --c:#8fe0ff; }
   #cave { position:absolute; right:8px; top:100px; display:none; min-height:40px; padding:4px 14px; font-size:14px; z-index:3; }
   #enter { position:absolute; right:8px; bottom:8px; display:none; min-height:40px; padding:4px 14px; font-size:14px; z-index:3; } #enter img { vertical-align:-3px; }
   .ptrack { display:grid; grid-template-columns:repeat(10,1fr); gap:3px; margin:6px 0; } .ptrack button { min-height:20px; padding:0; font-size:10px; line-height:1; background:#1c1d17; border:1px solid var(--line); color:var(--dim); box-shadow:none; }
@@ -646,6 +647,7 @@
     <div id="hud"><canvas id="hudface" width="20" height="20"></canvas><b id="hudlv"></b><div id="hudname"></div><div class="bar" id="hpbar"><div></div><span id="hudhp"></span></div><div class="bar" id="mpbar"><div></div><span id="hudmp"></span></div><div class="bar" id="ssbar"><div></div><span id="hudss"></span></div><div class="bar" id="xpbar"><div></div></div><div id="hudbag"></div></div>
     <button id="leave">กลับโหมดปกครอง</button>
     <button id="cave" aria-pressed="true"></button>
+    <button id="mine" aria-pressed="true"></button>
     <button id="enter" aria-pressed="true">โหมดผู้กล้า</button>
     <button id="bSel" aria-pressed="false">เลือกหน่วย</button>
     <div id="squadbar"><span id="squadtext"></span><button id="sqFight">นักสู้ทั้งหมด</button><button id="sqClear">ยกเลิก</button><div id="squadrow"><button id="sqForm">ขบวน: กลุ่ม</button><button id="sqStance">ท่าที</button><button id="sqPatrol">ลาดตระเวน</button><button id="sqRally">รวมพล</button></div></div>
