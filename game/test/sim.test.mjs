@@ -280,9 +280,9 @@ console.log("ผ่าน");
   if (sh.births !== 0) throw new Error("สายเงายังมีลูกได้: " + sh.births);
   if (sh.pop < 6) throw new Error("สายเงาตายเกือบหมดทั้งที่ไม่ควรแก่ตาย: " + sh.pop);
   if (command(s, { type: "raise", nation: 1 }).ok) throw new Error("ปลุกเงาได้ทั้งที่ไม่ได้สิงร่าง");
-  const body = s.people.find(p => p.alive && p.nation === 1 && p.cls);
-  if (!body) throw new Error("ชาวบ้านผู้ใหญ่ไม่ได้อาชีพ");
-  if (!command(s, { type: "possess", nation: 1, person: body.id }).ok) throw new Error("สิงร่างไม่ได้");
+  const body = s.people.find(p => p.alive && p.nation === 1 && p.cls) || s.people.find(p => p.alive && p.nation === 1 && !p.child && !p.controlled);    // ชาวบ้านไม่ได้อาชีพนักสู้เองแล้ว ถ้าไม่มีใครมีอาชีพ ให้เลือกอาชีพตอนสิงร่าง
+  if (!body) throw new Error("สายเงาไม่มีผู้ใหญ่ให้สิงร่าง");
+  if (!command(s, { type: "possess", nation: 1, person: body.id, cls: body.cls || "sword" }).ok) throw new Error("สิงร่างไม่ได้");
   sh.popCap = sh.pop + 3; const p0 = sh.pop; let n = 0;
   for (let i = 0; i < 6; i++) if (command(s, { type: "raise", nation: 1 }).ok) n++;
   if (n !== 3 || sh.pop !== p0 + 3) throw new Error(`ปลุกเงาได้ ${n} ควรได้ 3 (ติดเพดานบ้าน)`);
