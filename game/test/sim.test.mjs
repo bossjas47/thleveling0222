@@ -1732,7 +1732,7 @@ console.log("ผ่าน");
     const p = s.people.find(q => q.alive && q.nation === 0 && !q.controlled && !q.cls && !q.shade); p.cls = "sword"; p.lvl = 120; ACT.enter(a, p); a.bag = b; HN.H(b).as = { 3: 1 };
     const seq0 = a.seq.length; a.skillCd = 0; a.mp = 999; ACT.update(a, 1 / 30, { mx: 0, my: 0, skill: true }); ok(a.skillCd > 0 && a.seq.length > seq0, "สกิลอาชีพขั้น 3 ต้องมีคลื่นพลังซ้ำ"); ACT.leave(a); }
   // เพดานเลเวล 200
-  { const s = createSim(generateWorld()), p = s.people.find(q => q.alive && q.nation === 0); applyHero(s, p, { lvl: 150 }); ok(p.lvl === 150, "เลเวลเกิน 99 ได้"); applyHero(s, p, { lvl: 260 }); ok(p.lvl === 200, "เพดาน 200"); }
+  { const s = createSim(generateWorld()), p = s.people.find(q => q.alive && q.nation === 0); applyHero(s, p, { lvl: 150 }); ok(p.lvl === 150, "เลเวลเกิน 99 ได้"); applyHero(s, p, { lvl: 360 }); ok(p.lvl === 300, "เพดาน 300"); }
   // ฤดูกาล
   { const s = createSim(generateWorld()); s.nations[0].player = true; s.nations[2].player = true; s.nations[3].player = true;
     ok(command(s, { type: "ssStart", n: 5, nation: 0 }).ok && s.realm.ss.n === 5, "เริ่มฤดูกาล");
