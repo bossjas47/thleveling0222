@@ -13,6 +13,7 @@ import { seasonNow } from "../src/season.js";
 import { CW_R, cwTowers } from "../src/cwar.js";
 import { createSim, step, command, serializeSim, restoreSim, simHash, applyHero, hashTiles } from "../src/sim.js";
 import { news } from "../src/events.js";
+import { recountCap } from "../src/realm.js";
 
 const TICK_MS = 1000;            // 1 วินาทีจริง = 1 นาทีเกม
 const OFFLINE_SPEED = 2;         // ไม่มีใครออนไลน์ โลกเดินเร็ว 2 เท่า
@@ -85,7 +86,20 @@ export class World extends DurableObject {
   // แก้ข้อมูลผู้เล่นครั้งเดียวหลังอัปเดต (จดไว้ใน meta.mig ไม่ทำซ้ำ)
   migrate() {
     const M = this.mig || (this.mig = {});
+    if (!M.unburn) { M.unburn = 1; M.unburnN = this.unburn(); }   // บ้านที่ไฟไหม้หายไปก่อนแก้บัค: คืนกลับมาเป็นสภาพพัง
     if (!M.lv40s) { M.lv40s = 1; for (const k in this.players) { const pl = this.players[k]; if (pl && pl.nation === 1) pl.grant = Math.max(pl.grant || 0, 40); } }   // ชดเชยบัคเลเวลหลังตาย: สายเงาได้ร่างเลเวล 40
+  }
+  // ก่อนแก้บัค ไฟไหม้ (เหตุสุ่มและคำสาปสายไฟ) ลบอาคารทิ้งถาวร · หาจากบันทึกข่าวที่ยังเหลือ แล้วคืนอาคารนั้นในสภาพพังให้เจ้าของกดซ่อมฟรี
+  unburn() {
+    const s = this.sim, n = s.world.n, TYPE = { house: "house", farm: "farm", store: "store", town: "store" }; let k = 0;
+    for (const it of s.news || []) {
+      const txt = String(it.text || ""); if (!((it.key === "fire" && txt.includes("ไฟไหม้วอด")) || (it.key === "curse" && txt.includes("ไฟลุกไหม้สิ่งก่อสร้างวอด"))) || !num(it.x) || !num(it.y)) continue;
+      const b = s.buildings.find(q => q.type === "gone" && q.nation === it.nation && q.x === it.x && q.y === it.y && TYPE[q.kind]);
+      if (!b || s.bgrid[b.y * n + b.x] >= 0) continue;
+      b.type = TYPE[b.kind]; b.gone = false; b.broken = 1; b.hp = 0; b.worker = 0; s.bgrid[b.y * n + b.x] = b.id; k++;
+    }
+    if (k) for (const nat of s.nations) recountCap(s, nat);
+    return k;
   }
   // ผู้เล่นไม่เอาฤดูกาลที่ 2 ที่รีเซ็ตทุกเมือง: เกมปิดการจบฤดูกาลแล้ว และห้องที่เพิ่งถูกรีเซ็ตถูกย้อนกลับไปก่อนรีเซ็ตด้วย PITR ของ Durable Object
   // ก่อนย้อน ฝากข้อมูลผู้เล่นล่าสุด (ร่าง เลเวล ของ กองทัพ) ไว้อีกห้องหนึ่งที่ไม่ถูกย้อน แล้วใส่คืนหลังย้อน ทำครั้งเดียวต่อห้อง
@@ -153,7 +167,7 @@ export class World extends DurableObject {
       const meta = await this.ctx.storage.get("meta"); if (!meta) return Response.json({ empty: true });
       try { await this.load(); } catch (e) { this.ready = null; return Response.json({ error: String(e && (e.stack || e.message) || e).slice(0, 900), chunks: meta.chunks, n: meta.n, mig: meta.mig || null, lastReal: meta.lastReal }); }
       const R = this.sim.realm, M = this.mig || {};
-      return Response.json({ season: R ? R.season : 0, winner: !!(R && R.winner), hall: R ? R.hall.length : 0, t: this.sim.t, t0: R ? R.t0 : 0, players: Object.keys(this.players).length, online: this.conns.size, unseason: !!M.unseason, info: M.unseasonInfo || null, lastReal: this.lastReal });
+      return Response.json({ season: R ? R.season : 0, winner: !!(R && R.winner), hall: R ? R.hall.length : 0, t: this.sim.t, t0: R ? R.t0 : 0, players: Object.keys(this.players).length, online: this.conns.size, unburn: M.unburnN ?? null, unseason: !!M.unseason, info: M.unseasonInfo || null, lastReal: this.lastReal });
     }
     await this.load();
     const pair = new WebSocketPair(), ws = pair[1];
@@ -200,6 +214,7 @@ export class World extends DurableObject {
     if (Array.isArray(h.al)) o.al = h.al.slice(0, 24).filter(e => Array.isArray(e) && num(e[0]) && num(e[1]) && typeof e[2] === "string").map(e => [clamp(e[0], 0, 4096), clamp(e[1], 0, 4096), e[2].slice(0, 16), clamp(Math.round(Number(e[3]) || 0), 0, 100), e[4] ? 1 : 0]);   // กองทัพติดตามตัว ให้คนอื่นเห็น
     if (Array.isArray(h.au) && h.au.length === 2) o.au = [clamp(Math.floor(Number(h.au[0]) || 0), 0, 2), clamp(Math.floor(Number(h.au[1]) || 0), 0, 2)];   // ออร่าปาร์ตี้จากแผนภูมิวิญญาณ
     if (Array.isArray(h.cv) && h.cv.length === 3 && h.cv.every(num)) o.cv = [Math.floor(h.cv[0]), clamp(h.cv[1], 0, 84), clamp(h.cv[2], 0, 84)];      // ตำแหน่งในถ้ำของปาร์ตี้ ให้เพื่อนเห็นกัน
+    o.ic = h.ic ? 1 : 0; c.cave = !!h.ic;           // อยู่ในถ้ำ/ดันเจี้ยน: ตีกับคนบนโลกไม่ได้ทั้งสองทาง (เครื่องรุ่นเก่าไม่ส่งมา = ถือว่าอยู่บนโลก)
     return o;
   }
   cleanItem(it, MAXL) {                           // ตรวจอุปกรณ์หนึ่งชิ้น (ใช้ทั้งตอนเก็บกระเป๋าและตอนวางขายในตลาด)
@@ -351,11 +366,13 @@ export class World extends DurableObject {
         return;
       }
       case "pvp": {                                  // ผู้เล่นโจมตีร่างของผู้เล่นอีกคน: ส่งต่อให้เครื่องของผู้ถูกตีตัดสิน
-        const me = c.nation >= 0 && this.heroOf(c.nation); if (!me) return;
-        const p = this.sim.people.find(q => q.id === m.to && q.controlled && q.alive);
+        const me = c.nation >= 0 && !c.cave && this.heroOf(c.nation); if (!me) return;     // คนตีอยู่ในถ้ำ: พิกัดในถ้ำไม่ใช่พิกัดโลก ตีคนข้างนอกไม่ได้
+        const p = this.sim.people.find(q => q.id === m.to && q.controlled && q.alive), now = Date.now();
         if (!p || p.nation === c.nation || allied(this.sim, c.nation, p.nation)) return;
-        const dmg = clamp(Number(m.dmg) || 0, 1, 60 + 30 * (me.lvl || 1));
-        for (const [o, oc] of this.conns) if (oc.nation === p.nation) this.send(o, { type: "pvp", dmg, by: c.name });
+        if (Math.hypot(me.x - p.x, me.y - p.y) > 16 || now - (c.pvpAt || 0) < 60) return;   // ต้องอยู่ใกล้กันจริง และไม่ส่งรัวเกินไป
+        for (const oc of this.conns.values()) if (oc.nation === p.nation && oc.cave) return;   // เป้าอยู่ในถ้ำ: ไม่โดน
+        c.pvpAt = now; const dmg = clamp(Number(m.dmg) || 0, 1, 60 + 30 * (me.lvl || 1));
+        for (const [o, oc] of this.conns) if (oc.nation === p.nation) this.send(o, { type: "pvp", dmg, by: c.name, x: +me.x.toFixed(1), y: +me.y.toFixed(1) });
         return;
       }
       case "save": {                                 // กระเป๋าและกองทัพของผู้เล่น เก็บไว้ให้ตอนกลับมา

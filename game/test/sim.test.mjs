@@ -609,7 +609,8 @@ console.log("ผ่าน");
     r = command(s, { type: "rename", nation: 1, person: fs[1].id, name: "ขุนศึก<b>" }); if (!r.ok || fs[1].name !== "ขุนศึกb") throw new Error("ตั้งชื่อผิด " + fs[1].name);
     // กำแพงขวางคนของประเทศอื่น และพังได้
     const wb = bld(1, "palisade", A.cx + 6, A.cy + 6); s.bgrid[wb.y * n + wb.x] = wb.id; if (fenceAt(s, wb.y * n + wb.x, 1) || !fenceAt(s, wb.y * n + wb.x, 2) || !fenceAt(s, wb.y * n + wb.x, -1)) throw new Error("กำแพงต้องขวางคนอื่นแต่ไม่ขวางเจ้าของ");
-    batter(s, wb, 299); if (wb.type !== "palisade") throw new Error("กำแพงยังไม่ควรพัง"); batter(s, wb, 5); if (wb.type !== "gone" || s.bgrid[wb.y * n + wb.x] !== -1) throw new Error("กำแพงต้องพัง");
+    batter(s, wb, 299); if (wb.type !== "palisade") throw new Error("กำแพงยังไม่ควรพัง"); batter(s, wb, 5); if (wb.type !== "palisade" || !wb.broken || s.bgrid[wb.y * n + wb.x] !== wb.id || fenceAt(s, wb.y * n + wb.x, 2)) throw new Error("กำแพงต้องพังแบบไม่หายจากแผนที่ และเดินผ่านได้");
+    r = command(s, { type: "repair", nation: 1, building: wb.id }); if (!r.ok || wb.broken || !fenceAt(s, wb.y * n + wb.x, 2)) throw new Error("ซ่อมกำแพงฟรีไม่ได้ " + r.error);
     // เรือขนทหาร
     const port = s.buildings.find(b => b.nation === 1 && b.type === "port"); S.fleets = S.fleets.filter(f => f.from !== 1 || f.kind === "trade"); A.ships = 2; for (const p of fs) { p.x = port.x + 1.5; p.y = port.y + 0.5; }
     const iq = S.isles[0]; r = command(s, { type: "ferry", nation: 1, people: fs.map(p => p.id), x: iq.x, y: iq.y }); if (!r.ok || !fs[0].aboard || A.ships !== 1) throw new Error("ลงเรือไม่ได้ " + r.error);
@@ -1662,4 +1663,22 @@ console.log("ผ่าน");
   const hurt = st => { const { a, p } = setup(st, "bow"), mh = ACT.maxHp(a, p); a.bag.armor = 0; const m = mob(a, p, 1, { dmg: mh * 0.7, wind: 0.001 }); const h0 = p.hp; ACT.update(a, 1 / 60, I()); const r = (h0 - p.hp) / mh; m.hp = 0; ACT.leave(a); return r; };
   const hv = hurt({ vit: 150 }), hv0 = hurt({ vit: 149 }); ok(hv < hv0 * 0.8 && hv > 0.2, `ปราการเนื้อต้องลดดาเมจก้อนใหญ่ (${hv.toFixed(2)} / ${hv0.toFixed(2)})`);
   console.log("ค่าสถานะใหม่ในการต่อสู้ ✔");
+}
+
+// ---------- ไฟไหม้จากคำสาปสายไฟ: อาคารแค่พัง ไม่หายจากแผนที่ เจ้าของกดซ่อมฟรี ----------
+{
+  const w = generateWorld(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); };
+  for (let i = 0; i < 1440 * 2; i++) step(s);
+  const F = s.nations[5]; let hit = null, tried = 0;
+  for (const o of s.nations) {
+    if (o.id === 5 || !s.buildings.some(b => b.nation === o.id && (b.type === "house" || b.type === "farm" || b.type === "store"))) continue;
+    const g0 = s.buildings.filter(b => b.nation === o.id && b.type === "gone").length;
+    F.curseAt = 0; const r = command(s, { type: "curse", nation: 5, target: o.id }); tried++; if (!r.ok) continue;
+    ok(s.buildings.filter(b => b.nation === o.id && b.type === "gone").length === g0, "ไฟไหม้ต้องไม่ทำให้อาคารหาย");
+    hit = s.buildings.find(b => b.nation === o.id && b.broken); ok(hit, "คำสาปไฟต้องทำให้อาคารพัง"); break;
+  }
+  ok(hit, `ทดสอบคำสาปไฟไม่ได้ (ลอง ${tried} ประเทศ)`);
+  ok(s.bgrid[hit.y * w.n + hit.x] === hit.id, "อาคารที่ไฟไหม้ต้องยังอยู่บนแผนที่");
+  const r2 = command(s, { type: "repair", nation: hit.nation, building: hit.id }); ok(r2.ok && !hit.broken, "ซ่อมอาคารที่ไฟไหม้ฟรีไม่ได้ " + r2.error);
+  console.log("ไฟไหม้: อาคารแค่พัง ซ่อมฟรีได้ ✔");
 }
