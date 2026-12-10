@@ -4,14 +4,14 @@
 // เผ่าใหม่: ใส่ข้อมูลใน config.js แล้วเพิ่มท่าใน CAST (ตามชนิด type) และกติกาเผ่าใน RACE (ตาม id ของเผ่า) ไม่ต้องแตะ action.js
 import { PATHS, MONSTERS } from "./config.js";
 import { clock, isNight } from "./sim.js";
-import { manaMax, manaRegen, calmRegen, ULT } from "./skills.js";
+import { manaMax, manaRegen, calmRegen, mpBase, ULT } from "./skills.js";
 import { T } from "./world.js";
 import { NAT_PH } from "./hunter.js";
 
 export const FURY_MAX = 100, FURY_HIT = 4, FURY_HURT = 6, FURY_DECAY = 8, FURY_CALM = 3;   // ความคลั่ง: ตี +4 โดนตี +6 · เลิกสู้ 3 วิลดวิละ 8
 export const RESIST_T = 10, RESIST_K = 0.8;                                                // บอสต้านท่าเดิมที่ใช้ซ้ำใน 10 วิ: แรงเหลือ 80%
 // อสูรเพลิง: เกจความร้อน 0–100 · ร่ายท่าไฟ +8/+12/+16/+20 ตามขั้น (สูบลมเตา +30) · เกิน 70 สกิลแรงขึ้น 25% (อัลติไม่เพิ่ม) · ถึง 100 หลอมละลาย 5 วิ ไม่ใช้มานา เสียเลือด 2%/วิ แล้วเย็นเหลือ 0 · ไม่ร่าย 4 วิลดวิละ 8
-export const HEAT_MAX = 100, HEAT_HOT = 70, HEAT_K = 1.25, MELT_T = 5, MELT_HP = 0.02, HEAT_IDLE = 4, HEAT_DECAY = 8, LAVA_HEAT = 80;
+export const HEAT_MAX = 100, HEAT_HOT = 70, HEAT_K = 1.25, MELT_T = 3, MELT_HP = 0.02, HEAT_IDLE = 4, HEAT_DECAY = 8, LAVA_HEAT = 80;
 export const HEAT_GAIN = { S: 8, M: 12, L: 16, U: 20, bellows: 30, vent: 0 };
 export const BURN_MP = 0.03, FIRE_DR = 0.15, BELLOWS_MP = 0.15, BRAND_T = 8, BRAND_K = 1.5, LAVA_T = 15, LAVA_DR = 0.2;   // คืนมานาเมื่อศัตรูติดไฟตาย · ยืนบนไฟลดดาเมจ · สูบลม · ตีตรา · ร่างลาวา
 const HAMMER_K = 2.6, HAMMER_Z = 0.35, WALL_K = 0.5, WALL_BURN = 0.2, VENT_0 = 0.5, VENT_K = 0.03, BRAND_HIT = 1, BRAND_BOOM = 2, BRAND_R = 3, LAVA_BOOM = 2, LAVA_DPS = 0.4, LAVA_BURN = 0.25;   // ตัวคูณพลังสกิลของท่าใหม่
@@ -19,7 +19,7 @@ const BUG = "#9be04a";                                                          
 const idOf = a => (a.hero && PATHS[a.hero.nation] ? PATHS[a.hero.nation].id : "");
 const dist = (o, q) => Math.hypot(o.x - q.x, o.y - q.y);
 const live = m => m.hp > 0 && !m.pvp && !m.pyl;
-export const mana = (a, k) => { const p = a.hero; if (!p) return; const mx = manaMax(a.bag, p.lvl); a.mp = Math.min(mx, a.mp + mx * k); };   // คืนมานา k ของหลอด
+export const mana = (a, k) => { const p = a.hero; if (!p) return; const mx = manaMax(a.bag, p.lvl); a.mp = Math.min(mx, a.mp + mpBase(p.lvl) * k); };   // คืนมานา k ของหลอด
 export const furyRace = a => { const P = a.hero && PATHS[a.hero.nation]; return !!(P && P.form && P.form.fury); };
 export const furyOn = a => a.form === "beast" && furyRace(a);                              // ร่างอสูรใช้ความคลั่งแทนมานาทั้งชุด
 const fury = (a, n) => { a.fury = Math.min(FURY_MAX, (a.fury || 0) + n); };
@@ -109,7 +109,7 @@ const CAST = {
   nightstorm(a, K, c) {
     const p = c.p, us = a.allies.filter(shade); if (!us.length) return c.fail("ยังไม่มีทหารเงาในสนาม");
     for (const u of us) { a.allies.splice(a.allies.indexOf(u), 1); u.src.in = true; u.src.devT = a.now + 8; }      // สลายเป็นพายุ ครบ 8 วิกลับมาเอง
-    c.zone("dark", p.x, p.y, 5, 8, c.base * (0.9 + 0.05 * Math.min(30, us.length)), { bz: "follow" }); c.ev("dark", p.x, p.y, 5); c.ev("soul", p.x, p.y, 3);
+    c.zone("dark", p.x, p.y, 5, 8, c.base * (0.9 + 0.5 * Math.min(30, us.length)), { bz: "follow" }); c.ev("dark", p.x, p.y, 5); c.ev("soul", p.x, p.y, 3);
     K.say(a, p.x, p.y - 2.8, `พายุราตรี! ${us.length} เงา`, "#c9b2ff");
   },
   /* ---------- ครึ่งคนครึ่งสัตว์ ---------- */
@@ -225,7 +225,7 @@ const CAST = {
   dsky(a, K, c) {                                       // อัลติ: ฝนไฟวงใหญ่ 6 วิ (ลูกไฟตกทุก 0.3 วิ) · ในวงติดไฟ ศัตรูทั่วไปหวาดกลัว 2 วิ (ZONE.dsky)
     const p = c.p, t = c.tgt && dist(c.tgt, p) < 10 ? c.tgt : null, x = t ? t.x : p.x + c.fx * 4, y = t ? t.y : p.y + c.fy * 4; let b = c.base;
     if (a.form) { const f = a.form; a.form = null; const hb = K.power(a, p, 0.6); a.form = f; b *= hb / Math.max(1e-6, K.power(a, p, 0.8)); }   // ร่างมังกรไม่ทำให้อัลตินี้แรงขึ้น: คิดจากพลังร่างคน
-    c.zone("meteor", x, y, 6, 6, b * 1.5, { bz: "dsky", pw: b * 0.3 }); c.ev("firestorm", x, y, 6); K.say(a, x, y - 3.2, "ฟ้าเพลิงมังกร!", "#ff7a3c");
+    c.zone("meteor", x, y, 6, 6, b * 3.5, { bz: "dsky", pw: b * 0.3 }); c.ev("firestorm", x, y, 6); K.say(a, x, y - 3.2, "ฟ้าเพลิงมังกร!", "#ff7a3c");
   },
   dheart(a, K, c) {                                     // อัลติ: 20 วิ ร่างมังกรไม่กินมานา (RACE.dragon.drain) ตีแรงขึ้น 50% ตัวใหญ่ขึ้น · แปลงร่างให้ทันที
     if (a.echoing) return false;
@@ -259,7 +259,7 @@ const CAST = {
     if (a.echoing) return false;
     const p = c.p, fs = a.zones.filter(z => z.type === "fire" && dist(z, p) < 6 * c.rk); if (!fs.length) return c.fail("ไม่มีไฟบนพื้นให้ดูด");
     for (const z of fs) { a.zones.splice(a.zones.indexOf(z), 1); if (a.events.length < 50) a.events.push({ type: "blast", x: z.x, y: z.y, size: 0.8 }); }
-    const g = Math.round(manaMax(a.bag, p.lvl) * BELLOWS_MP); mana(a, BELLOWS_MP); c.ev("drain", p.x, p.y, 2.5); K.say(a, p.x, p.y - 2.4, `สูบลมเตา +${g} มานา`, "#7fb8ff");
+    const g = Math.round(mpBase(p.lvl) * BELLOWS_MP); mana(a, BELLOWS_MP); c.ev("drain", p.x, p.y, 2.5); K.say(a, p.x, p.y - 2.4, `สูบลมเตา +${g} มานา`, "#7fb8ff");
   },
   brand(a, K, c) {                                      // ตีตราเหล็กร้อน: 8 วิ ไฟทุกชนิดเผาแรงขึ้น 50% ตายแล้วระเบิดลามไฟ (ดู RACE.fire)
     const t = c.tgt && dist(c.tgt, c.p) < 9 ? c.tgt : null; if (!t) return c.fail("ไม่มีเป้าหมาย");
@@ -348,7 +348,7 @@ const RACE = {
     },
     hit(a, K, m, dmg) {
       if (m.chainT > a.now && !a.proc) { a.proc = true; for (const o of a.monsters) if (o !== m && o.chainT > a.now && o.chainG === m.chainG && o.hp > 0) K.hit(a, o, dmg * 0.3, 0, 0); a.proc = false; }   // โซ่วิญญาณ
-      if (a.byAlly && !a.proc) dmg *= (a.buff.dnight > 0 ? 1.5 : 1) * (a.buff.bonerush > 0 ? 1.4 : 1);
+      if (a.byAlly && !a.proc) dmg *= (a.buff.dnight > 0 ? 1.5 : 1) * (a.buff.bonerush > 0 ? 1.2 : 1);
       return dmg;
     },
     kill(a, K, m) {                                     // เก็บหนี้วิญญาณ: ตายในระยะ 6 คืนมานา 2% · ทวงหนี้ · รัตติกาลทวงหนี้
@@ -409,7 +409,7 @@ const RACE = {
   ice: {
     tick(a, K, p, dt) {
       a.stillT = Math.hypot(a.hvx || 0, a.hvy || 0) < 0.3 ? (a.stillT || 0) + dt : 0;            // ความนิ่ง: ยืนนิ่งครบ 1 วิ ระหว่างสู้ฟื้นมานา 3 เท่า
-      if (a.stillT >= 1 && !a.mpCalm) { const mx = manaMax(a.bag, p.lvl); a.mp = Math.min(mx, a.mp + manaRegen(a.bag, p.lvl) * 2 * dt); }
+      if (a.stillT >= 1 && !a.mpCalm) { const mx = manaMax(a.bag, p.lvl); a.mp = Math.min(mx, a.mp + manaRegen(a.bag, p.lvl) * 1 * dt); }
       const t = iceTile(a, p.x, p.y); a.coldG = !!(ICE_GROUND[t] || (t >= 0 && t <= T.WATER && a.buff.bridge > 0) || a.zones.some(z => z.type === "frost" && dist(p, z) < z.r));   // เลือดเย็น: หิมะ น้ำแข็ง ลานน้ำแข็งของเรา
       a.winter = !a.cave && clock(a.sim.t).season === 3;
       if (!(a.buff.frostarmor > 0)) a.fsh = 0; else if ((a.faT = (a.faT || 0) - dt) <= 0) { a.faT = 0.35; const an = a.now * 7; a.events.push({ type: "frost", x: p.x + Math.cos(an) * 0.6, y: p.y - 0.7 + Math.sin(an) * 0.5, size: 0.5 }); }   // เกล็ดน้ำแข็งรอบตัวตอนมีเกราะ
@@ -420,7 +420,7 @@ const RACE = {
         a.events.push({ type: "spikes", x: u.x, y: u.y, size: 3 }, { type: "nova", x: u.x, y: u.y, size: 3.5 });
       }
       a.frzT = (a.frzT || 0) - dt; if (a.frzT > 0) return; a.frzT = 1;                              // ศัตรูที่แข็งอยู่ใกล้ตัว: คืนมานา 2% ทุก 1 วิ
-      if (a.monsters.some(m => live(m) && !m.still && m.frozen > 0 && dist(m, p) < 10)) mana(a, 0.02);
+      if (a.monsters.some(m => live(m) && !m.still && m.frozen > 0 && dist(m, p) < 10)) mana(a, 0.01);
     },
     mods(a, p, m) { if (a.coldG) m.taken *= 0.9; if (a.winter) m.skill *= 1.1; },                  // เลือดเย็น · ฤดูหนาว
     hit(a, K, m, dmg) { return m.frozen > 0 && a.zones.some(z => z.bz === "iceage" && dist(m, z) < z.r) ? dmg * 1.6 : dmg; },   // ยุคน้ำแข็ง: ตัวที่แข็งในวง ×1.6 (รวมแช่แข็ง +25% เดิม = 2 เท่า)

@@ -2006,7 +2006,7 @@ function skDetail(i) {
     <p class="skdd">${skDescOf(def, i)}</p>
     <div class="sks big"><span class="ch"><small>แรง</small>${now.pow}%</span><span class="ch"><small>มานา</small>${now.mp}</span>${now.cd ? `<span class="ch"><small>พัก</small>${now.cd} วิ</span>` : ""}</div>
     <div class="skmx"><div><b>ดาวชำนาญ ${st}/5</b><span>${nextS ? `ใช้อีก ${nextS - n} ครั้งได้ดาวถัดไป` : "ครบ 5 ดาว แรงขึ้น 15%"}</span></div><i><u style="width:${nextS ? Math.round((n - prevS) / (nextS - prevS) * 100) : 100}%"></u></i></div>
-    <div class="skms">ระดับ 3: มานาลด 20% · ระดับ 6: แรงขึ้นอีก 10% · ระดับ 10: พักสั้นลงอีก 20%</div>
+    <div class="skms">ระดับ 3: มานาลด 10% · ระดับ 6: แรงขึ้นอีก 10% · ระดับ 10: พักสั้นลงอีก 20%</div>
     <div class="hm-h">แขนงวิวัฒน์ <small>${fdef && fcat !== cat ? `ในร่างแปลง "${fdef.name}" เป็น${SK.CAT_NAME[fcat]} ได้ผลตามหมวดนั้น · ` : ""}เปลี่ยนทางที่เลือกแล้วใช้ ${SK.BR_SWAP} ทอง</small></div>`;
   SK.BR_LV.forEach((lv, k) => {
     const row = el("div", "brrow" + (L >= lv ? "" : " lock")); row.innerHTML = `<span class="brlv">ระดับ<b>${lv}</b></span>`;

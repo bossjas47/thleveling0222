@@ -298,11 +298,11 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     home(); a.bag.gold = SK.ULT_SWAP; ok(SK.ultPick(a.bag, n, 1) === "", "เปลี่ยนเป็นบรรพชนตื่นไม่ได้");
     const m3 = mob(a, p.x + 3, p.y); ok(cast(SK.ULT), "ใช้บรรพชนตื่นไม่ได้"); const g = a.allies.find(u => u.anc); ok(g && g.sc > 1 && g.life > 20, "บรรพชนตื่นต้องปลุกยักษ์ตัวใหญ่");
     for (let f = 0; f < 30 && !(m3.frozen > 0); f++) frame(a); ok(m3.frozen > 0 && lost(m3) > 0, "ยักษ์บรรพชนต้องทุบพื้นแช่แข็งศัตรู");
-    // ความนิ่ง: ยืนนิ่งครบ 1 วิระหว่างสู้ฟื้นมานา 3 เท่า · ศัตรูที่แข็งในระยะ 10 คืนมานา 2% ทุก 1 วิ
+    // ความนิ่ง: ยืนนิ่งครบ 1 วิระหว่างสู้ฟื้นมานา 2 เท่า · ศัตรูที่แข็งในระยะ 10 คืนมานา 1% ทุก 1 วิ (รอบ 5B)
     const r = SK.manaRegen(a.bag, p.lvl); home(); a.calm = 0; a.stillT = 0; a.mp = 0; frame(a, {}, 0.5); const g0 = a.mp; a.calm = 0; frame(a, {}, 0.6); const g1 = a.mp - g0;
-    ok(near(g0, r * 0.5, 1e-3) && near(g1, r * 0.6 * 3, 1e-3), `ความนิ่ง: ยืนนิ่งครบ 1 วิระหว่างสู้ต้องฟื้นมานา 3 เท่า (${g0} → ${g1})`);
+    ok(near(g0, r * 0.5, 1e-3) && near(g1, r * 0.6 * 2, 1e-3), `ความนิ่ง: ยืนนิ่งครบ 1 วิระหว่างสู้ต้องฟื้นมานา 2 เท่า (${g0} → ${g1})`);
     home(); const fm = mob(a, p.x + 3, p.y, { frozen: 9 }); a.calm = 0; a.stillT = 0; a.frzT = 0; a.mp = 0; frame(a, {}, 0.2);
-    ok(near(a.mp - r * 0.2, mxOf(a, p) * 0.02, 1e-3), `ศัตรูที่แข็งอยู่ใกล้ต้องคืนมานา 2% (${a.mp - r * 0.2})`);
+    ok(near(a.mp - r * 0.2, SK.mpBase(p.lvl) * 0.01, 1e-3), `ศัตรูที่แข็งอยู่ใกล้ต้องคืนมานา 1% (${a.mp - r * 0.2})`);
     fm.x = p.x + 12; a.calm = 0; a.frzT = 0; a.mp = 0; frame(a, {}, 0.2); ok(near(a.mp, r * 0.2, 1e-3), "ศัตรูที่แข็งไกลกว่า 10 ช่องต้องไม่คืนมานา");
     // เลือดเย็น: ยืนบนลานน้ำแข็งของเรารับดาเมจลด 10%
     home(); frame(a); const t0 = ACT.heroMods(a, p).taken; a.zones.push({ type: "frost", x: p.x, y: p.y, r: 3, life: 5, max: 5, dps: 0, tick: 99 }); frame(a);
@@ -499,9 +499,9 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     for (let k = 0; k < 60; k++) frame(a); ok(a.heat < 50 - BK.HEAT_DECAY && a.heat > 50 - BK.HEAT_DECAY * 2, `ไม่ร่าย 4 วิแล้วต้องเย็นลงวิละ 8 (${a.heat})`);
     a.heat = 70; const s0 = ACT.heroMods(a, p).skill; a.heat = 71; ok(near(ACT.heroMods(a, p).skill, s0 * BK.HEAT_K), "เกิน 70 สกิลต้องแรงขึ้น 25%");
     a.ctx = { id: 1, slot: SK.ULT }; ok(near(ACT.heroMods(a, p).skill, s0), "ความร้อนต้องไม่เพิ่มแรงอัลติ"); a.ctx = null;
-    // หลอมละลาย: ไม่ใช้มานา เสียเลือด 2%/วิ ไม่ตาย ครบ 5 วิแล้วเย็นเหลือ 0 · ระบายเตาดับได้
+    // หลอมละลาย: ไม่ใช้มานา เสียเลือด 2%/วิ ไม่ตาย ครบ 3 วิแล้วเย็นเหลือ 0 · ระบายเตาดับได้
     scene(a, p); a.heat = 95; ok(cast(1) && a.heat === BK.HEAT_MAX && a.buff.melt > 0 && BK.freeCast(a), "ถึง 100 ต้องหลอมละลาย");
-    ok(ACT.slotInfo(a, 0).mp === 0 && ACT.slotInfo(a, 1).mp === 0 && BK.hud(a).includes("หลอม 5 วิ"), "หลอมละลาย: ท่าในตำราต้องไม่ใช้มานา และหลอดมานาบอกเวลาหลอมละลาย");
+    ok(ACT.slotInfo(a, 0).mp === 0 && ACT.slotInfo(a, 1).mp === 0 && BK.hud(a).includes(`หลอม ${BK.MELT_T} วิ`), "หลอมละลาย: ท่าในตำราต้องไม่ใช้มานา และหลอดมานาบอกเวลาหลอมละลาย");
     a.mp = 0; a.pcd[0] = 0; frame(a, { path: 0 }); ok(a.pcd[0] > 0 && a.mp >= 0 && a.heat === BK.HEAT_MAX, "หลอมละลาย: มานาหมดก็ต้องร่ายได้ ความร้อนค้าง 100");
     clear(a); a.buff.melt = BK.MELT_T; a.meltOn = true; a.heat = BK.HEAT_MAX; const mh = ACT.maxHp(a, p); p.hp = mh; for (let k = 0; k < 30; k++) frame(a);
     ok(near(mh - p.hp, mh * BK.MELT_HP, mh * 0.004), `หลอมละลาย: ต้องเสียเลือด 2%/วิ (${mh - p.hp} / ${mh * BK.MELT_HP})`);
@@ -527,7 +527,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     ok(m.dot && m.dot.t > 0, "เดินผ่านกำแพงเพลิงต้องติดไฟ"); const got = h0 - m.hp; ok(near(got, w[3].dps, w[3].dps * 0.05), `แตะกำแพงหลายท่อนต้องโดนครั้งเดียวทุก 0.5 วิ (${got} / ${w[3].dps})`);
     // สูบลมเตา: ดูดไฟในระยะ 6 ช่อง คืนมานา 15% ร้อน +30 · ไม่มีไฟใช้ไม่ได้
     clear(a); const near1 = fireAt(a, p.x + 2, p.y), far1 = fireAt(a, p.x + 9, p.y); a.heat = 0; a.mp = mx * 0.5; a.pcd[at("bellows")] = 0; frame(a, { path: at("bellows") });
-    ok(a.pcd[at("bellows")] > 0 && !a.zones.includes(near1) && a.zones.includes(far1) && a.heat === 30 && a.mp > mx * 0.6, `สูบลมเตาต้องดูดไฟใกล้ตัว คืนมานา และร้อน +30 (${a.heat})`);
+    ok(a.pcd[at("bellows")] > 0 && !a.zones.includes(near1) && a.zones.includes(far1) && a.heat === 30 && a.mp > mx * 0.55, `สูบลมเตาต้องดูดไฟใกล้ตัว คืนมานา และร้อน +30 (${a.heat})`);
     clear(a); a.pcd[at("bellows")] = 0; a.mp = mx; frame(a, { path: at("bellows") }); ok(!(a.pcd[at("bellows")] > 0) && a.mp === mx, "ไม่มีไฟบนพื้นต้องใช้สูบลมเตาไม่ได้");
     // ตีตราเหล็กร้อน: ไฟทุกชนิดแรงขึ้น 50% (ตีธรรมดาไม่เพิ่ม) ตายแล้วระเบิดลามไฟ
     m = scene(a, p); ok(cast(at("brand")) && m.brandT > a.now, "ตีตราเหล็กร้อนต้องติดเป้า");

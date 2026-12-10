@@ -59,12 +59,12 @@ import { CFG } from "../src/config.js";
   const wise = () => ({ items: [], eq: {}, h: { st: { str: 0, vit: 0, agi: 0, int: 10, per: 0 } } }); ok(SK.manaMax(wise(), 30) === SK.mpBase(30) + 10 * SK.MP_INT && SK.manaRegen(wise(), 30) > SK.manaRegen(bag(), 30), "ปัญญาต้องเพิ่มหลอดและการฟื้นมานาระหว่างสู้");
   for (const L of LV) {
     const c = T4.map(t => SK.tierMp(t, L)); ok(c[0] >= 1 && c[0] < c[1] && c[1] < c[2] && c[2] < c[3] && c[3] < SK.manaMax(bag(), L), `ราคามานาที่เลเวล ${L} ต้องเรียง เล็ก<กลาง<ใหญ่<อัลติ และไม่เกินหลอด (${c.join("/")})`);
-    for (const t of T4) { const c1 = SK.skMp({ tier: t }, 1, L), c3 = SK.skMp({ tier: t }, 3, L); ok(c1 === SK.tierMp(t, L) && SK.skMp({ tier: t }, 2, L) === c1 && c3 === Math.round(c1 * 0.8) && c3 < c1 && SK.skMp({ tier: t }, 10, L) === c3, `สกิลระดับ 3 ต้องใช้มานาน้อยกว่าระดับ 1 อยู่ 20% (ขั้น ${t} เลเวล ${L}: ${c1}→${c3})`); }
-    ok(SK.clsMp(1, L) === SK.tierMp("S", L) && SK.clsMp(3, L) === Math.round(SK.clsMp(1, L) * 0.8), `สกิลอาชีพต้องใช้มานาขั้นเล็ก และระดับ 3 ลด 20% (เลเวล ${L})`);
+    for (const t of T4) { const c1 = SK.skMp({ tier: t }, 1, L), c3 = SK.skMp({ tier: t }, 3, L); ok(c1 === SK.tierMp(t, L) && SK.skMp({ tier: t }, 2, L) === c1 && c3 === Math.round(c1 * 0.9) && c3 < c1 && SK.skMp({ tier: t }, 10, L) === c3, `สกิลระดับ 3 ต้องใช้มานาน้อยกว่าระดับ 1 อยู่ 10% (ขั้น ${t} เลเวล ${L}: ${c1}→${c3})`); }
+    ok(SK.clsMp(1, L) === SK.tierMp("S", L) && SK.clsMp(3, L) === Math.round(SK.clsMp(1, L) * 0.9), `สกิลอาชีพต้องใช้มานาขั้นเล็ก และระดับ 3 ลด 10% (เลเวล ${L})`);
     ok(SK.manaRegen(bag(), L) > 0 && SK.calmRegen(bag(), L) > SK.manaRegen(bag(), L) * 5, `พักฟื้นต้องเร็วกว่าฟื้นระหว่างสู้มาก (เลเวล ${L}: ${SK.manaRegen(bag(), L).toFixed(2)} / ${SK.calmRegen(bag(), L).toFixed(2)} ต่อวิ)`);
     ok(SK.atkMp(L, 0.5) > 0 && Math.abs(SK.atkMp(L, 0.25) / 0.25 - SK.atkMp(L, 0.5) / 0.5) < 1e-9, `ตีปกติต้องคืนมานาต่อวินาทีเท่ากันทั้งอาวุธเร็วและช้า (เลเวล ${L})`);
   }
-  ok(T4.map(t => SK.tierMp(t, 60)).join("/") === "14/24/38/70", "ราคามานาเลเวล 60 ต้องเป็น 14/24/38/70");
+  ok(T4.map(t => SK.tierMp(t, 60)).join("/") === "19/32/49/90", "ราคามานาเลเวล 60 ต้องเป็น 19/32/49/90 (รอบ 5B)");
   for (const P of PATHS) for (const d of [...P.skills, ...(P.form ? [P.form, ...P.form.skills] : [])]) ok(!d.mp || SK.MP_TIER[d.tier], `${d.name}: สกิลที่ใช้มานาต้องมีขั้นราคา ไม่งั้นจะใช้ได้ฟรี`);
   console.log(`มานาใหม่: หลอด ${SK.manaMax(bag(), 1)}→${SK.manaMax(bag(), 100)} · ราคาเลเวล 60 ${T4.map(t => SK.tierMp(t, 60)).join("/")} · ฟื้น ${SK.manaRegen(bag(), 60).toFixed(1)} / พัก ${SK.calmRegen(bag(), 60).toFixed(1)} ต่อวิ: ผ่าน`);
 }
@@ -952,7 +952,7 @@ console.log("ผ่าน");
     ok(SK.skUp(bag, 0) && SK.skLv(bag, 0) === 2 && SK.skPts(bag) === 0 && SK.skWhy(bag, 0) === "แต้มสกิลไม่พอ", "อัปสกิลผิด");
     h.lvls = 8; ok(SK.skPts(bag) === 8 && SK.skUp(bag, 1) && SK.skUp(bag, 2) && !SK.skUp(bag, 3), "ปลดช่องตามเลเวลจักรพรรดิผิด");
     h.spb = 30; for (let k = 0; k < 20; k++) SK.skUp(bag, 0); ok(SK.skLv(bag, 0) === SK.SK_MAX, "ระดับต้องไม่เกิน 10");
-    ok(Math.abs(SK.skPow(1) - 0.8) < 1e-9 && SK.skPow(6) > SK.skPow(5) * 1.1 && SK.skCdK(10) < SK.skCdK(9) * 0.85 && SK.skMp({ tier: "U" }, 1, 60) === 70 && SK.skMp({ tier: "U" }, 3, 60) === 56, "ผลตามระดับสกิลผิด");
+    ok(Math.abs(SK.skPow(1) - 0.8) < 1e-9 && SK.skPow(6) > SK.skPow(5) * 1.1 && SK.skCdK(10) < SK.skCdK(9) * 0.85 && SK.skMp({ tier: "U" }, 1, 60) === 90 && SK.skMp({ tier: "U" }, 3, 60) === 81, "ผลตามระดับสกิลผิด");
     bag.gold = 100; ok(SK.skReset(bag) && bag.gold === 0 && SK.skLv(bag, 0) === 1 && SK.skPts(bag) === 1 + 8 + 30, "ล้างแต้มสกิลผิด");
     ok(SK.manaMax(bag, 1) === 140 && SK.manaMax(bag, 11) === 170, "มานาสูงสุดผิด");
     const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50, as: { 0: 3, 3: 2 }, books: 2, rs: { 3: ["nova"] }, runes: {} } }; SK.skSync(old);

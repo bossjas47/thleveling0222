@@ -671,7 +671,7 @@ export function shadeDrop(a, u) {
 }
 function recruit(a, sum, c, k, name, tint) {          // ลูกน้องจากศพ: แรงตามตอนมีชีวิต แต่ไม่เกินเพดานเทียบกับตัวจักรพรรดิ (กันบอสโลกกลายเป็นลูกน้อง)
   const p = a.hero, def = MONSTERS[c.kind] || MONSTERS.skeleton;
-  const u = { sum, kind: MONSTERS[c.kind] ? c.kind : "skeleton", name, max: Math.round(Math.min(maxHp(a, p) * 4, c.max * k)), dmg: Math.min(power(a, p) * 2.5, c.dmg * k), speed: (def.speed || 2.5) + 1, tint };
+  const u = { sum, kind: MONSTERS[c.kind] ? c.kind : "skeleton", name, max: Math.round(Math.min(maxHp(a, p) * 4, c.max * k)), dmg: Math.min(power(a, p) * 1.5, c.dmg * k), speed: (def.speed || 2.5) + 1, tint };
   if (sum === "shadow") { u.lvl0 = c.lvl || 1; u.elite = !!c.elite; const st = shadeStats(a, u.kind, u.lvl0, u.elite); u.lv = st.lv; u.max = Math.round(Math.min(maxHp(a, p) * SHADE_HP, Math.max(u.max, st.max))); u.dmg = Math.min(power(a, p) * SHADE_DMG, Math.max(u.dmg, st.dmg)); }
   a.army.push(u); return fieldUnit(a, u, c.x, c.y);
 }
@@ -884,12 +884,12 @@ function pathSkill(a, i) {
     case "drain": { a.dealt = 0; sweep(a, p.x, p.y, 3.4, base * 1.5); const heal = Math.round(a.dealt * 0.5); if (heal) { p.hp = Math.min(maxHp(a, p), p.hp + heal); say(a, p.x, p.y - 1.2, `+${heal}`, "#c79bff"); } ev("drain", p.x, p.y, 3); break; }
     case "boom": {
       const cs = near(p.x, p.y, 7).slice(0, 6 + Math.floor(L / 2)); if (!cs.length) { if (!BK.cast(a, K, c(), "boneboom")) return false; break; }   // ไม่มีศพ: ทหารกระดูกระเบิดตัวเอง
-      for (const c of cs) { a.corpses.splice(a.corpses.indexOf(c), 1); sweep(a, c.x, c.y, 2.6, base * 2.2); ev("boom", c.x, c.y, 2.6); }
+      for (const c of cs) { a.corpses.splice(a.corpses.indexOf(c), 1); sweep(a, c.x, c.y, 2.6, base * 0.8); ev("boom", c.x, c.y, 2.6); }
       BK.mana(a, 0.01 * cs.length); break;
     }
     case "knight": {
       addAlly(a, "golem", "อัศวินมรณะ", p.x + fx * 1.5, p.y + fy * 1.5, 220 + lvl * 30 + L * 40, 18 + lvl * 4 + L * 4, 3.4, 45, "undead");
-      for (const c of near(p.x, p.y, 8).slice(0, bm.s_cap ? 8 : 6)) { a.corpses.splice(a.corpses.indexOf(c), 1); const d = MONSTERS[c.kind] || MONSTERS.skeleton; addAlly(a, MONSTERS[c.kind] ? c.kind : "skeleton", `ศพเดิน${d.name}`, c.x, c.y, Math.min(c.max, maxHp(a, p) * 3), Math.min(c.dmg, power(a, p) * 2), (d.speed || 2.5) + 1, 30, "undead"); ev("summon", c.x, c.y, 1); }
+      for (const c of near(p.x, p.y, 8).slice(0, bm.s_cap ? 8 : 6)) { a.corpses.splice(a.corpses.indexOf(c), 1); const d = MONSTERS[c.kind] || MONSTERS.skeleton; addAlly(a, MONSTERS[c.kind] ? c.kind : "skeleton", `ศพเดิน${d.name}`, c.x, c.y, Math.min(c.max, maxHp(a, p) * 3), Math.min(c.dmg, power(a, p) * 0.4), (d.speed || 2.5) + 1, 30, "undead"); ev("summon", c.x, c.y, 1); }
       ev("boom", p.x, p.y, 3); break;
     }
     /* ---------- เงา ---------- */
@@ -933,7 +933,7 @@ function pathSkill(a, i) {
       break;
     }
     /* ---------- สัตว์ป่า: ร่างมนุษย์ ---------- */
-    case "pack": { const n = (L >= 6 ? 4 : 3) + (bm.s_cap ? 1 : 0) + (BLD(a, "beast", 2) ? 2 : 0); for (let k = 0; k < n; k++) addAlly(a, "wolf", "หมาป่าในฝูง", p.x + Math.cos(k * 2.1) * 1.5, p.y + Math.sin(k * 2.1) * 1.5, 50 + lvl * 10 + L * 10, 7 + lvl * 2 + L, 4.6, 40); ev("roar", p.x, p.y, 3); break; }
+    case "pack": { const n = (L >= 6 ? 4 : 3) + (bm.s_cap ? 1 : 0) + (BLD(a, "beast", 2) ? 2 : 0); for (let k = 0; k < n; k++) addAlly(a, "wolf", "หมาป่าในฝูง", p.x + Math.cos(k * 2.1) * 1.5, p.y + Math.sin(k * 2.1) * 1.5, 50 + lvl * 10 + L * 10, 7 + lvl * 1 + L, 4.6, 40); ev("roar", p.x, p.y, 3); break; }
     case "trap": { const x = tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) < 5 ? tgt.x : p.x + fx * 2, y = tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) < 5 ? tgt.y : p.y + fy * 2; zone("trap", x, y, 1.7, 14, base * 0.2, { root: 2.5, dmg: base * 1.6, used: new Set() }); ev("trap", x, y, 1.5); break; }
     case "hunt": a.buff.hunt = 12; ev("form", p.x, p.y, 1.2); break;
     case "dart": a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(dir) * 20, vy: Math.sin(dir) * 20, life: 0.65, dmg: base * 2, splash: 0, kind: "bow", stun: 3, poison: base * 0.3 }); break;
@@ -960,10 +960,10 @@ function pathSkill(a, i) {
     /* ---------- โรคระบาด ---------- */
     case "roach": {
       const left = sumLeft(a, "roach"); if (left <= 0) return fail("แมลงสาบเต็มจำนวนแล้ว อัปสกิลเพื่อเพิ่ม");
-      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "roach", kind: "roach", name: "แมลงสาบยักษ์", max: Math.round(200 + 60 * L + 25 * lvl), dmg: 3 + L + lvl * 0.5, speed: 3.4, tint: null }; a.army.push(u); const al = fieldUnit(a, u, p.x + fx * 1.4 + (k ? 0.8 : -0.8) * fy, p.y + fy * 1.4 - (k ? 0.8 : -0.8) * fx); ev("summon", al.x, al.y, 1); }
+      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "roach", kind: "roach", name: "แมลงสาบยักษ์", max: Math.round(200 + 60 * L + 25 * lvl), dmg: 3 + L + lvl * 3, speed: 3.4, tint: null }; a.army.push(u); const al = fieldUnit(a, u, p.x + fx * 1.4 + (k ? 0.8 : -0.8) * fy, p.y + fy * 1.4 - (k ? 0.8 : -0.8) * fx); ev("summon", al.x, al.y, 1); }
       break;
     }
-    case "miasma": { const x = p.x + fx * 2, y = p.y + fy * 2, r = 3 + L * 0.15; zone("toxic", x, y, r, 10, base * 0.6, { bz: "infect" }); ev("poison", x, y, r); break; }
+    case "miasma": { const x = p.x + fx * 2, y = p.y + fy * 2, r = 3 + L * 0.15; zone("toxic", x, y, r, 10, base * 0.25, { bz: "infect" }); ev("poison", x, y, r); break; }
     case "parasite": { let k = 0; for (const m of foes(6)) { m.parasite = true; k++; ev("toxic", m.x, m.y, 0.6); } if (!k) return fail("ไม่มีเป้าหมาย"); break; }
     case "pandemic": {
       const zx = tgt ? tgt.x : p.x, zy = tgt ? tgt.y : p.y; zone("toxic", zx, zy, 7, 10, base * 0.8);
