@@ -397,6 +397,7 @@ export const NEW_MOBS = ["gargoyle", "mimic", "cavebat", "cultist", "fungus", "l
 for (const k of ["boss", "dgboss", "wboss", "gate", "orcmage", "iceemp", "bloodknight", ...DEEP_BOSSES, ...WILD_BOSSES, ...NEW_BOSSES]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
 MONSTERS.demonemp = { name: "จักรพรรดิอสูรโลหิต", hp: 9000 * BOSS_K, dmg: MONSTERS.stormknight.dmg * 1.6, speed: 2.4, xp: 6000, gold: 3000, scale: 1.3 };   // อีเวนต์บอสโลก (เลือดจริงใช้ก้อนรวม 20 ล้านใน party.js)
 MONSTERS.miner = { name: "คนขุดหินมานา", hp: 60, dmg: 0, speed: 2.6, xp: 0, gold: 0, art: "cultist", scale: 0.8 };   // ประชาชนที่ส่งเข้าเกต (เลือดจริงคิดจากผู้กล้า)
+for (const k of ["fighter", "tank", "mage", "healer", "ranger", "assassin"]) MONSTERS["hun_" + k] = { name: "ฮันเตอร์", hp: 100, dmg: 10, speed: 3, xp: 0, gold: 0, art: "cultist", scale: k === "tank" ? 1 : 0.9 };      // ฮันเตอร์ (ภาพชั่วคราว: คนคลุมฮู้ด ย้อมสีตามสาย)
 MONSTERS.rival = { name: "ผู้ปกครองศัตรู", hp: 100, dmg: 0, speed: 0, xp: 0, gold: 0, art: "golem" };
 PATHS.forEach((p, i) => {
   p.unit = UNITS[i];

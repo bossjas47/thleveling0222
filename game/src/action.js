@@ -1,5 +1,6 @@
 // ชั้นแอ็กชัน: ตอนผู้เล่นสิงร่างตัวละคร เดินและต่อสู้แบบเรียลไทม์ (หน่วยเวลาเป็นวินาทีจริง)
 // ไม่แตะ DOM เลย เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง ส่วนวาดภาพอ่านสถานะจากที่นี่อย่างเดียว
+import { H_LINES } from "./hunters.js";
 import { rankK } from "./price.js";
 import { CFG, CLASSES, MONSTERS, PATHS, WILD_BOSSES, DUAL_CLS } from "./config.js";
 import { T, passable, vnoise, hash } from "./world.js";
@@ -357,11 +358,33 @@ function oreAlly(a, u, p, dt) { const O = a.cave.ore; let nd = u.nd && u.nd.n > 
 export function addMiners(a, list, hpK) { const p = a.hero; if (!p || !a.cave || !a.cave.ore) return 0; let n = 0;
   for (const c of list) { const an = n * 1.3, hp = Math.max(30, Math.round(maxHp(a, p) * hpK)); Object.assign(addAlly(a, "miner", c.name, p.x + Math.cos(an) * 1.5, p.y + Math.sin(an) * 1.5, hp, 0, 2.6, Infinity), { miner: 1, pid: c.pid, carry: 0, ro: 1 }); n++; }
   return n; }
+// ---------- ฮันเตอร์: ประชาชนที่ตามจักรพรรดิเข้าเกต สู้ด้วย AI ลูกน้อง + สกิลประจำสาย ----------
+export const gateRef = lvl => ({ hp: Math.round(50 * HARD_HP * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * 3), dmg: 9 * HARD_DMG * mDmgL(lvl) * 3 });      // มอนธรรมดาของเกตเลเวลนั้น
+export function addHunters(a, list) { const p = a.hero; if (!p || !a.cave) return 0; let n = 0;
+  for (const c of list) { if (a.allies.some(u => u.hun && u.pid === c.pid)) continue; const L = H_LINES[c.line], ref = gateRef(c.lvl), an = n * 1.6 + 0.8;
+    Object.assign(addAlly(a, "hun_" + c.line, c.tag || c.name, p.x + Math.cos(an) * 1.6, p.y + Math.sin(an) * 1.6, Math.round(ref.hp * 3 * L.hp), ref.hp / 6 * L.dmg, 3, Infinity, L.tint), { hun: 1, pid: c.pid, line: c.line, ro: L.ro, hr: c.rank, title: c.tag }); n++; }
+  return n; }
+export const huntersOut = a => a.allies.filter(u => u.hun && u.hp > 0);
+export function huntersHome(a) { let n = 0; for (let i = a.allies.length - 1; i >= 0; i--) if (a.allies[i].hun) { a.allies.splice(i, 1); n++; } return n; }
+// สกิลประจำสาย: ใช้เองเมื่อคูลดาวน์ครบและมีเป้า
+function hunSkill(a, u, tm, p) {
+  const L = H_LINES[u.line], S = L.sk, blow = (m, k) => { a.byAlly = true; a.hitU = u; hit(a, m, u.dmg * k, 0, 0); a.byAlly = false; a.hitU = null; }, near = (x, y, r) => a.monsters.filter(m => m.hp > 0 && !m.pyl && Math.hypot(m.x - x, m.y - y) < r);
+  const ev = (type, x, y, size) => { if (a.events.length < 60) a.events.push({ type, x, y, size }); }; let ok = true;
+  if (S.id === "cleave") { const L2 = near(u.x, u.y, 2.4); if (!L2.length) ok = false; else { for (const m of L2) blow(m, 2); ev("slash", u.x, u.y, 2.4); } }
+  else if (S.id === "taunt") { const L2 = near(u.x, u.y, 6); if (!L2.length) ok = false; else { for (const m of L2) if (!m.pvp) { m.tnU = u; m.tnT = a.now + 4; } u.grdT = a.now + 4; ev("roar", u.x, u.y, 3); } }
+  else if (S.id === "blast") { if (Math.hypot(tm.x - u.x, tm.y - u.y) > 10) ok = false; else { let bx = tm, bn = 0; for (const m of near(tm.x, tm.y, 5)) { const k = near(m.x, m.y, 2.6).length; if (k > bn) { bn = k; bx = m; } } const x = bx.x, y = bx.y; for (const m of near(x, y, 2.6)) blow(m, 2.5); ev("blast", x, y, 2.6); } }
+  else if (S.id === "mend") { const mh = maxHp(a, p), hurt = p.hp < mh * 0.85 || a.allies.some(o => o.hp > 0 && o.hp < o.max * 0.7 && Math.hypot(o.x - u.x, o.y - u.y) < 7); if (!hurt) ok = false; else { if (Math.hypot(p.x - u.x, p.y - u.y) < 7 && p.hp > 0) { p.hp = Math.min(mh, p.hp + Math.round(mh * 0.08)); ev("heal", p.x, p.y, 1); } for (const o of a.allies) if (o.hp > 0 && !o.decoy && Math.hypot(o.x - u.x, o.y - u.y) < 7) o.hp = Math.min(o.max, o.hp + Math.round(o.max * 0.08)); ev("heal", u.x, u.y, 2); } }
+  else if (S.id === "pierce") { const c = near(u.x, u.y, 10), t = c.find(m => m.inst) || c.find(m => m.elite) || tm; if (Math.hypot(t.x - u.x, t.y - u.y) > 10) ok = false; else { blow(t, 3); ev("crit", t.x, t.y - 0.4, 1, Math.atan2(t.y - u.y, t.x - u.x)); } }
+  else if (S.id === "stab") { let t = null; for (const m of near(u.x, u.y, 9)) if (!m.inst && (!t || m.hp < t.hp)) t = m; t = t || tm; if (Math.hypot(t.x - u.x, t.y - u.y) > 9) ok = false; else { ev("dash", u.x, u.y); u.x = t.x - (t.dirX || 1) * 0.8; u.y = t.y; blow(t, 3.5); ev("crit", t.x, t.y - 0.4, 1.1); } }
+  u.sT = ok ? S.cd : 1;
+  if (ok && huntersOut(a).length <= 6) say(a, u.x, u.y - 1.4, S.name, L.tint);
+}
 export const minersOut = a => a.allies.filter(u => u.miner && u.hp > 0);
 // เรียกประชาชนกลับ / ออกจากเกต: หินที่คนเป็นถืออยู่เข้ากอง pend
 export function minersHome(a) { let c = 0; for (let i = a.allies.length - 1; i >= 0; i--) { const u = a.allies[i]; if (!u.miner) continue; c += u.carry || 0; a.allies.splice(i, 1); } if (a.cave && a.cave.ore) a.cave.ore.pend += c; return c; }
 export function leaveCave(a) { a.seq.length = 0;
   const c = a.cave; if (!c) return;
+  huntersHome(a);
   if (c.ore) { minersHome(a); if (a.onOre) a.onOre(c.inst, c.ore.pend); c.ore.pend = 0; } a.mineOrd = null; a.mining = 0;
   let back = 0; for (const u of a.army) if (u.sum === "shadow" && u.dead) { u.dead = false; u.in = true; back++; }      // เงาที่ล้มในถ้ำกลับเข้าร่างตอนออก
   if (back && a.hero) say(a, a.hero.x, a.hero.y - 2.4, `เงาที่ล้ม ${back} ตน กลับเข้าร่างแล้ว`, "#b9a8ff");
@@ -1214,13 +1237,14 @@ export function slotInfo(a, i) {
 }
 function hurtAlly(a, u, m) {
   if (BK.miss(a, m)) return;                           // ม่านราตรี: ศัตรูในม่านตีพลาด
-  u.hp -= Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) / allyDef(a, u))); u.flash = 0.14;
+  u.hp -= Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) / allyDef(a, u) * (u.grdT > a.now ? 0.5 : 1))); u.flash = 0.14;
   if (u.hp > 0) return;
   if (!u.rev && !u.decoy && SR(a, "rally") && a.rand() < 0.1 * SR(a, "rally")) { u.rev = 1; u.hp = Math.round(u.max * 0.5); say(a, u.x, u.y - 0.8, "ลุกขึ้นสู้!", "#ffe08a"); return; }   // ไม่ทิ้งกัน
   if (a.buff.domain > 0 && u.tint === "shadow" && u.src) { const c = Math.ceil(reviveCost(u.src) / 2); if (a.mp >= c) { a.mp -= c; u.hp = u.max; say(a, u.x, u.y - 0.8, "ฟื้นคืน", "#b9a8ff"); return; } }   // อาณาเขตราตรี: ฟื้นทันทีด้วยมานาครึ่งราคา
   a.events.push({ type: "dark", x: u.x, y: u.y });
   if (u.boom && a.hero) { const c = a.ctx, by = a.byAlly; a.ctx = null; a.byAlly = true; sweep(a, u.x, u.y, 2.2, power(a, a.hero) * 2); a.byAlly = by; a.ctx = c; if (a.events.length < 60) a.events.push({ type: "blast", x: u.x, y: u.y, size: 2.2 }); }   // แขนงระเบิดวิญญาณ
   if (u.src) { if (u.src.sum === "shadow") { if (!a.army.includes(u.src)) a.army.push(u.src); u.src.dead = true; u.src.deadAt = a.now; say(a, u.x, u.y - 0.8, "เงาล้ม (ฟื้นเองด้วยมานา)", "#8a86a8"); } else { const k = a.army.indexOf(u.src); if (k >= 0) a.army.splice(k, 1); if (u.src.sum === "undead") say(a, u.x, u.y - 0.8, "สลายไปตลอดกาล", "#9a9a9a"); } }
+  if (u.hun && a.onHunter) a.onHunter(u);              // ฮันเตอร์ล้มในเกต: บาดเจ็บ ต้องพัก (ไม่ตายจริง)
   if (u.miner && a.onMiner) a.onMiner(u);              // ประชาชนที่ส่งเข้าเกตตายจริง หินที่ถืออยู่หาย
   if (u.troop && a.onTroop) a.onTroop(1);              // ทหารที่รวมพลมาล้มจริง ประเทศเสียกำลังพล
   a.allies.splice(a.allies.indexOf(u), 1);
@@ -2131,6 +2155,7 @@ export function update(a, dt, input) {
     if ((mend || front) && Math.hypot(u.x - p.x, u.y - p.y) < 6) { near++; if (mend && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * 0.02 * mend * dt); }
     if (!tm && !u.ret && bl.length) { let bb = 10; for (const b of bl) { const d = Math.hypot(b.x + 0.5 - u.x, b.y + 0.5 - u.y); if (d < bb) { bb = d; tb = b; } } }
     if (u.gen !== undefined) { u.mvT = (u.mvT === undefined ? 2 : u.mvT) - dt * (a.buff.monarch > 0 ? 2 : 1); if (tm && u.mvT <= 0 && genMove(a, u, tm)) continue; }
+    if (u.hun && tm && (u.sT = (u.sT === undefined ? 2 + (u.id % 4) : u.sT) - dt) <= 0) hunSkill(a, u, tm, p);      // ฮันเตอร์: สกิลประจำสาย
     if (u.ro === 1 && (u.hT = (u.hT || 0) - dt) <= 0) supHeal(a, u);           // สนับสนุน: ฮีลพวกที่เลือดน้อยสุดในระยะ
     let zh = null; for (const z of a.hazards) if (Math.hypot(z.x - u.x, z.y - u.y) < z.r + 0.3) { zh = z; break; }      // ยืนอยู่ในวงเตือนของบอส: วิ่งออกก่อน
     if (zh) { const ex = u.x - zh.x, ey = u.y - zh.y, ed = Math.hypot(ex, ey) || 1, st = u.speed * 1.3 * dt; moveBy(a, u, ex / ed * st, ey / ed * st); u.dirX = ex < 0 ? -1 : 1; continue; }
@@ -2217,6 +2242,7 @@ export function update(a, dt, input) {
     else if (a.allies.length > 30) { m.rt = (m.rt || 0) - dt; if (m.rt <= 0 || !(m.tu && m.tu.fr === F && m.tu.hp > 0)) { m.rt = 0.25 + (i % 5) * 0.04; m.tu = null; let bq = 1e9; for (const u of a.allies) { const q = Math.hypot(u.x - m.x, u.y - m.y); if (q < bq) { bq = q; m.tu = u; } } }   // ทหารเยอะ: หาตัวใกล้สุดเป็นช่วงๆ
       if (m.tu) { const q = Math.hypot(m.tu.x - m.x, m.tu.y - m.y); if (q < td) { td = q; tu = m.tu; } } }
     else for (const u of a.allies) { const q = Math.hypot(u.x - m.x, u.y - m.y); if (q < td) { td = q; tu = u; } }
+    if (m.tnT > a.now && m.tnU && m.tnU.hp > 0 && m.tnU.fr === F) { tu = m.tnU; td = Math.hypot(tu.x - m.x, tu.y - m.y); }      // โดนแทงค์ยั่วยุ
     const tx = tu ? tu.x : p.x, ty = tu ? tu.y : p.y, blind = hid && !tu;
     let dx = tx - m.x, dy = ty - m.y; const d = Math.hypot(dx, dy) || 0.01;
     let ax = dx, ay = dy;                             // ทิศเข้าหา: ระยะกลางให้อ้อมไปคนละมุม จะได้ล้อมเป้าแทนการเดินต่อแถว

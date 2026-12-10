@@ -1,4 +1,5 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
+import * as HU from "./hunters.js";
 import { initAdmin } from "./admin.js";
 import * as PR from "./price.js";
 import { CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
@@ -37,7 +38,7 @@ import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
 import * as SW from "./sword.js";
-import { addMiners, minersOut, minersHome, createAction, enter, leave, escort, special, slotInfo, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
+import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, escort, special, slotInfo, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded } from "./society.js";
 import { ic, iconURL } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
@@ -937,6 +938,7 @@ function enterGate(g, run) {
   toast(bk === "dgboss" ? `เกตระดับ ${GATE_RANKS[g.rank]}: จ้าวเกตอยู่ห้องในสุด ระวังวงแดงบนพื้น ออกจากวงก่อนระเบิด` : `เกตระดับ ${GATE_RANKS[g.rank]}: ${MONSTERS[bk].name} รออยู่ห้องในสุด · ${BOSS_TIP[bk]}`);
   toast(`หินมานา${GATE_RANKS[g.rank]} เหลือ ${gateLeft(sim, g)}/${gateStones(g)} ก้อน · ยืนนิ่งข้างแร่เพื่อขุด หรือกดปุ่ม "ขุดหิน" สั่งทหารและประชาชน`);
   toast(`มอนเลเวล ${gateLvl(g)} · ${gateMobs(g)} ตัว · ${GT.zones} โซน · เดินถึงโซนไหนมอนโซนนั้นจึงออกมา`);
+  { const n = hunJoin(); if (n) toast(`ปาร์ตี้ฮันเตอร์ ${n} คนตามเข้ามา`, "good"); }
   if (g.red) toast(`เกตแดง: มอน ×${GATE_RED_X} ทั้งจำนวน เลือด และดาเมจ · ออกไม่ได้จนกว่าจะล้มบอส · รางวัลสองเท่า`, "bad");
 }
 /* ---------- ปาร์ตี้: บอสในถ้ำใช้เลือดก้อนเดียวกันทั้งปาร์ตี้ ---------- */
@@ -1007,6 +1009,24 @@ const stonesOf = () => act.bag.ms || (act.bag.ms = [0, 0, 0, 0, 0, 0]);
 let oreAt = 0;
 function oreCredit(r) { if (!r || !r.ok) return; if (r.n > 0) { stonesOf()[r.rank] += r.n; saveBag(); } const O = act.cave && act.cave.ore; if (O) { O.got += r.n; if (r.left <= 0 && O.nodes.some(q => q.n > 0)) { for (const q of O.nodes) q.n = 0; toast("หินมานาของเกตนี้ถูกขุดหมดแล้ว"); } } }
 act.onOre = (inst, n) => { if (n > 0 && inst && me >= 0) order({ type: "gateMine", nation: me, id: inst.id, n }, oreCredit); };
+/* ---------- ฮันเตอร์: ปาร์ตี้ตามเข้าเกต ---------- */
+const hunParty = () => (act.bag.hp = Array.isArray(act.bag.hp) ? act.bag.hp : []), hunHurt = () => (act.bag.hi = act.bag.hi && typeof act.bag.hi === "object" ? act.bag.hi : {});
+const hunList = () => (me < 0 ? [] : sim.people.filter(q => q.nation === me && !q.controlled && HU.isHunter(sim, q)).sort((a, b) => HU.hRank(b) - HU.hRank(a) || HU.hLv(b) - HU.hLv(a) || a.id - b.id));
+const hunRest = q => { const t = hunHurt()[q.id]; return t > sim.t ? Math.ceil((t - sim.t) / 60) : 0; };      // ชั่วโมงในเกมที่ยังต้องพัก
+function hunJoin() {                                 // เรียกปาร์ตี้เข้าเกตที่เราอยู่
+  if (!act.cave || !act.hero) return 0; const ids = hunParty(), L = [];
+  for (const q of hunList()) if (ids.includes(q.id) && !hunRest(q)) L.push({ pid: q.id, name: q.name, line: HU.hLine(q), rank: HU.hRank(q), lvl: HU.hLevel(q), tag: `[${HU.H_RANKS[HU.hRank(q)]}] ${q.name}` });
+  return addHunters(act, L);
+}
+function hunterMenu() {
+  const ids = hunParty(), all = hunList(), cnt = [0, 0, 0, 0, 0, 0]; for (const q of all) cnt[HU.hRank(q)]++;
+  for (let i = ids.length - 1; i >= 0; i--) if (!all.some(q => q.id === ids[i])) ids.splice(i, 1);
+  const rows = all.slice(0, 40).map(q => { const on = ids.includes(q.id), r = HU.hRank(q), L = HU.H_LINES[HU.hLine(q)], rest = hunRest(q);
+    return { html: `<b style="color:${GATE_COLORS[r]}">${on ? "✔ " : ""}[${HU.H_RANKS[r]}] ${esc(q.name)} · ${L.name} ลว.${HU.hLv(q)}/${HU.hCap(r)}</b><span>เลเวลต่อสู้ ${HU.hLevel(q)} · ${L.sk.name}: ${L.sk.desc}${rest ? ` · <i style="color:#ff9a8a">บาดเจ็บ พักอีก ${rest} ชม.</i>` : ""}</span>`, fn: () => { if (on) ids.splice(ids.indexOf(q.id), 1); else if (ids.length >= HU.HUN_PARTY) return toast(`ปาร์ตี้เต็ม ${HU.HUN_PARTY} คนแล้ว เอาคนออกก่อน`, "bad"); else ids.push(q.id); saveBag(); hunterMenu(); } }; });
+  if (act.cave) rows.unshift({ html: `<b>เรียกปาร์ตี้เข้ามาตอนนี้</b><span>อยู่ในเกตแล้ว ${huntersOut(act).length} คน</span>`, fn: () => { const n = hunJoin(); toast(n ? `ฮันเตอร์ ${n} คนเข้ามาแล้ว` : "ไม่มีฮันเตอร์ในปาร์ตี้ที่พร้อม", n ? "good" : "bad"); } });
+  choose(`ฮันเตอร์ของเมือง · ปาร์ตี้ ${ids.length}/${HU.HUN_PARTY}`, `ประชาชนผู้ใหญ่ทุกคนคือฮันเตอร์ · ${cnt.map((n, r) => `${HU.H_RANKS[r]} ${n}`).join(" · ")} · แตะเพื่อเลือกเข้าปาร์ตี้ คนในปาร์ตี้ตามเข้าเกตเอง ปิดเกตแล้วได้ประสบการณ์ ล้มในเกตต้องพัก ${HU.HUN_REST} วัน`, rows.length ? rows : [{ html: "<b>ยังไม่มีผู้ใหญ่ในเมือง</b>", off: true }], () => {});
+}
+act.onHunter = u => { hunHurt()[u.pid] = sim.t + HU.HUN_REST * CFG.DAY; saveBag(); toast(`${u.name} บาดเจ็บถอนตัวจากเกต ต้องพัก ${HU.HUN_REST} วัน`, "bad"); };
 act.onMiner = u => { toast(`${u.name} ถูกสัตว์ประหลาดฆ่าในเกต${u.carry ? ` · หินที่ถืออยู่ ${u.carry} ก้อนหายไป` : ""}`, "bad"); if (me >= 0) order({ type: "minerLoss", nation: me, pid: u.pid }, () => {}); };
 function oreBar() {                                  // ปุ่มขุดหิน: อยู่ใต้ปุ่มออกจากเกต · ส่งหินที่ขุดได้เข้าบัญชีทุกวินาที
   const b = $("mine"), O = act.hero && act.cave && act.cave.ore, c = $("cave");
@@ -1789,7 +1809,7 @@ act.onInst = inst => {                               // ล้มบอสขอ
   if (inst.run) { order({ type: "runClear", nation: me, id: inst.run }, () => {}); if (inst.tag !== "gate") { h.rep += 120; toast("ปาร์ตี้ล้มบอสสำเร็จ · แต้มสมาคม +120", "good"); } else { h.rep += gateRep(inst); h.gems += gateGems(inst); toast(`ปาร์ตี้เคลียร์เกตระดับ ${GATE_RANKS[inst.rank]} สำเร็จ · แต้มสมาคม +${gateRep(inst)}${gateGems(inst) ? ` · เพชร +${gateGems(inst)}` : ""}`, "good"); } saveBag(); sfx("level"); return; }
   if (inst.tag === "raid") { h.rep += 120; const bit = 1 << Math.max(0, Math.min(7, inst.raid | 0)), first = !((h.rd || 0) & bit); h.rd = (h.rd || 0) | bit; toast(`เรดสำเร็จ! แต้มสมาคม +120 · อุปกรณ์แรงค์ S กำลังเข้ากล่องของ${first ? " · ปราบครั้งแรก: แต้มแผนภูมิวิญญาณ +2" : ""}`, "good"); }
   else if (inst.tag === "ruin") { h.rep += 30; order({ type: "ruinLoot", nation: me, ruin: inst.ruin }, r => toast(r.ok ? `${r.text} · แต้มสมาคม +30` : r.error, r.ok ? "good" : "bad")); }
-  else if (inst.tag === "gate") { h.rep += gateRep(inst); h.gems += gateGems(inst); order({ type: "gateClear", nation: me, id: inst.id }, r => toast(r.ok ? `เคลียร์เกต${r.red ? "แดง" : ""}ระดับ ${GATE_RANKS[r.rank]} คลังได้ทอง ${r.gold} แก่นดันเจี้ยน ${r.ess} · แต้มสมาคม +${gateRep(inst)}${gateGems(inst) ? ` · เพชร +${gateGems(inst)}` : ""}` : r.error, r.ok ? "good" : "bad")); }
+  else if (inst.tag === "gate") { h.rep += gateRep(inst); h.gems += gateGems(inst); { const hs = huntersOut(act).map(u => u.pid); if (hs.length) order({ type: "hunterXp", nation: me, ids: hs, xp: HU.hXpGate(inst.rank, inst.red) }, r => { if (r.ok) toast(`ฮันเตอร์ ${hs.length} คนได้ประสบการณ์ ${r.xp}${r.ups && r.ups.length ? ` · ${r.ups.join(", ")} เลื่อนแรงค์!` : ""}`, "good"); }); } order({ type: "gateClear", nation: me, id: inst.id }, r => toast(r.ok ? `เคลียร์เกต${r.red ? "แดง" : ""}ระดับ ${GATE_RANKS[r.rank]} คลังได้ทอง ${r.gold} แก่นดันเจี้ยน ${r.ess} · แต้มสมาคม +${gateRep(inst)}${gateGems(inst) ? ` · เพชร +${gateGems(inst)}` : ""}` : r.error, r.ok ? "good" : "bad")); }
   saveBag(); sfx("level");
 };
 act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause });
@@ -2549,6 +2569,7 @@ const HPAGE = {
     const g = el("div", "hm-grid"); body.appendChild(g);
     if (net) g.appendChild(hmTile(ic("army", 28), "สนามประลอง", `ท้าดวลเพื่อน · ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}`, () => { closeHero(); duelPick(); }, [...duelLive].some(([, d]) => d.a !== me && d.b !== me) ? "ดู" : ""));
     g.appendChild(hmTile(ic("time", 28), "ท้าทายประจำวัน", `${EX.dailyMod(sim.world.seed, day).name}${h.dc && h.dc.d === day ? ` · ดีสุด ${h.dc.best.toFixed(1)} วิ` : " · ยังไม่ได้ทำ"}`, toPage("daily")));
+    g.appendChild(hmTile(ic("army", 28), "ฮันเตอร์", `ปาร์ตี้ ${hunParty().length}/${HU.HUN_PARTY} คน · ตามเข้าเกต`, hunterMenu));
     { const M = stonesOf(), n = M.reduce((x, v) => x + v, 0); g.appendChild(hmTile(ic("gold", 28), "หินมานาและคราฟ", n ? `หิน ${n} ก้อน · มูลค่า ${M.reduce((x, v, r) => x + v * stonePrice(r), 0).toLocaleString()} ทอง` : `ชิ้นส่วน ${Object.values(PTS.partsOf(B)).reduce((x, v) => x + v, 0)} ชิ้น · ขุดหินได้จากเกต`, () => { closeHero(); stoneMenu(); }, n ? "ขาย" : "")); }
     g.appendChild(hmTile(ic("world", 28), "ประตูมิติ", `ใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}`, toPage("realm")));
     g.appendChild(hmTile(ic("info", 28), "ซากปริศนา", EX.puzzleReady(B, day) ? "จำสัญลักษณ์ ได้รูน" : "วันนี้ไขแล้ว", () => { closeHero(); puzzleStart(); }, EX.puzzleReady(B, day) ? "!" : "", !EX.puzzleReady(B, day)));
