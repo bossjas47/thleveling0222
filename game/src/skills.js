@@ -126,7 +126,16 @@ export const TIER_NAME = ["ฝึกหัด", "ชำนาญ", "เชี่
 // ผลของระดับ: แรงขึ้น 5% ต่อระดับ · ระดับ 3 มานาลด 20% · ระดับ 6 แรงขึ้นอีก 10% · ระดับ 10 พักสั้นลงอีก 20%
 export const skPow = L => (0.8 + 0.05 * (Math.max(1, L) - 1)) * (L >= 6 ? 1.1 : 1);
 export const skCdK = L => (1 - 0.03 * (Math.max(1, L) - 1)) * (L >= 10 ? 0.8 : 1);
-export const skMp = (def, L) => Math.round((def.mp || 0) * (L >= 3 ? 0.8 : 1));
+/* ---------- ราคามานาตามขั้นของสกิล: % ของหลอดพื้นฐานตามเลเวลร่าง (140 + 3 ต่อเลเวล) ----------
+   เล็ก 4.5% · กลาง 7.5% · ใหญ่ 12% · อัลติ 22% → เลเวล 60 = 14 / 24 / 38 / 70 · ระดับสกิล 3 ขึ้นไปลด 20% */
+export const MP_TIER = { S: 0.045, M: 0.075, L: 0.12, U: 0.22 };
+export const TIER_TH = { S: "เล็ก", M: "กลาง", L: "ใหญ่", U: "อัลติ" };
+export const mpBase = lvl => 140 + 3 * Math.max(0, (lvl || 1) - 1);
+export const tierMp = (t, lvl) => Math.max(1, Math.round((MP_TIER[t] || MP_TIER.M) * mpBase(lvl)));
+export const wsTier = d => (d.ult ? "L" : (d.mp || 0) <= 12 ? "S" : "M");      // ท่าอาวุธ: ท่าไม้ตาย = ใหญ่
+export const skMp = (def, L, lvl) => (def && def.tier ? Math.round(tierMp(def.tier, lvl) * (L >= 3 ? 0.8 : 1)) : 0);
+export const clsMp = (L, lvl) => Math.round(tierMp("S", lvl) * (L >= 3 ? 0.8 : 1));
+export const wsMp = (d, lvl) => tierMp(wsTier(d), lvl);
 export const MILESTONES = { 3: "มานาที่ใช้ลดลง 20%", 6: "แรงขึ้นอีก 10%", 10: "พักสกิลสั้นลงอีก 20%" };
 
 // คำอธิบายสกิลแต่ละช่องตามสายและร่าง
@@ -136,13 +145,17 @@ export function skDef(nation, i, form) {
   return form && P.form ? P.form.skills[i] : P.skills[i];
 }
 export const clsDef = (cls, bag) => (bag ? clsSkill(bag, cls) : (CLASSES[cls] || CLASSES.sword).skill);
-export const CLS_MP = 15;
 export const formReq = nation => (PATHS[nation] && PATHS[nation].form ? PATHS[nation].form.lvl : 0);
 export const formOpen = (bag, nation) => !!(PATHS[nation] && PATHS[nation].form) && empLv(H(bag)) >= formReq(nation);
 
-// มานา: ปัญญายิ่งสูงยิ่งมาก และฟื้นเร็ว
-export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round((140 + 10 * eff(h.st.int || 0) + 3 * Math.max(0, (lvl || 1) - 1) + gearBonus(bag).mp) * Math.max(0.5, 1 + (soulFx(h).mp || 0) / 100)); };
-export const manaRegen = bag => { const h = H(bag); return (4.5 + 0.32 * eff(h.st.int || 0)) * (1 + gearBonus(bag).mpr / 100) * Math.max(0.3, 1 + (soulFx(h).mreg || 0) / 100); };
+// มานา: หลอด = หลอดพื้นฐาน + ปัญญา 6 ต่อแต้ม · ระหว่างสู้ฟื้นช้า (0.8% ของหลอดพื้นฐาน + 0.01% ต่อแต้มปัญญา)
+// ไม่ตีและไม่โดนตี 4 วินาที = นอกการต่อสู้ ฟื้น 8% ของหลอดต่อวินาที · ตีปกติโดนคืนมานา (ดู atkMp)
+export const MP_INT = 6, MP_CALM = 4, MP_CALM_K = 0.08, MPOT_K = 0.4, MPOT_CD = 20;
+export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round((mpBase(lvl) + MP_INT * eff(h.st.int || 0) + gearBonus(bag).mp) * Math.max(0.5, 1 + (soulFx(h).mp || 0) / 100)); };
+export const manaRegen = (bag, lvl) => { const h = H(bag); return (0.008 + 0.0001 * eff(h.st.int || 0)) * mpBase(lvl) * (1 + gearBonus(bag).mpr / 100) * Math.max(0.3, 1 + (soulFx(h).mreg || 0) / 100); };
+export const calmRegen = (bag, lvl) => MP_CALM_K * manaMax(bag, lvl);
+// ตีปกติโดนศัตรู: คืน 1% ของหลอดพื้นฐานต่อการตี 0.5 วินาที (อาวุธตีเร็วได้ต่อครั้งน้อยลงตามสัดส่วน ต่อวินาทีเท่ากัน)
+export const atkMp = (lvl, atkCd) => 0.01 * mpBase(lvl) * Math.max(0.4, Math.min(1.8, (atkCd || 0.5) / 0.5));
 
 // ขีดจำกัดลูกน้องถาวรตามระดับสกิลช่องแรกของสาย
 export const SUMS = { undead: 0, shadow: 1, roach: 3, golem: 4, fire: 5 };

@@ -45,7 +45,9 @@ import * as BL from "./blade.js";
 import { openSoul, soulOpen } from "./soului.js";
 import { openStat, statOpen } from "./statui.js";
 import * as SOUL from "./soul.js";
-import { artInfo, dashDist, heroMods, DASH_MP, gensOf, genRelease, GEN_ROLE, GEN_MAX, genStats } from "./action.js";
+import { artInfo, formMp, secMp, artMp, dashDist, heroMods, DASH_MP, gensOf, genRelease, GEN_ROLE, GEN_MAX, genStats } from "./action.js";
+import * as LD from "./loadout.js";
+import * as PD from "./padui.js";
 
 const world = generateWorld(), origTiles = world.tile.slice(), sim = createSim(world, { fresh: true }), n = world.n;
 const spr = buildSprites(), art = buildArt();
@@ -64,7 +66,8 @@ const terrain = createTerrain(world, art, spr.decor, decorOf);
 let frameNo = 0;
 const act = createAction(sim), hart = buildHeroArt(NATIONS), EA = buildEmperorArt();
 const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, mana: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false, charge: false, art: false }, keys = new Set();
-let stick = null;                        // จอยสติ๊กลอย: { id, x0, y0, x, y } หน่วยพิกเซลจอ
+let stick = null;                        // จอยสติ๊กลอย: { id, x0, y0, x, y, run } หน่วยพิกเซลจอ
+let padCfg = PD.loadPad(), keyCfg = PD.loadKeys(), keyOf = PD.keyMap(keyCfg), shiftOn = false, shiftAt = 0, runTold = false;      // ผังปุ่มและคีย์ที่ตั้งเอง (จำในเครื่อง)
 const fxl = createFxLayer();
 const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
@@ -162,6 +165,7 @@ function resize() {
   const r = cv.getBoundingClientRect();
   dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  padLayout();
 }
 function fit() {
   cam.s = Math.min(cv.width, cv.height) / n * 0.98;
@@ -961,7 +965,9 @@ function drawShotsAndTexts() {
   }
   ctx.globalAlpha = 1;
   if (stick) {
-    ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(stick.x0, stick.y0, 44 * dpr, 0, 6.283); ctx.stroke();
+    const run = !!(act.hero && act.sprint); ctx.lineWidth = 2 * dpr;
+    if (padCfg.run) { ctx.strokeStyle = run ? "rgba(125,255,138,.9)" : "rgba(255,255,255,.18)"; ctx.setLineDash([5 * dpr, 6 * dpr]); ctx.beginPath(); ctx.arc(stick.x0, stick.y0, 70 * dpr, 0, 6.283); ctx.stroke(); ctx.setLineDash([]); }      // วงนอก: ดันเลยเส้นนี้ = วิ่ง
+    ctx.strokeStyle = run ? "rgba(125,255,138,.9)" : "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.arc(stick.x0, stick.y0, 44 * dpr, 0, 6.283); ctx.stroke();
     ctx.fillStyle = "rgba(255,226,120,.6)"; ctx.beginPath(); ctx.arc(stick.x0 + input.mx * 44 * dpr, stick.y0 + input.my * 44 * dpr, 20 * dpr, 0, 6.283); ctx.fill();
   }
 }
@@ -973,7 +979,8 @@ function zoomAt(px, py, k) {
   cam.x = px - (px - cam.x) * k; cam.y = py - (py - cam.y) * k; cam.s = ns;
 }
 const local = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr]; };
-const setStick = p => { const r = 44 * dpr, dx = (p[0] - stick.x0) / r, dy = (p[1] - stick.y0) / r, d = Math.max(1, Math.hypot(dx, dy)); input.mx = dx / d; input.my = dy / d; };
+const setStick = p => { const r = 44 * dpr, dx = (p[0] - stick.x0) / r, dy = (p[1] - stick.y0) / r, q = Math.hypot(dx, dy), d = Math.max(1, q); input.mx = dx / d; input.my = dy / d; stick.run = !!padCfg.run && q > 1.6;      // ดันเลยวงนอก = วิ่งเร็ว
+  if (stick.run && !runTold && act.hero) { runTold = true; toast("ดันจอยสุดขอบ = วิ่งเร็ว (กินมานา) · ปิดได้ที่เมนู > ปุ่ม"); } };
 // ควบคุมหน่วยแบบเกมวางแผน: ลากกรอบเลือกคนของเราได้หลายคน แล้วแตะ (หรือคลิกขวา) จุดหมายให้เดินไปเป็นกลุ่ม
 let squad = [], box = null, selMode = false, form = 0, squadMode = null;
 const FORMS = ["กลุ่ม", "หน้ากระดาน", "ลิ่ม", "วงล้อม"];
@@ -1062,7 +1069,7 @@ function up(e) {
   if (p && downAt && downAt.moved < 8 * dpr && performance.now() - downAt.t < 500) tap(p[0], p[1]);
   downAt = null;
 }
-const dropInput = () => { stick = null; input.mx = input.my = 0; input.attack = input.skill = false; input.path = -1; castQ.length = 0; };      // นิ้วหลุดจากจอแบบไม่มีเหตุการณ์ปล่อย (สลับแอป แจ้งเตือนเด้ง) ต้องไม่ค้าง
+const dropInput = () => { stick = null; input.mx = input.my = 0; input.attack = input.skill = input.charge = false; input.path = -1; castQ.length = 0; shiftOn = false; };      // นิ้วหลุดจากจอแบบไม่มีเหตุการณ์ปล่อย (สลับแอป แจ้งเตือนเด้ง) ต้องไม่ค้าง
 cv.addEventListener("lostpointercapture", e => { if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; } });
 window.addEventListener("blur", dropInput); document.addEventListener("visibilitychange", () => { if (document.hidden) { dropInput(); if (net && me >= 0) saveBag(); } }); window.addEventListener("pagehide", () => { if (net && me >= 0) saveBag(); });
 cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", e => { if (stick && stick.id === e.pointerId) { stick = null; input.mx = input.my = 0; } ptrs.delete(e.pointerId); downAt = null; });
@@ -1336,8 +1343,8 @@ const STAT_MOBS = ["goblin", "orc", "wolf", "hound", "stormknight", "bloodknight
 function openStatUI(back) {
   const B = act.bag, h = HN.H(B), p = act.hero, nat = p ? p.nation : me >= 0 ? me : 0, cls = p ? p.cls : "sword", C = CLASSES[cls] || CLASSES.sword;
   const atkCd = C.atk.cd * BL.wmSpd(BL.wmLv(h, cls)), cat = t => { const c = SK.catOf(t); return c === "summon" ? "sum" : c === "buff" || c === "support" ? "buff" : "blast"; };
-  const skills = () => { const ph = HN.CLS_PH[cls] === undefined ? 1 : HN.CLS_PH[cls], d = SK.clsDef(cls, B), L = Math.max(1, SK.skLv(B, SK.CLS)), out = [{ n: "ตีปกติ", t: C.name, ph, cd: atkCd, cat: "atk" }, { n: d.name, t: "สกิลอาชีพ", ph, cd: d.cd * SK.skCdK(L), mp: SK.CLS_MP, cat: d.type === "heal" || d.type === "guard" ? "buff" : "blast" }];
-    for (let i = 0; i < 4; i++) { const df = SK.skDef(nat, i, null), l = SK.skLv(B, i); if (df) out.push({ n: df.name, t: l ? `สกิลเผ่า ระดับ ${l}` : "สกิลเผ่า (ยังไม่ปลด)", ph: HN.NAT_PH[nat] ? HN.NAT_PH[nat][0] : 1, cd: df.cd * SK.skCdK(Math.max(1, l)), mp: SK.skMp(df, Math.max(1, l)), cat: cat(df.type) }); }
+  const skills = () => { const ph = HN.CLS_PH[cls] === undefined ? 1 : HN.CLS_PH[cls], d = SK.clsDef(cls, B), L = Math.max(1, SK.skLv(B, SK.CLS)), lv = p ? p.lvl : SK.empLv(h), out = [{ n: "ตีปกติ", t: C.name, ph, cd: atkCd, cat: "atk" }, { n: d.name, t: "สกิลอาชีพ", ph, cd: d.cd * SK.skCdK(L), mp: SK.clsMp(L, lv), cat: d.type === "heal" || d.type === "guard" ? "buff" : "blast" }];
+    for (let i = 0; i < 4; i++) { const df = SK.skDef(nat, i, null), l = SK.skLv(B, i); if (df) out.push({ n: df.name, t: l ? `สกิลเผ่า ระดับ ${l}` : "สกิลเผ่า (ยังไม่ปลด)", ph: HN.NAT_PH[nat] ? HN.NAT_PH[nat][0] : 1, cd: df.cd * SK.skCdK(Math.max(1, l)), mp: SK.skMp(df, Math.max(1, l), lv), cat: cat(df.type) }); }
     return out; };
   openStat({ bag: B, h, cls, lvl: p ? p.lvl : SK.empLv(h), clsName: C.name, natName: PATHS[nat].race || PATHS[nat].name, speed: C.speed * (PATHS[nat].spd || 1), atkCd, skills,
     mobs: STAT_MOBS.filter(k => MONSTERS[k]).map(k => [MONSTERS[k].name, MONSTERS[k].speed]), dash: dashDist,
@@ -1528,7 +1535,7 @@ function unrule() { me = -1; $("ctl").style.display = "none"; $("res").innerHTML
 $("flag").onclick = () => { if (me >= 0 && !act.hero) grandMenu(); };
 tapBtn("bAwk", () => { input.awake = true; setTimeout(() => { input.awake = false; }, 150); });
 tapBtn("bMount", () => { if (!act.hero || act.cave || !EX.mountOf(act.bag) || (act.swim && !EX.mountDef(act.bag).swim)) return; act.mounted = !act.mounted; });
-act.onSkill = nm => { toast(`ปลดล็อก "${nm}" แล้ว · แตะจุดแดง + บนปุ่มสกิลเพื่อเรียน`, "good"); saveBag(); sfx("level"); };
+act.onSkill = nm => { toast(`ปลดล็อก "${nm}" แล้ว · เรียนได้ที่เมนู > สกิล (จุดแดงบนปุ่ม = เรียน/อัปได้)`, "good"); saveBag(); sfx("level"); };
 // เผาป่า ถล่มภูเขา ทำลายสิ่งก่อสร้าง: ส่งเป็นคำสั่งโลก (เซิร์ฟเวอร์จำกัดความถี่ ทุกคนเห็นแผนที่เปลี่ยนเหมือนกัน)
 let burnAt = 0, crushAt = 0;
 act.onBurn = (x, y, r) => { const t = performance.now(); if (t - burnAt < 1300 || me < 0 || act.cave) return; burnAt = t; order({ type: "burn", nation: me, x: +x.toFixed(1), y: +y.toFixed(1), r: Math.min(7, +r.toFixed(1)) }, () => {}); };
@@ -1576,104 +1583,137 @@ function reincarnate() {                           // ร่างตาย: เ
     adults.map(q => ({ html: `<b>${q.name}</b><span>${q.sex === "M" ? "ชาย" : "หญิง"} ${Math.floor(ageYears(sim, q))} ปี${q.cls ? ` · ${CLASSES[q.cls].name} ลว.${q.lvl}` : ""}</span>`, fn: () => possess(q) })),
     () => {});
 }
-/* ---------- ปุ่มแบบ MOBA: แตะ = ใช้กับเป้าที่ใกล้สุด · ลากออกจากปุ่ม = เล็งทิศ ปล่อยนิ้วเพื่อใช้ · จุดแดง + = อัปสกิล ---------- */
-const hold = (id, key) => { const b = $(id); b.addEventListener("pointerdown", e => { e.preventDefault(); input[key] = true; }); for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => { input[key] = false; }); };
-hold("bAtk", "attack");
-const SLOT_BTN = [["bS0", 0], ["bS1", 1], ["bS2", 2], ["bS3", 3], ["bSk", SK.CLS]];
-const aims = new Map();                              // นิ้วที่กดปุ่มสกิลค้างอยู่ (หลายนิ้วพร้อมกันได้) · pointerId → { slot, x0, y0, dx, dy, far }
+/* ---------- ปุ่มต่อสู้: สกิล 2 ชุด ชุดละ 4 ช่อง + ปุ่มอัลติ · แตะ = ใช้กับเป้าที่ใกล้สุด · ลากออกจากปุ่ม = เล็งทิศ · กดค้าง = ดูรายละเอียด ---------- */
+const SLOT_IDS = ["bS0", "bS1", "bS2", "bS3", "bUlt"];            // ช่อง 1-4 ของชุดที่ใช้อยู่ + ปุ่มอัลติ
+const aims = new Map();                              // นิ้วที่กดปุ่มสกิลค้างอยู่ (หลายนิ้วพร้อมกันได้) · pointerId → { r, x0, y0, dx, dy, far }
 const dropAims = () => { for (const d of aims.values()) clearTimeout(d.timer); aims.clear(); };
 const castQ = [];                                    // กดหลายสกิลในเฟรมเดียว: ต่อคิวไว้ใช้เฟรมถัดไป
 const mouse = { x: 0, y: 0, at: -1e9 };              // เมาส์บนจอ (คอม): กดคีย์สกิลแล้วเล็งไปทางเมาส์
 cv.addEventListener("pointermove", e => { if (e.pointerType === "mouse") { const [x, y] = local(e); mouse.x = x; mouse.y = y; mouse.at = performance.now(); } });
 const mouseAim = () => { const h = act.hero; if (!h || performance.now() - mouse.at > 4000) return null; return { x: mouse.x - (cam.x + h.x * cam.s), y: mouse.y - (cam.y + (h.y - 0.6) * cam.s) }; };
-let wpage = 0;                                       // หน้าปุ่มสกิล: 0 = สกิลสาย · 1 = สกิลอาวุธ (ปุ่มใหญ่ทั้ง 4 กลายเป็นท่า 2-5 ของอาวุธ)
-const wj = slot => (wpage && slot !== SK.CLS ? slot + 1 : 0);
-const infoOf = slot => { const j = wj(slot); return j ? wslot(act, j) : slotInfo(act, slot); };
-const castNow = (slot, aim) => { const j = wj(slot); if (j) input.wsk = j; else if (slot === SK.CLS) input.skill = true; else input.path = slot; input.aim = aim || null; };
-const cast = (slot, aim) => { if (input.path >= 0 || input.skill || input.wsk) castQ.push([slot, aim]); else castNow(slot, aim); };
-function setPage(v) { wpage = v; $("pad").classList.toggle("wpage", !!v); }
-function lockMsg(i) {
-  if (wj(i)) return `ท่านี้ปลดที่เลเวลจักรพรรดิ ${WS_REQ[wj(i)]}`;
-  const why = SK.skWhy(act.bag, i);
-  return why === "" ? "ยังไม่ได้เรียนสกิลนี้ · แตะจุดแดง + บนปุ่มเพื่อเรียน" : why === "แต้มสกิลไม่พอ" ? "ยังไม่ได้เรียน · ต้องมีแต้มสกิล (ได้ทุกครั้งที่เลเวลอัป)" : why;
+let ldPage = 0;                                      // ชุดที่เปิดอยู่ตอนไม่มีอาวุธรอง · มีอาวุธรอง: ชุด 1 = อาวุธหลัก ชุด 2 = อาวุธรอง
+const baseCls = () => act.base || act.hero.cls;
+const altCls = () => { if (act.wcls) return act.wcls; const h = HN.H(act.bag), b = baseCls(); return h.cls2 && CLASSES[h.cls2] && h.cls2 !== b ? h.cls2 : null; };
+const setCls = s => (s === 1 && altCls()) || baseCls();             // อาวุธของชุด s
+const curSet = () => (!act.hero ? 0 : act.wcls ? 1 : altCls() ? 0 : ldPage);
+const refAt = k => { if (!act.hero) return null; const L = LD.ldOf(HN.H(act.bag)); return k === 4 ? L.u : L.s[curSet()][k]; };
+const infoRef = r => { const R = LD.refOf(r, SK.CLS); return !R || !act.hero ? null : R.kind === "w" ? wslot(act, R.i) : slotInfo(act, R.i); };
+const castNow = (r, aim) => { const R = LD.refOf(r, SK.CLS); if (!R) return; if (R.kind === "w") input.wsk = R.i; else if (R.kind === "cls") input.skill = true; else input.path = R.i; input.aim = aim || null; };
+const cast = (r, aim) => { if (input.path >= 0 || input.skill || input.wsk) castQ.push([r, aim]); else castNow(r, aim); };
+function lockMsg(r) {
+  const R = LD.refOf(r, SK.CLS); if (!R) return "ช่องนี้ว่าง · ใส่สกิลได้ที่เมนู > ปุ่ม";
+  if (R.kind === "w") return `ท่านี้ปลดที่เลเวลจักรพรรดิ ${WS_REQ[R.i]}`;
+  const why = SK.skWhy(act.bag, R.i);
+  return why === "" ? "ยังไม่ได้เรียนสกิลนี้ · เรียนได้ที่เมนู > สกิล" : why === "แต้มสกิลไม่พอ" ? "ยังไม่ได้เรียน · ต้องมีแต้มสกิล (ได้ทุกครั้งที่เลเวลอัป)" : why;
 }
-// กดค้างที่ปุ่ม = ดูรายละเอียดสกิล (ปล่อยแล้วไม่ใช้) · ปุ่มที่ยังล็อกแตะแล้วบอกวิธีปลด
-function showTip(slot) {
-  const inf = act.hero && infoOf(slot); if (!inf || !inf.def) return;
-  if (wj(slot)) { const d = inf.def; $("sktip").innerHTML = `<b>${d.name}</b> · ${CLASSES[act.hero.cls].name} ท่า ${wj(slot) + 1}${d.ult ? " (ท่าไม้ตาย)" : ""}<br>${d.desc}<br><i>มานา ${d.mp} · พัก ${d.cd} วิ${d.st ? ` · ใส่สถานะ${STATUS[d.st].name}` : ""}</i>${inf.open ? "" : `<br>${lockMsg(slot)}`}`; $("sktip").style.display = "block"; return; }
-  const d = inf.def, L = inf.L, Lx = Math.max(1, L), desc = slot === SK.CLS ? CLS_DESC[d.type] || "" : d.desc || "";
-  $("sktip").innerHTML = `<b>${d.name}</b> · ${L ? `ระดับ ${L}/${SK.SK_MAX}` : "ยังไม่ได้เรียน"}<br>${desc}<br><i>มานา ${inf.mp}${d.cd ? ` · พัก ${Math.round(d.cd * SK.skCdK(Lx) * 10) / 10} วิ` : ""}</i>${inf.open ? "" : `<br>${lockMsg(slot)}`}`;
-  $("sktip").style.display = "block";
+// ใช้สกิลในช่อง: ล็อกอยู่ = บอกวิธีปลด · ยังไม่ได้เรียนแต่เรียนได้แล้ว = เปิดหน้าสกิลให้เลย
+function useRef(r, aim) {
+  if (!act.hero) return; const inf = infoRef(r); if (!inf) return toast(lockMsg(r));
+  if (!inf.open) { const R = LD.refOf(r, SK.CLS); if (R.kind !== "w" && SK.skWhy(act.bag, R.i) === "") { toast("สกิลนี้เรียนได้แล้ว · เปิดหน้าสกิลให้"); return openHero("skill"); } return toast(lockMsg(r)); }
+  cast(r, aim);
+}
+// กดค้างที่ปุ่ม = ดูรายละเอียดสกิล (ปล่อยแล้วไม่ใช้)
+function showTip(r) {
+  const R = LD.refOf(r, SK.CLS), inf = R && infoRef(r); if (!inf || !inf.def) return; const d = inf.def; let t;
+  if (R.kind === "w") t = `<b>${d.name}</b> · ${CLASSES[act.hero.cls].name} ท่า ${R.i + 1}${d.ult ? " (ท่าไม้ตาย)" : ""}<br>${d.desc}<br><i>มานา ${inf.mp} (${SK.TIER_TH[SK.wsTier(d)]}) · พัก ${d.cd} วิ${d.st ? ` · ใส่สถานะ${STATUS[d.st].name}` : ""}</i>`;
+  else { const L = inf.L, Lx = Math.max(1, L), desc = R.kind === "cls" ? CLS_DESC[d.type] || "" : d.desc || "";
+    t = `<b>${d.name}</b> · ${L ? `ระดับ ${L}/${SK.SK_MAX}` : "ยังไม่ได้เรียน"}<br>${desc}<br><i>มานา ${inf.mp}${d.tier ? ` (${SK.TIER_TH[d.tier]})` : ""}${d.cd ? ` · พัก ${Math.round(d.cd * SK.skCdK(Lx) * 10) / 10} วิ` : ""}</i>`; }
+  $("sktip").innerHTML = t + (inf.open ? "" : `<br>${lockMsg(r)}`); $("sktip").style.display = "block";
 }
 const hideTip = () => { $("sktip").style.display = "none"; };
-for (const [id, slot] of SLOT_BTN) {
+SLOT_IDS.forEach((id, k) => {
   const b = $(id);
   b.addEventListener("pointerdown", e => {
     e.preventDefault(); unlock(); if (!act.hero) return;
-    if (e.target.classList && e.target.classList.contains("up") && !wj(slot)) return upSkill(slot);
-    const d = { id: e.pointerId, slot, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, far: false, tip: false }; aims.set(e.pointerId, d);
-    d.timer = setTimeout(() => { if (aims.get(d.id) === d && !d.far) { d.tip = true; showTip(slot); } }, 450);
+    const d = { id: e.pointerId, r: refAt(k), x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, far: false, tip: false }; aims.set(e.pointerId, d);      // จำสกิลตอนนิ้วแตะ สลับชุดระหว่างกดก็ยังใช้ท่าเดิม
+    d.timer = setTimeout(() => { if (aims.get(d.id) === d && !d.far) { d.tip = true; showTip(d.r); } }, 450);
     try { b.setPointerCapture(e.pointerId); } catch { /* บางเครื่องไม่รองรับ */ }
   });
   b.addEventListener("pointermove", e => { const d = aims.get(e.pointerId); if (!d) return; d.dx = e.clientX - d.x0; d.dy = e.clientY - d.y0; d.far = Math.hypot(d.dx, d.dy) > 16; b.classList.toggle("aim", d.far); if (d.far && d.tip) { d.tip = false; hideTip(); } });
   const end = cancel => e => {
     const d = aims.get(e.pointerId); if (!d) return; aims.delete(e.pointerId); clearTimeout(d.timer); b.classList.remove("aim");
     if (d.tip) return hideTip(); if (cancel || !act.hero) return;
-    const inf = infoOf(d.slot); if (!inf) return; if (!inf.open) return toast(lockMsg(d.slot));
-    cast(d.slot, d.far ? { x: d.dx, y: d.dy } : mouseAim());
+    useRef(d.r, d.far ? { x: d.dx, y: d.dy } : mouseAim());
   };
-  b.addEventListener("pointerup", end(false)); b.addEventListener("pointercancel", end(true));
+  b.addEventListener("pointerup", end(false)); b.addEventListener("pointercancel", end(true)); b.addEventListener("contextmenu", e => e.preventDefault());
+});
+// สลับชุดสกิล: มีอาวุธรอง = สลับอาวุธไปด้วย · ไม่มี = สลับหน้าเฉย ๆ
+function swapSet() {
+  if (!act.hero) return; hideTip();
+  if (altCls()) { if (act.swapCd > 0) return toast(`สลับอาวุธได้อีกใน ${Math.ceil(act.swapCd)} วิ`); input.swap = true; }
+  else ldPage ^= 1;
 }
-$("bSp").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; const P = PATHS[act.hero.nation]; if (P.form && !SK.formOpen(act.bag, act.hero.nation)) return toast(`${P.form.name}ปลดที่เลเวลจักรพรรดิ ${SK.formReq(act.hero.nation)}`); input.alt = true; });
+$("bSet").addEventListener("pointerdown", e => { e.preventDefault(); unlock(); swapSet(); });
+// ปุ่มโจมตี: แตะ/กดค้าง = ตี · ปัดขึ้น = สลับชุด · ลากลง = ชาร์จ ปล่อยนิ้วแล้วออกท่า
+const canCharge = () => !!(act.hero && BL.CHARGE[act.hero.cls] && !act.form);
+{ const b = $("bAtk"); let g = null;
+  const end = e => { if (!g || e.pointerId !== g.id) return; g = null; input.attack = false; input.charge = false; };
+  b.addEventListener("pointerdown", e => { if (e.button > 0) return; e.preventDefault(); unlock(); if (!act.hero) return; g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, sw: false }; input.attack = true; try { b.setPointerCapture(e.pointerId); } catch { /* บางเครื่องไม่รองรับ */ } });
+  b.addEventListener("pointermove", e => {
+    if (!g || e.pointerId !== g.id || g.sw) return; const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    if (dy < -36 && -dy > Math.abs(dx)) { g.sw = true; input.attack = input.charge = false; swapSet(); }
+    else if (dy > 28 && dy > Math.abs(dx) && !input.charge && canCharge()) { input.charge = true; input.attack = false; }
+  });
+  for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(k, end);
+  b.addEventListener("contextmenu", e => e.preventDefault()); }
+function useSp() { if (!act.hero) return; const P = PATHS[act.hero.nation]; if (P.form && !SK.formOpen(act.bag, act.hero.nation)) return toast(`${P.form.name}ปลดที่เลเวลจักรพรรดิ ${SK.formReq(act.hero.nation)}`); input.alt = true; }
+$("bSp").addEventListener("pointerdown", e => { e.preventDefault(); useSp(); });
 tapBtn("bPot", () => { input.potion = true; });
 $("bDash").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) input.dash = true; });          // แดช
-$("bRun").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; runOn = !runOn; input.sprint = runOn; toast(runOn ? "วิ่งเร็ว: เปิด (กินมานา)" : "วิ่งเร็ว: ปิด"); });
 tapBtn("bMp", () => { input.mana = true; });
-{ const b = $("bCh"), on = e => { e.preventDefault(); if (act.hero) input.charge = true; }, off = () => { input.charge = false; };      // ชาร์จ: กดค้างแล้วปล่อย
-  b.addEventListener("pointerdown", on); for (const k of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(k, off); b.addEventListener("contextmenu", e => e.preventDefault()); }
 $("bArt").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) { input.art = true; input.aim = mouseAim(); } });
-$("bPg").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; setPage(wpage ? 0 : 1); hideTip(); });
-$("bWs").addEventListener("pointerdown", e => { e.preventDefault(); if (!act.hero) return; if (!HN.H(act.bag).cls2 && !act.wcls) { toast("เลือกอาวุธรองก่อน (เมนู > สกิล)"); return openHero("skill"); } input.swap = true; });
 tapBtn("bRally", () => rallyNow());
 $("hudface").onclick = () => openHero();
 $("hmx").onclick = () => closeHero();
 $("hmenu").addEventListener("pointerdown", e => { if (e.target === $("hmenu")) closeHero(); });
-const SKILLKEY = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: SK.CLS, KeyK: SK.CLS }, WKEY = { Digit6: 1, Digit7: 2, Digit8: 3, Digit9: 4 };
+/* ---------- ผังปุ่ม: ขนาด มือซ้าย ลากวางเอง (จำไว้ในเครื่องนี้) ---------- */
+function padLayout() { const st = $("stage"), k = PD.layoutPad(padCfg, st.clientWidth, st.clientHeight, id => $(id)); $("pad").style.setProperty("--k", k.toFixed(3)); st.classList.toggle("lefty", !!padCfg.left); }
+let padEditOff = null;
+function padEditStart() {
+  if (padEditOff || !act.hero) return; const st = $("stage"); closeHero(); hideTip(); dropAims();
+  st.classList.add("padedit"); $("padbar").style.display = "flex";
+  padEditOff = PD.padEditor(st, padCfg, () => st.clientWidth, () => st.clientHeight, padLayout);
+}
+function padEditEnd() { if (!padEditOff) return; padEditOff(); padEditOff = null; $("stage").classList.remove("padedit"); $("padbar").style.display = "none"; PD.savePad(padCfg); padLayout(); }
+$("padok").onclick = () => { padEditEnd(); openHero("pad"); };
+$("padrs").onclick = () => { padCfg.pos = {}; PD.savePad(padCfg); padLayout(); };
+/* ---------- คีย์บอร์ด: ตั้งเองได้ที่เมนู > ปุ่ม · Shift แตะ = แดช กดค้าง = วิ่ง ---------- */
 const KEYMAP = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 function keyMove() { let x = 0, y = 0; for (const k of keys) if (KEYMAP[k]) { x += KEYMAP[k][0]; y += KEYMAP[k][1]; } if (!stick) { input.mx = x; input.my = y; } }
+let keyCap = null;                                   // หน้าตั้งปุ่ม: รอผู้เล่นกดคีย์ใหม่ให้คำสั่งนี้
+window.addEventListener("keydown", e => {            // ตอนตั้งคีย์: จับคีย์ก่อนทุกอย่าง
+  if (!keyCap) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
+  const id = keyCap; keyCap = null;
+  if (e.code === "Escape") toast("ยกเลิกการตั้งคีย์");
+  else if (PD.keyFixed(e.code)) toast(`คีย์ ${PD.keyName(e.code)} ใช้เดิน วิ่ง หรือออกอยู่แล้ว ตั้งให้คำสั่งอื่นไม่ได้`);
+  else { PD.bindKey(keyCfg, id, e.code); PD.saveKeys(keyCfg); keyOf = PD.keyMap(keyCfg); toast(`ตั้งคีย์ ${PD.keyName(e.code)} แล้ว`); }
+  if ($("hmenu").style.display === "flex") openHero("pad");
+}, true);
+const KEYDO = {
+  chg: () => { if (canCharge()) input.charge = true; },
+  s0: () => useRef(refAt(0), mouseAim()), s1: () => useRef(refAt(1), mouseAim()), s2: () => useRef(refAt(2), mouseAim()), s3: () => useRef(refAt(3), mouseAim()), ult: () => useRef(refAt(4), mouseAim()),
+  set: swapSet, sp: useSp, dash: () => { input.dash = true; }, pot: () => { input.potion = true; }, mpot: () => { input.mana = true; }, art: () => { input.art = true; input.aim = mouseAim(); },
+  cls: () => useRef("c", mouseAim()), w1: () => useRef("w1", mouseAim()), w2: () => useRef("w2", mouseAim()), w3: () => useRef("w3", mouseAim()), w4: () => useRef("w4", mouseAim()),
+  rally: () => rallyNow(), awk: () => $("bAwk").click(), mount: () => $("bMount").click(), menu: () => { if ($("hmenu").style.display === "flex") closeHero(); else openHero(); },
+};
 window.addEventListener("keydown", e => {
   if (!act.hero || soulOpen() || statOpen() || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
-  if (KEYMAP[e.code]) { keys.add(e.code); keyMove(); e.preventDefault(); }
-  else if (e.code === "Space" || e.code === "KeyJ") { input.attack = true; e.preventDefault(); }
-  else if (e.repeat) return;
-  else if (e.code in SKILLKEY) { const i = SKILLKEY[e.code], inf = infoOf(i); if (inf && !inf.open) toast(lockMsg(i)); else cast(i, mouseAim()); }
-  else if (e.code in WKEY) { const j = WKEY[e.code], inf = wslot(act, j); if (inf && !inf.open) toast(`ท่านี้ปลดที่เลเวลจักรพรรดิ ${inf.req}`); else { input.wsk = j; input.aim = mouseAim(); } }
-  else if (e.code === "KeyX") $("bPg").dispatchEvent(new PointerEvent("pointerdown"));
-  else if (e.code === "KeyZ") $("bWs").dispatchEvent(new PointerEvent("pointerdown"));
-  else if (e.code === "KeyT" || e.code === "KeyE") $("bSp").dispatchEvent(new PointerEvent("pointerdown"));
-  else if (e.code === "KeyQ") input.potion = true;
-  else if (e.code === "ShiftLeft" || e.code === "ShiftRight") { input.sprint = true; }
-  else if (e.code === "KeyL" || e.code === "KeyH") input.dash = true;
-  else if (e.code === "KeyV") input.mana = true;
-  else if (e.code === "KeyC") input.charge = true;
-  else if (e.code === "KeyB") { input.art = true; input.aim = mouseAim(); }
-  else if (e.code === "KeyF") $("bAwk").click();
-  else if (e.code === "KeyG") $("bMount").click();
-  else if (e.code === "KeyR") rallyNow();
-  else if (e.code === "KeyM" || e.code === "Tab") { e.preventDefault(); if ($("hmenu").style.display === "flex") closeHero(); else openHero(); }
-  else if (e.code === "Escape") { if ($("hmenu").style.display === "flex") closeHero(); else unpossess(); }
+  if (KEYMAP[e.code]) { keys.add(e.code); keyMove(); e.preventDefault(); return; }
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") { if (!shiftOn) { shiftOn = true; shiftAt = performance.now(); } return; }
+  if (e.code === "Escape") { if (padEditOff) padEditEnd(); else if ($("hmenu").style.display === "flex") closeHero(); else unpossess(); return; }
+  const id = keyOf[e.code]; if (!id) return; e.preventDefault();
+  if (id === "atk") { input.attack = true; return; }
+  if (!e.repeat && KEYDO[id]) KEYDO[id]();
 });
 window.addEventListener("keyup", e => {
-  if (KEYMAP[e.code]) { keys.delete(e.code); keyMove(); }
-  else if (e.code === "Space" || e.code === "KeyJ") input.attack = false;
-  else if (e.code === "KeyC") input.charge = false;
-  else if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.sprint = runOn;
+  if (KEYMAP[e.code]) { keys.delete(e.code); keyMove(); return; }
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") { if (shiftOn && performance.now() - shiftAt < 220 && act.hero) input.dash = true; shiftOn = false; return; }
+  const id = keyOf[e.code]; if (id === "atk") input.attack = false; else if (id === "chg") input.charge = false;
 });
-let runOn = false;
 
 /* ---------- หน้าจอฮีโร่ ---------- */
 const HERO_UI = ["hud", "pad", "combo", "leave", "hint", "bBag", "bHunt", "bHome", "bAwk", "bMount", "bRally", "rallybar", "hmenu", "mini", "minilab", "bParty", "raid", "bWeek"];
-function heroUiOff() { for (const id of HERO_UI) $(id).style.display = "none"; if ($("wrap").classList.contains("hero")) { $("wrap").classList.remove("hero"); resize(); } dropAims(); rallyOpen = false; $("rallybar")._k = ""; }
+function heroUiOff() { for (const id of HERO_UI) $(id).style.display = "none"; if ($("wrap").classList.contains("hero")) { $("wrap").classList.remove("hero"); resize(); } dropAims(); hideTip(); padEditEnd(); rallyOpen = false; $("rallybar")._k = ""; }
 function faceInto(c, p) { const g = c.getContext("2d"), sh = (EA[p.sex === "F" ? "F" : "M"] || EA.M)[p.nation] || EA.M[0]; g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.drawImage(sh, 2, 0, 20, 20, 0, 0, c.width, c.height); }
 function heroUiInit() {
   $("bHome").innerHTML = ic("home", 26); $("bRally").innerHTML = `${ic("troop", 26)}<b class="bd" style="display:none"></b>`;
@@ -1712,25 +1752,31 @@ function renderHud() {
   const tr = troopsOut(act), sums = act.allies.filter(u => u.src).length;
   setT($("hudbag"), "t", `${ic("gold")}<b>${Math.floor(B.gold)}</b>${tr ? ` ${ic("troop")}<b>${tr}</b>` : ""}${sums ? ` ${ic("skill")}<b>${sums}</b>` : ""}${act.stored ? ` · เงาในร่าง <b>${act.stored}</b>` : ""}${act.fell ? ` · เงาล้ม <b>${act.fell}</b>` : ""}`, v => { $("hudbag").innerHTML = v; });
   if (now - badgeAt > 1000) { badgeAt = now; badges = heroBadges(); const t = badges.char + badges.skill + badges.army + badges.adv, bd = $("bHunt").querySelector(".bd"); if (bd) { bd.style.display = t ? "" : "none"; bd.textContent = t > 99 ? "99+" : t; } }
-  for (const [id, slot] of SLOT_BTN) { const j = wj(slot), inf = j ? wslot(act, j) : slotInfo(act, slot); if (inf) skBtn($(id), inf, slot === SK.CLS || j ? 7 : p.nation, j ? `ลว.${WS_REQ[j]}` : E < SK.SK_REQ[slot] ? `ลว.${SK.SK_REQ[slot]}` : "เรียน", !j && !SK.skWhy(B, slot)); }
-  skBtn($("bPg"), { def: { type: wpage ? SK.skDef(p.nation, 0, null).type : "sword", name: wpage ? "สกิลสาย" : "สกิลอาวุธ" }, open: true, cd: 0, mp: 0, on: !!wpage }, wpage ? p.nation : 7, "", false);
-  { const c2 = h.cls2 && CLASSES[h.cls2] ? h.cls2 : null; skBtn($("bWs"), { def: { type: "swap", name: act.wcls ? `กลับ${CLASSES[act.base].name}` : c2 ? `เป็น${CLASSES[c2].name}` : "อาวุธรอง" }, open: true, cd: act.swapCd, mp: 0, on: !!act.wcls }, 7, "", false); }
+  { const s = curSet(), L = LD.ldOf(h);                                                       // ช่องสกิล 4 ช่องของชุดที่ใช้อยู่ + ปุ่มอัลติ
+    SLOT_IDS.forEach((id, k) => { const r = k === 4 ? L.u : L.s[s][k], b = $(id), R = LD.refOf(r, SK.CLS), inf = R && infoRef(r);
+      setT(b, "w", R && R.kind === "w" ? 1 : 0, v => b.classList.toggle("w", !!v));
+      if (!inf) return skBtn(b, { def: null, open: false, cd: 0, mp: 0 }, 7, "ว่าง", false);
+      skBtn(b, inf, R.kind === "path" ? p.nation : 7, R.kind === "w" ? `ลว.${WS_REQ[R.i]}` : E < SK.SK_REQ[R.i] ? `ลว.${SK.SK_REQ[R.i]}` : "เรียน", R.kind !== "w" && !SK.skWhy(B, R.i)); });
+    const b = $("bSet"), alt = altCls(), nx = alt ? CLASSES[act.wcls ? act.base : alt] : null;                    // ปุ่มชุด: บอกชุดที่ใช้อยู่และอาวุธที่จะสลับไป
+    setT(b, "t", `${s}|${nx ? nx.name : ""}`, () => { b.innerHTML = `<i class="cdv"></i><b>ชุด ${s + 1}</b><small>⇄ ${nx ? nx.name : `ชุด ${2 - s}`}</small>`; });
+    setT(b, "cd", act.swapCd > 0 ? Math.min(1, act.swapCd / SWAP_CD).toFixed(2) : "0", v => b.style.setProperty("--cd", v)); }
   { const c = $("combo"), on = act.now < act.cmbT && act.hitN >= 2, st = act.now - act.chain.t < 3 ? act.chain.step : 0, fin = act.now < act.finT ? act.finName : "";
     setT(c, "t", on || fin || st ? `${on ? `${act.hitN} ฮิต` : ""}${st ? `<small>คอมโบขั้น ${st} · แรง ×${CHAIN_K[st].toFixed(2)}</small>` : ""}${fin ? `<em>${fin}!</em>` : ""}` : "", v => { c.innerHTML = v; c.style.display = v ? "block" : "none"; }); }
   { const b = $("bSp"), P = PATHS[p.nation]; let inf = null, lockT = "";
     if (P.id === "shadow") { const out = act.allies.some(u => u.src && u.src.sum === "shadow"); inf = { def: { type: "soul", name: out ? "เก็บเงา" : !act.stored && act.fell ? `เงาล้ม ${act.fell}` : "ปล่อยเงา" }, open: true, cd: 0, mp: 0 }; }
-    else if (P.form) { inf = { def: { type: P.id === "dragon" ? "wing" : "paw", name: act.form ? "คืนร่าง" : P.form.name }, open: SK.formOpen(B, p.nation), cd: act.formCd, mp: act.form ? 0 : P.form.mp || 0, on: !!act.form }; lockT = `ลว.${SK.formReq(p.nation)}`; }
+    else if (P.form) { inf = { def: { type: P.id === "dragon" ? "wing" : "paw", name: act.form ? "คืนร่าง" : P.form.name }, open: SK.formOpen(B, p.nation), cd: act.formCd, mp: act.form ? 0 : formMp(act, P), on: !!act.form }; lockT = `ลว.${SK.formReq(p.nation)}`; }
     setT(b, "show", inf ? "block" : "none", v => { b.style.display = v; });
     if (inf) skBtn(b, inf, p.nation, lockT, false); }
   setT($("bAtk"), "ic", act.form || "h", v => { $("bAtk").querySelector(".ico").style.backgroundImage = `url(${skillIcon(v === "h" ? "sword" : "claw", v === "h" ? 7 : p.nation)})`; });
   setT($("bPot"), "n", act.bag.potions, v => { $("potn").textContent = v; $("bPot").classList.toggle("lock", !v); });
   setT($("bMp"), "n", act.bag.mpots || 0, v => { $("mpn").textContent = v; $("bMp").classList.toggle("lock", !v); });
-  { const b = $("bCh"), C = BL.CHARGE[p.cls], wL = BL.wmLv(h, p.cls), lv = BL.chargeLv(act.chg, wL), sec = lv === 2 && wL >= BL.WM_SECRET && !(act.secCd > 0) && act.mp >= BL.SECRET_MP;      // ปุ่มชาร์จ
-    setT(b, "show", C && !act.form ? "block" : "none", v => { b.style.display = v; });
-    if (C && !act.form) skBtn(b, { def: { type: C.icon, name: act.chg > 0 ? (sec ? "ท่าลับ!" : lv ? `ชาร์จ ${lv}` : "ชาร์จ…") : "ชาร์จ" }, open: true, cd: act.chgCd > 0 && !(act.chg > 0) ? act.chgCd : 0, mp: 0, on: lv > 0 }, 7, "", false); }
-  { const b = $("bDash"), L = dashDist(heroMods(act, p).speed);                                                    // แดช · วิ่งเร็ว
-    skBtn(b, { def: { type: "dash", name: `แดช ${L.toFixed(1)}` }, open: true, cd: Math.max(0, act.dashCd || 0), mp: DASH_MP }, act.mp >= DASH_MP ? 7 : 0, "", false);
-    const r = $("bRun"); skBtn(r, { def: { type: "wing", name: runOn ? "วิ่ง: เปิด" : "วิ่งเร็ว" }, open: true, cd: 0, mp: 0, on: !!act.sprint }, 7, "", false); r.classList.toggle("on", runOn); }
+  setT($("bMp"), "cd", act.mpotCd > 0 ? Math.min(1, act.mpotCd / SK.MPOT_CD).toFixed(2) : "0", v => $("bMp").style.setProperty("--cd", v));      // ยามานาพัก 20 วิ
+  { const b = $("bAtk"), C = !act.form && BL.CHARGE[p.cls], wL = C ? BL.wmLv(h, p.cls) : 0, lv = C ? BL.chargeLv(act.chg, wL) : 0, sec = lv === 2 && wL >= BL.WM_SECRET && !(act.secCd > 0) && act.mp >= secMp(act);      // ปุ่มโจมตี: ลากลง = ชาร์จ แสดงระดับและวงพลัง
+    setT(b, "nm", act.chg > 0 ? (sec ? "ท่าลับ!" : lv ? `ชาร์จ ${lv}` : "ชาร์จ…") : "โจมตี", v => { b.querySelector(".nm").textContent = v; });
+    setT(b, "g", act.chg > 0 ? Math.min(1, act.chg / BL.CH_T2).toFixed(2) : "0", v => b.style.setProperty("--g", v));
+    setT(b, "can", C ? 1 : 0, v => b.classList.toggle("can", !!v)); }
+  { const b = $("bDash"), L = dashDist(heroMods(act, p).speed);                                                    // แดช
+    skBtn(b, { def: { type: "dash", name: `แดช ${L.toFixed(1)}` }, open: true, cd: Math.max(0, act.dashCd || 0), mp: DASH_MP }, act.mp >= DASH_MP ? 7 : 0, "", false); }
   { const b = $("bArt"), I = !act.form && artInfo(act);                                                                    // ท่าติดเล่มของอาวุธธาตุ
     setT(b, "show", I ? "block" : "none", v => { b.style.display = v; });
     if (I) { setT(b, "el", I.E.id, () => b.style.setProperty("--ring", I.E.color)); skBtn(b, { def: { type: I.E.art.icon, name: I.E.art.name }, open: true, cd: I.cd, mp: I.mp }, 7, "", false); } }
@@ -1769,7 +1815,7 @@ function rallyBar() {
 
 /* ---------- เมนูจักรพรรดิ: 4 แท็บ ตัวละคร สกิล กองทัพ ผจญภัย (จุดแดง = มีอะไรให้กด) ---------- */
 let heroTab = "skill";
-const HTABS = { char: ["ตัวละคร", "crown"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], adv: ["ผจญภัย", "quest"], shop: ["ร้านหลวง", "gold"], market: ["ตลาด", "trade"] };
+const HTABS = { char: ["ตัวละคร", "crown"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], adv: ["ผจญภัย", "quest"], shop: ["ร้านหลวง", "gold"], market: ["ตลาด", "trade"], pad: ["ปุ่ม", "tools"] };
 const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a5020"], ["#14200a", "#4a6a20"], ["#0e2238", "#3a7aa8"], ["#2a0c06", "#8a3a14"], ["#2a0808", "#8a1a14"], ["#20232e", "#5a6070"]];
 const CLS_DESC = { xslash: "ฟันกากบาทสองมือใส่ข้างหน้า 2 จังหวะ (มีดาบสั้นมือรองแรงเต็ม) · ท่าพิเศษดาบคู่ (ออกเอง): ฟันต่อเนื่องครบ 6 ครั้ง = พายุคมคู่ · เป้าเลือดต่ำกว่า 20% = ปิดฉาก (แรง 2 เท่า) · โดนตีมีโอกาสปัดป้องแล้วสวนกลับ · สลับเข้าดาบคู่ = ชักดาบพุ่งฟัน", spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
 const SUMS = { undead: ["ทหารอันเดด", "ฟื้นจากศพด้วยสกิลปลุกศพ แรงเต็มเท่าตอนมีชีวิต · ตายแล้วหายไปตลอดกาล"], fire: ["ทหารไฟ", "สกิล \"อัญเชิญทหารไฟ\" เรียกอสูรเพลิงครั้งละ 2 ตน อยู่ถาวร ตีแล้วศัตรูติดไฟ · ตายแล้วหายไป"], shadow: ["ทหารเงา", "สกัดเงาจากศพ (ศัตรูยิ่งแรงยิ่งสำเร็จยาก) · ล้มแล้วฟื้นเองอัตโนมัติหลัง 6 วินาที หักมานาตัวละ 5 + 15% ของเลเวลเงา (ใช้เฉพาะมานาที่เกิน 20% ของหลอด) · ปุ่มเก็บเงาเก็บเข้าร่างได้ (โจมตี +2% ต่อเงา)"], roach: ["แมลงสาบยักษ์", "สกิลแรกเรียกครั้งละ 2 ตัว อยู่ถาวร · ถึกมากแต่ตีเบา"], golem: ["โกเลมน้ำแข็ง", "สกิลแรกเรียก 1 ตัว อยู่ถาวร · สกิลยิ่งสูงโกเลมยิ่งแรงและมีได้มากขึ้น"] };
@@ -1822,7 +1868,7 @@ const skDescOf = (def, i) => (i === SK.CLS ? CLS_DESC[def.type] || "" : def.desc
 // ค่าพลังของสกิลที่ระดับ L (แรง % · มานา · พัก วิ) ตามแขนงและดาวชำนาญ
 function skStat(B, i, def, L) {
   const Lx = Math.max(1, L), bm = SK.brMods(B, i, def.type);
-  const mp = Math.round((i === SK.CLS ? Math.round(SK.CLS_MP * (Lx >= 3 ? 0.8 : 1)) : SK.skMp(def, Lx)) * (bm.mp ? 0.7 : 1));
+  const lv = act.hero ? act.hero.lvl : SK.empLv(HN.H(B)), mp = Math.round((i === SK.CLS ? SK.clsMp(Lx, lv) : SK.skMp(def, Lx, lv)) * (bm.mp ? 0.7 : 1));
   const cd = def.cd ? Math.round(def.cd * SK.skCdK(Lx) * (bm.cd ? 0.78 : 1) * 10) / 10 : 0;
   return { pow: Math.round(SK.skPow(Lx) * SK.mxPow(B, i) * (bm.mul ? 1.18 : 1) * 100), mp, cd };
 }
@@ -1930,7 +1976,7 @@ function gearDetail(body, B, it, slot) {
     + `<p><b>ค่าเสริม:</b> ${fx.length ? fx.join(" · ") : "ไม่มี (แรงค์ D ขึ้นไปสุ่มได้ 1-3 อย่าง)"}${cur ? `<br><b>ชิ้นที่ใส่อยู่:</b> ${GR.fxLines(cur).join(" · ") || "ไม่มีค่าเสริม"}` : ""}</p>`
     + `<p><b>พลังพิเศษ ★:</b> ${sp ? `${sp.name} — ${sp.text(sp.val)}` : T ? `${GR.SPECIALS[T.sp].name} (ปลดเมื่อเป็นแรงค์ A ขึ้นไป) — ${GR.SPECIALS[T.sp].text(GR.SPECIALS[T.sp].v[0])}` : "ไม่มี"}</p>`
     + `<p><b>ตีบวก:</b> ${it.up ? `+${it.up} (ค่าพลัง +${it.up * 8}%)` : "ยังไม่ได้ตีบวก"} · <b>อัญมณี:</b> ${it.gem ? HN.GEMS[it.gem][0] : "ช่องว่าง"}${S ? ` · <b>ชุด${S.name}:</b> ${S.desc}` : ""}</p>`
-    + (BL.elOf(it) ? `<p><b style="color:${BL.elOf(it).color}">ธาตุ${BL.elOf(it).name}:</b> ตีปกติมีโอกาส ${Math.round(BL.elChance(it) * 100)}% ใส่สถานะ${STATUS[BL.elOf(it).st].name} · ท่าติดเล่ม "${BL.elOf(it).art.name}" (ปุ่มท่าติดเล่มบนจอ หรือคีย์ B · มานา ${BL.ART_MP} · พัก ${BL.ART_CD} วิ${it.q >= 5 ? " · แรงค์ S แรงขึ้น 30%" : ""})</p>` : it.slot === "weapon" ? `<p><b>ธาตุ:</b> ไม่มี (อาวุธแรงค์ A–S มีธาตุและท่าติดเล่ม)</p>` : "")
+    + (BL.elOf(it) ? `<p><b style="color:${BL.elOf(it).color}">ธาตุ${BL.elOf(it).name}:</b> ตีปกติมีโอกาส ${Math.round(BL.elChance(it) * 100)}% ใส่สถานะ${STATUS[BL.elOf(it).st].name} · ท่าติดเล่ม "${BL.elOf(it).art.name}" (ปุ่มท่าติดเล่มบนจอ หรือคีย์ B · มานา ${artMp(act)} · พัก ${BL.ART_CD} วิ${it.q >= 5 ? " · แรงค์ S แรงขึ้น 30%" : ""})</p>` : it.slot === "weapon" ? `<p><b>ธาตุ:</b> ไม่มี (อาวุธแรงค์ A–S มีธาตุและท่าติดเล่ม)</p>` : "")
     + (it.slot === "weapon" ? `<p style="color:#9fd0ff">อาวุธทุกแบบใช้ได้กับทุกอาชีพ ต่างกันที่ค่าพลังและพลังพิเศษ</p>` : "");
   const g = el("div", "gbtns"); body.appendChild(g);
   const done = msg => { bagFix(); if (msg) toast(msg, "good"); $("hmbody")._tab = null; gearSel = null; openHero("gear"); };
@@ -2063,7 +2109,7 @@ const HPAGE = {
     const mh = maxHp(act, p), mm = SK.manaMax(B, p.lvl), left = HN.statLeft(h);
     if (h.frame || h.sst) setTimeout(() => { const cd = body.querySelector(".hm-card"); if (cd) { if (h.frame) cd.style.boxShadow = `0 0 0 2px ${SS.FRAMES[h.frame]}, 0 0 14px ${SS.FRAMES[h.frame]}66`; if (h.sst && !cd.querySelector(".sst")) cd.querySelector("div").insertAdjacentHTML("beforeend", `<small class="sst" style="display:block;color:${SS.FRAMES[h.frame] || "#ffd24a"}">${h.sst}</small>`); } }, 0);
     body.appendChild(hmCard($("hmface").toDataURL(), p.nation, `${CLASSES[p.cls].name}${HN.advOf(B, p.cls) ? ` · ${HN.advName(B, p.cls)}` : ""}`, `<span class="lv">เลเวลร่าง ${p.lvl}</span>`,
-      `พลังชีวิต ${Math.ceil(p.hp)}/${mh} · มานา ${Math.floor(act.mp)}/${mm} (ฟื้น ${SK.manaRegen(B).toFixed(1)}/วิ) · อาวุธ +${B.weapon} เกราะ +${B.armor} · ทอง ${Math.floor(B.gold)}<br><i>เลเวลจักรพรรดิ ${SK.empLv(h)} = เลเวลอัปสะสมทุกร่าง ใช้ปลดสกิล ไม่หายเมื่อร่างตาย</i>`, goBtn("อุปกรณ์", () => openHero("gear"), "blue")));
+      `พลังชีวิต ${Math.ceil(p.hp)}/${mh} · มานา ${Math.floor(act.mp)}/${mm} (ระหว่างสู้ฟื้น ${SK.manaRegen(B, p.lvl).toFixed(1)}/วิ · พัก ${SK.MP_CALM} วิฟื้น ${Math.round(SK.calmRegen(B, p.lvl))}/วิ) · อาวุธ +${B.weapon} เกราะ +${B.armor} · ทอง ${Math.floor(B.gold)}<br><i>เลเวลจักรพรรดิ ${SK.empLv(h)} = เลเวลอัปสะสมทุกร่าง ใช้ปลดสกิล ไม่หายเมื่อร่างตาย</i>`, goBtn("อุปกรณ์", () => openHero("gear"), "blue")));
     body.appendChild(hmH(`ค่าสถานะ · เหลือ ${left} แต้ม`, "ทุกค่ามีผลกับทุกสกิล · ลงแต้มในหน้าต่างสถานะแล้วกดยืนยัน"));
     { const r = el("div", "hm-stat", `<div><b>${["str", "vit", "agi", "int", "per"].map(k => `${HN.STATS[k][0]} ${h.st[k]}`).join(" · ")}</b><span>${h.stNw ? "ระบบค่าสถานะใหม่ · ล้างแต้มฟรี 1 ครั้ง · " : ""}แตะเพื่อเปิดหน้าต่างสถานะ ดูผลต่อสกิลและความเร็ว</span></div><em>${left}</em>`);
       r.style.cursor = "pointer"; r.onclick = () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }); r.appendChild(btn("เปิด", () => {}, {})); body.appendChild(r); }
@@ -2080,31 +2126,31 @@ const HPAGE = {
     body.appendChild(skHead(B, h, p, pts, E));
     for (const i of SK.SLOTS5) body.appendChild(skCard(i, B, p, E));
     { const cls = p.cls, base = act.base || cls, c2 = h.cls2 && CLASSES[h.cls2] ? h.cls2 : null, ps = PATH_ST[p.nation], S = STATUS[ps];
-      body.appendChild(hmH(`สกิลอาวุธ · ${CLASSES[cls].name} (5 ท่า)`, "ท่า 1 คือสกิลอาชีพด้านบน · แตะปุ่ม \"สกิลอาวุธ\" บนจอ (คีย์ X) ปุ่มสกิลใหญ่ทั้ง 4 จะเปลี่ยนเป็นท่า 2-5 · คอมพิวเตอร์กด 6-9 ใช้ได้เลย · แรงขึ้นตามระดับสกิลอาชีพ"));
+      body.appendChild(hmH(`สกิลอาวุธ · ${CLASSES[cls].name} (5 ท่า)`, "ท่า 1 คือสกิลอาชีพด้านบน · ใส่ท่าไหนลงช่องปุ่มก็ได้ที่เมนู > ปุ่ม (เริ่มต้น: ชุด 2 กับปุ่มอัลติ) · คอมพิวเตอร์กด 6-9 ใช้ได้เลย · แรงขึ้นตามระดับสกิลอาชีพ"));
       { const wL = BL.wmLv(h, cls), x = BL.wmXp(h, cls), nx = BL.WM_XP[Math.min(BL.WM_MAX, wL + 1)], C = BL.CHARGE[cls], S2 = BL.SECRET[cls], pc = BL.parryChance(cls, wL);      // ความชำนาญอาวุธ
         const bar = `<span class="lv">ขั้น ${wL}/${BL.WM_MAX} · ${wL >= BL.WM_MAX ? "สูงสุด" : `${x}/${nx}`}</span><i style="display:block;width:100%;min-width:150px;height:6px;margin-top:4px;border-radius:3px;background:linear-gradient(90deg,#ffb04a ${wL >= BL.WM_MAX ? 100 : Math.round((x - BL.WM_XP[wL]) / (nx - BL.WM_XP[wL]) * 100)}%,#0006 0)"></i>`;
         body.appendChild(hmCard(skillIcon("sword", 7), 7, `ความชำนาญ${CLASSES[cls].name} · ${BL.WM_NAME[wL]}`, bar,
-          `ฆ่ามอนตอนถืออาวุธนี้ได้ความชำนาญ (ทั่วไป 1 · หัวหน้า 3 · บอส 10 · มอนที่อ่อนเกินไปไม่นับ) แยกกันทุกอาวุธ<br>ตอนนี้: แรง +${3 * wL}% · ตีเร็วขึ้น ${(1.5 * wL).toFixed(1)}%${pc ? ` · ปัดป้อง ${Math.round(pc * 100)}% สวนกลับแรง ×${BL.riposte(wL).toFixed(2)}` : ""} · ตีปกติชุดละ ${cls === "dual" ? "6 (ท่าพายุคมคู่)" : BL.comboLen(cls)} จังหวะสุดท้ายแรง ×${BL.comboFin(wL).toFixed(2)}${cls === "dual" ? "" : ""}<br>ชาร์จ (ปุ่มชาร์จ หรือกดค้างคีย์ C): ${C ? `"${C.name}"` : ""} ${wL >= BL.WM_CHARGE2 ? "ชาร์จได้ 2 ระดับ (ค้าง 1.1 วิ = เต็มพลัง แรง ×1.9 วงกว้างขึ้น)" : `ระดับ 1 · ขั้น ${BL.WM_CHARGE2} ชาร์จเต็มได้`}<br>${S2 ? (wL >= BL.WM_SECRET ? `<b style="color:#ffd08a">ท่าลับ "${S2.name}" พร้อมแล้ว</b> ชาร์จเต็มแล้วปล่อย (มานา ${BL.SECRET_MP} · พัก ${BL.SECRET_CD} วิ)` : `ขั้น ${BL.WM_SECRET} ปลดท่าลับ "${S2.name}"`) : ""}<br><i>ทุกขั้นได้ 2 แต้มท่า · เหลือ ${BL.wsLeft(h, cls)} แต้ม</i>`,
+          `ฆ่ามอนตอนถืออาวุธนี้ได้ความชำนาญ (ทั่วไป 1 · หัวหน้า 3 · บอส 10 · มอนที่อ่อนเกินไปไม่นับ) แยกกันทุกอาวุธ<br>ตอนนี้: แรง +${3 * wL}% · ตีเร็วขึ้น ${(1.5 * wL).toFixed(1)}%${pc ? ` · ปัดป้อง ${Math.round(pc * 100)}% สวนกลับแรง ×${BL.riposte(wL).toFixed(2)}` : ""} · ตีปกติชุดละ ${cls === "dual" ? "6 (ท่าพายุคมคู่)" : BL.comboLen(cls)} จังหวะสุดท้ายแรง ×${BL.comboFin(wL).toFixed(2)}${cls === "dual" ? "" : ""}<br>ชาร์จ (กดปุ่มโจมตีค้างแล้วลากนิ้วลง หรือกดค้างคีย์ C): ${C ? `"${C.name}"` : ""} ${wL >= BL.WM_CHARGE2 ? "ชาร์จได้ 2 ระดับ (ค้าง 1.1 วิ = เต็มพลัง แรง ×1.9 วงกว้างขึ้น)" : `ระดับ 1 · ขั้น ${BL.WM_CHARGE2} ชาร์จเต็มได้`}<br>${S2 ? (wL >= BL.WM_SECRET ? `<b style="color:#ffd08a">ท่าลับ "${S2.name}" พร้อมแล้ว</b> ชาร์จเต็มแล้วปล่อย (มานา ${secMp(act)} · พัก ${BL.SECRET_CD} วิ)` : `ขั้น ${BL.WM_SECRET} ปลดท่าลับ "${S2.name}"`) : ""}<br><i>ทุกขั้นได้ 2 แต้มท่า · เหลือ ${BL.wsLeft(h, cls)} แต้ม</i>`,
           BL.wsUsed(h, cls) ? goBtn("ล้างแต้มท่า", () => { BL.wsReset(h, cls); saveBag(); openHero("skill"); }, "dark") : null)); }
       for (let j = 1; j < 5; j++) {
         const d = wskDef(cls, j), open = E >= WS_REQ[j], L = BL.wsLv(h, cls, j), b = BL.wsBr(h, cls, j), w = BL.wsMod(h, cls, j, d, ps), left = BL.wsLeft(h, cls), box = el("span", "hm-btns");
         if (open && L < BL.WS_MAX) box.appendChild(goBtn(`อัปเป็นระดับ ${L + 1}<small>ใช้ 1 แต้มท่า</small>`, () => { if (BL.wsUp(h, cls, j)) { sfx("level"); saveBag(); } openHero("skill"); }, "green", left < 1));
         if (open && L >= BL.WS_BR_LV) box.appendChild(goBtn(b ? `แขนง: ${BL.WS_BR[b].name}` : "เลือกแขนง", () => choose(`แขนงของ ${d.name}`, "เปลี่ยนได้ตลอด ไม่เสียแต้ม", [1, 2, 3].map(k => ({ html: `<b>${BL.WS_BR[k].name}${k === b ? " ✔" : ""}</b><span>${k === 3 ? (d.st ? "ศัตรูขยับไม่ได้นานขึ้น 50%" : `ใส่สถานะ${S.name} (เปิดคอมโบ)`) : BL.WS_BR[k].desc}</span>`, fn: () => { BL.wsPick(h, cls, j, k); saveBag(); openHero("skill"); } })), () => openHero("skill")), b ? "" : "gold"));
         const upTxt = L ? `<br><b style="color:#ffd08a">ระดับ ${L}: แรง ×${w.pk.toFixed(2)} · พัก ×${w.ck.toFixed(2)}${w.mk < 1 ? ` · มานา ×${w.mk}` : ""}${L >= BL.WS_MAX ? ` · ขั้นสุด: ${w.d.n > (d.n || 1) ? `จังหวะ ${w.d.n}` : "วงกว้างขึ้น 25%"}` : `${L < BL.WS_BR_LV ? ` · ระดับ ${BL.WS_BR_LV} เลือกแขนง` : ""} · ระดับ ${BL.WS_MAX} ขั้นสุด`}</b>` : "";
-        body.appendChild(hmCard(skillIcon(d.icon, 7), 7, `${d.name}${d.ult ? " <small>(ท่าไม้ตาย)</small>" : ""}`, `<span class="lv">${open ? `ท่า ${j + 1} · ระดับ ${L}/${BL.WS_MAX}` : `ปลดที่เลเวลจักรพรรดิ ${WS_REQ[j]}`}</span>`, `${d.desc}<br><i>มานา ${Math.round(d.mp * w.mk)} · พัก ${Math.round(d.cd * w.ck * 10) / 10} วิ${w.d.st ? ` · ใส่สถานะ${STATUS[w.d.st].name}` : ""}</i>${upTxt}`, box.children.length ? box : null));
+        body.appendChild(hmCard(skillIcon(d.icon, 7), 7, `${d.name}${d.ult ? " <small>(ท่าไม้ตาย)</small>" : ""}`, `<span class="lv">${open ? `ท่า ${j + 1} · ระดับ ${L}/${BL.WS_MAX}` : `ปลดที่เลเวลจักรพรรดิ ${WS_REQ[j]}`}</span>`, `${d.desc}<br><i>มานา ${Math.round(SK.wsMp(d, p.lvl) * w.mk)} (${SK.TIER_TH[SK.wsTier(d)]}) · พัก ${Math.round(d.cd * w.ck * 10) / 10} วิ${w.d.st ? ` · ใส่สถานะ${STATUS[w.d.st].name}` : ""}</i>${upTxt}`, box.children.length ? box : null));
       }
-      body.appendChild(hmH("อาวุธรอง", `สลับกลางสนามได้ทุก ${SWAP_CD} วินาที (ปุ่มลูกศรคู่บนจอ หรือคีย์ Z) · เลือดคงสัดส่วนเดิม · ออกจากร่างแล้วร่างกลับเป็นอาวุธเดิม`));
+      body.appendChild(hmH("อาวุธรอง", `สลับกลางสนามได้ทุก ${SWAP_CD} วินาที (ปุ่ม "ชุด" ปัดปุ่มโจมตีขึ้น หรือคีย์ X · สลับชุดสกิลไปพร้อมกัน) · เลือดคงสัดส่วนเดิม · ออกจากร่างแล้วร่างกลับเป็นอาวุธเดิม`));
       body.appendChild(hmCard(skillIcon("swap", 7), 7, c2 ? `อาวุธรอง: ${CLASSES[c2].name}` : "ยังไม่ได้เลือกอาวุธรอง", `<span class="lv">อาวุธหลักของร่างนี้: ${CLASSES[base].name}</span>`, c2 ? WSK[c2].map(d => d.name).join(" · ") : "เลือกได้ฟรี เปลี่ยนเมื่อไรก็ได้",
         goBtn(c2 ? "เปลี่ยน" : "เลือก", () => choose("เลือกอาวุธรอง", "สลับใช้คู่กับอาวุธหลักของร่าง · สกิลอาวุธเปลี่ยนตามอาวุธที่ถืออยู่", Object.keys(CLASSES).filter(k => k !== base).map(k => ({ html: `<b>${CLASSES[k].name}${k === c2 ? " ✔" : ""}</b><span>${WSK[k].map(d => d.name).join(" · ")}</span>`, fn: () => { h.cls2 = k; if (k === "dual" && !h.dualGift) { h.dualGift = 1; const L = Math.max(1, act.hero ? act.hero.lvl : 1), g = [giftShort(act, L, 0), giftShort(act, L, 1)].filter(Boolean); if (g.length) { saveBag(); toast(`อาวุธรอง: ดาบคู่ · ของขวัญ ${g.map(x => x.name).join(" + ")} (ใส่เล่มหนึ่งเป็นอาวุธ อีกเล่มกด "ใส่มือรอง")`, "good"); return openHero("skill"); } } saveBag(); toast(`อาวุธรอง: ${CLASSES[k].name}`, "good"); openHero("skill"); } })), () => openHero("skill")), "green")));
       body.appendChild(hmH("คอมโบ", `สกิลสายของคุณใส่สถานะ "${S.name}" 3 วินาที → ใช้สกิลอาวุธใส่ตัวนั้น แรงขึ้น ${Math.round(COMBO_K * 100)}% และครั้งแรกเกิดท่าปิด "${S.fin}" (${S.finText}) · สกิลอาวุธบางท่าก็ใส่สถานะเองได้ (มึนงง ลอย ล้ม ตรึง พิษ) ใช้อีกท่าตามต่อก็เป็นคอมโบ · ใช้สกิลต่างท่าต่อกันภายใน 3 วินาที (รวมสลับอาวุธ) ขั้นคอมโบเพิ่ม แรง ×1.15 / ×1.3 / ×1.5 · สู้กับผู้เล่น โบนัสคอมโบเหลือครึ่ง และไม่ติดอาการขยับไม่ได้`)); }
     if (P.form) {
       const open = SK.formOpen(B, p.nation);
-      body.appendChild(hmH(P.form.name, open ? `แตะปุ่มแปลงร่าง (ปุ่มกลมด้านบนปุ่มสกิล) หรือกด T · ${P.form.mp ? `ใช้มานา ${P.form.mp}` : "ไม่ใช้มานา"} · ในร่างนี้ปุ่มสกิลเปลี่ยนเป็นชุดด้านล่าง (ใช้ระดับร่วมกับช่องเดียวกัน)` : `ปลดที่เลเวลจักรพรรดิ ${SK.formReq(p.nation)}`));
+      body.appendChild(hmH(P.form.name, open ? `แตะปุ่มแปลงร่าง (ปุ่มกลมด้านบนปุ่มสกิล) หรือกด T · ${P.form.tier ? `ใช้มานา ${formMp(act, P)}` : "ไม่ใช้มานา"} · ในร่างนี้ปุ่มสกิลเปลี่ยนเป็นชุดด้านล่าง (ใช้ระดับร่วมกับช่องเดียวกัน)` : `ปลดที่เลเวลจักรพรรดิ ${SK.formReq(p.nation)}`));
       if (P.id === "dragon") {
         const dl = SK.dragonLv(B), c = SK.dragonCost(dl), R = SK.crushR(dl);
         body.appendChild(hmCard(skillIcon("wing", 6), 6, "ระดับร่างมังกร", `<span class="lv">${dl}/${SK.DRAGON_MAX}</span>`, `ในร่างมังกรโจมตี ×${SK.dragonMul(dl).toFixed(2)} รับความเสียหายครึ่งเดียว แต่มานาค่อย ๆ ลด · ${R ? `ถล่มภูผาทำลายภูเขากว้าง ${R.toFixed(1)} ช่อง` : "ระดับ 50 ถล่มภูผาเริ่มทลายภูเขาได้"} · ระดับ 100 ทลายทั้งเทือก`, goBtn(dl >= SK.DRAGON_MAX ? "สูงสุด" : `อัป ${c} ทอง`, () => { if (SK.dragonUp(B)) { sfx("level"); saveBag(); } openHero(); }, "", dl >= SK.DRAGON_MAX || B.gold < c)));
       }
-      P.form.skills.forEach((d, i) => body.appendChild(hmCard(skillIcon(d.type, p.nation), p.nation, d.name, `<span class="lv">ช่อง ${i + 1} · ระดับ ${SK.skLv(B, i)}</span>`, `${d.desc || ""}<br><i>มานา ${SK.skMp(d, Math.max(1, SK.skLv(B, i)))} · พัก ${d.cd} วิ</i>`, null)));
+      P.form.skills.forEach((d, i) => body.appendChild(hmCard(skillIcon(d.type, p.nation), p.nation, d.name, `<span class="lv">ช่อง ${i + 1} · ระดับ ${SK.skLv(B, i)}</span>`, `${d.desc || ""}<br><i>มานา ${SK.skMp(d, Math.max(1, SK.skLv(B, i)), p.lvl)}${d.tier ? ` (${SK.TIER_TH[d.tier]})` : ""} · พัก ${d.cd} วิ</i>`, null)));
     }
     body.appendChild(hmH("เสริมสกิล"));
     const g = el("div", "hm-grid"); body.appendChild(g);
@@ -2124,7 +2170,7 @@ const HPAGE = {
     }
     const nat = sim.nations[me], out = troopsOut(act), cap = rallyCap(B), U = PATHS[p.nation].unit, want = Math.min(cap, nat.troops || 0);
     body.appendChild(hmH("รวมพล", `${U.name}ในค่าย ${nat.troops || 0} · พาออกได้สูงสุด ${cap} หน่วย (เพิ่มตามเลเวลจักรพรรดิ)`));
-    body.appendChild(hmCard(iconURL("troop"), p.nation, `${U.name} ออกรบ ${out} หน่วย`, `<span class="lv">คำสั่ง: ${ORDERS[act.order] || ORDERS.follow}</span>`, "ทหารที่ล้มในการรบหายจากประเทศจริง · สั่งกลับค่ายแล้วคนที่เหลือกลับครบ · คีย์บอร์ดกด R",
+    body.appendChild(hmCard(iconURL("troop"), p.nation, `${U.name} ออกรบ ${out} หน่วย`, `<span class="lv">คำสั่ง: ${ORDERS[act.order] || ORDERS.follow}</span>`, "ทหารที่ล้มในการรบหายจากประเทศจริง · สั่งกลับค่ายแล้วคนที่เหลือกลับครบ · คีย์บอร์ดกด Y",
       out < want ? goBtn(out ? `เพิ่ม ${want - out}` : `รวมพล ${want}`, () => rallyNow(), "green") : out ? goBtn("กลับค่าย", () => { const k = disband(act); rallyOpen = false; toast(`ทหาร ${k} หน่วยกลับเข้าค่าย`); openHero(); }, "dark") : goBtn("ไม่มีทหาร", null, "", true)));
     if (out) { const g = el("div", "hm-grid"); body.appendChild(g); for (const [k, name] of Object.entries(ORDERS)) g.appendChild(hmTile(ic(k === "attack" ? "atk" : k === "retreat" ? "home" : "move", 28), `${act.order === k ? "✔ " : ""}${name}`, k === "follow" ? "เดินตามและช่วยตีรอบตัว" : k === "attack" ? "บุกทุกเป้าในระยะไกล รวมถึงสิ่งก่อสร้างศัตรู" : "เลิกสู้ กลับมาอยู่ข้างตัว", () => { act.order = k; $("rallybar")._k = ""; openHero(); })); }
     const sum = Object.keys(SK.SUMS).find(k => SK.SUMS[k] === p.nation);
@@ -2153,6 +2199,40 @@ const HPAGE = {
     { const th = WK.themeNow(sim), w = WK.wkOf(sim); if (th) g.appendChild(hmTile(`<img src="${skillIcon(th.icon, 7)}" width="28" height="28" alt="" style="image-rendering:pixelated">`, "กิจกรรมโลก", `${th.name} ${Math.min(100, Math.floor(w.prog / w.need * 100))}%`, () => { closeHero(); weekOpen(); }, wkClaimable() || "")); }
     { const c = SS.ssOf(sim), w = sim.realm && sim.realm.ssPrev, cl = w && SS.ssPlace(w, me) >= 0 && !w.got[me]; g.appendChild(hmTile(ic("rank", 28), "ฤดูกาลและอันดับ", c ? `ฤดูกาล ${SS.ssLabel(c.n)} · แต้ม ${c.pts[me] || 0}` : `ระดับ ${HN.HRANKS[HN.rankOf(h)]}`, toPage("rank"), cl ? "!" : "")); }
   },
+};
+// หน้า "ปุ่ม": จัดสกิลลงช่อง ขนาด/ตำแหน่งปุ่ม และคีย์บอร์ด
+function refLabel(r, cls) {
+  const R = LD.refOf(r, SK.CLS), p = act.hero; if (!R || !p) return { name: "ว่าง", sub: "ไม่ใส่สกิล", src: "" };
+  if (R.kind === "w") { const d = wskDef(cls, R.i); return { name: d ? d.name : `ท่าอาวุธ ${R.i + 1}`, sub: `ท่า ${R.i + 1} ของ${CLASSES[cls].name}${d && d.ult ? " (ท่าไม้ตาย)" : ""}`, src: d ? skillIcon(d.icon, 7) : "" }; }
+  if (R.kind === "cls") { const d = SK.clsDef(cls, act.bag); return { name: d.name, sub: `สกิลอาชีพ${CLASSES[cls].name}`, src: skillIcon(d.type, 7) }; }
+  const d = SK.skDef(p.nation, R.i, null); return { name: d.name, sub: `สกิลสาย ${R.i + 1}`, src: skillIcon(d.type, p.nation) };
+}
+function ldPick(set, i) {
+  const h = HN.H(act.bag), L = LD.ldOf(h), cur = set < 0 ? L.u : L.s[set][i], cls = set < 0 ? act.hero.cls : setCls(set);
+  choose(set < 0 ? "ปุ่มอัลติ" : `ชุด ${set + 1} · ช่อง ${i + 1}`, set < 0 ? "ปุ่มใหญ่สีทอง ใช้ได้ทั้งสองชุด (ท่าอาวุธจะเป็นของอาวุธที่ถืออยู่)" : "เลือกสกิลที่จะใส่ช่องนี้ · ถ้าสกิลนั้นอยู่ช่องอื่นในชุดนี้แล้วจะสลับที่ให้",
+    [...LD.REFS, null].map(r => { const lb = refLabel(r, cls), j = set >= 0 && r ? L.s[set].indexOf(r) : -1;
+      return { html: `<b>${lb.name}${r === cur ? " ✔" : ""}</b><span>${lb.sub}${j >= 0 && j !== i ? ` · อยู่ช่อง ${j + 1} (จะสลับที่)` : ""}</span>`, fn: () => { if (set < 0) LD.setUlt(h, r); else LD.setSlot(h, set, i, r); saveBag(); openHero("pad"); } }; }),
+    () => openHero("pad"));
+}
+HPAGE.pad = (body, B, h, p) => {
+  const L = LD.ldOf(h), alt = altCls();
+  body.appendChild(hmH("ชุดสกิล", alt ? `ชุด 1 ใช้กับ${CLASSES[baseCls()].name} · ชุด 2 ใช้กับ${CLASSES[alt].name} · สลับชุด = สลับอาวุธด้วย` : "แตะปุ่ม \"ชุด\" หรือปัดปุ่มโจมตีขึ้นเพื่อสลับชุด · มีอาวุธรองแล้ว สลับชุด = สลับอาวุธไปด้วย"));
+  const cell = (set, i, r) => { const lb = refLabel(r, set < 0 ? p.cls : setCls(set)); return btn(`${lb.src ? `<img src="${lb.src}" alt="">` : "<i>＋</i>"}<b>${lb.name}</b><small>${set < 0 ? "อัลติ" : `ช่อง ${i + 1}`}</small>`, () => ldPick(set, i), { cls: "ld-cell" + (set < 0 ? " ult" : "") }); };
+  for (let s = 0; s < 2; s++) { const row = el("div", "ld-row"); row.appendChild(el("b", "ld-h", `ชุด ${s + 1}${alt ? `<small>${CLASSES[setCls(s)].name}</small>` : ""}${curSet() === s ? "<small>ใช้อยู่</small>" : ""}`)); for (let i = 0; i < 4; i++) row.appendChild(cell(s, i, L.s[s][i])); body.appendChild(row); }
+  { const row = el("div", "ld-row"); row.appendChild(el("b", "ld-h", "อัลติ")); row.appendChild(cell(-1, 0, L.u)); body.appendChild(row); }
+  { const row = el("div", "hm-btns"); row.appendChild(goBtn("คืนชุดสกิลเริ่มต้น", () => { LD.resetLd(h); saveBag(); openHero("pad"); }, "dark")); body.appendChild(row); }
+  body.appendChild(hmH("ปุ่มบนจอ", "จำไว้ในเครื่องนี้ · ดันจอยสุดขอบ = วิ่ง (กินมานา)"));
+  { const row = el("div", "hm-btns");
+    PD.SIZE_TH.forEach((t, i) => row.appendChild(btn(`ขนาด${t}`, () => { padCfg.size = i; PD.savePad(padCfg); padLayout(); openHero("pad"); }, { on: padCfg.size === i })));
+    row.appendChild(btn(padCfg.left ? "ปุ่มอยู่ซ้าย (มือซ้าย)" : "ปุ่มอยู่ขวา", () => { padCfg.left = !padCfg.left; PD.savePad(padCfg); padLayout(); openHero("pad"); }, { on: !!padCfg.left }));
+    row.appendChild(btn(`ดันจอยสุด = วิ่ง: ${padCfg.run ? "เปิด" : "ปิด"}`, () => { padCfg.run = !padCfg.run; PD.savePad(padCfg); openHero("pad"); }, { on: !!padCfg.run }));
+    body.appendChild(row); }
+  { const row = el("div", "hm-btns"); row.appendChild(goBtn("จัดตำแหน่งปุ่มเอง (ลากวาง)", padEditStart, "gold")); row.appendChild(goBtn("คืนตำแหน่งเดิม", () => { padCfg.pos = {}; PD.savePad(padCfg); padLayout(); toast("คืนตำแหน่งปุ่มแล้ว"); }, "dark")); body.appendChild(row); }
+  body.appendChild(hmH("คีย์บอร์ด", "แตะคำสั่งแล้วกดคีย์ใหม่ (Esc = ยกเลิก) · Shift แตะ = แดช กดค้าง = วิ่ง · WASD/ลูกศร = เดิน"));
+  { const box = el("div", "kb-list");
+    for (const [id, name] of PD.KEYACT) box.appendChild(btn(`<span>${name}</span><b>${keyCap === id ? "กดคีย์…" : keyCfg[id].map(PD.keyName).join(" / ") || "—"}</b>`, () => { keyCap = id; openHero("pad"); toast(`กดคีย์ใหม่สำหรับ "${name}" (Esc = ยกเลิก)`); }, { cls: "kb-row", on: keyCap === id }));
+    body.appendChild(box); }
+  { const row = el("div", "hm-btns"); row.appendChild(goBtn("คืนคีย์เริ่มต้น", () => { PD.resetKeys(keyCfg); keyOf = PD.keyMap(keyCfg); keyCap = null; openHero("pad"); }, "dark")); body.appendChild(row); }
 };
 function openHero(tab) {
   if (!act.hero) return;
@@ -2984,7 +3064,7 @@ function frameBody(now) {
   if (!net) while (ticks-- > 0) step(sim);
   weekTick(now);
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
-    actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
+    input.sprint = shiftOn || !!(stick && stick.run); actUpdate(act, dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
     if (net && act.hero && now - heroAt > 200) { heroAt = now; partyAura(); net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }

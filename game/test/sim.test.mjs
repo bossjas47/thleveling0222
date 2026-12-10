@@ -4,6 +4,71 @@ import { generateWorld } from "../src/world.js";
 import { createSim, step, clock, command } from "../src/sim.js";
 import { CFG } from "../src/config.js";
 
+// ---------- ชุดปุ่มสกิล (loadout): 2 ชุด ชุดละ 4 ช่อง + ปุ่มอัลติ · ของเสียกลับค่าเริ่มต้น · ใส่ซ้ำในชุดเดียวกันสลับที่ ----------
+{
+  const LD = await import("../src/loadout.js"), { CLS } = await import("../src/skills.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); }, J = JSON.stringify, DEF = J({ s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3"]], u: "w4" });
+  const d = LD.defLd(); ok(J(d) === DEF && LD.REFS.length === 9, "ชุดปุ่มเริ่มต้นผิด"); d.s[0][0] = "c"; ok(J(LD.defLd()) === DEF, "ชุดเริ่มต้นต้องสร้างใหม่ทุกครั้ง ไม่ใช้อาเรย์ร่วมกัน");
+  for (const bad of [undefined, null, 7, "x", {}, { s: [["p0", "p1", "p2", "p3"]], u: "w4" }, { s: [["p0", "p1", "p2"], ["c", "w1", "w2", "w3"]], u: "w4" }, { s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3", "w4"]], u: null },
+    { s: [["p0", "p1", "p2", "p9"], ["c", "w1", "w2", "w3"]], u: "w4" }, { s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3"]], u: "ult" }, { s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3"]] }]) {
+    const h = { ld: bad }, L = LD.ldOf(h); ok(J(L) === DEF && h.ld === L, `ชุดปุ่มเสีย ${J(bad)} ต้องกลับเป็นค่าเริ่มต้น`); }
+  const mine = { s: [[null, "p2", "c", null], ["w4", "w1", null, "p0"]], u: null }; ok(LD.ldOf({ ld: mine }) === mine && J(mine.s[0]) === J([null, "p2", "c", null]), "ชุดปุ่มที่ถูกต้องต้องเก็บไว้ตามเดิม");
+  const h = {};
+  ok(LD.setSlot(h, 0, 0, "p2") && h.ld.s[0].join() === "p2,p1,p0,p3", "ใส่สกิลที่อยู่อีกช่องในชุดเดียวกันต้องสลับที่");
+  ok(LD.setSlot(h, 0, 1, "c") && h.ld.s[0].join() === "p2,c,p0,p3" && h.ld.s[1].join() === "c,w1,w2,w3", "ใส่สกิลจากอีกชุดต้องไม่แตะชุดนั้น");
+  ok(LD.setSlot(h, 1, 3, null) && LD.setSlot(h, 1, 3, "w1") && J(h.ld.s[1]) === J(["c", null, "w2", "w1"]), "ย้ายสกิลไปช่องว่างต้องเหลือช่องเดิมว่าง");
+  const snap = J(h.ld); ok(!LD.setSlot(h, 2, 0, "p0") && !LD.setSlot(h, -1, 0, "p0") && !LD.setSlot(h, 0, 4, "p0") && !LD.setSlot(h, 0, -1, "p0") && !LD.setSlot(h, 0, 0, "p4") && !LD.setSlot(h, 0, 0, "w5") && !LD.setSlot(h, 0, 0, undefined) && J(h.ld) === snap, "ชุด ช่อง หรือสกิลที่ไม่มีต้องใส่ไม่ได้และไม่แตะของเดิม");
+  ok(LD.setUlt(h, "p3") && h.ld.u === "p3" && LD.setUlt(h, null) && h.ld.u === null && !LD.setUlt(h, "w9") && h.ld.u === null, "ตั้งปุ่มอัลติผิด");
+  const r = LD.resetLd(h); ok(r === h.ld && J(r) === DEF, "รีเซ็ตชุดปุ่มผิด");
+  ok(J(LD.refOf("p2", CLS)) === J({ kind: "path", i: 2 }) && J(LD.refOf("c", CLS)) === J({ kind: "cls", i: CLS }) && J(LD.refOf("w3", CLS)) === J({ kind: "w", i: 3 }) && LD.refOf(null, CLS) === null, "แปลง ref เป็นสกิลผิด");
+  console.log("ชุดปุ่มสกิล 2 ชุด + อัลติ: ผ่าน");
+}
+
+// ---------- ผังปุ่มจอสัมผัสและคีย์ลัด (padui) · Node ไม่มี localStorage โมดูลต้องรับมือเอง ----------
+{
+  const PU = await import("../src/padui.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); }, J = JSON.stringify, px = v => parseFloat(v);
+  const c = PU.loadPad(); ok(J(c) === J({ size: 1, left: false, run: true, pos: {} }), "ไม่มี localStorage ต้องได้ผังปุ่มเริ่มต้น"); PU.savePad(c);
+  ok(Math.abs(PU.padScale(c, 863, 360) - 1) < 0.02 && PU.padScale(c, 320, 150) === 0.6 && PU.padScale({ ...c, size: 2 }, 1920, 1080) === 1.14 && PU.padScale({ ...c, size: 0 }, 1920, 1080) === 0.88, "สเกลปุ่มผิด");
+  ok(PU.padScale(c, 863, 300) < 0.85 && PU.padScale(c, 863, 300) > 0.6, "จอเตี้ยต้องย่อปุ่มลง");
+  const els = {}; for (const id in PU.PAD) els[id] = { style: {} }; const get = id => els[id];
+  const inside = (W, H) => Object.keys(PU.PAD).every(id => { const s = els[id].style, x = px(s.left === "auto" ? s.right : s.left); return x >= 4 && x + px(s.width) <= W - 4 && px(s.bottom) >= 4 && px(s.bottom) + px(s.height) <= H - 4; });
+  ok(PU.layoutPad(c, 863, 360, get) === PU.padScale(c, 863, 360) && Object.values(els).every(e => /^\d+px$/.test(e.style.right) && /^\d+px$/.test(e.style.bottom) && e.style.left === "auto"), "ทุกปุ่มต้องวางจากขอบขวาล่าง");
+  ok(els.bAtk.style.right === "43px" && els.bAtk.style.bottom === "30px" && els.bAtk.style.width === "88px" && els.bSet.style.width === "84px" && els.bSet.style.height === "46px" && inside(863, 360), "ตำแหน่งหรือขนาดปุ่มเริ่มต้นผิด");
+  PU.layoutPad({ ...c, left: true }, 863, 360, get); ok(Object.values(els).every(e => /^\d+px$/.test(e.style.left) && e.style.right === "auto") && els.bAtk.style.left === "43px", "โหมดมือซ้ายต้องวางจากขอบซ้าย");
+  PU.layoutPad({ ...c, pos: { bAtk: [300, 200] } }, 863, 360, get); ok(els.bAtk.style.right === "256px" && els.bAtk.style.bottom === "156px" && els.bDash.style.right === "169px", "ตำแหน่งที่ลากไว้ต้องถูกใช้");
+  PU.layoutPad({ ...c, pos: { bAtk: [5000, -300], bUlt: [-50, 9999] } }, 863, 360, get); ok(els.bAtk.style.right === "771px" && els.bAtk.style.bottom === "4px" && els.bUlt.style.right === "4px" && els.bUlt.style.bottom === "292px" && inside(863, 360), "ปุ่มที่ลากหลุดจอต้องถูกดึงกลับเข้ามาในจอ");
+  for (const [W, H] of [[640, 300], [320, 150], [1920, 1080]]) { PU.layoutPad({ ...c, left: W < 400 }, W, H, get); ok(inside(W, H), `ปุ่มต้องอยู่ในจอ ${W}x${H}`); }
+  const ids = PU.KEYACT.map(k => k[0]), codes = PU.KEYACT.flatMap(k => k[2]); ok(new Set(ids).size === ids.length && new Set(codes).size === codes.length && !codes.some(PU.keyFixed), "คำสั่งหรือคีย์เริ่มต้นซ้ำกัน หรือทับคีย์ตายตัว");
+  const m = PU.loadKeys(); ok(PU.KEYACT.every(([id, , k]) => m[id].join() === k.join()), "ไม่มี localStorage ต้องได้คีย์เริ่มต้น"); PU.saveKeys(m);
+  const km = PU.keyMap(m); ok(km.Space === "atk" && km.KeyJ === "atk" && km.KeyR === "ult" && km.Digit4 === "s3" && km.Tab === "set" && Object.keys(km).length === codes.length, "แผนที่คีย์ผิด");
+  ok(PU.bindKey(m, "atk", "KeyR") && m.atk.join() === "KeyR,Space,KeyJ" && !m.ult.length && PU.keyMap(m).KeyR === "atk", "ตั้งคีย์ต้องย้ายคีย์ออกจากคำสั่งเดิม");
+  ok(PU.bindKey(m, "atk", "KeyP") && m.atk.join() === "KeyP,KeyR,Space" && PU.keyMap(m).KeyJ === undefined, "คำสั่งหนึ่งมีได้ไม่เกิน 3 คีย์");
+  for (const k of ["ShiftLeft", "ShiftRight", "Escape", "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) ok(PU.keyFixed(k) && !PU.bindKey(m, "pot", k) && !m.pot.includes(k), `คีย์ ${k} ต้องตั้งเองไม่ได้`);
+  ok(!PU.bindKey(m, "nope", "KeyO") && m.atk[0] === "KeyP", "คำสั่งที่ไม่มีต้องตั้งคีย์ไม่ได้");
+  ok(PU.keyName("KeyR") === "R" && PU.keyName("Digit4") === "4" && PU.keyName("Space") === "Space" && PU.keyName("") === "—", "ชื่อคีย์ผิด");
+  PU.resetKeys(m); ok(m.atk.join() === "Space,KeyJ" && m.ult.join() === "KeyR", "คืนค่าคีย์เริ่มต้นผิด");
+  console.log(`ผังปุ่ม ${Object.keys(PU.PAD).length} ปุ่ม · คีย์ลัด ${PU.KEYACT.length} คำสั่ง: ผ่าน`);
+}
+
+// ---------- เศรษฐกิจมานา: หลอดตามเลเวลร่าง · ราคาสกิล 4 ขั้น (เล็ก กลาง ใหญ่ อัลติ) · ระดับ 3 ลด 20% · พักฟื้นเร็วกว่าระหว่างสู้มาก ----------
+{
+  const SK = await import("../src/skills.js"), { PATHS } = await import("../src/config.js");
+  const ok = (c, m) => { if (!c) throw new Error(m); }, bag = () => ({ items: [], eq: {} }), LV = [1, 10, 30, 60, 100, 200], T4 = ["S", "M", "L", "U"];
+  ok(SK.manaMax(bag(), 1) === 140 && LV.every((L, i) => SK.manaMax(bag(), L) === SK.mpBase(L) && (!i || SK.manaMax(bag(), L) > SK.manaMax(bag(), LV[i - 1]))), "หลอดมานาต้องโตตามเลเวลร่าง");
+  const wise = () => ({ items: [], eq: {}, h: { st: { str: 0, vit: 0, agi: 0, int: 10, per: 0 } } }); ok(SK.manaMax(wise(), 30) === SK.mpBase(30) + 10 * SK.MP_INT && SK.manaRegen(wise(), 30) > SK.manaRegen(bag(), 30), "ปัญญาต้องเพิ่มหลอดและการฟื้นมานาระหว่างสู้");
+  for (const L of LV) {
+    const c = T4.map(t => SK.tierMp(t, L)); ok(c[0] >= 1 && c[0] < c[1] && c[1] < c[2] && c[2] < c[3] && c[3] < SK.manaMax(bag(), L), `ราคามานาที่เลเวล ${L} ต้องเรียง เล็ก<กลาง<ใหญ่<อัลติ และไม่เกินหลอด (${c.join("/")})`);
+    for (const t of T4) { const c1 = SK.skMp({ tier: t }, 1, L), c3 = SK.skMp({ tier: t }, 3, L); ok(c1 === SK.tierMp(t, L) && SK.skMp({ tier: t }, 2, L) === c1 && c3 === Math.round(c1 * 0.8) && c3 < c1 && SK.skMp({ tier: t }, 10, L) === c3, `สกิลระดับ 3 ต้องใช้มานาน้อยกว่าระดับ 1 อยู่ 20% (ขั้น ${t} เลเวล ${L}: ${c1}→${c3})`); }
+    ok(SK.clsMp(1, L) === SK.tierMp("S", L) && SK.clsMp(3, L) === Math.round(SK.clsMp(1, L) * 0.8), `สกิลอาชีพต้องใช้มานาขั้นเล็ก และระดับ 3 ลด 20% (เลเวล ${L})`);
+    ok(SK.manaRegen(bag(), L) > 0 && SK.calmRegen(bag(), L) > SK.manaRegen(bag(), L) * 5, `พักฟื้นต้องเร็วกว่าฟื้นระหว่างสู้มาก (เลเวล ${L}: ${SK.manaRegen(bag(), L).toFixed(2)} / ${SK.calmRegen(bag(), L).toFixed(2)} ต่อวิ)`);
+    ok(SK.atkMp(L, 0.5) > 0 && Math.abs(SK.atkMp(L, 0.25) / 0.25 - SK.atkMp(L, 0.5) / 0.5) < 1e-9, `ตีปกติต้องคืนมานาต่อวินาทีเท่ากันทั้งอาวุธเร็วและช้า (เลเวล ${L})`);
+  }
+  ok(T4.map(t => SK.tierMp(t, 60)).join("/") === "14/24/38/70", "ราคามานาเลเวล 60 ต้องเป็น 14/24/38/70");
+  for (const P of PATHS) for (const d of [...P.skills, ...(P.form ? [P.form, ...P.form.skills] : [])]) ok(!d.mp || SK.MP_TIER[d.tier], `${d.name}: สกิลที่ใช้มานาต้องมีขั้นราคา ไม่งั้นจะใช้ได้ฟรี`);
+  console.log(`มานาใหม่: หลอด ${SK.manaMax(bag(), 1)}→${SK.manaMax(bag(), 100)} · ราคาเลเวล 60 ${T4.map(t => SK.tierMp(t, 60)).join("/")} · ฟื้น ${SK.manaRegen(bag(), 60).toFixed(1)} / พัก ${SK.calmRegen(bag(), 60).toFixed(1)} ต่อวิ: ผ่าน`);
+}
+
 const DAYS = Number(process.argv[2] || 48);
 const sim = createSim(generateWorld());
 const t0 = Date.now();
@@ -886,7 +951,7 @@ console.log("ผ่าน");
     ok(SK.skUp(bag, 0) && SK.skLv(bag, 0) === 2 && SK.skPts(bag) === 0 && SK.skWhy(bag, 0) === "แต้มสกิลไม่พอ", "อัปสกิลผิด");
     h.lvls = 8; ok(SK.skPts(bag) === 8 && SK.skUp(bag, 1) && SK.skUp(bag, 2) && !SK.skUp(bag, 3), "ปลดช่องตามเลเวลจักรพรรดิผิด");
     h.spb = 30; for (let k = 0; k < 20; k++) SK.skUp(bag, 0); ok(SK.skLv(bag, 0) === SK.SK_MAX, "ระดับต้องไม่เกิน 10");
-    ok(Math.abs(SK.skPow(1) - 0.8) < 1e-9 && SK.skPow(6) > SK.skPow(5) * 1.1 && SK.skCdK(10) < SK.skCdK(9) * 0.85 && SK.skMp({ mp: 50 }, 3) === 40, "ผลตามระดับสกิลผิด");
+    ok(Math.abs(SK.skPow(1) - 0.8) < 1e-9 && SK.skPow(6) > SK.skPow(5) * 1.1 && SK.skCdK(10) < SK.skCdK(9) * 0.85 && SK.skMp({ tier: "U" }, 1, 60) === 70 && SK.skMp({ tier: "U" }, 3, 60) === 56, "ผลตามระดับสกิลผิด");
     bag.gold = 100; ok(SK.skReset(bag) && bag.gold === 0 && SK.skLv(bag, 0) === 1 && SK.skPts(bag) === 1 + 8 + 30, "ล้างแต้มสกิลผิด");
     ok(SK.manaMax(bag, 1) === 140 && SK.manaMax(bag, 11) === 170, "มานาสูงสุดผิด");
     const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50, as: { 0: 3, 3: 2 }, books: 2, rs: { 3: ["nova"] }, runes: {} } }; SK.skSync(old);
@@ -1246,10 +1311,10 @@ console.log("ผ่าน");
 
 // ---------- สมดุลมานา · เงาฟื้นเองหักมานา (แทนสกิลคืนเงาด้วยหนามเงา) · ยารีมานา · ทหารไฟของสายไฟ ----------
 {
-  const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js"), { PATHS } = await import("../src/config.js"), SK = await import("../src/skills.js"), { SHOP } = await import("../src/economy.js");
+  const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js"), { PATHS, CLASSES } = await import("../src/config.js"), SK = await import("../src/skills.js"), { SHOP } = await import("../src/economy.js");
   const ok = (c, m) => { if (!c) throw new Error(m); };
   const s = createSim(generateWorld()), hooks = a => { for (const k of ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"]) a[k] = () => {}; };
-  ok(SK.manaMax({ items: [], eq: {} }, 1) >= 140 && SK.manaRegen({ items: [], eq: {} }) >= 4.5, "มานาต้องมากขึ้น");
+  ok(SK.manaMax({ items: [], eq: {} }, 1) === 140 && Math.abs(SK.manaRegen({ items: [], eq: {} }, 1) - 1.12) < 1e-9 && Math.abs(SK.calmRegen({ items: [], eq: {} }, 1) - 11.2) < 1e-9, "มานาเลเวล 1 ต้องได้หลอด 140 ระหว่างสู้ฟื้น 1.12/วิ พักฟื้น 11.2/วิ");
   ok(!PATHS[1].skills.some(k => k.type === "revive") && PATHS[1].skills[1].type === "shspike", "สกิลคืนเงาต้องถูกแทนด้วยหนามเงา");
   ok(PATHS[5].skills[2].type === "firesol" && SHOP.mana && SHOP.mana.flat, "สายไฟต้องมีสกิลอัญเชิญทหารไฟ และร้านมียารีมานา");
   const room = (a, idx) => { ACT.enterCave(a, idx, 30, "ถ้ำ", { tag: "tower", floor: 30, lvl: 20, kinds: ["orc"], boss: { kind: "dgboss", name: "x", hp: 1e7, dmg: 1 } }); for (const m of a.monsters) m.hp = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); };
@@ -1259,14 +1324,15 @@ console.log("ผ่าน");
     ACT.shadeSync(a); const mx = SK.manaMax(a.bag, p.lvl); a.mp = mx;
     for (let t = 0; t < 30 * 5; t++) ACT.update(a, 1 / 30, { mx: 0, my: 0 });
     ok(a.army.filter(u => u.dead).length === 10, "เงาที่เพิ่งล้มต้องรอ 6 วินาทีก่อนฟื้น");
-    let spent = 0; const regen = SK.manaRegen(a.bag) * 2 / 30;
+    let spent = 0; const regen = SK.calmRegen(a.bag, p.lvl) / 30;      // ยืนนิ่งเกิน 4 วิ = ฟื้นแบบนอกการต่อสู้
     for (let t = 0; t < 30 * 10; t++) { const m0 = a.mp; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); if (a.mp < m0) spent += m0 - a.mp + regen; }
     ok(!a.army.some(u => u.dead) && a.allies.length >= 10 && spent >= ACT.reviveCost(a.army[0]) * 9, `เงาต้องฟื้นเองครบและหักมานา (ใช้ ${Math.round(spent)})`);
     for (const u of a.army) { u.dead = true; u.deadAt = a.now - 10; } a.allies.length = 0;
     for (let i = 0; i < 30 * 4; i++) { a.mp = Math.min(a.mp, mx * 0.21); ACT.update(a, 1 / 30, { mx: 0, my: 0 }); }
     ok(a.army.filter(u => u.dead).length >= 9, "มานาเหลือไม่ถึงเกณฑ์ต้องไม่ฟื้นเงา (เก็บมานาไว้ใช้สกิล)");
     ok(Math.max(...a.army.map(u => u.dmg)) <= ACT.SHADE_DMG * 1e9 && ACT.SHADE_DMG <= 1.2 && ACT.SHADE_HP <= 2.5, "เพดานความแรงเงาต้องลดลง");
-    a.bag.mpots = 2; a.mp = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0, mana: true }); ok(a.bag.mpots === 1 && a.mp >= mx * 0.49, "ยารีมานาต้องเติมมานาครึ่งหลอด");
+    a.bag.mpots = 2; a.mp = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0, mana: true }); ok(a.bag.mpots === 1 && a.mp >= mx * 0.39, "ยารีมานาต้องเติมมานา 40% ของหลอด");
+    a.mp = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0, mana: true }); ok(a.bag.mpots === 1 && a.mp < mx * 0.1, `ยารีมานาต้องพัก ${SK.MPOT_CD} วิก่อนดื่มซ้ำ`);
     a.bag.h.sl[1] = 1; a.mp = 999; a.pcd[1] = 0; const m = { id: 77777, kind: "orc", lvl: 1, x: p.x + 2, y: p.y, hp: 1e6, max: 1e6, dmg: 1, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 }; a.monsters.push(m);
     ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 1 }); ok(m.hp < 1e6 && m.cc > 0.5, "หนามเงาต้องตีและทำให้ศัตรูลอยขยับไม่ได้"); }
   { const a = ACT.createAction(s); hooks(a);
@@ -1276,12 +1342,19 @@ console.log("ผ่าน");
     ok(a.allies.every(u => u.kind === "troop5"), "ทหารไฟใช้ภาพอสูรเพลิง");
     const m = { id: 88888, kind: "orc", lvl: 1, x: p.x + 1.5, y: p.y, hp: 1e6, max: 1e6, dmg: 0, cd: 99, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 }; a.monsters.push(m);
     for (let i = 0; i < 90; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(m.hp < 1e6 && m.dot, "ทหารไฟต้องตีแล้วศัตรูติดไฟ"); }
-  console.log(`มานา ${SK.manaMax({ items: [], eq: {} }, 1)}→${SK.manaMax({ items: [], eq: {} }, 100)} (เลเวล 1→100) · เงาฟื้นเองหักมานา · ยารีมานา · ทหารไฟ ผ่าน`);
+  { const a = ACT.createAction(s); hooks(a);          // ระหว่างสู้ฟื้นช้า · ไม่ตีไม่โดนตีครบ 4 วิฟื้น 8% ของหลอดต่อวิ · ตีปกติโดนศัตรูคืนมานา
+    const p = s.people.find(q => q.alive && q.nation === 4 && !q.undead && !q.controlled); p.cls = "sword"; p.lvl = 40; ACT.enter(a, p); room(a, 612);
+    const mx = SK.manaMax(a.bag, p.lvl), gain = inp => { const m0 = a.mp = mx * 0.5; ACT.update(a, 1 / 30, { mx: 0, my: 0, ...inp }); return a.mp - m0; };
+    a.calm = 0; const g0 = gain(); for (let i = 0; i < 30 * SK.MP_CALM; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); const g1 = gain();
+    ok(Math.abs(g0 * 30 - SK.manaRegen(a.bag, p.lvl)) < 1e-6 && Math.abs(g1 * 30 - SK.calmRegen(a.bag, p.lvl)) < 1e-6, `ระหว่างสู้ต้องฟื้น ${SK.manaRegen(a.bag, p.lvl).toFixed(2)}/วิ ไม่ตีไม่โดนตี ${SK.MP_CALM} วิต้องฟื้น ${SK.calmRegen(a.bag, p.lvl).toFixed(2)}/วิ (ได้ ${(g0 * 30).toFixed(2)} / ${(g1 * 30).toFixed(2)})`);
+    a.monsters.push({ id: 66666, kind: "orc", lvl: 1, x: p.x + 1, y: p.y, hp: 1e6, max: 1e6, dmg: 0, cd: 99, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 }); a.face.x = 1; a.face.y = 0; a.atkCd = 0;
+    const g2 = gain({ attack: true }), back = SK.atkMp(p.lvl, CLASSES.sword.atk.cd); ok(Math.abs(g2 - g1 - back) < 1e-6 && a.calm < 1, `ตีปกติโดนต้องคืนมานา ${back.toFixed(2)} (ได้ ${(g2 - g1).toFixed(2)})`); }
+  console.log(`มานา ${SK.manaMax({ items: [], eq: {} }, 1)}→${SK.manaMax({ items: [], eq: {} }, 100)} (เลเวล 1→100) · เงาฟื้นเองหักมานา · ยารีมานา · ทหารไฟ · พักฟื้น/ตีคืนมานา ผ่าน`);
 }
 
 // ---------- ระบบดาบ: ความชำนาญอาวุธ · อัปท่ารายท่า · ตีเป็นชุด · ชาร์จ · ท่าลับ · ปัดป้อง · ธาตุอาวุธ · วัตถุดิบคราฟ ----------
 {
-  const ACT = await import("../src/action.js"), BL = await import("../src/blade.js"), HN = await import("../src/hunter.js"), GR = await import("../src/gear.js"), { WSK } = await import("../src/wskill.js");
+  const ACT = await import("../src/action.js"), BL = await import("../src/blade.js"), HN = await import("../src/hunter.js"), GR = await import("../src/gear.js"), { WSK } = await import("../src/wskill.js"), SK = await import("../src/skills.js");
   const { generateWorld } = await import("../src/world.js"), { createSim, command } = await import("../src/sim.js"), { craftItem, WEAPONS } = await import("../src/config.js");
   const ok = (c, m) => { if (!c) throw new Error(m); };
   const s = createSim(generateWorld()), hooks = a => { for (const k of ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"]) a[k] = () => {}; };
@@ -1303,7 +1376,7 @@ console.log("ผ่าน");
   // อัปท่ารายท่า + แขนง + ขั้นสุด
   { ok(!BL.wsUp({}, "sword", 1), "ไม่มีแต้มต้องอัปไม่ได้"); h.wm.sword = BL.WM_XP[3]; ok(BL.wsLeft(h, "sword") === 6, "ขั้น 3 ต้องได้ 6 แต้มท่า");
     for (let i = 0; i < 3; i++) ok(BL.wsUp(h, "sword", 1), "อัปท่าไม่ได้"); ok(!BL.wsPick(h, "sword", 2, 1), "ระดับยังไม่ถึงต้องเลือกแขนงไม่ได้");
-    ok(BL.wsPick(h, "sword", 1, 2) && BL.wsBr(h, "sword", 1) === 2, "เลือกแขนงไม่ได้"); const w = ACT.wslot(a, 1); ok(w.mp === Math.round(WSK.sword[0].mp * 0.75) && w.wl === 3, "แขนงไวดั่งลมต้องลดมานา");
+    ok(BL.wsPick(h, "sword", 1, 2) && BL.wsBr(h, "sword", 1) === 2, "เลือกแขนงไม่ได้"); const w = ACT.wslot(a, 1); ok(w.mp === Math.round(SK.wsMp(WSK.sword[0], p.lvl) * 0.75) && w.wl === 3, "แขนงไวดั่งลมต้องลดมานา");
     a.mp = 999; a.wcd.sword = [0, 0, 0, 0]; mob(a, p.x + 1, p.y); run(a, 1, { wsk: 1 }); ok(a.wcd.sword[0] > 0 && a.wcd.sword[0] < WSK.sword[0].cd * 0.7, `ท่าที่อัปต้องพักสั้นลง (${a.wcd.sword[0].toFixed(2)})`);
     const d = WSK.sword[0]; ok(BL.wsMod({ ws: { sword: [5, 0, 0, 0] } }, "sword", 1, d).d.n === d.n + 1, "ระดับ 5 ต้องฟันเพิ่ม 1 จังหวะ");
     ok(BL.wsMod({ ws: { sword: [3, 0, 0, 0] }, wb: { sword: [3, 0, 0, 0] } }, "sword", 1, d, "down").d.st === "down", "แขนงประทับสถานะต้องใส่สถานะของสาย");

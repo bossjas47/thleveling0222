@@ -15,7 +15,7 @@ import { RANKS, makeGear, typeFor, rollRank, gearSync, fxLines, spOf, extraScore
 import { WSK, WS_REQ, SWAP_CD, wskDef, STATUS, PATH_ST, ST_CC, ST_TIME, COMBO_K, CHAIN_K, pvpK } from "./wskill.js";
 import * as BL from "./blade.js";
 import { soulFx } from "./soul.js";
-import { skSync, skLv, skPow, skCdK, skMp, skDef, clsDef, CLS, CLS_MP, formOpen, manaMax, manaRegen, sumCap, dragonLv, dragonMul, crushR, SK_REQ, empLv, brMods, brSum, catOf, mxPow, mxAdd, SUMS } from "./skills.js";
+import { skSync, skLv, skPow, skCdK, skMp, clsMp, tierMp, wsMp, calmRegen, atkMp, MP_CALM, MPOT_K, MPOT_CD, skDef, clsDef, CLS, formOpen, manaMax, manaRegen, sumCap, dragonLv, dragonMul, crushR, SK_REQ, empLv, brMods, brSum, catOf, mxPow, mxAdd, SUMS } from "./skills.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
 const HABITAT = {
@@ -110,7 +110,7 @@ const M = (a, p) => {
 // บัฟจากสกิลที่เลือกแขนงไว้ยังทำงานอยู่ไหม (ดูจากคีย์บัฟที่สกิลนั้นตั้ง)
 const bmOn = (a, b) => b.keys.some(k => (k === "guard" ? a.guard : a.buff[k]) > 0);
 // ค่ามานาของสกิลช่อง i หลังหักแขนงประหยัดมานา
-const costOf = (a, i, def, L) => Math.round((i === CLS ? Math.round(CLS_MP * (L >= 3 ? 0.8 : 1)) : skMp(def, L)) * (brMods(a.bag, i, def.type).mp ? 0.7 : 1));
+const costOf = (a, i, def, L) => { const lv = a.hero ? a.hero.lvl : 1; return Math.round((i === CLS ? clsMp(L, lv) : skMp(def, L, lv)) * (brMods(a.bag, i, def.type).mp ? 0.7 : 1)); };
 const KLIST = ["weapon", "helm", "armor", "gloves", "boots", "charm"];
 // ของที่ตกจากศัตรู: แรงค์สุ่มตามตารางของแหล่งที่มา (common elite boss gift relic) ประเภทสุ่มตามช่อง
 function rollItem(a, lvl, table = "common") {
@@ -659,6 +659,8 @@ function field(a, p) {
   else if (el === "dark") a.zones.push({ type: "dark", x, y, r: 2.4, life: 5, max: 5, dps: pw * 0.15, tick: 0, slow: 1, env: 1 });
 }
 const FORM_ATK = { beast: { kind: "melee", range: 1.9, arc: 1.2, cd: 0.3 }, dragon: { kind: "melee", range: 3, arc: 1.0, cd: 0.55 } };
+// ตีปกติโดนศัตรู: คืนมานาตามความถี่การตี (ร่างแปลงไม่ได้คืน)
+function atkRefund(a, cd) { const p = a.hero; if (!p) return; a.mp = Math.min(manaMax(a.bag, p.lvl), a.mp + atkMp(p.lvl, cd)); }
 function attack(a) {
   a.el = a.buff.awake > 0 ? PATH_EL[a.hero.nation] : null; a.mounted = false;
   const p = a.hero, c = CLASSES[p.cls], k0 = a.form ? FORM_ATK[a.form] : c.atk, hm0 = M(a, p), sp = hm0.sp || {}, k = sp.reach && !a.form ? { ...k0, range: k0.range * (1 + sp.reach) } : k0, tgt = nearest(a, k.kind === "shot" ? k.range : k.range + 1.2);
@@ -682,8 +684,8 @@ function attack(a) {
   const ps = !eh && !a.form && a.rand() < hm0.F.stc ? PATH_ST[p.nation] : null, hv = fin && MS(a, "str", 0);   // ประสาทสัมผัส: ติดสถานะประจำสาย · หมัดหนัก: จังหวะสุดท้ายทำให้ล้ม
   const acx = fin || eh || ps ? { id: ++a.castN, kb: fin ? 1 : 0, st: eh ? E.st : ps || (hv ? "down" : undefined), cc: eh ? E.cc : hv ? 0.5 : 0, dot: eh ? 1 : 0 } : null;
   a.ctx = acx;
-  if (k.kind === "shot") { shoot(a, dir, pw, c, p.cls, acx); if (fin) { shoot(a, dir + 0.16, pw * 0.5, c, p.cls, acx); shoot(a, dir - 0.16, pw * 0.5, c, p.cls, acx); } }
-  else { const R = fin ? k.range * 1.15 : k.range; sweep(a, p.x, p.y, R, pw, dir, fin ? k.arc * 1.4 : k.arc); a.events.push({ type: "slash", x: p.x + a.face.x * 0.8, y: p.y - 0.4 + a.face.y * 0.8, ang: dir, size: R }); }
+  if (k.kind === "shot") { shoot(a, dir, pw, c, p.cls, acx); a.shots[a.shots.length - 1].ba = k.cd; if (fin) { shoot(a, dir + 0.16, pw * 0.5, c, p.cls, acx); shoot(a, dir - 0.16, pw * 0.5, c, p.cls, acx); } }
+  else { const R = fin ? k.range * 1.15 : k.range; if (sweep(a, p.x, p.y, R, pw, dir, fin ? k.arc * 1.4 : k.arc) && !a.form) atkRefund(a, k.cd); a.events.push({ type: "slash", x: p.x + a.face.x * 0.8, y: p.y - 0.4 + a.face.y * 0.8, ang: dir, size: R }); }
   a.ctx = null;
   if (fin) { a.finHit = a.now; a.events.push({ type: "blast", x: p.x + a.face.x * 1.3, y: p.y - 0.3 + a.face.y * 1.3, size: 0.8 }); }
   if (eh) a.events.push({ type: "blast", x: p.x + a.face.x * 1.1, y: p.y - 0.3 + a.face.y * 1.1, size: 0.5 });
@@ -941,10 +943,12 @@ export function special(a) {
   if (!P.form || a.formCd > 0 || a.swim) return false;
   if (!formOpen(a.bag, p.nation)) { say(a, p.x, p.y - 2, `${P.form.name}ปลดที่เลเวล ${P.form.lvl}`, "#b9b4d8"); return false; }
   if (a.form) { a.form = null; a.formCd = 2; a.events.push({ type: "form", x: p.x, y: p.y, size: 1.5 }); say(a, p.x, p.y - 2.4, "คืนร่างมนุษย์", "#ffe9a0"); return true; }
-  if (a.mp < (P.form.mp || 0)) { say(a, p.x, p.y - 2.3, "มานาไม่พอ", "#7fb8ff"); return false; }
-  a.mp -= Math.round((P.form.mp || 0) * (1 - 0.15 * SR(a, "rouse"))); a.form = P.id === "dragon" ? "dragon" : "beast"; a.formCd = 2; a.mounted = false;
+  const fmp = formMp(a, P);
+  if (a.mp < fmp) { say(a, p.x, p.y - 2.3, "มานาไม่พอ", "#7fb8ff"); return false; }
+  a.mp -= fmp; a.form = P.id === "dragon" ? "dragon" : "beast"; a.formCd = 2; a.mounted = false;
   a.events.push({ type: "form", x: p.x, y: p.y, size: 2.5 }); say(a, p.x, p.y - 2.6, `${P.form.name}!`, "#ffd24a"); return true;
 }
+export const formMp = (a, P) => (P.form && P.form.tier ? Math.round(tierMp(P.form.tier, a.hero ? a.hero.lvl : 1) * (1 - 0.15 * SR(a, "rouse"))) : 0);
 // ข้อมูลช่องสกิลสำหรับหน้าจอ: ชื่อ ระดับ มานา และเวลาพัก
 export function slotInfo(a, i) {
   const p = a.hero; if (!p) return null;
@@ -1108,7 +1112,7 @@ const wcdOf = (a, cls) => a.wcd[cls] || (a.wcd[cls] = [0, 0, 0, 0]);
 export function wslot(a, j) {                        // ข้อมูลปุ่มสกิลอาวุธท่า j (1..4) สำหรับหน้าจอ
   const p = a.hero; if (!p) return null; const d = wskDef(p.cls, j); if (!d) return null;
   const w = BL.wsMod(H(a.bag), p.cls, j, d, PATH_ST[p.nation]);
-  return { def: d, L: Math.max(1, skLv(a.bag, CLS)), wl: w.L, mp: Math.round(d.mp * w.mk), cd: wcdOf(a, p.cls)[j - 1], open: empLv(H(a.bag)) >= WS_REQ[j], req: WS_REQ[j] };
+  return { def: d, L: Math.max(1, skLv(a.bag, CLS)), wl: w.L, mp: Math.round(wsMp(d, p.lvl) * w.mk), cd: wcdOf(a, p.cls)[j - 1], open: empLv(H(a.bag)) >= WS_REQ[j], req: WS_REQ[j] };
 }
 function wshot(a, ang, dmg, d, kind) {
   const p = a.hero, wave = kind === "wave", sp = d.speed || (wave ? 14 : CLASSES[p.cls].atk.speed || 15), rng = wave ? d.r || 10 : 9;
@@ -1121,7 +1125,7 @@ function wcast(a, j) {
   if (a.form) return msg("คืนร่างมนุษย์ก่อนจึงใช้สกิลอาวุธได้", "#b9b4d8");
   if (empLv(H(a.bag)) < WS_REQ[j]) return msg(`ปลดที่เลเวลจักรพรรดิ ${WS_REQ[j]}`, "#b9b4d8");
   const cds = wcdOf(a, p.cls); if (cds[j - 1] > 0) return false;
-  const L = Math.max(1, skLv(a.bag, CLS)), sf = SF(a), cost = Math.round(d.mp * wm.mk * (1 - (gearBonus(a.bag).sp.flow || 0)) * (1 - sf.cost));
+  const L = Math.max(1, skLv(a.bag, CLS)), sf = SF(a), cost = Math.round(wsMp(d0, p.lvl) * wm.mk * (1 - (gearBonus(a.bag).sp.flow || 0)) * (1 - sf.cost));
   if (a.mp < cost) return msg("มานาไม่พอ", "#7fb8ff");
   if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; }
   if (d.kind === "chain" && !nearest(a, d.r)) return msg("ไม่มีศัตรูในระยะ", "#b9b4d8");
@@ -1214,8 +1218,8 @@ export function release(a) {
   if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; }
   a.swing = 0.3; a.calm = 0;
   const S = BL.SECRET[p.cls];
-  if (lv === 2 && S && wL >= BL.WM_SECRET && !(a.secCd > 0) && a.mp >= BL.SECRET_MP) {
-    a.mp -= BL.SECRET_MP; a.secCd = BL.SECRET_CD; a.secN = (a.secN || 0) + 1; chainStep(a, "sec");
+  if (lv === 2 && S && wL >= BL.WM_SECRET && !(a.secCd > 0) && a.mp >= secMp(a)) {
+    a.mp -= secMp(a); a.secCd = BL.SECRET_CD; a.secN = (a.secN || 0) + 1; chainStep(a, "sec");
     for (const d of S.seq) { if (d.at) a.seq.push({ t: d.at, cx: null, f: () => wgo(a, d, 1) }); else wgo(a, d, 1); }
     say(a, p.x, p.y - 2.6, `ท่าลับ · ${S.name}!`, "#ffd08a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); a.finT = a.now + 1.6; a.finName = S.name;
     return 3;
@@ -1228,18 +1232,19 @@ export function release(a) {
   return lv;
 }
 // ท่าติดเล่ม: อาวุธแรงค์ A–S มีธาตุและท่าประจำธาตุ (ปุ่มแยก)
-export function artInfo(a) { const W = a.bag.eq && a.bag.eq.weapon, E = BL.elOf(W); return E ? { E, W, cd: a.artCd || 0, mp: BL.ART_MP } : null; }
+export const secMp = a => tierMp("M", a.hero ? a.hero.lvl : 1), artMp = a => tierMp("M", a.hero ? a.hero.lvl : 1);
+export function artInfo(a) { const W = a.bag.eq && a.bag.eq.weapon, E = BL.elOf(W); return E ? { E, W, cd: a.artCd || 0, mp: artMp(a) } : null; }
 export function weaponArt(a) {
   const p = a.hero; if (!p) return false; const I = artInfo(a);
   const msg = (t, c) => { if (!(a.mpSay > a.now)) { a.mpSay = a.now + 1.2; say(a, p.x, p.y - 2.3, t, c || "#b9b4d8"); } return false; };
   if (!I) return msg("อาวุธนี้ไม่มีธาตุ (เฉพาะอาวุธแรงค์ A–S)");
   if (a.form) return msg("คืนร่างมนุษย์ก่อนจึงใช้ท่าติดเล่มได้");
   if (a.artCd > 0) return false;
-  if (a.mp < BL.ART_MP) return msg("มานาไม่พอ", "#7fb8ff");
+  if (a.mp < artMp(a)) return msg("มานาไม่พอ", "#7fb8ff");
   const d = I.E.art; if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; }
   if (d.kind === "chain" && !nearest(a, d.r)) return msg("ไม่มีศัตรูในระยะ");
   chainStep(a, "art"); wgo(a, d, BL.elPow(I.W)); a.swing = 0.3; a.calm = 0;
-  a.mp -= BL.ART_MP; a.artCd = BL.ART_CD * M(a, p).cd; a.artN = (a.artN || 0) + 1;
+  a.mp -= artMp(a); a.artCd = BL.ART_CD * M(a, p).cd; a.artN = (a.artN || 0) + 1;
   say(a, p.x, p.y - 2, d.name, I.E.color); return true;
 }
 // สลับอาวุธหลัก (อาชีพของร่าง) กับอาวุธรองที่เลือกไว้ · เลือดคงสัดส่วน · ออกจากร่างแล้วร่างกลับเป็นอาวุธเดิม
@@ -1437,11 +1442,14 @@ export function update(a, dt, input) {
   a.swapCd -= dt; a.lockT -= dt * cs; if (a.wcls && p.cls !== a.wcls) p.cls = a.wcls;      // อาวุธรองที่สลับอยู่
   a.syncT = (a.syncT || 0) - dt; if (a.syncT <= 0) { a.syncT = 5; shadeSync(a); }
   a.formCd -= dt; a.stored = a.fell = 0; for (const u of a.army) { if (u.in && !u.dead) a.stored++; if (u.dead) a.fell++; }
-  { const mx = manaMax(a.bag, p.lvl);                // มานา: ฟื้นตามปัญญา (นอกการต่อสู้เร็ว 2 เท่า) · ร่างมังกรกินมานาต่อเนื่อง
+  { const mx = manaMax(a.bag, p.lvl);                // มานา: ระหว่างสู้ฟื้นช้า · ไม่ตีไม่โดนตี 4 วิ (จิตสงบ 2 วิ) ฟื้น 8% ของหลอดต่อวิ · ร่างมังกรกินมานาต่อเนื่อง
     if (a.form === "dragon") { a.mp -= 2 * (1 - dragonLv(a.bag) / 200) * (1 - 0.15 * SR(a, "rouse")) * (BLD(a, "dragon", 1) ? 0.85 : 1) * dt; if (a.mp <= 0) { a.mp = 0; a.form = null; a.formCd = 2; say(a, p.x, p.y - 2.4, "มานาหมด คืนร่างมนุษย์", "#7fb8ff"); a.events.push({ type: "form", x: p.x, y: p.y, size: 1.5 }); } }
-    else a.mp = Math.min(mx, a.mp + manaRegen(a.bag) * (a.calm > 5 ? 2 : 1) * (a.wk && a.wk.mp ? 2 : 1) * (SR(a, "kCalm") && a.calm > 3 ? 2.5 : 1) * dt);
+    else { const kc = SR(a, "kCalm"), calm = a.calm >= (kc ? 2 : MP_CALM); a.mpCalm = calm;
+      a.mp = Math.min(mx, a.mp + (calm ? calmRegen(a.bag, p.lvl) : manaRegen(a.bag, p.lvl) * (kc ? 1.5 : 1)) * (a.wk && a.wk.mp ? 2 : 1) * dt); }
     if (a.mp > mx) a.mp = mx;
-    if (input.mana && (a.bag.mpots || 0) > 0 && a.mp < mx && instMod(a) !== "nopot") { a.bag.mpots--; const amt = Math.round(mx * 0.5); a.mp = Math.min(mx, a.mp + amt); say(a, p.x, p.y - 1.8, `+${amt} มานา`, "#7fb8ff"); a.events.push({ type: "heal", x: p.x, y: p.y, size: 1 }); }   // ยารีมานา: ฟื้นมานาครึ่งหลอด
+    a.mpotCd = (a.mpotCd || 0) - dt;
+    if (input.mana && a.mpotCd > 0 && (a.bag.mpots || 0) > 0) { if (!(a.potSay > a.now)) { a.potSay = a.now + 1.2; say(a, p.x, p.y - 1.8, `ยามานาพักอีก ${Math.ceil(a.mpotCd)} วิ`, "#7fb8ff"); } }
+    else if (input.mana && (a.bag.mpots || 0) > 0 && a.mp < mx && instMod(a) !== "nopot") { a.bag.mpots--; a.mpotCd = MPOT_CD; const amt = Math.round(mx * MPOT_K); a.mp = Math.min(mx, a.mp + amt); say(a, p.x, p.y - 1.8, `+${amt} มานา`, "#7fb8ff"); a.events.push({ type: "heal", x: p.x, y: p.y, size: 1 }); }   // ยามานา: ฟื้น 40% ของหลอด พัก 20 วิ (แยกจากยาเลือด)
     if (PATHS[p.nation] && PATHS[p.nation].id === "shadow") {     // เงาที่ล้มฟื้นเองทีละตน (ทุก 0.5 วิ) หักมานาตามเลเวลเงา · ใช้เฉพาะมานาส่วนที่เกิน 20% ของหลอด
       a.rvT = (a.rvT || 0) - dt;
       if (a.rvT <= 0) { a.rvT = 0.5; const u = a.army.find(u => u.sum === "shadow" && u.dead && !(a.now - (u.deadAt === undefined ? -99 : u.deadAt) < SHADE_REVIVE_T));
@@ -1507,7 +1515,7 @@ export function update(a, dt, input) {
     a.ctx = s.cx || null;
     if (m && s.pierce) { s.pierce.add(m); const v = Math.hypot(s.vx, s.vy) || 1; hit(a, m, s.dmg, s.vx / v, s.vy / v); if (s.freeze) { freeze(m, s.freeze); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); } if (s.boom) { sweep(a, m.x, m.y, s.boom, s.dmg * 0.6); a.events.push({ type: "blast", x: m.x, y: m.y, size: s.boom }); } if (s.heal && a.hero) { const mh = maxHp(a, a.hero); a.hero.hp = Math.min(mh, a.hero.hp + Math.round(mh * s.heal)); } m = null; }
     if (m) {
-      const d = Math.hypot(s.vx, s.vy);
+      const d = Math.hypot(s.vx, s.vy); if (s.ba) { atkRefund(a, s.ba); s.ba = 0; }
       if (s.stun) { freeze(m, s.stun); a.zones.push({ type: "toxic", x: m.x, y: m.y, r: 1.4, life: 5, max: 5, dps: s.poison || 0, tick: 0 }); a.events.push({ type: "poison", x: m.x, y: m.y, size: 1.4 }); }
       if (s.burn) a.zones.push({ type: "fire", x: m.x, y: m.y, r: 2, life: 4, max: 4, dps: s.burn, tick: 0 });
       if (s.splash) { sweep(a, m.x, m.y, s.splash, s.dmg); a.events.push({ type: "blast", x: m.x, y: m.y, size: s.splash }); } else hit(a, m, s.dmg, s.vx / d, s.vy / d);
