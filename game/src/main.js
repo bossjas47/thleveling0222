@@ -92,7 +92,7 @@ function partyAura() {
 }
 // กองทัพติดตามตัว (สูงสุด 24 ตัวที่ใกล้ที่สุด) ส่งไปกับสถานะผู้กล้า ให้ทุกเครื่องเห็นกองทัพของกันและกัน · ในถ้ำส่งเฉพาะถ้ำปาร์ตี้
 function alPack(p) {
-  if (!act.allies.length || (act.cave && !(act.cave.inst && act.cave.inst.run))) return undefined;
+  if (!act.allies.length || (act.cave && !(act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec))) return undefined;
   return act.allies.filter(u => u.hp > 0 && MONSTERS[u.kind]).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 24)
     .map(u => [+u.x.toFixed(1), +u.y.toFixed(1), u.kind, Math.round(Math.max(0, u.hp) / (u.max || 1) * 100), u.tint === "shadow" || u.sum === "shadow" ? 1 : 0]);
 }
