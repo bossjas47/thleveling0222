@@ -40,7 +40,7 @@ export const LUX = { cloth: { name: "ผ้าทอ", price: 12 }, wine: { name
 // ตัดชนชั้น 3 ชั้นแล้ว: ผลต่อชนชั้นของกฎหมายเหลือเป็นความสุขของเมือง · กฎเคอร์ฟิว (กันสายลับ) และเสรีภาพทางศาสนา (มีผลแค่ชนชั้น) ถูกตัด
 export const LAWS = {
   serfdom:    { name: "ผูกชาวนากับที่ดิน", desc: "อาหารเพิ่มวันละ 1 ต่อ 4 คน · ความสุข −5", joy: -5 },
-  guilds:     { name: "สิทธิสมาคมช่าง", desc: "โรงทอ โรงบ่ม ร้านเพชรพลอยผลิตเพิ่ม 50%" },
+  guilds:     { name: "สิทธิสมาคมช่าง", desc: "โรงช่างผลิตผ้า ไวน์ เครื่องประดับเพิ่ม 50%" },
   conscript:  { name: "เกณฑ์ทหาร", desc: "ทหารตีแรง +10% · ความสุข −3", joy: -3 },
   privilege:  { name: "อภิสิทธิ์ขุนนาง", desc: "บารมี +1 ทุก 3 วัน ขวัญทหาร +1 ต่อวัน · ภาษีหาย 10%" },
   granary:    { name: "ยุ้งฉางหลวง", desc: "อาหารเพิ่มวันละ 8 และความสุข +3 · เสียทองวันละ 6", joy: 3 },
@@ -143,7 +143,7 @@ export function civicCommand(s, nat, cmd, api) {
     case "make": {                                   // โรงช่าง: เลือกของที่ผลิต
       const b = s.buildings[cmd.building | 0];
       if (!b || b.nation !== nat.id || b.type !== "workshop") return fail("ไม่ใช่โรงช่างของคุณ");
-      if (!MAKES[cmd.make]) return fail("ไม่รู้จักของชนิดนี้");
+      if (typeof cmd.make !== "string" || !Object.hasOwn(MAKES, cmd.make)) return fail("ไม่รู้จักของชนิดนี้");
       b.make = cmd.make; return { ok: true, make: cmd.make, name: MAKES[cmd.make] };
     }
     case "road": {

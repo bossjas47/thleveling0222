@@ -114,3 +114,19 @@ for (let i = 0; i < 1440 * 4; i++) step(s);
   ok(zoneCount(s2.nations[2]) === zoneCount(A), "เขตต้องอยู่ครบหลังโหลด");
   console.log(`ผังเขต: บ้านใหม่ ${fresh.filter(b => b.kind === "house").length} หลัง ไร่ใหม่ ${fresh.filter(b => b.kind === "farm").length} แปลง อยู่ในเขตทั้งหมด ✔`);
 }
+
+// ---------- คำสั่งแปลก ๆ ต้องถูกปฏิเสธ · ไซต์ที่ถูกรวมได้ขั้นด้วย ----------
+{
+  const s = createSim(generateWorld()), A = s.nations[2], cmd = c => command(s, { nation: 2, ...c });
+  for (const z of ["1", "constructor", "toString", 1.5, null, [1]]) ok(!cmd({ type: "zone", z, x: A.cx + 3, y: A.cy, x2: A.cx + 4, y2: A.cy + 1 }).ok, "เขตชนิดแปลกต้องไม่ได้ " + JSON.stringify(z));
+  ok(!A.zone || Object.values(A.zone).every(v => Number.isInteger(v) && v >= 1 && v <= 3), "ห้ามมีค่าเขตแปลกค้าง");
+  const w = s.buildings.length; s.buildings.push({ id: w, nation: 2, kind: "workshop", type: "workshop", x: A.cx + 6, y: A.cy + 6 });
+  for (const make of ["__proto__", "toString", ["wine"], 7]) ok(!cmd({ type: "make", building: w, make }).ok, "ของแปลกต้องไม่ได้ " + JSON.stringify(make));
+  ok(cmd({ type: "make", building: w, make: "wine" }).ok && s.buildings[w].make === "wine", "เลือกไวน์ต้องได้");
+  // ไซต์ธนาคารเก่า → ไซต์ตลาดขั้น 3
+  const s2 = createSim(generateWorld()), B = s2.nations[3], id = s2.buildings.length;
+  s2.buildings.push({ id, nation: 3, kind: "bank", type: "site", x: B.cx + 5, y: B.cy + 5, progress: 0 });
+  const orig = generateWorld().tile, s3 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(s2, orig))));
+  const b = s3.buildings[id]; ok(b.kind === "market" && b.type === "site" && b.lv === 3, "ไซต์ธนาคารต้องเป็นไซต์ตลาดขั้น 3 " + JSON.stringify(b));
+  console.log("คำสั่งแปลก ๆ ถูกปฏิเสธ · ไซต์ที่ถูกรวมได้ขั้นตามชนิดใหม่ ✔");
+}

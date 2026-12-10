@@ -39,7 +39,7 @@ export function zoneSpot(s, nat, z, ok) {
 export function paintZone(s, nat, cmd, inTerritory) {
   const fail = error => ({ ok: false, error }), n = s.world.n, v = [cmd.x, cmd.y, cmd.x2, cmd.y2], z = cmd.z;
   if (!v.every(Number.isInteger) || !v.every(q => q >= 0 && q < n)) return fail("เลือกมุมทั้งสองของเขตบนแผนที่");
-  if (!(z === 0 || ZONES[z])) return fail("ไม่รู้จักเขตชนิดนี้");
+  if (!(z === 0 || (Number.isInteger(z) && Object.hasOwn(ZONES, z)))) return fail("ไม่รู้จักเขตชนิดนี้");
   const x0 = Math.min(cmd.x, cmd.x2), x1 = Math.max(cmd.x, cmd.x2), y0 = Math.min(cmd.y, cmd.y2), y1 = Math.max(cmd.y, cmd.y2);
   if (x1 - x0 >= ZONE_SIDE || y1 - y0 >= ZONE_SIDE) return fail(`ทาได้ครั้งละไม่เกิน ${ZONE_SIDE}×${ZONE_SIDE} ช่อง`);
   if (!nat.zone) nat.zone = {};
