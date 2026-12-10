@@ -16,7 +16,7 @@ import { grand, RELICS as GRELICS, WONDERS, WONDER_PARTS } from "./grand.js";
 import { civic, roadPlan, LUX, LAWS, LAW_MAX, law, RELICS, routeMax, routeIncome, seaRoute } from "./civic.js";
 import { ENGINES, eng, morale, moraleName, war2, ransomCost, SUPPLY_RANGE } from "./siege.js";
 import { peril, cursed, pillars, GATE_RANKS, GATE_COLORS, gateLvl, gateGold, gateEss, gateRep, gateGems, gateName, GATE_SETS, GATE_DAYS, TOWER_TOP, PILLAR_R, CURSE_START, GATE_MOBS, DEEP_K, towerSpec } from "./peril.js";
-import { runs, partyHp, runName, RAIDS, RAID_MIN, RAID_HP, EVENT, EVENT_HP } from "./party.js";
+import { runs, partyHp, runName, RAIDS, RAID_MIN, RAID_HP, EVENT, EVENT_HP, EVENT_HIT } from "./party.js";
 import { AI_MODES, aiMode } from "./brain.js";
 import { regions, regionAt, SURFACE, UNDER, SURVEY_COST, surveyed, RSIZE } from "./region.js";
 import { corps, STANCES, MOUNT_COST, MERC_COST, MERC_DAYS, itemValue } from "./corps.js";
@@ -940,11 +940,11 @@ function enterRaid(key, run) {
   enterCave(act, 900 + key, Math.round(R.lvl / 10), `เรด${R.name}`, { tag: "raid", raid: key, run, lvl: R.lvl, kinds: GATE_MOBS[R.boss], boss: { kind: R.boss, name: `${D.name} (เรด)`, hp: D.hp * RAID_HP, dmg: D.dmg * 1.2 } });
   party.hl = undefined; toast(`เรด${R.name}: ต้องมีผู้กล้า ${RAID_MIN} คนขึ้นไปบอสถึงจะหลุดผนึก · ทำลายผลึกโล่ 3 ก้อนก่อน · อาชีพโล่กดสกิลดึงบอส · อาชีพรักษาฟื้นเลือดทั้งทีม · หลบวงคลื่นมรณะ`);
 }
-// อีเวนต์บอสโลก: ห้องเดียวทุกคนเข้าได้ เลือดรวม 20 ล้าน · ในดันเจี้ยนตีกันเองไม่ได้
+// อีเวนต์บอสโลก: ห้องเดียวทุกคนเข้าได้ เลือดรวม 100 ล้าน · ในดันเจี้ยนตีกันเองไม่ได้
 function enterEvent(run) {
   const D = MONSTERS[EVENT.boss];
-  enterCave(act, 993, Math.round(EVENT.lvl / 10), `อีเวนต์${EVENT.name}`, { tag: "event", run, lvl: EVENT.lvl, kinds: EVENT.mobs, boss: { kind: EVENT.boss, name: D.name, hp: D.hp, dmg: D.dmg } });
-  toast("จักรพรรดิอสูรโลหิต เลือดรวม 20 ล้าน ทุกคนช่วยกันตี · หลบวงแดงทุกวง: ดาบผ่าปฐพี ฝนดาวโลหิต บัลลังก์นรก (วงใหญ่รอบตัวบอส)", "bad");
+  enterCave(act, 993, Math.round(EVENT.lvl / 10), `อีเวนต์${EVENT.name}`, { tag: "event", run, lvl: EVENT.lvl, kinds: EVENT.mobs, boss: { kind: EVENT.boss, name: D.name, hp: D.hp, dmg: D.dmg * 3 } });
+  toast("จักรพรรดิอสูรโลหิต เลือดรวม 100 ล้าน ทุกคนช่วยกันตี · หลบวงแดงทุกวง: ดาบผ่าปฐพี ฝนดาวโลหิต บัลลังก์นรก (วงใหญ่รอบตัวบอส)", "bad");
 }
 function eventJoin() {
   if (!act.hero || act.cave) return toast("ต้องอยู่ในร่างผู้กล้านอกถ้ำ", "bad");
@@ -982,15 +982,20 @@ function partyTick(now) {                           // ทุกเฟรมใ�
   const open = !C && act.hero ? openRuns().filter(r => r.leader !== me || !r.members.includes(me)) : [];
   el.style.display = open.length ? "block" : "none"; if (open.length && el._n !== open.length) { el._n = open.length; el.innerHTML = `${ic("people", 26)}<b class="bd">${open.length}</b>`; }
   let text = "";
+  if (rid && C.inst.tag === "event") {               // บอสโลก: เลือดจริงอยู่ที่เซิร์ฟเวอร์ ตัวในเครื่องห้ามตายเอง · ห้องหายเกิน 4 วินาที = พาออก
+    const bm = act.monsters.find(q => q.inst); if (bm) bm.lock = run && run.done ? 0 : 1;
+    if (!run) { party.miss = (party.miss || 0) + 1; if (party.miss > 240) { party.miss = 0; party.last = null; party.pend = party.unack = 0; leaveCave(act); toast("ห้องบอสโลกปิดแล้ว เข้าใหม่ได้จากเมนูผจญภัย", "bad"); return; } } else party.miss = 0;
+  }
   if (run) {
     const m = act.monsters.find(q => q.inst);
     if (m) {
+      const ev = run.tag === "event";
       const base = Math.round(m.base || C.inst.boss.hp), max = run.tag === "event" ? EVENT_HP : Math.round(base * partyHp(run.members.length));   // เลือดตั้งต้นตามเลเวลด่าน (เดิมใช้ค่าดิบ บอสปาร์ตี้เลยบางกว่าตอนลงคนเดียว)
-      if (party.last !== null && m.hp < party.last) party.pend += party.last - m.hp;
+      if (party.last !== null && m.hp < party.last) party.pend += party.last - m.hp; if (ev) party.pend = Math.min(EVENT_HIT * 2, party.pend);   // ดาเมจเกินที่ส่งทันถือว่าเสียเปล่า เลือดในจอจึงตรงกับเซิร์ฟเวอร์
       m.max = max; m.hp = Math.max(run.done ? 0 : 1, max - run.dmg - party.unack - party.pend);
-      if (run.done || max - run.dmg - party.unack - party.pend <= 0) { party.last = null; if (!run.done) order({ type: "runHit", nation: me, id: rid, dmg: Math.round(party.pend) }, () => {}); party.pend = 0; finish(act, m); }
+      if (run.done || max - run.dmg - party.unack - (ev ? 0 : party.pend) <= 0) { party.last = null; if (!run.done) order({ type: "runHit", nation: me, id: rid, dmg: Math.round(party.pend) }, () => {}); party.pend = 0; finish(act, m); }
       else party.last = m.hp;
-      if (party.pend >= 1 && now - party.at > 300) { const d = Math.round(party.pend); party.at = now; party.pend -= d; party.unack += d; order({ type: "runHit", nation: me, id: rid, dmg: d }, () => { party.unack = Math.max(0, party.unack - d); }); }
+      if (party.pend >= 1 && now - party.at > 300) { const d = Math.min(ev ? EVENT_HIT : 1e9, Math.round(party.pend)); party.at = now; party.pend -= d; party.unack += d; order({ type: "runHit", nation: me, id: rid, dmg: d }, () => { party.unack = Math.max(0, party.unack - d); }); }
     }
     if (!run.done) mobSync(run, rid, now);
     text = `ปาร์ตี้ ${run.members.length} คน · ` + run.members.map(k => `${sim.nations[k].name} ${Math.round(run.by[k] || 0)}`).join(" · ");

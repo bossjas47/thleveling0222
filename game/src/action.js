@@ -558,7 +558,8 @@ export function hit(a, m, dmg, kx, ky) {
     else if (a.monsters.some(q => q.rc !== undefined && q.hp > 0)) { dmg = Math.max(1, Math.round(dmg * RAID_SHIELD)); if (!(a.sealSay > a.now)) { a.sealSay = a.now + 3; say(a, m.x, m.y - 2.6, "โล่ผลึก! ทำลายผลึกก่อน", "#c79bff"); } }
   }
   if (a.smart && !m.still) { if (!a.byAlly) m.gH = (m.gH || 0) + dmg; else if (a.hitU) grudge(m, a.hitU, dmg * (a.hitU.ro === 0 ? TAUNT_K : 1)); }   // ความแค้น (เขตลึก): จำว่าใครตี แนวหน้าล่อได้ ×2
-  m.hp -= dmg; m.flash = 0.14; if (van) { if (m.hp <= 0) trG(a, "stl", 5); if (m.hp <= 0 && a.vanRe > 0) a.vanRe--; else a.buff.vanish = 0; }   // Lv3 ฆ่าแล้วยังหายตัวต่อได้ 1 ครั้ง
+  m.hp -= dmg; if (m.lock && m.hp < 1 && dmg < 1e8) m.hp = 1; m.flash = 0.14;   // lock = บอสเลือดรวม (บอสโลก): ตายได้เมื่อเซิร์ฟเวอร์นับดาเมจครบเท่านั้น
+  if (van) { if (m.hp <= 0) trG(a, "stl", 5); if (m.hp <= 0 && a.vanRe > 0) a.vanRe--; else a.buff.vanish = 0; }   // Lv3 ฆ่าแล้วยังหายตัวต่อได้ 1 ครั้ง
   { const kb = (m.elite ? 2 : 5) * (cx && cx.kb && !m.inst && !BOSSY[m.kind] && !m.beast ? 2.4 : 1) * (a.byAlly ? 1 : 1 + hm.F.kb); m.kx = kx * kb; m.ky = ky * kb; }
   for (const o of a.monsters) if (o !== m && !o.pvp && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) < (p.lvl <= 3 ? 3.5 : 7)) o.alert = 6;     // ตีตัวหนึ่ง ทั้งฝูงรู้ตัว
   const crowd = a.byAlly && a.allies.length > 12;      // ทหารเยอะ: ตัวเลขและประกายจากทหารแสดงบางส่วน ไม่ให้จอรกและเครื่องหน่วง

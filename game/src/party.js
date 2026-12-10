@@ -10,8 +10,8 @@ export const RAIDS = [
   { name: "หอสายฟ้าอัศวินทมิฬ", boss: "stormknight", lvl: 120 },
 ];
 export const RAID_MIN = 3, RAID_HP = 2.5, RAID_TAUNT = 20;
-// อีเวนต์บอสโลก: ห้องเดียวทุกคนเข้าได้ (สูงสุด 50) เลือดรวม 20 ล้านไม่เพิ่มตามจำนวนคน ไม่หมดอายุจนกว่าจะล้มได้ · ในดันเจี้ยนผู้เล่นตีกันเองไม่ได้
-export const EVENT = { name: "บัลลังก์จักรพรรดิอสูรโลหิต", boss: "demonemp", lvl: 150, mobs: ["demon", "skeleton", "wraith"] }, EVENT_HP = 20000000, EVENT_CAP = 50;
+// อีเวนต์บอสโลก: ห้องเดียวทุกคนเข้าได้ (สูงสุด 50) เลือดรวม 100 ล้านไม่เพิ่มตามจำนวนคน ไม่หมดอายุจนกว่าจะล้มได้ · ในดันเจี้ยนผู้เล่นตีกันเองไม่ได้
+export const EVENT = { name: "บัลลังก์จักรพรรดิอสูรโลหิต", boss: "demonemp", lvl: 150, mobs: ["demon", "skeleton", "wraith"] }, EVENT_HP = 100000000, EVENT_HIT = 2000000, EVENT_CAP = 50;
 const RAID_TY = [0, 1, 2, 3, 4, 12];
 
 export const runs = s => { const R = s.realm; if (!R.runs) { R.runs = []; R.nextRun = 1; } return R.runs; };
@@ -56,7 +56,7 @@ export function partyCommand(s, nat, cmd, api) {
     }
     case "runHit": {
       if (!run || run.done || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในปาร์ตี้นี้");
-      const d = Math.max(0, Math.min(60000, Math.round(Number(cmd.dmg) || 0)));
+      const d = Math.max(0, Math.min(run.tag === "event" ? EVENT_HIT : 60000, Math.round(Number(cmd.dmg) || 0)));   // บอสโลก: รับดาเมจต่อครั้งได้มากกว่า (เลือด 100 ล้าน)
       run.dmg += d; run.by[nat.id] = (run.by[nat.id] || 0) + d; run.at = s.t;
       return { ok: true };
     }
@@ -81,7 +81,7 @@ export function partyCommand(s, nat, cmd, api) {
       if (!run || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในปาร์ตี้นี้");
       if (run.done) return { ok: true, again: true };
       if (run.tag === "raid" && run.members.length < RAID_MIN) return fail(`เรดต้องมีอย่างน้อย ${RAID_MIN} คน`);
-      if (run.tag === "event") {                     // บอสโลกล้มจริงเมื่อดาเมจรวมครบ 20 ล้าน · ทุกคนที่ลงดาเมจได้อุปกรณ์ S อันดับ 1 ได้ 2 ชิ้น
+      if (run.tag === "event") {                     // บอสโลกล้มจริงเมื่อดาเมจรวมครบ 100 ล้าน · ทุกคนที่ลงดาเมจได้อุปกรณ์ S อันดับ 1 ได้ 2 ชิ้น
         if (run.dmg < EVENT_HP * 0.999) return fail("บอสโลกยังไม่ล้ม");
         run.done = true; run.doneAt = s.t;
         const who = Object.keys(run.by).map(Number).filter(m => run.by[m] > 0 && s.nations[m]).sort((x, y) => run.by[y] - run.by[x]);
