@@ -761,7 +761,7 @@ Object.assign(BEASTS, {
     p.beam(...at(-1, 0), ...at(-9, 0), 2.4, EMP[0]); p.circle(...at(-10.5, 0), 1.6, BONE[2]);                                         // ด้าม
     p.ellipse(55.6, 41, 3.6, 3.3, sh(EMPB)); p.px(54, 43, BONE[3]); p.px(56.5, 43.4, BONE[2]);                                        // มือกำด้าม
     // ไฟโลหิตลุกบนสันดาบ หยดลงพื้น
-    for (let k = 0; k < 3; k++) { const t = 6 + k * 7 + w * 1.5, [x, y] = at(t, 7.5), hgt = 4 + ((k + f) % 2) * 2.5; p.tri(x - 1.6, y + 1.5, x + 0.6 - w * 0.6, y - hgt, x + 1.8, y + 1.5, HOT[1]); p.tri(x - 0.6, y + 1.5, x + 0.3, y - hgt * 0.45, x + 1, y + 1.5, HOT[3]); p.light(x, y - 1, G, 0.6); }
+    for (let k = 0; k < 3; k++) { const t = 6 + k * 7 + w * 1.5, [x, y] = at(t, 5.6), hgt = 6 + ((k + f) % 2) * 2.5; p.tri(x - 1.6, y + 1.5, x + 0.6 - w * 0.6, y - hgt, x + 1.8, y + 1.5, HOT[1]); p.tri(x - 0.6, y + 1.5, x + 0.3, y - hgt * 0.45, x + 1, y + 1.5, HOT[3]); p.light(x, y - 1, G, 0.6); }
     for (const [t, l] of [[7, 2 + w], [15, 3 - w], [23, 2]]) { const [x, y] = at(t, -5.8); p.line(x, y, x, y + l, HOT[1]); p.px(x, y + l + 2 + w, CAPEB[3]); p.light(x, y + l, G, 0.4); }
     p.ellipse(70, 77.4, 6.4, 1.4, CAPEB[2]); p.line(65, 77, 74, 77, HOT[1]); p.px(70, 77, HOT[3]); p.glow(70, 76.5, 10, G, 0.65);          // แอ่งไฟโลหิตที่ปลายดาบ
   }],
