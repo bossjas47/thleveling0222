@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>รีเวิร์กสกิลเจ็ดเผ่า</title>
+<meta name="claude:search" content="แผนรีเวิร์กสกิลของเกมเจ็ดอาณาจักร สกิลเจ็ดเผ่าตามเนื้อเรื่อง เผ่าละ 8 ท่าและอัลติเลือก 1 ใน 2 ระบบมานาใหม่ ทักษะฝึกฝน Lv1–3 แดช วิ่ง ล่องหน หัตถ์บัญชา สมาธิ ปุ่มมือถือแบบใหม่ สลับชุดสกิลและอาวุธแตะเดียว AI ลูกน้องและมอนสเตอร์">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=Noto+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a design doc pitched to seven friends who play the game every night, then dense enough to build from
+   IDEA the battle screen itself: a landscape phone you can press, where mana finally drains and one tap swaps to the sword
+   PICTURE the playable mockup (old cramped corner vs new arc), then a seven-nation skill codex that reads like lore
+   COLOUR night ink #0a0e18, mana blue for the system, each nation keeps its in-game colour, red only for "not enough"
+   TYPE Kanit for titles and numbers, Noto Sans Thai for reading
+   LAYOUT laptop: title, wide phone, two-column sections; phone: everything stacks and the mockup scales to the width */
+:root{color-scheme:dark;--bg:#0a0e18;--p1:#111827;--p2:#162033;--p3:#1f2b44;--ln:#2a3b5c;--ink:#eaf1ff;--mut:#a3b3cf;--mana:#6fb4ff;--gold:#f0c35a;--good:#7fe7a5;--bad:#ff8f86;--tr:#3fe0c5;--s1:#338ced;--s2:#e76624;--n0:#b27cff;--n1:#9aa0e6;--n2:#5fd27a;--n3:#cfd84a;--n4:#7fe0f6;--n5:#ff7a3d;--n6:#f2c230}
+:root[data-theme=light]{color-scheme:light;--bg:#f1f4fa;--p1:#fff;--p2:#f5f8fd;--p3:#e6ecf6;--ln:#cfd9ea;--ink:#0d1626;--mut:#4f5e78;--mana:#1f66c9;--gold:#9a6a00;--good:#137a3f;--bad:#c0392b;--tr:#0c7f6f;--s1:#257de0;--s2:#f47230;--n0:#7a3bd1;--n1:#4c529a;--n2:#23803c;--n3:#69700a;--n4:#0b7590;--n5:#c4430f;--n6:#8a6600}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1100px 620px at 12% -8%,#172a52 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+:root[data-theme=light] body{background:var(--bg)}
+h1,h2,h3,h4{font-family:Kanit,"Noto Sans Thai",sans-serif;font-weight:600;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4.6vw,46px);color:var(--mana)}h2{font-size:clamp(23px,3vw,30px);color:var(--mana);margin-bottom:12px}h3{font-size:18px}h4{font-size:16px}
+p{margin:0 0 12px}small{font-size:13px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(16px,4vw)}
+.band{padding-block:clamp(28px,4vw,52px)}.band+.band{border-top:1px solid var(--ln)}
+.lead{font-size:18px;max-width:72ch;margin-top:12px}.note{font-size:13.5px;color:var(--mut)}
+.kf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+.kf div{background:var(--p1);border:1px solid var(--ln);border-radius:14px;padding:12px 14px}
+.kf b{display:block;font:600 clamp(24px,3vw,32px)/1.15 Kanit,sans-serif;color:var(--mana);white-space:nowrap}.kf span{font-size:14px;color:var(--mut)}
+.nav{display:flex;gap:8px;overflow-x:auto;padding:12px 0;scrollbar-width:none}
+.nav a{flex:none;color:var(--mana);text-decoration:none;border:1px solid var(--ln);border-radius:999px;padding:4px 12px;font-size:14px;background:var(--p1)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.pl{padding-left:22px;margin:0 0 12px}.pl li{margin-bottom:7px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
+.pill{min-height:36px;border-radius:999px;border:1px solid var(--ln);background:var(--p1);color:var(--mut);padding:4px 13px;font:600 14px "Noto Sans Thai",sans-serif;cursor:pointer}
+.pill.on{color:var(--ink);border-color:var(--c,var(--mana));background:color-mix(in srgb,var(--c,var(--mana)) 20%,var(--p1))}
+.pill:disabled{opacity:.4;cursor:default}
+select.pill{appearance:auto;color:var(--ink)}
+.tb{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:4px 0 10px}
+.cap{margin:10px auto 0;max-width:980px}.rot{display:none}@media(max-width:640px) and (orientation:portrait){.rot{display:block}}
+table{width:100%;border-collapse:collapse;font-size:14px}.scroll{overflow-x:auto}
+th{text-align:left;color:var(--mut);font-weight:600;border-bottom:1px solid var(--ln);padding:7px 6px;white-space:nowrap}
+td{border-bottom:1px solid var(--p3);padding:8px 6px;vertical-align:top}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fig{position:relative;background:var(--p1);border:1px solid var(--ln);border-radius:16px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.fig text{font:13px "Noto Sans Thai",sans-serif;fill:var(--mut)}
+.tip{position:absolute;pointer-events:none;background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:5px 10px;font-size:13px;white-space:nowrap;opacity:0;transition:opacity .12s;z-index:2}
+.tip.on{opacity:1}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--mut);margin:0 0 8px}
+.lg i{display:inline-block;width:18px;height:0;border-top:3px solid var(--c);vertical-align:middle;margin-right:6px}.lg i.d{border-top-style:dashed}
+.st3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.st3 div{background:var(--p2);border:1px solid var(--ln);border-radius:12px;padding:9px 11px;font-size:13px;color:var(--mut)}
+.st3 b{display:block;font:600 18px Kanit,sans-serif;color:var(--ink)}
+.call{border:1px solid var(--tr);background:color-mix(in srgb,var(--tr) 10%,var(--p1));border-radius:14px;padding:12px 16px;font-size:15px}
+/* หน้าจอเกมจำลอง: มืดเสมอ */
+.dev{max-width:980px;margin:0 auto;padding:10px;border-radius:30px;background:#04060b;border:1px solid #2a3550;box-shadow:0 18px 50px #0007}
+.sw{position:relative;width:100%;overflow:hidden;border-radius:18px;background:#101a12}
+.stg{--n0:#b27cff;--n1:#9aa0e6;--n2:#5fd27a;--n3:#cfd84a;--n4:#7fe0f6;--n5:#ff7a3d;--n6:#f2c230;--wc:#c9d4e6;--trc:#3fe0c5;position:absolute;left:0;top:0;width:863px;height:360px;transform-origin:0 0;overflow:hidden;color:#eaf1ff;font-family:"Noto Sans Thai",sans-serif;user-select:none;-webkit-user-select:none;
+ background:radial-gradient(150px 90px at 440px 210px,#4a3a26 0,#3a2f20 55%,transparent 72%),radial-gradient(420px 260px at 470px 190px,#24391f 0,transparent 75%),linear-gradient(165deg,#1b2d1a,#132313 55%,#0e1a10)}
+.tree{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#2f5a33,#163018 72%);box-shadow:0 7px 0 #0a130b}
+.hp{position:absolute;left:10px;top:10px;width:250px;padding:7px 10px 8px;border-radius:14px;background:#0a1020e0;border:1px solid #2b3d5f;z-index:3}
+.hp .nm{font:600 14px Kanit,sans-serif;color:#f0dca0}
+.bar{position:relative;height:15px;border-radius:8px;background:#1a2238;margin-top:5px;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:8px;transition:width .12s}
+.bar span{position:relative;display:block;text-align:center;font:600 11px/15px Kanit,sans-serif}
+.hp .sx{font-size:11px;color:#a9b9d6;margin-top:4px;white-space:nowrap}
+.mini{position:absolute;border-radius:12px;background:#05080f;border:2px solid #33476b;z-index:2;overflow:hidden}
+.mini i{position:absolute;border-radius:50%}
+.mb{position:absolute;border-radius:12px;background:#151c2c;border:2px solid #a3833a;font:600 12px Kanit,sans-serif;display:grid;place-items:center;color:#f0dca0;z-index:2}
+.joy{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid #ffffff30;background:#ffffff0d}
+.joy i{position:absolute;left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:#ffffff26;border:2px solid #ffffff45}
+.joy span{position:absolute;left:50%;bottom:-20px;transform:translateX(-50%);font-size:11px;color:#c9d4e6;white-space:nowrap}
+.lc{position:absolute;width:46px;height:46px;border-radius:50%;background:#141b2b;border:2px solid #36476a;font-size:9.5px;line-height:1.1;display:grid;place-items:center;text-align:center;color:#c9d4e6}
+.hero{position:absolute;left:416px;top:168px;width:28px;height:46px;transition:transform .16s ease-out}
+.hero.ds{transform:translateX(64px)}.hero.ghost{opacity:.35}
+.hero b{position:absolute;left:2px;top:14px;width:24px;height:30px;border-radius:10px 10px 6px 6px;background:linear-gradient(var(--hc),#151a2c)}
+.hero i{position:absolute;left:7px;top:2px;width:14px;height:14px;border-radius:50%;background:#e7c9a4;box-shadow:0 -3px 0 #1d2236 inset}
+.hero::after{content:"";position:absolute;left:-4px;bottom:-5px;width:36px;height:9px;border-radius:50%;background:#0006}
+.mon{position:absolute;width:30px;height:26px}
+.mon b{position:absolute;inset:0;border-radius:45% 45% 30% 30%;background:radial-gradient(circle at 40% 30%,#8a9a5a,#4b5630)}
+.mon.hit b{background:#fff}
+.mon i{position:absolute;left:0;top:-9px;width:30px;height:4px;border-radius:2px;background:#3a1010}
+.mon i::after{content:"";position:absolute;inset:0 30% 0 0;background:#e04848;border-radius:2px}
+.mon em{position:absolute;left:-14px;top:-12px;width:58px;height:50px;border-radius:50%;border:3px solid #ff4a4a;opacity:0}
+.mon.wind em{opacity:1;animation:wd .4s infinite alternate}
+@keyframes wd{to{transform:scale(1.12);border-color:#ffb3a8}}
+#hud{position:absolute;inset:0}
+.b{position:absolute;border-radius:50%;border:2px solid var(--c);padding:3px;background:radial-gradient(circle at 40% 30%,#2a3858,#0d1424 72%);color:#eaf1ff;font-weight:600;line-height:1.12;display:grid;place-items:center;text-align:center;cursor:pointer;touch-action:none;box-shadow:0 3px 0 #0007,inset 0 0 12px color-mix(in srgb,var(--c) 35%,transparent);font-family:"Noto Sans Thai",sans-serif;z-index:1}
+.b .lb2{position:relative;z-index:1;text-shadow:0 1px 2px #000}.b .lb2 small{display:block;font-size:.8em;color:#a9b9d6}
+.b .cv{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#000b var(--p,0deg),transparent 0);pointer-events:none;z-index:2}
+.b .ct{position:absolute;inset:0;display:grid;place-items:center;font:600 17px Kanit,sans-serif;font-style:normal;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;z-index:3}
+.b .cs{position:absolute;right:-5px;bottom:-5px;min-width:22px;padding:0 5px;border-radius:9px;background:#1b3d78;border:1px solid #59a8ff;font:600 10.5px/16px Kanit,sans-serif;color:#d8ecff;z-index:4}
+.b .cs.no{background:#6b1d1d;border-color:#ff8f86;color:#ffd6d2}
+.b .pl{position:absolute;left:-7px;top:-7px;width:21px;height:21px;border-radius:50%;background:#e23b3b;border:2px solid #fff;font:700 14px/17px Kanit,sans-serif;font-style:normal;color:#fff;z-index:4}
+.b.atk{background:radial-gradient(circle at 40% 30%,#c4473a,#5a1712 75%);font-size:15px}
+.b.atk::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(#ffd24a calc(var(--chg,0)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent 86%,#000 88%);mask:radial-gradient(closest-side,transparent 86%,#000 88%)}
+.b.ultb{background:radial-gradient(circle at 40% 30%,#3a2f66,#120d26 75%)}
+.b.setp{border-radius:14px;background:#101829}
+.b.warn{outline:2px dashed #ff6b6b;outline-offset:2px}
+.b.shk{animation:shk .35s}
+@keyframes shk{25%{translate:-4px 0}75%{translate:4px 0}}
+.stg.edit .b{outline:2px dashed #ffd24a;outline-offset:2px;cursor:grab}
+.fx{position:absolute;border-radius:50%;border:4px solid var(--c);pointer-events:none;animation:rg .6s ease-out forwards;z-index:1}
+@keyframes rg{from{transform:scale(.2);opacity:1}to{transform:scale(1.6);opacity:0}}
+.ft{position:absolute;font:600 15px Kanit,sans-serif;font-style:normal;pointer-events:none;text-shadow:0 1px 3px #000;animation:fu .9s ease-out forwards;white-space:nowrap;z-index:5}
+@keyframes fu{to{transform:translateY(-28px);opacity:0}}
+.tst{position:absolute;left:50%;top:96px;transform:translateX(-50%);background:#000d;border:1px solid #59a8ff;color:#cfe6ff;border-radius:999px;padding:4px 14px;font-size:13px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none;z-index:6}
+.tst.on,.trp.on{opacity:1}
+.trp{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:250px;background:#06131ae6;border:1px solid #3fe0c5;border-radius:12px;padding:6px 10px;font-size:12px;color:#c9f5ec;opacity:0;transition:opacity .2s;pointer-events:none;z-index:6}
+.trp b{font:600 13px Kanit,sans-serif;color:#3fe0c5}.trp u{display:block;height:6px;border-radius:3px;background:#173a36;margin:4px 0;text-decoration:none;overflow:hidden}.trp u i{display:block;height:100%;background:#3fe0c5}
+/* สกิลเจ็ดเผ่า */
+.bk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:clamp(18px,3vw,36px);margin-top:14px}
+.bkl{display:grid;gap:12px;align-content:start}
+.lore{background:var(--p1);border:1px solid var(--ln);border-left:5px solid var(--c);border-radius:14px;padding:16px 18px}
+.lore h3{color:var(--c);font-size:24px}.lore .tt{color:var(--mut);font-size:14px;margin:2px 0 10px}.lore .lq{font-size:16.5px;line-height:1.75;margin:0}
+.m3{display:grid;gap:10px}.m3 div{background:var(--p2);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;font-size:14.5px}
+.m3 b{display:block;font:600 14.5px Kanit,sans-serif;color:var(--c)}
+.bh{margin:6px 0 2px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.bh small{font:400 13px "Noto Sans Thai",sans-serif;color:var(--mut)}
+.sr{display:grid;grid-template-columns:48px minmax(0,1fr) 82px;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--p3)}
+.sr.fr{grid-template-columns:minmax(0,1fr)}
+.sr .lv{font:600 13px/24px Kanit,sans-serif;color:var(--mut);text-align:center;border:1px solid var(--ln);border-radius:8px}
+.sr h4{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.sr p{margin:2px 0 0;font-size:14px;color:var(--mut)}
+.tc{text-align:right;font-size:12.5px;color:var(--mut);line-height:1.35}.tc b{display:block;font:600 19px Kanit,sans-serif;color:var(--mana)}
+.tg{font:600 11.5px/1.6 "Noto Sans Thai",sans-serif;font-style:normal;border-radius:6px;padding:0 7px;white-space:nowrap}
+.k0{background:var(--p3);color:var(--mut)}.k1{background:color-mix(in srgb,var(--gold) 20%,transparent);color:var(--gold)}.k2{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}.k3{background:color-mix(in srgb,var(--tr) 18%,transparent);color:var(--tr)}.k4{background:color-mix(in srgb,var(--mana) 18%,transparent);color:var(--mana)}
+.ul2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 6px}
+.ul2 div{background:var(--p1);border:1px solid var(--ln);border-top:3px solid var(--c);border-radius:12px;padding:12px}.ul2 p{font-size:14px;margin:4px 0 0}
+/* ทักษะฝึกฝน */
+.trg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:14px;margin-top:16px}
+.trc{background:var(--p1);border:1px solid var(--ln);border-radius:16px;padding:14px 16px;display:grid;gap:8px;align-content:start}
+.trc.hl{border-color:var(--tr);box-shadow:0 0 0 1px var(--tr) inset}
+.trc h3{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:20px}
+.trc p{margin:0;font-size:14px}.trc p b{color:var(--mut);font-weight:600;margin-right:4px}
+.lvs{display:grid;gap:6px}.lvs div{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;font-size:14px}
+.lvs i{font:600 12.5px/22px Kanit,sans-serif;font-style:normal;text-align:center;border-radius:6px;height:22px;background:color-mix(in srgb,var(--tr) calc(var(--k)*14%),var(--p3))}
+/* งานและการตัดสินใจ */
+.ai h3{margin:14px 0 8px}.was{font-size:14.5px;color:var(--mut);background:var(--p2);border:1px solid var(--ln);border-radius:12px;padding:10px 14px 10px 30px;margin:0}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.steps div{background:var(--p1);border:1px solid var(--ln);border-radius:16px;padding:14px}
+.steps b{display:block;font:600 18px Kanit,sans-serif;color:var(--mana);margin-bottom:6px}.steps ul{padding-left:18px;margin:0;font-size:14.5px}
+.dec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.dec div{background:var(--p1);border:1px solid var(--ln);border-radius:16px;padding:14px 16px}
+.dec h3{margin-bottom:8px}.dec ol{margin:0;padding-left:22px;font-size:15px}.dec li{margin-bottom:4px}.dec .rec{color:var(--gold);font-weight:600}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--mana);outline-offset:2px}
+@media(max-width:960px){.kf{grid-template-columns:repeat(2,minmax(0,1fr))}.bk{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.cols,.dec,.ul2{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.st3{grid-template-columns:minmax(0,1fr)}.dev{padding:6px;border-radius:20px}.sw{border-radius:14px}table{font-size:13px}.sr{grid-template-columns:40px minmax(0,1fr) 70px}}
+@media(prefers-reduced-motion:reduce){.fx,.ft,.mon.wind em,.b.shk{animation:none}.hero{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="band">
+  <h1>รีเวิร์กสกิลเจ็ดเผ่า ปุ่มใหม่ และทักษะที่เก่งขึ้นจากการใช้</h1>
+  <p class="lead">ตอนนี้แต่ละเผ่ามีสกิลแค่ 4 ท่า มานาไม่เคยหมด และปุ่มบนมือถืออัดอยู่มุมเดียว แผนนี้เขียนสกิลทุกเผ่าใหม่จากเนื้อเรื่องของเผ่า (เผ่าละ 8 ท่า + อัลติเลือก 1 ใน 2) ทำให้มานาเป็นของที่ต้องคิดก่อนกด เพิ่ม 11 ทักษะที่เก่งขึ้นจากการใช้จริงทีละขั้น Lv1–3 และจัดปุ่มใหม่ให้สลับไปคอมโบดาบได้ในแตะเดียว</p>
+  <div class="kf">
+    <div><b>0 จาก 5</b><span>ชุดตัวละครที่มานาหมด เมื่อกดทุกสกิล 30 วินาที (วัดในเกม)</span></div>
+    <div><b>12 จาก 14</b><span>ปุ่มต่อสู้ที่เล็กกว่า 44 px บน Pixel 7 แนวนอน</span></div>
+    <div><b>4 → 2 แตะ</b><span>สลับไปคอมโบดาบแล้วกลับ (อาวุธ + หน้าสกิล → ชุดเดียว)</span></div>
+    <div><b>4 → 8 + 1</b><span>สกิลต่อเผ่า บวกอัลติ และทักษะฝึกฝนอีก 11 อย่าง</span></div>
+  </div>
+  <div class="tb">
+    <div class="pills" role="group" aria-label="แบบปุ่ม"><button class="pill" data-m="old">แบบเดิม</button><button class="pill on" data-m="new">แบบใหม่</button></div>
+    <div class="pills" role="group" aria-label="ตั้งค่าปุ่มแบบใหม่"><button class="pill" id="bEdit">จัดปุ่มเอง</button><button class="pill" data-z="0">ปุ่มเล็ก</button><button class="pill on" data-z="1">กลาง</button><button class="pill" data-z="2">ใหญ่</button><button class="pill" id="bLeft">มือซ้าย</button><button class="pill" id="bReset">คืนค่า</button></div>
+    <label class="pills note">เผ่า <select class="pill" id="selNat" aria-label="เลือกเผ่า"></select></label>
+  </div>
+  <div class="dev"><div class="sw" id="sw"><div class="stg" id="stg">
+    <i class="tree" style="left:286px;top:30px;width:66px;height:66px"></i><i class="tree" style="left:196px;top:118px;width:54px;height:54px"></i><i class="tree" style="left:330px;top:276px;width:58px;height:58px"></i><i class="tree" style="left:500px;top:10px;width:50px;height:50px"></i><i class="tree" style="left:250px;top:226px;width:40px;height:40px"></i>
+    <div class="hp"><div class="nm" id="hpN"></div><div class="bar"><i id="hpB" style="background:linear-gradient(#5fe07a,#2c9a48)"></i><span>เลือด</span></div><div class="bar"><i id="mpB" style="background:linear-gradient(#6fb4ff,#2f6fd1)"></i><span id="mpT"></span></div><div class="sx" id="stT"></div></div>
+    <div class="mini" id="mini"><i style="left:40%;top:45%;width:8px;height:8px;background:#ffd24a"></i><i style="left:62%;top:30%;width:6px;height:6px;background:#e04848"></i><i style="left:30%;top:66%;width:6px;height:6px;background:#5fd27a"></i></div>
+    <div class="mb" id="mb1">ปกครอง</div><div class="mb" id="mb2">เมนู</div>
+    <div class="joy" id="joy"><i></i><span id="joyL">ดันสุดขอบ = วิ่ง</span></div>
+    <div class="lc" id="lc1">กลับ<br>เมือง</div><div class="lc" id="lc2">รวมพล</div><div class="lc" id="lc3">ตื่นพลัง</div>
+    <div class="mon" id="m0" style="left:516px;top:136px"><i></i><b></b><em></em></div><div class="mon" id="m1" style="left:546px;top:212px"><i></i><b></b><em></em></div><div class="mon" id="m2" style="left:486px;top:254px"><i></i><b></b><em></em></div>
+    <div class="hero" id="hero"><b></b><i></i></div>
+    <div id="hud"></div>
+    <div class="tst" id="tst"></div><div class="trp" id="trp"></div>
+  </div></div></div>
+  <p class="note cap" id="cap"></p>
+  <p class="note cap rot">จอแคบ: หมุนมือถือเป็นแนวนอนแล้วปุ่มในจอจำลองจะใหญ่พอให้กดลองได้</p>
+</header>
+
+<nav class="nav" aria-label="หัวข้อ"><a href="#hud2">ปุ่ม</a><a href="#mana">มานา</a><a href="#book">สกิลเจ็ดเผ่า</a><a href="#train">ทักษะฝึกฝน</a><a href="#ai">AI</a><a href="#plan">ลำดับงาน</a><a href="#dec">ต้องตัดสินใจ</a></nav>
+
+<section class="band" id="hud2">
+  <h2>ปุ่มตอนนี้: 14 ปุ่มในมุมเดียว และสลับไปดาบต้องกด 2 ปุ่มคนละเรื่อง</h2>
+  <div class="cols">
+    <div>
+      <ul class="pl">
+        <li>14 ปุ่มอัดในพื้นที่ 262×266 px มุมขวาล่าง ปุ่มเล็กสุด 30 px ขนาดที่นิ้วกดได้แม่นควรเริ่มที่ 44 px</li>
+        <li>สลับไปคอมโบดาบต้องกด "อาวุธรอง" เปลี่ยนอาวุธ แล้วกด "สกิลอาวุธ" เปลี่ยนหน้า กลับก็อีก 2 ครั้ง ระหว่างอยู่หน้าหนึ่งมองไม่เห็นคูลดาวน์ของอีกหน้า</li>
+        <li>ป้าย + สีแดงทับไอคอนสกิล ส่วนยา ชาร์จ และมินิแมปซ้อนกันมุมขวาบน กดพลาดง่าย</li>
+        <li>ชาร์จกับวิ่งเป็นปุ่มแยก ทั้งที่ทำจากปุ่มโจมตีและจอยได้</li>
+      </ul>
+      <h3 style="margin:16px 0 8px">ขนาดปุ่มต่อสู้ทุกปุ่ม (px)</h3>
+      <div class="fig" id="figSz" style="height:200px"><svg role="img" aria-label="ขนาดปุ่มแบบเดิม 14 ปุ่ม เล็กกว่า 44 px 12 ปุ่ม แบบใหม่ 11 ปุ่ม ไม่มีปุ่มเล็กกว่า 44 px"></svg><div class="tip"></div></div>
+      <p class="note" style="margin-top:8px">วัดจากหน้าจอจริงบน Pixel 7 แนวนอน (863×360) จุดแดงคือปุ่มที่เล็กกว่าเส้น 44 px ชี้ที่จุดเพื่อดูชื่อปุ่ม</p>
+    </div>
+    <div>
+      <h3 style="margin-bottom:8px">แบบใหม่</h3>
+      <ol class="pl">
+        <li>ปุ่มโจมตี 88 px ที่มุมขวาล่าง ล้อมด้วยช่องสกิล 4 ช่องเป็นวงโค้ง (56 px) ทุกช่องอยู่ในระยะนิ้วโป้งโดยไม่ต้องยกมือ</li>
+        <li>ชุดสกิล 2 ชุด ชุดละ 4 ช่อง ผูกกับอาวุธ: แตะ "ชุด" ครั้งเดียว หรือปัดขึ้นบนปุ่มโจมตี เปลี่ยนทั้งอาวุธและสกิลพร้อมกัน</li>
+        <li>ใส่อะไรในช่องก็ได้: สกิลเผ่า ท่าอาวุธ สกิลอาชีพ และทักษะฝึกฝนแบบกดใช้ (ล่องหน หัตถ์บัญชา สมาธิ) จะเอาท่าดาบโปรดไว้ชุดแรกเลยก็ได้</li>
+        <li>แดชปุ่มเดี่ยว 60 px ชิดปุ่มโจมตี อัลติปุ่มเดี่ยว 64 px ด้านบน ไกลกว่าโดยตั้งใจเพื่อกันกดพลาด</li>
+        <li>กดค้างปุ่มโจมตี = ชาร์จ ดันจอยสุดขอบ = วิ่ง (ปิดได้) จึงตัดปุ่มชาร์จและปุ่มวิ่งออก</li>
+        <li>ทุกปุ่มมีป้ายมานา เป็นสีแดงเมื่อไม่พอ คูลดาวน์เป็นเงากวาดพร้อมตัวเลข ป้าย + ย้ายไปอยู่ในเมนู</li>
+        <li>จัดปุ่มเอง: ลากย้าย ปรับขนาด 3 ระดับ สลับมือซ้าย บันทึกแยกแต่ละเครื่อง</li>
+        <li>ยาเลือดกับยามานาออกจากกลุ่มสกิล ไปอยู่ซ้ายของแดช มินิแมปขึ้นมุมขวาบนไม่ทับปุ่ม</li>
+      </ol>
+      <h3 style="margin:16px 0 8px">คีย์บอร์ด</h3>
+      <div class="scroll"><table><thead><tr><th>ทำอะไร</th><th>ตอนนี้</th><th>ใหม่</th></tr></thead><tbody id="keyT"></tbody></table></div>
+      <p class="note" style="margin-top:8px">ตั้งปุ่มเองได้ทุกปุ่มในหน้าตั้งค่า</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="mana">
+  <h2>มานา: วัดแล้วไม่มีชุดไหนใช้หมด</h2>
+  <div class="cols">
+    <div>
+      <p>ทดสอบในเกม: ให้ตัวละครกดทุกสกิลทันทีที่พร้อม 30 วินาที ใส่หุ่น 6 ตัว ไม่มีชุดไหนมานาหมด นักเวทเต็มหลอดตลอด</p>
+      <div class="scroll"><table><thead><tr><th>ชุดตัวละคร</th><th>หลอด</th><th>ฟื้น/วิ</th><th>ใช้ใน 30 วิ</th><th>เหลือ</th></tr></thead><tbody id="measT"></tbody></table></div>
+      <h3 style="margin:16px 0 8px">ทำไมไม่หมด</h3>
+      <ul class="pl">
+        <li>ราคาสกิลคงที่ 8–90 ตั้งแต่เลเวล 1 ถึง 200 แต่หลอดโตทุกเลเวลและทุกแต้มปัญญา</li>
+        <li>คูลดาวน์คุมการใช้ไว้ราว 6–9 มานาต่อวินาที ขณะที่ฟื้นได้ 4.5–33 ต่อวินาที และนอกการต่อสู้ฟื้น 2 เท่า</li>
+        <li>ยามานาจึงแทบไม่มีความหมาย และไม่มีเหตุผลให้อัปปัญญาถ้าไม่ใช่สายเวท</li>
+      </ul>
+      <h3 style="margin:16px 0 8px">กติกาใหม่</h3>
+      <ol class="pl">
+        <li>ราคาตามขั้นของสกิล คิดเป็น % ของ<b>หลอดพื้นฐานตามเลเวล</b> (140 + 3 ต่อเลเวล): เล็ก 4.5% กลาง 7.5% ใหญ่ 12% อัลติ 22% ที่เลเวล 60 = 14 / 24 / 38 / 70</li>
+        <li>ฟื้นระหว่างสู้ช้าลง: 0.8% ของหลอดพื้นฐานต่อวินาที บวก 0.01% ต่อแต้มปัญญาที่มีผล</li>
+        <li>ไม่ตีและไม่โดนตี 4 วินาที ฟื้นเร็วมาก 8% ของหลอดต่อวินาที เต็มในราว 12 วินาที ฟาร์มต่อได้ไม่ต้องยืนรอ</li>
+        <li>ตีปกติโดนศัตรูคืนมานา 1% ของหลอดพื้นฐาน: สลับตีกับร่ายถึงจะไปได้ไกล</li>
+        <li>ปัญญาให้มานา +6 ต่อแต้ม (เดิม +10) แต่ยังเป็นค่าที่ร่ายได้นานที่สุด ราคาลดได้ถึง 20% เท่าเดิม</li>
+        <li>แต่ละเผ่ามีทางคืนมานาตามเนื้อเรื่อง (ดูหัวข้อสกิลเจ็ดเผ่า) ยามานาคืน 40% ของหลอด แยกคูลดาวน์จากยาเลือด</li>
+        <li>แดชและวิ่งราคาเท่าเดิม ทุกปุ่มบอกราคาและเป็นสีแดงเมื่อไม่พอ</li>
+      </ol>
+    </div>
+    <div>
+      <h3 style="margin-bottom:8px">จำลอง 60 วินาที: กดทุกสกิลทันทีที่พร้อม</h3>
+      <div class="pills" id="buP" role="group" aria-label="ชุดตัวละคร"></div>
+      <div class="lg"><span><i style="--c:var(--s1)"></i>ใหม่ (จำลองตามกติกาใหม่)</span><span><i class="d" style="--c:var(--s2)"></i>เดิม (อัตราที่วัดจริง)</span></div>
+      <div class="fig" id="figMn" style="height:300px"><svg role="img" aria-label="กราฟมานาที่เหลือตามเวลา ระบบเดิมกับระบบใหม่"></svg><div class="tip"></div></div>
+      <div class="st3" id="mnS"></div>
+      <p class="note" style="margin-top:8px">เส้นใหม่จำลองการกด 8 ช่อง + อัลติทันทีที่พร้อม ถ้าไม่มีสกิลที่กดได้ก็ตีปกติ เส้นเดิมใช้อัตราใช้และฟื้นที่วัดจริง 30 วินาทีแล้วต่อเส้นถึง 60 วินาที ตัวเลขจริงจะวัดซ้ำในเกมหลังทำเสร็จ</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="book">
+  <h2>สกิลเจ็ดเผ่า: เขียนจากเนื้อเรื่องของแต่ละเผ่า</h2>
+  <p>ทุกเผ่ามี 8 ท่า ปลดตามเลเวลจักรพรรดิ 1 · 3 · 6 · 10 · 15 · 20 · 28 · 36 และอัลติเลือก 1 ใน 2 ที่เลเวล 25 ท่าเดิมอยู่ครบ (บางท่าปรับให้เข้ากับเอกลักษณ์ของเผ่า) หลังอัปเดตคืนแต้มสกิลทั้งหมดให้จัดใหม่ฟรี ร่างแปลงของสัตว์ป่าและมังกรยังอยู่ และได้ท่าใหม่เพิ่ม</p>
+  <div class="pills" id="bkTabs" role="tablist" aria-label="เผ่า"></div>
+  <p class="note"><i class="tg k0">เดิม</i> เหมือนเดิม จัดขั้นราคาใหม่ · <i class="tg k1">ปรับ</i> เพิ่มความสามารถ · <i class="tg k2">ใหม่</i> ท่าใหม่ · <i class="tg k3">ชื่อใหม่</i> เปลี่ยนชื่อ · <i class="tg k4">เป็นอัลติ</i> ท่าเดิมที่ย้ายไปเป็นอัลติ</p>
+  <div class="bk" id="bk" role="tabpanel"></div>
+</section>
+
+<section class="band" id="train">
+  <h2>ทักษะฝึกฝน: ใช้บ่อยถึงเก่ง Lv1–3 และช้ามากโดยตั้งใจ</h2>
+  <div class="cols">
+    <div>
+      <ol class="pl">
+        <li>นับเฉพาะการใช้จริง: แดชตอนมีศัตรูเห็นเรานับ 1 แดชหลบท่าที่กำลังง้างได้ 4 แดชเปล่า ๆ ในเมืองไม่นับ</li>
+        <li>โควตาต่อวันต่อทักษะ: 150 แต้มแรกของวันได้เต็ม เกินแล้วได้ 15% กันการปั่น และให้คนที่เล่นน้อยตามทัน รีเซ็ต 06:00 น.</li>
+        <li>Lv1 → Lv2 ใช้ 600 แต้ม · Lv2 → Lv3 ใช้อีก 3,000 แต้ม และต้องผ่านบททดสอบของทักษะนั้นในลานฝึก</li>
+        <li>ทักษะอยู่กับจักรพรรดิ ไม่หายเมื่อร่างตาย ดูความคืบหน้าในแท็บใหม่ "ทักษะ" ของหน้าต่างสถานะ มีแจ้งเตือนเมื่อพร้อมสอบ</li>
+        <li>ทักษะแบบกดใช้ใส่ในช่องสกิลได้ แบบติดตัวทำงานเอง</li>
+      </ol>
+      <div class="call"><b>เรื่องชื่อ:</b> "อำนาจของผู้คุมกฎ" ที่ขอมาเป็นชื่อแปลของสกิลจากเรื่องอื่น จึงใช้ชื่อของเราเองว่า <b>หัตถ์บัญชา</b> ความสามารถแนวเดียวกัน คือใช้จิตยก ดึง ผลัก และทุ่มศัตรูกับของจากระยะไกล</div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:8px">ใช้เวลาเท่าไร</h3>
+      <div class="pills" id="tqP" role="group" aria-label="ความเร็วการฝึก"></div>
+      <div class="pills" id="thP" role="group" aria-label="เวลาเล่นต่อวัน"></div>
+      <div class="st3" id="tcOut"></div>
+      <p class="note" style="margin-top:8px">สมมุติว่าสู้จริงได้ราว 220 แต้มต่อชั่วโมง (แดชในการต่อสู้ทุก 10–15 วินาที บวกหลบได้บ้าง) ทักษะแต่ละอย่างนับโควตาแยกกัน ฝึกหลายอย่างพร้อมกันได้</p>
+    </div>
+  </div>
+  <div class="trg" id="trg"></div>
+</section>
+
+<section class="band ai" id="ai">
+  <h2>AI ลูกน้องและมอนสเตอร์: จากเดินเข้าหาตัวใกล้สุด เป็นทีมที่มีหน้าที่</h2>
+  <div class="cols">
+    <div>
+      <h3>ลูกน้อง ตอนนี้</h3>
+      <ul class="was">
+        <li>ทุกตัวเดินเข้าหาเป้าแล้วตีประชิด ไม่มีตัวตีไกลหรือตัวฮีลที่ยืนคนละตำแหน่ง</li>
+        <li>เลือกเป้าที่ใกล้สุด (บวกคะแนนตัวที่รุมเราและตัวเลือดน้อย) ทุกตัวคิดเหมือนกันจึงรุมตัวเดียว</li>
+        <li>ไม่ถอยตอนเลือดน้อย เดินตามเป็นก้อน หลบได้แค่วงเตือนกลม ติดซอกนาน 1.2 วินาทีวาร์ปมาข้างตัวเรา</li>
+      </ul>
+      <h3>ลูกน้อง ใหม่</h3>
+      <ol class="pl">
+        <li><b>บทบาทตามชนิด:</b> แนวหน้ายืนขวางระหว่างเรากับศัตรูและล่อให้ตี · ตีไกลรักษาระยะ 4–6 ช่อง ถอยเมื่อโดนประชิด · สนับสนุนฮีลและบัฟตัวที่เลือดน้อย · นักล่าอ้อมไปตีตัวตีไกลและตัวฮีลของศัตรู</li>
+        <li><b>แถวตอนเดินตาม:</b> แนวหน้าอยู่หน้า ตีไกลอยู่หลัง สนับสนุนอยู่กลาง ไม่เดินเป็นก้อน</li>
+        <li><b>แบ่งเป้า:</b> จำกัดจำนวนที่รุมตามเลือดศัตรู ตัวที่ตีเราได้สิทธิ์ก่อน ไม่ทิ้งให้ศัตรูตัวอื่นตีเราฟรี</li>
+        <li><b>ถอยเป็น:</b> เลือดต่ำกว่า 25% ถอยไปหลังแนวหน้า ฟื้นแล้วกลับมา</li>
+        <li><b>ใช้สกิลเป็น:</b> ท่าวงใช้เมื่อศัตรูรวมกัน 3 ตัวขึ้นไป ท่ามึนใช้ขัดศัตรูที่กำลังง้างท่าใหญ่</li>
+        <li><b>หลบทุกแบบ:</b> วงเตือนกลม เส้น และกรวย รวมถึงไฟและพิษบนพื้น</li>
+        <li><b>หาทางเดินอ้อม</b>แทนการวาร์ป วาร์ปเฉพาะเมื่อห่างเกิน 30 ช่อง</li>
+        <li><b>วงคำสั่งใหม่:</b> ตาม · บุก · ถอย · เฝ้าจุด · รุมเป้าที่ชี้ · กระจาย (กันท่าวงของบอส) · ล่าอิสระ</li>
+        <li><b>ขุนพลมีนิสัย:</b> แต่ละตนเลือกเป้าและใช้ท่าตามชนิดบอสที่มันเคยเป็น</li>
+      </ol>
+    </div>
+    <div>
+      <h3>มอนสเตอร์ ตอนนี้</h3>
+      <ul class="was">
+        <li>เป้าคือตัวที่ใกล้สุดระหว่างเรากับลูกน้อง ไม่จำว่าใครตีมัน</li>
+        <li>ระยะกลางอ้อมไปคนละมุมตามเลขประจำตัว หมาป่าพุ่งเร็วขึ้นระยะกลาง ก็อบลินหนีตอนเลือด 25% เอลฟ์รักษาระยะและฮีล</li>
+        <li>บอสทุบพื้นมีวงเตือนทุก 6 วินาที (คลั่งแล้ว 3.5) เรียกลูกสมุนที่เลือด 50% คลั่งที่ 25%</li>
+      </ul>
+      <h3>มอนสเตอร์ ใหม่</h3>
+      <ol class="pl">
+        <li><b>สมองฝูง:</b> 1–2 ตัวเข้าปะทะ ที่เหลืออ้อมข้างและหลัง ตัวตีไกลยืนหลังแล้วยิงเมื่อพวกเข้าปะทะ หัวหน้าฝูงตายแล้วที่เหลือขวัญเสีย</li>
+        <li><b>ตารางความแค้น:</b> จำว่าใครทำดาเมจ ใครฮีล ใครล่อ แนวหน้าของเราจึงล่อได้จริง</li>
+        <li><b>หลบเป็น:</b> มอนฉลาด (เอลฟ์ ออร์คชั้นสูง อัศวิน) เดินออกจากวงไฟ พิษ และพายุหิมะ เบี่ยงหลบกระสุนช้าบางครั้ง</li>
+        <li><b>อ่านทางเรา:</b> ใช้ท่าเดิมซ้ำ ๆ บอสต้าน 20% 10 วินาที (มีไอคอนบอก) แดชบ่อยบอสง้างหลอกจังหวะ หนีไกลบอสมีท่าพุ่งปิดระยะ</li>
+        <li><b>วงเตือนสีเดียวกันทั้งเกม:</b> ท่าใหญ่ทุกท่าเตือนอย่างน้อย 0.5 วินาที แดง = ดาเมจ ม่วง = ควบคุม เหลือง = ขัดได้</li>
+        <li><b>ร่ายขัดได้:</b> มอนสายเวทง้างนาน ตี ผลัก หรือทำให้มึนแล้วท่าหลุด หัตถ์บัญชามีบทบาทตรงนี้</li>
+        <li><b>กลับถิ่น:</b> ลากไกลเกิน 25 ช่องจากถิ่น มอนเดินกลับไปฟื้นเลือด กันการล่อไปตีทีละตัว</li>
+        <li><b>ฉลาดตามพื้นที่:</b> เขตเลเวลต้นสมองง่าย เขตลึก ถ้ำ และหอคอยชั้นสูงใช้สมองเต็ม</li>
+        <li><b>มอนชั้นยอดมีคุณสมบัติสุ่ม:</b> ผู้นำฝูง ผู้รักษา ระเบิดตอนตาย ล่องหน สะท้อนดาเมจ</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="plan">
+  <h2>ลำดับงาน: ปล่อยเป็น 5 รอบ เห็นผลตั้งแต่รอบแรก</h2>
+  <div class="steps">
+    <div><b>รอบ 1 ปุ่ม + มานา</b><ul><li>วงโค้ง 2 ชุด สลับแตะเดียว</li><li>ป้ายมานา ชาร์จค้าง วิ่งดันจอย</li><li>จัดปุ่มเอง มือซ้าย</li><li>กติกามานาใหม่ วัดซ้ำ 5 ชุด</li></ul></div>
+    <div><b>รอบ 2 ทักษะฝึกฝน</b><ul><li>แต้ม โควตา บททดสอบ</li><li>แท็บทักษะในหน้าต่างสถานะ</li><li>แดช วิ่ง ล่องหน หัตถ์บัญชา สมาธิ</li></ul></div>
+    <div><b>รอบ 3 สกิลเจ็ดเผ่า</b><ul><li>ท่าใหม่ 4 + อัลติ 2 ทางต่อเผ่า</li><li>ทางคืนมานาตามเผ่า</li><li>ร่างอสูรใช้ความคลั่ง เปลี่ยนชื่อ 2 ท่า</li><li>คืนแต้มสกิลฟรี ปล่อย 4 เผ่า แล้ว 3 เผ่า</li></ul></div>
+    <div><b>รอบ 4 AI</b><ul><li>ลูกน้องมีบทบาท แถว แบ่งเป้า ถอย</li><li>วงคำสั่ง 7 แบบ</li><li>มอนสมองฝูง ความแค้น หลบ อ่านทาง</li><li>วงเตือนสีเดียวกัน</li></ul></div>
+    <div><b>รอบ 5 ที่เหลือ</b><ul><li>ปัดป้อง ลอบแทง ว่ายน้ำ ขี่พาหนะ สัมผัสอันตราย ร่างกายทรหด</li><li>วัดมานาและดาเมจจริงแล้วปรับตัวเลข</li></ul></div>
+  </div>
+  <p class="note" style="margin-top:10px">ทุกรอบ: เทสอัตโนมัติ ทดลองบนจอมือถือ ปล่อยขึ้นเซิร์ฟเวอร์ แล้วแจ้งเพื่อนให้รีโหลด</p>
+</section>
+
+<section class="band" id="dec">
+  <h2>ต้องตัดสินใจ: ทุกข้อมีตัวเลือกที่แนะนำ</h2>
+  <div class="dec" id="decL"></div>
+</section>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const LV = 60, BASE = 140 + 3 * (LV - 1);
+const T = { S: [0.045, "เล็ก"], M: [0.075, "กลาง"], L: [0.12, "ใหญ่"], U: [0.22, "อัลติ"] };
+const cost = t => Math.round(T[t][0] * BASE);
+const TAG = { "เดิม": "k0", "ปรับ": "k1", "ใหม่": "k2", "ชื่อใหม่": "k3", "เป็นอัลติ": "k4" };
+const tg = s => `<i class="tg ${TAG[s]}">${s}</i>`;
+const UNL = [1, 3, 6, 10, 15, 20, 28, 36];
+/* สกิลแต่ละเผ่า: [ป้าย, ชื่อ, ชื่อบนปุ่ม, ขั้น, พัก, คำอธิบาย] · อัลติ: [ป้าย, ชื่อ, ชื่อบนปุ่ม, พัก, คำอธิบาย] · old = ปุ่มในเกมตอนนี้ [ชื่อ, มานา, พัก] */
+const N = [
+ { r: "ผู้ปลุกวิญญาณ", t: "จักรพรรดิมรณะ", lore: "ชาวหุบเขากระดูกเชื่อว่าความตายคือหนี้ที่ยังชำระไม่หมด ทุกคนที่ตายต้องลุกขึ้นทำงานใช้หนี้อีกหนึ่งปีก่อนได้หลับจริง ผู้ปลุกวิญญาณจึงพก \"บัญชีคนตาย\" สมุดที่จดชื่อทุกดวงวิญญาณที่ยังค้างชำระ และเรียกพวกเขากลับมารบเมื่อถึงคราว",
+   sig: "ศพคือกำลังพล: ทุกศพบนพื้นปลุกได้ ระเบิดได้ หรือใช้ทวงหนี้ สนามรบยิ่งนาน กองทัพยิ่งใหญ่", mana: "เก็บหนี้วิญญาณ: ศัตรูตายในระยะ 6 ช่องคืนมานา 2% ปลุกหรือระเบิดศพคืนอีกศพละ 1%", pas: "โล่กระดูก: ทหารกระดูกในระยะ 6 ช่องรับดาเมจแทนเราตนละ 3% (สูงสุด 15%)",
+   sk: [["ปรับ", "ปลุกชีพ", "ปลุกชีพ", "M", 5, "ศพรอบตัวลุกขึ้นรับใช้ตลอดไป แรงเท่าตอนมีชีวิต · เพิ่ม: ปลุกหลายศพพร้อมกันคืนมานาตามจำนวน"],
+        ["เดิม", "คำสาปเหี่ยวเฉา", "คำสาป", "S", 7, "ดูดเลือดศัตรูรอบตัวมาเติมตัวเอง"],
+        ["ปรับ", "ระเบิดศพ", "ระเบิดศพ", "M", 8, "ศพรอบตัวระเบิดเป็นวงมรณะ · เพิ่ม: สั่งทหารกระดูกระเบิดตัวเองได้ แรงเป็น 2 เท่า"],
+        ["ใหม่", "เกราะกระดูก", "เกราะกระดูก", "M", 18, "กระดูกของทหารรอบตัวพันเป็นเกราะ ดูดซับดาเมจตนละ 6% ของเลือดเต็ม (สูงสุด 5 ตน) 8 วินาที"],
+        ["ใหม่", "ทวงหนี้", "ทวงหนี้", "S", 10, "ประทับตราศัตรู 1 ตัว ถ้าตายใน 8 วินาทีลุกเป็นทหารชั้นยอด แรงกว่าปลุกชีพ 30% และคืนมานา 8%"],
+        ["ใหม่", "โซ่วิญญาณ", "โซ่วิญญาณ", "M", 12, "ล่ามศัตรูได้ 4 ตัว 6 วินาที ดาเมจที่ตัวหนึ่งโดนกระจายไปตัวอื่น 30%"],
+        ["ใหม่", "ทัพกระดูกบุก", "บุก", "S", 14, "ทหารกระดูกทั้งหมดพุ่งใส่เป้าที่เลือก เร็วและแรงขึ้น 40% นาน 5 วินาที"],
+        ["ใหม่", "หมอกสุสาน", "หมอกสุสาน", "L", 20, "หมอกมรณะวงใหญ่ 8 วินาที ศัตรูในหมอกช้าลงและฟื้นเลือดไม่ได้ ทหารกระดูกในหมอกฟื้นเลือด"]],
+   ul: [["เป็นอัลติ", "ประตูสุสาน", "ประตูสุสาน", 60, "เรียกอัศวินมรณะ 45 วินาที และศพรอบตัวลุกขึ้นสู้ชั่วคราว"], ["ใหม่", "รัตติกาลทวงหนี้", "รัตติกาล", 75, "15 วินาที ศัตรูทุกตัวที่ตายในวงกว้างลุกขึ้นทันที ทหารกระดูกทุกตนแรงขึ้นครึ่งหนึ่ง"]],
+   old: [["ปลุกชีพ", 24, 5], ["คำสาป", 20, 7], ["ระเบิดศพ", 24, 8], ["ประตูสุสาน", 56, 60]] },
+ { r: "ชาวเงา", t: "จักรพรรดิเงา", lore: "เมื่อบัลลังก์ราตรีล่มสลาย มงกุฎเงาเลือกราชันย์องค์ใหม่จากเจ็ดอาณาจักร ผู้ถือมงกุฎสั่งให้ผู้ตายลุกขึ้นรับใช้ และก้าวผ่านเงาของไพร่พลไปได้ทุกที่ ชาวเงาไม่กิน ไม่แก่ และมีลูกไม่ได้ เผ่าจะโตได้ทางเดียวคือเงาของศัตรูที่ถูกผูกไว้",
+   sig: "กองทัพที่ไม่ตายถาวร: ทหารเงาล้มแล้วฟื้นด้วยมานา ยิ่งกองทัพใหญ่ยิ่งต้องคุมมานาให้ดี", mana: "เงากลืนกิน: ทหารเงาฆ่าศัตรูคืนมานาตัวละ 1% กลางคืนหรือในม่านราตรีฟื้นมานาเร็วขึ้น 50%", pas: "มงกุฎเงา: กลางคืนหรือในวงมืด สกิลแรงขึ้น 10% ทหารเงาเดินเร็วขึ้น 15%",
+   sk: [["ชื่อใหม่", "ผูกเงา", "ผูกเงา", "S", 3, "ผูกเงาของศพให้ลุกเป็นทหารเงาถาวร แรง 85% ศพบอสเป็นขุนพลเงา สูงสุด 3 ตน (เดิมชื่อ สกัดเงา)"],
+        ["เดิม", "หนามเงา", "หนามเงา", "M", 9, "หนามเงาพุ่งจากพื้นใต้ศัตรูรอบตัว ลอยขึ้นขยับไม่ได้ 1.2 วินาที"],
+        ["เดิม", "ก้าวเงา", "ก้าวเงา", "S", 6, "ก้าวเข้าเงาแล้วโผล่ที่ทหารเงาที่ใกล้ศัตรูที่สุด ฟันรอบตัว"],
+        ["ใหม่", "ม่านราตรี", "ม่านราตรี", "M", 16, "วงมืด 8 วินาที ศัตรูข้างในตีพลาด 40% ทหารเงาข้างในแรงขึ้น 30% นับเป็นกลางคืน"],
+        ["ใหม่", "ตรึงเงา", "ตรึงเงา", "S", 10, "ตอกเงาของศัตรู 1 ตัวไว้กับพื้น ขยับไม่ได้ 2.5 วินาที แล้วกระชากเข้าหาเรา"],
+        ["ใหม่", "กลืนเงา", "กลืนเงา", "S", 20, "กลืนทหารเงา 1 ตน ฟื้นเลือด 12% และมานา 20% ตนนั้นกลับมาเองใน 30 วินาที"],
+        ["ใหม่", "เงาจำแลง", "เงาจำแลง", "L", 24, "แยกเงาของตัวเองออกมา 10 วินาที ร่ายซ้ำทุกสกิลที่เราใช้ แรง 40%"],
+        ["ใหม่", "เรียกพล", "เรียกพล", "S", 12, "ทหารเงาทุกตนวาร์ปกลับมาล้อมตัวเรา ได้โล่ 3 วินาที"]],
+   ul: [["ชื่อใหม่", "บัลลังก์ราตรี", "บัลลังก์", 75, "25 วินาที ร่างใหญ่ขึ้น โจมตี +40% รับดาเมจ −30% ทหารเงาแรงขึ้นครึ่งหนึ่ง ล้มแล้วฟื้นทันที"], ["ใหม่", "พายุราตรี", "พายุราตรี", 70, "ทหารเงาทั้งหมดสลายเป็นพายุหมุนรอบตัว 8 วินาที ตีทุกอย่างในวงใหญ่ แล้วกลับเป็นร่างเดิม"]],
+   sp: "ปล่อยเงา", rn: "<b>เปลี่ยนชื่อ 2 ท่า:</b> สกัดเงา → ผูกเงา และร่างราชันย์เงา → บัลลังก์ราตรี เพราะชื่อเดิมตรงกับชื่อสกิลในเรื่องอื่น ชื่อใหม่ผูกกับเนื้อเรื่องบัลลังก์ราตรีของเผ่าเอง ความสามารถเหมือนเดิมทุกอย่าง",
+   old: [["สกัดเงา", 16, 3], ["หนามเงา", 24, 9], ["ก้าวเงา", 16, 6], ["ร่างราชันย์", 72, 75]] },
+ { r: "ครึ่งคนครึ่งสัตว์", t: "จักรพรรดิสัตว์ป่า", lore: "บรรพบุรุษของเผ่าสาบานเลือดกับหมาป่าแห่งป่าใหญ่เพื่อให้รอดจากฤดูหนาวที่ยาวนาน ราคาคือร่างกึ่งสัตว์ที่ส่งต่อถึงลูกหลานทุกรุ่น พวกเขาไม่ร่ายเวท สู้ด้วยสัญชาตญาณและเสียงเรียกของฝูง ที่ใดมีหมาป่า ที่นั่นคือญาติ",
+   sig: "ฝูงล่าเหยื่อ: ตีตราเหยื่อ 1 ตัวแล้วทั้งฝูงรุมตัวนั้น ร่างอสูรไม่ใช้มานา ใช้ความคลั่งที่ได้จากการตีและการโดนตี", mana: "ล่าสำเร็จ: เหยื่อที่ตีตราไว้ตายคืนมานา 10% ร่างอสูรใช้ความคลั่งแทนมานาทั้งชุด", pas: "สัญชาตญาณ: เลือดต่ำกว่า 30% เดินเร็วขึ้น 25% ตีแรงขึ้น 15%",
+   sk: [["เดิม", "คำรามเรียกฝูง", "เรียกฝูง", "M", 15, "เรียกหมาป่ามาช่วยสู้ 40 วินาที (3 ตัว ระดับ 6 ขึ้นไป 4 ตัว)"],
+        ["เดิม", "กับดักหนาม", "กับดัก", "S", 8, "วางกับดักตรงหน้า ศัตรูที่เหยียบติดอยู่กับที่และเสียเลือด"],
+        ["เดิม", "ประสาทนักล่า", "นักล่า", "M", 18, "12 วินาที คริติคอลครึ่งหนึ่ง แรง 1.5 เท่าใส่เป้าเลือดน้อย"],
+        ["เดิม", "ลูกดอกยาชา", "ยาชา", "M", 10, "ยิงลูกดอกไกล ศัตรูชาขยับไม่ได้ 3 วินาทีและติดพิษ"],
+        ["ใหม่", "ตีตราเหยื่อ", "ตีตรา", "S", 8, "ตีตราศัตรู 1 ตัว เราและฝูงตีมันแรงขึ้น 25% มองเห็นมันทะลุทุกอย่าง ตายแล้วคืนมานา"],
+        ["ใหม่", "กระโดดถอยหลบ", "ถอยหลบ", "S", 7, "กระโดดถอยหลัง 4 ช่อง โปรยหนามไว้ที่เดิม ศัตรูที่ตามมาช้าลง"],
+        ["ใหม่", "สมุนไพรป่า", "สมุนไพร", "M", 20, "เราและฝูงฟื้นเลือด 25% ใน 6 วินาที"],
+        ["ใหม่", "หอนประสานฝูง", "หอนฝูง", "M", 22, "ฝูงทั้งหมดเร็วและแรงขึ้น 40% 10 วินาที และรุมเหยื่อที่ตีตรา"]],
+   ul: [["ใหม่", "ราชาแห่งฝูง", "ราชาฝูง", 70, "เรียกหมาป่ายักษ์ 6 ตัว 25 วินาที ทุกตัวในฝูงฟื้นเลือดเต็ม"], ["ใหม่", "จันทร์เลือด", "จันทร์เลือด", 80, "15 วินาที ความคลั่งไม่ลด ตีดูดเลือด 10% เดินเร็วขึ้น 30% แปลงร่างให้ทันที"]],
+   sp: "ร่างอสูร", fm: ["ร่างอสูร (เลเวลจักรพรรดิ 6)", "ใช้ความคลั่ง 0–100 แทนมานา ได้จากการตี (+4) และการโดนตี (+6) ลดเองเมื่อเลิกสู้",
+     [["เดิม", "ตะปบพุ่ง", "ความคลั่ง 15 · พุ่งตะปบเป้าหมายจากระยะไกล"], ["เดิม", "คลั่งเลือด", "ความคลั่ง 30 · 15 วินาที ตีแรงขึ้น 35% วิ่งเร็วขึ้น 40%"], ["เดิม", "คำรามสะท้าน", "ความคลั่ง 25 · ศัตรูรอบตัวมึน 2 วินาที"], ["ปรับ", "เขี้ยวปลิดชีพ", "ใช้ความคลั่งทั้งหมด (ต้องมี 50 ขึ้นไป) ศัตรูทั่วไปตายในทีเดียว บอสโดนแรงตามความคลั่ง"], ["ใหม่", "ฉีกกระชาก", "ความคลั่ง 20 · ข่วน 3 ครั้ง เลือดไหล 6 วินาที"], ["ใหม่", "กรงเล็บพายุ", "ความคลั่ง 40 · หมุนตัวตะปบรอบตัว 2 วินาที"]]],
+   old: [["เรียกฝูง", 24, 15], ["กับดัก", 16, 8], ["นักล่า", 20, 18], ["ยาชา", 24, 10]] },
+ { r: "ชาวแมลง", t: "จักรพรรดิโรคระบาด", lore: "ราชินีรังใหญ่ใต้ผืนดินให้กำเนิดชาวแมลงนับพันทุกฤดู ทุกตัวได้ยินเสียงเดียวกันผ่านสายใยรัง ชีวิตของพวกเขาสั้น แต่ไม่มีใครตายเปล่า ร่างที่ล้มลงกลายเป็นอาหารและรังของรุ่นถัดไป โรคที่ฆ่าเผ่าอื่นจึงเป็นแค่ลมหายใจของพวกเขา",
+   sig: "ติดเชื้อลุกลาม: ศัตรูที่ติดเชื้อแพร่ให้ตัวข้าง ๆ ตายแล้วแตกเป็นแมลงฝ่ายเรา", mana: "สายใยรัง: ศัตรูที่ติดเชื้อในระยะ 8 ช่องฟื้นมานาให้ตัวละ 0.3% ต่อวินาที (สูงสุด 6 ตัว)", pas: "เปลือกแข็ง: ติดพิษและโรคไม่ได้ แมลงฝ่ายเราทุกตัวช่วยลดดาเมจที่เรารับ 1% (สูงสุด 12%)",
+   sk: [["เดิม", "เสกแมลงสาบ", "แมลงสาบ", "M", 45, "เสกแมลงสาบ 2 ตัว อยู่ตลอดไป ถึกมากแต่ตีเบา"],
+        ["ปรับ", "หมอกพิษ", "หมอกพิษ", "M", 8, "วงพิษค้างพื้น 10 วินาที · เพิ่ม: ศัตรูในวงติดเชื้อและแพร่ต่อได้"],
+        ["เดิม", "ปรสิต", "ปรสิต", "M", 14, "ฝังปรสิตใส่ศัตรูรอบตัว ตายแล้วแตกเป็นแมลงฝ่ายเรา"],
+        ["ใหม่", "ถุยกรด", "ถุยกรด", "S", 5, "พ่นกรดเป็นกรวย เกราะศัตรูลดลง 25% นาน 6 วินาที"],
+        ["ใหม่", "ไข่รัง", "ไข่รัง", "S", 9, "วางไข่ 1 ฟอง 2 วินาทีฟักเป็นแมลงกัด 3 ตัว ถ้าศัตรูเหยียบก่อนจะแตกเป็นพิษ"],
+        ["ใหม่", "เปลือกไคติน", "ไคติน", "M", 18, "5 วินาที รับดาเมจลด 40% ใครตีประชิดติดพิษ"],
+        ["ใหม่", "ฝูงตั๊กแตน", "ตั๊กแตน", "L", 16, "ปล่อยฝูงตั๊กแตนไล่กัดเป้าหมาย 6 วินาที กระโดดไปตัวข้าง ๆ เมื่อเป้าตาย"],
+        ["ใหม่", "สลับรัง", "สลับรัง", "S", 10, "สลับที่กับแมลงฝ่ายเราตัวไหนก็ได้ แมลงทุกตัวฟื้นเลือด 20%"]],
+   ul: [["เป็นอัลติ", "โรคระบาดใหญ่", "ระบาดใหญ่", 60, "หมอกพิษวงใหญ่ ฝูงแมลงกัดกระโดด 8 ตัว และฝังปรสิตทุกตัวในวง"], ["ใหม่", "ราชินีตื่น", "ราชินี", 80, "เรียกราชินีรัง 30 วินาที วางไข่แมลงทุก 2 วินาที ศัตรูรอบราชินีติดเชื้อตลอด"]],
+   old: [["แมลงสาบ", 20, 45], ["หมอกพิษ", 20, 8], ["ปรสิต", 24, 14], ["ระบาดใหญ่", 64, 60]] },
+ { r: "เอลฟ์น้ำแข็ง", t: "จักรพรรดิน้ำแข็ง", lore: "เอลฟ์แห่งยอดเขาที่หิมะไม่เคยละลาย อายุยืนเพราะยอมให้หัวใจเย็นลงทีละน้อยทุกฤดูหนาว พวกเขาถือว่าความนิ่งคือพลัง ผู้ที่ขยับน้อยที่สุดคือผู้ชนะ โกเลมทุกตนสลักจากน้ำแข็งที่มีบรรพชนจำศีลอยู่ข้างใน",
+   sig: "แช่แข็งแล้วทุบ: ศัตรูที่ถูกแช่แข็งรับดาเมจ +40% (เหมือนเดิม) และทุบให้แตกได้", mana: "ความนิ่ง: ยืนนิ่ง 1 วินาทีฟื้นมานาเร็วขึ้น 3 เท่าแม้กำลังสู้ แช่แข็งศัตรูคืนมานา 2% (ทุก 1 วินาที)", pas: "เลือดเย็น: บนหิมะหรือน้ำแข็งรับดาเมจลด 10% ฤดูหนาวสกิลแรงขึ้น 10%",
+   sk: [["เดิม", "อัญเชิญโกเลม", "โกเลม", "M", 30, "เสกโกเลมน้ำแข็ง 1 ตน อยู่ตลอดไป ระดับสกิลยิ่งสูงยิ่งแรงและมีได้มากขึ้น"],
+        ["เดิม", "หอกน้ำแข็ง", "หอก", "S", 5, "ยิงหอก 3 เล่มเป็นพัด ทะลุทั้งแนว แช่แข็ง 2.5 วินาที"],
+        ["เดิม", "พายุหิมะ", "พายุหิมะ", "L", 12, "วงพายุกว้าง 8 วินาที แช่แข็งทันที แล้วช้าลงและเสียเลือดต่อเนื่อง"],
+        ["เดิม", "เหมันต์นิรันดร์", "เหมันต์", "L", 30, "แช่แข็งศัตรูรอบตัว 3 วินาที · 12 วินาที รับดาเมจลด 35% ใครตีเราถูกแช่แข็ง เดินบนน้ำได้"],
+        ["ใหม่", "ทุบผลึก", "ทุบผลึก", "S", 6, "ทุบศัตรูที่ถูกแช่แข็งรอบตัวให้แตก แรง 2.5 เท่า เศษน้ำแข็งกระเด็นโดนตัวข้าง ๆ"],
+        ["ใหม่", "กำแพงน้ำแข็ง", "กำแพง", "M", 16, "สร้างกำแพงยาว 6 ช่อง 6 วินาที กันศัตรูและกระสุน"],
+        ["ใหม่", "ก้าวเกล็ดหิมะ", "เกล็ดหิมะ", "S", 9, "วาร์ป 5 ช่อง ทิ้งลานน้ำแข็งที่ทำให้ศัตรูลื่นและช้า"],
+        ["ใหม่", "เกราะน้ำค้างแข็ง", "เกราะแข็ง", "M", 20, "โล่ 20% ของเลือดเต็ม 10 วินาที ใครตีเราช้าลงครึ่งหนึ่ง"]],
+   ul: [["ใหม่", "ยุคน้ำแข็ง", "ยุคน้ำแข็ง", 70, "6 วินาที วงยักษ์แช่แข็งทุกอย่างทุก 2 วินาที ศัตรูที่แข็งอยู่รับดาเมจ 2 เท่า"], ["ใหม่", "บรรพชนตื่น", "บรรพชน", 80, "ปลุกยักษ์น้ำแข็งบรรพชน 30 วินาที ทุบพื้นแช่แข็งเป็นวง"]],
+   old: [["โกเลม", 32, 30], ["หอก", 16, 5], ["พายุหิมะ", 28, 12], ["เหมันต์", 48, 30]] },
+ { r: "อสูรเพลิง", t: "จักรพรรดิเพลิง", lore: "อสูรเพลิงเกิดจากเตาหลอมใต้ภูเขาไฟ ไฟในอกต้องได้เชื้อเพลิงทุกวัน ถ้าไฟมอด ร่างจะเย็นลงจนกลายเป็นหิน ช่างตีเหล็กของพวกเขาจึงเป็นทั้งนักบวชและนักรบ ทุกบ้านมีเตาที่ไม่เคยดับ และทุกสงครามคือการหาเชื้อเพลิงใหม่",
+   sig: "เกจความร้อน 0–100: ร่ายสกิลไฟแล้วร้อนขึ้น เกิน 70 สกิลแรงขึ้น 25% ถึง 100 หลอมละลาย 5 วินาที สกิลไม่ใช้มานาแต่เสียเลือด 2% ต่อวินาที", mana: "เติมเชื้อเพลิง: ศัตรูที่ติดไฟตายคืนมานา 3% ยืนบนไฟของตัวเองฟื้นมานาเร็วขึ้น 2 เท่า", pas: "ไฟไม่ไหม้เจ้าของ: ไฟบนพื้นของเราไม่ทำร้ายเราและพวกพ้อง",
+   sk: [["เดิม", "ลูกไฟ", "ลูกไฟ", "S", 4, "ระเบิดเป็นวง ทิ้งไฟลุกบนพื้น"],
+        ["เดิม", "พ่นเปลวเพลิง", "พ่นไฟ", "M", 8, "พ่นไฟเป็นแนวยาว เผาทุกสิ่ง ป่าไหม้ สิ่งก่อสร้างศัตรูพัง"],
+        ["เดิม", "อัญเชิญทหารไฟ", "ทหารไฟ", "M", 20, "เรียกอสูรเพลิง 2 ตน อยู่ถาวร ตีแล้วศัตรูติดไฟ ได้เกราะเพลิง 10 วินาที"],
+        ["ใหม่", "ค้อนเตาหลอม", "ค้อน", "M", 7, "ทุบค้อนลงพื้น ศัตรูข้างหน้ากระเด็น ทิ้งเหล็กหลอมลุกไฟ 4 วินาที (ดาเมจกายภาพ)"],
+        ["ใหม่", "กำแพงเพลิง", "กำแพงไฟ", "M", 14, "กำแพงไฟยาว 7 ช่อง 6 วินาที ศัตรูที่เดินผ่านติดไฟ"],
+        ["ใหม่", "ระบายเตา", "ระบายเตา", "S", 10, "ปล่อยความร้อนทั้งหมดเป็นระเบิดรอบตัว ยิ่งร้อนยิ่งแรง ความร้อนกลับเป็น 0"],
+        ["ใหม่", "สูบลมเตา", "สูบลม", "S", 18, "ดูดไฟบนพื้นรอบตัวเข้าร่าง คืนมานา 15% และความร้อน +30"],
+        ["ใหม่", "ตีตราเหล็กร้อน", "เหล็กร้อน", "S", 12, "ตีตราศัตรู 1 ตัว 8 วินาที ไฟทุกชนิดเผามันแรงขึ้น 50% ตายแล้วระเบิดลามไฟ"]],
+   ul: [["เป็นอัลติ", "พายุไฟจากฟ้า", "ไฟจากฟ้า", 60, "ไฟถล่มจากฟ้าเป็นวงใหญ่ 6 วินาที เผาป่าและสิ่งก่อสร้าง"], ["ใหม่", "ร่างลาวา", "ร่างลาวา", 80, "15 วินาที กลายเป็นยักษ์ลาวา เดินแล้วทิ้งลาวา ตีทุกครั้งติดไฟ ความร้อนไม่ล้น"]],
+   old: [["ลูกไฟ", 16, 4], ["พ่นไฟ", 24, 8], ["ทหารไฟ", 32, 20], ["ไฟจากฟ้า", 64, 45]] },
+ { r: "เผ่ามังกร", t: "จักรพรรดิมังกร", lore: "มังกรเฒ่าตนสุดท้ายแบ่งหัวใจให้เจ็ดตระกูลมนุษย์ก่อนสิ้นใจ เลือดมังกรทำให้ลูกหลานแข็งแรง อายุยืน และหวงทอง เพราะทองคือเกล็ดที่หลุดหายของบรรพบุรุษ ยิ่งสะสมได้มาก หัวใจมังกรในอกยิ่งเต้นแรง",
+   sig: "หัวใจมังกร: ทองที่พกติดตัวคือพลัง ร่างมังกรกินมานาต่อเนื่อง ยิ่งขั้นสูงยิ่งต้องมีมานามาก", mana: "หวงสมบัติ: เก็บทองได้คืนมานา 1% ต่อทอง 5 ร่างมังกรมานาหมดแล้วยังอยู่ต่อได้โดยใช้เลือดแทน", pas: "เกล็ดหนา: ดาเมจจากด้านหน้าลด 10% พกทองเกิน 1,000 ตีแรงขึ้น 5%",
+   sk: [["เดิม", "ลมหายใจมังกร", "ลมหายใจ", "M", 6, "พ่นไฟเป็นกรวยกว้างไกล"],
+        ["เดิม", "หางฟาด", "หางฟาด", "S", 6, "ฟาดหางรอบตัว ศัตรูกระเด็น"],
+        ["เดิม", "คำรามข่มขวัญ", "คำราม", "S", 12, "ศัตรูรอบตัวที่เลเวลไม่สูงกว่าเราหนีกระเจิง 4 วินาที"],
+        ["เดิม", "เกล็ดมังกร", "เกล็ด", "M", 25, "10 วินาที รับดาเมจครึ่งเดียว และสะท้อนกลับ 30%"],
+        ["ใหม่", "กรงเล็บมังกร", "กรงเล็บ", "S", 5, "ตะปบ 3 จังหวะ จังหวะสุดท้ายทำลายเกราะ (ดาเมจกายภาพ)"],
+        ["ใหม่", "ปีกพุ่งทะยาน", "ปีกพุ่ง", "S", 9, "กางปีกบินข้ามสิ่งกีดขวาง 6 ช่อง ลงพื้นแล้วลมพัดศัตรูกระเด็น"],
+        ["ใหม่", "เลือดมังกรเดือด", "เลือดเดือด", "M", 24, "10 วินาที โจมตี +30% ไฟลุกรอบตัว จ่ายด้วยเลือด 10% แทนมานา"],
+        ["ใหม่", "เกราะทองคำ", "เกราะทอง", "M", 30, "จ่ายทอง 50 เป็นโล่ 30% ของเลือดเต็ม 12 วินาที"]],
+   ul: [["ใหม่", "ฟ้าเพลิงมังกร", "ฟ้าเพลิง", 70, "ฝนไฟมังกรตกเป็นวงใหญ่ 6 วินาที ศัตรูในวงติดไฟและหวาดกลัว"], ["ใหม่", "หัวใจมังกรเฒ่า", "หัวใจมังกร", 90, "20 วินาที ร่างมังกรไม่กินมานา ใหญ่และแรงขึ้น 50% แปลงร่างให้ทันที"]],
+   sp: "ร่างมังกร", fm: ["ร่างมังกร (เลเวลจักรพรรดิ 10)", "กินมานาต่อเนื่องเหมือนเดิม มานาหมดแล้วใช้เลือดแทน อัปขั้นร่างด้วยทองได้ถึง 100 เหมือนเดิม",
+     [["เดิม", "เพลิงมังกร", "พ่นเพลิงยักษ์ เผาป่าและสิ่งก่อสร้าง"], ["เดิม", "กระพือปีก", "ลมพายุพัดศัตรูกระเด็นและมึน"], ["เดิม", "ดิ่งถล่ม", "พุ่งลงใส่เป้าหมาย ระเบิดวงใหญ่"], ["เดิม", "ถล่มภูผา", "ทุบพื้นวงใหญ่ ขั้น 50 ทำลายภูเขาได้"], ["ใหม่", "หางพายุ", "หมุนหางเป็นพายุรอบตัว 3 วินาที ดึงศัตรูเข้ากลาง"], ["ใหม่", "คำรามสะเทือนฟ้า", "ศัตรูทั้งจอมึน 1.5 วินาที บอสง้างช้าลง"]]],
+   old: [["ลมหายใจ", 20, 6], ["หางฟาด", 16, 6], ["คำราม", 16, 12], ["เกล็ด", 32, 25]] },
+];
+const SW = [["ฟันสามจังหวะ", "ฟันสาม", "S", 5], ["ดาบทะยาน", "ดาบทะยาน", "M", 10], ["คลื่นดาบสวรรค์", "คลื่นดาบ", "L", 24], ["ล่องหน", "ล่องหน", "S", 20, 1]];
+const OLDW = [["ฟันสาม", 8, 5], ["ฟันรัว", 14, 9], ["ทะยาน", 16, 10], ["คลื่นดาบ", 32, 24]];
+/* ทักษะฝึกฝน: [ชื่อ, กลุ่ม, แบบ, ปลด, ฝึกจาก, [Lv1, Lv2, Lv3], บททดสอบ] */
+const TR = [
+ ["แดช", "เคลื่อนที่", "กดใช้", "มีตั้งแต่เริ่ม Lv1 คือแดชตอนนี้", "แดชในการต่อสู้ +1 · แดชหลบท่าที่กำลังง้างหรือวงเตือน +4 · แดชนอกการต่อสู้ไม่นับ", ["ระยะและพักเท่าตอนนี้ (พัก 1.1 วินาที มานา 12)", "ระยะ +25% พัก −15% มานา −25%", "ระยะ +50% แดชได้ 2 ครั้งติด ช่วงหลบทุกอย่างนานขึ้น 0.1 วินาที"], "หลบลูกธนู 40 ลูกใน 45 วินาที โดนได้ไม่เกิน 3"],
+ ["วิ่ง", "เคลื่อนที่", "ติดตัว", "มีตั้งแต่เริ่ม", "วิ่งตอนมีศัตรูไล่ +1 ต่อวินาที · วิ่งทางไกลนอกเมือง +0.2 ต่อวินาที", ["เร็ว 1.55 เท่า กินมานา 6 ต่อวินาที", "กินมานาน้อยลง 40% ไม่ช้าลงในหญ้าสูงและโคลน", "นอกการต่อสู้ไม่กินมานา เร็วขึ้นอีก 8% วิ่งชนมอนตัวเล็กกระเด็น"], "วิ่งหนีฝูงหมาป่าจากกลางป่าถึงประตูเมืองโดยไม่โดนกัด"],
+ ["ว่ายน้ำ", "เคลื่อนที่", "ติดตัว", "ว่ายน้ำสะสม 200 ช่อง", "ว่าย 5 ช่อง +1 · ตีโดนตอนอยู่ในน้ำ +2", ["ว่ายเร็ว 70% ของเดิน (ตอนนี้ 55%)", "ว่ายเร็ว 85% แดชในน้ำได้", "ว่ายเร็วเท่าเดิน ตีและร่ายในน้ำได้เต็มแรง"], "ว่ายข้ามทะเลสาบใหญ่ภายในเวลาที่กำหนด"],
+ ["ขี่พาหนะ", "เคลื่อนที่", "ติดตัว", "มีพาหนะ", "ขี่ทางไกล +0.2 ต่อวินาที · ฆ่ามอนตอนขี่ +3", ["เหมือนตอนนี้", "พาหนะเร็วขึ้น 15% โดนตีไม่ตกพาหนะ", "แดชตอนขี่เป็นพุ่งชน ศัตรูกระเด็นและมึน 1 วินาที"], "แข่งขี่รอบเมือง 3 รอบ ชนะเงาของตัวเอง"],
+ ["ปัดป้อง", "ต่อสู้", "ติดตัว", "ถืออาวุธประชิดแล้วปัดสำเร็จ 20 ครั้ง", "ปัดสำเร็จ +2 · ปัดจังหวะพอดี +5", ["โอกาสปัดตามความชำนาญอาวุธ (ตอนนี้)", "โอกาส +50% และกดโจมตีตอนศัตรูง้างจบพอดีปัดได้แน่นอน", "ปัดพอดีสะท้อนดาเมจ 50% ศัตรูมึน 1 วินาที"], "ประลองกับอัศวินฝึก ปัดพอดี 10 ครั้งก่อนเลือดหมด"],
+ ["ลอบแทง", "ต่อสู้", "ติดตัว", "ตีศัตรูจากด้านหลัง 100 ครั้ง", "ตีโดนจากด้านหลัง +1 · ฆ่าจากด้านหลัง +3", ["ตีจากด้านหลัง +10%", "+20% และเลือดไหล 3 วินาที", "+30% และคริติคอลแน่นอนจากด้านหลังทุก 3 วินาที"], "ล้มหัวหน้าค่ายโดยตีจากด้านหลังเท่านั้น"],
+ ["หัตถ์บัญชา", "ต่อสู้", "กดใช้", "ผ่านหอคอยนิรันดร์ชั้น 30 แล้วรับถุงมือไร้ร่างที่ชั้นนั้น", "ขัดท่าที่กำลังง้าง +4 · โยนศัตรูชนตัวอื่น +3 · ดึงของหรือผลักศัตรู +1", ["มือไร้ร่างผลักศัตรู 1 ตัวกระเด็น 3 ช่อง หรือดึงของรอบตัว 8 ช่อง (ขั้นเล็ก พัก 8 วินาที)", "กดค้างยกศัตรูลอย 1.5 วินาที ปล่อยแล้วโยน ชนตัวอื่นเสียเลือดทั้งคู่", "กวาดศัตรูทั้งวงรัศมี 3 ช่องมาทุ่มรวมกัน ขัดท่าใหญ่ของบอสได้ (พัก 30 วินาที)"], "ขัดท่าใหญ่ของบอสหอคอย 5 ครั้งในการสู้ครั้งเดียว"],
+ ["ล่องหน", "เอาตัวรอด", "กดใช้", "ฆ่ามอนสเตอร์ที่ยังไม่เห็นเรา 30 ตัว", "อยู่ใกล้ศัตรูโดยไม่ถูกเห็น +1 ต่อวินาที · ฆ่าตอนล่องหน +5", ["หายตัว 4 วินาที เดินช้าลง 30% ตีแล้วหลุด ตีแรกแรงขึ้น 50% (ขั้นเล็ก พัก 20 วินาที)", "7 วินาที เดินเร็วเกือบปกติ ศัตรูที่ไล่อยู่ลืมเรา", "10 วินาที ฆ่าแล้วยังหายตัวต่อได้ 1 ครั้ง ตีจากหลังแรง 2 เท่า"], "แอบผ่านค่ายก็อบลินไปแตะธงกลางค่ายโดยไม่ถูกเห็น"],
+ ["สมาธิ", "เอาตัวรอด", "กดใช้", "มานาหมดระหว่างสู้ 20 ครั้ง", "นั่งสมาธิตอนมีศัตรูในระยะ 10 ช่อง +1 ต่อวินาที", ["นั่งนิ่ง ฟื้นมานา 2 เท่าจนกว่าจะขยับ ใช้ได้แม้กำลังสู้", "3 เท่า และสกิลถัดไปแรงขึ้น 10%", "ได้โล่มานา: ดาเมจ 20% หักจากมานาแทนเลือด"], "นั่งสมาธิกลางวงศัตรู 30 วินาทีโดยไม่หลุด"],
+ ["สัมผัสอันตราย", "เอาตัวรอด", "ติดตัว", "หลบวงเตือนของบอส 50 ครั้ง", "หลบวงเตือนหรือท่าง้างได้โดยไม่โดน +2", ["ลูกศรเตือนศัตรูที่ง้างใส่เราจากนอกจอ", "เห็นวงเตือนเร็วขึ้น 0.15 วินาที", "มองเห็นศัตรูที่ล่องหน และความสามารถพิเศษของมอนชั้นยอด"], "รอดจากฝนอุกกาบาตในลานฝึก 60 วินาที"],
+ ["ร่างกายทรหด", "เอาตัวรอด", "ติดตัว", "ติดพิษ ไฟ หรือแช่แข็งรวม 300 วินาที", "ทุกวินาทีที่ติดสถานะระหว่างสู้ +1", ["สถานะผิดปกติสั้นลง 15%", "สั้นลง 30% ดาเมจพิษและไฟลด 30%", "สั้นลง 45% และล้างสถานะเองทุก 30 วินาที"], "ยืนในหนองพิษให้ครบ 40 วินาทีโดยไม่ตาย"],
+];
+
+/* ---------- หน้าจอเกมจำลอง ---------- */
+const stg = $("stg"), hud = $("hud"), swr = $("sw");
+let SC = 1;
+const fit = () => { SC = swr.clientWidth / 863; stg.style.transform = `scale(${SC})`; swr.style.height = 360 * SC + "px"; };
+new ResizeObserver(fit).observe(swr);
+const HX = 430, HY = 196, MON = [[531, 149], [561, 225], [501, 267]];
+const G = { mode: "new", nat: 1, set: 0, page: 0, mp: 377, hp: 1, cd: {}, last: -99, act: -99, now: 0, edit: false, size: 1, left: false, pos: {}, xp: 41, day: 41, wind: null, nextWind: 2.5, hold: null };
+const MAXN = BASE + 6 * 10, MAXO = BASE + 10 * 10, REF = 0.01 * BASE;
+const maxMp = () => (G.mode === "new" ? MAXN : MAXO);
+const fight = () => G.now - G.last < (G.mode === "new" ? 4 : 5);
+const regen = () => (G.mode === "new" ? (fight() ? (0.008 + 0.0001 * 10) * BASE : 0.08 * MAXN) : (4.5 + 0.32 * 10) * (fight() ? 1 : 2));
+const NEWL = { atk: [776, 286, 88], dash: [664, 318, 60], k0: [665, 252, 56], k1: [698, 200, 56], k2: [754, 172, 56], k3: [816, 177, 56], ult: [693, 108, 64], set: [806, 118, 46], hp: [596, 322, 46], mpp: [596, 268, 46], sp: [606, 188, 50] };
+const OLDL = [["atk", 821, 310, 65], ["s3", 703, 233, 49], ["dash", 640, 242, 37], ["s1", 758, 259, 43], ["s2", 815, 236, 43], ["run", 638, 301, 33], ["cls", 686, 305, 40], ["s0", 745, 320, 43], ["ws", 674, 185, 33], ["pg", 712, 184, 33], ["sp", 754, 189, 38], ["pot", 815, 183, 34], ["ch", 762, 147, 34], ["mpp", 790, 160, 30]];
+const OLDLAB = { atk: "โจมตี", dash: "แดช", run: "วิ่ง", cls: "อาชีพ", ws: "อาวุธรอง", pg: "สกิลอาวุธ", sp: "พิเศษ", pot: "ยา", ch: "ชาร์จ", mpp: "มานา" };
+const KZ = [0.88, 1, 1.12];
+const E = {}, SK = {};
+function lay(id) {
+  const A = NEWL.atk, k = KZ[G.size], b = G.pos[id] || NEWL[id], d = NEWL[id][2] * k, w = id === "set" ? d * 84 / 46 : d;
+  let x = A[0] + (b[0] - A[0]) * k, y = A[1] + (b[1] - A[1]) * k;
+  if (G.left) x = 863 - x;
+  return [Math.max(w / 2 + 4, Math.min(863 - w / 2 - 4, x)), Math.max(d / 2 + 4, Math.min(356 - d / 2, y)), d];
+}
+function unlay(id, x, y) { const A = NEWL.atk, k = KZ[G.size]; if (G.left) x = 863 - x; G.pos[id] = [A[0] + (x - A[0]) / k, A[1] + (y - A[1]) / k]; }
+function put(id, x, y, d) { const e = E[id], w = id === "set" ? d * 84 / 46 : d; Object.assign(e.style, { left: x - w / 2 + "px", top: y - d / 2 + "px", width: w + "px", height: d + "px", fontSize: (d >= 80 ? 15 : d >= 54 ? 11.5 : d >= 44 ? 10.5 : 9) + "px" }); }
+function mk(id, x, y, d, lab, c, cls) {
+  const e = document.createElement("button"); e.type = "button"; e.className = "b " + (cls || ""); e.dataset.id = id; e.setAttribute("aria-label", lab.replace(/<[^>]+>/g, " "));
+  e.style.setProperty("--c", c); e.innerHTML = `<span class="lb2">${lab}</span><i class="cv"></i><i class="ct"></i>`; E[id] = e; hud.appendChild(e); put(id, x, y, d); return e;
+}
+const slots = () => G.set === 0 ? N[G.nat].sk.slice(0, 4).map(s => ({ nm: s[1], b: s[2], t: s[3], cd: s[4], src: "n" })) : SW.map(s => ({ nm: s[0], b: s[1], t: s[2], cd: s[3], src: s[4] ? "t" : "w" }));
+const oldSlots = () => (G.page === 0 ? N[G.nat].old : OLDW).map(s => ({ nm: s[0], b: s[0], mp: s[1], cd: s[2], src: G.page ? "w" : "n" }));
+const skCost = s => (s.mp !== undefined ? s.mp : cost(s.t));
+function build() {
+  hud.innerHTML = ""; for (const k in E) delete E[k]; for (const k in SK) delete SK[k];
+  const n = N[G.nat], nc = `var(--n${G.nat})`, nw = G.mode === "new";
+  stg.classList.toggle("edit", G.edit && nw); stg.style.setProperty("--hc", `var(--n${G.nat})`);
+  $("hpN").textContent = `${n.t} · เลเวล ${LV}`;
+  if (!nw) {
+    const sl = oldSlots();
+    for (const [id, x, y, d] of OLDL) {
+      let lab = OLDLAB[id], c = "#7f8ea8";
+      if (/^s\d$/.test(id)) { const s = sl[+id[1]]; lab = s.b; c = s.src === "w" ? "var(--wc)" : nc; SK[id] = { ...s, col: c }; }
+      if (id === "cls") { SK.cls = { nm: "สกิลอาชีพ", b: "อาชีพ", mp: 12, cd: 8, col: "#e0b050" }; c = "#e0b050"; }
+      if (id === "sp") lab = n.sp || "พิเศษ";
+      if (id === "atk") c = "#ff6b5a";
+      const e = mk(id, x, y, d, lab, c, (d < 44 ? "warn " : "") + (id === "atk" ? "atk" : ""));
+      if (SK[id]) e.insertAdjacentHTML("beforeend", `<b class="cs"></b>`);
+      if (/^s\d$|^cls$/.test(id)) e.insertAdjacentHTML("beforeend", `<em class="pl">+</em>`);
+    }
+  } else {
+    const add = (id, lab, c, cls) => { const [x, y, d] = lay(id); return mk(id, x, y, d, lab, c, cls); };
+    add("atk", "โจมตี", "#ff6b5a", "atk"); add("dash", "แดช", "var(--trc)", "");
+    slots().forEach((s, i) => { const c = s.src === "w" ? "var(--wc)" : s.src === "t" ? "var(--trc)" : nc; SK["k" + i] = { ...s, col: c }; add("k" + i, s.b, c, "").insertAdjacentHTML("beforeend", `<b class="cs"></b>`); });
+    const u = n.ul[0]; SK.ult = { nm: u[1], b: u[2], t: "U", cd: u[3], col: nc }; add("ult", u[2], nc, "ultb").insertAdjacentHTML("beforeend", `<b class="cs"></b>`);
+    add("set", `ชุด ${G.set + 1}<small>${G.set ? "ดาบ" : "ดาบคู่"}</small>`, "#c9d4e6", "setp");
+    add("hp", "ยาเลือด", "#ff6b6b", ""); add("mpp", "ยามานา", "#59a8ff", "");
+    if (n.sp) add("sp", n.sp, nc, "");
+  }
+  chrome(); paint();
+}
+function box(id, x, y, w, h) { Object.assign($(id).style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" }); }
+function chrome() {
+  const nw = G.mode === "new", L = nw && G.left;
+  if (nw) { box("mini", 775, 8, 80, 80); box("mb1", 633, 12, 56, 40); box("mb2", 695, 12, 56, 40); } else { box("mini", 773, 88, 82, 80); box("mb1", 726, 15, 62, 60); box("mb2", 793, 15, 62, 60); }
+  const jx = L ? 673 : 70; Object.assign($("joy").style, { left: jx + "px", top: "220px" }); $("joyL").style.display = nw ? "" : "none";
+  ["lc1", "lc2", "lc3"].forEach((id, i) => Object.assign($(id).style, { left: (L ? 806 : 11) + "px", top: 107 + i * 60 + "px" }));
+  $("lc2").textContent = nw ? "คำสั่ง" : "รวมพล";
+  $("cap").textContent = nw
+    ? "แบบใหม่: 11 ปุ่ม ทุกปุ่ม 46 px ขึ้นไป · แตะ \"ชุด\" หรือปัดขึ้นบนปุ่มโจมตี = สลับทั้งสกิลและอาวุธ · กดค้างปุ่มโจมตี = ชาร์จ · แดชตอนมอนสเตอร์ง้าง (วงแดง) ได้แต้มฝึกแดช 4 · กดสกิลรัว ๆ แล้วดูมานา"
+    : "แบบเดิม: 14 ปุ่ม กรอบประแดง = เล็กกว่า 44 px (12 ปุ่ม) · ลองกด \"สกิลอาวุธ\" แล้วกดสกิล: ต้องกดกลับอีกครั้งถึงใช้สกิลเผ่าได้ · กดสกิลรัว ๆ มานาแทบไม่ลด";
+  document.querySelectorAll("[data-z],#bEdit,#bLeft,#bReset").forEach(b => (b.disabled = !nw));
+  document.querySelectorAll("[data-m]").forEach(b => b.classList.toggle("on", b.dataset.m === G.mode));
+  document.querySelectorAll("[data-z]").forEach(b => b.classList.toggle("on", +b.dataset.z === G.size));
+  $("bEdit").classList.toggle("on", G.edit); $("bLeft").classList.toggle("on", G.left);
+}
+let tT = 0;
+function toast(s) { const e = $("tst"); e.textContent = s; e.classList.add("on"); clearTimeout(tT); tT = setTimeout(() => e.classList.remove("on"), 1900); }
+function fx(x, y, r, c) { const e = document.createElement("i"); e.className = "fx"; e.style.cssText = `left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;--c:${c}`; stg.appendChild(e); setTimeout(() => e.remove(), 650); }
+function ft(x, y, s, c) { const e = document.createElement("i"); e.className = "ft"; e.textContent = s; e.style.cssText = `left:${x}px;top:${y}px;color:${c}`; stg.appendChild(e); setTimeout(() => e.remove(), 900); }
+function hitMons() { MON.forEach((m, i) => { const e = $("m" + i); e.classList.add("hit"); setTimeout(() => e.classList.remove("hit"), 140); }); }
+function cast(id) {
+  const s = SK[id], rem = G.cd[s.nm] || 0, c = skCost(s);
+  if (rem > 0) return toast(`${s.nm} ยังไม่พร้อม อีก ${Math.ceil(rem)} วินาที`);
+  if (G.mp < c) { E[id].classList.remove("shk"); void E[id].offsetWidth; E[id].classList.add("shk"); return toast(`มานาไม่พอ: ${s.nm} ใช้ ${c} มีอยู่ ${Math.floor(G.mp)}`); }
+  G.mp -= c; G.cd[s.nm] = s.cd; G.last = G.now; fx(HX, HY, s.t === "U" ? 90 : 56, s.col); hitMons();
+  if (s.src === "t") { $("hero").classList.add("ghost"); setTimeout(() => $("hero").classList.remove("ghost"), 4000); toast("ล่องหน 4 วินาที (ทักษะฝึกฝน Lv1)"); }
+}
+function attack(heavy) {
+  G.last = G.now; fx(HX + 26, HY, heavy ? 44 : 26, heavy ? "#ffd24a" : "#ffffffaa"); hitMons();
+  if (G.mode === "new") { const g = REF * (heavy ? 2 : 1); G.mp = Math.min(maxMp(), G.mp + g); ft(HX - 10, HY - 50, `+${Math.round(g)} มานา`, "#8fc6ff"); if (heavy) toast("ชาร์จฟัน! (กดค้างปุ่มโจมตี)"); }
+}
+function showTrp(msg) {
+  const lv2 = 600, over = G.day >= 150;
+  $("trp").innerHTML = `<b>แดช Lv1</b> · ${msg}<u><i style="width:${Math.min(100, G.xp / lv2 * 100)}%"></i></u>ฝึก ${Math.floor(G.xp)} / ${lv2} · วันนี้ ${Math.floor(G.day)} / 150${over ? " (เกินโควตา ได้ 15%)" : ""}`;
+  $("trp").classList.add("on"); clearTimeout(showTrp.t); showTrp.t = setTimeout(() => $("trp").classList.remove("on"), 2600);
+}
+function dash() {
+  if ((G.cd.dash || 0) > 0) return; if (G.mp < 12) return toast("มานาไม่พอแดช");
+  G.mp -= 12; G.cd.dash = 1.1; const h = $("hero"); h.style.setProperty("translate", "0 0"); h.classList.add("ds"); setTimeout(() => h.classList.remove("ds"), 260);
+  if (G.mode !== "new") return;
+  if (!fight() && !G.wind) return toast("แดชนอกการต่อสู้ ไม่นับแต้มฝึก");
+  let g = G.wind ? 4 : 1; if (G.wind) G.wind.ok = 1; if (G.day >= 150) g *= 0.15;
+  G.xp += g; G.day += g; G.last = G.now; showTrp(G.wind ? `หลบท่าง้าง +${+g.toFixed(1)}` : `แดชในการต่อสู้ +${+g.toFixed(1)}`);
+}
+function potion(k) {
+  const key = "pot" + k; if ((G.cd[key] || 0) > 0) return toast(`ยายังไม่พร้อม อีก ${Math.ceil(G.cd[key])} วินาที`);
+  if (k === "hp") { G.hp = Math.min(1, G.hp + 0.3); G.cd[key] = 15; toast("ยาเลือด +30%"); } else { G.mp = Math.min(maxMp(), G.mp + 0.4 * maxMp()); G.cd[key] = 20; toast("ยามานา +40% ของหลอด"); }
+}
+function swapSet(sw) { G.set ^= 1; build(); toast(`ชุด ${G.set + 1}: ${G.set ? "ดาบ" : "ดาบคู่"} · สลับทั้งสกิลและอาวุธ${sw ? " (ปัดขึ้น)" : ""}`); }
+function press(id) {
+  if (SK[id]) return cast(id);
+  if (id === "atk") return attack(false);
+  if (id === "dash") return dash();
+  if (id === "set") return swapSet(false);
+  if (id === "hp" || id === "pot") return potion("hp");
+  if (id === "mpp") return potion("mp");
+  if (id === "pg") { G.page ^= 1; build(); return toast(G.page ? "หน้าสกิลอาวุธ: ต้องกดกลับก่อนถึงใช้สกิลเผ่าได้" : "กลับหน้าสกิลเผ่า"); }
+  if (id === "ws") return toast("สลับอาวุธรองแล้ว แต่หน้าสกิลไม่เปลี่ยนตาม ต้องกด \"สกิลอาวุธ\" อีกที");
+  if (id === "ch") return toast("ชาร์จ: ปุ่มแยกอีกปุ่ม");
+  if (id === "run") return toast("วิ่ง: เปิดปิดด้วยปุ่มแยก");
+  if (id === "sp") return toast(N[G.nat].sp || "ปุ่มพิเศษ");
+}
+function drag(e, el, id) {
+  e.preventDefault(); el.setPointerCapture(e.pointerId);
+  const sx = e.clientX, sy = e.clientY, [x0, y0, d] = lay(id), w = id === "set" ? d * 84 / 46 : d;
+  const mv = ev => { const x = Math.max(w / 2, Math.min(863 - w / 2, x0 + (ev.clientX - sx) / SC)), y = Math.max(d / 2, Math.min(360 - d / 2, y0 + (ev.clientY - sy) / SC)); put(id, x, y, d); unlay(id, x, y); };
+  const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
+  el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+}
+hud.addEventListener("pointerdown", e => {
+  const el = e.target.closest("[data-id]"); if (!el) return; const id = el.dataset.id; G.act = G.now;
+  if (G.mode === "new" && G.edit) return drag(e, el, id);
+  if (G.mode === "new" && id === "atk") { e.preventDefault(); el.setPointerCapture(e.pointerId); G.hold = { t: G.now, y: e.clientY, sw: 0, el }; }
+});
+hud.addEventListener("pointermove", e => { const h = G.hold; if (h && !h.sw && (h.y - e.clientY) / SC > 34) { h.sw = 1; G.hold = null; h.el.style.setProperty("--chg", 0); swapSet(true); } });
+hud.addEventListener("pointerup", () => { const h = G.hold; if (!h) return; G.hold = null; h.el.style.setProperty("--chg", 0); attack(G.now - h.t >= 0.5); });
+hud.addEventListener("pointercancel", () => { if (G.hold) { G.hold.el.style.setProperty("--chg", 0); G.hold = null; } });
+hud.addEventListener("click", e => {
+  const el = e.target.closest("[data-id]"); if (!el) return; const id = el.dataset.id; G.act = G.now;
+  if (G.mode === "new" && G.edit) return;
+  if (G.mode === "new" && id === "atk") { if (e.detail === 0) attack(false); return; }
+  press(id);
+});
+function windSet(i, on) { $("m" + i).classList.toggle("wind", on); }
+function step(dt) {
+  for (const k in G.cd) G.cd[k] = Math.max(0, G.cd[k] - dt);
+  G.mp = Math.min(maxMp(), G.mp + regen() * dt); G.hp = Math.min(1, G.hp + 0.02 * dt);
+  if (G.now - G.act < 8 && !G.wind && (G.nextWind -= dt) <= 0) { G.wind = { i: (Math.random() * 3) | 0, t: 1.2 }; G.last = G.now; windSet(G.wind.i, true); }
+  if (G.wind && (G.wind.t -= dt) <= 0) { if (!G.wind.ok) { G.hp = Math.max(0.2, G.hp - 0.05); ft(HX - 8, HY - 58, "โดน −5%", "#ff9a90"); } windSet(G.wind.i, false); G.wind = null; G.nextWind = 4 + Math.random() * 3; }
+  if (G.hold && E.atk) E.atk.style.setProperty("--chg", Math.min(1, (G.now - G.hold.t) / 0.5));
+}
+function paint() {
+  const mx = maxMp(), r = regen();
+  $("mpB").style.width = G.mp / mx * 100 + "%"; $("mpT").textContent = `มานา ${Math.floor(G.mp)} / ${mx}`; $("hpB").style.width = G.hp * 100 + "%";
+  $("stT").textContent = fight() ? `ในการต่อสู้ · ฟื้น ${r.toFixed(1)} ต่อวินาที` : `นอกการต่อสู้ · ฟื้น ${r.toFixed(0)} ต่อวินาที`;
+  for (const id in SK) { const e = E[id]; if (!e) continue; const s = SK[id], rem = G.cd[s.nm] || 0, c = skCost(s), b = e.querySelector(".cs");
+    e.querySelector(".cv").style.setProperty("--p", rem / s.cd * 360 + "deg"); e.querySelector(".ct").textContent = rem > 0 ? Math.ceil(rem) : "";
+    if (b) { b.textContent = c; b.classList.toggle("no", G.mp < c); } }
+  for (const [id, k, m] of [["dash", "dash", 1.1], ["hp", "pothp", 15], ["pot", "pothp", 15], ["mpp", "potmp", 20]]) if (E[id]) { const rem = G.cd[k] || 0; E[id].querySelector(".cv").style.setProperty("--p", rem / m * 360 + "deg"); }
+}
+let last = performance.now(), vis = true;
+new IntersectionObserver(es => { vis = es[0].isIntersecting; }).observe(swr);
+function loop(t) { const dt = Math.min(0.1, (t - last) / 1000); last = t; if (vis) { G.now += dt; step(dt); paint(); } requestAnimationFrame(loop); }
+document.querySelectorAll("[data-m]").forEach(b => (b.onclick = () => { G.mode = b.dataset.m; G.edit = false; G.mp = Math.min(G.mp, maxMp()); build(); }));
+document.querySelectorAll("[data-z]").forEach(b => (b.onclick = () => { G.size = +b.dataset.z; build(); }));
+$("bEdit").onclick = () => { G.edit = !G.edit; build(); toast(G.edit ? "ลากปุ่มไปวางตรงไหนก็ได้ กดอีกครั้งเพื่อเลิกจัด" : "บันทึกตำแหน่งแล้ว"); };
+$("bLeft").onclick = () => { G.left = !G.left; build(); };
+$("bReset").onclick = () => { G.pos = {}; G.size = 1; G.left = false; G.edit = false; build(); toast("คืนค่าตำแหน่งปุ่ม"); };
+$("selNat").innerHTML = N.map((n, i) => `<option value="${i}"${i === G.nat ? " selected" : ""}>${n.r}</option>`).join("");
+$("selNat").onchange = e => { G.nat = +e.target.value; build(); book(G.nat); };
+
+/* ---------- สกิลเจ็ดเผ่า ---------- */
+$("bkTabs").innerHTML = N.map((n, i) => `<button class="pill" role="tab" style="--c:var(--n${i})" data-n="${i}">${n.r}</button>`).join("");
+$("bkTabs").onclick = e => { const b = e.target.closest("[data-n]"); if (!b) return; G.nat = +b.dataset.n; $("selNat").value = G.nat; book(G.nat); build(); };
+function book(i) {
+  const n = N[i];
+  $("bkTabs").querySelectorAll("button").forEach((b, j) => { b.classList.toggle("on", j === i); b.setAttribute("aria-selected", j === i); });
+  const row = (s, k) => `<div class="sr"><b class="lv">Lv${UNL[k]}</b><div><h4>${s[1]} ${tg(s[0])}</h4><p>${s[5]}</p></div><div class="tc">${T[s[3]][1]}<b>${cost(s[3])}</b>พัก ${s[4]} วิ</div></div>`;
+  const bk = $("bk"); bk.style.setProperty("--c", `var(--n${i})`);
+  bk.innerHTML = `<div class="bkl"><div class="lore"><h3>${n.r}</h3><p class="tt">${n.t}</p><p class="lq">${n.lore}</p></div>
+    <div class="m3"><div><b>เอกลักษณ์</b>${n.sig}</div><div><b>ทางคืนมานาตามเนื้อเรื่อง</b>${n.mana}</div><div><b>ติดตัว (ใหม่)</b>${n.pas}</div></div>${n.rn ? `<div class="call">${n.rn}</div>` : ""}</div>
+    <div><h3 class="bh">สกิล 8 ท่า <small>Lv = เลเวลจักรพรรดิที่ปลด · ตัวเลขฟ้า = มานาที่เลเวล 60</small></h3>${n.sk.map(row).join("")}
+    <h3 class="bh" style="margin-top:14px">อัลติ เลือก 1 ใน 2 <small>ปลดที่เลเวลจักรพรรดิ 25 เปลี่ยนทีหลังได้ด้วยทอง</small></h3>
+    <div class="ul2">${n.ul.map(u => `<div><h4>${u[1]} ${tg(u[0])}</h4><p class="note">มานา ${cost("U")} · พัก ${u[3]} วิ</p><p>${u[4]}</p></div>`).join("")}</div>
+    ${n.fm ? `<h3 class="bh" style="margin-top:14px">${n.fm[0]}</h3><p class="note" style="margin:2px 0 4px">${n.fm[1]}</p>${n.fm[2].map(f => `<div class="sr fr"><div><h4>${f[1]} ${tg(f[0])}</h4><p>${f[2]}</p></div></div>`).join("")}` : ""}</div>`;
+}
+
+/* ---------- ทักษะฝึกฝน ---------- */
+$("trg").innerHTML = TR.map(t => `<article class="trc${t[0] === "หัตถ์บัญชา" ? " hl" : ""}"><h3>${t[0]} <i class="tg k3">${t[1]}</i><i class="tg k0">${t[2]}</i></h3>
+  <p><b>ปลด</b>${t[3]}</p><p><b>ฝึกจาก</b>${t[4]}</p><div class="lvs">${t[5].map((v, k) => `<div><i style="--k:${k + 1}">Lv${k + 1}</i><span>${v}</span></div>`).join("")}</div><p><b>บททดสอบก่อน Lv3</b>${t[6]}</p></article>`).join("");
+const TQ = [[300, "เร็ว"], [150, "กลาง (แนะนำ)"], [60, "ช้ามาก"]], TH = [[0.5, "วันละ 30 นาที"], [1, "1 ชั่วโมง"], [2, "2 ชั่วโมง"], [3, "3 ชั่วโมง"]];
+let tq = 1, th = 1;
+function calc() {
+  $("tqP").innerHTML = TQ.map((q, i) => `<button class="pill${i === tq ? " on" : ""}" data-q="${i}">${q[1]} · โควตา ${q[0]}</button>`).join("");
+  $("thP").innerHTML = TH.map((h, i) => `<button class="pill${i === th ? " on" : ""}" data-h="${i}">${h[1]}</button>`).join("");
+  const q = TQ[tq][0], raw = 220 * TH[th][0], per = Math.min(q, raw) + 0.15 * Math.max(0, raw - q), d2 = 600 / per, d3 = d2 + 3000 / per;
+  $("tcOut").innerHTML = `<div><b>~${Math.ceil(d2)} วัน</b>ถึง Lv2</div><div><b>~${Math.ceil(d3)} วัน</b>ถึง Lv3 (ก่อนบททดสอบ)</div><div><b>${Math.round(per)}</b>แต้มต่อวันที่ได้จริง</div>`;
+}
+$("tqP").onclick = e => { const b = e.target.closest("[data-q]"); if (b) { tq = +b.dataset.q; calc(); } };
+$("thP").onclick = e => { const b = e.target.closest("[data-h]"); if (b) { th = +b.dataset.h; calc(); } };
+
+/* ---------- ตาราง ---------- */
+$("keyT").innerHTML = [["โจมตี / ชาร์จ", "Space J / C", "Space J (กดค้าง = ชาร์จ)"], ["ช่องสกิล", "1–4 สกิลเผ่า · 5 สกิลอาชีพ", "1–4 ช่องของชุดที่ใช้อยู่"], ["อัลติ", "อยู่ในช่อง 4", "R"], ["สลับชุด (สกิล + อาวุธ)", "X หน้าสกิล · Z อาวุธ", "X หรือ Z หรือ Tab"], ["แดช / วิ่ง", "L H / Shift", "Shift แตะ = แดช · ค้าง = วิ่ง (L H ยังใช้ได้)"], ["สั่งลูกน้อง", "R รวมพล", "C เปิดวงคำสั่ง"], ["ยา / ร่างพิเศษ / เมนู", "Q V / T E / M Tab", "Q V / T E / M"]]
+  .map(r => `<tr><td>${r[0]}</td><td class="note">${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+const BU = [
+  { n: "ดาบคู่ เลเวล 1", L: 1, I: 0, om: 140, or: 4.5, os: 5.9, sp: 178, left: "95" },
+  { n: "ดาบคู่ เลเวล 60", L: 60, I: 0, om: 317, or: 4.5, os: 8.3, sp: 250, left: "200" },
+  { n: "นักเวท เลเวล 60 ปัญญา 60", L: 60, I: 60, om: 917, or: 23.7, os: 8.5, sp: 255, left: "917 (เต็ม)" },
+  { n: "นักดาบ เลเวล 150 ปัญญา 20", L: 150, I: 20, om: 787, or: 10.9, os: 7.7, sp: 230, left: "786" },
+  { n: "นักเวท เลเวล 120 ปัญญา 100", L: 120, I: 100, om: 1377, or: 32.7, os: 9.4, sp: 283, left: "1,358" },
+];
+$("measT").innerHTML = BU.map(b => `<tr><td>${b.n}</td><td class="n">${b.om.toLocaleString()}</td><td class="n">${b.or}</td><td class="n">${b.sp}</td><td class="n">${b.left}</td></tr>`).join("");
+$("decL").innerHTML = [
+  ["ชุดสกิลเผ่า", ["เก็บ 4 ท่าเดิม + เพิ่ม 4 + อัลติ 2 ทาง เพื่อนไม่ต้องเรียนใหม่หมด", "เขียนใหม่ทั้งชุด", "เพิ่มอย่างเดียว ไม่แตะของเดิม"]],
+  ["ความโหดของมานา", ["กลาง: ไม่อัปปัญญาหมดในราว 13 วินาทีของการกดทุกสกิล ปัญญา 60 ราว 44 วินาที", "โหด: ราว 8 วินาที", "เบา: ราว 25 วินาที"]],
+  ["ความเร็วทักษะฝึกฝน", ["กลาง: Lv3 ราว 3 สัปดาห์ถ้าเล่นวันละชั่วโมง", "เร็ว: ราว 2 สัปดาห์", "ช้ามาก: ราว 6 สัปดาห์"]],
+  ["เกินโควตาต่อวัน", ["ยังได้ 15%", "ไม่ได้เลย", "ไม่มีโควตา"]],
+  ["บททดสอบ", ["เฉพาะก่อนขึ้น Lv3", "ทุกระดับ", "ไม่มี"]],
+  ["จำนวนช่องสกิล", ["2 ชุด × 4 ช่อง + อัลติ ปุ่มใหญ่", "1 ชุด 6 ช่อง ไม่ต้องสลับ แต่ปุ่มเล็กลง", "3 ชุด × 4 ช่อง"]],
+  ["สลับชุดแล้วเปลี่ยนอาวุธด้วย", ["ใช่ แตะเดียวได้ทั้งคู่", "แยกกันเหมือนเดิม"]],
+  ["ร่างอสูรใช้ความคลั่งแทนมานา", ["ใช่ ตรงเนื้อเรื่องที่ไม่ร่ายเวท", "ใช้มานาเหมือนเดิม"]],
+  ["ใครได้หัตถ์บัญชา", ["ทุกคน หลังผ่านหอคอยนิรันดร์ชั้น 30", "ทุกคนตั้งแต่ต้น", "เฉพาะบางเผ่า"]],
+  ["มอนสเตอร์ฉลาดที่ไหน", ["เต็มที่เฉพาะเขตลึก ถ้ำ และหอคอยชั้นสูง เขตต้นง่ายไว้", "ทุกที่เท่ากัน"]],
+  ["บอสต้านท่าที่ใช้ซ้ำ", ["เบา: ต้าน 20% นาน 10 วินาที มีไอคอนบอก", "ไม่มี"]],
+].map(d => `<div><h3>${d[0]}</h3><ol>${d[1].map((o, i) => `<li>${i ? o : `<span class="rec">แนะนำ:</span> ${o}`}</li>`).join("")}</ol></div>`).join("");
+
+/* ---------- กราฟ ---------- */
+const effI = v => (v <= 60 ? v : v <= 150 ? 60 + (v - 60) * 0.7 : 123 + (v - 150) * 0.45);
+const ROT = [["U", 60], ["L", 16], ["L", 22], ["M", 8], ["M", 9], ["M", 10], ["S", 4], ["S", 5], ["S", 6]];
+function sim(b, inf) {
+  const base = 140 + 3 * (b.L - 1), max = Math.round(base + 6 * effI(b.I)), reg = (0.008 + 0.0001 * effI(b.I)) * base, ref = 0.01 * base, cd = ROT.map(() => 0), pts = [[0, 100]];
+  let mp = max, lock = 0, casts = 0, empty = null;
+  for (let k = 1; k <= 1200; k++) {
+    const t = k * 0.05; lock -= 0.05; for (let i = 0; i < cd.length; i++) cd[i] -= 0.05; mp = Math.min(max, mp + reg * 0.05);
+    if (lock <= 0) { const i = ROT.findIndex((r, j) => cd[j] <= 0 && (inf || mp >= T[r[0]][0] * base));
+      if (i >= 0) { if (!inf) mp -= T[ROT[i][0]][0] * base; cd[i] = ROT[i][1]; lock = 0.6; casts++; } else { lock = 0.55; mp = Math.min(max, mp + ref); }
+      if (empty === null && mp < T.S[0] * base) empty = t; }
+    if (k % 5 === 0) pts.push([t, mp / max * 100]);
+  }
+  return { pts, empty, casts, max, reg };
+}
+const SIM = BU.map(b => ({ a: sim(b, false), u: sim(b, true) }));
+const oldAt = (b, t) => Math.max(0, Math.min(b.om, b.om - (b.os - b.or) * t)) / b.om * 100;
+let bu = 1;
+$("buP").innerHTML = BU.map((b, i) => `<button class="pill${i === bu ? " on" : ""}" data-b="${i}">${b.n}</button>`).join("");
+$("buP").onclick = e => { const b = e.target.closest("[data-b]"); if (!b) return; bu = +b.dataset.b; $("buP").querySelectorAll("button").forEach((x, i) => x.classList.toggle("on", i === bu)); drawMn(); };
+const path = (pts, X, Y) => pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+const svgMn = $("figMn").querySelector("svg"), tipMn = $("figMn").querySelector(".tip");
+let MG = null;
+function drawMn() {
+  const W = svgMn.clientWidth, H = svgMn.clientHeight, m = { l: 44, r: W < 520 ? 14 : 96, t: 16, b: 34 }, b = BU[bu], R = SIM[bu];
+  const X = t => m.l + t / 60 * (W - m.l - m.r), Y = v => H - m.b - v / 100 * (H - m.t - m.b);
+  MG = { X, Y, m, W, H };
+  let o = "";
+  for (const v of [0, 25, 50, 75, 100]) o += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--p3)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v}%</text>`;
+  for (const t of [0, 15, 30, 45, 60]) o += `<text x="${X(t)}" y="${H - 12}" text-anchor="middle">${t}</text>`;
+  o += `<text x="${m.l - 10}" y="${H - 12}" text-anchor="end">วินาที</text>`;
+  const op = Array.from({ length: 61 }, (_, t) => [t, oldAt(b, t)]);
+  o += `<path d="${path(op, X, Y)}" fill="none" style="stroke:var(--s2)" stroke-width="2" stroke-dasharray="7 5"/><path d="${path(R.a.pts, X, Y)}" fill="none" style="stroke:var(--s1)" stroke-width="2" stroke-linejoin="round"/>`;
+  if (W >= 520) { const ly = (v, d) => Math.max(m.t + 8, Math.min(H - m.b - 4, Y(v) + d)), oe = op[60][1], ne = R.a.pts[R.a.pts.length - 1][1], gap = Math.abs(oe - ne) < 14 ? 9 : 0;
+    o += `<text x="${X(60) + 8}" y="${ly(oe, -gap + 4)}" style="fill:var(--ink)">เดิม ${Math.round(oe)}%</text><text x="${X(60) + 8}" y="${ly(ne, gap + 4)}" style="fill:var(--ink)">ใหม่ ${Math.round(ne)}%</text>`; }
+  if (R.a.empty !== null) { const ex = X(R.a.empty), ey = Y(T.S[0] * (140 + 3 * (b.L - 1)) / R.a.max * 100);
+    const fl = ex > W - m.r - 170;
+    o += `<circle cx="${ex}" cy="${ey}" r="5" style="fill:var(--s1);stroke:var(--p1)" stroke-width="2"/><text x="${fl ? ex - 8 : ex + 8}" y="${ey - 10}" text-anchor="${fl ? "end" : "start"}" id="emL" style="fill:var(--ink)">หมดครั้งแรก วินาทีที่ ${R.a.empty.toFixed(0)}</text>`; }
+  o += `<text x="${W - m.r}" y="${m.t + 22}" text-anchor="end">จำลอง</text><g id="xh" style="display:none"><line y1="${m.t}" y2="${H - m.b}" style="stroke:var(--mut)" stroke-dasharray="3 3"/><circle r="4.5" style="fill:var(--s1);stroke:var(--p1)" stroke-width="2"/><circle r="4.5" style="fill:var(--s2);stroke:var(--p1)" stroke-width="2"/></g>`;
+  svgMn.innerHTML = o;
+  const eL = svgMn.querySelector("#emL");
+  if (eL) { /* วางป้ายเหนือเส้นในช่วงที่ป้ายกินที่ ไม่ทับข้อมูล แล้วลากเส้นชี้ลงหาจุด */
+    const bb = eL.getBBox(), ex = X(R.a.empty), ey = Y(T.S[0] * (140 + 3 * (b.L - 1)) / R.a.max * 100);
+    let hi = 0; for (const q of R.a.pts) { const qx = X(q[0]); if (qx >= bb.x - 6 && qx <= bb.x + bb.width + 6) hi = Math.max(hi, q[1]); }
+    const yb = Math.max(m.t + 30, Math.min(ey - 10, Y(hi) - 10)); eL.setAttribute("y", yb);
+    if (ey - yb > 22) eL.insertAdjacentHTML("beforebegin", `<line x1="${ex}" x2="${ex}" y1="${yb - 4}" y2="${ey - 8}" style="stroke:var(--mut)" stroke-dasharray="2 3"/>`); }
+  const oldEmpty = b.os > b.or ? b.om / (b.os - b.or) : Infinity;
+  $("mnS").innerHTML = `<div>เดิม (วัดจริง)<b>${oldEmpty <= 60 ? `หมดที่ ${Math.round(oldEmpty)} วิ` : "ไม่หมดใน 60 วิ"}</b>หลอด ${b.om.toLocaleString()} · ฟื้น ${b.or}/วิ · ใช้ ${b.os}/วิ</div>
+    <div>ใหม่ (จำลอง)<b>${R.a.empty !== null ? `หมดที่ ${R.a.empty.toFixed(0)} วิ` : "ไม่หมดใน 60 วิ"}</b>หลอด ${R.a.max.toLocaleString()} · ฟื้นระหว่างสู้ ${R.a.reg.toFixed(1)}/วิ</div>
+    <div>ร่ายได้ใน 60 วิ<b>${R.a.casts} จาก ${R.u.casts} ครั้ง</b>${Math.round(R.a.casts / R.u.casts * 100)}% ของที่กดได้ถ้ามานาไม่จำกัด ที่เหลือคือช่วงตีปกติเติมมานา</div>`;
+}
+svgMn.addEventListener("pointermove", e => {
+  if (!MG) return; const r = svgMn.getBoundingClientRect(), x = e.clientX - r.left, { X, Y, m, W } = MG;
+  if (x < m.l || x > W - m.r) { tipMn.classList.remove("on"); $("xh").style.display = "none"; return; }
+  const t = Math.max(0, Math.min(60, (x - m.l) / (W - m.l - m.r) * 60)), R = SIM[bu].a, p = R.pts[Math.round(t / 0.25)], ov = oldAt(BU[bu], t), g = $("xh");
+  g.style.display = ""; g.children[0].setAttribute("x1", X(t)); g.children[0].setAttribute("x2", X(t));
+  g.children[1].setAttribute("cx", X(t)); g.children[1].setAttribute("cy", Y(p[1])); g.children[2].setAttribute("cx", X(t)); g.children[2].setAttribute("cy", Y(ov));
+  tipMn.innerHTML = `วินาทีที่ ${t.toFixed(0)} · ใหม่ ${Math.round(p[1])}% · เดิม ${Math.round(ov)}%`; tipMn.classList.add("on");
+  tipMn.style.left = Math.min(W - tipMn.offsetWidth - 6, X(t) + 10) + "px"; tipMn.style.top = "8px";
+});
+svgMn.addEventListener("pointerleave", () => { tipMn.classList.remove("on"); const g = $("xh"); if (g) g.style.display = "none"; });
+const OSZ = [["โจมตี", 65], ["สกิลช่อง 4", 49], ["สกิลช่อง 1", 43], ["สกิลช่อง 2", 43], ["สกิลช่อง 3", 43], ["สกิลอาชีพ", 40], ["ปุ่มพิเศษ", 38], ["แดช", 37], ["ยาเลือด", 34], ["ชาร์จ", 34], ["วิ่ง", 33], ["อาวุธรอง", 33], ["สกิลอาวุธ", 33], ["ยามานา", 30]];
+const NSZ = [["โจมตี", 88], ["อัลติ", 64], ["แดช", 60], ["ช่องสกิล 1", 56], ["ช่องสกิล 2", 56], ["ช่องสกิล 3", 56], ["ช่องสกิล 4", 56], ["ร่างพิเศษ", 50], ["ยาเลือด", 46], ["ยามานา", 46], ["ชุด", 46]];
+const svgSz = $("figSz").querySelector("svg"), tipSz = $("figSz").querySelector(".tip");
+function drawSz() {
+  const W = svgSz.clientWidth, H = svgSz.clientHeight, l = W < 440 ? 70 : 84, r = 18, X = v => l + v / 96 * (W - l - r);
+  let o = `<line x1="${X(44)}" x2="${X(44)}" y1="14" y2="${H - 30}" style="stroke:var(--gold)" stroke-dasharray="4 4"/><text x="${X(44) + 6}" y="22">ขั้นต่ำ 44 px</text>`;
+  [["แบบเดิม", OSZ, 46], ["แบบใหม่", NSZ, 116]].forEach(([nm, a, y]) => {
+    o += `<text x="${l - 12}" y="${y + 5}" text-anchor="end" style="fill:var(--ink)">${nm}</text><line x1="${l}" x2="${W - r}" y1="${y}" y2="${y}" style="stroke:var(--p3)"/>`;
+    const seen = {};
+    a.forEach(([n, v]) => { const k = seen[v] = (seen[v] || 0) + 1, dy = [0, -11, 11, -22][k - 1] || 0;
+      o += `<circle cx="${X(v)}" cy="${y + dy}" r="6" data-t="${n} ${v} px" style="fill:${v < 44 ? "var(--bad)" : "var(--good)"};stroke:var(--p1)" stroke-width="2"/>`; });
+    const lo = a.filter(x => x[1] < 44).length; o += `<text x="${l}" y="${y + 36}">${lo} จาก ${a.length} ปุ่มเล็กกว่า 44 px</text>`;
+  });
+  for (const v of [0, 30, 60, 90]) o += `<text x="${X(v)}" y="${H - 10}" text-anchor="middle">${v}</text>`;
+  svgSz.innerHTML = o;
+}
+svgSz.addEventListener("pointermove", e => {
+  const c = e.target.closest("circle[data-t]"); if (!c) return tipSz.classList.remove("on");
+  tipSz.textContent = c.dataset.t; tipSz.classList.add("on"); const W = svgSz.clientWidth;
+  tipSz.style.left = Math.min(W - tipSz.offsetWidth - 6, +c.getAttribute("cx") + 10) + "px"; tipSz.style.top = +c.getAttribute("cy") - 34 + "px";
+});
+svgSz.addEventListener("pointerleave", () => tipSz.classList.remove("on"));
+new ResizeObserver(() => { drawMn(); drawSz(); }).observe($("figMn")); new ResizeObserver(drawSz).observe($("figSz"));
+
+build(); book(G.nat); calc(); requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
