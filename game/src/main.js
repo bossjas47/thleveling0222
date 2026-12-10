@@ -1484,7 +1484,7 @@ function openStatUI(back, tab) {
   const skills = () => { const ph = HN.CLS_PH[cls] === undefined ? 1 : HN.CLS_PH[cls], d = SK.clsDef(cls, B), L = Math.max(1, SK.skLv(B, SK.CLS)), lv = p ? p.lvl : SK.empLv(h), out = [{ n: "ตีปกติ", t: C.name, ph, cd: atkCd, cat: "atk" }, { n: d.name, t: "สกิลอาชีพ", ph, cd: d.cd * SK.skCdK(L), mp: SK.clsMp(L, lv), cat: d.type === "heal" || d.type === "guard" ? "buff" : "blast" }];
     for (const i of SK.slotsOf(nat)) { const df = i === SK.CLS ? null : SK.skDef(nat, i, null, h.ul), l = SK.skLv(B, i); if (df) out.push({ n: df.name, t: l ? `สกิลเผ่า ระดับ ${l}` : "สกิลเผ่า (ยังไม่ปลด)", ph: HN.NAT_PH[nat] ? HN.NAT_PH[nat][0] : 1, cd: df.cd * SK.skCdK(Math.max(1, l)), mp: SK.skMp(df, Math.max(1, l), lv), cat: cat(df.type) }); }
     return out; };
-  openStat({ bag: B, h, cls, lvl: p ? p.lvl : SK.empLv(h), clsName: C.name, natName: PATHS[nat].race || PATHS[nat].name, speed: C.speed * (PATHS[nat].spd || 1), atkCd, skills,
+  openStat({ bag: B, h, cls, lvl: p ? p.lvl : SK.empLv(h), clsName: C.name, title: h.title ? HN.titleName(h.title) : null, hp: p ? [Math.max(0, p.hp), maxHp(act, p)] : null, mp: p ? [Math.max(0, act.mp), SK.manaMax(B, p.lvl)] : null, natName: PATHS[nat].race || PATHS[nat].name, speed: C.speed * (PATHS[nat].spd || 1), atkCd, skills,
     mobs: STAT_MOBS.filter(k => MONSTERS[k]).map(k => [MONSTERS[k].name, MONSTERS[k].speed]), dash: dashDist,
     save: () => { if (act.hero) act.hero.hp = Math.min(act.hero.hp, maxHp(act, act.hero)); saveBag(); badgeAt = 0; }, sfx, onClose: back, tab, trial: trialStart, wall: () => Date.now() });
 }
@@ -2005,7 +2005,7 @@ function cmdBar() {
 
 /* ---------- เมนูจักรพรรดิ: 4 แท็บ ตัวละคร สกิล กองทัพ ผจญภัย (จุดแดง = มีอะไรให้กด) ---------- */
 let heroTab = "skill";
-const HTABS = { char: ["ตัวละคร", "crown"], adv: ["ผจญภัย", "quest"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], shop: ["ร้านอาวุธ", "gold"], market: ["ตลาด", "trade"], pad: ["ปุ่ม", "tools"] };
+const HTABS = { char: ["<span class=\"tl\">CHARACTER<small>ตัวละคร</small></span>", "crown"], adv: ["<span class=\"tl\">QUESTS<small>ผจญภัย</small></span>", "quest"], gear: ["<span class=\"tl\">EQUIP<small>อุปกรณ์</small></span>", "arms"], skill: ["<span class=\"tl\">SKILLS<small>สกิล</small></span>", "skill"], army: ["<span class=\"tl\">ARMY<small>กองทัพ</small></span>", "troop"], shop: ["<span class=\"tl\">SHOP<small>ร้านอาวุธ</small></span>", "gold"], market: ["<span class=\"tl\">MARKET<small>ตลาด</small></span>", "trade"], pad: ["<span class=\"tl\">KEYS<small>ปุ่ม</small></span>", "tools"] };
 const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a5020"], ["#14200a", "#4a6a20"], ["#0e2238", "#3a7aa8"], ["#2a0c06", "#8a3a14"], ["#2a0808", "#8a1a14"], ["#20232e", "#5a6070"]];
 const DUAL_TXT = "ใช้ตอนถือสองมือ (สายดาบ กระบี่ แอสซาซิน) · ค่าพลังนับเต็ม มือรองฟันซ้ำ";
 const CLS_DESC = { spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };

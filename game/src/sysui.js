@@ -55,8 +55,9 @@ const CSS = `
 #hmttl b { color:var(--sc); letter-spacing:.4px; } #hmttl span { color:var(--sd); }
 #hmx { border-radius:4px; background:var(--s2); border:1px solid var(--sl); color:var(--st); box-shadow:none; }
 #hmtabs { background:rgba(5,10,20,.6); gap:4px; }
+#hmtabs .tl { display:block; line-height:1.1; font-weight:700; font-size:10.5px; letter-spacing:.5px; white-space:nowrap; } #hmtabs .tl small { display:block; font-size:10px; font-weight:400; letter-spacing:0; opacity:.8; } #hmtabs .tl, #hmtabs .tl small { color:inherit; } body #hmtabs button[aria-pressed="true"] .tl { color:#fff; text-shadow:0 0 8px rgba(92,200,255,.7); }
 #hmtabs button { border-radius:3px; background:transparent; border:1px solid #1b335e; box-shadow:none; color:var(--sd); }
-#hmtabs button[aria-pressed="true"] { background:var(--s3); border-color:var(--sc); color:#fff; box-shadow:inset 3px 0 0 var(--sc), 0 0 10px rgba(92,200,255,.3); }
+body #hmtabs button[aria-pressed="true"] { background:var(--s3); border-color:var(--sc); color:#fff; box-shadow:inset 3px 0 0 var(--sc), 0 0 10px rgba(92,200,255,.3); }
 #hmbody { min-height:0; flex:1; }
 .hm-h { color:var(--sc); letter-spacing:.6px; text-transform:none; } .hm-h small { color:var(--sd); }
 .hm-h::before { content:""; width:3px; height:13px; background:var(--sc); box-shadow:0 0 6px var(--sc); flex:none; }

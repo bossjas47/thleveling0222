@@ -5,6 +5,10 @@
 import { STATS, MILES, MS_AT, eff, statFx, statLeft, addStats, reset, RESET_G, mods } from "./hunter.js";
 import { TRAIN, TR_IDS, TR_Q, TR_OVER, TR_L3, trOf, trLv, trProg, trToday, trCanTrial, trReady, trLockText } from "./train.js";
 
+const sv = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = { str: sv('<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>'), vit: sv('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>'), agi: sv('<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'),
+  int: sv('<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 3 5 3 3 0 0 0 5 1V5a3 3 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-3 5 3 3 0 0 1-5 1"/>'), per: sv('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  hp: sv('<path d="M12 4v16M4 12h16"/>'), mp: sv('<path d="M9 3h6M10 3v4l-4 5a6 6 0 1 0 12 0l-4-5V3"/>') };
 const K = ["str", "vit", "agi", "int", "per"], SH = { str: "STR", vit: "VIT", agi: "AGI", int: "INT", per: "PER" };
 const COL = { str: "#ff6b5a", vit: "#5bd48a", agi: "#3fe0c5", int: "#a98bff", per: "#ffb44a" };
 // แนะนำตามอาชีพ: สัดส่วนแต้มที่เหลือ
@@ -83,41 +87,71 @@ const CSS = `
 #stw .cf button{min-height:42px;border-radius:12px;border:1px solid var(--ln);background:#122038;font-weight:600}
 #stw .cf .ok{background:linear-gradient(#a6ecff,#4fb8e8);color:#06192b;border:0}
 
-/* ---------- ธีมโฮโลแกรม (design.md): กรอบฟ้าเรือง มุมเหลี่ยม พื้นกริด ตัวเลขขาวเรือง ---------- */
-#stw{--hc:#4fc3f7;--hl:#7fd8ff;--hb:#2f6f93;--hw:#dff6ff;--hm:#8fc6e2;--hg:0 0 18px #29b6f655,inset 0 0 30px #29b6f622;--ice:#7fd8ff;--mut:#8fc6e2;--ink:#dff6ff;--ln:#2f6f93}
-#stw .win{border-radius:4px;border:1px solid var(--hc);box-shadow:var(--hg);background-color:rgba(4,14,26,.96);background-image:linear-gradient(rgba(79,195,247,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(79,195,247,.05) 1px,transparent 1px);background-size:32px 32px}
-#stw .wh{justify-content:center;border-bottom:0;padding:12px 12px 6px}
-#stw .wh h3{flex:none;padding:2px 34px;border:1px solid var(--hl);box-shadow:0 0 12px #29b6f677,inset 0 0 10px #29b6f633;color:#eafaff;letter-spacing:5px;text-shadow:0 0 10px var(--hc);font-size:19px}
-#stw .wh .pts{position:absolute;left:12px;top:14px;border-radius:4px;background:#0a1a2a;color:var(--hw);border:1px solid var(--hc);box-shadow:0 0 10px #29b6f655}
-#stw .wh .pts.zero{border-color:var(--hb);box-shadow:none;color:var(--hm)}
-#stw .wh .ib{position:absolute;right:10px;top:10px;border-radius:6px;border-color:var(--hb);background:#0a1a2a;color:var(--hl)}
-#stw .who{align-items:center;text-align:center;color:var(--hm)}
+/* ---------- ธีมโฮโลแกรม (design.md) · ตรงกับต้นแบบ artifact "หน้าต่างสถานะ" ---------- */
+#stw{--hc:#4fc3f7;--hl:#7fd8ff;--hb:#2f6f93;--hw:#dff6ff;--hm:#8fc6e2;--ice:#7fd8ff;--mut:#8fc6e2;--ink:#dff6ff;--ln:#2f6f93;background:rgba(2,6,12,.8)}
+#stw,#stw *{font-family:"Chakra Petch","Bai Jamjuree","Kanit",sans-serif !important;letter-spacing:.2px}
+#stw .win{max-width:480px;border-radius:3px;border:1px solid var(--hc);box-shadow:0 0 22px #29b6f666,inset 0 0 40px #29b6f622;background-color:#040d18;background-image:linear-gradient(rgba(79,195,247,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(79,195,247,.055) 1px,transparent 1px);background-size:30px 30px}
+#stw .win::before,#stw .win::after{content:"";position:absolute;width:16px;height:16px;pointer-events:none;border:0 solid var(--hl);z-index:2}
+#stw .win::before{left:-1px;top:-1px;border-left-width:2px;border-top-width:2px} #stw .win::after{right:-1px;bottom:-1px;border-right-width:2px;border-bottom-width:2px}
+#stw .wh{position:relative;justify-content:center;border:0;padding:12px 12px 4px}
+#stw .wh h3{flex:none;padding:3px 44px;border:1px solid var(--hl);box-shadow:0 0 14px #29b6f677,inset 0 0 12px #29b6f633;color:#f2fcff;letter-spacing:7px !important;text-shadow:0 0 10px var(--hc);font-size:21px;font-weight:700}
+#stw .wh .pts{position:absolute;left:12px;top:15px;border-radius:2px;background:transparent;color:var(--hm);border:1px solid var(--hb);font-size:12px;font-weight:600;padding:2px 9px}
+#stw .wh .pts b{color:#fff;margin-left:4px;text-shadow:0 0 8px var(--hc)} #stw .wh .pts:not(.zero){border-color:var(--hc);box-shadow:0 0 10px #29b6f655;color:var(--hw)}
+#stw .wh .ib{position:absolute;right:10px;top:9px;width:38px;height:38px;border-radius:3px;border:1px solid var(--hb);background:transparent;color:var(--hl);font-size:16px}
+#stw .who{display:flex;justify-content:center;align-items:center;gap:26px;padding:4px 16px 6px;color:var(--hm);font-size:12px}
 #stw .who .lv{display:flex;flex-direction:column;align-items:center;line-height:1}
-#stw .who .lv b{font-size:40px;font-weight:700;color:#fff;text-shadow:0 0 14px var(--hc);font-variant-numeric:tabular-nums}
-#stw .tabs .tab{border-radius:4px;border-color:var(--hb);background:transparent;color:var(--hm)}
-#stw .tabs .tab.on{border-color:var(--hl);color:#eafaff;background:#0e2a44;box-shadow:0 0 10px #29b6f655}
-#stw .st,#stw .sk,#stw .trk{--c:#7fd8ff !important;border-radius:4px;background:rgba(6,20,36,.85);border:1px solid var(--hb);border-left:1px solid var(--hb);box-shadow:inset 0 0 14px #29b6f61a}
-#stw .st h4{color:var(--hw)} #stw .st h4 small{color:var(--hl);letter-spacing:1px}
-#stw .val{color:#fff;text-shadow:0 0 8px var(--hc);font-variant-numeric:tabular-nums}
-#stw .bar{height:10px;border-radius:6px;background:transparent;border:1px solid var(--hl);box-shadow:0 0 8px #29b6f655}
-#stw .bar span{background:#d8f4ff;opacity:1;box-shadow:0 0 8px var(--hl)} #stw .bar em{background:var(--hc);opacity:.45} #stw .bar u{background:#041222}
-#stw .pm button{border-radius:6px;border-color:var(--hb);background:#0a1a2a;color:var(--hl)}
-#stw .pm button.plus{background:#0a1a2a;border-color:var(--hc);color:#bfefff;box-shadow:0 0 10px #29b6f655,inset 0 0 8px #29b6f633}
-#stw .mk button{border-radius:4px}
-#stw .nt,#stw .md,#stw .big div,#stw .cf>div{border-radius:4px}
-#stw .act{background:rgba(4,14,26,.9);border-top:1px solid var(--hb)}
-#stw .act button{border-radius:6px;border-color:var(--hb);background:transparent;color:var(--hw)}
-#stw .act .ok{background:#0e2a44;color:#eafaff;border:1px solid var(--hl);box-shadow:0 0 12px #29b6f677;text-shadow:0 0 6px var(--hc)}
-#stw .cf .ok{background:#0e2a44;color:#eafaff;border:1px solid var(--hl)}
+#stw .who .lv b{font-size:46px;font-weight:700;color:#fff;text-shadow:0 0 16px var(--hc);font-variant-numeric:tabular-nums}
+#stw .who .lv span{font-size:11px;letter-spacing:3px !important;color:var(--hm);margin-top:2px}
+#stw .who .kv2{display:grid;grid-template-columns:auto auto;gap:2px 8px;align-items:baseline}
+#stw .who .kv2 span{font-size:10.5px;letter-spacing:1.5px !important;color:var(--hm);text-align:right} #stw .who .kv2 b{color:var(--hw);font-size:14px;font-weight:600}
+#stw .tabs{padding:4px 12px 8px;gap:6px}
+#stw .tabs .tab{min-height:38px;border-radius:2px;border:1px solid var(--hb);background:transparent;color:var(--hm);font-size:12px;font-weight:700;letter-spacing:1.5px !important;line-height:1.1}
+#stw .tabs .tab small{display:block;font-size:10px;font-weight:400;letter-spacing:0 !important;opacity:.85}
+#stw .tabs .tab.on{border-color:var(--hl);color:#f2fcff;background:#0b243a;box-shadow:0 0 12px #29b6f655;text-shadow:0 0 8px var(--hc)}
+#stw .pnl{border:1px solid var(--hb);box-shadow:inset 0 0 16px #29b6f61f;background:rgba(5,16,28,.7);padding:10px 14px;margin-bottom:8px}
+#stw .vt{display:flex;gap:18px;align-items:center}
+#stw .vt .b1{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;align-items:center}
+#stw .vt .b1 svg{grid-row:1/3} #stw .vt .b1 .lb{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--hw)} #stw .vt .b1 .lb i{font-weight:400;color:var(--hm);font-variant-numeric:tabular-nums}
+#stw .rail{height:9px;border:1px solid var(--hl);border-radius:6px;padding:1px;box-shadow:0 0 8px #29b6f655} #stw .rail span{display:block;height:100%;border-radius:4px;background:#d8f4ff;box-shadow:0 0 8px var(--hl)}
+#stw .atr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 26px}
+#stw .ar{display:grid;grid-template-columns:20px 32px minmax(0,1fr) auto auto;gap:6px;align-items:center;min-height:46px;cursor:pointer;border-bottom:1px solid transparent}
+#stw .ar.sel{border-bottom-color:var(--hb)}
+#stw .ar svg{color:#cfefff} #stw .ar .cd{font-size:13px;font-weight:700;color:var(--hw);letter-spacing:1px !important} #stw .ar.sel .cd{color:var(--hl);text-shadow:0 0 8px var(--hc)}
+#stw .ar .nm{font-size:12px;color:var(--hm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stw .ar .v{font-size:24px;font-weight:700;color:#fff;text-shadow:0 0 10px var(--hc);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} #stw .ar .v i{font-size:13px;color:var(--hl);margin-left:2px}
+#stw .ar button{height:36px;border-radius:3px;border:1px solid var(--hb);background:transparent;color:var(--hl);font-size:18px;font-weight:700;padding:0}
+#stw .ar button.plus{height:40px;border-color:var(--hc);color:#e8f9ff;box-shadow:0 0 10px #29b6f655,inset 0 0 8px #29b6f633}
+#stw .ar button{width:40px} #stw .ar button.mn{width:30px} #stw .ar button:disabled{border-color:#1b3a52;color:#2f506a;box-shadow:none} #stw .ar button.mn:disabled{display:none}
+#stw .ap{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-height:46px}
+#stw .ap span{font-size:10px;letter-spacing:1.5px !important;color:var(--hm);text-align:right;line-height:1.25} #stw .ap span small{display:block;letter-spacing:0 !important;font-size:10.5px}
+#stw .ap b{font-size:30px;font-weight:700;color:#fff;text-shadow:0 0 12px var(--hc);font-variant-numeric:tabular-nums}
+#stw .det h4{margin:0 0 6px;display:flex;align-items:baseline;gap:8px;font-size:14px;color:var(--hw);font-weight:700} #stw .det h4 small{font-size:11.5px;color:var(--hm);font-weight:400}
+#stw .det .bar{height:9px;border-radius:6px;background:transparent;border:1px solid var(--hl);box-shadow:0 0 8px #29b6f655;position:relative;overflow:hidden;margin-bottom:6px}
+#stw .det .bar span{position:absolute;inset:0 auto 0 0;background:#d8f4ff;box-shadow:0 0 8px var(--hl)} #stw .det .bar em{position:absolute;inset:0 auto 0 0;background:var(--hc);opacity:.45} #stw .det .bar u{position:absolute;top:0;bottom:0;width:2px;background:#041222}
+#stw .det .mk{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px} #stw .det .mk button{border-radius:2px;border:1px solid var(--hb);background:transparent;color:var(--hm);font-size:11.5px;padding:2px 8px;min-height:28px}
+#stw .det .mk button.on{border-color:var(--hl);color:#f2fcff;box-shadow:0 0 8px #29b6f655}
+#stw .det .md{font-size:12.5px;padding:6px 9px;border:1px solid var(--hl);margin-bottom:6px;background:#071a2c}
+#stw .det .eff{font-size:12.5px;color:var(--hm);line-height:1.45} #stw .det .eff b{color:var(--hw)}
+#stw .note{color:var(--hm);font-size:11.5px}
+#stw .nt{border-radius:2px;border-color:var(--hl);background:#071a2c}
+#stw .sk,#stw .trk,#stw .big div,#stw .cf>div{border-radius:2px;background:rgba(5,16,28,.75);border:1px solid var(--hb)}
+#stw .sk h4,#stw .trk h4{color:var(--hw)} #stw .kv b,#stw .big b{color:#fff}
+#stw .act{background:rgba(3,10,18,.92);border-top:1px solid var(--hb);gap:8px}
+#stw .act button{border-radius:2px;border:1px solid var(--hb);background:transparent;color:var(--hw);font-size:12px;font-weight:700;letter-spacing:1.5px !important;line-height:1.1}
+#stw .act button small{display:block;font-size:10.5px;font-weight:400;letter-spacing:0 !important;color:var(--hm)}
+#stw .act .ok{background:#0b243a;color:#f2fcff;border:1px solid var(--hl);box-shadow:0 0 14px #29b6f677;text-shadow:0 0 8px var(--hc)} #stw .act .ok small{color:var(--hw)}
+#stw .cf .ok{background:#0b243a;color:#f2fcff;border:1px solid var(--hl);border-radius:2px} #stw .cf button{border-radius:2px}
+#stw .toast{border-radius:2px}
+@media (max-width:520px){ #stw .atr{grid-template-columns:minmax(0,1fr)} }
 @media (orientation:landscape) and (max-height:500px){
- #stw .win{max-width:820px}
- #stw .who{grid-template-columns:auto repeat(2,minmax(0,1fr));padding:0 16px}
- #stw .stg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- #stw .stg .st{margin:0}
- #stw .who .lv{flex-direction:row;align-items:baseline;gap:6px} #stw .who .lv b{font-size:30px}
- #stw .wh{padding:8px 12px 4px} #stw .who{padding:0 16px 2px} #stw .tabs{padding:4px 12px 8px} #stw .tab{min-height:34px}
- #stw .st{padding:8px 10px;gap:4px 8px} #stw .st .val{grid-column:auto;grid-row:2;font-size:22px} #stw .st .pm{grid-row:1/3;grid-column:2;align-self:center}
- #stw .mk button{font-size:11px;padding:0 7px} #stw .eff{font-size:12px;line-height:1.35}
+ #stw .win{max-width:860px}
+ #stw .wh{padding:8px 12px 2px} #stw .wh h3{font-size:18px;padding:2px 40px}
+ #stw .who{gap:22px;padding:0 16px 2px} #stw .who .lv{flex-direction:row;align-items:baseline;gap:6px} #stw .who .lv b{font-size:32px} #stw .who .kv2{grid-template-columns:auto auto auto auto auto auto}
+ #stw .tabs{padding:2px 12px 6px} #stw .tabs .tab{min-height:34px}
+ #stw .stx{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:8px} #stw .atr{column-gap:18px} #stw .ar{min-height:40px} #stw .stx .pnl{margin:0}
+ #stw .stx .vt{grid-column:1/-1;padding:8px 14px}
+ #stw .ar{min-height:38px} #stw .ar button.plus{height:36px} #stw .ar button{height:34px}
+ #stw .act{padding:6px 12px} #stw .act button{min-height:38px} #stw .stx .vt{padding:5px 14px} #stw .pnl{padding:6px 12px} #stw .body{padding:0 12px 6px}
 }
 `;
 let root = null, C = null, S = null;
@@ -138,13 +172,13 @@ function ensure() {
 }
 export const statOpen = () => !!(root && root.classList.contains("on"));
 export function openStat(ctx) {
-  ensure(); C = ctx; S = { add: { str: 0, vit: 0, agi: 0, int: 0, per: 0 }, tab: ctx.tab || "st", md: null };
+  ensure(); C = ctx; S = { add: { str: 0, vit: 0, agi: 0, int: 0, per: 0 }, tab: ctx.tab || "st", md: null, sel: "str" };
   const rd = TR_IDS.some(id => trReady(C.bag, id));
-  root.innerHTML = `<div class="win"><div class="wh"><h3>สถานะ</h3><span class="pts" id="stwPts"></span><button class="ib" data-a="x" aria-label="ปิด">✕</button></div>
-    <div class="who"><div class="lv"><b>${C.lvl}</b>เลเวล</div><div>อาชีพ<b>${C.clsName}</b></div><div>เผ่า<b>${C.natName}</b></div></div>
-    <nav class="tabs"><button class="tab on" data-t="st">ค่าสถานะ</button><button class="tab" data-t="sk">ผลต่อสกิล</button><button class="tab" data-t="sp">ความเร็ว</button><button class="tab" data-t="tr">ทักษะ${rd ? '<b class="trd">!</b>' : ""}</button></nav>
+  root.innerHTML = `<div class="win"><div class="wh"><span class="pts" id="stwPts"></span><h3>STATUS</h3><button class="ib" data-a="x" aria-label="ปิด">✕</button></div>
+    <div class="who"><div class="lv"><b>${C.lvl}</b><span>LEVEL</span></div><div class="kv2"><span>JOB</span><b>${C.clsName}</b><span>TITLE</span><b>${C.title || "—"}</b><span>RACE</span><b>${C.natName}</b></div></div>
+    <nav class="tabs"><button class="tab on" data-t="st">STATUS<small>ค่าสถานะ</small></button><button class="tab" data-t="sk">SKILLS<small>ผลต่อสกิล</small></button><button class="tab" data-t="sp">SPEED<small>ความเร็ว</small></button><button class="tab" data-t="tr">TRAINING${rd ? '<b class="trd">!</b>' : ""}<small>ทักษะฝึกฝน</small></button></nav>
     <div class="body" id="stwBody"></div>
-    <div class="act"><button data-a="reset" id="stwReset"></button><button data-a="undo" id="stwUndo">ยกเลิก</button><button data-a="auto" id="stwAuto">แนะนำ</button><button class="ok" data-a="ok" id="stwOk">ยืนยัน</button></div>
+    <div class="act"><button data-a="reset" id="stwReset"></button><button data-a="undo" id="stwUndo">UNDO<small>ยกเลิก</small></button><button data-a="auto" id="stwAuto">AUTO<small>แนะนำ</small></button><button class="ok" data-a="ok" id="stwOk">CONFIRM<small>ยืนยัน</small></button></div>
     <div class="toast" id="stwToast"></div></div>`;
   root.classList.add("on"); render();
 }
@@ -152,10 +186,10 @@ function close() { if (!root) return; root.classList.remove("on"); root.innerHTM
 let tt = 0;
 function toast(t) { const e = $("#stwToast"); if (!e) return; e.textContent = t; e.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("on"), 1800); }
 function render() {
-  const l = left(), pe = $("#stwPts"); pe.textContent = `แต้มเหลือ ${l}`; pe.classList.toggle("zero", !l);
+  const l = left(), pe = $("#stwPts"); pe.innerHTML = `POINTS<b>${l}</b>`; pe.classList.toggle("zero", !l);
   for (const b of root.querySelectorAll(".tab")) b.classList.toggle("on", b.dataset.t === S.tab);
   const any = used() > 0; $("#stwOk").disabled = $("#stwUndo").disabled = !any; $("#stwAuto").disabled = l < 1;
-  const rs = $("#stwReset"); rs.textContent = C.h.frR ? "ล้างฟรี" : `ล้าง ${RESET_G}`; rs.disabled = any || (!C.h.frR && C.bag.gold < RESET_G) || !K.some(k => C.h.st[k] > 0);
+  const rs = $("#stwReset"); rs.innerHTML = `RESET<small>${C.h.frR ? "ล้างฟรี" : `ล้าง ${RESET_G} ทอง`}</small>`; rs.disabled = any || (!C.h.frR && C.bag.gold < RESET_G) || !K.some(k => C.h.st[k] > 0);
   const body = $("#stwBody"), y = body.scrollTop;
   body.innerHTML = S.tab === "st" ? stats() : S.tab === "sk" ? skills() : S.tab === "tr" ? train() : speed(); $(".win").classList.toggle("trt", S.tab === "tr");
   body.scrollTop = y;
@@ -186,16 +220,16 @@ function stats() {
   };
   const cdK = `พักสกิลรวมจากความว่องไวและสติปัญญา <b>${pct(-F.cd)}</b> (สูงสุด −40%)`;
   const nt = C.h.stNw ? `<div class="nt"><b>ค่าสถานะแบบใหม่</b> ทุกค่ามีผลกับทุกสกิลแล้ว ความว่องไวเร่งทั้งเดิน ตี ร่าย แดช · แต้ม 1–60 ได้ผลเต็ม 61–150 ได้ 70% 151 ขึ้นไปได้ 45% · ถึง 50/100/150 ปลดขีดทะลุ · ได้ล้างแต้มฟรี 1 ครั้ง (ปุ่มล่างซ้าย)</div>` : "";
-  return nt + `<div class="stg">` + K.map(k => {
-    const v = s[k], a = S.add[k], c = C.h.st[k] || 0, md = S.md && S.md[0] === k ? MILES[k][S.md[1]] : null;
-    return `<div class="st" style="--c:${COL[k]}"><h4>${STATS[k][0]} <small>${SH[k]} · มีผล ${f1(eff(v))}</small></h4>
-      <div class="pm"><button data-m="${k}" aria-label="ลด${STATS[k][0]}" ${a ? "" : "disabled"}>−</button><button class="plus" data-p="${k}" aria-label="เพิ่ม${STATS[k][0]}" ${left() > 0 ? "" : "disabled"}>+</button></div>
-      <div class="val">${c}${a ? `<i>+${a}</i>` : ""}</div>
-      <div class="bar"><em style="width:${Math.min(100, v / 2)}%"></em><span style="width:${Math.min(100, c / 2)}%"></span><u style="left:30%"></u><u style="left:75%"></u></div>
-      <div class="mk">${MS_AT.map((t, i) => `<button class="${v >= t ? "on" : ""}" data-md="${k}:${i}">${t} ${MILES[k][i][0]}</button>`).join("")}</div>
-      ${md ? `<div class="md"><b style="color:${COL[k]}">${md[0]}</b> · ${md[1]}${v >= MS_AT[S.md[1]] ? "" : ` · ต้องลง ${MS_AT[S.md[1]]} แต้ม`}</div>` : ""}
-      <div class="eff">${tx[k]}</div></div>`;
-  }).join("") + `</div><p class="note">${cdK} · ได้ 3 แต้มทุกเลเวลอัป 5 แต้มต่อระดับนักล่า · เส้นในแถบคือ 60 และ 150 แต้ม (เริ่มลดทอน)</p>`;
+  const sel = S.sel, v = s[sel], a0 = S.add[sel], c0 = C.h.st[sel] || 0, md = S.md && S.md[0] === sel ? MILES[sel][S.md[1]] : null, l = left();
+  const bar = (k, n, x) => x ? `<div class="b1">${IC[k]}<div class="lb">${n}<i>${fi(x[0])}/${fi(x[1])}</i></div><div class="rail"><span style="width:${Math.max(0, Math.min(100, x[0] / x[1] * 100)).toFixed(1)}%"></span></div></div>` : "";
+  const vt = C.hp || C.mp ? `<div class="pnl vt">${bar("hp", "HP", C.hp)}${bar("mp", "MP", C.mp)}</div>` : "";
+  const rows = K.map(k => { const a = S.add[k]; return `<div class="ar${k === sel ? " sel" : ""}" data-s="${k}">${IC[k]}<b class="cd">${SH[k]}</b><span class="nm">${STATS[k][0]}</span><b class="v">${(C.h.st[k] || 0)}${a ? `<i>+${a}</i>` : ""}</b><button class="mn" data-m="${k}" aria-label="ลด${STATS[k][0]}" ${a ? "" : "disabled"}>−</button><button class="plus" data-p="${k}" aria-label="เพิ่ม${STATS[k][0]}" ${l > 0 ? "" : "disabled"}>+</button></div>`; }).join("");
+  const det = `<div class="pnl det"><h4>${SH[sel]} · ${STATS[sel][0]} <small>มีผล ${f1(eff(v))}${a0 ? ` (ลงเพิ่ม +${a0})` : ""}</small></h4>
+      <div class="bar"><em style="width:${Math.min(100, v / 2)}%"></em><span style="width:${Math.min(100, c0 / 2)}%"></span><u style="left:30%"></u><u style="left:75%"></u></div>
+      <div class="mk">${MS_AT.map((t, i) => `<button class="${v >= t ? "on" : ""}" data-md="${sel}:${i}">${t} ${MILES[sel][i][0]}</button>`).join("")}</div>
+      ${md ? `<div class="md"><b>${md[0]}</b> · ${md[1]}${v >= MS_AT[S.md[1]] ? "" : ` · ต้องลง ${MS_AT[S.md[1]]} แต้ม`}</div>` : ""}
+      <div class="eff">${tx[sel]}</div></div>`;
+  return nt + `<div class="stx">${vt}<div class="pnl"><div class="atr">${rows}<div class="ap"><span>AVAILABLE<br>POINTS<small>แต้มที่แจกได้</small></span><b>${l}</b></div></div></div>${det}</div><p class="note">${cdK} · ได้ 3 แต้มทุกเลเวลอัป 5 แต้มต่อระดับนักล่า · แตะค่าสถานะเพื่อดูผลและขีดทะลุ · เส้นในแถบคือ 60 และ 150 แต้ม (เริ่มลดทอน)</p>`;
 }
 function skills() {
   const s0 = { ...C.h.st }, s1 = nowSt(), m0 = modsOf(s0), m1 = modsOf(s1);
@@ -234,11 +268,12 @@ function confirmBox(title, text, okText, fn) {
 }
 function onClick(e) {
   if (e.target === root) return close();
-  const t = e.target.closest("[data-t],[data-p],[data-m],[data-md],[data-a],[data-tr]"); if (!t || t.closest(".cf")) return;
+  const t = e.target.closest("[data-t],[data-p],[data-m],[data-md],[data-a],[data-tr],[data-s]"); if (!t || t.closest(".cf")) return;
   const d = t.dataset;
   if (d.tr) { const go = C.trial, id = d.tr; if (!go || !trCanTrial(C.bag, id)) return; C.sfx("click"); close(); go(id); return; }
+  if (d.s) { S.sel = d.s; S.md = null; render(); return; }
   if (d.t) { S.tab = d.t; $("#stwBody").scrollTop = 0; render(); return; }
-  if (d.p) { if (left() < 1) return; const k = d.p, was = (C.h.st[k] || 0) + S.add[k]; S.add[k]++; C.sfx("click"); const i = MS_AT.findIndex(x => was < x && was + 1 >= x); render(); if (i >= 0) toast(`ถึงขีดทะลุ: ${MILES[k][i][0]} (ยืนยันเพื่อปลด)`); return; }
+  if (d.p) { if (left() < 1) return; const k = d.p; S.sel = k; const was = (C.h.st[k] || 0) + S.add[k]; S.add[k]++; C.sfx("click"); const i = MS_AT.findIndex(x => was < x && was + 1 >= x); render(); if (i >= 0) toast(`ถึงขีดทะลุ: ${MILES[k][i][0]} (ยืนยันเพื่อปลด)`); return; }
   if (d.m) { if (S.add[d.m] > 0) S.add[d.m]--; render(); return; }
   if (d.md) { const [k, i] = d.md.split(":"); S.md = S.md && S.md[0] === k && S.md[1] === +i ? null : [k, +i]; render(); return; }
   if (d.a === "x") return close();
