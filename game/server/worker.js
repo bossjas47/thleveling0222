@@ -166,8 +166,9 @@ export class World extends DurableObject {
     if (path === "/__status") {
       const meta = await this.ctx.storage.get("meta"); if (!meta) return Response.json({ empty: true });
       try { await this.load(); } catch (e) { this.ready = null; return Response.json({ error: String(e && (e.stack || e.message) || e).slice(0, 900), chunks: meta.chunks, n: meta.n, mig: meta.mig || null, lastReal: meta.lastReal }); }
-      const R = this.sim.realm, M = this.mig || {};
-      return Response.json({ season: R ? R.season : 0, winner: !!(R && R.winner), hall: R ? R.hall.length : 0, t: this.sim.t, t0: R ? R.t0 : 0, players: Object.keys(this.players).length, online: this.conns.size, unburn: M.unburnN ?? null, unseason: !!M.unseason, info: M.unseasonInfo || null, lastReal: this.lastReal });
+      const R = this.sim.realm, M = this.mig || {}, BZ = {};       // สรุปฝูงที่บุกเมือง (นับตามชนิด/เป้า/ต้นทาง) ไว้ตรวจบัค ไม่มีชื่อผู้เล่น
+      for (const b of this.sim.beasts) { const k = `${b.kind}|to${b.target}|from${b.from ?? "-"}|lv${b.lvl}${b.gone ? "|gone" : ""}${b.hp > 0 ? "" : "|dead"}${b.leave !== undefined ? "|left" + Math.round(b.leave - this.sim.t) : ""}`; BZ[k] = (BZ[k] || 0) + 1; }
+      return Response.json({ beasts: this.sim.beasts.length, bz: BZ, season: R ? R.season : 0, winner: !!(R && R.winner), hall: R ? R.hall.length : 0, t: this.sim.t, t0: R ? R.t0 : 0, players: Object.keys(this.players).length, online: this.conns.size, unburn: M.unburnN ?? null, unseason: !!M.unseason, info: M.unseasonInfo || null, lastReal: this.lastReal });
     }
     await this.load();
     const pair = new WebSocketPair(), ws = pair[1];
@@ -310,7 +311,7 @@ export class World extends DurableObject {
   }
   onMessage(ws, m) {
     const c = this.conns.get(ws); if (!c) return;
-    const now = Date.now(); c.tok = Math.min(40, (c.tok === undefined ? 40 : c.tok) + (now - (c.tokAt || now)) / 1000 * 20); c.tokAt = now;
+    const now = Date.now(); c.tok = Math.min(120, (c.tok === undefined ? 120 : c.tok) + (now - (c.tokAt || now)) / 1000 * 60); c.tokAt = now;
     if (c.tok < 1) return; c.tok -= 1;                // กันส่งข้อความรัว
     if (m.type === "hello") return void this.hello(ws, c, m).catch(err => this.send(ws, { type: "error", text: String(err && err.message || err) }));
     this.onMessage2(ws, c, m);

@@ -1920,7 +1920,9 @@ export function update(a, dt, input) {
   // ฝูงที่บุกเมือง (มาจากตัวจำลอง) เข้ามาอยู่ในการต่อสู้เมื่ออยู่ใกล้
   if (a.cave && (p.x < 0 || p.y < 0 || p.x >= CAVE_N || p.y >= CAVE_N || !passable(a.cave.tile[(p.y | 0) * CAVE_N + (p.x | 0)]))) { p.x = CAVE_IN.x; p.y = CAVE_IN.y; }   // ซิงก์ใหม่กลางถ้ำ: กลับไปยืนปากทาง
   for (const m of a.monsters) if (m.beast && m.beast.rx && m.beast.rx !== m.rxSeen) { m.rxSeen = m.beast.rx; say(a, m.x, m.y - 3, "ปฏิกิริยาร่วม! ×1.5", "#ffd24a"); a.events.push({ type: "blast", x: m.x, y: m.y, size: 3 }); }
-  for (const b of a.sim.beasts) if (!b.wrapped && !b.dead && !b.gone && b.hp > 0 && (a.cave ? !a.cave.inst && b.dg === a.cave.idx : b.dg === undefined && Math.hypot(b.x - p.x, b.y - p.y) < 30)) {
+  const inFight = new Set(); for (const m of a.monsters) if (m.beast) inFight.add(m.beast.id);   // ดูจากตัวที่อยู่ในฉากจริง ไม่พึ่งธง wrapped อย่างเดียว (ธงค้าง = มอนล่องหนตีไม่ได้)
+  for (const b of a.sim.beasts) if (b.dead > a.now && !b.gone && b.hp > 0 && !b.world && a.onBeast && a.now >= (b.deadRe || 0)) { b.deadRe = a.now + 1.5; a.onBeast(b, { hp: 0 }, true); }   // ฆ่าแล้วแต่เซิร์ฟเวอร์ยังไม่ได้รับ (คำสั่งหลุด): ส่งซ้ำ
+  for (const b of a.sim.beasts) if (!inFight.has(b.id) && !(b.dead > a.now) && !b.gone && b.hp > 0 && (a.cave ? !a.cave.inst && b.dg === a.cave.idx : b.dg === undefined && Math.hypot(b.x - p.x, b.y - p.y) < 30)) {
     b.wrapped = true; const at = a.cave ? a.cave.boss : b;
     a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: at.x, y: at.y, hp: b.hp, max: b.max, dmg: b.dmg * (b.world || b.dg !== undefined ? 1 : 2), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });
   }
@@ -1989,7 +1991,7 @@ export function update(a, dt, input) {
     if (b && (b.gone || b.hp <= 0) && m.hp > 0) m.hp = 0;                    // ชาวบ้านปราบไปแล้ว
     if (b && b.world && b.hp < m.hp) { const d0 = m.hp - b.hp; m.hp -= d0; if (m.rep !== undefined) m.rep -= d0; }     // บอสโลก: คนอื่นตีไปแล้วเท่าไร ตามให้ตรง
     const credit = () => { const d0 = b.hp - Math.max(0, m.hp); if (d0 > 0) { b.hit[p.nation] = (b.hit[p.nation] || 0) + d0; b.hp -= d0; } b.hold = a.sim.t + 3; };   // เล่นคนเดียว: นับความเสียหายที่เราทำกับบอสโลก
-    if (m.hp <= 0 || heroD > 34 && !a.cave) { if (m.gd && m.hp <= 0) { if (a.onGuard) a.onGuard(m.gd); } if (b) { b.wrapped = false; if (m.hp <= 0) { b.dead = true; if (a.onBeast) a.onBeast(b, m, true); else if (b.world) { credit(); b.hp = 0; b.gone = true; } else { b.hp = 0; b.gone = true; } } } a.monsters.splice(i, 1); continue; }
+    if (m.hp <= 0 || heroD > 34 && !a.cave) { if (m.gd && m.hp <= 0) { if (a.onGuard) a.onGuard(m.gd); } if (b) { b.wrapped = false; if (m.hp <= 0) { b.dead = a.now + 5; b.deadRe = a.now + 1.5; if (a.onBeast) a.onBeast(b, m, true); else if (b.world) { credit(); b.hp = 0; b.gone = true; } else { b.hp = 0; b.gone = true; } } } a.monsters.splice(i, 1); continue; }
     if (b) {
       if (heroD > SIGHT + 3) { if (!a.cave) { m.x = b.x; m.y = b.y; } m.hp = Math.min(m.hp, b.hp); continue; }   // ยังไกล ให้ตัวจำลองพาเดิน
       if (a.onBeast) a.onBeast(b, m, false); else if (b.world) credit(); else { b.hold = a.sim.t + 3; b.x = m.x; b.y = m.y; b.hp = m.hp; }
