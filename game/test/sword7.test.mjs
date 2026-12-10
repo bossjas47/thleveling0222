@@ -11,12 +11,12 @@ const s = createSim(generateWorld()), I = (o = {}) => ({ mx: 0, my: 0, attack: f
 const setup = (key, cls = "sword") => {
   const a = ACT.createAction(s); a.onSlay = () => {}; const p = s.people.find(q => q.alive && q.nation === 2 && !q.controlled);
   if (p._tx === undefined) { p._tx = p.x; p._ty = p.y; } p.x = p._tx; p.y = p._ty; p.cls = cls; p.lvl = 20; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: 20 };
-  if (key) { const it = key[0] === "v" ? makeGear(Math.random, 77, 0, 2, 5, 4, +key[1]) : makeLegend(key, 77, 5)[0]; it.wl = 10; a.bag.eq.weapon = it; if (key === "L04") { const o = makeLegend(key, 78, 5)[1]; if (o) a.bag.eq.off = o; } }
+  if (key) { const it = key[0] === "v" || key[0] === "s" ? makeGear(Math.random, 77, key[0] === "s" ? 12 : 0, 2, 5, 4, +key[1]) : makeLegend(key, 77, 5)[0]; it.wl = 10; a.bag.eq.weapon = it; if (key === "L04") { const o = makeLegend(key, 78, 5)[1]; if (o) a.bag.eq.off = o; } }
   ACT.enter(a, p); a.mp = 9999; p.hp = ACT.maxHp(a, p); a.spawnIn = 1e9; return { a, p };
 };
 const mob = (a, p, dx, extra = {}) => { const m = { id: a.nextId++, kind: "golem", lvl: 1, x: p.x + dx, y: p.y, hp: 1e7, max: 1e7, dmg: 0, cd: 9, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ...extra }; a.monsters.push(m); return m; };
 const run = (a, t, inp) => { for (let k = 0; k < t / 0.05; k++) { ACT.update(a, 0.05, k === 0 ? I(inp) : I()); if (!a.hero) break; } };
-const prime = (a, key, m) => { const S = a.ss || (ACT.swGauge(a), a.ss); S.blood = 100; S.heat = 100; if (key === "v3") { m.dp = 2; m.dpT = a.now + 20; } if (key === "L04") { m.vn = 6; m.vnT = a.now + 20; } };
+const prime = (a, key, m) => { const S = a.ss || (ACT.swGauge(a), a.ss); S.blood = 100; S.heat = 100; if (key === "s2") m.kn = 2; if (key === "s4") { m.bleed = 4; m.bl = 2; m.bleedD = 1; } if (key === "v3") { m.dp = 2; m.dpT = a.now + 20; } if (key === "L04") { m.vn = 6; m.vnT = a.now + 20; } };
 
 // 1) ทุกชุด ทุกท่า: ใช้ได้ ไม่พัง ทำดาเมจ (หรือมีผลของท่า)
 for (const key of SW.SET_IDS) {
@@ -27,9 +27,9 @@ for (const key of SW.SET_IDS) {
     if (d.pas) { ok(!ACT.update(a, 0.05, I({ wsk: j })) && a.hero, `${key} ท่า ${j} ติดตัว`); ACT.leave(a); continue; }
     run(a, d.ch ? 2.6 : 0.4, { wsk: j }); if (d.x === "form" || d.x === "petal" || d.kind === "stealth") run(a, 0.6, { attack: true });
     run(a, 2.6, {});
-    const dealt = 1e7 - m.hp, fx = d.x === "form" || d.x === "veil" || d.x === "bshield" || d.x === "dark" || d.x === "statue" || d.kind === "stealth";
+    const dealt = 1e7 - m.hp, fx = d.x === "form" || d.x === "veil" || d.x === "bshield" || d.x === "dark" || d.x === "statue" || d.x === "smoke" || d.kind === "stealth";
     ok(a.hero && Number.isFinite(p.x) && Number.isFinite(p.hp) && Number.isFinite(m.hp), `${key} ท่า ${j} ${d.name}: ค่าพัง`);
-    ok(a.wcd[key][j - 1] > 0 || d.re, `${key} ท่า ${j} ${d.name}: ต้องติดคูลดาวน์ (${a.wcd[key][j - 1]})`);
+    ok(a.wcd[key][j - 1] > 0 || d.re || d.cd < 3, `${key} ท่า ${j} ${d.name}: ต้องติดคูลดาวน์ (${a.wcd[key][j - 1]})`);
     ok(dealt > 0 || fx, `${key} ท่า ${j} ${d.name}: ต้องทำดาเมจ`);
     ACT.leave(a);
   }
@@ -54,6 +54,14 @@ for (const key of SW.SET_IDS) {
 { const { a, p } = setup("L04"), m = mob(a, p, 1.2); run(a, 1.5, { wsk: 1 }); ok(m.vn >= 4, `เขี้ยวรัวเพิ่มพิษ (${m.vn})`); ACT.leave(a); }
 { const { a, p } = setup("L05"), m = mob(a, p, 1.2); for (let i = 0; i < 8; i++) run(a, 0.5, { attack: true }); ok(m.frozen > 0 || m.cold > 0, "ฟันแล้วเป้าต้องเย็น/แข็ง"); ACT.leave(a); }
 { const { a, p } = setup("L06"); run(a, 2.5, {}); ok(a.ss.silent === true, "ไม่มีศัตรู 2 วินาทีต้องได้เงียบ"); ACT.leave(a); }
+{ const { a, p } = setup("s0"), m = mob(a, p, 1.2); for (let i = 0; i < 6; i++) { m.x = p.x + 1.2; run(a, 0.4, { attack: true }); } ok(a.ss.mo >= 3, `ฟันต่อเนื่องได้แรงส่ง (${a.ss.mo})`); run(a, 0.2, { wsk: 3 }); ok(a.ss.mo <= 2, "ใช้ท่าแล้วแรงส่งถูกใช้"); ACT.leave(a); }
+{ const { a, p } = setup("s1"), m = mob(a, p, 1.2, { wind: 9 }); for (let i = 0; i < 5; i++) { m.wind = 9; m.x = p.x + 1.2; run(a, 0.5, { attack: true }); } ok(m.shT > a.now - 5 && m.shK === 0.25, "ตีตอนง้างครบ 3 ต้องเสียหลัก"); ACT.leave(a); }
+{ const { a, p } = setup("s1"), m = mob(a, p, 1.2, { kind: "orc" }); const x0 = p.x; run(a, 0.5, { wsk: 3 }); ok(m.x < x0 - 1, `ทุ่มข้ามไหล่ต้องย้ายมอนไปข้างหลัง (${(m.x - x0).toFixed(1)})`); ACT.leave(a); }
+{ const { a, p } = setup("s2"), m = mob(a, p, 3); run(a, 0.3, { wsk: 1 }); ok(a.ss.kn === 3 && m.kn === 1, `ปามีดใช้มีด 1 เล่มและปักค้าง (${a.ss.kn}, ${m.kn})`); run(a, 0.5, { wsk: 3 }); ok(a.ss.kn === 4 && !m.kn, "เรียกมีดกลับได้มีดคืน"); run(a, 0.5, { wsk: 2 }); ok(a.ss.kn === 0 && m.kn === 4, `พัดมีดปาหมด (${a.ss.kn}, ${m.kn})`); run(a, 0.3, { wsk: 1 }); ok(m.kn === 4, "มีดหมด ปาไม่ได้"); ACT.leave(a); }
+{ const d = back => { const { a, p } = setup("s3"), m = mob(a, p, 1.2, { dirX: back ? 1 : -1 }); a.rand = () => 0.5; run(a, 0.3, { wsk: 2 }); const r = 1e7 - m.hp; ACT.leave(a); return r; }; const f = d(0), b = d(1); ok(b > f * 1.3, `ตีจากหลังต้องแรงกว่า (${f} -> ${b})`); }
+{ const { a, p } = setup("s4"), m = mob(a, p, 1.2); run(a, 0.5, { wsk: 1 }); ok(m.bl === 2 && m.bleed > 0, `กรีดเปิดแผลซ้อนชั้น (${m.bl})`); run(a, 0.3, { wsk: 2 }); ok(!m.bl && a.ss.fz >= 15, `ฉีกแผลล้างชั้นและได้ความกระหาย (${a.ss.fz})`); ACT.leave(a); }
+{ const { a, p } = setup("s4"), m = mob(a, p, 3, { hp: 5, max: 1000 }); run(a, 0.3, { wsk: 3 }); ok(!(a.wcd.s4[2] > 0), "กระโจนเหยื่อฆ่าได้ต้องไม่ติดพัก"); ACT.leave(a); }
+{ const one = dual => { const { a, p } = setup("s0"), m = mob(a, p, 1.2); if (dual) { p.cls = "assassin"; a.bag.eq.off = makeGear(Math.random, 79, 12, 2, 5, 4, 0); } a.rand = () => 0.5; run(a, 1, { wsk: 1 }); const r = 1e7 - m.hp; ACT.leave(a); return r; }; const s1 = one(0), s2 = one(1); console.log("มือเดียว/สองมือ:", s1, s2); }
 // 5) แรงรวม: หมุนท่า + ฟันปกติ เทียบกับฟันปกติอย่างเดียวของดาบเล่มเดียวกัน (ชุดเดิม WSK.sword ได้ราว 1.7 เท่า)
 const dps = (key, skills) => { const { a, p } = setup(key), m = mob(a, p, 1.3, { kind: "orc" }); let sd = 7; a.rand = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (let t = 0; t < 20 / 0.05; t++) { p.hp = ACT.maxHp(a, p); a.mp = 9999; if (Math.hypot(p.x - p._tx, p.y - p._ty) > 3) { p.x = p._tx; p.y = p._ty; } m.x = p.x + 1.3; m.y = p.y; let w = 0; if (skills) for (let j = 1; j <= 4; j++) { const q = ACT.wslot(a, j); if (q && q.open && q.cd <= 0 && !q.lack && !q.def.pas) { w = j; break; } } if (a.ss && a.ss.chg) w = 0; ACT.update(a, 0.05, I({ wsk: w, attack: true })); }

@@ -32,6 +32,13 @@ import * as circleCast from "../vendor/pixelfx/fx/arcane/magic-circle-cast.js";
 import * as icicleFall from "../vendor/pixelfx/fx/ice/icicle-fall.js";
 import * as heavyCleave from "../vendor/pixelfx/fx/melee/heavy-cleave.js";
 import * as spiritFlame from "../vendor/pixelfx/fx/fire/spirit-flame.js";
+import * as daggerFlurry from "../vendor/pixelfx/fx/melee/dagger-flurry.js";
+import * as thrust from "../vendor/pixelfx/fx/melee/thrust.js";
+import * as doubleSlash from "../vendor/pixelfx/fx/melee/double-slash.js";
+import * as spinSlash from "../vendor/pixelfx/fx/melee/spin-slash.js";
+import * as parryFx from "../vendor/pixelfx/fx/impacts/parry.js";
+import * as bluntHit from "../vendor/pixelfx/fx/impacts/blunt-hit.js";
+import * as smokeBomb from "../vendor/pixelfx/fx/explosions/smoke-bomb.js";
 
 const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffe066", "#fff6c4", "#ffffff"];
 
@@ -90,6 +97,25 @@ const ACTION = {
   cleave: { mod: heavyCleave, lift: 0, fps: 30, k: 0.9, speed: 1.15, end: 1.5, opts: { palette: ["#14040a", "#3a0a14", "#6a101c", "#a01824", "#d42a30", "#ff5a50", "#ff9a8a", "#ffe6de"] } },
   cleaveL: { mod: heavyCleave, lift: 0, dx: 72, fps: 30, k: 0.9, speed: 1.15, end: 1.5, opts: { palette: ["#14040a", "#3a0a14", "#6a101c", "#a01824", "#d42a30", "#ff5a50", "#ff9a8a", "#ffe6de"], flip: true, x: 140 } },
   // รากไม้พันรัดแล้วขาด
+  // ---- ท่าดาบสั้น (รอบ 7C) · ชนิดที่มีทิศ: stab flurry dslash bslash knife ----
+  // แทงตรงไปทาง ang ยาว ≈ size
+  stab: { mod: thrust, lift: 22, fps: 30, k: 0.24, speed: 1.4 },
+  // แทงรัวหลายเล่มเป็นกรวยแคบ ยาว ≈ size
+  flurry: { mod: daggerFlurry, lift: 22, fps: 30, k: 0.3, speed: 1.5 },
+  // ฟันไขว้สองมือ
+  dslash: { mod: doubleSlash, lift: 22, fps: 30, k: 0.28, speed: 1.5 },
+  // ฟันไขว้สีเลือด (สายโลหิต)
+  bslash: { mod: doubleSlash, lift: 22, fps: 30, k: 0.28, speed: 1.5, opts: { palette: ["#14040a", "#3a0a14", "#6a101c", "#a01824", "#d42a30", "#ff5a50", "#ff9a8a", "#ffe6de"] } },
+  // มีดบินพุ่งเป็นเส้นตรง ยาว ≈ size (เหล็กสีม่วงอ่อน)
+  knife: { mod: thrust, lift: 22, fps: 30, k: 0.22, speed: 1.6, opts: { palette: ["#120c24", "#2a1e50", "#4a3a88", "#7a68c0", "#a898e8", "#d4c8ff", "#f4f0ff", "#ffffff"] } },
+  // หมุนฟันรอบตัว รัศมี ≈ size
+  spin: { mod: spinSlash, lift: 16, fps: 30, k: 0.36, speed: 1.2 },
+  // ประกายปัดป้องตอนศัตรูเสียหลัก
+  parry: { mod: parryFx, lift: 26, fps: 30, k: 0.34, speed: 1.5 },
+  // กระแทกทื่อ ฝุ่นกระจาย
+  bash: { mod: bluntHit, lift: 8, fps: 30, k: 0.5, speed: 1.4 },
+  // ระเบิดควัน คลุมรัศมี ≈ size ราว 3 วินาที
+  smoke: { mod: smokeBomb, lift: 0, fps: 24, k: 0.42, speed: 1.3, skip: 0.5, end: 4.4 },
   trap: { mod: rootSnare, lift: 0, fps: 30, k: 0.8, speed: 2.2, skip: 0.1, end: 2.4 },
 };
 

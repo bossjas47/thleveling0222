@@ -804,7 +804,7 @@ let FZ = 1;                                          // ตัวคูณเว
 function freeze(m, t) { if (m.pvp || m.pyl) return; m.frozen = Math.max(m.frozen || 0, t * FZ * (BOSSY[m.kind] || m.beast || m.inst ? 0.4 : 1)); }
 // ชุดเครื่องมือที่ส่งให้ตำราเผ่า (book.js) ใช้สร้างผลของท่าใหม่โดยไม่ต้องแก้ไฟล์นี้
 const isBoss = m => !!(m.inst || BOSSY[m.kind] || (m.beast && (m.beast.world || m.beast.dg !== undefined)));
-const TS = { hit, sweep, say, nearest, moveBy, walkable, power, maxHp, addAlly, freeze, M, boss: m => isBoss(m) };   // เครื่องมือของชุดท่าดาบ (sword.js)
+const TS = { hit, sweep, say, nearest, moveBy, walkable, power, maxHp, addAlly, freeze, M, boss: m => isBoss(m), dual: a => dualPair(a) };   // เครื่องมือของชุดท่าดาบ (sword.js)
 const K = { hit, sweep, addAlly, recruit, fieldUnit, freeze, say, nearest, moveBy, walkable, power, maxHp, isBoss, sumLeft, formOpen };
 // สถานะจากสกิล (หน้าต่างคอมโบ ST_TIME วินาที) · cc = ขยับไม่ได้ (บอส 40% · มีช่วงกันติดซ้ำ · ไม่ใช้กับผู้เล่น)
 function setSt(a, m, cx, dmg) {
@@ -1502,7 +1502,7 @@ export const wdef = (a, j) => { const p = a.hero; return p ? SW.ssDef(a.bag, p.c
 export function wslot(a, j) {                        // ข้อมูลปุ่มสกิลอาวุธท่า j (1..4) สำหรับหน้าจอ
   const p = a.hero; if (!p) return null; const sk = SW.ssKey(a), d = wdef(a, j); if (!d) return null;
   const w = BL.wsMod(H(a.bag), p.cls, j, d, PATH_ST[p.nation]), sp = sk && d.sp, s = a.ss || {};
-  const lack = d.pas ? 1 : d.blood ? (s.blood || 0) < d.blood : d.heat ? (s.heat || 0) < d.heat : 0;
+  const lack = d.pas ? 1 : d.kn ? !((s.kn === undefined ? 4 : s.kn) >= 1) : d.blood ? (s.blood || 0) < d.blood : d.heat ? (s.heat || 0) < d.heat : 0;
   return { def: d, L: Math.max(1, skLv(a.bag, CLS)), wl: w.L, mp: d.mp ? Math.round(wsMp(d, p.lvl) * w.mk) : 0, cd: d.pas ? Math.max(0, (s.gateCd || 0) - a.now) : wcdOf(a, sk || p.cls)[j - 1], open: sp ? SW.spOpen(a.bag) : empLv(H(a.bag)) >= WS_REQ[j], req: sp ? SW.SP_WL : WS_REQ[j], sp: sp ? 1 : 0, set: sk, lack: lack ? 1 : 0, chg: s.chg && s.chg.j === j ? 1 : 0 };
 }
 function wshot(a, ang, dmg, d, kind) {
@@ -1537,7 +1537,7 @@ function doW(a, d, base) {
   const later = (t, f) => { if (t > 0.001) a.seq.push({ t, f, cx }); else f(); };
   const aimAt = r => { const P = a.hero, t = nearest(a, r); if (t) { const q = Math.hypot(t.x - P.x, t.y - P.y) || 1; a.face.x = (t.x - P.x) / q; a.face.y = (t.y - P.y) / q; } return t; };
   const dir = () => Math.atan2(a.face.y, a.face.x), ev = (type, x, y, size, ang) => a.events.push({ type, x, y, size, ang });
-  const slash = (P, r) => ev("slash", P.x + a.face.x * 0.8, P.y - 0.4 + a.face.y * 0.8, r, dir());
+  const slash = (P, r) => ev(d.fx || "slash", P.x + a.face.x * (d.fx ? 0.3 : 0.8), P.y - 0.4 + a.face.y * 0.8, r, dir());
   const drag = (r, to) => { for (const m of a.monsters) { const dx = m.x - p.x, dy = m.y - p.y, q = Math.hypot(dx, dy); if (m.hp > 0 && !m.inst && !m.pyl && !m.pvp && !m.beast && !BOSSY[m.kind] && q > to && q < r) moveBy(a, m, -dx * (1 - to / q), -dy * (1 - to / q)); } };
   switch (d.kind) {
     case "arc":
@@ -1546,7 +1546,7 @@ function doW(a, d, base) {
       if (d.fin) later(n * gap, () => { const P = a.hero; if (!P) return; const x = P.x + a.face.x * 1.3, y = P.y + a.face.y * 1.3; sweep(a, x, y, 1.9, base * d.fin); ev("blast", x, y - 0.3, 1.9); });
       break;
     case "circle":
-      for (let k = 0; k < n; k++) later(k * gap, () => { const P = a.hero; if (!P) return; sweep(a, P.x, P.y, d.r, base); const an = dir() + k * 1.3; ev("slash", P.x, P.y - 0.4, d.r * 1.4, an); ev("slash", P.x, P.y - 0.4, d.r * 1.4, an + Math.PI); if (n === 1) ev("blast", P.x, P.y, d.r); });
+      for (let k = 0; k < n; k++) later(k * gap, () => { const P = a.hero; if (!P) return; sweep(a, P.x, P.y, d.r, base); const an = dir() + k * 1.3; if (d.fx) return ev(d.fx, P.x, P.y, d.r); ev("slash", P.x, P.y - 0.4, d.r * 1.4, an); ev("slash", P.x, P.y - 0.4, d.r * 1.4, an + Math.PI); if (n === 1) ev("blast", P.x, P.y, d.r); });
       break;
     case "leap": {
       const t = aimAt(d.r), lx = t ? t.x - a.face.x * 0.8 : p.x + a.face.x * Math.min(d.r, 4), ly = t ? t.y - a.face.y * 0.8 : p.y + a.face.y * Math.min(d.r, 4);
@@ -1558,7 +1558,7 @@ function doW(a, d, base) {
     case "dash": {
       aimAt(d.r + 1); const got = new Set();
       for (let i = 0; i < d.r * 4; i++) { const ox = p.x, oy = p.y; moveBy(a, p, a.face.x * 0.25, a.face.y * 0.25); if (ox === p.x && oy === p.y) break; for (const m of a.monsters) if (m.hp > 0 && !got.has(m) && Math.hypot(m.x - p.x, m.y - p.y) < 1.2) { got.add(m); hit(a, m, base, a.face.x, a.face.y); } }
-      ev("slash", p.x - a.face.x, p.y - 0.4 - a.face.y, 2.4, dir());
+      ev(d.fx || "slash", p.x - a.face.x, p.y - (d.fx === "bash" ? 0 : 0.4) - a.face.y, 2.4, dir());
       break;
     }
     case "hop":

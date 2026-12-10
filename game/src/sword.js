@@ -98,6 +98,48 @@ export const SETS = {
       S("ร้อยแผลในความมืด", "chain", { n: 6, gap: 0.12, r: 7, pw: 1.0, tag: "thread", cd: 16, mp: 22, icon: "cross", desc: "วาร์ปฟันศัตรู 6 ตัวทีละตัว · ทุกตัวที่ตายระหว่างท่าฟันเพิ่มอีก 1 ครั้ง (สูงสุด 4)" }),
       S("ราชาแห่งความเงียบ", "x", { x: "dark", r: 7, t: 8, sp: 1, cd: 60, mp: 40, icon: "eye", ult: 1, desc: "เขตมืดรัศมี 7 นาน 8 วินาที ศัตรูในเขตมองไม่เห็นเรา และเราได้ \"เงียบ\" ใหม่ทุก 1 วินาที" }),
     ] },
+
+  // ---------- ดาบสั้นปกติ 5 แบบ (รอบ 7C) · ถือดาบสั้นสองมือ: ทุกท่าฟันซ้ำอีกครั้งแรง 40% ----------
+  s0: { name: "ดาบสั้นคู่ใจ", en: "QUICK FANG", mech: "MOMENTUM", mth: "แรงส่ง", color: "#7fd8ff", max: 10,
+    text: "ฟันโดนต่อเนื่องสะสมแรงส่ง 0–10 แต้มละตีเร็วขึ้น 2% · ใช้ท่าแล้วแรงส่งหมด แลกเป็นท่าแรงขึ้นแต้มละ 4%",
+    sk: [
+      S("แทงสามจุด", "arc", { n: 3, gap: 0.1, r: 1.9, arc: 0.6, pw: 0.75, lock: 1, step: 0.2, fx: "stab", cd: 4, mp: 8, icon: "dart", desc: "แทงเร็ว 3 ครั้ง ก้าวตามทุกครั้ง" }),
+      S("ก้าวเฉียงฟัน", "x", { x: "side", r: 5, pw: 1.7, fx: "dslash", cd: 6, mp: 10, icon: "dash", desc: "ก้าวอ้อมไปหลังเป้าแล้วฟัน · ไม่โดนตีระหว่างก้าว" }),
+      S("ปาดกวาดต่ำ", "circle", { n: 1, r: 2.2, pw: 1.3, tag: "slow2", fx: "spin", cd: 8, mp: 12, icon: "swoosh", desc: "กวาดรอบตัววงแคบ ศัตรูช้าลง 2 วินาที" }),
+      S("พายุร้อยแทง", "arc", { n: 12, gap: 0.16, r: 2.0, arc: 0.7, pw: 0.5, lock: 1, fin: 2.5, fx: "flurry", sp: 1, cd: 45, mp: 40, icon: "spikes", ult: 1, desc: "ยืนแทงรัว 12 ครั้งใน 2 วินาที ปิดท้ายด้วยแทงระเบิด" }),
+    ] },
+  s1: { name: "มีดหนักทลายท่า", en: "BREAKER", mech: "BREAK", mth: "ทลายท่า", color: "#ffb86b", max: 3,
+    text: "ตีศัตรูตอนกำลังง้างท่าหรือมึนอยู่ได้แต้มทลาย · ครบ 3 แต้มศัตรูเสียหลัก 1.5 วินาที และรับดาเมจเพิ่ม 25% นาน 4 วินาที",
+    sk: [
+      S("กระแทกไหล่", "dash", { r: 2, pw: 1.3, st: "stun", cc: 0.8, fx: "bash", cd: 7, mp: 10, icon: "fist", desc: "พุ่ง 2 ช่องกระแทก มึน 0.8 วินาที" }),
+      S("ปักแล้วบิด", "arc", { n: 1, r: 1.9, arc: 0.6, pw: 2.0, tag: "bleed", fx: "stab", cd: 6, mp: 10, icon: "fang", desc: "แทงตัวเดียว บิดให้เลือดไหล" }),
+      S("ทุ่มข้ามไหล่", "x", { x: "throw", r: 2.4, pw: 1.8, cd: 10, mp: 14, icon: "dive", desc: "จับมอนทั่วไปทุ่มไปข้างหลัง 3 ช่อง ระเบิดวงตรงจุดตก · บอสโดนแค่ดาเมจ" }),
+      S("ตอกลิ่ม", "leap", { r: 6, ar: 2, pw: 4.0, tag: "wedge", sp: 1, cd: 50, mp: 40, icon: "dive", ult: 1, desc: "กระโดดปักลง ศัตรูเสียหลักทันที" }),
+    ] },
+  s2: { name: "มีดบิน", en: "FLYING KNIVES", mech: "BLADES", mth: "มีดติดตัว", color: "#c9b8ff", max: 4,
+    text: "พกมีดบิน 0–4 เล่ม งอกคืน 1 เล่มทุก 3 วินาที · มีดที่ปาไปปักค้างบนศัตรู เรียกกลับมาฟันซ้ำได้",
+    sk: [
+      S("ปามีด", "x", { x: "knife", n: 1, r: 8, pw: 0.9, kn: 1, cd: 1.5, mp: 4, icon: "dart", desc: "ปามีด 1 เล่ม ไกล 8 ช่อง ปักค้างบนเป้า" }),
+      S("พัดมีด", "x", { x: "knife", n: 4, r: 8, pw: 0.7, kn: 1, cd: 8, mp: 12, icon: "spikes", desc: "ปามีดที่เหลือทั้งหมดเป็นรูปพัดใส่ศัตรูข้างหน้า" }),
+      S("เรียกมีดกลับ", "x", { x: "recall", pw: 0.8, cd: 6, mp: 8, icon: "swoosh", desc: "มีดที่ปักอยู่บินกลับมา ฟันตัวที่ปักและทุกตัวที่ขวางทาง ได้มีดคืน" }),
+      S("วงมีดสิบสองเล่ม", "x", { x: "ring", r: 4.2, pw: 0.6, sp: 1, cd: 50, mp: 40, icon: "burst", ult: 1, desc: "มีด 12 เล่มพุ่งออกรอบตัวแล้ววกกลับ ฟันสองรอบ มีดเต็มทันที" }),
+    ] },
+  s3: { name: "มีดหลังเงา", en: "BACKSTAB", mech: "BACKSTAB", mth: "หลังเป้า", color: "#ff8f86", max: 1,
+    text: "ท่าที่ตีจากด้านหลังติดคริแน่นอน · ฟันปกติจากด้านหลังแรงขึ้น 20%",
+    sk: [
+      S("สลับหลัง", "x", { x: "side", r: 5, pw: 1.2, fx: "stab", cd: 5, mp: 8, icon: "dash", desc: "วาร์ปไปหลังเป้าในระยะ 5 ช่องแล้วแทง" }),
+      S("เชือดเอ็น", "arc", { n: 1, r: 2.0, arc: 0.8, pw: 1.5, tag: "ham", fx: "dslash", cd: 7, mp: 10, icon: "swoosh", desc: "ศัตรูช้าลง 3 วินาที · ถ้าตีจากหลัง ตรึงอยู่กับที่ 1 วินาที" }),
+      S("ควันพราง", "x", { x: "smoke", r: 3, t: 3, cd: 14, mp: 14, icon: "eye", desc: "ควันรัศมี 3 ช่อง 3 วินาที ศัตรูในควันหาเราไม่เจอ และนับว่าเราอยู่หลังทุกตัว" }),
+      S("สิบแผลในลมหายใจเดียว", "chain", { n: 5, gap: 0.12, r: 7, pw: 1.0, tag: "back5", sp: 1, cd: 45, mp: 40, icon: "cross", ult: 1, desc: "วาร์ปรอบเป้า 5 ครั้ง ทุกครั้งฟันจากหลัง" }),
+    ] },
+  s4: { name: "มีดกระหาย", en: "RED HUNGER", mech: "FRENZY", mth: "กระหาย", color: "#ff5a6a", max: 100,
+    text: "ฆ่าศัตรูหรือฟันตัวที่เลือดไหลอยู่ได้ความกระหาย 0–100 ลดเองเมื่อไม่ได้สู้ · เกิน 50 ตีเร็วขึ้น 15% · เต็ม 100 ตีเร็วขึ้น 30% แต่รับดาเมจเพิ่ม 10%",
+    sk: [
+      S("กรีดเปิดแผล", "arc", { n: 2, gap: 0.12, r: 2.0, arc: 0.9, pw: 0.7, tag: "cut", fx: "bslash", cd: 4, mp: 8, icon: "swoosh", desc: "ฟัน 2 ครั้ง ใส่เลือดไหลซ้อนได้ 3 ชั้น" }),
+      S("ฉีกแผล", "arc", { n: 1, r: 2.0, arc: 0.8, pw: 0.8, tag: "rip", fx: "bslash", cd: 8, mp: 10, icon: "fang", desc: "ระเบิดเลือดไหลทุกชั้นบนเป้า แรงคูณจำนวนชั้น · ได้ความกระหาย +15" }),
+      S("กระโจนเหยื่อ", "x", { x: "pounce", r: 6, pw: 1.5, cd: 9, mp: 12, icon: "dive", desc: "กระโดดใส่ตัวที่เลือดน้อยสุดในระยะ 6 ช่อง · ถ้าฆ่าได้ไม่ติดพัก" }),
+      S("งานเลี้ยงสีแดง", "x", { x: "form", t: 8, sp: 1, cd: 60, mp: 40, icon: "heart", ult: 1, desc: "8 วินาที ความกระหายเต็มตลอดโดยไม่รับดาเมจเพิ่ม · ฆ่าได้ต่อเวลาตัวละ 1 วินาที (สูงสุด +4)" }),
+    ] },
 };
 export const SET_IDS = Object.keys(SETS);
 
@@ -105,13 +147,15 @@ export const SET_IDS = Object.keys(SETS);
 export function setKeyOf(bag, cls, form) {
   if (form || !SW_CLS[cls]) return null; const it = bag && bag.eq && bag.eq.weapon; if (!it || it.slot !== "weapon") return null;
   const lg = legOf(it); if (lg) return LEG_SET[it.lg] ? it.lg : null;
-  return cls === "sword" && it.ty === 0 ? "v" + (Number.isInteger(it.v) && it.v >= 0 && it.v < 5 ? it.v : 0) : null;
+  const v = Number.isInteger(it.v) && it.v >= 0 && it.v < 5 ? it.v : 0;
+  return it.ty === 12 ? "s" + v : cls === "sword" && it.ty === 0 ? "v" + v : null;
 }
 export const ssKey = a => (a.hero ? setKeyOf(a.bag, a.hero.cls, a.form) : null);
 export const ssSet = a => SETS[ssKey(a)] || null;
 export const ssDef = (bag, cls, j, form) => { const s = SETS[setKeyOf(bag, cls, form)]; return s && j >= 1 && j <= 4 ? s.sk[j - 1] : null; };
 export const spOpen = bag => wlOf(bag && bag.eq && bag.eq.weapon) >= SP_WL;
-const st = a => a.ss || (a.ss = { tempo: 0, tT: -9, flow: 0, lastJ: 0, fT: -9, blood: 0, heat: 0, q: 0 });
+const st = a => a.ss || (a.ss = { tempo: 0, tT: -9, flow: 0, lastJ: 0, fT: -9, blood: 0, heat: 0, q: 0, mo: 0, moT: -9, kn: 4, knT: 0, fz: 0 });
+const behind = (a, m, s) => s.backT > a.now || (s.smoke && Math.hypot(m.x - s.smoke.x, m.y - s.smoke.y) < s.smoke.r) || (a.hero.x - m.x) * (m.dirX || 1) < 0;
 const formOn = (a, k) => { const s = a.ss; return !!s && s.fm === k && s.fT > a.now; };
 const mine = a => !a.byAlly && !a.proc;
 const heal = (a, T, n) => { const p = a.hero, mh = T.maxHp(a, p); p.hp = Math.min(mh, p.hp + Math.max(0, Math.round(n))); };
@@ -125,6 +169,8 @@ export function ssGauge(a, mh) {
   else if (k === "v4") v = s.blood; else if (k === "L01") v = s.heat; else if (k === "L02") { const p = a.hero; v = p && mh ? Math.max(0, Math.min(100, 100 - Math.round(100 * Math.max(0, p.hp) / Math.max(1, mh(a, p))))) : 0; }
   else if (k === "L03") v = s.oath ? Math.max(0, s.oath.t - a.now) : 0; else if (k === "L04") { for (const m of a.monsters) if (m.hp > 0 && m.vnT > a.now) v = Math.max(v, m.vn || 0); }
   else if (k === "L05") { for (const m of a.monsters) if (m.hp > 0) v = Math.max(v, m.frozen > 0 ? 5 : m.cold || 0); } else if (k === "L06") v = s.silent ? 2 : Math.min(2, s.q);
+  else if (k === "s0") v = s.mo; else if (k === "s1") { for (const m of a.monsters) if (m.hp > 0) v = Math.max(v, m.shT > a.now ? 3 : m.bk || 0); } else if (k === "s2") v = s.kn;
+  else if (k === "s3") v = s.backT > a.now || s.smoke ? 1 : 0; else if (k === "s4") v = formOn(a, k) ? 100 : s.fz;
   return { key: k, name: S0.mth, en: S0.mech, v, max: S0.max, color: S0.color, on: s.fT > a.now && s.fm === k };
 }
 
@@ -134,6 +180,10 @@ export function ssPre(a, j, d, T) {
   if (d.pas) return { err: "ทำงานเองเมื่อกำลังจะตาย" };
   if (d.blood && s.blood < d.blood) return { err: `ถังเลือดไม่พอ (${Math.floor(s.blood)}/${d.blood})` };
   if (d.heat && s.heat < d.heat) return { err: `ความร้อนไม่พอ (${Math.floor(s.heat)}/${d.heat})` };
+  if (d.kn && s.kn < 1) return { err: "มีดหมด รอมีดงอกหรือเรียกมีดกลับ" };
+  if (d.x === "recall" && !a.monsters.some(m => m.hp > 0 && m.kn > 0)) return { err: "ไม่มีมีดปักอยู่บนศัตรู" };
+  if ((d.x === "side" || d.x === "pounce" || d.x === "throw") && !T.nearest(a, d.r)) return { err: "ไม่มีศัตรูในระยะ" };
+  if (key === "s0" && s.mo > 0) { out.k *= 1 + 0.04 * s.mo; s.mo = 0; }
   if (d.x === "exec" && !a.monsters.some(m => m.hp > 0 && m.dpT > a.now && Math.hypot(m.x - p.x, m.y - p.y) < d.r + 2)) return { err: "ต้องมีเป้าที่ติดจุดตายอยู่ใกล้" };
   if (d.ch) {                                         // สายพลัง: กดครั้งแรกเริ่มชาร์จ กดซ้ำ (หรือครบเวลา) ปล่อย
     if (!s.chg || s.chg.j !== j) { s.chg = { j, t: 0, hold: d.hold || 0 }; T.say(a, p.x, p.y - 2.2, "ชาร์จ…", "#ffb86b"); return { defer: 1 }; }
@@ -160,6 +210,8 @@ export function ssPost(a, j, d, cds, T) {
   }
   if (d.tag === "hair" && s.refund) { cds[j - 1] *= 0.5; s.refund = 0; }
   if (d.re) { if (s.reT > a.now) s.reT = 0; else { s.reT = a.now + d.re; cds[j - 1] = 0.3; } }
+  if (d.tag === "back5") s.backT = a.now + d.n * d.gap + 0.3;
+  if (s.pkill) { s.pkill = 0; cds[j - 1] = 0; }
   if (d.oath) { s.oath = { k: d.oath, t: a.now + 8, x: p.x, y: p.y }; T.say(a, p.x, p.y - 2.7, "สาบานแล้ว!", "#e8c07a"); }
 }
 // ท่ารูปแบบพิเศษ (kind "x") · คืน true ถ้าจัดการแล้ว
@@ -201,6 +253,32 @@ export function ssCast(a, d, base, T) {
       if (t) { const q = Math.hypot(t.x - p.x, t.y - p.y) || 1, fx = (t.x - p.x) / q, fy = (t.y - p.y) / q, bx = t.x + fx * 0.9, by = t.y + fy * 0.9; if (T.walkable(a, bx, by)) { p.x = bx; p.y = by; a.face.x = -fx; a.face.y = -fy; } else { a.face.x = fx; a.face.y = fy; } T.hit(a, t, base, a.face.x, a.face.y); ev("slash", t.x, t.y - 0.4, 2, dir()); }
       else { let u = null, bd = 2; for (const o of a.allies) { if (o.decoy || !(o.hp > 0)) continue; const q = Math.hypot(o.x - p.x, o.y - p.y); if (q > bd) { bd = q; u = o; } } if (u) { const x = p.x, y = p.y; p.x = u.x; p.y = u.y; u.x = x; u.y = y; } else T.say(a, p.x, p.y - 2.2, "ไม่มีเป้าในระยะ", "#b9b4d8"); }
       ev("dark", p.x, p.y, 1); return true; }
+    case "side": { const t = T.nearest(a, d.r); if (!t) return true; ev("poof", p.x, p.y); a.evadeT = Math.max(a.evadeT || 0, a.now + 0.35);
+      const bx = t.x - (t.dirX || 1) * 0.9, q0 = Math.hypot(t.x - p.x, t.y - p.y) || 1, ax = t.x + (t.x - p.x) / q0 * 0.9, ay = t.y + (t.y - p.y) / q0 * 0.9;
+      if (T.walkable(a, bx, t.y)) { p.x = bx; p.y = t.y; } else if (T.walkable(a, ax, ay)) { p.x = ax; p.y = ay; }
+      const q = Math.hypot(t.x - p.x, t.y - p.y) || 1; a.face.x = (t.x - p.x) / q; a.face.y = (t.y - p.y) / q; s.backT = a.now + 1.2;
+      T.hit(a, t, base, a.face.x, a.face.y); ev(d.fx || "slash", p.x + a.face.x * 0.4, p.y - 0.4 + a.face.y * 0.4, 2, dir()); return true; }
+    case "throw": { const t = T.nearest(a, d.r); if (!t) return true; const q = Math.hypot(t.x - p.x, t.y - p.y) || 1, fx = (t.x - p.x) / q, fy = (t.y - p.y) / q; a.face.x = fx; a.face.y = fy;
+      if (bossy(T, t) || t.pyl || t.still) { T.hit(a, t, base, fx, fy); ev("bash", t.x, t.y, 1.4); return true; }
+      const lx = p.x - fx * 3, ly = p.y - fy * 3, st0 = 16; t.x = p.x; t.y = p.y; for (let i = 0; i < st0; i++) T.moveBy(a, t, (lx - p.x) / st0, (ly - p.y) / st0);
+      t.cc = Math.max(t.cc || 0, 0.8); ev("poof", p.x, p.y - 0.6); const x = t.x, y = t.y;
+      later(0.12, () => { if (!a.hero) return; T.sweep(a, x, y, 2.2, base); ev("quake", x, y, 2.2); }); return true; }
+    case "knife": { const n = Math.min(d.n, Math.floor(s.kn)), list = a.monsters.filter(m => m.hp > 0 && Math.hypot(m.x - p.x, m.y - p.y) < d.r).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y));
+      s.kn -= n; const t0 = aimAt(d.r);
+      for (let k = 0; k < n; k++) later(0.01 + k * 0.06, () => { const P = a.hero; if (!P) return; const m = d.n === 1 ? (t0 && t0.hp > 0 ? t0 : null) : list.length ? list[k % list.length] : null, an = m && m.hp > 0 ? Math.atan2(m.y - P.y, m.x - P.x) : dir() + (k - (n - 1) / 2) * 0.25, L = m && m.hp > 0 ? Math.hypot(m.x - P.x, m.y - P.y) : d.r;
+        ev("knife", P.x, P.y - 0.4, Math.max(1.5, L), an); if (m && m.hp > 0) { T.hit(a, m, base, Math.cos(an), Math.sin(an)); if (m.hp > 0 && !m.pvp) m.kn = (m.kn || 0) + 1; else s.kn = Math.min(4, s.kn + 0.5); } });
+      return true; }
+    case "recall": { let got = 0; const hitSet = new Set();
+      for (const m of a.monsters) { if (!(m.hp > 0) || !(m.kn > 0)) continue; const n = m.kn, L = Math.hypot(m.x - p.x, m.y - p.y) || 1, ux = (p.x - m.x) / L, uy = (p.y - m.y) / L; m.kn = 0; got += n;
+        ev("knife", m.x, m.y - 0.4, Math.max(1.5, L), Math.atan2(uy, ux)); T.hit(a, m, base * n, ux, uy);
+        for (const o of a.monsters) { if (o === m || !(o.hp > 0) || hitSet.has(o)) continue; const rx = o.x - m.x, ry = o.y - m.y, tt = rx * ux + ry * uy; if (tt > 0 && tt < L && Math.abs(rx * uy - ry * ux) < 0.9) { hitSet.add(o); T.hit(a, o, base, ux, uy); } } }
+      s.kn = Math.min(4, s.kn + got); return true; }
+    case "ring": { s.kn = 4; a.lockT = 0.5; for (let k = 0; k < 2; k++) later(0.02 + k * 0.45, () => { const P = a.hero; if (!P) return; T.sweep(a, P.x, P.y, d.r, base); ev("spin", P.x, P.y, d.r); for (let i = 0; i < 6; i++) ev("knife", P.x, P.y - 0.4, d.r, i * 1.047 + k * 0.52); }); return true; }
+    case "smoke": s.smoke = { x: p.x, y: p.y, r: d.r, t: a.now + d.t }; ev("smoke", p.x, p.y, d.r); for (const m of a.monsters) if (!m.pvp && !T.boss(m) && Math.hypot(m.x - p.x, m.y - p.y) < d.r) m.alert = 0; return true;
+    case "pounce": { let t = null, bv = 9; for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl || Math.hypot(m.x - p.x, m.y - p.y) > d.r) continue; const v = m.hp / (m.max || 1); if (v < bv) { bv = v; t = m; } }
+      if (!t) return true; const q = Math.hypot(t.x - p.x, t.y - p.y) || 1, fx = (t.x - p.x) / q, fy = (t.y - p.y) / q, n = Math.max(1, Math.ceil((q - 0.9) / 0.25)); ev("poof", p.x, p.y);
+      for (let i = 0; i < n && Math.hypot(t.x - p.x, t.y - p.y) > 1; i++) T.moveBy(a, p, fx * 0.25, fy * 0.25);
+      a.face.x = fx; a.face.y = fy; T.hit(a, t, base, fx, fy); ev("bslash", p.x + fx * 0.4, p.y - 0.4 + fy * 0.4, 2.2, dir()); if (t.hp <= 0) { s.pkill = 1; T.say(a, p.x, p.y - 2.4, "ล่าต่อ!", "#ff5a6a"); } return true; }
     case "dark": s.dark = { x: p.x, y: p.y, r: d.r, t: a.now + d.t, tk: 0 }; s.silent = true; ev("dark", p.x, p.y, d.r); return true;
   }
   return false;
@@ -210,7 +288,28 @@ export function ssHit(a, m, dmg, cx, crit, T) {
   const key = ssKey(a); if (!key || !mine(a)) return dmg; const s = st(a), p = a.hero, tag = cx && cx.ss, now = a.now;
   if (m.shT > now) dmg = Math.round(dmg * (1 + (m.shK || 0)));
   if (s.rage > now) dmg *= 2;
+  if (tag === "bleed" && key !== "v4" && !m.pvp && !m.pyl) { m.bleed = 3; m.bleedD = Math.max(1, Math.round(dmg * 0.1)); }
+  if (key[0] === "s" && cx && cx.w && T.dual(a) && !m.pyl) { const e = dmg * 0.4, x = m; a.seq.push({ t: 0.07, cx: null, f: () => { if (!a.hero || !(x.hp > 0)) return; a.proc = true; T.hit(a, x, e, 0, 0); a.proc = false; a.events.push({ type: "dslash", x: x.x - 0.5, y: x.y - 0.4, size: 1.4, ang: now * 9 % 6.28 }); } }); }   // ดาบสั้นสองมือ: มืออีกข้างฟันซ้ำ
   switch (key) {
+    case "s0": if (!(s.moH > now)) { s.moH = now + 0.08; s.mo = Math.min(10, (now - s.moT < 1.8 ? s.mo : 0) + 1); s.moT = now; } if (tag === "slow2" && !m.pvp) m.slow = Math.max(m.slow || 0, 2); break;
+    case "s1":
+      if (!m.pvp && !m.pyl) {
+        const open = m.wind > 0 || m.cc > 0 || m.frozen > 0 || (cx && cx.st === "stun");
+        if (tag === "wedge") m.bk = 3; else if (open && !(m.bkT > now) && !(m.shT > now)) { m.bkT = now + 0.3; m.bk = (m.bk || 0) + 1; }
+        if (m.bk >= 3) { m.bk = 0; m.wind = 0; m.cc = Math.max(m.cc || 0, bossy(T, m) ? (tag === "wedge" ? 1 : 0.6) : 1.5); m.shT = now + 4; m.shK = 0.25; T.say(a, m.x, m.y - 2.4, "เสียหลัก!", "#ffb86b"); a.events.push({ type: "parry", x: m.x, y: m.y, size: 1.4 }); }
+      }
+      break;
+    case "s3":
+      if (behind(a, m, s)) { if (cx && cx.w) { if (!crit) dmg *= T.M(a, p).critMul; } else dmg *= 1.2; if (tag === "ham" && !m.pvp) m.cc = Math.max(m.cc || 0, bossy(T, m) ? 0.4 : 1); if (!(s.bsSay > now)) { s.bsSay = now + 0.8; T.say(a, m.x, m.y - 2.4, "แทงหลัง!", "#ff8f86"); } }
+      if (tag === "ham" && !m.pvp) m.slow = Math.max(m.slow || 0, 3);
+      break;
+    case "s4":
+      if (!m.pvp && !m.pyl) {
+        if (m.bleed > 0 && !(s.fzH > now)) { s.fzH = now + 0.15; s.fz = Math.min(100, s.fz + 3); }
+        if (tag === "cut") { m.bl = Math.min(3, (m.bleed > 0 ? m.bl || 0 : 0) + 1); m.bleed = 4; m.bleedD = Math.max(1, Math.round(dmg * 0.08 * m.bl)); }
+        if (tag === "rip") { const n = m.bleed > 0 ? m.bl || 1 : 0; if (n) { dmg *= n; m.bl = 0; m.bleed = 0; a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 0.6 + n * 0.3 }); T.say(a, m.x, m.y - 2.4, `ฉีก ×${n}`, "#ff5a6a"); } s.fz = Math.min(100, s.fz + 15); }
+      }
+      break;
     case "v0":
       if (tag === "intr" && m.wind > 0 && !m.pvp) { m.wind = 0; m.cc = Math.max(m.cc || 0, bossy(T, m) ? 0.4 : 1); T.say(a, m.x, m.y - 2.2, "ขัดท่า!", "#7fd8ff"); }
       if (tag === "cross" && cx.seen) { if (cx.seen.has(m)) { m.shT = now + 5; m.shK = 0.2; } else cx.seen.add(m); }
@@ -258,7 +357,9 @@ export function ssBasic(a, pw, dir, T, shot) {
   else if (key === "L03") s.swAt = a.now;
 }
 export function ssKill(a, m, T) {
-  const key = ssKey(a); if (key !== "L06") return; const s = st(a), cx = a.ctx;
+  const key = ssKey(a); if (key === "s2" && m.kn > 0) { st(a).kn = Math.min(4, st(a).kn + m.kn); m.kn = 0; }
+  if (key === "s4") { const s = st(a); s.fz = Math.min(100, s.fz + 15); if (formOn(a, key) && (s.fExt || 0) < 4) { s.fExt = (s.fExt || 0) + 1; s.fT += 1; } }
+  if (key !== "L06") return; const s = st(a), cx = a.ctx;
   if (a.buff.stealth > 0 || s.wasSilent > a.now) a.buff.stealth = Math.max(a.buff.stealth || 0, 1.5);
   if (cx && cx.ss === "thread" && (cx.extra || 0) < 4) { cx.extra = (cx.extra || 0) + 1; const base = cx.base || 0; a.seq.push({ t: 0.1, cx, f: () => { const P = a.hero, t = P && T.nearest(a, 7); if (!t) return; const q = Math.hypot(t.x - P.x, t.y - P.y) || 1; T.hit(a, t, base, (t.x - P.x) / q, (t.y - P.y) / q); a.events.push({ type: "slash", x: t.x, y: t.y - 0.4, size: 2, ang: 0.6 }); } }); }
 }
@@ -285,6 +386,8 @@ export function ssMods(a, m) {
   if (key === "v2") { const f = formOn(a, key) ? 3 : s.flow; if (f) { m.speed *= 1 + 0.08 * f; m.atkSpd *= 1 + 0.08 * f; } }
   if (key === "L03" && s.oathAtk > a.now) m.atk *= 1.25;
   if (key === "L05" && formOn(a, key)) m.speed *= 1.4;
+  if (key === "s0" && s.mo > 0 && a.now - s.moT < 1.8) m.atkSpd *= 1 + 0.02 * s.mo;
+  if (key === "s4") { const f = formOn(a, key) ? 100 : s.fz; if (f >= 100) { m.atkSpd *= 1.3; if (!formOn(a, key)) m.taken *= 1.1; } else if (f >= 50) m.atkSpd *= 1.15; }
 }
 // ทุกเฟรม · คืนเลขท่าที่ต้องปล่อยเอง (ชาร์จครบ) หรือ 0 · cds = คูลดาวน์ของชุดนี้
 export function ssTick(a, dt, cds, T) {
@@ -292,6 +395,10 @@ export function ssTick(a, dt, cds, T) {
   if (!key) { s.chg = null; return 0; }
   if (s.chg) { s.chg.t += dt; a.lockT = Math.max(a.lockT, 0.12); a.calm = 0; const lim = s.chg.hold || 1.6; if (s.chg.t >= lim) auto = s.chg.j; if (key !== "v1" || s.chg.t > lim + 0.3) s.chg = null; }
   if (key === "v0" && now - s.tT > 2.5 && s.tempo) s.tempo = 0;
+  if (key === "s0" && s.mo && now - s.moT > 1.8) s.mo = 0;
+  if (key === "s2" && s.kn < 4) { s.knT += dt; if (s.knT >= 3) { s.knT = 0; s.kn = Math.min(4, s.kn + 1); } }
+  if (s.smoke) { for (const m of a.monsters) if (m.hp > 0 && !m.pvp && !T.boss(m) && Math.hypot(m.x - s.smoke.x, m.y - s.smoke.y) < s.smoke.r) m.alert = 0; if (now > s.smoke.t) s.smoke = null; }
+  if (key === "s4") { if (!formOn(a, key)) { if (s.fExt) s.fExt = 0; if (a.calm > 3 && s.fz > 0) s.fz = Math.max(0, s.fz - 5 * dt); } }
   if (key === "v2" && s.flow && now > s.flT) s.flow = 0;
   if (s.petal) { const q = s.petal; q.tk -= dt; if (q.tk <= 0) { q.tk = 0.22; const m = T.nearest(a, 2.3); if (m) { q.n--; const c0 = a.ctx; a.ctx = null; T.hit(a, m, q.d, 0, 0); a.ctx = c0; a.events.push({ type: "slash", x: m.x, y: m.y - 0.4, size: 1.2, ang: now * 7 }); } } if (q.n <= 0 || now > q.t) s.petal = null; }
   if (s.bs) { if (!(a.shield > 0)) { if (now < s.bs.t) { T.sweep(a, p.x, p.y, 3, s.bs.d); a.events.push({ type: "blast", x: p.x, y: p.y, size: 3 }); T.say(a, p.x, p.y - 2.2, "ระเบิดโลหิต!", "#ff5a6a"); } s.bs = null; } else if (now >= s.bs.t) s.bs = null; }

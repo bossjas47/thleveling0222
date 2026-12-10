@@ -678,7 +678,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -2492,8 +2492,8 @@ const HPAGE = {
 };
 // ดาบเล่มนี้ให้ชุดท่าไหน (หน้าอุปกรณ์)
 function swArtLine(it) {
-  const k = it && it.slot === "weapon" ? (LGD.legOf(it) ? (SW.SETS[it.lg] ? it.lg : null) : it.ty === 0 ? "v" + (it.v | 0) : null) : null, S = k && SW.SETS[k]; if (!S) return "";
-  return `<p class="swline" style="--gc:${S.color}"><b>SWORD ART · ${S.en}</b><br>ชุดท่า${S.name} · กลไก${S.mth}<br><i>${S.sk.map((d, i) => (i === 3 ? "★ " : "") + d.name).join(" · ")}</i><br><small>${k[0] === "v" ? "ใช้ได้เมื่ออาชีพดาบถือเป็นอาวุธหลัก" : "ใช้ได้เมื่ออาชีพสายดาบถือเป็นอาวุธหลัก"} · ★ ปลดเมื่ออาวุธเลเวล ${SW.SP_WL}</small></p>`;
+  const k = it && it.slot === "weapon" ? (LGD.legOf(it) ? (SW.SETS[it.lg] ? it.lg : null) : it.ty === 0 ? "v" + (it.v | 0) : it.ty === 12 ? "s" + (it.v | 0) : null) : null, S = k && SW.SETS[k]; if (!S) return "";
+  return `<p class="swline" style="--gc:${S.color}"><b>SWORD ART · ${S.en}</b><br>ชุดท่า${S.name} · กลไก${S.mth}<br><i>${S.sk.map((d, i) => (i === 3 ? "★ " : "") + d.name).join(" · ")}</i><br><small>${k[0] === "s" ? "ใช้ได้เมื่ออาชีพสายดาบถือเป็นอาวุธหลัก · ถือดาบสั้นสองมือ ท่าฟันซ้ำ 40%" : k[0] === "v" ? "ใช้ได้เมื่ออาชีพดาบถือเป็นอาวุธหลัก" : "ใช้ได้เมื่ออาชีพสายดาบถือเป็นอาวุธหลัก"} · ★ ปลดเมื่ออาวุธเลเวล ${SW.SP_WL}</small></p>`;
 }
 // หน้า "ปุ่ม": จัดสกิลลงช่อง ขนาด/ตำแหน่งปุ่ม และคีย์บอร์ด
 function refLabel(r, cls) {
