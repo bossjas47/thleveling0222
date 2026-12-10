@@ -2030,7 +2030,8 @@ export function update(a, dt, input) {
       if (!(m.evT > a.now)) { m.evT = a.now + 0.25; if (dodgeFrom(a, m, p) && a.rand() < DODGE_P) { m.ev = 0.3; m.evT = a.now + DODGE_CD; if (a.texts.length < 30) say(a, m.x, m.y - 1.6, "หลบ!", "#d8e0ff"); } }
     }
     if (!m.fled && !m.elite && !b && !m.inst && m.kind === "goblin" && m.hp < m.max * 0.25) { m.fled = 1; m.fear = 1.6; say(a, m.x, m.y - 1.2, "หนี!", "#c8d0a0"); }      // ก็อบลินเลือดน้อยถอยไปตั้งหลัก
-    const spd = def.speed * (m.elite ? 1.15 : 1) * (m.slow > 0 ? 0.5 : 1) * ((m.kind === "wolf" || m.kind === "hound") && d > 2 && d < 5 ? 1.45 : 1) * (m.fast ? 1.3 : 1);      // หมาป่าพุ่งเข้าใส่ตอนระยะกลาง if (m.alert > 0) m.alert -= dt; if (m.slow > 0) m.slow -= dt;
+    const spd = def.speed * (m.elite ? 1.15 : 1) * (m.slow > 0 ? 0.5 : 1) * ((m.kind === "wolf" || m.kind === "hound") && d > 2 && d < 5 ? 1.45 : 1) * (m.fast ? 1.3 : 1);      // หมาป่าพุ่งเข้าใส่ตอนระยะกลาง
+    if (m.alert > 0) m.alert -= dt; if (m.slow > 0) m.slow -= dt;      // ช้าลงและตื่นตัวหมดเวลาได้จริง (เดิมอยู่หลังคอมเมนต์ เลยช้าถาวร)
     if (m.fear > 0) { m.fear -= dt; moveBy(a, m, -dx / d * spd * dt, -dy / d * spd * dt, !b); m.dirX = dx < 0 ? 1 : -1; continue; }
     if (blind && !(m.wind > 0)) { wanderM(a, m, def, dt); continue; }
     if ((m.kind === "iceelf" || m.kind === "wraith") && elfAI(a, m, p, dt, tu, tx, ty, d)) continue;           // ลูกน้องเอลฟ์/ภูตเวท: รักษาระยะ ยิงดักทาง หลบ รักษาจักรพรรดิ
