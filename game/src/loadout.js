@@ -1,6 +1,7 @@
 /* ชุดปุ่มสกิล: 2 ชุด ชุดละ 4 ช่อง + ปุ่มอัลติ 1 ปุ่ม · เก็บใน bag.h.ld จึงตามผู้เล่นไปทุกเครื่อง
-   ref ที่ใส่ในช่องได้: "p0".."p3" สกิลสาย (ตอนแปลงร่างเป็นท่าของร่างนั้น) · "c" สกิลอาชีพ · "w1".."w4" ท่าอาวุธที่ถืออยู่ · null = ช่องว่าง */
-export const REFS = ["p0", "p1", "p2", "p3", "c", "w1", "w2", "w3", "w4"];
+   ref ที่ใส่ในช่องได้: "p0".."p3" สกิลสาย (ตอนแปลงร่างเป็นท่าของร่างนั้น) · "c" สกิลอาชีพ · "w1".."w4" ท่าอาวุธที่ถืออยู่ · null = ช่องว่าง
+   ตำราเผ่า (รอบ 3): "p4".."p7" ท่าที่ 5-8 · "u" อัลติที่เลือกไว้ */
+export const REFS = ["p0", "p1", "p2", "p3", "c", "w1", "w2", "w3", "w4", "p4", "p5", "p6", "p7", "u"];
 export const defLd = () => ({ s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3"]], u: "w4" });
 const okRef = r => r === null || REFS.includes(r);
 const okSet = s => Array.isArray(s) && s.length === 4 && s.every(okRef);
@@ -21,10 +22,12 @@ export function setUlt(h, r) { const L = ldOf(h); if (!okRef(r)) return false; L
 export const resetLd = h => { h.ld = defLd(); return h.ld; };
 
 // แปลง ref เป็นสิ่งที่เกมใช้: { kind: "path" | "cls" | "w", i } · null = ช่องว่าง
+// i ของสกิลสาย = ช่องใน h.sl: ท่า 0..3 = 0..3 · ท่า 4..7 = 5..8 (ข้ามช่องสกิลอาชีพ CLS) · อัลติ "u" = CLS + 5
 export function refOf(r, CLS) {
   if (!r) return null;
   if (r === "c") return { kind: "cls", i: CLS };
-  if (r[0] === "p") return { kind: "path", i: +r[1] };
+  if (r === "u") return { kind: "path", i: CLS + 5, ult: 1 };
+  if (r[0] === "p") { const n = +r[1]; return { kind: "path", i: n < CLS ? n : n + 1 }; }
   if (r[0] === "w") return { kind: "w", i: +r[1] };
   return null;
 }

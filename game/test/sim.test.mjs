@@ -8,7 +8,7 @@ import { CFG } from "../src/config.js";
 {
   const LD = await import("../src/loadout.js"), { CLS } = await import("../src/skills.js");
   const ok = (c, m) => { if (!c) throw new Error(m); }, J = JSON.stringify, DEF = J({ s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3"]], u: "w4" });
-  const d = LD.defLd(); ok(J(d) === DEF && LD.REFS.length === 9, "ชุดปุ่มเริ่มต้นผิด"); d.s[0][0] = "c"; ok(J(LD.defLd()) === DEF, "ชุดเริ่มต้นต้องสร้างใหม่ทุกครั้ง ไม่ใช้อาเรย์ร่วมกัน");
+  const d = LD.defLd(); ok(J(d) === DEF && LD.REFS.slice(0, 9).join() === "p0,p1,p2,p3,c,w1,w2,w3,w4", "ชุดปุ่มเริ่มต้นผิด"); d.s[0][0] = "c"; ok(J(LD.defLd()) === DEF, "ชุดเริ่มต้นต้องสร้างใหม่ทุกครั้ง ไม่ใช้อาเรย์ร่วมกัน");
   for (const bad of [undefined, null, 7, "x", {}, { s: [["p0", "p1", "p2", "p3"]], u: "w4" }, { s: [["p0", "p1", "p2"], ["c", "w1", "w2", "w3"]], u: "w4" }, { s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3", "w4"]], u: null },
     { s: [["p0", "p1", "p2", "p9"], ["c", "w1", "w2", "w3"]], u: "w4" }, { s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3"]], u: "ult" }, { s: [["p0", "p1", "p2", "p3"], ["c", "w1", "w2", "w3"]] }]) {
     const h = { ld: bad }, L = LD.ldOf(h); ok(J(L) === DEF && h.ld === L, `ชุดปุ่มเสีย ${J(bad)} ต้องกลับเป็นค่าเริ่มต้น`); }
@@ -17,7 +17,7 @@ import { CFG } from "../src/config.js";
   ok(LD.setSlot(h, 0, 0, "p2") && h.ld.s[0].join() === "p2,p1,p0,p3", "ใส่สกิลที่อยู่อีกช่องในชุดเดียวกันต้องสลับที่");
   ok(LD.setSlot(h, 0, 1, "c") && h.ld.s[0].join() === "p2,c,p0,p3" && h.ld.s[1].join() === "c,w1,w2,w3", "ใส่สกิลจากอีกชุดต้องไม่แตะชุดนั้น");
   ok(LD.setSlot(h, 1, 3, null) && LD.setSlot(h, 1, 3, "w1") && J(h.ld.s[1]) === J(["c", null, "w2", "w1"]), "ย้ายสกิลไปช่องว่างต้องเหลือช่องเดิมว่าง");
-  const snap = J(h.ld); ok(!LD.setSlot(h, 2, 0, "p0") && !LD.setSlot(h, -1, 0, "p0") && !LD.setSlot(h, 0, 4, "p0") && !LD.setSlot(h, 0, -1, "p0") && !LD.setSlot(h, 0, 0, "p4") && !LD.setSlot(h, 0, 0, "w5") && !LD.setSlot(h, 0, 0, undefined) && J(h.ld) === snap, "ชุด ช่อง หรือสกิลที่ไม่มีต้องใส่ไม่ได้และไม่แตะของเดิม");
+  const snap = J(h.ld); ok(!LD.setSlot(h, 2, 0, "p0") && !LD.setSlot(h, -1, 0, "p0") && !LD.setSlot(h, 0, 4, "p0") && !LD.setSlot(h, 0, -1, "p0") && !LD.setSlot(h, 0, 0, "p9") && !LD.setSlot(h, 0, 0, "w5") && !LD.setSlot(h, 0, 0, undefined) && J(h.ld) === snap, "ชุด ช่อง หรือสกิลที่ไม่มีต้องใส่ไม่ได้และไม่แตะของเดิม");
   ok(LD.setUlt(h, "p3") && h.ld.u === "p3" && LD.setUlt(h, null) && h.ld.u === null && !LD.setUlt(h, "w9") && h.ld.u === null, "ตั้งปุ่มอัลติผิด");
   const r = LD.resetLd(h); ok(r === h.ld && J(r) === DEF, "รีเซ็ตชุดปุ่มผิด");
   ok(J(LD.refOf("p2", CLS)) === J({ kind: "path", i: 2 }) && J(LD.refOf("c", CLS)) === J({ kind: "cls", i: CLS }) && J(LD.refOf("w3", CLS)) === J({ kind: "w", i: 3 }) && LD.refOf(null, CLS) === null, "แปลง ref เป็นสกิลผิด");

@@ -1,13 +1,23 @@
 // ระบบสกิลของจักรพรรดิ: แต้มสกิลจากการเลเวลอัป อัปสกิลได้ทีละระดับ (สูงสุด 10) มานาตามค่าปัญญา
 // ช่อง 0..3 = สกิลประจำสาย (สายสัตว์ป่าและมังกรมีชุดสกิลร่างแปลงใช้ระดับร่วมกับช่องเดียวกัน) · ช่อง 4 = สกิลอาชีพ
+// ตำราเผ่า 8 ท่า (รอบ 3): ท่า 1-4 = ช่อง 0..3 ตามเดิม · ท่า 5-8 = ช่อง 5..8 (ข้ามช่อง 4 เซฟเก่าที่ยาว 5 ช่องจึงใช้ต่อได้) · อัลติที่เลือก = ช่อง 9
 // ไม่แตะ DOM ใช้ได้ทั้งในเกมและในชุดทดสอบ
 import { CLASSES, PATHS } from "./config.js";
+import { ldOf, defLd } from "./loadout.js";
 import { gearBonus } from "./gear.js";
 import { H, rankOf, eff, clsSkill } from "./hunter.js";
 import { soulFx } from "./soul.js";
 
-export const SK_MAX = 10, CLS = 4, SLOTS5 = [0, 1, 2, 3, CLS];
-export const SK_REQ = [1, 3, 6, 10, 1];                    // เลเวลจักรพรรดิที่ปลดช่อง 0..3 และสกิลอาชีพ
+export const SK_MAX = 10, CLS = 4, ULT = 9, SL_N = 10, SLOTS5 = [0, 1, 2, 3, CLS];
+export const BOOK = [0, 1, 2, 3, 5, 6, 7, 8], SLOTS = [0, 1, 2, 3, CLS, 5, 6, 7, 8, ULT];     // ท่าในตำรา 1..8 → ช่องใน h.sl · ทุกช่องที่มี
+export const SK_REQ = [1, 3, 6, 10, 1, 15, 20, 28, 36, 25];  // เลเวลจักรพรรดิที่ปลดแต่ละช่อง: ตำรา 1·3·6·10 · สกิลอาชีพ · ตำรา 15·20·28·36 · อัลติ 25
+export const ULT_SWAP = 300;                                 // เปลี่ยนอัลติที่เลือกไว้ใช้ทอง (ระดับที่อัปไว้อยู่ครบ)
+const freshSl = () => [1, 0, 0, 0, 1, 0, 0, 0, 0, 0];       // ช่องแรกกับสกิลอาชีพได้ระดับ 1 ฟรี
+export const bookIx = i => BOOK.indexOf(i);                  // ช่องใน h.sl → ท่าที่ในตำรา (−1 = ไม่ใช่ท่าในตำรา)
+// เผ่านี้มีช่อง i ไหม (เผ่าที่ยังไม่ได้ตำราใหม่มี 4 ท่าเดิม ไม่มีอัลติให้เลือก)
+export const hasSk = (nation, i) => { const P = PATHS[nation]; if (!P) return false; if (i === CLS) return true; if (i === ULT) return !!P.ults; const b = BOOK.indexOf(i); return b >= 0 && b < P.skills.length; };
+export const slotsOf = nation => [...BOOK.filter(i => hasSk(nation, i)), ...(hasSk(nation, ULT) ? [ULT] : []), CLS];   // ลำดับในหน้าสกิล
+export const ultOf = h => (h && (h.ul === 0 || h.ul === 1) ? h.ul : -1);
 export const TITLES = ["จักรพรรดิมรณะ", "จักรพรรดิเงา", "จักรพรรดิสัตว์ป่า", "จักรพรรดิโรคระบาด", "จักรพรรดิน้ำแข็ง", "จักรพรรดิเพลิง", "จักรพรรดิมังกร"];
 export const titleOf = nation => TITLES[nation] || "จักรพรรดิ";
 export const DRAGON_MAX = 100;
@@ -16,39 +26,57 @@ export const DRAGON_MAX = 100;
 export const empLv = h => (h.lvls || 0) + 1;
 
 // เตรียมข้อมูล และแปลงความก้าวหน้าจากระบบเดิม (ความชำนาญ ตำรา) เป็นแต้มสกิลคืนให้
-export function skSync(bag) {
+// nation (ถ้าให้มา): ตำราใหม่ของเผ่ามาถึง (PATHS[n].book.v) คืนแต้มสกิลทั้งหมดให้จัดใหม่ฟรีครั้งเดียว จำไว้ใน h.bk
+export function skSync(bag, nation) {
   const h = H(bag);
   if (h.sv !== 2) {
     let back = h.books || 0;
     if (h.as) for (const i in h.as) back += Math.max(0, (h.as[i] || 0) - 1) * 2;
     h.spb = (h.spb || 0) + back; h.books = 0; h.sv = 2;
-    h.sl = [1, 0, 0, 0, 1];                                  // ช่องแรกกับสกิลอาชีพได้ระดับ 1 ฟรี
+    h.sl = freshSl();
     if (h.rs && Array.isArray(h.rs[3]) && h.rs[3].length) {   // รูนของสกิลอาชีพเดิมอยู่ช่อง 3 ย้ายไปช่องใหม่ (4)
       if (!(Array.isArray(h.rs[4]) && h.rs[4].length)) h.rs[4] = h.rs[3];
       else { if (!h.runes) h.runes = {}; for (const id of h.rs[3]) h.runes[id] = (h.runes[id] || 0) + 1; }
       h.rs[3] = [];
     }
   }
-  if (!Array.isArray(h.sl) || h.sl.length !== 5) h.sl = [1, 0, 0, 0, 1];
-  for (let i = 0; i < 5; i++) h.sl[i] = Math.max(0, Math.min(SK_MAX, Math.floor(Number(h.sl[i]) || 0)));
+  if (!Array.isArray(h.sl) || h.sl.length < 5) h.sl = freshSl();             // เซฟเก่ายาว 5 ช่อง: เติมช่องใหม่เป็น 0
+  for (let i = 0; i < SL_N; i++) h.sl[i] = Math.max(0, Math.min(SK_MAX, Math.floor(Number(h.sl[i]) || 0))); h.sl.length = SL_N;
   if (h.sl[0] < 1) h.sl[0] = 1; if (h.sl[CLS] < 1) h.sl[CLS] = 1;
   if (!(h.dl >= 1)) h.dl = 1; h.dl = Math.min(DRAGON_MAX, Math.floor(h.dl));
+  const P = PATHS[nation], v = P && P.book ? P.book.v : 0;
+  if (v && !((h.bk || 0) >= v)) {
+    if (skSpent(h) > 0 || (h.br && Object.keys(h.br).length)) h.bkN = 1;      // มีแต้มที่ลงไว้: บอกผู้เล่นครั้งเดียว
+    h.sl = freshSl(); h.br = {}; h.bk = v;
+    if (h.mx && h.mx[3] && P.ults && P.ults.some(u => u.from === 3)) { h.mx[ULT] = (h.mx[ULT] || 0) + h.mx[3]; delete h.mx[3]; }   // ท่าเดิมที่ย้ายไปเป็นอัลติ: ดาวชำนาญตามไปด้วย
+  }
   return h;
 }
 export const skLv = (bag, i) => { const h = bag.h; return h && h.sv === 2 && h.sl ? h.sl[i] || 0 : i === 0 || i === CLS ? 1 : 0; };
 export const skTotal = h => 1 + (h.lvls || 0) + rankOf(h) * 2 + (h.spb || 0);
 export const skSpent = h => h.sl.reduce((a, b) => a + b, 0) - 2;
 export const skPts = bag => { const h = skSync(bag); return skTotal(h) - skSpent(h); };
-// อัปสกิลช่อง i ได้ไหม: คืนข้อความเหตุผลถ้าไม่ได้
-export function skWhy(bag, i) {
+// อัปสกิลช่อง i ได้ไหม: คืนข้อความเหตุผลถ้าไม่ได้ · nation = เช็กด้วยว่าเผ่านี้มีช่องนี้
+export function skWhy(bag, i, nation) {
   const h = skSync(bag), L = h.sl[i];
+  if (!SLOTS.includes(i) || (typeof nation === "number" && !hasSk(nation, i))) return "ไม่มีสกิลนี้";
   if (L >= SK_MAX) return "ระดับสูงสุดแล้ว";
   if (empLv(h) < SK_REQ[i]) return `ปลดที่เลเวลจักรพรรดิ ${SK_REQ[i]}`;
+  if (i === ULT && ultOf(h) < 0) return "เลือกอัลติก่อน";
   if (skPts(bag) < 1) return "แต้มสกิลไม่พอ";
   return "";
 }
-export function skUp(bag, i) { if (!SLOTS5.includes(i) || skWhy(bag, i)) return false; skSync(bag).sl[i]++; return true; }
-export function skReset(bag) { const h = skSync(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.sl = [1, 0, 0, 0, 1]; h.br = {}; return true; }
+export function skUp(bag, i, nation) { if (skWhy(bag, i, nation)) return false; skSync(bag).sl[i]++; return true; }
+export function skReset(bag) { const h = skSync(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.sl = freshSl(); h.br = {}; return true; }
+// อัลติ: ถึงเลเวลจักรพรรดิ 25 เลือก 1 ใน 2 (เลือกครั้งแรกฟรี เปลี่ยนทีหลังใช้ทอง) · ปุ่มอัลติยังเป็นค่าเริ่มต้นอยู่ = ใส่อัลติให้เลย
+export function ultPick(bag, nation, k) {
+  const h = skSync(bag), P = PATHS[nation]; if (!P || !P.ults || !P.ults[k]) return "ไม่มีอัลติให้เลือก";
+  if (empLv(h) < SK_REQ[ULT]) return `ปลดที่เลเวลจักรพรรดิ ${SK_REQ[ULT]}`;
+  if (h.ul === k) return "";
+  if (ultOf(h) >= 0) { if (bag.gold < ULT_SWAP) return `เปลี่ยนอัลติใช้ ${ULT_SWAP} ทอง`; bag.gold -= ULT_SWAP; }
+  h.ul = k; const L = ldOf(h); if (L.u === defLd().u) L.u = "u";
+  return "";
+}
 
 /* ---------- แขนงวิวัฒน์: ถึงระดับ 3 / 6 / 10 เลือกได้ 1 ใน 2 ทาง (เปลี่ยนทีหลังได้ เสียทอง) ----------
    ผลแต่ละทางเป็นชิ้นส่วนกลางที่ใช้ได้กับทุกสกิลในหมวดเดียวกัน: โจมตี · อัญเชิญ · เสริมพลัง · ควบคุม */
@@ -87,12 +115,14 @@ export const BR_CAT = {
 export const CAT_NAME = { blast: "สกิลโจมตี", summon: "สกิลอัญเชิญ", buff: "สกิลเสริมพลัง", control: "สกิลควบคุม", support: "สกิลฟื้นฟู" };
 const T_CAT = { raise: "summon", extract: "summon", knight: "summon", pack: "summon", roach: "summon", golem: "summon", firesol: "summon", shspike: "control",
   hunt: "buff", frenzy: "buff", thorns: "buff", scales: "buff", domain: "buff", bridge: "buff", guard: "buff",
-  howl: "control", roar: "control", parasite: "control", heal: "support" };
+  howl: "control", roar: "control", parasite: "control", heal: "support",
+  bonearmor: "support", debt: "control", soulchain: "control", bonerush: "buff", debtnight: "buff", veil: "control", pin: "control", devour: "support", twin: "buff", recall: "support",   // ตำราเผ่า (รอบ 3)
+  prey: "control", leap: "control", herb: "support", packhowl: "buff", wolfking: "summon", bloodmoon: "buff", chitin: "buff", hiveswap: "support", queen: "summon" };
 export const catOf = type => T_CAT[type] || "blast";
 export const brOf = (bag, i) => { const h = skSync(bag); return (h.br && h.br[i]) || [-1, -1, -1]; };
 // เลือกแขนง k (0..2) ทาง c (0/1) ของช่อง i · คืนข้อความเหตุผลถ้าเลือกไม่ได้
 export function brPick(bag, i, k, c) {
-  const h = skSync(bag); if (!SLOTS5.includes(i) || !(k >= 0 && k < 3) || (c !== 0 && c !== 1)) return "เลือกไม่ได้";
+  const h = skSync(bag); if (!SLOTS.includes(i) || !(k >= 0 && k < 3) || (c !== 0 && c !== 1)) return "เลือกไม่ได้";
   if (h.sl[i] < BR_LV[k]) return `อัปสกิลถึงระดับ ${BR_LV[k]} ก่อน`;
   if (!h.br) h.br = {}; const b = h.br[i] || (h.br[i] = [-1, -1, -1]);
   if (b[k] === c) return "";
@@ -110,7 +140,8 @@ export function brMods(bag, i, type) {
 // ผลรวมของแขนงอัญเชิญทุกช่องของสาย (ใช้กับลูกน้องถาวรที่ปล่อยจากกองทัพ)
 export function brSum(bag, nation) {
   const P = PATHS[nation], o = {}; if (!P) return o;
-  P.skills.forEach((d, i) => { if (catOf(d.type) === "summon") Object.assign(o, brMods(bag, i, d.type)); });
+  P.skills.forEach((d, b) => { if (catOf(d.type) === "summon") Object.assign(o, brMods(bag, BOOK[b], d.type)); });
+  const u = P.ults && P.ults[ultOf(bag.h)]; if (u && catOf(u.type) === "summon") Object.assign(o, brMods(bag, ULT, u.type));
   return o;
 }
 
@@ -138,11 +169,13 @@ export const clsMp = (L, lvl) => Math.round(tierMp("S", lvl) * (L >= 3 ? 0.8 : 1
 export const wsMp = (d, lvl) => tierMp(wsTier(d), lvl);
 export const MILESTONES = { 3: "มานาที่ใช้ลดลง 20%", 6: "แรงขึ้นอีก 10%", 10: "พักสกิลสั้นลงอีก 20%" };
 
-// คำอธิบายสกิลแต่ละช่องตามสายและร่าง
-export function skDef(nation, i, form) {
+// คำอธิบายสกิลแต่ละช่องตามสายและร่าง · ul = อัลติที่เลือกไว้ (h.ul) ใช้กับช่อง ULT · ร่างแปลงไม่เปลี่ยนอัลติ
+export function skDef(nation, i, form, ul) {
   if (i === CLS) return null;
   const P = PATHS[nation]; if (!P) return null;
-  return form && P.form ? P.form.skills[i] : P.skills[i];
+  if (i === ULT) return (P.ults && P.ults[ul]) || null;
+  const b = BOOK.indexOf(i); if (b < 0) return null;
+  return (form && P.form ? P.form.skills[b] : P.skills[b]) || null;
 }
 export const clsDef = (cls, bag) => (bag ? clsSkill(bag, cls) : (CLASSES[cls] || CLASSES.sword).skill);
 export const formReq = nation => (PATHS[nation] && PATHS[nation].form ? PATHS[nation].form.lvl : 0);
