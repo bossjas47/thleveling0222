@@ -1571,7 +1571,7 @@ console.log("ผ่าน");
     const g0 = gs[0]; a.allies.splice(a.allies.indexOf(g0), 1); a.genAt = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(!a.allies.some(u => u.gen === 0), "ขุนพลที่ล้มยังไม่ฟื้นทันที");
     a.now += 31; a.genAt = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(a.allies.some(u => u.gen === 0), "ขุนพลฟื้นหลัง 30 วินาที");
     // ร่างราชันย์เงา
-    const atk0 = ACT.heroMods(a, p).atk; for (const u of a.allies) if (u.gen !== undefined) u.mvT = 9; cast(a, 3);
+    const atk0 = ACT.heroMods(a, p).atk; for (const u of a.allies) if (u.gen !== undefined) u.mvT = 9; a.bag.h.ul = 0; a.bag.h.sl[9] = 5; cast(a, 9);   // ตำราเผ่า: บัลลังก์ราตรีย้ายไปเป็นอัลติ (ช่อง 9)
     ok(a.buff.monarch > 20 && a.buff.domain > 20 && Math.abs(ACT.heroMods(a, p).atk / atk0 - 1.4) < 0.01, "ร่างราชันย์ต้องแรงขึ้น 40%");
     ok(a.allies.filter(u => u.gen !== undefined).every(u => u.mvT <= 0.1), "ร่างราชันย์รีเซ็ตท่าขุนพล");
     // ปลดขุนพล
