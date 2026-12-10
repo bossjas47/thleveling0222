@@ -1,0 +1,116 @@
+// เมืองรอบ 4: รวมอาคารเดิม · แปลงเซฟเก่า · ผลของอาคารที่ถูกรวมยังอยู่ครบ
+import assert from "node:assert";
+import { generateWorld } from "../src/world.js";
+import { createSim, step, command, serializeSim, restoreSim } from "../src/sim.js";
+import { BUILD, MERGED } from "../src/config.js";
+import { dailyWorks } from "../src/war.js";
+
+const ok = (c, m) => assert(c, m);
+const w = generateWorld(), orig = w.tile.slice(), s = createSim(w), n = w.n;
+for (let i = 0; i < 1440 * 4; i++) step(s);
+
+// ---------- เซฟเก่า: ใส่อาคารชนิดเดิมลงไปตรง ๆ แล้วบันทึก/โหลด ----------
+{
+  const free = (nat, skip) => {                      // ช่องว่างใกล้เมืองหลวง เว้นระยะกันซ้อน
+    for (let r = 4; r < 26; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const x = nat.cx + dx, y = nat.cy + dy, k = y * n + x;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || s.bgrid[k] >= 0 || skip.has(k) || !(w.tile[k] > 1)) continue;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) skip.add(k + a * n + b);
+      return [x, y];
+    }
+    throw new Error("หาที่ว่างไม่ได้");
+  };
+  const add = (nat, kind, extra = {}) => {
+    const [x, y] = free(nat, used), b = { id: s.buildings.length, nation: nat.id, kind, type: kind, x, y, progress: 0, ...extra };
+    s.buildings.push(b); if (b.type !== "gone") s.bgrid[y * n + x] = b.id; return b;
+  };
+  const used = new Set(), A = s.nations[0];
+  const B = s.nations.find(q => q.id !== 0 && !s.buildings.some(b => b.nation === q.id && b.kind === "market" && b.type !== "gone"));
+  ok(B, "ต้องมีประเทศที่ยังไม่มีตลาดไว้ทดสอบ");
+  const mkt = s.buildings.find(b => b.nation === 0 && b.type === "market") || add(A, "market");
+  const bankA = add(A, "bank"), bankB = add(B, "bank", { lv: 1 }), gran = add(A, "granary", { lv: 2 }), watch = add(A, "watch"), arm = add(A, "armory"), hosp = add(A, "hospital");
+  const shaft = add(A, "shaft"), wv = add(A, "weaver"), wn = add(A, "winery"), jw = add(A, "jeweler");
+  const site = add(A, "site", { kind: "granary" }), gone = add(A, "gone", { kind: "bank", gone: true });
+  const p = s.people.find(q => q.alive && q.nation === 0 && !q.controlled); p.bld = bankA.id; bankA.worker = p.id;
+  A.player = true; const res0 = { wood: A.wood, stone: A.stone, gold: A.gold };
+  const snap = JSON.parse(JSON.stringify(serializeSim(s, orig))), s2 = restoreSim(generateWorld(), snap);
+  const at = b => s2.buildings[b.id], A2 = s2.nations[0], B2 = s2.nations[B.id];
+
+  ok(!s2.buildings.some(b => MERGED[b.kind] || MERGED[b.type]), "ต้องไม่เหลืออาคารชนิดเดิม");
+  ok(s2.buildings.every(b => b.type === "capital" || BUILD[b.kind]), "ทุกอาคารต้องมีชนิดอยู่ใน BUILD");
+  ok(at(bankA).type === "gone" && s2.bgrid[bankA.y * n + bankA.x] === -1, "ธนาคารที่ซ้ำกับตลาดต้องถูกรื้อ");
+  ok(A2.wood === res0.wood + 20 && A2.stone === res0.stone + 60 && A2.gold === res0.gold + 150, "รื้อธนาคารซ้ำต้องคืนค่าก่อสร้างเต็ม");
+  ok(at(mkt).lv === 3, "ตลาดเดิมต้องขึ้นเป็นขั้น 3 แทนธนาคาร");
+  ok(s2.people.find(q => q.id === p.id).bld === -1, "คนที่ประจำธนาคารที่ถูกรื้อต้องถูกปลด");
+  ok(at(bankB).type === "market" && at(bankB).lv === 3, "ธนาคารของเมืองที่ไม่มีตลาดต้องเป็นตลาดขั้น 3");
+  ok(at(gran).type === "store" && at(gran).lv === 2, "ยุ้งฉางต้องเป็นโกดัง คงขั้นเดิม");
+  ok(at(watch).type === "tower" && at(arm).type === "dojo" && at(arm).lv === 2 && at(hosp).type === "healer" && at(hosp).lv === 2 && at(shaft).type === "mine" && at(shaft).lv === 2, "อาคารที่รวมต้องได้ชนิดและขั้นตาม MERGED");
+  ok([wv, wn, jw].every(b => at(b).type === "workshop") && at(wv).make === "cloth" && at(wn).make === "wine" && at(jw).make === "jewel", "โรงทอ/โรงบ่ม/ร้านเพชรพลอยต้องเป็นโรงช่างที่ผลิตของเดิม");
+  ok(at(site).type === "site" && at(site).kind === "store" && at(gone).type === "gone" && at(gone).kind === "market", "ไซต์ก่อสร้างและซากต้องเปลี่ยนชนิดด้วย");
+  ok(JSON.stringify(s2.news).includes("ปรับผังอาคารใหม่"), "ผู้เล่นต้องได้ข่าวการปรับผังอาคาร");
+
+  // ผลเดิมยังอยู่: ดอกเบี้ยตลาดขั้น 3 · ลานฝึกขั้น 2 ให้โจมตี +15%
+  B2.gold = 1000; const g0 = B2.gold; dailyWorks(s2, {}); ok(B2.gold >= g0 + 20, "ตลาดขั้น 3 ต้องได้ดอกเบี้ย");
+  ok(A2.armory === 1, "ลานฝึกขั้น 2 ต้องให้โจมตีแรงขึ้นแบบคลังอาวุธเดิม");
+
+  // โหลดซ้ำต้องไม่แปลงซ้ำ และเดินต่อได้ผลตรงกัน
+  const snap2 = JSON.parse(JSON.stringify(serializeSim(s2, orig))), s3 = restoreSim(generateWorld(), snap2);
+  ok(JSON.stringify(s3.buildings) === JSON.stringify(s2.buildings) && s3.nations[0].gold === A2.gold, "โหลดซ้ำต้องไม่แปลงซ้ำ");
+  for (let i = 0; i < 1440 * 2; i++) { step(s2); step(s3); }
+  const sig = x => JSON.stringify([x.t, x.nations.map(q => [q.pop, Math.round(q.gold), Math.round(q.food), q.cloth || 0, q.wine || 0])]);
+  ok(sig(s2) === sig(s3), "หลังแปลงแล้วเดินต่อต้องได้ผลตรงกันทุกเครื่อง");
+  console.log("แปลงเซฟเก่า: ธนาคาร ยุ้งฉาง เหมืองลึก หอสังเกตการณ์ คลังอาวุธ โรงพยาบาล โรงทอ/บ่ม/เพชรพลอย → อาคารใหม่ ✔");
+}
+
+// ---------- สร้างอาคารชนิดเดิมไม่ได้แล้ว · สร้างโรงช่างได้ ----------
+{
+  const A = s.nations[0]; A.wood = A.stone = A.gold = 5000;
+  for (const k of Object.keys(MERGED)) ok(!command(s, { type: "build", nation: 0, kind: k, x: A.cx + 5, y: A.cy + 5 }).ok, `ต้องสร้าง${k}ไม่ได้แล้ว`);
+  ok(Object.keys(BUILD).length <= 30, "อาคารต้องเหลือไม่เกิน 30 ชนิด (รวมกำแพงช่อง ประตู และของพิเศษ)");
+  console.log(`อาคารเหลือ ${Object.keys(BUILD).length} ชนิด ✔`);
+}
+
+// ---------- ทุกอาคารอัปได้ 3 ขั้น และขั้นมีผลจริง ----------
+{
+  const { UPGRADABLE, lv } = await import("../src/realm.js"), { routeMax } = await import("../src/civic.js"), { dailyCorps } = await import("../src/corps.js");
+  const A = s.nations[0], mk = kind => { const b = { id: s.buildings.length, nation: 0, kind, type: kind, x: A.cx, y: A.cy, progress: 0 }; s.buildings.push(b); return b; };
+  A.clv = 3; A.tech.architecture = 1; A.wood = A.stone = A.gold = 1e6;
+  for (const k of ["market", "tower", "siege", "temple", "port", "tavern", "sawmill", "dojo", "monument", "ranch", "stable", "workshop"]) {
+    ok(UPGRADABLE[k], `${k} ต้องอัปได้`);
+    const b = mk(k);
+    for (const L of [2, 3]) { const r = command(s, { type: "upgrade", nation: 0, building: b.id }); ok(r.ok && lv(b) === L, `อัป${k}เป็นขั้น ${L} ไม่ได้: ${r.error}`); }
+    ok(!command(s, { type: "upgrade", nation: 0, building: b.id }).ok, `${k} ต้องอัปเกินขั้น 3 ไม่ได้`);
+    b.type = "gone"; b.gone = true;
+  }
+  // ผลตามขั้น: คอกสัตว์ อาหาร 18 → 27 → 36 · ตลาดขั้นละ 1 เส้นทาง · คอกม้า 6 → 9 → 12
+  const ranch = mk("ranch"); s.buildings.filter(b => b.nation === 0 && b.type === "ranch" && b !== ranch).forEach(b => { b.type = "gone"; b.gone = true; });
+  const food = () => { const f = A.food; dailyCorps(s, { release() {} }); return Math.round(A.food - f); };
+  ok(food() === 18, "คอกสัตว์ขั้น 1 ต้องได้อาหาร 18"); ranch.lv = 3; ok(food() === 36, "คอกสัตว์ขั้น 3 ต้องได้อาหาร 36");
+  const mkts = s.buildings.filter(b => b.nation === 0 && b.type === "market"); mkts.forEach(b => { b.type = "gone"; b.gone = true; });
+  const m = mk("market"), ports = s.buildings.some(b => b.nation === 0 && b.type === "port") ? 1 : 0;
+  ok(routeMax(s, A) === 2 + ports, "ตลาดขั้น 1 เปิดได้ 2 เส้น"); m.lv = 3; ok(routeMax(s, A) === 4 + ports, "ตลาดขั้น 3 เปิดได้ 4 เส้น");
+  console.log("อาคารใหม่อัปได้ 3 ขั้นครบ 12 ชนิด · ผลตามขั้น (คอกสัตว์ ตลาด) ✔");
+}
+
+// ---------- ผังเขต: ทาเขต ลบเขต และเมืองโตเองในเขต ----------
+{
+  const { ZONE_SIDE, zoneCount } = await import("../src/zone.js");
+  const s = createSim(generateWorld()), n = s.world.n, A = s.nations[2], cmd = c => command(s, { nation: 2, ...c });
+  ok(!cmd({ type: "zone", z: 1, x: A.cx, y: A.cy, x2: A.cx + ZONE_SIDE, y2: A.cy }).ok, "ทาเขตใหญ่เกินต้องไม่ได้");
+  ok(!cmd({ type: "zone", z: 9, x: A.cx, y: A.cy, x2: A.cx, y2: A.cy }).ok, "เขตชนิดที่ไม่มีต้องไม่ได้");
+  ok(!cmd({ type: "zone", z: 1, x: 0, y: 0, x2: 3, y2: 3 }).ok, "ทาเขตนอกเขตแดนต้องไม่ได้");
+  // เขตบ้านทางตะวันออก เขตไร่ทางตะวันตก
+  const hx = A.cx + 8, fx = A.cx - 14;
+  const r1 = cmd({ type: "zone", z: 1, x: hx, y: A.cy - 5, x2: hx + 6, y2: A.cy + 5 }), r2 = cmd({ type: "zone", z: 2, x: fx, y: A.cy - 4, x2: fx + 6, y2: A.cy + 4 });
+  ok(r1.ok && r2.ok && zoneCount(A, 1) === r1.n && zoneCount(A, 2) === r2.n, "ทาเขตบ้าน/เขตไร่ไม่ได้");
+  const er = cmd({ type: "zone", z: 0, x: hx, y: A.cy - 5, x2: hx, y2: A.cy + 5 }); ok(er.ok && zoneCount(A, 1) === r1.n - er.n, "ลบเขตไม่ได้");
+  const before = new Set(s.buildings.map(b => b.id));
+  for (let i = 0; i < 1440 * 8; i++) step(s);
+  const fresh = s.buildings.filter(b => !before.has(b.id) && b.nation === 2 && (b.kind === "house" || b.kind === "farm") && b.type !== "gone");
+  ok(fresh.some(b => b.kind === "house") && fresh.some(b => b.kind === "farm"), "เมืองต้องโตเองทั้งบ้านและไร่");
+  ok(fresh.every(b => (A.zone[b.y * n + b.x] || 0) === (b.kind === "house" ? 1 : 2)), "บ้านและไร่ใหม่ต้องอยู่ในเขตของมันเท่านั้น");
+  // เซฟ/โหลดแล้วเขตยังอยู่และเดินต่อตรงกัน
+  const orig = generateWorld().tile, snap = JSON.parse(JSON.stringify(serializeSim(s, orig))), s2 = restoreSim(generateWorld(), snap);
+  ok(zoneCount(s2.nations[2]) === zoneCount(A), "เขตต้องอยู่ครบหลังโหลด");
+  console.log(`ผังเขต: บ้านใหม่ ${fresh.filter(b => b.kind === "house").length} หลัง ไร่ใหม่ ${fresh.filter(b => b.kind === "farm").length} แปลง อยู่ในเขตทั้งหมด ✔`);
+}

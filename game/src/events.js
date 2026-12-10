@@ -247,8 +247,8 @@ export function sendTroops(s, api, from, to, count, xs = []) {
   if (!at) return "หาทางเข้าเมืองเป้าหมายไม่ได้";
   for (let i = before; i < s.beasts.length; i++) { const b = s.beasts[i]; b.from = from.id; b.leave = s.t + DAY; b.vx = xs[i - before] || 0; const q = k * unitBonus(b.vx); b.hp = b.max = Math.round(def.hp * q); b.dmg = def.dmg * q; }
   if (hasSiege(s, from)) {                           // มีโรงเครื่องยิงหิน: เครื่องยิงหินหนึ่งคันเดินไปกับกองทัพ ยังอยู่ตราบใดกองทัพล้อมเมืองแรงขึ้น 60%
-    const c = MONSTERS.catapult, l = s.beasts[before];
-    s.beasts.push({ id: s.nextId++, kind: "catapult", lvl: 1, x: l.x - 1.5, y: l.y + 1, hp: c.hp, max: c.hp, dmg: c.dmg, target: to.id, hold: 0, gone: false, from: from.id, leave: s.t + DAY, vx: 0, cat: true });
+    const c = MONSTERS.catapult, l = s.beasts[before], m = s.buildings.reduce((a, b) => b.nation === from.id && b.type === "siege" ? Math.max(a, 1 + 0.5 * ((b.lv || 1) - 1)) : a, 1);      // โรงเครื่องยิงหินขั้นละ +50%
+    s.beasts.push({ id: s.nextId++, kind: "catapult", lvl: 1, x: l.x - 1.5, y: l.y + 1, hp: Math.round(c.hp * m), max: Math.round(c.hp * m), dmg: c.dmg * m, target: to.id, hold: 0, gone: false, from: from.id, leave: s.t + DAY, vx: 0, cat: true });
   }
   for (const o of s.nations) if (o.id !== to.id && o.id !== from.id && o.troops > 0 && leagued(s, o.id, to.id)) news(s, o, "war", `พันธมิตร${to.name}ถูก${from.name}ยกทัพมาตี หน่วยพิเศษของเราครึ่งหนึ่งไปช่วยป้องกัน`, to.cx, to.cy, "ส่งกำลังช่วยพันธมิตร", "good");
   const kt = k > 1 ? " ได้เปรียบสาย แกร่งขึ้น 50%" : k < 1 ? " เสียเปรียบสาย อ่อนลงหนึ่งในสาม" : "";

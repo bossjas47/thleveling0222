@@ -41,8 +41,14 @@ export const seasonYear = s => Math.floor((s.t - s.realm.t0) / YEAR) + 1;
 export const maxHp = (nat, b) => (b.kind === "wall" || b.kind === "palisade" ? 300 : b.kind === "gate" ? 200 : 100) * lv(b) * (knows(nat, "masonry") ? 1.5 : 1);
 // ราคาอัปเกรดจากระดับปัจจุบันไประดับถัดไป
 export function upCost(b) { const d = BUILD[b.kind], k = lv(b); return { wood: Math.max(10, d.wood) * k, stone: Math.max(10, d.stone || 0) * k, gold: 20 * k }; }
-export const UPGRADABLE = { house: 1, farm: 1, store: 1, camp: 1, quarry: 1, mine: 1, smith: 1, healer: 1, well: 1, wall: 1, bakery: 1, academy: 1 };
-export const UPTEXT = { house: "อยู่ได้เพิ่ม 2 คน", farm: "ผลผลิต +25%", store: "เก็บของเพิ่มชนิดละ 100", camp: "เก็บหน่วยพิเศษได้เพิ่ม 1", quarry: "ผลิต +50%", mine: "ผลิต +50%", smith: "ผลิต +50%", healer: "ผลิต +50%", well: "รองรับเพิ่ม 10 คน", wall: "ทนขึ้นและกันการล้อมได้มากขึ้น", bakery: "ผลิต +50%", academy: "แต้มวิจัย +50%" };
+// เมืองรอบ 4: อาคารทุกชนิดอัปได้ 3 ขั้น (ยกเว้นกำแพงช่อง ประตู เสาชำระ เมืองรอง มหาวิหาร ซึ่งมีระบบของตัวเอง)
+export const UPGRADABLE = { house: 1, farm: 1, store: 1, camp: 1, quarry: 1, mine: 1, smith: 1, healer: 1, well: 1, wall: 1, bakery: 1, academy: 1,
+  market: 1, tower: 1, siege: 1, temple: 1, port: 1, tavern: 1, sawmill: 1, dojo: 1, monument: 1, ranch: 1, stable: 1, workshop: 1 };
+// รวม lvMul ของอาคารชนิดหนึ่งของประเทศ (อาคารที่พังไม่นับ)
+export const lvSum = (s, nat, type, f = lvMul) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type && !b.broken) k += f(b); return k; };
+export const lvTop = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type && !b.broken && lv(b) > k) k = lv(b); return k; };
+export const UPTEXT = { house: "อยู่ได้เพิ่ม 2 คน", farm: "ผลผลิต +25%", store: "เก็บของเพิ่มชนิดละ 100", camp: "เก็บหน่วยพิเศษได้เพิ่ม 1", quarry: "ผลิต +50%", mine: "ผลิต +50%", smith: "ผลิต +50%", healer: "ผลิต +50%", well: "รองรับเพิ่ม 10 คน", wall: "ทนขึ้นและกันการล้อมได้มากขึ้น", bakery: "ผลิต +50%", academy: "แต้มวิจัย +50%",
+  market: "เปิดเส้นทางการค้าได้เพิ่ม 1 เส้น · ขั้น 3 ได้ดอกเบี้ยทองในคลัง", tower: "ยิงแรงขึ้น 30 และทนขึ้น", siege: "เครื่องยิงหินทนและแรงขึ้น 50%", temple: "ความสุขเพิ่มอีกวันละ 1", port: "ประมงได้เพิ่ม 50%", tavern: "ความสุขเพิ่มอีกวันละ 1", sawmill: "ไม้เพิ่ม 50%", dojo: "นักสู้โจมตีแรงขึ้น 15% และฝึกได้เพิ่มวันละ 1 คน", monument: "ความสุขเพิ่มอีกวันละ 1", ranch: "อาหารเพิ่ม 50%", stable: "มีม้าได้เพิ่ม 3 ตัว", workshop: "ผลิตเพิ่ม 50%" };
 
 /* ---------- ระดับเมือง 5 ขั้น (แทนยศบารมีกับภารกิจอัตโนมัติ 22 ข้อเดิม) ----------
    nat.clv = 1..5 · ทำเป้าหมายของขั้นปัจจุบันครบแล้วผู้เล่นกดเลื่อนขั้น (คำสั่ง cityUp) ประเทศที่ไม่มีผู้เล่นเลื่อนเอง

@@ -1,5 +1,5 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
-import { CFG, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
+import { CFG, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
 import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
@@ -22,6 +22,7 @@ import { corps, STANCES, MOUNT_COST, MERC_COST, MERC_DAYS, itemValue } from "./c
 import { saga, CATA_YEAR, CHAMP_COST, CHAMP_SKILLS, champsOf, champLimit } from "./saga.js";
 import { buildArt, HOUSE, STORE, CASTLE, CAMP, WONDER } from "./art.js";
 import { createNet } from "./net.js";
+import { ZONES, ZONE_SIDE, zoneCount } from "./zone.js";
 import { GOODS, GOOD_IDS, TAXES, SMITH, SHOP, price, capacity, hasMarket, feastCost, nameOf as dealName } from "./economy.js";
 import { ECO } from "./art.js";
 import { createTerrain, CH } from "./terrain.js";
@@ -268,7 +269,7 @@ function draw(c) {
         if (b.type === "site") stamp(art.site, Math.min(2, Math.floor(b.progress / BUILD[b.kind].work * 3)) * 30, 30, b.x + 0.5, b.y + 1.05);
         else if (b.town) stamp(frontierArt("town", sim.nations[b.nation].color), 0, 48, b.x + 0.5, b.y + 1.05);
         else { let at;
-          if (FRONT.has(b.type)) { const im = frontierArt(b.type, sim.nations[b.nation].color); at = stamp(im, 0, im.width, b.x + 0.5, b.y + 1.05); }
+          if (FRONT.has(b.type)) { const im = frontierArt(artKind(b), sim.nations[b.nation].color); at = stamp(im, 0, im.width, b.x + 0.5, b.y + 1.05); }
           else if (b.type === "store") at = stamp(A.store, 0, STORE.w, b.x + 0.5, b.y + 1.05);
           else if (b.type === "camp") at = stamp(A.camp, 0, CAMP.w, b.x + 0.5, b.y + 1.05);
           else if (b.type === "wonder") at = stamp(A.wonder, 0, WONDER.w, b.x + 0.5, b.y + 1.05);
@@ -347,6 +348,12 @@ function draw(c) {
       ctx.fillStyle = nat.hold < 35 ? "#e0432e" : "#e8c44a"; ctx.fillRect(px - bw / 2, py + 2, bw * nat.hold / 100, 5 * dpr);
     }
   }
+  if (!act.cave && mode && (mode.type === "zone" || mode.type === "build") && sim.nations[me] && sim.nations[me].zone) {   // ผังเขตของเรา ตอนทาเขตหรือวางอาคาร
+    const Z = sim.nations[me].zone, n = sim.world.n, rs = Math.ceil(cam.s); ctx.globalAlpha = 0.33;
+    for (const k in Z) { const i = +k, x = i % n, y = (i / n) | 0, sx = SX(x), sy = SY(y); if (sx < -rs || sy < -rs || sx > cv.width || sy > cv.height) continue; ctx.fillStyle = ZONES[Z[k]].color; ctx.fillRect(sx, sy, rs, rs); }
+    ctx.globalAlpha = 1;
+  }
+  if (!act.cave && mode && mode.type === "zone" && mode.a) { const rs = Math.ceil(cam.s); ctx.strokeStyle = mode.z ? ZONES[mode.z].color : "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(SX(mode.a[0]), SY(mode.a[1]), rs, rs); }
   if (!act.cave && mode && mode.type === "road" && mode.a) { const rs = Math.ceil(cam.s); ctx.strokeStyle = "#ffe27a"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(SX(mode.a[0]), SY(mode.a[1]), rs, rs); }
   { const P = peril(sim), D = P.curse;                  // แผ่นดินต้องสาป: แถบม่วงจากขอบแผนที่ · วงของเสาชำระ
     if (D > 0 && !act.cave) { const pulse = 0.3 + 0.05 * Math.sin(performance.now() / 700); ctx.fillStyle = `rgba(70,14,96,${pulse})`;
@@ -417,7 +424,7 @@ function fogUpdate(now) {
     fog.srv = null;
   }
   const nat = sim.nations[me]; reveal(nat.cx, nat.cy, 16);
-  for (const b of sim.buildings) if (b.nation === me && b.type !== "gone") reveal(b.x, b.y, b.type === "watch" ? 24 : 7);
+  for (const b of sim.buildings) if (b.nation === me && b.type !== "gone") reveal(b.x, b.y, b.type === "tower" ? 24 : 7);
   for (const p of sim.people) if (p.nation === me && p.alive && !(p === act.hero && act.cave)) reveal(p.x, p.y, p === act.hero ? 11 : p.cls ? 9 : 5);
   for (const b of sim.beasts) if (b.from === me) reveal(b.x, b.y, 9);
   if (!fog.dirty) return; fog.dirty = false;
@@ -588,7 +595,9 @@ function drawCaravan(c, envoy) {                  // เกวียนสิน
   R(-5, -4, 3, 3, "#2a1c10"); R(2, -4, 3, 3, "#2a1c10"); R(-4, -3, 1, 1, "#8a6a40"); R(3, -3, 1, 1, "#8a6a40");
 }
 let gloom = null;
-const fishSpot = new Map(), FRONT = new Set(["tower", "siege", "temple", "port", "tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft", "pillar", "hospital", "weaver", "winery", "jeweler", "academy"]);
+// ภาพของอาคาร: โรงช่างใช้ภาพโรงเดิมตามของที่ผลิต
+const artKind = b => b.type !== "workshop" ? b.type : b.make === "wine" ? "winery" : b.make === "jewel" ? "jeweler" : "weaver";
+const fishSpot = new Map(), FRONT = new Set(["tower", "siege", "temple", "port", "tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft", "pillar", "hospital", "weaver", "winery", "jeweler", "workshop", "academy"]);
 // เครื่องหมายสั่งการ: ลูกศรสี่ทิศหุบเข้าหาจุดหมาย และเส้นประจากหน่วยที่เลือกไปยังจุดหมายหรือเป้าโจมตี
 const marks = [];
 function drawMarks(nowMs) {
@@ -1140,6 +1149,11 @@ function tap(px, py) {
   if (mode) {
     const x = Math.floor(wx), y = Math.floor(wy);
     if (mode.type === "ping") { if (net) net.ping(x, y); setMode(null); return; }
+    if (mode.type === "zone") {
+      if (!mode.a) { mode.a = [x, y]; $("modetext").innerHTML = modeText(mode); return; }
+      const [ax, ay] = mode.a, z = mode.z; mode.a = null; $("modetext").innerHTML = modeText(mode);
+      return order({ type: "zone", nation: me, x: ax, y: ay, x2: x, y2: y, z }, r => { toast(r.ok ? (r.n == null ? "ส่งคำสั่งทาเขตแล้ว" : z ? `ทา${ZONES[z].name} ${r.n} ช่อง` : `ลบเขต ${r.n} ช่อง`) : r.error, r.ok ? "good" : "bad"); sfx(r.ok ? "place" : "error"); });
+    }
     if (mode.type === "road") {
       if (!mode.a) { mode.a = [x, y]; $("modetext").innerHTML = modeText(mode); return; }
       const [ax, ay] = mode.a, P = roadPlan(sim, ax, ay, x, y); mode.a = null; $("modetext").innerHTML = modeText(mode);
@@ -1211,7 +1225,7 @@ function layoutStage() {
     y += e.offsetHeight + 6;
   }
 }
-const modeText = m => m.type === "road" ? `${ic("road", 22)}<span>${m.a ? "แตะจุดปลายของถนน" : "วางถนน: แตะจุดเริ่ม แล้วแตะจุดปลาย"}</span>` : m.type === "build" ? `${ic("build", 22)}<span>แตะช่องว่างในเขตแดนเพื่อวาง${bname(m.kind)}</span>` : m.type === "ping" ? `${ic("ping", 22)}<span>แตะแผนที่เพื่อปักหมุดให้ทุกคนเห็น</span>` : m.scout ? `${ic("move", 22)}<span>แตะจุดที่จะส่ง ${esc(m.scout)} ไปสำรวจ (ที่มืดก็ได้)</span>` : `${ic("move", 22)}<span>แตะจุดที่ต้องการให้เดินไป</span>`;
+const modeText = m => m.type === "zone" ? `${ic("build", 22)}<span>${m.z ? ZONES[m.z].name : "ลบเขต"}: ${m.a ? "แตะมุมตรงข้าม" : `แตะมุมแรกของสี่เหลี่ยม (ครั้งละไม่เกิน ${ZONE_SIDE}×${ZONE_SIDE} ช่อง)`}</span>` : m.type === "road" ? `${ic("road", 22)}<span>${m.a ? "แตะจุดปลายของถนน" : "วางถนน: แตะจุดเริ่ม แล้วแตะจุดปลาย"}</span>` : m.type === "build" ? `${ic("build", 22)}<span>แตะช่องว่างในเขตแดนเพื่อวาง${bname(m.kind)}</span>` : m.type === "ping" ? `${ic("ping", 22)}<span>แตะแผนที่เพื่อปักหมุดให้ทุกคนเห็น</span>` : m.scout ? `${ic("move", 22)}<span>แตะจุดที่จะส่ง ${esc(m.scout)} ไปสำรวจ (ที่มืดก็ได้)</span>` : `${ic("move", 22)}<span>แตะจุดที่ต้องการให้เดินไป</span>`;
 function setMode(m) {
   mode = m;
   if (m && sheetOpen) closeSheet();
@@ -1505,7 +1519,7 @@ function openHunter(page) {
   }
   if (page === "rankAll") return choose("อันดับนักล่าในโลกนี้", "นับจากแต้มสมาคมของผู้เล่นแต่ละประเทศ", [...sim.nations.filter(q => !q.dormant && q.hunter).sort((a, b) => b.hunter.rep - a.hunter.rep).map((q, i) => ({ html: `<b>${i + 1}. ${q.name} · ระดับ ${HN.HRANKS[HN.rankOf(q.hunter)]}</b><span>แต้มสมาคม ${q.hunter.rep}${q.hunter.title ? ` · "${HN.titleName(q.hunter.title)}"` : ""}</span>`, off: true, fn: () => {} })), back]);
   if (page === "forge") { const all = [...Object.values(B.eq).filter(Boolean), ...B.items];
-    return choose(`ตีบวกและฝังอัญมณี · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, "ตีบวกเพิ่มค่าของ 8% ต่อขั้น ถึง +10 · ตั้งแต่ +3 มีโอกาสพลาด (เสียทองแต่ของไม่แตก) และตั้งแต่ +8 พลาดแล้วลด 1 ขั้น · อัญมณีได้จากตัวหัวหน้า ผู้เฝ้าดันเจี้ยน และเหมืองลึก", [...all.map(it => ({ html: `${gearIc(it)}<b style="color:${RARITY[it.q].color}">${it.name}</b><span>${itemText(it)}</span>`, fn: () => openHunter({ it }) })),
+    return choose(`ตีบวกและฝังอัญมณี · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, "ตีบวกเพิ่มค่าของ 8% ต่อขั้น ถึง +10 · ตั้งแต่ +3 มีโอกาสพลาด (เสียทองแต่ของไม่แตก) และตั้งแต่ +8 พลาดแล้วลด 1 ขั้น · อัญมณีได้จากตัวหัวหน้า ผู้เฝ้าดันเจี้ยน และเหมืองเหล็กขั้น 2", [...all.map(it => ({ html: `${gearIc(it)}<b style="color:${RARITY[it.q].color}">${it.name}</b><span>${itemText(it)}</span>`, fn: () => openHunter({ it }) })),
       ...(me >= 0 && sim.nations[me].gems ? [{ html: `<b>เบิกอัญมณีจากคลังประเทศ</b><span>ในคลังมี ${sim.nations[me].gems} เม็ด</span>`, fn: () => order({ type: "gemOut", nation: me, n: sim.nations[me].gems }, x => { if (x.ok) h.gems += x.n; re("forge")(); }) }] : []), back]); }
   if (page && page.it) { const it = page.it, up = it.up || 0, again = () => { if (hero) hero.hp = Math.min(hero.hp, maxHp(act, hero)); saveBag(); openHunter({ it }); };
     return choose(`${it.name}`, `${itemText(it)} · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, [
@@ -2401,6 +2415,16 @@ const tchip = (text, cls = "") => `<span class="chip t ${cls}">${text}</span>`;
 const costChips = (c, nat = sim.nations[me]) => Object.entries(c).filter(([, v]) => v > 0).map(([k, v]) => chip(RES[k] ? RES[k][0] : "info", v, RES[k] ? RES[k][1] : k, (nat[k] || 0) < v ? "no" : "")).join("") || tchip("ไม่ใช้ของ");
 // ของไม่พอ: เหตุผลสั้น ๆ ไว้แสดงใต้ปุ่มที่กดไม่ได้
 const lack = (c, nat = sim.nations[me]) => { for (const [k, v] of Object.entries(c)) if (v > 0 && (nat[k] || 0) < v) return `${RES[k] ? RES[k][1] : k}ไม่พอ`; return ""; };
+// หน้าสร้าง: จัดอาคารเป็นหมวด · แถบสถานะใต้ชื่อบอกจำนวน ขั้นสูงสุด และอาคารที่ยังไม่มีคนประจำ (ไม่มีคนประจำ = ไม่ผลิต)
+const BGROUPS = [["บ้านและอาหาร", ["house", "well", "farm", "bakery", "store", "ranch"]], ["ผลิตและการค้า", ["quarry", "mine", "sawmill", "smith", "workshop", "healer", "market", "port"]],
+  ["ทหารและป้องกัน", ["camp", "dojo", "stable", "siege", "tower", "wall", "palisade", "gate", "pillar"]], ["ศรัทธา ปัญญา และความสุข", ["temple", "tavern", "monument", "academy", "town", "wonder"]]];
+const POSTED = new Set(["quarry", "mine", "smith", "healer", "market", "bakery", "academy"]);
+function bstat(kind, mine) {
+  const done = mine.filter(b => b.type === kind), sites = mine.length - done.length; if (!mine.length) return "";
+  const top = done.reduce((m, b) => Math.max(m, lv(b)), 0), idle = POSTED.has(kind) ? done.filter(b => !b.worker && !b.broken).length : 0, broken = done.filter(b => b.broken).length;
+  const bits = [done.length ? `มี ${done.length}${UPGRADABLE[kind] && top ? ` ${stars(top)}` : ""}` : "", sites ? `กำลังสร้าง ${sites}` : "", idle ? `<b class="warn">ขาดคนประจำ ${idle}</b>` : "", broken ? `<b class="warn">พัง ${broken}</b>` : ""].filter(Boolean);
+  return `<small class="bstat">${bits.join(" · ")}</small>`;
+}
 const stars = L => `<span class="stars" title="ระดับ ${L}">${"★".repeat(L)}<s>${"★".repeat(Math.max(0, 3 - L))}</s></span>`;
 const meter = (v, max, cls = "") => `<span class="meter ${cls}"><i style="width:${Math.max(0, Math.min(100, v / (max || 1) * 100)).toFixed(1)}%"></i></span>`;
 const num = v => { v = Math.floor(v); return Math.abs(v) < 10000 ? String(v) : (v / 1000).toFixed(Math.abs(v) < 100000 ? 1 : 0) + "k"; };
@@ -2498,13 +2522,13 @@ function openTab(k, s) {
     const rk = rulerRank(nat);
     if (sub === "land") {
       const here = regionAt(sim.world, Math.max(0, Math.min(n - 1, Math.floor((cv.width / 2 - cam.x) / cam.s))), Math.max(0, Math.min(n - 1, Math.floor((cv.height / 2 - cam.y) / cam.s)))), home = regionAt(sim.world, nat.cx, nat.cy), d2 = R => (R.x - nat.cx) ** 2 + (R.y - nat.cy) ** 2;
-      sec("world", "พื้นที่รอบเมือง", `แผ่นดินแบ่งเป็นพื้นที่ แต่ละพื้นที่มีของเด่นบนดิน 1 อย่าง และอาจมีแร่ใต้ดิน · สำรวจใต้ดินพื้นที่ละ ${SURVEY_COST} ทอง แล้วสร้างเหมืองลึกเพื่อขุด`, nat.gems ? chip("glory", nat.gems, "อัญมณี") : "");
+      sec("world", "พื้นที่รอบเมือง", `แผ่นดินแบ่งเป็นพื้นที่ แต่ละพื้นที่มีของเด่นบนดิน 1 อย่าง และอาจมีแร่ใต้ดิน · สำรวจใต้ดินพื้นที่ละ ${SURVEY_COST} ทอง แล้วสร้างเหมืองเหล็กแล้วอัปเป็นขั้น 2 เพื่อขุด`, nat.gems ? chip("glory", nat.gems, "อัญมณี") : "");
       if (nat.gems) note("good", `อัญมณี ${nat.gems} เม็ด`, "ขายได้เม็ดละ 60 ทอง และได้บารมี 1").appendChild(btn("ขายทั้งหมด", () => order({ type: "sellGems", nation: me, n: nat.gems }, say(r => `ขายอัญมณี ${r.n} เม็ด ได้ ${r.gold} ทอง`)), { cls: "go" }));
       for (const R of regions(sim.world).filter(R => R.surface).sort((a, b) => d2(a) - d2(b)).slice(0, 14)) {
         const sv = surveyed(nat, R.id), tag = R === home ? "เมืองหลวง" : R === here ? "กำลังดู" : `ห่าง ${Math.round(Math.sqrt(d2(R)))} ช่อง`;
         const d = note(R === home ? "good" : "", `${SURFACE[R.surface].name} <span class="tag">${tag}</span>`, `ใต้ดิน: ${sv ? (R.under ? UNDER[R.under].name : "ไม่มีแร่") : "ยังไม่สำรวจ"} · ${SURFACE[R.surface].desc}${sv && R.under ? " · " + UNDER[R.under].desc : ""}`);
         d.appendChild(look(R.x, R.y));
-        if (!sv) d.appendChild(btn(`สำรวจ ${ic("gold")}${SURVEY_COST}`, () => order({ type: "survey", nation: me, x: R.x, y: R.y }, say(r => r.under ? `พบ${r.name}ใต้ดิน สร้างเหมืองลึกได้` : "ใต้ดินพื้นที่นี้ไม่มีแร่")), { cls: "go", off: nat.gold < SURVEY_COST && "ทองไม่พอ" }));
+        if (!sv) d.appendChild(btn(`สำรวจ ${ic("gold")}${SURVEY_COST}`, () => order({ type: "survey", nation: me, x: R.x, y: R.y }, say(r => r.under ? `พบ${r.name}ใต้ดิน เหมืองเหล็กขั้น 2 ในพื้นที่นี้ขุดได้` : "ใต้ดินพื้นที่นี้ไม่มีแร่")), { cls: "go", off: nat.gold < SURVEY_COST && "ทองไม่พอ" }));
       }
     } else if (sub === "up") {
       sec("up", "อัปเกรด", `อัปเกรดได้ถึงระดับ 3 · ต้องมียศ${RULER[1].name}ขึ้นไป · ระดับ 3 ต้องค้นคว้า "${TECH.architecture.name}" ก่อน`);
@@ -2525,23 +2549,37 @@ function openTab(k, s) {
         [`${ic("auto")}ผู้ช่วย AI: ${AI_MODES[aiMode(nat)]}`, () => order({ type: "policy", nation: me, ai: (aiMode(nat) + 1) % 3 }, again), aiMode(nat) > 0]]);
     } else {
       sec("build", "สร้าง", "กด สร้าง แล้วแตะช่องว่างในเขตแดน (เส้นสีรอบเมือง) ชาวบ้านจะมาสร้างเอง · เลขสีทองมุมซ้ายคือจำนวนที่มีแล้ว · ระดับเมืองสูงขึ้น (แท็บปกครอง หน้าระดับเมือง) และวิทยาการปลดล็อกสิ่งก่อสร้างเพิ่ม", chip("crown", RULER[rk].name, "ยศของคุณ"));
-      const grid = add(el("div", "grid")), locked = [];
+      const locked = [];
       const card = (kind, d, lock) => {
-        const own = sim.buildings.reduce((a, b) => a + (b.nation === me && b.kind === kind && b.type !== "gone"), 0), cost = { wood: d.wood, stone: d.stone || 0, gold: d.gold || 0 }, why = lock || lack(cost), ok = "b" + kind;
+        const mine = sim.buildings.filter(b => b.nation === me && b.kind === kind && b.type !== "gone"), own = mine.length, cost = { wood: d.wood, stone: d.stone || 0, gold: d.gold || 0 }, why = lock || lack(cost), ok = "b" + kind;
         const desc = kind === "camp" ? `ผลิต${P.unit.name} เก็บได้ ${P.unit.cap} หน่วยต่อหลัง` : kind === "house" ? `รองรับประชากรเพิ่ม ${CFG.HOUSE_CAP + (P.hive || 0)} คน` : d.desc;
-        const c = el("div", "bcard" + (lock ? " locked" : "") + (infoOpen.has(ok) ? " open" : ""), `<img class="pic" src="${thumb(kind)}" alt=""><b>${bname(kind)}</b>${own ? `<em title="มีแล้ว">${own}</em>` : ""}<p>${desc}</p><div class="cost">${costChips(cost)}</div>`);
+        const c = el("div", "bcard" + (lock ? " locked" : "") + (infoOpen.has(ok) ? " open" : ""), `<img class="pic" src="${thumb(kind)}" alt=""><b>${bname(kind)}</b>${own ? `<em title="มีแล้ว">${own}</em>` : ""}<p>${desc}${UPGRADABLE[kind] ? `<br>ต่อขั้น: ${UPTEXT[kind]} (สูงสุด 3 ขั้น)` : ""}</p>${bstat(kind, mine)}<div class="cost">${costChips(cost)}</div>`);
         c.dataset.kind = kind;
         c.appendChild(btn("?", () => toggle(ok, c.classList.toggle("open")), { cls: "q", tip: "รายละเอียด" }));
         c.appendChild(btn(`${why ? "" : ic("build")}สร้าง`, () => setMode({ type: "build", kind }), { cls: "go", off: why }));
         return c;
       };
-      for (const [kind, d] of Object.entries(BUILD)) {
-        if ((kind === "farm" || kind === "bakery") && P.eat === 0) continue;             // เผ่าที่ไม่กินอาหารไม่ต้องมีไร่
-        const lock = d.rank && rk < d.rank ? `ต้องยศ${RULER[d.rank].name}` : d.tech && !knows(nat, d.tech) ? `ต้องวิจัย${TECH[d.tech].name}` : "";
-        if (lock) locked.push([kind, d, lock]); else grid.appendChild(card(kind, d, ""));
+      const seen = new Set(), groups = [...BGROUPS, ["อื่น ๆ", Object.keys(BUILD)]];
+      for (const [title, kinds] of groups) {
+        let g = null;
+        for (const kind of kinds) {
+          const d = BUILD[kind]; if (!d || seen.has(kind)) continue; seen.add(kind);
+          if ((kind === "farm" || kind === "bakery") && P.eat === 0) continue;             // เผ่าที่ไม่กินอาหารไม่ต้องมีไร่
+          const lock = d.rank && rk < d.rank ? `ต้องยศ${RULER[d.rank].name}` : d.tech && !knows(nat, d.tech) ? `ต้องวิจัย${TECH[d.tech].name}` : "";
+          if (lock) { locked.push([kind, d, lock]); continue; }
+          if (!g) { add(el("div", "bgroup", title)); g = add(el("div", "grid")); }
+          g.appendChild(card(kind, d, ""));
+        }
       }
+      add(el("div", "bgroup", "วางผังเมือง"));
+      const grid = add(el("div", "grid"));
       { const c = el("div", "bcard" + (infoOpen.has("broad") ? " open" : ""), `<img class="pic" src="${iconURL("road")}" alt=""><b>ถนนและสะพาน</b><p>คนเดินบนถนนเร็วขึ้น 50% และเส้นทางการค้าที่มีถนนเชื่อมได้ทองมากขึ้น · แตะจุดเริ่มแล้วแตะจุดปลาย ช่วงละไม่เกิน 40 ช่อง · ถนน 2 ช่องใช้ไม้ 1 หิน 1 · สะพานข้ามน้ำช่องละไม้ 4 หิน 2 (ช่วงละไม่เกิน 8 ช่อง)</p><div class="cost">${costChips({ wood: 1, stone: 1 })}${tchip("ต่อ 2 ช่อง")}</div>`);
         c.appendChild(btn("?", () => toggle("broad", c.classList.toggle("open")), { cls: "q", tip: "รายละเอียด" })); c.appendChild(btn(`${ic("road")}วางถนน`, () => setMode({ type: "road" }), { cls: "go" })); grid.appendChild(c); }
+      { const full = nat.zoneFull && sim.t - nat.zoneFull < 1440 * 2, cnt = [1, 2, 3].map(z => `${ZONES[z].name} ${zoneCount(nat, z)} ช่อง`).join(" · ");
+        const c = el("div", "bcard" + (infoOpen.has("bzone") ? " open" : ""), `<img class="pic" src="${iconURL("build")}" alt=""><b>ผังเขต</b><p>ทาสีเขตบนแผนที่ แล้วช่างจะสร้างเองเฉพาะในเขต: ${[1, 2, 3].map(z => `<span style="color:${ZONES[z].color}">■</span> ${ZONES[z].name} (${ZONES[z].desc})`).join(" · ")} · ยังไม่ทาเขตชนิดไหน ช่างก็สร้างแบบเดิมรอบเมืองหลวง · แตะมุมหนึ่งแล้วแตะมุมตรงข้าม ครั้งละไม่เกิน ${ZONE_SIDE}×${ZONE_SIDE} ช่อง ทาได้เฉพาะในเขตแดน</p><div class="cost">${tchip(cnt)}${full ? tchip("⚠ เขตบ้านเต็ม ทาเพิ่มให้เมืองโตต่อ") : ""}</div>`);
+        c.appendChild(btn("?", () => toggle("bzone", c.classList.toggle("open")), { cls: "q", tip: "รายละเอียด" }));
+        for (const z of [1, 2, 3]) c.appendChild(btn(`ทา${ZONES[z].name}`, () => setMode({ type: "zone", z }), { cls: "go" }));
+        c.appendChild(btn("ลบเขต", () => setMode({ type: "zone", z: 0 }))); grid.appendChild(c); }
       if (locked.length) {
         const open = infoOpen.has("city-locked");
         add(el("div", "more")).appendChild(btn(`${ic("lock")}${open ? "ซ่อนที่ยังล็อก" : `ยังล็อกอยู่ ${locked.length} อย่าง · แตะดู`}`, () => { toggle("city-locked", !open); again(); }, { on: open }));
@@ -2723,7 +2761,7 @@ function openTab(k, s) {
       sec("policy", `กฎหมาย ${Object.keys(Ls).length}/${LAW_MAX}`, "เปลี่ยนกฎหมายแล้วต้องรอ 2 วันจึงเปลี่ยนได้อีก", wait ? tchip(`เปลี่ยนได้ใน ${wait} ชม.`) : "");
       for (const k2 in LAWS) { const d = note(Ls[k2] ? "good" : "", `${LAWS[k2].name}${Ls[k2] ? " · ใช้อยู่" : ""}`, LAWS[k2].desc); d.appendChild(btn(Ls[k2] ? "ยกเลิก" : "ประกาศใช้", () => order({ type: "law", nation: me, law: k2 }, say(r => (r.on ? "ประกาศใช้แล้ว" : "ยกเลิกแล้ว"))), { cls: Ls[k2] ? "" : "go", off: wait > 0 ? `รออีก ${wait} ชม.` : !Ls[k2] && Object.keys(Ls).length >= LAW_MAX ? "ใช้ครบแล้ว" : "" })); }
       sec("trade", "ของฟุ่มเฟือย", `ราษฎรใช้ชนิดละ ${Math.max(1, Math.ceil(nat.pop / 20))} ต่อวัน ความสุข +1 ต่อชนิดที่มีพอ · ส่วนเกินขายเองได้ หรือขายผ่านเส้นทางการค้าได้ราคา 1.5 เท่า`, tchip(`มีพอ ${nat.lux || 0}/3`));
-      for (const k2 in LUX) { const have = Math.floor(nat[k2] || 0), d = note(have ? "good" : "", `${LUX[k2].name} ${have}`, `${k2 === "cloth" ? "คอกสัตว์ → โรงทอผ้า" : k2 === "wine" ? "อาหาร → โรงบ่มไวน์" : "เหมืองลึก (อัญมณี) → ร้านเพชรพลอย"} · ราคา ${LUX[k2].price} ทอง`); d.appendChild(btn("ขายทั้งหมด", () => order({ type: "sellLux", nation: me, good: k2, n: have }, say(r => `ขายได้ ${r.gold} ทอง`)), { cls: "go", off: !have && "ยังไม่มีของ" })); }
+      for (const k2 in LUX) { const have = Math.floor(nat[k2] || 0), d = note(have ? "good" : "", `${LUX[k2].name} ${have}`, `${k2 === "cloth" ? "คอกสัตว์ → โรงช่าง (ผ้า)" : k2 === "wine" ? "อาหาร → โรงช่าง (ไวน์)" : "เหมืองเหล็กขั้น 2 (อัญมณี) → โรงช่าง (เครื่องประดับ)"} · ราคา ${LUX[k2].price} ทอง`); d.appendChild(btn("ขายทั้งหมด", () => order({ type: "sellLux", nation: me, good: k2, n: have }, say(r => `ขายได้ ${r.gold} ทอง`)), { cls: "go", off: !have && "ยังไม่มีของ" })); }
       sec("glory", `ของวิเศษโบราณ ${(nat.relics || []).length}/${Object.keys(RELICS).length}`, "ทั้งโลกมีอย่างละชิ้นเดียว ได้จากซากโบราณ (แท็บกองทัพ หน้าแนวหน้า)");
       for (const k2 of nat.relics || []) note("good", RELICS[k2].name, RELICS[k2].desc);
     } else if (sub === "quest") {                     // ระดับเมือง 5 ขั้น (cityui.js)
@@ -2909,10 +2947,11 @@ function renderCard(force) {
       const mn = sim.nations[me], L = lv(b); why = rulerRank(mn) < 1 ? `ต้องยศ${RULER[1].name}` : L === 2 && !knows(mn, "architecture") ? `ต้องวิจัย${TECH.architecture.name}` : lack(c);
       acts.push({ label: `อัปเกรดเป็นระดับ ${L + 1}`, icon: "up", cls: "up main", off: why, fn: () => order({ type: "upgrade", nation: me, building: b.id }, r => { toast(r.ok ? `อัปเกรดเป็นระดับ ${r.lv} แล้ว` : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); renderCard(true); }) });
     }
+    if (mineB && b.type === "workshop") acts.push({ lab: "โรงช่างผลิต" }, { seg: Object.keys(MAKES).map(k => ({ label: MAKES[k], icon: "build", pressed: (b.make || "cloth") === k, fn: () => order({ type: "make", nation: me, building: b.id, make: k }, r => { toast(r.ok ? `เปลี่ยนเป็นผลิต${r.name}แล้ว` : r.error, r.ok ? "good" : "bad"); renderCard(true); }) })) });
     if (mineB && b.town) acts.push({ lab: "เมืองรองผลิต" }, { seg: Object.keys(TOWN_SPECS).map(k => ({ label: `${TOWN_SPECS[k].name} ${TOWN_SPECS[k].amt * lv(b)}/วัน`, icon: k, pressed: b.spec === k, fn: () => order({ type: "townSpec", nation: me, building: b.id, spec: k }, r => { toast(r.ok ? `เมืองรองเน้น${TOWN_SPECS[k].name} คาราวานจะขนของกลับเมืองหลวงทุกวัน` : r.error, r.ok ? "good" : "bad"); renderCard(true); }) })) });
     if (mineB && (b.broken || b.hp !== undefined)) acts.push({ label: b.broken ? "ซ่อม (ฟรี)" : "ซ่อมให้เต็ม (ฟรี)", icon: "build", cls: "go main", fn: () => order({ type: "repair", nation: me, building: b.id }, r => { toast(r.ok ? "ซ่อมเสร็จ กลับมาใช้งานได้แล้ว" : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); renderCard(); }) });
     if (mineB) acts.push({ label: "รื้อ", icon: "demolish", cls: "bad sm", fn: () => choose(`รื้อ${name}?`, "ได้ของคืนครึ่งราคา", [{ html: "<b>รื้อเลย</b>", cls: "bad", fn: () => order({ type: "demolish", nation: me, building: b.id }, r => { toast(r.ok ? "รื้อแล้ว" : r.error, r.ok ? "good" : "bad"); sel = null; renderCard(); }) }], () => {}) });
-    html += `<div class="acts" data-key="b${b.id}:${lv(b)}:${b.spec || ""}:${why}:${b.broken ? 1 : 0}${b.hp !== undefined ? 1 : 0}"></div>`;
+    html += `<div class="acts" data-key="b${b.id}:${lv(b)}:${b.spec || ""}${b.make || ""}:${why}:${b.broken ? 1 : 0}${b.hp !== undefined ? 1 : 0}"></div>`;
   } else {
     const nat = sim.nations[sel.id];
     const count = t => sim.buildings.filter(b => b.nation === nat.id && b.type === t).length;

@@ -30,7 +30,7 @@ const FEE = 0.1, MAX_TRADE = 0.2, LOOT_CAP = 0.15;
 export const have = (nat, g) => nat[g] || 0;
 const count = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type) k++; return k; };
 export const hasMarket = (s, nat) => s.buildings.some(b => b.nation === nat.id && b.type === "market");
-export const capacity = (s, nat) => { let c = 300 + (knows(nat, "logistics") ? 100 : 0); for (const b of s.buildings) if (b.nation === nat.id) { if (b.type === "store") c += 200 + 100 * (lv(b) - 1); else if (b.type === "granary") c += 150; } return c; };
+export const capacity = (s, nat) => { let c = 300 + (knows(nat, "logistics") ? 100 : 0); for (const b of s.buildings) if (b.nation === nat.id) { if (b.type === "store") c += 200 + 100 * (lv(b) - 1); } return c; };
 const season = s => Math.floor(s.t / (DAY * CFG.DAYS_PER_SEASON)) % 4;
 
 export function initEconomy(s) {

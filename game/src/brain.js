@@ -23,7 +23,7 @@ export function nextBuild(s, nat) {
     [nat.pop >= 16 && !has("sawmill"), "sawmill"],
     [nat.happy < 50 && count(s, nat, "tavern") < 2, "tavern"],
     [nat.stone >= 60 && !has("academy"), "academy"],
-    [(nat.food > 500 || nat.wood > 400) && !has("granary"), "granary"],
+    [(nat.food > 500 || nat.wood > 400) && count(s, nat, "store") < 2, "store"],
     [nat.pop >= 20 && !has("healer"), "healer"],
     [nat.gold >= 250 && nat.pop >= 24 && !has("dojo"), "dojo"],
     [nat.gold >= 300 && !nat.noPort && !has("port"), "port"],

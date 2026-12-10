@@ -221,6 +221,7 @@ export function heldSprite(it) {
 const ST = ["#3c3f48", "#5c606c", "#80848f", "#a6aab4", "#c8ccd4"].map(hex), ROOF = ["#5a1c12", "#8a3020", "#b84a2c", "#d86a40"].map(hex), TIM = ["#3a2412", "#5e3b24", "#8a5a34", "#b07c48"].map(hex);
 const frontCache = {};
 export function frontierArt(kind, color) {
+  if (kind === "workshop") kind = "weaver";             // โรงช่างในการ์ดและเมนูสร้าง
   const key = kind + color; if (frontCache[key]) return frontCache[key];
   const F = hex(color), FD = hex(shade(color, 0.6));
   const draw = {
