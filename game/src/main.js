@@ -1582,7 +1582,7 @@ function openHunter(page) {
   if (page && page.it) { const it = page.it, up = it.up || 0, again = () => { if (hero) hero.hp = Math.min(hero.hp, maxHp(act, hero)); saveBag(); openHunter({ it }); };
     return choose(`${it.name}`, `${itemText(it)} · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, [
       { html: up >= HN.MAX_UP ? "<b>ตีบวกถึง +10 แล้ว</b>" : `<b>ตีบวกเป็น +${up + 1}</b><span>${HN.upPrice(it)} ทอง · โอกาสสำเร็จ ${Math.round(HN.UP_CHANCE[up] * 100)}%</span>`, off: up >= HN.MAX_UP || B.gold < HN.upPrice(it), fn: () => { const x = HN.upgrade(B, it, act.rand()); toast(!x.ok ? x.error : x.win ? `สำเร็จ! เป็น +${x.up}` : `พลาด เหลือ +${x.up}`); sfx(x.win ? "build" : "error"); again(); } },
-      ...Object.entries(HN.GEMS).map(([k, g]) => ({ html: `<b>ฝัง${g[0]}</b><span>${g[1]} +${HN.gemBonus({ ...it, gem: k }, k)}${it.gem ? " (แทนเม็ดเดิม)" : ""} · ใช้อัญมณี 1 เม็ด</span>`, off: h.gems < 1 || it.gem === k, fn: () => { HN.socket(B, it, k); sfx("good"); again(); } })),
+      ...Object.entries(HN.GEMS).map(([k, g]) => ({ html: `<b>ฝัง${g[0]}</b><span>${k === "atk" && !HN.GEM_ATK[it.slot] ? `ชิ้นนี้นับเป็นชีวิต +${HN.gemBonus({ ...it, gem: k }, "hp")}` : `${g[1]} +${HN.gemBonus({ ...it, gem: k }, k)}`}${it.gem ? " (แทนเม็ดเดิม)" : ""} · ใช้อัญมณี 1 เม็ด</span>`, off: h.gems < 1 || it.gem === k, fn: () => { HN.socket(B, it, k); sfx("good"); again(); } })),
       { html: "<b>กลับ</b>", fn: () => openHunter("forge") }]); }
   const qs = HN.quests(B, sim.world.seed, sim.t), next = HN.HRANK_REP[r + 1], bk = HN.bountyKind(sim.world.seed, Math.floor(sim.t / CFG.DAY)), sets = HN.setsWorn(B);
   choose(`สมาคมนักล่า · ระดับ ${HN.HRANKS[r]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}`, `แต้มสมาคม ${h.rep}${next ? ` (ระดับถัดไป ${next})` : " (สูงสุด)"} · ล่าไปแล้ว ${h.kills} ตัว · ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50% แต้ม +2)${sets.length ? " · ชุด: " + sets.join(", ") : ""} · ระดับยิ่งสูงโจมตียิ่งแรง (+2% ต่อระดับ)`, [
@@ -2111,7 +2111,7 @@ function skDetail(i) {
     <p class="skdd">${skDescOf(def, i)}</p>
     <div class="sks big"><span class="ch"><small>แรง</small>${now.pow}%</span><span class="ch"><small>มานา</small>${now.mp}</span>${now.cd ? `<span class="ch"><small>พัก</small>${now.cd} วิ</span>` : ""}</div>
     <div class="skmx"><div><b>ดาวชำนาญ ${st}/5</b><span>${nextS ? `ใช้อีก ${nextS - n} ครั้งได้ดาวถัดไป` : "ครบ 5 ดาว แรงขึ้น 15%"}</span></div><i><u style="width:${nextS ? Math.round((n - prevS) / (nextS - prevS) * 100) : 100}%"></u></i></div>
-    <div class="skms">ระดับ 3: มานาลด 10% · ระดับ 6: แรงขึ้นอีก 10% · ระดับ 10: พักสั้นลงอีก 20%</div>
+    <div class="skms">ระดับ 3: มานาลด 10% · ระดับ 6: แรงขึ้นอีก 10% · ระดับ 10: พักสั้นลงอีก 7.5%</div>
     <div class="hm-h">แขนงวิวัฒน์ <small>${fdef && fcat !== cat ? `ในร่างแปลง "${fdef.name}" เป็น${SK.CAT_NAME[fcat]} ได้ผลตามหมวดนั้น · ` : ""}เปลี่ยนทางที่เลือกแล้วใช้ ${SK.BR_SWAP} ทอง</small></div>`;
   SK.BR_LV.forEach((lv, k) => {
     const row = el("div", "brrow" + (L >= lv ? "" : " lock")); row.innerHTML = `<span class="brlv">ระดับ<b>${lv}</b></span>`;
@@ -2140,7 +2140,7 @@ function brChoose(i, k, c) {
   toast(`${def.name}: แขนง "${b.name}"`, "good"); sfx("build"); saveBag(); badgeAt = 0; closeSkOv();
   if ($("hmenu").style.display === "flex") { openHero(); skBurst(i, "mile"); }
 }
-const nextUp = L => SK.MILESTONES[L + 1] ? `ระดับ ${L + 1}: ${SK.MILESTONES[L + 1]}` : `ระดับ ${L + 1}: แรงขึ้น 10% พักสั้นลง 3%`;
+const nextUp = L => SK.MILESTONES[L + 1] ? `ระดับ ${L + 1}: ${SK.MILESTONES[L + 1]}` : `ระดับ ${L + 1}: แรงขึ้น 10% พักสั้นลง 1.5%`;
 /* ---------- หน้าอุปกรณ์: ช่องที่ใส่ · ปุ่มลัด · กระเป๋าพร้อมเทียบกับของที่ใส่ · หน้ารายละเอียดเทียบทีละค่า ---------- */
 let gearSel = null, gearF = "all", gearTop = 0;
 function gearOpen(sel) { const b = $("hmbody"); gearTop = b.scrollTop; b._tab = null; gearSel = sel; openHero("gear"); }

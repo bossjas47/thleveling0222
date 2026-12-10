@@ -14,14 +14,14 @@ export const STATS = {
   int: ["สติปัญญา", "ดาเมจเวทของตีปกติและสกิล +1.5% · มานา +6 ฟื้นมานาระหว่างสู้เร็วขึ้น · สถานะ โซน บัฟนานขึ้น ใช้มานาน้อยลง พักสกิลสั้นลง"],
   per: ["ประสาทสัมผัส", "คริ +0.3% แรงคริ +0.8% · รัศมีสกิลกว้างขึ้น · ตีปกติมีโอกาสติดสถานะประจำสาย · ทองจากการล่า +1%"],
 };
-export const STAT_SOFT = 60, STAT_SOFT2 = 150, eff = n => (n <= STAT_SOFT ? n : n <= STAT_SOFT2 ? STAT_SOFT + (n - STAT_SOFT) * 0.7 : 123 + (n - STAT_SOFT2) * 0.45);
+export const STAT_SOFT = 60, STAT_SOFT2 = 150, eff = n => (n <= STAT_SOFT ? n : n <= STAT_SOFT2 ? STAT_SOFT + (n - STAT_SOFT) * 0.7 : 123 + (n - STAT_SOFT2) * 0.25);
 export const MS_AT = [50, 100, 150];
 // ขีดทะลุ: ลงแต้มจริงถึง 50/100/150 (ไม่นับลดทอน)
 export const MILES = {
-  str: [["หมัดหนัก", "จังหวะสุดท้ายของชุดตีปกติทำให้ศัตรูทั่วไปล้ม 0.5 วิ"], ["แรงกดทับ", "ตีผลึกโล่และหอรบแรงขึ้น 30% ตีหัวหน้าและบอสแรงขึ้น 10%"], ["ฟาดซ้ำ", "ตีปกติมีโอกาส 10% ฟาดซ้ำทันทีฟรี"]],
+  str: [["หมัดหนัก", "จังหวะสุดท้ายของชุดตีปกติทำให้ศัตรูทั่วไปล้ม 0.5 วิ"], ["แรงกดทับ", "ตีผลึกโล่และหอรบแรงขึ้น 30% ตีหัวหน้าและบอสแรงขึ้น 10%"], ["ฟาดซ้ำ", "ตีปกติมีโอกาส 10% ฟาดซ้ำทันทีฟรี (แรงครึ่งหนึ่ง)"]],
   vit: [["กายไม่ล้ม", "ไม่ช้าลงจากเวทน้ำแข็งและใยของศัตรู"], ["เลือดเหล็ก", "ฟื้นเลือด 0.5% ต่อวินาทีแม้กำลังสู้"], ["ปราการเนื้อ", "ดาเมจครั้งเดียวที่เกิน 20% ของเลือดสูงสุด ส่วนที่เกินลดลงครึ่ง"]],
   agi: [["ภาพติดตา", "แดชทิ้งภาพติดตาให้ศัตรูตีหลอก (ทุก 4 วิ)"], ["โลกเชื่องช้า", "ศัตรูง้างนานขึ้นอีก 15% หลบฉิวเฉียดแล้วตีครั้งถัดไปแรง +30%"], ["ก้าวไร้เงา", "แดชผ่านศัตรูทำดาเมจ 80% ของพลังโจมตี"]],
-  int: [["จิตตั้งมั่น", "สกิลแรกหลังไม่ได้ร่ายมา 5 วิ แรงขึ้น 20%"], ["ธารมานาไหลกลับ", "สกิลที่โดนศัตรูคืนมานา 10% ของที่ใช้"], ["ร่ายซ้อน", "ทุกสกิลที่ 5 ไม่ใช้มานาและไม่ติดพัก"]],
+  int: [["จิตตั้งมั่น", "สกิลแรกหลังไม่ได้ร่ายมา 5 วิ แรงขึ้น 20%"], ["ธารมานาไหลกลับ", "สกิลที่โดนศัตรูคืนมานา 10% ของที่ใช้"], ["ร่ายซ้อน", "ทุกสกิลที่ 5 ไม่ใช้มานาและพักสั้นลงครึ่งหนึ่ง"]],
   per: [["ตาเห็นจุดอ่อน", "ศัตรูที่กำลังง้างมีจุดอ่อนเรืองแสง ตีตอนนั้นติดคริแน่นอน"], ["สัมผัสภัย", "วงเตือนของศัตรูอยู่นานขึ้นอีก 0.3 วิ"], ["นัยน์ตานักล่า", "ตีคริแล้วเป้ารับดาเมจ +8% นาน 3 วิ"]],
 };
 export const msOn = (h, k, i) => ((h && h.st && h.st[k]) || 0) >= MS_AT[i];
@@ -121,7 +121,9 @@ export const SETS = [
 export const GEMS = { atk: ["ทับทิม", "โจมตี"], hp: ["ไพลิน", "ชีวิต"], def: ["มรกต", "กันภัย"] };
 export const MAX_UP = 10, UP_CHANCE = [1, 1, 1, 0.85, 0.7, 0.55, 0.45, 0.35, 0.25, 0.2];
 export const upPrice = it => 25 * ((it.up || 0) + 1) * (it.q + 1);
-export const gemBonus = (it, key) => (it.gem !== key ? 0 : key === "atk" ? 3 + Math.round((it.lvl || 1) * 0.8) : key === "hp" ? 15 + (it.lvl || 1) * 4 : 2 + Math.round((it.lvl || 1) * 0.4));
+export const GEM_ATK = { weapon: 1, off: 1, gloves: 1 };     // ทับทิมให้โจมตีเฉพาะอาวุธและถุงมือ · ชิ้นอื่นนับเป็นไพลิน (ชีวิต)
+const gemOf = it => (it.gem === "atk" && it.slot && !GEM_ATK[it.slot] ? "hp" : it.gem);
+export const gemBonus = (it, key) => (gemOf(it) !== key ? 0 : key === "atk" ? 3 + Math.round((it.lvl || 1) * 0.8) : key === "hp" ? 15 + (it.lvl || 1) * 4 : 2 + Math.round((it.lvl || 1) * 0.4));
 export const itemStat = (it, key) => Math.round((it[key] || 0) * (1 + 0.05 * (it.up || 0))) + gemBonus(it, key);
 
 export const ACH = [
@@ -207,11 +209,13 @@ const setCount = bag => { const c = [0, 0, 0, 0]; for (const s in bag.eq || {}) 
 const setK = (bag, i) => { const c = setCount(bag)[i]; return c >= 3 ? 2 : c >= 2 ? 1 : 0; };
 export const setsWorn = bag => setCount(bag).map((c, i) => (c >= 2 ? `${SETS[i].name} ${c} ชิ้น` : "")).filter(Boolean);
 const adv = (h, cls) => (h.adv[cls] ? ADV[cls][h.adv[cls] - 1] : null);
+export const ADV_ATK = 0.55;                          // โบนัสโจมตีจากคลาสขั้นสูงทุกขั้นรวมกัน คิด 55%
 function advSum(h, cls) {                              // รวมค่าทุกขั้นที่เลื่อนแล้ว (บวกกันก่อนแล้วค่อยคูณ)
   const a = adv(h, cls); if (!a) return {};
   const t = Math.min(3, (h.adt && h.adt[cls]) || 1), all = [a]; for (let i = 0; i < t - 1 && ADV2[cls]; i++) all.push(ADV2[cls][h.adv[cls] - 1][i]);
   const o = { atk: 1, hp: 1, speed: 1, crit: 0, taken: 1, cd: 1 };
   for (const x of all) { if (x.atk) o.atk += x.atk - 1; if (x.hp) o.hp += x.hp - 1; if (x.speed) o.speed += x.speed - 1; if (x.crit) o.crit += x.crit; if (x.taken) o.taken -= 1 - x.taken; if (x.cd) o.cd -= 1 - x.cd; }
+  o.atk = 1 + (o.atk - 1) * ADV_ATK;
   return o;
 }
 export const advOf = (bag, cls) => adv(H(bag), cls);
@@ -227,12 +231,12 @@ export function mods(bag, cls) {
     hp: 1 + F.hp + ((a.hp || 1) - 1) + king + ach + G.hpp / 100 + P("hp"),
     speed: Math.max(0.5, 1 + F.move + ((a.speed || 1) - 1) + G.swift / 100 + P("spd")),
     crit: Math.max(0, Math.min(0.4, F.crit + (a.crit || 0) + setK(bag, 0) * SETS[0].crit + G.crit / 100 + Math.max(0, P("crit"))) + Math.min(0, P("crit"))),
-    critMul: Math.min(2.3, 1.5 + F.cdmg + G.cdmg / 100) + P("cdmg"),
+    critMul: Math.min(2.5, Math.min(2.3, 1.5 + F.cdmg + G.cdmg / 100) + P("cdmg")),
     exec: 1 + 0.08 * R("exec"),
     taken: Math.max(0.5, 1 - F.taken - P("dr") - (1 - (a.taken || 1)) - setK(bag, 1) * SETS[1].taken - G.tough / 100),
     leech: P("leech") * (R("kBlood") ? 2 : 1) + G.leech / 100,
     cd: Math.max(0.5, 1 - F.cd - P("cd") - (1 - (a.cd || 1)) - setK(bag, 2) * SETS[2].cd - G.haste / 100 - (G.sp.focus || 0)),
-    skill: 1 + P("sp"), phys: F.phys, mag: F.mag, F, atkSpd: 1 + F.aspd,
+    skill: 1 + P("sp") * 0.5, phys: F.phys, mag: F.mag, F, atkSpd: 1 + F.aspd,
     potion: 1 + P("pot"), xp: 1 + P("xp") + G.xp / 100, gold: 1 + F.gold + G.gold / 100 + P("gold"), sp: G.sp,
     second: R("second") ? [0, 180, 120, 60][Math.min(3, R("second"))] : 0,
     boss: 1 + P("boss"), loot: 1 + P("loot"), mount: 1 + P("mount"), ahp: Math.max(0.3, 1 + P("ahp")), aatk: 1 + P("aatk") + F.sAtk, aspd: 1 + P("aspd") + F.sSpd, so: S,

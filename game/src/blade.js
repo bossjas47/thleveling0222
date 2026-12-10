@@ -23,7 +23,7 @@ export function wmAdd(h, cls, n) {
 export const WS_MAX = 5, WS_BR_LV = 3;
 export const WS_BR = [
   null,
-  { name: "คมกริบ", desc: "แรงขึ้นอีก 25%" },
+  { name: "คมกริบ", desc: "แรงขึ้นอีก 8%" },
   { name: "ไวดั่งลม", desc: "พักสั้นลง 25% ใช้มานาน้อยลง 25%" },
   { name: "ประทับสถานะ", desc: "ใส่สถานะประจำสายของคุณ (เปิดคอมโบ) ถ้าท่ามีสถานะอยู่แล้ว ศัตรูขยับไม่ได้นานขึ้น 50%" },
 ];
@@ -45,8 +45,8 @@ export function wsReset(h, cls) { if (h.ws) delete h.ws[cls]; if (h.wb) delete h
 const MULTI = { arc: 1, circle: 1, chain: 1, wave: 1, rain: 1, shot: 1 };
 // ท่าหลังรวมระดับและแขนง: pk = ตัวคูณแรง, ck = ตัวคูณพัก, mk = ตัวคูณมานา, d = นิยามท่าที่ปรับแล้ว
 export function wsMod(h, cls, j, d, pathSt) {
-  const L = wsLv(h, cls, j), b = wsBr(h, cls, j), o = { L, b, pk: 1 + 0.1 * L, ck: 1 - 0.04 * L, mk: 1, d };
-  if (b === 1) o.pk *= 1.25;
+  const L = wsLv(h, cls, j), b = wsBr(h, cls, j), o = { L, b, pk: 1 + 0.06 * L, ck: 1 - 0.04 * L, mk: 1, d };
+  if (b === 1) o.pk *= 1.08;
   if (b === 2) { o.ck *= 0.75; o.mk = 0.75; }
   if (L >= WS_MAX || b === 3) {
     const q = { ...d };

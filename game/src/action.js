@@ -81,6 +81,7 @@ const allyDef = (a, u) => { const so = SO(a); let k = Math.max(0.3, 1 + (so.ahp 
 const instMod = a => (a.cave && a.cave.inst && a.cave.inst.mod) || "";
 // ค่าสถานะ: ผลรวม (คำนวณใหม่ทุกเฟรม) · ขีดทะลุของค่า k ขั้น i
 const SF = a => a.sf || (a.sf = statFx(H(a.bag).st));
+export const PVP_CAP = 0.35, CD_FLOOR = 0.5, cdFloor = k => Math.max(CD_FLOOR, k);      // คูลดาวน์รวมทุกแหล่งลดได้ไม่เกินครึ่งของค่าเดิม
 const MS = (a, k, i) => msOn(a.bag && a.bag.h, k, i);
 const phOf = (a, p) => (a.form ? 0.8 : CLS_PH[p.cls] === undefined ? 1 : CLS_PH[p.cls]);
 export const heroMods = (a, p) => M(a, p);
@@ -548,7 +549,10 @@ export function hit(a, m, dmg, kx, ky) {
   a.dealt += dmg;
   if (cx && cx.ls && p.hp > 0) { const mh = maxHp(a, p), g = Math.min(dmg * cx.ls, mh * 0.12 - (cx.lsAcc || 0)); if (g >= 1) { cx.lsAcc = (cx.lsAcc || 0) + g; p.hp = Math.min(mh, p.hp + g); } }   // แขนงดูดวิญญาณ
   if (m.pvp) {                                       // คู่ต่อสู้เป็นผู้เล่นอีกคน: ส่งความเสียหายไปให้เครื่องเขาตัดสิน ไม่ฆ่าที่นี่
-    if (a.byAlly) dmg = Math.max(1, Math.round(dmg * PVP_ALLY)); m.pvpDmg = (m.pvpDmg || 0) + dmg; m.flash = 0.14;
+    if (a.byAlly) dmg = Math.max(1, Math.round(dmg * PVP_ALLY));
+    { const cap = Math.max(1, Math.round((m.max || 100) * PVP_CAP)), id = cx ? cx.r0 || cx.id : 0;      // ดาเมจต่อการร่ายหนึ่งครั้ง (หรือตีปกติหนึ่งที) ไม่เกินสัดส่วนเลือดสูงสุดของเป้า
+      if (id) { if (!m.pvC || m.pvC.id !== id) m.pvC = { id, n: 0 }; dmg = Math.max(0, Math.min(dmg, cap - m.pvC.n)); m.pvC.n += dmg; } else dmg = Math.min(dmg, Math.round(cap * 0.5)); if (dmg <= 0) return; }
+    m.pvpDmg = (m.pvpDmg || 0) + dmg; m.flash = 0.14;
     say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), "#ffb0a0");
     a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx) });
     return;
@@ -763,7 +767,7 @@ function finisher(a, m, st, dmg) {
   say(a, m.x, m.y - 2.3, `${S.fin}!`, S.color); a.finT = a.now + 1.4; a.finName = S.fin; a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 1.3 });
   if (st.k === "frozen" || st.k === "burn") { a.proc = true; for (const o of a.monsters) if (o !== m && o.hp > 0 && Math.hypot(o.x - m.x, o.y - m.y) < 2.6) hit(a, o, dmg * 0.5, 0, 0); a.proc = false; a.events.push({ type: st.k === "frozen" ? "frost" : "firestorm", x: m.x, y: m.y, size: 2.6 }); return pvpK(1.2, pv); }
   if (st.k === "air") { if (!pv) m.cc = (m.cc || 0) + 0.6; return pvpK(1.15, pv); }
-  if (st.k === "poison") { if (m.dot) m.dot.d *= 2; return pvpK(1.15, pv); }
+  if (st.k === "poison") { if (m.dot && (m.dot.x || 0) < 2) { m.dot.d *= 2; m.dot.x = (m.dot.x || 0) + 1; } return pvpK(1.15, pv); }
   if (st.k === "curse") { if (p) p.hp = Math.min(maxHp(a, p), p.hp + Math.round(dmg * (pv ? 0.15 : 0.3))); return pvpK(1.15, pv); }
   return pvpK(1.2, pv);                              // ตรึง ล้ม มึน: ตีซ้ำแรงขึ้น
 }
@@ -837,7 +841,7 @@ function attack(a) {
       a.seq.push({ t: 0.15, cx: null, f: () => { const h = a.hero; if (!h || T.hp <= 0) return; const dx = T.x - h.x, dy = T.y - h.y, q = Math.hypot(dx, dy) || 1; if (q > k.range + 1.5) return; hit(a, T, pw * 2, dx / q, dy / q); say(a, T.x, T.y - 1.9, "ปิดฉาก!", "#ff9a6a"); a.events.push({ type: "slash", x: T.x, y: T.y - 0.4, ang: 0.8, size: 1.4 }, { type: "slash", x: T.x, y: T.y - 0.4, ang: -0.8, size: 1.4 }); } }); }
   }
   if (MS(a, "str", 2) && a.rand() < 0.1) a.seq.push({ t: 0.12, cx: null, f: () => { const h = a.hero; if (!h) return; say(a, h.x, h.y - 1.9, "ฟาดซ้ำ!", "#ffb08a");    // ฟาดซ้ำ
-    if (k.kind === "shot") shoot(a, dir, pw, c, p.cls); else { sweep(a, h.x, h.y, k.range, pw, dir, k.arc); a.events.push({ type: "slash", x: h.x + a.face.x * 0.8, y: h.y - 0.4 + a.face.y * 0.8, ang: dir + 0.5, size: k.range }); } } });
+    if (k.kind === "shot") shoot(a, dir, pw * 0.5, c, p.cls); else { sweep(a, h.x, h.y, k.range, pw * 0.5, dir, k.arc); a.events.push({ type: "slash", x: h.x + a.face.x * 0.8, y: h.y - 0.4 + a.face.y * 0.8, ang: dir + 0.5, size: k.range }); } } });
   if (sp.twin && a.rand() < sp.twin) {                                                             // ธนู: ลูกซ้อน
     if (k.kind === "shot") shoot(a, dir + 0.12, pw * 0.6, c, p.cls); else sweep(a, p.x, p.y, k.range, pw * 0.6, dir, k.arc);
     say(a, p.x, p.y - 1.6, "ซ้ำ!", "#9fe8ff");
@@ -849,7 +853,7 @@ function skill(a) {
   const tgt = nearest(a, Math.max(sk.radius, 7));
   if (tgt && sk.type !== "heal" && sk.type !== "guard" && sk.type !== "spin") { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
   const dir = Math.atan2(a.face.y, a.face.x);
-  a.skillCd = sk.cd * skillCd(a.sim.nations[p.nation], CLS) * M(a, p).cd * skCdK(SL); a.swing = 0.3; a.calm = 0;
+  a.skCdB = sk.cd; a.skCdK = skillCd(a.sim.nations[p.nation], CLS) * M(a, p).cd * skCdK(SL); a.skillCd = sk.cd * cdFloor(a.skCdK); a.swing = 0.3; a.calm = 0;
   say(a, p.x, p.y - 1.7, sk.name, "#ffe9a0");
   switch (sk.type) {
     case "spin": sweep(a, p.x, p.y, sk.radius, dmg); a.events.push({ type: "slash", x: p.x, y: p.y - 0.4, ang: dir, size: sk.radius * 1.5 }, { type: "slash", x: p.x, y: p.y - 0.4, ang: dir + Math.PI, size: sk.radius * 1.5 }); break;
@@ -1364,8 +1368,8 @@ function tryCast(a, i) {
   if (focus) { cx.mul = (cx.mul || 1) * 1.2; say(a, p.x, p.y - 2.6, "จิตตั้งมั่น!", "#c9b8ff"); }
   if (a.medNext) { cx.mul = (cx.mul || 1) * a.medNext; a.medNext = 0; }       // สมาธิ Lv2: สกิลถัดไปแรงขึ้น
   const s0 = a.shots.length, z0 = a.zones.length, al0 = a.allies.length, b0 = cat === "buff" ? { ...a.buff, guard: a.guard } : null;
-  if (i === CLS) { skill(a); if (bm.cd) a.skillCd *= 0.78; a.skillCd = castFx(a, a.skillCd); }
-  else { if (!pathSkill(a, i)) { a.rm = null; a.ctx = null; return false; } cds[i] = castFx(a, def.cd * skillCd(a.sim.nations[p.nation], i) * M(a, p).cd * skCdK(L) * (bm.cd ? 0.78 : 1)); }
+  if (i === CLS) { a.skCdB = 0; skill(a); a.skillCd = a.skCdB ? castFx(a, a.skCdB, a.skCdK * (bm.cd ? 0.78 : 1)) : castFx(a, a.skillCd, 1); }
+  else { if (!pathSkill(a, i)) { a.rm = null; a.ctx = null; return false; } cds[i] = castFx(a, def.cd, skillCd(a.sim.nations[p.nation], i) * M(a, p).cd * skCdK(L) * (bm.cd ? 0.78 : 1)); }
   tagCast(a, cx, s0, z0);
   for (let k = z0; k < a.zones.length; k++) { const z = a.zones[k]; z.life *= 1 + sf.dur; z.max *= 1 + sf.dur; }      // สติปัญญา: โซนอยู่นานขึ้น
   for (let k = al0; k < a.allies.length; k++) { const u = a.allies[k]; if (Number.isFinite(u.life)) u.life *= 1 + sf.dur; }
@@ -1381,7 +1385,7 @@ function tryCast(a, i) {
   a.ctx = null; chainStep(a, i === CLS ? "w0" : "p" + i);
   { const r = SO(a).r; let pay = cost;                                    // ผังวิญญาณ: เวทโลหิต วงจรมานา สะท้อนเวท
     if (a.mp < cost && r.kSang) { const hp = Math.round((cost - a.mp) * 2); p.hp = Math.max(1, p.hp - hp); pay = a.mp; say(a, p.x, p.y - 1.7, `-${hp} เลือดแทนมานา`, "#ff8a8a"); }
-    if (free) { pay = 0; if (i === CLS) a.skillCd = 0; else cds[i] = 0; say(a, p.x, p.y - 2.9, "ร่ายซ้อน! ไม่ใช้มานา ไม่ติดพัก", "#c9b8ff"); }
+    if (free) { pay = 0; if (i === CLS) a.skillCd *= 0.5; else cds[i] *= 0.5; say(a, p.x, p.y - 2.9, "ร่ายซ้อน! ไม่ใช้มานา พักครึ่งเดียว", "#c9b8ff"); }
     a.castC = (a.castC || 0) + 1; a.lastCast = a.now; a.castG = a.now + 0.8;
     if (fu && def.type !== "execute" && !(a.buff.bmoon > 0)) a.fury = Math.max(0, (a.fury || 0) - fu);   // จันทร์เลือด: ความคลั่งไม่ลด
     a.mp = Math.max(0, a.mp - pay); if (r.cycle) a.mp = Math.min(manaMax(a.bag, p.lvl), a.mp + cost * 0.08 * Math.min(2, r.cycle));
@@ -1416,8 +1420,8 @@ function mastery(a, i, n) {
   say(a, p.x, p.y - 3, `ชำนาญ ${"★".repeat(st)}`, "#ffd24a"); a.events.push({ type: "levelup", x: p.x, y: p.y });
   if (a.onMastery) a.onMastery(i, st);
 }
-function castFx(a, cd) {                             // ผลของรูนหลังใช้สกิล: พักสั้นลง เสียงสะท้อน ฟื้นเลือด แตกกระจาย ระเบิดวง
-  const p = a.hero, r = a.rm; a.rm = null; a.mounted = false; cd *= r.cd;
+function castFx(a, base, k) {                             // ผลของรูนหลังใช้สกิล: พักสั้นลง เสียงสะท้อน ฟื้นเลือด แตกกระจาย ระเบิดวง
+  const p = a.hero, r = a.rm; a.rm = null; a.mounted = false; let cd = base * cdFloor(k * r.cd);
   if (r.echo && a.rand() < r.echo) { cd = 0.4; say(a, p.x, p.y - 2.2, "เสียงสะท้อน", "#9fe8ff"); }
   if (r.vamp) p.hp = Math.min(maxHp(a, p), p.hp + Math.round(maxHp(a, p) * r.vamp));
   if (r.split) { const t = nearest(a, 8) || p, d = power(a, p) * 0.35; for (let k = 0; k < 3; k++) { const x = t.x + Math.cos(k * 2.09 + a.now) * 1.6, y = t.y + Math.sin(k * 2.09 + a.now) * 1.6; sweep(a, x, y, 1.7, d); a.events.push({ type: "blast", x, y, size: 1.5 }); } }
@@ -1453,7 +1457,7 @@ function wcast(a, j) {
   chainStep(a, "w" + j); a.castG = a.now + 0.8; a.swing = 0.3; a.calm = 0;
   doW(a, d, base);
   say(a, p.x, p.y - 1.9, d.name, "#ffe9a0");
-  cds[j - 1] = castFx(a, d.cd * skillCd(nat, CLS) * M(a, p).cd * skCdK(L) * wm.ck);
+  cds[j - 1] = castFx(a, d.cd, skillCd(nat, CLS) * M(a, p).cd * skCdK(L) * wm.ck);
   a.ctx = null; a.mp = Math.max(0, a.mp - cost); mastery(a, CLS, 0.5); return true;
 }
 function doW(a, d, base) {
