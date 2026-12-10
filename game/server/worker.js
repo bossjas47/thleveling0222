@@ -250,11 +250,18 @@ export class World extends DurableObject {
     const h = b.h && typeof b.h === "object" ? keep(b.h, 60000) : null; if (h) bag.h = h; else if (old && old.h) bag.h = old.h;
     if (b.pet && typeof b.pet === "object" && typeof b.pet.kind === "string") bag.pet = { kind: b.pet.kind.slice(0, 16), lvl: int(b.pet.lvl, 1, MAXL + 20), max: int(b.pet.max, 1, 1e6), dmg: clamp(Number(b.pet.dmg) || 1, 1, 1e5) };
     for (const slot of ["weapon", "off", "helm", "armor", "gloves", "boots", "charm", "charm2"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === (slot === "charm2" ? "charm" : slot === "off" ? "weapon" : slot) && (slot !== "off" || offOK(it))) bag.eq[slot] = it; }   // มือรองรับเฉพาะดาบสั้น
+    // ของที่เพิ่มมาในรอบหลัง: หินมานา ร่างกาย ยาคืนร่าง ปาร์ตี้ฮันเตอร์ หินรูนบอส ทำเนียบทหารและอาวุธของทหาร (จำกัดขนาด)
+    const soul = q => ({ id: int(q.id, 1, 1e9), nm: String(q.nm || "").slice(0, 18), tr: String(q.tr || "").slice(0, 8), mo: int(q.mo, 0, 100), k: int(q.k, 0, 1e7), rk: String(q.rk || "none").slice(0, 8) });
+    if (Array.isArray(b.ms)) bag.ms = [0, 1, 2, 3, 4, 5].map(k => int(b.ms[k], 0, 1e6)); else if (old && old.ms) bag.ms = old.ms;
+    bag.rg = int(b.rg, 0, 99);
+    for (const k of ["bd", "hp", "hi", "br"]) { const v = b[k] && typeof b[k] === "object" ? keep(b[k], 6000) : null; if (v) bag[k] = v; else if (old && old[k]) bag[k] = old[k]; }
+    if (b.so && typeof b.so === "object") { const S = b.so, c = {}; let n = 0; for (const k of Object.keys(S.c && typeof S.c === "object" ? S.c : {})) if (n++ < 300 && S.c[k] && typeof S.c[k] === "object") c[int(k, 0, 1e9)] = soul(S.c[k]); bag.so = { n: int(S.n, 1, 1e9), tr: (Array.isArray(S.tr) ? S.tr : []).slice(0, 80).map(q => (q && typeof q === "object" ? soul(q) : null)), c }; } else if (old && old.so) bag.so = old.so;
+    if (b.sw && typeof b.sw === "object") { bag.sw = {}; let n = 0; for (const k of Object.keys(b.sw)) { const it = n < 60 ? item(b.sw[k]) : null; if (it && it.slot === "weapon") { bag.sw[int(k, 1, 1e9)] = it; n++; } } } else if (old && old.sw) bag.sw = old.sw;
     pl.saveAt = now; pl.credit = 0; pl.debit = 0;
     // ลูกน้องถาวร: ทหารเงา ศพคืนชีพ โกเลม แมลงสาบ (เก็บเฉพาะค่าที่ใช้ และจำกัดจำนวน)
     const SUM = ["shadow", "undead", "golem", "roach", "fire"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 400).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
       const o = { sum: SUM.includes(u.sum) ? u.sum : "shadow", kind: u.kind.slice(0, 16), name: String(u.name || "").slice(0, 40), max: int(u.max, 1, 2e5), dmg: clamp(Number(u.dmg) || 1, 1, 2e4), speed: clamp(Number(u.speed) || 2.5, 0.5, 8) };
-      if (typeof u.tint === "string") o.tint = u.tint.slice(0, 12); if (u.dead) o.dead = true; if (u.in) o.in = true; if (u.lvl0) o.lvl0 = int(u.lvl0, 1, 300); if (u.elite) o.elite = true; return o; });
+      if (typeof u.tint === "string") o.tint = u.tint.slice(0, 12); if (u.dead) o.dead = true; if (u.in) o.in = true; if (u.lvl0) o.lvl0 = int(u.lvl0, 1, 300); if (u.elite) o.elite = true; if (u.so && typeof u.so === "object") o.so = soul(u.so); return o; });
     const f = d.fog, fog = f && typeof f.k === "string" && typeof f.d === "string" && f.d.length <= 4000 && /^[A-Za-z0-9+/=]*$/.test(f.d) ? { k: f.k.slice(0, 40), d: f.d } : pl.save && pl.save.fog ? pl.save.fog : undefined;   // แผนที่ที่สำรวจแล้ว
     return { bag, army, fog };
   }

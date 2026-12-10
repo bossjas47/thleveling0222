@@ -25,6 +25,7 @@ import * as PTS from "./parts.js";
 import * as ORE_FX from "../vendor/pixelfx/fx/pickups/mana-ore.js";
 import * as RUNE_FX from "../vendor/pixelfx/fx/pickups/rune-stone.js";
 import * as BR from "./bossrune.js";
+import * as SOLD from "./soldier.js";
 import { paint } from "./art.js";
 import { peril, cursed, pillars, GATE_RANKS, GATE_COLORS, gateLvl, gateMobs, gateNeed, GATE_T, GATE_LIVE, GATE_ZONE_R, GATE_MOB_X, GATE_RED_X, GATE_BOSS_HP, GATE_NODES, GATE_MINE_T, GATE_MINE_SOL, GATE_MINE_CIT, GATE_CIT_MAX, GATE_CIT_HP, gateStones, gateLeft, stonePrice, gateGold, gateEss, gateRep, gateGems, gateName, GATE_SETS, GATE_DAYS, PILLAR_R, CURSE_START, GATE_MOBS, DEEP_K } from "./peril.js";
 import { runs, partyHp, runName, RAIDS, RAID_MIN, RAID_HP, EVENT, EVENT_HP, EVENT_HIT } from "./party.js";
@@ -41,7 +42,7 @@ import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
 import * as SW from "./sword.js";
-import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, escort, special, slotInfo, brInfo, cloaked, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
+import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, escort, special, slotInfo, brInfo, cloaked, soRefresh, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded } from "./society.js";
 import { ic, iconURL } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
@@ -1034,6 +1035,32 @@ function hunterMenu() {
   if (act.cave) rows.unshift({ html: `<b>เรียกปาร์ตี้เข้ามาตอนนี้</b><span>อยู่ในเกตแล้ว ${huntersOut(act).length} คน</span>`, fn: () => { const n = hunJoin(); toast(n ? `ฮันเตอร์ ${n} คนเข้ามาแล้ว` : "ไม่มีฮันเตอร์ในปาร์ตี้ที่พร้อม", n ? "good" : "bad"); } });
   choose(`ฮันเตอร์ของเมือง · ปาร์ตี้ ${ids.length}/${HU.HUN_PARTY}`, `ประชาชนผู้ใหญ่ทุกคนคือฮันเตอร์ · ${cnt.map((n, r) => `${HU.H_RANKS[r]} ${n}`).join(" · ")} · แตะเพื่อเลือกเข้าปาร์ตี้ คนในปาร์ตี้ตามเข้าเกตเอง ปิดเกตแล้วได้ประสบการณ์ ล้มในเกตต้องพัก ${HU.HUN_REST} วัน`, rows.length ? rows : [{ html: "<b>ยังไม่มีผู้ใหญ่ในเมือง</b>", off: true }], () => {});
 }
+/* ---------- ทำเนียบทหาร: ทหารทุกตัวมีชื่อ นิสัย ขวัญ ตำแหน่ง อาวุธ (soldier.js) ---------- */
+act.onSoul = () => saveBag();
+function soldierList() {
+  const p = act.hero, out = []; if (!p) return out;
+  for (const u of act.army) out.push({ so: SOLD.soulOf(act.bag, u, p.nation), u, kind: u.kind, where: u.dead ? "ล้มอยู่" : u.in ? "อยู่ในร่าง" : act.allies.some(q => q.src === u) ? "ออกสนาม" : "รออยู่" });
+  const nat = me >= 0 ? sim.nations[me] : null, n = Math.min(rallyCap(act.bag), Math.max(nat ? nat.troops || 0 : 0, troopsOut(act)));
+  for (let i = 0; i < n; i++) out.push({ so: SOLD.rosterAt(act.bag, i, p.nation), ri: i, kind: "troop" + p.nation, where: act.allies.some(q => q.troop && q.ri === i) ? "ออกสนาม" : "อยู่ค่าย" });
+  const ord = { general: 0, guard: 1, captain: 2, none: 3 }; return out.sort((a, b) => ord[a.so.rk] - ord[b.so.rk] || b.so.k - a.so.k);
+}
+const soDone = msg => { soRefresh(act); saveBag(); if (msg) toast(msg, "good"); };
+function soldierOne(id) {
+  const e = soldierList().find(q => q.so.id === id); if (!e) return soldierMenu(); const so = e.so, B = act.bag, w = SOLD.wpnOf(B, so), T = SOLD.TRAITS[so.tr], M = SOLD.mult(B, so, SOLD.hasGeneral(B, act.army)), items = [];
+  items.push({ html: `<b>แต่งตั้งตำแหน่ง</b><span>ตอนนี้: ${SOLD.RANKS[so.rk].name} · ${SOLD.RANKS[so.rk].desc}</span>`, fn: () => choose(`แต่งตั้ง ${esc(so.nm)}`, "ได้ตำแหน่งแล้วขวัญขึ้น ถูกปลดเป็นพลทหารขวัญตก", SOLD.RANK_IDS.map(rk => ({ html: `<b>${so.rk === rk ? "✔ " : ""}${SOLD.RANKS[rk].name}</b><span>${SOLD.RANKS[rk].desc}</span>`, fn: () => { const why = SOLD.appoint(B, act.army, so, rk); if (why) toast(why, "bad"); else soDone(`${esc(so.nm)} เป็น${SOLD.RANKS[rk].name}แล้ว`); soldierOne(id); } })), () => soldierOne(id)) });
+  { const ws = B.items.map((it, i) => ({ it, i })).filter(q => q.it.slot === "weapon");
+    items.push({ html: `<b>ติดอาวุธ</b><span>${w ? `ถืออยู่: ${esc(w.name)} (ตี +${Math.round((w.atk || 0) * SOLD.WPN_K)})` : "ยังไม่มีอาวุธ"} · อาวุธในกระเป๋า ${ws.length} ชิ้น · ทหารได้ ${SOLD.WPN_K * 100}% ของพลังโจมตีอาวุธ</span>`, off: !ws.length, fn: () => choose(`ติดอาวุธให้ ${esc(so.nm)}`, "อาวุธเดิมของทหารจะกลับเข้ากระเป๋า · ทหารค่ายที่ตายจริง อาวุธหายไปด้วย", ws.map(q => ({ html: `<b>${esc(q.it.name)}</b><span>${GR.rankName ? GR.rankName(q.it.q) : ""} · พลังโจมตี ${q.it.atk || 0} → ทหารตี +${Math.round((q.it.atk || 0) * SOLD.WPN_K)}</span>`, fn: () => { const why = SOLD.arm(B, so, B.items.indexOf(q.it)); if (why) toast(why, "bad"); else soDone(`${esc(so.nm)} ถือ${q.it.name}แล้ว`); soldierOne(id); } })), () => soldierOne(id)) });
+    if (w) items.push({ html: "<b>ถอดอาวุธ</b><span>คืนเข้ากระเป๋า</span>", fn: () => { const why = SOLD.disarm(B, so); if (why) toast(why, "bad"); else soDone("ถอดอาวุธแล้ว"); soldierOne(id); } }); }
+  items.push({ html: "<b>ตั้งชื่อ</b><span>2 ถึง 18 ตัวอักษร</span>", fn: () => { const nm = window.prompt("ชื่อทหาร (2 ถึง 18 ตัวอักษร)", so.nm); if (nm) { const why = SOLD.rename(so, nm); if (why) toast(why, "bad"); else soDone("ตั้งชื่อแล้ว"); } soldierOne(id); } });
+  if (e.u && (e.u.sum === "undead" || e.u.sum === "shadow")) { const th = e.u.sum === "undead" ? "ถอนอันเดด" : "ถอนเงา", cit = e.u.pid !== undefined;
+    items.push({ html: `<b>${th}ตนนี้</b><span>${cit ? "เงาตนนี้เป็นประชาชนของเมือง ถอนจากตรงนี้ไม่ได้" : "ปล่อยให้สลายไป เอาคืนไม่ได้ · อาวุธที่ถืออยู่กลับเข้ากระเป๋า"}</span>`, off: cit, fn: () => choose(`${th} ${esc(so.nm)}?`, "สลายไปถาวร เอาคืนไม่ได้", [{ html: `<b>ยืนยัน${th}</b>`, fn: () => { if (SOLD.wpnOf(B, so)) SOLD.disarm(B, so, 99); const i = act.army.indexOf(e.u); if (i >= 0) act.army.splice(i, 1); for (let j = act.allies.length - 1; j >= 0; j--) if (act.allies[j].src === e.u) act.allies.splice(j, 1); SOLD.onFall(B, act.army, so, false); soDone(`${esc(so.nm)} สลายไปแล้ว`); soldierMenu(); } }], () => soldierOne(id)) }); }
+  choose(`${esc(SOLD.title(so))} · ${(MONSTERS[e.kind] || {}).name || e.kind}`, `นิสัย${T.name} (${T.desc}) · ขวัญ ${so.mo}/100 ${SOLD.mood(so)} (ตีแรง ×${SOLD.moK(so).toFixed(2)}) · สังหาร ${so.k} · ${e.where} · รวมโบนัส: พลังชีวิต ×${M.hp.toFixed(2)} ตีแรง ×${M.dmg.toFixed(2)}${M.add ? ` +${Math.round(M.add)}` : ""} เร็ว ×${M.sp.toFixed(2)}`, items, soldierMenu);
+}
+function soldierMenu() {
+  const all = soldierList(), B = act.bag, gen = all.find(q => q.so.rk === "general");
+  choose(`ทำเนียบทหาร · ${all.length} นาย`, `ทหารทุกตัวมีชื่อ นิสัย และขวัญของตัวเอง · ฆ่าศัตรูแล้วขวัญขึ้น เพื่อนล้มแล้วขวัญตก · แต่งตั้งได้: แม่ทัพ 1 องครักษ์ 2 หัวหน้าหน่วย 3 · ${gen ? `แม่ทัพ: ${gen.so.nm} (ทหารทุกตัวตีแรง +5%)` : "ยังไม่มีแม่ทัพ"}${all.length > 60 ? " · แสดง 60 นายแรก" : ""}`,
+    all.slice(0, 60).map(q => { const w = SOLD.wpnOf(B, q.so); return { html: `<b>${q.so.rk !== "none" ? "★ " : ""}${esc(SOLD.title(q.so))} · ${(MONSTERS[q.kind] || {}).name || q.kind}</b><span>นิสัย${SOLD.TRAITS[q.so.tr].name} · ขวัญ ${SOLD.mood(q.so)} · สังหาร ${q.so.k} · อาวุธ: ${w ? esc(w.name) : "ไม่มี"} · ${q.where}</span>`, fn: () => soldierOne(q.so.id) }; }), () => openHero("army"));
+}
 /* ---------- หินรูนบอส: สกิลพิเศษจากบอส (bossrune.js) · ภาพหิน = เอฟเฟกต์ pixelfx rune-stone อบเป็นรูป ---------- */
 const runeImgs = new Map();
 function runeImg(id) { let u = runeImgs.get(id);
@@ -1755,7 +1782,7 @@ function openHunter(page) {
   ], () => {});
 }
 $("bHunt").onclick = () => openHero();
-const armySave = () => act.army.filter(u => u.pid === undefined).slice(0, 400).map(u => ({ sum: u.sum, kind: u.kind, name: u.name, max: u.max, dmg: u.dmg, speed: u.speed, tint: u.tint, dead: u.dead, in: u.in, lvl0: u.lvl0, elite: u.elite }));    // เงาที่เป็นประชาชนไม่ต้องเก็บ สร้างใหม่จากคนในเมืองทุกครั้งที่สิงร่าง
+const armySave = () => act.army.filter(u => u.pid === undefined).slice(0, 400).map(u => ({ sum: u.sum, kind: u.kind, name: u.name, max: u.max, dmg: u.dmg, speed: u.speed, tint: u.tint, dead: u.dead, in: u.in, lvl0: u.lvl0, elite: u.elite, so: u.so }));    // เงาที่เป็นประชาชนไม่ต้องเก็บ สร้างใหม่จากคนในเมืองทุกครั้งที่สิงร่าง
 const saveBag = () => { if (net) net.save({ bag: act.bag, army: armySave(), fog: fogPack() }); };
 
 /* ---------- ระบบเสริม: ประตูมิติ ท้าทายประจำวัน ปริศนา ---------- */
@@ -2607,6 +2634,7 @@ const HPAGE = {
     body.appendChild(hmCard(iconURL("troop"), p.nation, `${U.name} ออกรบ ${out} หน่วย`, `<span class="lv">คำสั่ง: ${ORDERS[act.order] || ORDERS.follow}</span>`, "ทหารที่ล้มในการรบหายจากประเทศจริง · สั่งกลับค่ายแล้วคนที่เหลือกลับครบ · คีย์บอร์ดกด Y",
       out < want ? goBtn(out ? `เพิ่ม ${want - out}` : `รวมพล ${want}`, () => rallyNow(), "green") : out ? goBtn("กลับค่าย", () => { const k = disband(act); rallyOpen = false; toast(`ทหาร ${k} หน่วยกลับเข้าค่าย`); openHero(); }, "dark") : goBtn("ไม่มีทหาร", null, "", true)));
     if (out || act.allies.length) { const g = el("div", "hm-grid"); body.appendChild(g); for (const [k, name] of Object.entries(ORDERS)) g.appendChild(hmTile(ic(CMD_IC[k] || "move", 28), `${act.order === k ? "✔ " : ""}${name}`, ORDER_DESC[k], () => { if (cmdSet(k)) openHero(); })); }   // คำสั่งลูกน้อง 7 แบบ (คีย์ U)
+    { const g = el("div", "hm-grid"); body.appendChild(g); g.appendChild(hmTile(ic("rank", 28), "ทำเนียบทหาร", "ชื่อ นิสัย ขวัญ ตำแหน่ง และอาวุธของทหารทุกตัว", soldierMenu)); }
     const sum = Object.keys(SK.SUMS).find(k => SK.SUMS[k] === p.nation);
     if (sum) {
       if (sum === "shadow") shadeSync(act);

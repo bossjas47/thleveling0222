@@ -13,6 +13,7 @@ import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
 import { cursed, GATE_HP_K, GATE_BOSS_K } from "./peril.js";
 import * as BR from "./bossrune.js";
+import * as SOL from "./soldier.js";
 import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, mountGrant, SHADE_MOUNT, MOUNTS, weatherOf, WEATHER, crewOf } from "./extra.js";
 import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CAP, statFx, msOn, CLS_PH, NAT_PH } from "./hunter.js";
 import { legFx, makeLegend, rollLegend, shardOf } from "./legend.js";
@@ -188,7 +189,7 @@ export const troopsOut = a => a.allies.filter(u => u.troop).length;
 export function rally(a, n) {
   const p = a.hero; if (!p) return 0; const kind = "troop" + p.nation, def = MONSTERS[kind], k = 1 + 0.06 * (p.lvl - 1);
   let made = 0;
-  for (let i = troopsOut(a); i < n; i++, made++) { const an = i * 2.4, r = 1.6 + (i % 8) * 0.25; Object.assign(addAlly(a, kind, def.name, p.x + Math.cos(an) * r, p.y + Math.sin(an) * r, Math.round(def.hp * k), def.dmg * k, def.speed + 0.6, Infinity, def.tint), { troop: true }); }
+  for (let i = troopsOut(a); i < n; i++, made++) { const an = i * 2.4, r = 1.6 + (i % 8) * 0.25; const al = Object.assign(addAlly(a, kind, def.name, p.x + Math.cos(an) * r, p.y + Math.sin(an) * r, Math.round(def.hp * k), def.dmg * k, def.speed + 0.6, Infinity, def.tint), { troop: true }); let ri = 0; const used = new Set(a.allies.filter(q => q.troop && q.ri !== undefined).map(q => q.ri)); while (used.has(ri)) ri++; al.ri = ri; soField(a, al, SOL.rosterAt(a.bag, ri, p.nation)); }      // ทหารค่ายแต่ละคนมีตัวตนในทำเนียบ
   if (made) a.events.push({ type: "rally", x: p.x, y: p.y, size: 3 });
   return made;
 }
@@ -698,6 +699,7 @@ export function hit(a, m, dmg, kx, ky) {
   }
   if (!m.pvp && BR.BRUNES[m.kind]) { const r = BR.brDrop(a.bag, m.kind, a.rand); if (r) { say(a, p.x, p.y - 3.8, r === 1 ? `ได้หินรูน: ${BR.BRUNES[m.kind].name}!` : `หินรูน${BR.BRUNES[m.kind].name} +1 ก้อน`, BR.BRUNES[m.kind].col, 2); a.events.push({ type: "rune_" + m.kind, x: m.x, y: m.y, size: 2.4 }); if (a.onRuneDrop) a.onRuneDrop(m.kind, r); } }      // หินรูนบอส: ครั้งแรกได้แน่นอน
   if (a.rbLich && a.rbLich.t > a.now && a.rbLich.n > 0 && !m.pvp && !m.pyl && !m.inst && !m.beast && !BOSSY[m.kind] && Math.hypot(m.x - p.x, m.y - p.y) < 9) { a.rbLich.n--; addAlly(a, "skeleton", "โครงกระดูกโองการ", m.x, m.y, Math.max(1, Math.round(Math.min(m.max * 0.5, maxHp(a, p)))), a.rbLich.P * 0.5, 3.4, 15, "undead"); a.events.push({ type: "rune_lichking", x: m.x, y: m.y, size: 1.2 }); }
+  if (a.byAlly && a.hitU && a.hitU.so) { const u = a.hitU; if (SOL.onKill(u.so) && a.texts.length < 30) say(a, u.x, u.y - 1.8, `${u.so.nm} สังหารครบ ${u.so.k}!`, "#ffe27a"); u.dmg = u.b0 ? u.b0.dmg * SOL.mult(a.bag, u.so, SOL.hasGeneral(a.bag, a.army)).dmg + SOL.mult(a.bag, u.so).add : u.dmg; }      // ทหารมีตัวตน: นับยอดสังหาร ขวัญขึ้น
   if (a.onKillMob) a.onKillMob(m);
   if (a.cave && a.cave.gate && m.inst && !m.pvp && a.rand() < BD.BODY.potP) { a.bag.rg = (a.bag.rg || 0) + 1; say(a, p.x, p.y - 3.4, "ได้ยาคืนร่าง!", "#8affc8"); }
   if (a.cave && a.cave.gate && (m.gz || m.inst) && !m.pvp) { const d = PTS.partDrop(a.bag, m, a.cave.inst, a.rand); if (d) { if (d.core !== undefined) say(a, p.x, p.y - 3, `ได้แก่นจ้าวเกต${"EDCBAS"[d.core]} ×${d.n}`, "#ffd86a", 2); else if (a.texts.length < 30) say(a, m.x, m.y - 1.6, `+${d.n} ${d.name}`, "#c8f0a8"); } }      // เกตรอบ 3: ชิ้นส่วนมอน และแก่นจากบอส
@@ -798,7 +800,14 @@ export function fireUp(army) {
   }
   return n;
 }
-function fieldUnit(a, u, x, y) { const al = addAlly(a, u.kind, u.name, x, y, u.max, u.dmg, u.speed, Infinity, u.tint); al.src = u; const p = a.hero; if (p && SUMS[u.sum] === p.nation) smod(al, brSum(a.bag, p.nation)); return al; }
+function fieldUnit(a, u, x, y) { const al = addAlly(a, u.kind, u.name, x, y, u.max, u.dmg, u.speed, Infinity, u.tint); al.src = u; const p = a.hero; if (p && SUMS[u.sum] === p.nation) smod(al, brSum(a.bag, p.nation)); if (p) soField(a, al, SOL.soulOf(a.bag, u, p.nation)); return al; }
+// ทหารมีตัวตน (soldier.js): ใส่ชื่อ ตำแหน่ง นิสัย ขวัญ อาวุธ ลงบนตัวที่อยู่ในสนาม · b0 = ค่าก่อนคูณ ไว้คำนวณใหม่เมื่อแต่งตั้งหรือเปลี่ยนอาวุธ
+function soField(a, al, so) { al.so = so; al.b0 = { max: al.max, dmg: al.dmg, speed: al.speed, bk: al.bk || 1, dk: al.dk || 1 }; soApply(a, al); al.hp = al.max; }
+function soApply(a, al) {
+  const so = al.so, b = al.b0; if (!so || !b) return; const M = SOL.mult(a.bag, so, SOL.hasGeneral(a.bag, a.army)), f = al.max > 0 ? al.hp / al.max : 1, add = b.dmg > 0 ? 1 + M.add / b.dmg : 1;
+  al.bk = b.bk * M.hp; al.dk = b.dk * M.dmg * add; al.max = Math.max(1, Math.round(b.max * M.hp)); al.dmg = b.dmg * M.dmg + M.add; al.speed = b.speed * M.sp; al.hp = Math.max(1, Math.round(al.max * f)); al.name = SOL.title(so); al.title = SOL.RANKS[so.rk] && so.rk !== "none" ? SOL.RANKS[so.rk].name : al.title;
+}
+export function soRefresh(a) { for (const al of a.allies) if (al.so && al.b0) soApply(a, al); }
 // แขนงวิวัฒน์ของสกิลอัญเชิญ: เลือด ดาเมจ ความเร็ว ระเบิดตอนล้ม ฟื้นเลือดให้เจ้านาย
 function smod(al, o) {
   al.bk = o.s_hp ? 1.4 : 1; al.dk = o.s_dmg ? 1.3 : 1;
@@ -1265,6 +1274,7 @@ function hurtAlly(a, u, m) {
   a.events.push({ type: "dark", x: u.x, y: u.y });
   if (u.boom && a.hero) { const c = a.ctx, by = a.byAlly; a.ctx = null; a.byAlly = true; sweep(a, u.x, u.y, 2.2, power(a, a.hero) * 2); a.byAlly = by; a.ctx = c; if (a.events.length < 60) a.events.push({ type: "blast", x: u.x, y: u.y, size: 2.2 }); }   // แขนงระเบิดวิญญาณ
   if (u.src) { if (u.src.sum === "shadow") { if (!a.army.includes(u.src)) a.army.push(u.src); u.src.dead = true; u.src.deadAt = a.now; say(a, u.x, u.y - 0.8, "เงาล้ม (ฟื้นเองด้วยมานา)", "#8a86a8"); } else { const k = a.army.indexOf(u.src); if (k >= 0) a.army.splice(k, 1); if (u.src.sum === "undead") say(a, u.x, u.y - 0.8, "สลายไปตลอดกาล", "#9a9a9a"); } }
+  if (u.so) { const gone = !!u.troop || (u.src && u.src.sum !== "shadow"); if (a.texts.length < 30) say(a, u.x, u.y - 1.4, u.so.rk === "general" ? `แม่ทัพ${u.so.nm}ล้มแล้ว!` : `${u.so.nm}: ฝากด้วย...`, "#c8c0b0"); SOL.onFall(a.bag, a.army, u.so, gone); soRefresh(a); if (a.onSoul) a.onSoul(); }      // ทหารมีตัวตน: เพื่อนขวัญตก
   if (u.hun && a.onHunter) a.onHunter(u);              // ฮันเตอร์ล้มในเกต: บาดเจ็บ ต้องพัก (ไม่ตายจริง)
   if (u.miner && a.onMiner) a.onMiner(u);              // ประชาชนที่ส่งเข้าเกตตายจริง หินที่ถืออยู่หาย
   if (u.troop && a.onTroop) a.onTroop(1);              // ทหารที่รวมพลมาล้มจริง ประเทศเสียกำลังพล
@@ -2092,6 +2102,7 @@ export function update(a, dt, input) {
   BK.tick(a, K, p, dt);                                // ตำราเผ่า: ความคลั่ง ติดตัวเผ่า ผลต่อเนื่องของท่าใหม่
   for (let i = a.corpses.length - 1; i >= 0; i--) if ((a.corpses[i].t -= dt) <= 0) a.corpses.splice(i, 1);
   a.dashCd = (a.dashCd || 0) - dt; a.atkCd -= dt; a.chgCd -= dt; a.secCd -= dt; a.artCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt; if (a.second > 0) a.second -= dt; if (a.tcd) for (let i = 0; i < 3; i++) a.tcd[i] -= dt; a.brCd = (a.brCd || 0) - dt;
+  a.soT = (a.soT === undefined ? 6 : a.soT) - dt; if (a.soT <= 0 && a.hero) { a.soT = 9 + a.rand() * 9; const us = a.allies.filter(u => u.so && u.hp > 0 && Math.hypot(u.x - a.hero.x, u.y - a.hero.y) < 9); if (us.length && a.texts.length < 20) { const u = us[Math.floor(a.rand() * us.length)]; say(a, u.x, u.y - 1.7, SOL.quip(u.so, a.rand()), "#e8e0c8"); } }      // ทหารพูดตามนิสัยเป็นระยะ
   if (a.buff.domain > 0 && a.hero) reveal(a, a.hero.x, a.hero.y, 9, 1);      // อาณาเขตราตรี: มอนล่องหนในเขตถูกเผยตัวตลอด
   if (a.rbCloak && a.hero) { const D = BR.BRUNES.stalker, L = BR.brLv(a.bag, "stalker"); a.mp = Math.min(a.mp, a.rbMp === undefined ? a.mp : a.rbMp) - BR.brDrain(L) * dt; a.rbMp = a.mp; if (a.mp <= 0 || !(a.buff.vanish > 0) || BR.brOf(a.bag).eq !== "stalker") { a.mp = Math.max(0, a.mp); a.rbCloak = 0; a.buff.vanish = 0; a.brCd = BR.brCd("stalker", L); say(a, a.hero.x, a.hero.y - 2.3, "ม่านพรางคลาย", D.col); } else a.buff.vanish = Math.max(a.buff.vanish, 0.5); }      // หินรูนล่องหน: กินมานาต่อวินาทีจนหมดหรือลงมือตี
 
