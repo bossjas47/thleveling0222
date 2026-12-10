@@ -627,7 +627,7 @@ function drawHero0(p, A) {
     ctx.drawImage((A.hurt > 0 ? hart.wereWhite : hart.were)[p.nation] || hart.were[0], fr * WW, 0, WW, WH, -w / 2, -hh, w, hh); ctx.restore();
     return heroTag(p, A, hh);
   }
-  const swim = !(p === act.hero && act.cave) && !(p === act.hero && act.ride && act.ride.swim) && !(A.buff.bridge > 0) && world.tile[Math.floor(p.y) * n + Math.floor(p.x)] <= T.WATER;
+  const swim = p === act.hero && act.cave ? !!act.swim : !(p === act.hero && act.ride && act.ride.swim) && !(A.buff.bridge > 0) && world.tile[Math.floor(p.y) * n + Math.floor(p.x)] <= T.WATER;   // ในถ้ำว่ายได้เฉพาะลานทดสอบว่ายน้ำ
   const au = !swim && fxl.aura(p.nation);        // ออร่าจักรพรรดิใต้เท้า ตามสาย
   if (au) { const L = au.live, q = au.scale * s / 16; ctx.drawImage(L.canvas, Math.round(cam.x + p.x * s - L.ox * q), Math.round(cam.y + (p.y + au.dy) * s - L.oy * q), Math.round(L.w * q), Math.round(L.h * q)); }
   const glow = A.buff.thorns > 0 ? "rgba(255,120,40,.35)" : A.buff.scales > 0 ? "rgba(255,200,80,.32)" : A.buff.icearmor > 0 || A.buff.bridge > 0 ? "rgba(140,210,255,.32)" : A.buff.domain > 0 ? "rgba(150,110,255,.3)" : A.buff.hunt > 0 ? "rgba(255,226,120,.3)" : null;
@@ -981,6 +981,7 @@ function drawShotsAndTexts() {
     ctx.globalAlpha = Math.min(1, (1.1 - t.t) * 3); ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(t.text, px, py); ctx.fillStyle = t.color; ctx.fillText(t.text, px, py);
   }
   ctx.globalAlpha = 1;
+  TRN.senseDraw(ctx, act, cam, cv.width, cv.height, dpr);      // สัมผัสอันตราย: ลูกศรเตือนรอบตัว · ป้ายท่าพิเศษ
   if (stick) {
     const run = !!(act.hero && act.sprint); ctx.lineWidth = 2 * dpr;
     if (padCfg.run) { ctx.strokeStyle = run ? "rgba(125,255,138,.9)" : "rgba(255,255,255,.18)"; ctx.setLineDash([5 * dpr, 6 * dpr]); ctx.beginPath(); ctx.arc(stick.x0, stick.y0, 70 * dpr, 0, 6.283); ctx.stroke(); ctx.setLineDash([]); }      // วงนอก: ดันเลยเส้นนี้ = วิ่ง
@@ -1381,7 +1382,7 @@ act.onTrain = (id, r) => {                          // ทักษะฝึก�
   const nm = TRN.TRAIN[id].name;
   if (r.up) toast(`${nm} ขึ้น Lv${r.up}! · ${TRN.TRAIN[id].lv[r.up - 1]}`, "good");
   else if (r.ready) toast(`${nm} แต้มครบแล้ว · ผ่านบททดสอบเพื่อขึ้น Lv3 (เมนู > ตัวละคร > ทักษะฝึกฝน)`, "good");
-  else if (r.open) toast(`ปลดทักษะ "${nm}" แล้ว · ใส่ปุ่มได้ที่เมนู > ปุ่ม`, "good");
+  else if (r.open) toast(`ปลดทักษะ "${nm}" แล้ว · ${TRN.TRAIN[id].kind === "ติดตัว" ? "ทำงานเองตลอด ไม่ต้องใส่ปุ่ม" : "ใส่ปุ่มได้ที่เมนู > ปุ่ม"}`, "good");
   saveBag(); badgeAt = 0; sfx("level");
 };
 act.onTrial = (id, ok, x) => {
@@ -2192,7 +2193,7 @@ const HPAGE = {
     g.appendChild(hmTile(ic("glory", 28), "ตื่นพลังและพาหนะ", `ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name : "ยังไม่มีพาหนะ"}`, toPage("form")));
     g.appendChild(hmTile(ic("rank", 28), "ฉายาและความสำเร็จ", `${h.got.length}/${HN.ACH.length}`, toPage("title")));
     g.appendChild(hmTile(ic("auto", 28), "หน้าต่างสถานะ", h.frR ? "ล้างแต้มฟรี 1 ครั้ง" : `ลงแต้ม · ล้าง ${HN.RESET_G} ทอง`, () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }), h.stNw ? "!" : ""));
-    { const rd = TRN.TR_IDS.filter(id => TRN.trReady(B, id)).length; g.appendChild(hmTile(ic("skill", 28), "ทักษะฝึกฝน", rd ? `พร้อมสอบ ${rd} ทักษะ` : TRN.TR_IDS.map(id => `${TRN.TRAIN[id].name} ${TRN.trLv(B, id) || "-"}`).join(" · "), () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }, "tr"), rd ? "!" : "")); }
+    { const rd = TRN.TR_IDS.filter(id => TRN.trReady(B, id)).length; g.appendChild(hmTile(ic("skill", 28), "ทักษะฝึกฝน", rd ? `พร้อมสอบ ${rd} ทักษะ` : TRN.TR_IDS.filter(id => TRN.trLv(B, id)).map(id => `${TRN.TRAIN[id].name} ${TRN.trLv(B, id)}`).join(" · "), () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }, "tr"), rd ? "!" : "")); }
   },
   skill(body, B, h, p) {
     const pts = SK.skPts(B), P = PATHS[p.nation], E = SK.empLv(h);
