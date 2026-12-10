@@ -3,7 +3,7 @@
 import * as BD from "./body.js";
 import { H_LINES } from "./hunters.js";
 import { rankK } from "./price.js";
-import { CFG, CLASSES, MONSTERS, PATHS, WILD_BOSSES, DUAL_CLS } from "./config.js";
+import { CFG, CLASSES, MONSTERS, PATHS, WILD_BOSSES, DUAL_CLS, CLOAK_PER, CLOAK_SHOW, CLOAK_FROM, CLOAK_W } from "./config.js";
 import { T, passable, vnoise, hash } from "./world.js";
 import { raidPylon } from "./realm.js";
 import { allied } from "./society.js";
@@ -174,7 +174,7 @@ const power = (a, p, ph) => { const m = M(a, p), q = ph === undefined ? phOf(a, 
 export function enter(a, person) {
   a.hero = person; a.fallen = null;
   if (!(person.hp > 0)) person.hp = maxHp(a, person);
-  skSync(a.bag); gearSync(a.bag); a.mp = manaMax(a.bag, person.lvl); a.rbPow = a.rbRed = a.rbLich = null; a.rbAlly = a.rbSpd = a.rbLeech = a.rbBlood = a.rbOn = a.brCd = 0; a.form = null; a.formCd = 0; a.fury = 0; a.prey = null; a.order = "follow"; a.ordAt = a.ordM = null; a.razeAcc = {}; a.genLive = {}; a.genDown = {};
+  skSync(a.bag); gearSync(a.bag); a.mp = manaMax(a.bag, person.lvl); a.rbPow = a.rbRed = a.rbLich = null; a.rbAlly = a.rbSpd = a.rbLeech = a.rbBlood = a.rbOn = a.brCd = a.rbCloak = 0; a.form = null; a.formCd = 0; a.fury = 0; a.prey = null; a.order = "follow"; a.ordAt = a.ordM = null; a.razeAcc = {}; a.genLive = {}; a.genDown = {};
   a.atkCd = a.skillCd = a.guard = a.swing = 0; a.pcd = Array(SL_N).fill(0); a.fcd = Array(SL_N).fill(0); a.buff = {}; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0;
   a.allies = []; a.seq.length = 0; a.wcls = a.base = a.ctx = null; a.lockT = a.swapCd = a.hitN = 0; a.chain = { step: 0, t: -9, last: "" }; a.bmods = {}; a.linkB = 0;
   TRN.trOf(a.bag); a.tcd = [0, 0, 0]; a.trial = null; a.med = a.medNext = 0; a.handBig = 0;      // ทักษะฝึกฝน: เตรียมข้อมูลเซฟเก่า ล้างพักท่า
@@ -300,7 +300,8 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   a.raidTank = null; a.raidSeal = false;
   p.x = CAVE_IN.x; p.y = CAVE_IN.y; if (arena) { p.x = ACX + (inst.side === 2 ? 0 : inst.side ? 8 : -8); p.y = ACY + (inst.side === 2 ? 10 : 0); a.cave.exit = { x: -99, y: -99 }; a.cave.boss = { x: ACX, y: ACY }; }
   a.allies.forEach((u, i) => { u.x = p.x - 1 + (i % 3); u.y = p.y + 1; });
-  const kinds = inst && inst.kinds || CAVE_KINDS[idx % 3], lvl = inst ? inst.lvl : floor * 2 + Math.floor(T0 / 2), soft = lvl <= 3 ? 0.6 : lvl <= 6 ? 0.8 : 1;   // ถ้ำและด่านเลเวลต้นเบาลง ให้ผู้กล้าใหม่ฝึกได้
+  const kinds0 = inst && inst.kinds || CAVE_KINDS[idx % 3], lvl = inst ? inst.lvl : floor * 2 + Math.floor(T0 / 2), kinds = lvl >= CLOAK_FROM && !(inst && (inst.tag === "raid" || inst.tag === "event")) ? [...Array(CLOAK_W).fill(kinds0).flat(), "stalker"] : kinds0,      // ถ้ำและเกตเลเวล 10+: มีนักล่าพรางเงาปนมา 1 ส่วนต่อมอนปกติ CLOAK_W ชุด
+     soft = lvl <= 3 ? 0.6 : lvl <= 6 ? 0.8 : 1;   // ถ้ำและด่านเลเวลต้นเบาลง ให้ผู้กล้าใหม่ฝึกได้
   if (inst && inst.boss) { const B = inst.boss, hp = Math.round(B.hp * lvHp(lvl) * lvBoss(lvl)); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: CAVE_BOSS.x, y: CAVE_BOSS.y, hp, max: hp, base: hp, elite: true, dmg: B.dmg * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name });
     const bm = a.monsters[a.monsters.length - 1]; if (B.kind === "iceemp") for (let k = 0; k < 4; k++) addMinion(a, bm, "iceelf", bm.x + Math.cos(k * 1.57 + 0.6) * 3, bm.y + 2 + Math.sin(k * 1.57 + 0.6) * 2, true);
     if (inst.tag === "raid") raidSetup(a); }
@@ -577,8 +578,13 @@ function spawn(a) {
   a.monsters.push({ id: a.nextId++, kind, lvl, x, y, hp, max: hp, elite, dmg: def.dmg * HARD_DMG * ease * mDmgL(lvl) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 });
 }
 
+// มอนล่องหน (MONSTERS[kind].cloak): มองไม่เห็นจนกว่าจะถูกเผยตัว (อยู่ในวงพลัง/อาณาเขต หรือโดนคำราม) · ตีโดนได้เมื่อเผยตัวแล้ว หรือประสาทสัมผัสเกิน CLOAK_PER
+export const cloaked = (a, m) => !!(MONSTERS[m.kind] && MONSTERS[m.kind].cloak) && m.hp > 0 && !(m.revT > a.now);
+export const senses = a => (((H(a.bag).st || {}).per) || 0) > CLOAK_PER;
+function reveal(a, x, y, r, t) { let n = 0; for (const m of a.monsters) if (m.hp > 0 && MONSTERS[m.kind] && MONSTERS[m.kind].cloak && Math.hypot(m.x - x, m.y - y) < r) { if (!(m.revT > a.now)) { n++; if (a.events.length < 60) a.events.push({ type: "dark", x: m.x, y: m.y, size: 0.9 }); say(a, m.x, m.y - 1.8, "เผยตัว!", "#8ff0ff"); } m.revT = Math.max(m.revT || 0, a.now + (t || CLOAK_SHOW)); } return n; }
 export function hit(a, m, dmg, kx, ky) {
   const p = a.hero;
+  if (cloaked(a, m) && !senses(a)) { if (!(a.missSay > a.now)) { a.missSay = a.now + 0.8; say(a, m.x, m.y - 1.4, "ฟันโดนแต่อากาศ", "#9aa8b8"); } return; }
   dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2) * (p && !m.pvp ? RACE_DMG[p.nation] || 1 : 1)));
   if (a.rbPow && a.rbPow.t > a.now && !a.byAlly) dmg = Math.round(dmg * a.rbPow.k); else if (a.byAlly && a.rbAlly > a.now) dmg = Math.round(dmg * 1.2);      // หินรูนบอส: สัตย์โลหิต/บัลลังก์โลหิต · คำรามบรรพกาล
   const hm = M(a, p); let crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg = Math.round(dmg * hm.critMul);
@@ -874,7 +880,7 @@ function sweep(a, cx, cy, r, dmg, dir, arc) {
 function nearest(a, range) {
   let best = null, bd = range, ab = null, ad = range; const am = a.aim;
   for (const m of a.monsters) {
-    if (!(m.hp > 0)) continue; const dx = m.x - a.hero.x, dy = m.y - a.hero.y, d = Math.hypot(dx, dy);
+    if (!(m.hp > 0) || cloaked(a, m)) continue; const dx = m.x - a.hero.x, dy = m.y - a.hero.y, d = Math.hypot(dx, dy);
     if (d < bd) { bd = d; best = m; }
     if (am && d < ad && (d < 0.5 || (dx * am.x + dy * am.y) / d > 0.8)) { ad = d; ab = m; }
   }
@@ -1133,7 +1139,7 @@ function pathSkill(a, i) {
       hit(a, t, base * 2.2, ux, uy); sweep(a, p.x, p.y, 1.8, base * 0.8); ev("slash", t.x, t.y - 0.4, 2.2, Math.atan2(uy, ux)); break;
     }
     case "frenzy": a.buff.frenzy = 15; ev("form", p.x, p.y, 1.5); break;
-    case "howl": { const fs = foes(5 + L * 0.1); for (const m of fs) { freeze(m, 2); m.alert = 0; } ev("roar", p.x, p.y, 5); if (!fs.length) say(a, p.x, p.y - 1.4, "ไม่มีใครอยู่ใกล้", "#b9b4d8"); break; }
+    case "howl": { reveal(a, p.x, p.y, 8); const fs = foes(5 + L * 0.1); for (const m of fs) { freeze(m, 2); m.alert = 0; } ev("roar", p.x, p.y, 5); if (!fs.length) say(a, p.x, p.y - 1.4, "ไม่มีใครอยู่ใกล้", "#b9b4d8"); break; }
     case "execute": {
       const fu = BK.furyOn(a), mx = fu ? BK.FURY_MAX : manaMax(a.bag, lvl), cur = fu ? a.fury || 0 : a.mp; if (cur < mx * 0.5) return fail(fu ? "ต้องมีความคลั่ง 50 ขึ้นไป" : "ต้องมีมานาครึ่งหลอดขึ้นไป");
       const t = nearest(a, 3.5); if (!t) return fail("เข้าใกล้เป้าหมายก่อน");
@@ -1193,7 +1199,7 @@ function pathSkill(a, i) {
     /* ---------- มังกร: ร่างมนุษย์ ---------- */
     case "breath": sweep(a, p.x, p.y, 6, base * 2.5, dir, 0.6); ev("flame", p.x, p.y - 0.4, 6, dir); break;
     case "tail": sweep(a, p.x, p.y, 3.2, base * 1.8); for (const m of foes(3.6)) knock(m, 11); ev("roar", p.x, p.y, 3.2); break;
-    case "roar": { for (const m of a.monsters) if (Math.hypot(m.x - p.x, m.y - p.y) < 7 * rk && (m.lvl <= p.lvl + 1 && m.kind !== "boss")) m.fear = 4; ev("roar", p.x, p.y, 6); break; }
+    case "roar": { reveal(a, p.x, p.y, 9 * rk); for (const m of a.monsters) if (Math.hypot(m.x - p.x, m.y - p.y) < 7 * rk && (m.lvl <= p.lvl + 1 && m.kind !== "boss")) m.fear = 4; ev("roar", p.x, p.y, 6); break; }
     case "scales": a.buff.scales = 10; ev("form", p.x, p.y, 1.5); break;
     /* ---------- มังกร: ร่างมังกร ---------- */
     case "dfire": {
@@ -1266,6 +1272,7 @@ function hurtAlly(a, u, m) {
 }
 
 function hurtHero(a, m) {
+  if (m.id !== undefined && cloaked(a, m) && a.events.length < 60) a.events.push({ type: "dark", x: m.x, y: m.y, size: 0.6 });      // มอนล่องหนลงมือ: เห็นแค่ควันวูบตรงที่มันอยู่
   if (m.id !== undefined) m.hitH = a.now;                     // ตัวที่ตีจักรพรรดิ: ลูกน้องเล็งก่อน
   if (a.dashT > 0 || a.evadeT > a.now) return;                // กำลังแดช (และหลบพลิ้วหลังแดช): หลบได้หมด                           // กำลังแดช: หลบได้หมด
   if (TRN.pryPre(a, m, TK)) return;                   // ปัดป้อง Lv2+: กดโจมตีพอดีปัดได้แน่นอน · โอกาสรวม ×1.5
@@ -1382,10 +1389,16 @@ function trCast(a, k) {
 /* ---------- หินรูนบอส (bossrune.js): สกิลพิเศษจากบอส ใส่ได้ทีละก้อน ---------- */
 export function brInfo(a) {
   const p = a.hero; if (!p) return null; const id = BR.brOf(a.bag).eq; if (!id) return null; const D = BR.BRUNES[id], L = BR.brLv(a.bag, id);
-  return { id, def: { type: D.icon, name: D.name, btn: D.btn, desc: D.desc }, L, mp: Math.round(manaMax(a.bag, p.lvl) * D.mp), cd: Math.max(0, a.brCd || 0), max: BR.brCd(id, L), open: true, on: a.rbOn > a.now };
+  return { id, def: { type: D.icon, name: D.name, btn: D.btn, desc: D.desc }, L, mp: D.drain ? Math.round(BR.brDrain(L)) : Math.round(manaMax(a.bag, p.lvl) * D.mp), cd: Math.max(0, a.brCd || 0), max: BR.brCd(id, L), open: true, on: D.drain ? !!a.rbCloak : a.rbOn > a.now };
 }
 function brCast(a) {
-  const p = a.hero, I = p && brInfo(a); if (!I || a.brCd > 0) return false;
+  const p = a.hero, I = p && brInfo(a); if (!I) return false;
+  if (I.id === "stalker") {                                             // ม่านพรางเงา: กดเปิด/ปิด ไม่จำกัดเวลา คูลดาวน์เริ่มนับตอนม่านคลาย
+    if (a.rbCloak) { a.buff.vanish = 0; return true; } if (a.brCd > 0) return false;
+    if (a.mp < BR.BRUNES.stalker.drain) { if (!(a.mpSay > a.now)) { a.mpSay = a.now + 1.2; say(a, p.x, p.y - 2.3, "มานาไม่พอ", "#7fb8ff"); } return false; }
+    stlCast(a, p, 2); a.vanL = 3; a.vanRe = 0; a.rbCloak = 1; a.rbMp = a.mp; a.mounted = false; a.events.push({ type: "rune_stalker", x: p.x, y: p.y, size: 2 }); say(a, p.x, p.y - 2.7, BR.BRUNES.stalker.name + "!", BR.BRUNES.stalker.col); if (a.onRune) a.onRune("stalker"); return true;
+  }
+  if (a.brCd > 0) return false;
   if (a.mp < I.mp) { if (!(a.mpSay > a.now)) { a.mpSay = a.now + 1.2; say(a, p.x, p.y - 2.3, "มานาไม่พอ", "#7fb8ff"); } return false; }
   const tgt = nearest(a, 9);
   if (a.aim) { a.face.x = a.aim.x; a.face.y = a.aim.y; } else if (tgt) { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; a.face.x = (tgt.x - p.x) / d; a.face.y = (tgt.y - p.y) / d; }
@@ -1398,8 +1411,8 @@ function brCast(a) {
   a.swing = 0.3; a.calm = 0; a.mounted = false; ev(FX, p.x, p.y, 2.2);
   switch (id) {
     case "boss": for (const m of foes(p.x, p.y, 6)) if (front(m)) { hit(a, m, P * 2.5, fx * 3, fy * 3); freeze(m, 2); } for (let j = 1; j <= 3; j++) ev("frost", p.x + fx * j * 1.7, p.y + fy * j * 1.7, 0.9 + j * 0.5); break;
-    case "dgboss": for (const m of foes(p.x, p.y, 5.5)) { hit(a, m, P, 0, 0); freeze(m, 4); ev("pillar", m.x, m.y, 1.2); } a.rbRed = { t: now + 4, k: 0.3 }; a.rbOn = now + 4; break;
-    case "wboss": for (const m of foes(p.x, p.y, 8)) if (!big(m) && !m.pvp) m.fear = 3; a.rbAlly = now + 8; a.rbOn = now + 8; ev("roar", p.x, p.y, 7); break;
+    case "dgboss": reveal(a, p.x, p.y, 6); for (const m of foes(p.x, p.y, 5.5)) { hit(a, m, P, 0, 0); freeze(m, 4); ev("pillar", m.x, m.y, 1.2); } a.rbRed = { t: now + 4, k: 0.3 }; a.rbOn = now + 4; break;
+    case "wboss": reveal(a, p.x, p.y, 10, 8); for (const m of foes(p.x, p.y, 8)) if (!big(m) && !m.pvp) m.fear = 3; a.rbAlly = now + 8; a.rbOn = now + 8; ev("roar", p.x, p.y, 7); break;
     case "orcmage": for (let j = 0; j < 12; j++) later(0.5 + j * 0.62, h => { let t = null, bd = 6.5; for (const m of foes(h.x, h.y, 6.5)) { const d = Math.hypot(m.x - h.x, m.y - h.y); if (d < bd) { bd = d; t = m; } } if (t) { hit(a, t, P * 0.9, 0, 0); ev(FX, t.x, t.y, 0.9); } }); a.rbOn = now + 8; break;
     case "iceemp": a.zones.push({ type: "frost", x: p.x, y: p.y, r: 6, life: 8, max: 8, dps: P * 0.3, tick: 0, slow: 1, chill: 1 }); a.rbSpd = now + 8; a.rbOn = now + 8; ev("frost", p.x, p.y, 6); break;
     case "bloodknight": p.hp = Math.max(1, p.hp - Math.round(mh * 0.2)); a.rbPow = { t: now + 10, k: 1.6 }; a.rbLeech = now + 10; a.rbOn = now + 10; ev("form", p.x, p.y, 1.4); break;
@@ -2079,6 +2092,8 @@ export function update(a, dt, input) {
   BK.tick(a, K, p, dt);                                // ตำราเผ่า: ความคลั่ง ติดตัวเผ่า ผลต่อเนื่องของท่าใหม่
   for (let i = a.corpses.length - 1; i >= 0; i--) if ((a.corpses[i].t -= dt) <= 0) a.corpses.splice(i, 1);
   a.dashCd = (a.dashCd || 0) - dt; a.atkCd -= dt; a.chgCd -= dt; a.secCd -= dt; a.artCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt; if (a.second > 0) a.second -= dt; if (a.tcd) for (let i = 0; i < 3; i++) a.tcd[i] -= dt; a.brCd = (a.brCd || 0) - dt;
+  if (a.buff.domain > 0 && a.hero) reveal(a, a.hero.x, a.hero.y, 9, 1);      // อาณาเขตราตรี: มอนล่องหนในเขตถูกเผยตัวตลอด
+  if (a.rbCloak && a.hero) { const D = BR.BRUNES.stalker, L = BR.brLv(a.bag, "stalker"); a.mp = Math.min(a.mp, a.rbMp === undefined ? a.mp : a.rbMp) - BR.brDrain(L) * dt; a.rbMp = a.mp; if (a.mp <= 0 || !(a.buff.vanish > 0) || BR.brOf(a.bag).eq !== "stalker") { a.mp = Math.max(0, a.mp); a.rbCloak = 0; a.buff.vanish = 0; a.brCd = BR.brCd("stalker", L); say(a, a.hero.x, a.hero.y - 2.3, "ม่านพรางคลาย", D.col); } else a.buff.vanish = Math.max(a.buff.vanish, 0.5); }      // หินรูนล่องหน: กินมานาต่อวินาทีจนหมดหรือลงมือตี
 
   a.now += dt; a.smart = zoneDepth(a) >= SMART_DEPTH;                    // เขตลึก: มอนใช้สมองเต็ม (ความแค้น สมองฝูง หลบ อ่านทาง)
   if (a.cave) { a.cave.time = (a.cave.time || 0) + dt; a.mounted = false; if (instMod(a) === "bleed" && p.hp > 1) p.hp = Math.max(1, p.hp - maxHp(a, p) * 0.01 * dt); }
@@ -2165,7 +2180,7 @@ export function update(a, dt, input) {
   // สัตว์ประหลาด
   // วงพลังค้างพื้น: พิษ พายุหิมะ ไฟ และฝนเพลิง
   for (let i = a.zones.length - 1; i >= 0; i--) {
-    const z = a.zones[i]; z.life -= dt; z.tick -= dt; a.ctx = z.cx || null; a.zt = true;
+    const z = a.zones[i]; z.life -= dt; z.tick -= dt; a.ctx = z.cx || null; a.zt = true; reveal(a, z.x, z.y, z.r, 2);      // วงพลังทุกชนิดเผยตัวมอนล่องหนที่อยู่ในวง
     if (z.bz && BK.zone(a, K, z, dt)) { a.ctx = null; a.zt = false; a.zones.splice(i, 1); continue; }   // วงของตำราเผ่า (book.js)
     if (z.tick <= 0) {
       z.tick = z.type === "meteor" ? 0.3 : 0.5;

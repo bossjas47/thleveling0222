@@ -1,12 +1,12 @@
 // A boss rune stone: a weathered standing stone with one sigil cut into its face. The sigil is lit from inside
 // in the stone's own color, breathes, and a spark of light travels along its strokes; motes rise off it.
-// `sigil` (0..18) picks the mark and the cut of the stone, so every boss gets a stone of its own.
+// `sigil` (0..19) picks the mark and the cut of the stone, so every boss gets a stone of its own.
 import { fit, clamp, rand, TAU, WHITE, hex, mix } from "../../core/index.js";
 import { glint, blobShadow, pool } from "./_lib.js";
 
 export const meta = {
   name: "Rune stone",
-  desc: "A carved standing stone, lit from the top left, with one glowing sigil that breathes while a spark runs along its strokes; motes drift up. sigil 0..18 picks the mark and the stone's cut.",
+  desc: "A carved standing stone, lit from the top left, with one glowing sigil that breathes while a spark runs along its strokes; motes drift up. sigil 0..19 picks the mark and the stone's cut.",
   tags: ["pickup", "rune", "stone", "sigil", "boss", "relic", "loop"],
   size: [44, 52],
   origin: [22, 46],
@@ -45,6 +45,7 @@ const SIGILS = [
   [[[-5, -6], [5, -6], [0, 7], [-5, -6]], [[0, -3], [0, 2]]],                                                                       // 16 the pit
   [[[0, 7], [0, -3]], [[0, 2], [-4, -2]], [[0, 0], [4, -4]], [[0, -3], [-3, -7]], [[0, -3], [2, -7]], [[-2, 7], [2, 7]]],           // 17 tree
   [[[-3, -1], [0, -4], [3, -1], [3, 3], [0, 6], [-3, 3], [-3, -1]], [[-3, -1], [-5, -7]], [[3, -1], [5, -7]], [[0, -1], [0, 3]], [[-4, 8], [4, 8]]],   // 18 horned throne
+  [[[-5, 0], [-2, -4], [2, -4], [5, 0], [2, 4], [-2, 4], [-5, 0]], [[0, -1], [0, 1]], [[-4, 7], [4, -7]]],                                 // 19 the unseen eye
 ];
 
 const inside = (pts, x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };

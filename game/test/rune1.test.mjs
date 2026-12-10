@@ -6,6 +6,7 @@ import * as ACT from "../src/action.js";
 import * as BR from "../src/bossrune.js";
 import * as LD from "../src/loadout.js";
 import { MONSTERS } from "../src/config.js";
+import * as HN from "../src/hunter.js";
 let bad = 0; const ok = (c, t) => { if (!c) { bad++; console.log("  ✗ " + t); } else console.log("  ✓ " + t); };
 const s = createSim(generateWorld());
 const I = (o = {}) => ({ mx: 0, my: 0, attack: false, skill: false, potion: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false, trk: -1, rune: false, ...o });
@@ -15,8 +16,8 @@ function hero(lvl = 40) { const a = ACT.createAction(s); for (const k of ["onSla
 const mob = (a, x, y, o = {}) => { const m = { id: a.nextId++, kind: "orc", lvl: 1, x, y, hp: 1e9, max: 1e9, dmg: 0, cd: 1e9, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, speed: 0, ...o }; a.monsters.push(m); return m; };
 
 console.log("ข้อมูล");
-ok(BR.BR_IDS.length === 19 && BR.BR_IDS.every(id => MONSTERS[id]), "มี 19 ก้อน ตรงกับบอสที่มีในเกมทุกตัว");
-ok(new Set(BR.BR_IDS.map(id => BR.BRUNES[id].name)).size === 19 && new Set(BR.BR_IDS.map(id => BR.BRUNES[id].col)).size === 19, "ชื่อและสีไม่ซ้ำกัน");
+ok(BR.BR_IDS.length === 20 && BR.BR_IDS.every(id => MONSTERS[id]), "มี 20 ก้อน (บอส 19 + มอนล่องหน 1) ตรงกับมอนที่มีในเกมทุกตัว");
+ok(new Set(BR.BR_IDS.map(id => BR.BRUNES[id].name)).size === 20 && new Set(BR.BR_IDS.map(id => BR.BRUNES[id].col)).size === 20, "ชื่อและสีไม่ซ้ำกัน");
 ok(LD.REFS.includes("r") && LD.refOf("r", SK.CLS).kind === "r", "วางปุ่มหินรูนในชุดปุ่มได้");
 
 console.log("ดรอป อัประดับ ส่งต่อ");
@@ -39,9 +40,9 @@ console.log("ดรอปจากบอสจริงในสนาม");
   for (let t = 0; t < 3 && m.hp > 0; t += 0.05) ACT.update(a, 0.05, I({ attack: true }));
   ok(got && got[0] === "minotaur" && got[1] === 1 && BR.brLv(a.bag, "minotaur") === 1, "ฆ่ามิโนทอร์ได้หินรูนขวิดเขาวงกต"); ACT.leave(a); p.controlled = false; }
 
-console.log("สกิลทั้ง 19 ก้อน");
+console.log("สกิลหินรูนบอส 19 ก้อน");
 const NO_DMG = { wboss: 1, bloodknight: 1, lichking: 1, rockbear: 0, demonemp: 1 };
-for (const id of BR.BR_IDS) { const { a, p } = hero(); a.bag.br = { own: { [id]: { l: 1, n: 0 } }, eq: id }; const ms = [];
+for (const id of BR.BR_IDS.filter(q => !BR.BRUNES[q].need)) { const { a, p } = hero(); a.bag.br = { own: { [id]: { l: 1, n: 0 } }, eq: id }; const ms = [];
   for (let k = 0; k < 6; k++) ms.push(mob(a, p.x + 1.2 + (k % 3) * 0.9, p.y + (k < 3 ? -0.5 : 0.5)));
   const inf = ACT.brInfo(a), mp0 = a.mp, hp0 = ms.reduce((x, m) => x + m.hp, 0); let err = null;
   try { ACT.update(a, 0.05, I({ rune: true, aim: { x: 1, y: 0 } })); for (let t = 0; t < 9; t += 0.05) { p.hp = Math.max(p.hp, 1000); ACT.update(a, 0.05, I({ attack: id === "demonemp" || id === "bloodknight" })); } } catch (e) { err = e; }
@@ -59,4 +60,21 @@ console.log("ผลเฉพาะตัว");
   ACT.update(a, 0.05, I({ rune: true })); ok(a.brCd > 10, "กดซ้ำตอนติดพักไม่ทำงาน"); console.log(`    (ประตูมิติ: วาร์ป ${moved.toFixed(1)} ช่อง — ขึ้นกับภูมิประเทศ)`); ACT.leave(a); p.controlled = false; }
 { const { a, p } = hero(); a.bag.br = { own: {}, eq: null }; ok(ACT.brInfo(a) === null, "ไม่ได้ใส่หิน = ปุ่มว่าง"); a.mp = 0; a.bag.br = { own: { boss: { l: 5, n: 0 } }, eq: "boss" }; ACT.update(a, 0.05, I({ rune: true })); ok(!(a.brCd > 0), "มานาไม่พอใช้ไม่ได้");
   ok(Math.abs(BR.brK(5) - 1.6) < 1e-9 && BR.brCd("boss", 5) < BR.brCd("boss", 1), "ระดับ 5: แรง ×1.6 และพักสั้นลง"); ACT.leave(a); p.controlled = false; }
+console.log("มอนล่องหนและหินรูนม่านพรางเงา");
+{ const { a, p } = hero(); const m = mob(a, p.x + 1, p.y, { kind: "stalker", hp: 5000, max: 5000 }); a.aim = null;
+  ok(ACT.cloaked(a, m) && !ACT.senses(a), "นักล่าพรางเงาล่องหนอยู่ และเรายังสัมผัสไม่ถึง");
+  for (let t = 0; t < 3; t += 0.05) ACT.update(a, 0.05, I({ attack: true, aim: { x: 1, y: 0 } })); ok(m.hp === 5000, "ประสาทสัมผัสไม่เกิน 20: ตียังไงก็ไม่โดน");
+  HN.H(a.bag).st.per = 21; ok(ACT.senses(a) && ACT.cloaked(a, m), "ประสาทสัมผัส 21: สัมผัสได้ แต่ตายังไม่เห็น"); for (let t = 0; t < 3; t += 0.05) ACT.update(a, 0.05, I({ attack: true, aim: { x: 1, y: 0 } })); ok(m.hp < 5000, `ประสาทสัมผัสเกิน 20: ตีโดน (${5000 - m.hp})`);
+  HN.H(a.bag).st.per = 0; m.x = p.x + 1; m.y = p.y; m.kx = m.ky = 0; a.zones.push({ type: "frost", x: m.x, y: m.y, r: 3, life: 1, max: 1, dps: 0, tick: 9 }); ACT.update(a, 0.05, I()); ok(!ACT.cloaked(a, m), "อยู่ในวงพลัง: เผยตัว มองเห็นได้");
+  const h0 = m.hp; for (let t = 0; t < 1.5; t += 0.05) { m.x = p.x + 1; m.y = p.y; ACT.update(a, 0.05, I({ attack: true, aim: { x: 1, y: 0 } })); } ok(m.hp < h0, "เผยตัวแล้วตีโดนแม้ประสาทสัมผัส 0");
+  for (let t = 0; t < 8; t += 0.05) { m.hp = 5000; ACT.update(a, 0.05, I()); } ok(ACT.cloaked(a, m), "พ้นเวลาเผยตัวแล้วกลับไปล่องหน");
+  a.bag.br = { own: { wboss: { l: 1, n: 0 } }, eq: "wboss" }; ACT.update(a, 0.05, I({ rune: true })); ok(!ACT.cloaked(a, m), "คำรามบรรพกาลเผยตัวมอนล่องหน"); ACT.leave(a); p.controlled = false; }
+{ const bag = {}; let r = 0; for (let i = 0; i < 39; i++) r += BR.brDrop(bag, "stalker", () => 0); ok(r === 0 && BR.brKills(bag, "stalker") === 39 && !BR.brLv(bag, "stalker"), "ฆ่า 39 ตัวยังไม่ได้หิน");
+  ok(BR.brDrop(bag, "stalker", () => 0.99) === 1 && BR.brLv(bag, "stalker") === 1, "ครบ 40 ตัวได้หินรูนม่านพรางเงา"); for (let i = 0; i < 39; i++) BR.brDrop(bag, "stalker", () => 0); ok(BR.brDrop(bag, "stalker", () => 0.99) === 2 && BR.brSpare(bag, "stalker") === 1, "ครบอีก 40 ตัวได้ก้อนซ้ำ"); }
+{ const { a, p } = hero(); a.bag.br = { own: { stalker: { l: 1, n: 0 } }, eq: "stalker" }; a.mp = 100; const inf = ACT.brInfo(a); ok(inf.max === 10 && inf.mp === 20, "คูลดาวน์ 10 วิ กินมานา 20 ต่อวินาที");
+  ACT.update(a, 0.05, I({ rune: true })); ok(a.rbCloak && a.buff.vanish > 0 && !(a.brCd > 0), "กดแล้วล่องหน ยังไม่ติดคูลดาวน์"); const m0 = a.mp; for (let t = 0; t < 2; t += 0.05) ACT.update(a, 0.05, I());
+  const used = m0 - a.mp; ok(a.rbCloak && a.buff.vanish > 0 && used > 30 && used < 42, `ผ่านไป 2 วิยังล่องหนอยู่ มานาลด ${used.toFixed(1)} (รวมฟื้นตามปกติ)`);
+  for (let t = 0; t < 12 && a.rbCloak; t += 0.05) ACT.update(a, 0.05, I()); ok(!a.rbCloak && !(a.buff.vanish > 0) && a.brCd > 9, `มานาหมดแล้วม่านคลาย ติดคูลดาวน์ ${a.brCd.toFixed(1)} วิ`);
+  a.mp = 200; ACT.update(a, 0.05, I({ rune: true })); ok(!a.rbCloak, "ระหว่างคูลดาวน์กดไม่ได้"); a.brCd = 0; ACT.update(a, 0.05, I({ rune: true })); ok(a.rbCloak, "พ้นคูลดาวน์กดได้"); ACT.update(a, 0.05, I({ rune: true })); ACT.update(a, 0.05, I()); ok(!a.rbCloak && a.brCd > 9, "กดซ้ำเพื่อคลายม่านเอง");
+  ACT.leave(a); p.controlled = false; }
 console.log(bad ? `ไม่ผ่าน ${bad} ข้อ` : "หินรูนบอส: ผ่านทั้งหมด"); process.exit(bad ? 1 : 0);

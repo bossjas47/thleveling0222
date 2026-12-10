@@ -41,7 +41,7 @@ import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
 import * as SW from "./sword.js";
-import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, escort, special, slotInfo, brInfo, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
+import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, escort, special, slotInfo, brInfo, cloaked, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded } from "./society.js";
 import { ic, iconURL } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
@@ -304,7 +304,7 @@ function draw(c) {
     const gdHide = new Set(); for (const m of act.monsters) if (m.gd) gdHide.add(m.gd);      // ทหารเงาศัตรูที่ออกมาสู้: วาดเป็นตัวต่อสู้แทน
     for (const p of sim.people) if (p.alive && !p.aboard && (p.state !== "sleep" || p === act.hero) && !gdHide.has(p.id) && vis(p.x, p.y, 1)) ents.push({ y: p.y, p });
     for (const e of sim.envoys) if (vis(e.x, e.y, 2)) ents.push({ y: e.y, cv: e, envoy: true });
-    for (const m of act.monsters) if (!m.pvp && vis(m.x, m.y, 2)) ents.push({ y: m.y, m });
+    for (const m of act.monsters) if (!m.pvp && !cloaked(act, m) && vis(m.x, m.y, 2)) ents.push({ y: m.y, m });
     shadeLod = act.allies.length <= 60; for (const m of act.allies) if (vis(m.x, m.y, 2)) ents.push({ y: m.y, m, ally: true });
     remoteArmy(ents, 0, vis);
     drawZones();
@@ -897,7 +897,7 @@ function drawCave(c) {
       ctx.drawImage(im, Math.round(x - ox * k), Math.round(y - oy * k + 2 * k), Math.round(im.width * k), Math.round(im.height * k));
       if (q.n > 0) { ctx.lineWidth = 2.5 * dpr; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#10131c"; ctx.strokeText(String(q.n), x, y + 0.75 * s); ctx.fillText(String(q.n), x, y + 0.75 * s); } } }
   const ents = [{ y: h0.y, p: h0 }];
-  for (const m of act.monsters) if (!m.pvp) ents.push({ y: m.y, m });
+  for (const m of act.monsters) if (!m.pvp && !cloaked(act, m)) ents.push({ y: m.y, m });
   shadeLod = act.allies.length <= 60; for (const m of act.allies) ents.push({ y: m.y, m, ally: true });
   const rid = C.inst && (C.inst.run || C.inst.arid);                // เพื่อนร่วมปาร์ตี้ หรือคู่ดวล ที่อยู่ในถ้ำเดียวกัน
   if (rid) remoteArmy(ents, rid, null);             // กองทัพของเพื่อนในถ้ำปาร์ตี้
@@ -1064,7 +1064,7 @@ function runeMenu() {
   if (b.eq && !runeSlotted()) rows.push({ html: `<b>วางปุ่มหินรูนลงช่องสกิล</b><span>ใส่หินแล้วแต่ยังไม่มีปุ่มบนจอ แตะเพื่อเลือกช่อง</span>`, fn: runeSlotPick });
   for (const id of BR.BR_IDS) { const D = BR.BRUNES[id], own = !!b.own[id], L = BR.brLv(B, id), n = BR.brSpare(B, id);
     rows.push(own ? { html: `${runeHtml(id)}<b style="color:${D.col}">${b.eq === id ? "✔ " : ""}${D.name} · ระดับ ${L}${n ? ` · ก้อนซ้ำ ${n}` : ""}</b><span>${D.from} · ${D.desc}</span>`, fn: () => runeOne(id) }
-      : { html: `<b style="opacity:.6">??? · ${D.from}</b><span>ฆ่าบอสตัวนี้ครั้งแรกได้หินรูนแน่นอน</span>`, off: true, fn: () => {} }); }
+      : { html: `<b style="opacity:.6">??? · ${D.from}</b><span>${D.need ? `ฆ่าให้ครบ ${D.need} ตัว (ตอนนี้ ${BR.brKills(B, id)}/${D.need}) · มองไม่เห็นตัว ต้องมีประสาทสัมผัสเกิน 20 หรือใช้วงพลัง/คำรามเผยตัว` : "ฆ่าบอสตัวนี้ครั้งแรกได้หินรูนแน่นอน"}</span>`, off: true, fn: () => {} }); }
   choose(`หินรูนบอส · มี ${have.length}/${BR.BR_IDS.length} ก้อน`, `สกิลพิเศษจากบอส บอสละ 1 แบบ · ใส่ได้ทีละ 1 ก้อน · ฆ่าบอสครั้งแรกได้แน่นอน ครั้งต่อไปโอกาส ${Math.round(BR.BR_DROP * 100)}% ได้ก้อนซ้ำ · ก้อนซ้ำใช้อัประดับ (สูงสุด ${BR.BR_MAX}) หรือส่งให้เพื่อน · ใส่อยู่: ${b.eq ? BR.BRUNES[b.eq].name : "ไม่มี"}`, rows, () => openHero("adv"));
 }
 /* ---------- ร่างกาย: แขนขาหัก/ขาด ---------- */
@@ -1924,7 +1924,7 @@ function useRef(r, aim) {
 function showTip(r) {
   const R = LD.refOf(r, SK.CLS), inf = R && infoRef(r); if (!inf || !inf.def) return; const d = inf.def; let t;
   if (R.kind === "w") t = `<b>${d.name}</b> · ${CLASSES[act.hero.cls].name} ท่า ${R.i + 1}${d.sp ? " (สกิลพิเศษ)" : d.ult ? " (ท่าไม้ตาย)" : ""}${inf.set ? ` · ${SW.SETS[inf.set].name}` : ""}<br>${d.desc}<br><i>${swCost(d, inf.mp)} · พัก ${d.cd} วิ${d.st ? ` · ใส่สถานะ${STATUS[d.st].name}` : ""}</i>`;
-  else if (R.kind === "r") t = `<b style="color:${BR.BRUNES[inf.id].col}">${d.name}</b> · หินรูนของ${BR.BRUNES[inf.id].from} ระดับ ${inf.L}/${BR.BR_MAX}<br>${d.desc}<br><i>มานา ${inf.mp} · พัก ${inf.max.toFixed(1)} วิ · แรง ×${BR.brK(inf.L).toFixed(2)}</i>`;
+  else if (R.kind === "r") t = `<b style="color:${BR.BRUNES[inf.id].col}">${d.name}</b> · หินรูนของ${BR.BRUNES[inf.id].from} ระดับ ${inf.L}/${BR.BR_MAX}<br>${d.desc}<br><i>มานา ${inf.mp} · พัก ${inf.max.toFixed(1)} วิ${BR.BRUNES[inf.id].drain ? " · มานาต่อวินาที" : ` · แรง ×${BR.brK(inf.L).toFixed(2)}`}</i>`;
   else if (R.kind === "t") t = `<b>${d.name}</b> · ทักษะฝึกฝน ${inf.L ? `Lv${inf.L}/3` : "(ยังไม่ปลด)"}<br>${d.desc}<br><i>${inf.mp ? `มานา ${inf.mp} · ` : ""}พัก ${inf.max} วิ · ฝึกจาก: ${TRN.TRAIN[inf.id].from}</i>`;
   else { const L = inf.L, Lx = Math.max(1, L), desc = R.kind === "cls" ? CLS_DESC[d.type] || "" : d.desc || "";
     t = `<b>${d.name}</b> · ${L ? `ระดับ ${L}/${SK.SK_MAX}` : "ยังไม่ได้เรียน"}<br>${desc}<br><i>${inf.fu ? `ความคลั่ง ${inf.fu}` : `มานา ${inf.mp}${d.tier ? ` (${SK.TIER_TH[d.tier]})` : ""}`}${d.cd ? ` · พัก ${Math.round(d.cd * SK.skCdK(Lx) * 10) / 10} วิ` : ""}</i>`; }

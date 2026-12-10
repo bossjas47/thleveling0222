@@ -23,8 +23,12 @@ export const BRUNES = {
   abyssknight: { from: "อัศวินเหวลึก",           name: "ดาบเหวลึก",        btn: "เหวลึก",    icon: "domain",   col: "#6a5ad8", cd: 20, mp: 0.16, desc: "ฟันเปิดหลุมดำ ดูดศัตรูมากองรวมกันแรง 200% แล้วระเบิดซ้ำ 250%" },
   eldertreant: { from: "พฤกษาโบราณ",            name: "รากพฤกษา",         btn: "ราก",       icon: "miasma",   col: "#7ac84a", cd: 26, mp: 0.15, desc: "รากรัดศัตรูรอบตัว 2.5 วิ ฟื้นเลือดเราและพวกพ้อง 5% + 3% ต่อศัตรูที่รัดได้" },
   demonemp:    { from: "จักรพรรดิอสูรโลหิต",     name: "บัลลังก์โลหิต",    btn: "บัลลังก์",   icon: "frenzy",   col: "#ff2a5a", cd: 45, mp: 0.25, desc: "ร่างอสูรโลหิต 12 วิ ตีแรง +25% และทุกการตีระเบิดเลือดเป็นวง 50% ของดาเมจ" },
+  // หินจากมอนล่องหน: ไม่ได้มาจากบอส ต้องฆ่าให้ครบ need ตัว · กดเปิด/ปิด กินมานา drain หน่วยต่อวินาที ไม่จำกัดเวลา
+  stalker:     { from: "นักล่าพรางเงา",         name: "ม่านพรางเงา",      btn: "พรางเงา",   icon: "domain",     col: "#8ff0ff", cd: 10, mp: 0, need: 40, drain: 20, desc: "ล่องหนไม่จำกัดเวลาจนกว่ามานาจะหมด กินมานา 20 หน่วยต่อวินาที กดซ้ำเพื่อคลายม่าน ลงมือตีแล้วม่านคลาย · คูลดาวน์ 10 วิหลังม่านคลาย" },
 };
 export const BR_IDS = Object.keys(BRUNES);
+export const brDrain = L => BRUNES.stalker.drain * (1 - 0.05 * (Math.max(1, L) - 1));      // ระดับหินสูงขึ้น กินมานาน้อยลง 5% ต่อระดับ
+export const brKills = (bag, id) => { const b = brOf(bag); return (b.k && b.k[id]) | 0; };
 export const brOf = bag => { let b = bag.br; if (!b || typeof b !== "object" || !b.own || typeof b.own !== "object") b = bag.br = { own: {}, eq: null }; if (b.eq && !b.own[b.eq]) b.eq = null; return b; };
 export const brLv = (bag, id) => { const o = brOf(bag).own[id]; return o ? Math.max(1, Math.min(BR_MAX, o.l | 0)) : 0; };
 export const brSpare = (bag, id) => { const o = brOf(bag).own[id]; return o ? Math.max(0, o.n | 0) : 0; };
@@ -33,6 +37,7 @@ export const brCd = (id, L) => BRUNES[id].cd * (1 - BR_CDK * (Math.max(1, L) - 1
 // ฆ่าบอส: 1 = ได้ก้อนแรก (ใส่ให้เลยถ้ายังไม่ได้ใส่ก้อนไหน) · 2 = ได้ก้อนซ้ำ · 0 = ไม่ได้
 export function brDrop(bag, id, rand) {
   if (!BRUNES[id]) return 0; const b = brOf(bag), o = b.own[id];
+  if (BRUNES[id].need) { const k = b.k || (b.k = {}); k[id] = (k[id] | 0) + 1; if (k[id] % BRUNES[id].need) return 0; if (!o) { b.own[id] = { l: 1, n: 0 }; if (!b.eq) b.eq = id; return 1; } o.n = (o.n | 0) + 1; return 2; }      // หินสะสมยอดฆ่า: ครบทุก need ตัวได้ 1 ก้อน
   if (!o) { b.own[id] = { l: 1, n: 0 }; if (!b.eq) b.eq = id; return 1; }
   if (rand() < BR_DROP) { o.n = (o.n | 0) + 1; return 2; }
   return 0;
