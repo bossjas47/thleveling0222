@@ -252,7 +252,7 @@ export function econCommand(s, nat, cmd, api) {
       nat[cmd.give] -= gq;
       const o = { id: s.nextDeal++, from: nat.id, to: cmd.to, give: { g: cmd.give, qty: gq }, want: { g: cmd.want, qty: wq }, t: s.t };
       s.offers.push(o);
-      if (to) api.news(s, to, "trade", `${nat.name}เสนอ${nameOf(o.give)} แลกกับ${nameOf(o.want)} ดูได้ที่แท็บ "การค้า"`, nat.cx, nat.cy, "มีข้อเสนอแลกเปลี่ยน", "good");
+      if (to) api.news(s, to, "trade", `${nat.name}เสนอ${nameOf(o.give)} แลกกับ${nameOf(o.want)} ดูได้ที่แท็บเมือง › คลัง`, nat.cx, nat.cy, "มีข้อเสนอแลกเปลี่ยน", "good");
       return { ok: true };
     }
     case "accept": {
