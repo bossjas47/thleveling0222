@@ -7,7 +7,7 @@ import * as SK from "../src/skills.js";
 import * as HN from "../src/hunter.js";
 import * as GR from "../src/gear.js";
 import * as ACT from "../src/action.js";
-import { GATE_T, gateMobs, GATE_BOSS_HP, GATE_LIVE } from "../src/peril.js";
+import { GATE_T, gateMobs, GATE_BOSS_HP, GATE_LIVE, GATE_HP_K, GATE_BOSS_K } from "../src/peril.js";
 import { lvRank } from "../src/price.js";
 const s = createSim(generateWorld()), used = new Set(), T = 40, DT = 1 / 20;
 const LV = [7, 22, 39, 64, 94, 130], NAMES = PATHS.map(p => p.race);
@@ -46,7 +46,7 @@ for (let n = 0; n < 7; n++) console.log(pad(NAMES[n], 20) + LV.map((l, i) => { c
 console.log("\n== ไม่เปิดความเหนื่อย: ดาเมจเป้าเดียวเพิ่มกี่เท่า (Lv39) =="); console.log([0, 1, 2, 3, 4, 5, 6].map(n => `${NAMES[n]} ×${(dps(n, 39, 1, false).dps / R[n][2].dps).toFixed(2)}`).join(" · "));
 console.log("\n== มอนสเตอร์ของเกตเทียบจักรพรรดิเลเวลเดียวกัน (ค่าเฉลี่ย 7 เผ่า) ==");
 console.log(pad("เกต", 8) + pad("เลือดมอน", 10) + pad("ฆ่า1ตัว", 9) + pad("มอนตี/ครั้ง", 12) + pad("%เลือดเรา", 10) + pad("ตายใน(1ตัว)", 13) + pad("มอนทั้งเกต", 11) + pad("เคลียร์(นาที)", 14) + "บอส(นาที)");
-LV.forEach((l, i) => { const r = lvRank(l), ref = ACT.gateRef(l), d1 = [0, 1, 2, 3, 4, 5, 6].reduce((x, k) => x + R[k][i].dps, 0) / 7, d6 = [0, 1, 2, 3, 4, 5, 6].reduce((x, k) => x + A[k][i].dps, 0) / 7; let per = 0, td = 0, mh = 0; for (let n = 0; n < 7; n++) { const t = taken(n, l); per += t.per / 7; td += t.dps / 7; mh += t.mh / 7; }
-  const mobs = gateMobs({ id: 1, rank: r, lv: l }), tot = mobs * ref.hp * 1.1, boss = tot * GATE_BOSS_HP;
+LV.forEach((l, i) => { const r = lvRank(l), ref = ACT.gateRef(l); ref.hp *= GATE_HP_K[r]; const d1 = [0, 1, 2, 3, 4, 5, 6].reduce((x, k) => x + R[k][i].dps, 0) / 7, d6 = [0, 1, 2, 3, 4, 5, 6].reduce((x, k) => x + A[k][i].dps, 0) / 7; let per = 0, td = 0, mh = 0; for (let n = 0; n < 7; n++) { const t = taken(n, l); per += t.per / 7; td += t.dps / 7; mh += t.mh / 7; }
+  const mobs = gateMobs({ id: 1, rank: r, lv: l }), tot = mobs * ref.hp * 1.1, boss = tot * GATE_BOSS_HP * GATE_BOSS_K[r];
   console.log(pad("EDCBAS"[r] + " Lv" + l, 8) + pad(fmt(ref.hp), 10) + pad((ref.hp / d1).toFixed(1) + " วิ", 9) + pad(fmt(per), 12) + pad((per / mh * 100).toFixed(1) + "%", 10) + pad((mh / td).toFixed(1) + " วิ", 13) + pad(mobs + " ตัว", 11) + pad((tot / d6 / 60).toFixed(1), 14) + (boss / d1 / 60).toFixed(1)); });
 process.exit(0);

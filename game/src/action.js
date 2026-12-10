@@ -11,7 +11,7 @@ import { cwOpen, cwWar, cwTowers, CW_R } from "./cwar.js";
 import { inTerritory } from "./sim.js";
 import { heroMul, skillPower, skillCd, perk } from "./realm.js";
 import { threat } from "./frontier.js";
-import { cursed } from "./peril.js";
+import { cursed, GATE_HP_K, GATE_BOSS_K } from "./peril.js";
 import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, mountGrant, SHADE_MOUNT, MOUNTS, weatherOf, WEATHER, crewOf } from "./extra.js";
 import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CAP, statFx, msOn, CLS_PH, NAT_PH } from "./hunter.js";
 import { legFx, makeLegend, rollLegend, shardOf } from "./legend.js";
@@ -311,10 +311,10 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
     a.cave.wild = kd; if (a.onWild) a.onWild(kd); }
   let ckN = 0;                                       // เลขประจำตัวมอนในถ้ำ ตรงกันทุกเครื่อง (ปาร์ตี้ใช้ซิงก์เลือดและการตาย)
   if (GT) {                                          // เกต: เตรียมมอนทั้งหมดไว้เป็นคิวต่อโซน (ลำดับสุ่มตรงกันทุกเครื่อง) แล้วปล่อยเมื่อผู้กล้าเดินถึง · บอสเลือด = สัดส่วนของเลือดรวมมอนทั้งเกต
-    const ord = packs.slice().sort((p1, p2) => p2.y - p1.y || p1.x - p2.x), Z = Math.max(1, Math.min(ord.length, GT.zones)), zs = [], X = GT.mobX * (GT.red ? GT.redX : 1); let tot = 0, ref = 0;
+    const ord = packs.slice().sort((p1, p2) => p2.y - p1.y || p1.x - p2.x), Z = Math.max(1, Math.min(ord.length, GT.zones)), zs = [], X = GT.mobX * (GT.red ? GT.redX : 1), HK = GATE_HP_K[GT.rank | 0] || 1; let tot = 0, ref = 0;
     for (let k = 0; k < Z; k++) { const q = ord[Z > 1 ? Math.round(k * (ord.length - 1) / (Z - 1)) : 0]; zs.push({ x: q.x, y: q.y, on: 0, q: [] }); }
     const R = 4 + Math.sqrt(GT.mobs / Z) * 1.1;
-    for (let j = 0; j < GT.mobs; j++) { const z = zs[j % Z], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < GT.elite, hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * X * (elite ? 2.2 : 1)), dmg = def.dmg * HARD_DMG * soft * mDmgL(lvl) * X * (elite ? 1.5 : 1);
+    for (let j = 0; j < GT.mobs; j++) { const z = zs[j % Z], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < GT.elite, hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * X * HK * (elite ? 2.2 : 1)), dmg = def.dmg * HARD_DMG * soft * mDmgL(lvl) * X * (elite ? 1.5 : 1);
       z.q.push({ kind, lvl, ...spot(z.x + (rnd() - 0.5) * R, z.y + (rnd() - 0.5) * R), hp, max: hp, elite, dmg, ck: ckN++ }); if (ckN === 399) ckN++; tot += hp; if (!elite && dmg > ref) ref = dmg; }
     a.cave.gate = { zs, live: GT.live, r: GT.zoneR, total: GT.mobs, left: GT.mobs };
     if (GT.stones > 0) {                               // หินมานา: แร่ nodes ก้อนต่อโซน แบ่งหินเท่ากัน · gone = หินที่ถูกขุดไปแล้วก่อนเข้ามา (หักจากแร่ก้อนแรกๆ)
@@ -322,7 +322,7 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
       for (let k = 0; k < N; k++) { const z = zs[k % Z], an = rnd() * 6.283, d = 2.5 + rnd() * R * 0.4, max = per + (extra-- > 0 ? 1 : 0), cut = Math.min(max, gone); gone -= cut; nodes.push({ ...spot(z.x + Math.cos(an) * d, z.y + Math.sin(an) * d), n: max - cut, max, acc: 0 }); }
       a.cave.ore = { nodes, rank: GT.rank, total: GT.stones, pend: 0, got: 0, mineT: GT.mineT || 6, sol: GT.mineS || 0.5, cit: GT.mineC || 1 / 3, pop: 0, popT: 0 };
     }
-    const bs = a.monsters.find(m => m.inst); if (bs) { bs.hp = bs.max = bs.base = Math.max(1, Math.round(tot * GT.bossK)); bs.dmg = Math.max(bs.dmg, ref * 2.2); }
+    const bs = a.monsters.find(m => m.inst); if (bs) { bs.hp = bs.max = bs.base = Math.max(1, Math.round(tot * GT.bossK * (GATE_BOSS_K[GT.rank | 0] || 1))); bs.dmg = Math.max(bs.dmg, ref * 2.2); }
   }
   for (const r of GT || inst && (inst.tag === "trial" || arena) ? [] : packs) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
     const kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < (soft < 1 ? 0.1 : inst && inst.tag === "gate" && inst.rank >= 3 ? 0.2 + 0.08 * (inst.rank - 2) + (inst.red ? 0.1 : 0) : 0.2), hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * (elite ? 2.2 : 1));
@@ -578,7 +578,7 @@ function spawn(a) {
 
 export function hit(a, m, dmg, kx, ky) {
   const p = a.hero;
-  dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2)));
+  dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2) * (p && !m.pvp ? RACE_DMG[p.nation] || 1 : 1)));
   const hm = M(a, p); let crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg = Math.round(dmg * hm.critMul);
   const me0 = !a.byAlly && !a.proc && !m.pvp;
   if (!crit && me0 && m.wind > 0 && MS(a, "per", 0)) { crit = true; dmg = Math.round(dmg * hm.critMul); }          // ตาเห็นจุดอ่อน: ตีตอนศัตรูง้าง
@@ -767,14 +767,16 @@ function addAlly(a, kind, name, x, y, hp, dmg, speed, life, tint) {
 }
 // ลูกน้องถาวร (a.army): ทหารเงา ศพคืนชีพ โกเลมน้ำแข็ง แมลงสาบ · ออกสนามเป็นพวกพ้องที่ชี้กลับมาที่ src
 // ทหารไฟ: สูตรเดิม (เลือด ×1.8 โต 2%/เลเวลฮีโร่, ตี ×1.67 โต 1.75%/เลเวลฮีโร่, ระดับสกิลเพิ่มขั้น) แล้วคูณตี ×10 เลือด ×5
+// ปรับสมดุล: ทหารไฟ ตี ×2 เลือด ×3 (เดิม ×10/×5) · ดาเมจใส่มอนของผู้ปลุกวิญญาณ ×1.4 ชาวเงา ×1.25 (ทั้งตัวเองและลูกน้อง ไม่มีผลใน PvP)
+export const FIRE_DMG_K = 2, FIRE_HP_K = 3, RACE_DMG = [1.4, 1.25, 1, 1, 1, 1, 1];
 export const fireSt = (L, lvl) => { const d = MONSTERS.troop5, gl = 3 + Math.max(1, L || 1), v = Math.max(0, lvl || 0);
-  return { max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * v) * 5), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * (1 + 0.0175 * v) * 10 }; };
+  return { max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * v) * FIRE_HP_K), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * (1 + 0.0175 * v) * FIRE_DMG_K }; };
 // ทหารไฟที่อัญเชิญไว้ก่อน (สูตรเก่า: ×1.6/×1.3 โต 1.5% หรือ ×1.8/×1.67 โต 1.75%): อัปเป็นสูตรใหม่ครั้งเดียวตอนโหลดเซฟ
 // หาเลเวลฮีโร่ตอนอัญเชิญจากดาเมจตามสูตรของรุ่นนั้น แล้วเช็กเลือดซ้ำ ถ้าไม่ตรงสูตรไหนเลยไม่แตะ · fv 2 = สูตรปัจจุบัน
 export function fireUp(army) {
   const d = MONSTERS.troop5; let n = 0;
-  for (const u of army || []) if (u && u.sum === "fire" && u.fv !== 2) {
-    const v0 = u.fv; u.fv = 2; const L = +((/ขั้น (\d+)/.exec(u.name || "") || [])[1]); if (!(L >= 1) || !(u.dmg > 0)) continue;
+  for (const u of army || []) if (u && u.sum === "fire" && u.fv !== 3) {
+    const v0 = u.fv; u.fv = 3; if (v0 === 2) { u.dmg *= FIRE_DMG_K / 10; u.max = Math.max(1, Math.round(u.max * FIRE_HP_K / 5)); n++; continue; }      // รุ่น ×10/×5: ลดลงมาเท่าสูตรใหม่ const L = +((/ขั้น (\d+)/.exec(u.name || "") || [])[1]); if (!(L >= 1) || !(u.dmg > 0)) continue;
     const gl = 3 + L, hb = d.hp * HARD_HP * (1 + 0.4 * (gl - 1)), db = d.dmg * HARD_DMG * (1 + 0.3 * (gl - 1));
     const [hk, dk, gk] = v0 === 1 ? [1.8, 1.67, 0.0175] : [1.6, 1.3, 0.015], lv = (u.dmg / (db * dk) - 1) / gk, lvl = Math.round(lv);
     if (Math.abs(lv - lvl) > 1e-3 || lvl < 0 || lvl > 999 || u.max !== Math.round(hb * hk * (1 + 0.02 * lvl))) continue;
@@ -1175,7 +1177,7 @@ function pathSkill(a, i) {
       a.buff.thorns = 10; ev("form", p.x, p.y, 1.2);
       const left = sumLeft(a, "fire"); if (left <= 0) { say(a, p.x, p.y - 2.2, "ทหารไฟเต็มจำนวนแล้ว (ได้เกราะเพลิง)", "#ffb070"); break; }
       const d = MONSTERS.troop5, st = fireSt(L, lvl);
-      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "fire", fv: 2, kind: "troop5", name: `อสูรเพลิง ขั้น ${L}`, max: st.max, dmg: st.dmg, speed: d.speed + 1, tint: null };
+      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "fire", fv: 3, kind: "troop5", name: `อสูรเพลิง ขั้น ${L}`, max: st.max, dmg: st.dmg, speed: d.speed + 1, tint: null };
         a.army.push(u); const al = fieldUnit(a, u, p.x + fx * 1.5 + (k ? -fy : fy) * 0.9, p.y + fy * 1.5 + (k ? fx : -fx) * 0.9); ev("flame", al.x, al.y - 0.4, 1.4); }
       say(a, p.x, p.y - 2.4, "อสูรเพลิงรับใช้!", "#ffb070"); break;
     }

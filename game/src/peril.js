@@ -38,6 +38,8 @@ export const GATE_RED_X = 2;        // เกตแดง: จำนวนมอ
 export const GATE_LIVE = 40;        // มอนที่มีชีวิตพร้อมกันสูงสุด (ที่เหลือรอเกิดในโซน)
 export const GATE_ZONE_R = 12;      // เดินเข้าใกล้ศูนย์กลางโซนกี่ช่องมอนจึงเริ่มเกิด
 export const GATE_MOB_X = 3;        // ตัวคูณเลือดและดาเมจของมอนในเกตเทียบกับมอนเลเวลเดียวกันนอกเกต
+export const GATE_HP_K = [1, 1, 1, 0.7, 0.55, 0.45];      // ปรับสมดุล: เลือดมอนเกตแรงค์ B/A/S
+export const GATE_BOSS_K = [1, 1, 1, 0.5, 0.5, 0.5];      // เลือดบอสเกต B–S คูณเพิ่มอีกชั้น
 export const GATE_BOSS_HP = 0.5;    // เลือดบอส = สัดส่วนของเลือดรวมมอนธรรมดาทั้งเกต
 const gfrac = g => { const [a, b] = GATE_T[g.rank].lv; return Math.max(0, Math.min(1, (gateLvl(g) - a) / (b - a))); };
 export const gateLvl = g => { const [a, b] = GATE_T[g.rank].lv; return g.lv || a + (g.id * 7919) % (b - a + 1); };      // เกตเก่าที่ไม่มีเลเวลติดตัว: คิดจากเลขเกต

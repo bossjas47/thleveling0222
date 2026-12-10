@@ -1,5 +1,5 @@
 // เกตรอบ 1: ตารางแรงค์ เลเวลสุ่มต่อเกต จำนวนมอน โซน จำกัดมอนพร้อมกัน เกตแดง เลือดบอส
-import { GATE_T, GATE_LIVE, GATE_ZONE_R, GATE_MOB_X, GATE_RED_X, GATE_BOSS_HP, GATE_GROW, gateLvl, gateMobs, gateNeed, GATE_SETS } from "../src/peril.js";
+import { GATE_T, GATE_LIVE, GATE_ZONE_R, GATE_MOB_X, GATE_RED_X, GATE_BOSS_HP, GATE_BOSS_K, GATE_GROW, gateLvl, gateMobs, gateNeed, GATE_SETS } from "../src/peril.js";
 import * as ACT from "../src/action.js";
 import { MONSTERS } from "../src/config.js";
 import { createSim } from "../src/sim.js";
@@ -23,7 +23,7 @@ for (let r = 0; r < 6; r++) {
     ok(all.length === I.mobs && new Set(all.map(m => m.ck)).size === I.mobs && !all.some(m => m.ck === 399), `แรงค์ ${r}: มอนในคิวครบ ${all.length}/${I.mobs} เลขไม่ซ้ำ`);
     ok(all.every(m => m.lvl === I.lvl), "ทั้งเกตเลเวลเดียวกัน");
     const tot = all.reduce((x, m) => x + m.hp, 0);
-    ok(bs && Math.abs(bs.max - Math.round(tot * GATE_BOSS_HP)) <= 1, `แรงค์ ${r}: เลือดบอส = 50% ของมอนรวม (${bs && bs.max} / ${tot})`);
+    ok(bs && Math.abs(bs.max - Math.round(tot * GATE_BOSS_HP * GATE_BOSS_K[r])) <= 1, `แรงค์ ${r}: เลือดบอส = 50% ของมอนรวม (${bs && bs.max} / ${tot})`);
     ok(a.monsters.filter(m => m.gz).length === 0, "ยังไม่เดินถึงโซน มอนต้องยังไม่เกิด... (ก่อนอัปเดต)");
     // เดินไล่ทุกโซน ฆ่าทุกตัว: มอนพร้อมกันไม่เกินเพดาน และออกครบ
     let peak = 0, killed = 0, guard = 0; const p = a.hero; p.hp = 1e12; const inp = { mx: 0, my: 0, attack: false, skill: false, potion: false, path: -1 };
