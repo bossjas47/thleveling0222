@@ -95,7 +95,7 @@ export function stepGate(s, api, b, i) {
 /* ---------- ทุกวัน: ประมงที่ท่าเรือ · แม่ทัพของประเทศที่ระบบคุม ---------- */
 export function dailySaga(s, api) {
   saga(s);
-  for (const nat of s.nations) { const np = count(s, nat, "port"); if (np) nat.food += 30 * np; }      // ประมง (การค้าทางเรือย้ายไปเป็นเส้นทางการค้าทางเรือ)
+  for (const nat of s.nations) { let np = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "port" && !b.broken) np += 1 + 0.5 * ((b.lv || 1) - 1); if (np) nat.food += Math.round(30 * np); }      // ขั้นละ +50%      // ประมง (การค้าทางเรือย้ายไปเป็นเส้นทางการค้าทางเรือ)
   // ประเทศที่ระบบคุมยกย่องนักสู้เก่งสุดเป็นแม่ทัพ
   for (const nat of s.nations) if (!nat.player && nat.gold >= CHAMP_COST + 300 && champsOf(s, nat.id).length < 1) { const c = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.undead && adult(s, p)).sort((a, b) => (b.lvl || 1) - (a.lvl || 1))[0]; if (c) { c.champ = true; nat.gold -= CHAMP_COST; } }
 }

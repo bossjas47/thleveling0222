@@ -4,7 +4,7 @@ import { CFG, BUILD, WEAPONS } from "./config.js";
 import { passable } from "./world.js";
 import { armsBonus } from "./economy.js";
 import { allied, relate } from "./society.js";
-import { warMul, maxHp, bound, raze, wreck, lv, rulerRank, rankNeed } from "./realm.js";
+import { warMul, maxHp, bound, raze, wreck, lv, lvSum, lvTop, rulerRank, rankNeed } from "./realm.js";
 import { moodAll } from "./society.js";
 import { band } from "./saga.js";
 import { useEng, moraleMul, addMorale, capture } from "./siege.js";
@@ -189,12 +189,16 @@ export function dailyWorks(s, api) {
   const day = Math.floor(s.t / CFG.DAY);
   for (const nat of s.nations) {
     const c = {}; for (const b of s.buildings) if (b.nation === nat.id) c[b.type] = (c[b.type] || 0) + 1;
-    nat.armory = Math.min(2, c.armory || 0);
-    if (c.tavern) { moodAll(s, nat, 2 * Math.min(2, c.tavern)); nat.gold = Math.max(0, nat.gold - 2 * c.tavern); }
-    if (c.sawmill) nat.wood += 12 * c.sawmill;
-    if (c.bank) { const g = Math.min(40 * c.bank, Math.floor(nat.gold * 0.02)); nat.gold += g; if (nat.today) nat.today.tax += g; }
-    if (c.monument) { moodAll(s, nat, 1); if (day % 3 === 0) nat.renown = (nat.renown || 0) + 1; }
-    if (c.dojo) { const f = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.controlled && !p.undead && (p.lvl || 1) < 10 && adult(s, p)).sort((a, b) => (a.lvl || 1) - (b.lvl || 1) || a.id - b.id).slice(0, 2 * c.dojo); for (const p of f) p.lvl = (p.lvl || 1) + 1; }
+    // ลานฝึกขั้น 2 ขึ้นไป (รวมคลังอาวุธเดิม): โจมตี +15% ต่อขั้นที่เกิน 1 รวมทุกลานไม่เกิน 30%
+    let arm = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "dojo") arm += (b.lv || 1) - 1;
+    nat.armory = Math.min(2, arm);
+    // โรงเตี๊ยม: นับ 2 โรงที่ขั้นสูงสุด ขั้น 1 ให้ความสุข 2 ต่อโรง ขั้นละ +1
+    if (c.tavern) { const tv = s.buildings.filter(b => b.nation === nat.id && b.type === "tavern" && !b.broken).map(b => 1 + lv(b)).sort((a, b) => b - a); moodAll(s, nat, (tv[0] || 0) + (tv[1] || 0)); nat.gold = Math.max(0, nat.gold - 2 * c.tavern); }
+    if (c.sawmill) nat.wood += Math.round(12 * lvSum(s, nat, "sawmill"));
+    const bank = s.buildings.filter(b => b.nation === nat.id && b.type === "market" && (b.lv || 1) >= 3).length;      // ตลาดขั้น 3 (รวมธนาคารเดิม): ดอกเบี้ย
+    if (bank) { const g = Math.min(40 * bank, Math.floor(nat.gold * 0.02)); nat.gold += g; if (nat.today) nat.today.tax += g; }
+    if (c.monument) { moodAll(s, nat, lvTop(s, nat, "monument")); if (day % 3 === 0) nat.renown = (nat.renown || 0) + 1; }
+    if (c.dojo) { const f = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.controlled && !p.undead && (p.lvl || 1) < 10 && adult(s, p)).sort((a, b) => (a.lvl || 1) - (b.lvl || 1) || a.id - b.id).slice(0, lvSum(s, nat, "dojo", b => 1 + lv(b))); for (const p of f) p.lvl = (p.lvl || 1) + 1; }
   }
 }
 // ตีอาวุธให้นักสู้สวม (จ่ายของจากคลัง) หรือมอบของคราฟจากกระเป๋าผู้ปกครอง (gift)

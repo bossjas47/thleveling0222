@@ -151,7 +151,7 @@ function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arc
 
 /* ---------- ฝุ่น ประกายไฟ เศษไม้ ตอนทำงาน ---------- */
 const WORKFX = { farm: ["#7a5a32", 1], wood: ["#d8b070", 1], forage: ["#5fae4a", 0], build: ["#c8bea8", 0], smith: ["#ffcf5a", 2], armory: ["#ffcf5a", 2], quarry: ["#a8a8a8", 0], mine: ["#9a9aa8", 0], shaft: ["#9a9aa8", 0], bakery: ["#f4e2c0", 0], jeweler: ["#9ff0ff", 2], weaver: ["#e0a0d0", 0] };
-const SMOKY = new Set(["smith", "armory", "bakery", "tavern", "winery", "jeweler", "weaver", "sawmill", "hospital", "healer", "academy", "mine", "shaft"]);
+const SMOKY = new Set(["smith", "bakery", "tavern", "workshop", "sawmill", "healer", "academy", "mine"]);
 
 // ถนนหิน: ลายก้อนหินวางทับถนนดินในเมืองที่ถึงขั้นตำบล
 let cobbleCv = null;

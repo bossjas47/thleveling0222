@@ -726,7 +726,8 @@ console.log("ผ่าน");
   // สิ่งปลูกสร้างเสริม · อาวุธของนักสู้ · ร่างเงา
   { const { lifeMax } = await import("../src/war.js"); const { WEAPONS, BUILD, WORKS } = await import("../src/config.js"); const { capacity } = await import("../src/economy.js");
     if (WORKS.some(k => !BUILD[k])) throw new Error("สิ่งปลูกสร้างใหม่ไม่ครบ");
-    const c0 = capacity(s, A); for (const k of WORKS) bld(1, k, 11, 11); if (capacity(s, A) !== c0 + 150) throw new Error("ยุ้งฉางต้องเพิ่มความจุ");
+    const c0 = capacity(s, A); for (const k of WORKS) bld(1, k, 11, 11); if (capacity(s, A) !== c0) throw new Error("สิ่งปลูกสร้างเสริมไม่ควรเปลี่ยนความจุ");
+    for (const b of s.buildings) if (b.nation === 1 && b.type === "dojo") b.lv = 2;      // ลานฝึกขั้น 2 = คลังอาวุธเดิม
     const f = s.people.find(p => p.nation === 1 && p.alive && p.cls && !p.champ && (p.lvl || 1) < 9); const l0 = f.lvl || 1, w0 = A.wood, r0 = A.renown || 0; A.gold = 1000;
     while (s.t % 1440 !== 1) run(1); run(1440 * 3);
     if (!(A.armory === 1) || !(A.wood !== w0) || !((A.renown || 0) > r0)) throw new Error("ผลรายวันของสิ่งปลูกสร้างผิด " + [A.armory, A.renown, r0]);
@@ -786,13 +787,14 @@ console.log("ผ่าน");
   const RG = await import("../src/region.js"), rs = RG.regions(w), R0 = RG.regionAt(w, A.cx, A.cy);
   if (rs.length !== Math.ceil(w.n / RG.RSIZE) ** 2 || !R0.surface || new Set(rs.map(r => r.surface)).size < 5 || new Set(rs.map(r => r.under)).size < 5) throw new Error("พื้นที่ต้องมีของเด่นหลากหลาย");
   const RU = rs.filter(r => r.under).sort((a, b) => (a.x - A.cx) ** 2 + (a.y - A.cy) ** 2 - (b.x - A.cx) ** 2 - (b.y - A.cy) ** 2)[0];
-  if (RG.shaftRule(s, A, RU.x, RU.y) === null) throw new Error("ยังไม่สำรวจต้องสร้างเหมืองลึกไม่ได้");
+  if (RG.surveyed(A, RU.id)) throw new Error("ยังไม่สำรวจต้องยังไม่รู้แร่ใต้ดิน");
   A.gold = 100; const sv = command(s, { type: "survey", nation: 5, x: RU.x, y: RU.y });
   if (!sv.ok || sv.under !== RU.under || A.gold !== 75 || command(s, { type: "survey", nation: 5, x: RU.x, y: RU.y }).ok) throw new Error("สำรวจใต้ดินผิด");
-  if (RG.shaftRule(s, A, RU.x, RU.y) !== null) throw new Error("สำรวจแล้วต้องสร้างเหมืองลึกได้");
   const key = { iron: "iron", gold: "gold", gems: "gems", crystal: "ess", coal: "tools" }[RU.under];
-  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "shaft", type: "shaft", x: RU.x, y: RU.y }); const before = A[key] || 0; RG.dailyRegion(s, {});
-  if (!((A[key] || 0) > before)) throw new Error("เหมืองลึกต้องได้แร่ " + RU.under);
+  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "mine", type: "mine", x: RU.x, y: RU.y }); let before = A[key] || 0; RG.dailyRegion(s, {});
+  if (RU.under !== "iron" && (A[key] || 0) !== before) throw new Error("เหมืองเหล็กขั้น 1 ต้องยังไม่ขุดแร่ใต้ดิน");
+  s.buildings[s.buildings.length - 1].lv = 2; before = A[key] || 0; RG.dailyRegion(s, {});
+  if (!((A[key] || 0) >= before + (RU.under === "iron" ? 8 : 1))) throw new Error("เหมืองเหล็กขั้น 2 ต้องได้แร่ใต้ดิน " + RU.under);
   s.buildings.pop(); A.gems = 2; const sg = command(s, { type: "sellGems", nation: 5, n: 5 }); if (!sg.ok || sg.n !== 2 || A.gems !== 0) throw new Error("ขายอัญมณีผิด");
   console.log(`  พื้นที่เมืองหลวง: ${RG.SURFACE[R0.surface].name} · ใกล้สุดมี${RG.UNDER[RU.under].name}`);
   console.log("โลกใหม่: ผ่าน");
@@ -877,7 +879,7 @@ console.log("ผ่าน");
   // โรคระบาด กักโรค โรงพยาบาล
   ok(!command(s, { type: "quarantine", nation: 5 }).ok, "ไม่มีโรคต้องกักไม่ได้"); A.plague = s.t + 5 * 1440;
   ok(command(s, { type: "quarantine", nation: 5 }).on === true, "กักโรคไม่ได้"); PR.dailyPeril(s, { rand: () => 0.99, news() {}, maxHp: () => 100 }); ok(A.plagueK === 0.5, "กักโรคต้องลดคนตาย");
-  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "hospital", type: "hospital", x: A.cx + 3, y: A.cy + 3 }); PR.dailyPeril(s, { rand: () => 0.99, news() {}, maxHp: () => 100 }); ok(A.plagueK === 0.25, "โรงพยาบาลต้องลดคนตาย");
+  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "healer", type: "healer", lv: 2, x: A.cx + 3, y: A.cy + 3 }); PR.dailyPeril(s, { rand: () => 0.99, news() {}, maxHp: () => 100 }); ok(A.plagueK === 0.25, "กระท่อมหมอขั้น 2 ต้องลดคนตายจากโรคระบาด");
   command(s, { type: "quarantine", nation: 5 }); const B = s.nations.find(q => q !== A && !q.dormant && Math.hypot(q.cx - A.cx, q.cy - A.cy) < 160);
   if (B) { B.plague = 0; B.immune = 0; PR.dailyPeril(s, { rand: () => 0.01, news() {}, maxHp: () => 100 }); ok(B.plague > s.t, "ไม่กักโรคต้องแพร่ไปประเทศใกล้เคียง"); }
   s.buildings.pop();
@@ -944,7 +946,8 @@ console.log("ผ่าน");
     port(E); const sr = rc({ target: 1 }); ok(sr.ok && sr.sea && CV.seaRoute(s, D, E) && sr.income === CV.routeIncome(s, D, E) && sr.income >= land * 2 - 1 && D.gold === 460, "เปิดเส้นทางการค้าทางเรือผิด " + JSON.stringify([sr, land]));
     ok(C.routes.some(r => r.a === 3 && r.b === 1), "ต้องมีเส้นทางทางเรือในรายการเส้นทางการค้า"); }
   // ห่วงโซ่การผลิตและของฟุ่มเฟือย
-  for (const t of ["ranch", "weaver", "winery", "jeweler", "academy"]) s.buildings.push({ id: s.buildings.length, nation: 5, kind: t, type: t, x: A.cx + 4, y: A.cy + 4 });
+  for (const t of ["ranch", "workshop", "workshop", "workshop", "academy"]) s.buildings.push({ id: s.buildings.length, nation: 5, kind: t, type: t, x: A.cx + 4, y: A.cy + 4 });
+  { const ws = s.buildings.filter(b => b.nation === 5 && b.type === "workshop"); ok(cmd({ type: "make", building: ws[1].id, make: "wine" }).ok && cmd({ type: "make", building: ws[2].id, make: "jewel" }).ok && !cmd({ type: "make", building: ws[0].id, make: "gold" }).ok, "เลือกของที่โรงช่างผลิตผิด"); }
   A.gems = 2; const api = { rand: () => 0.5, news() {}, kill() {}, maxHp: () => 100 }, gB = B.gold;
   CV.dailyCivic(s, api); ok(A.cloth >= 1 && A.wine >= 1 && A.jewel === 1 && A.gems === 1 && A.lux === 3 && B.gold > gB, "ห่วงโซ่การผลิตหรือเส้นทางการค้าผิด");
   A.cloth = 10; const g1 = A.gold; ok(cmd({ type: "sellLux", good: "cloth", n: 4 }).gold === 48 && A.gold === g1 + 48 && A.cloth === 6, "ขายของฟุ่มเฟือยผิด");
@@ -1875,4 +1878,17 @@ console.log("ผ่าน");
   ok(s.bgrid[hit.y * w.n + hit.x] === hit.id, "อาคารที่ไฟไหม้ต้องยังอยู่บนแผนที่");
   const r2 = command(s, { type: "repair", nation: hit.nation, building: hit.id }); ok(r2.ok && !hit.broken, "ซ่อมอาคารที่ไฟไหม้ฟรีไม่ได้ " + r2.error);
   console.log("ไฟไหม้: อาคารแค่พัง ซ่อมฟรีได้ ✔");
+}
+
+// ---------- คำสั่งที่หน้าจอส่งต้องอยู่ใน ALLOWED ของเซิร์ฟเวอร์ (ไม่งั้นเล่นออนไลน์แล้วเซิร์ฟเวอร์ทิ้งคำสั่งเงียบ ๆ เช่น loot/salvage เคยหลุด) ----------
+{
+  const fs = await import("node:fs"), dir = new URL("../src/", import.meta.url);
+  const wk = fs.readFileSync(new URL("../server/worker.js", import.meta.url), "utf8").match(/const ALLOWED = new Set\(\[([\s\S]*?)\]\)/);
+  assert(wk, "หา ALLOWED ใน worker.js ไม่เจอ");
+  const allowed = new Set([...wk[1].matchAll(/"(\w+)"/g)].map(m => m[1])), sent = new Set();
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".js"))) for (const m of fs.readFileSync(new URL(f, dir), "utf8").matchAll(/\border\(\{\s*type:\s*"(\w+)"/g)) sent.add(m[1]);
+  const miss = [...sent].filter(t => !allowed.has(t));
+  assert(sent.size > 50, `หาคำสั่งที่หน้าจอส่งได้น้อยผิดปกติ (${sent.size})`);
+  assert(!miss.length, `คำสั่งที่หน้าจอส่งแต่ไม่อยู่ใน ALLOWED ของเซิร์ฟเวอร์: ${miss.join(", ")}`);
+  console.log(`คำสั่งหน้าจอ ${sent.size} ชนิดอยู่ใน ALLOWED ครบ ✔`);
 }
