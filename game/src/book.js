@@ -210,7 +210,7 @@ const CAST = {
     c.ev("dash", p.x, p.y); p.x += ux * L; p.y += uy * L; a.face.x = ux; a.face.y = uy; a.mounted = false; a.evadeT = Math.max(a.evadeT || 0, a.now + 0.35);
     K.sweep(a, p.x, p.y, 3, c.base * 1.2); for (const m of c.foes(3.4)) c.knock(m, 10); c.ev("roar", p.x, p.y, 3);
   },
-  dboil(a, K, c) {                                      // จ่ายเลือด 10% แทนมานา (ท่านี้ไม่มีขั้นราคามานา) · 10 วิ โจมตี +30% (RACE.dragon.mods) ไฟลุกรอบตัว
+  dboil(a, K, c) {                                      // จ่ายเลือด 10% แทนมานา (ท่านี้ไม่มีขั้นราคามานา) · 10 วิ โจมตี +25% (RACE.dragon.mods) ไฟลุกรอบตัว
     if (a.echoing) return false;
     const p = c.p, mh = K.maxHp(a, p), hp = Math.round(mh * 0.1); if (!(p.hp > hp + 1)) return c.fail("เลือดไม่พอ");
     p.hp -= hp; a.buff.dboil = 10; c.zone("fire", p.x, p.y, 2.4, 10, c.base * 0.3, { bz: "follow" });
@@ -440,7 +440,7 @@ const RACE = {
     },
     mods(a, p, m) {
       if ((a.bag.gold || 0) > 1000) m.atk *= 1.05;                             // เกล็ดหนา: พกทองเกิน 1,000 ตีแรงขึ้น 5%
-      if (a.buff.dboil > 0) m.atk *= 1.3;                                       // เลือดมังกรเดือด
+      if (a.buff.dboil > 0) m.atk *= 1.25;                                       // เลือดมังกรเดือด
       if (a.buff.dheart > 0 && a.form === "dragon") m.atk *= 1.5;                // หัวใจมังกรเฒ่า
     },
     hurt(a, K, m, dmg) { const p = a.hero; return m && m.x !== undefined && p && (m.x - p.x) * a.face.x + (m.y - p.y) * a.face.y > 0 ? Math.max(1, Math.round(dmg * 0.9)) : dmg; },   // เกล็ดหนา: ตีจากด้านหน้าลด 10%

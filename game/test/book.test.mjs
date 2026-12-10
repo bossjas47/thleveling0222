@@ -400,7 +400,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     m.hp = m.max; ok(cast(at("dclaw")), "ใช้กรงเล็บมังกรไม่ได้"); for (let k = 0; k < 15; k++) frame(a);
     ok(m.dArm > a.now && m.hp < m.max, "กรงเล็บมังกรต้องตีโดนและทำลายเกราะ");
     m.hp = m.max; ACT.hit(a, m, 1000, 0, 0); ok(Math.abs((m.max - m.hp) / d0 - 1.15) < 0.01, `เกราะแตกต้องโดนแรงขึ้น 15% (${d0} → ${m.max - m.hp})`);
-    scene(a, p); const atk0 = ACT.heroMods(a, p).atk; a.buff.dboil = 5; ok(near(ACT.heroMods(a, p).atk, atk0 * 1.3, 1e-9), "เลือดมังกรเดือด: โจมตี +30%");
+    scene(a, p); const atk0 = ACT.heroMods(a, p).atk; a.buff.dboil = 5; ok(near(ACT.heroMods(a, p).atk, atk0 * 1.25, 1e-9), "เลือดมังกรเดือด: โจมตี +25%");
     h.lvls = 23; p.lvl = 24; ok(SK.ultPick(a.bag, n, 0) === `ปลดที่เลเวลจักรพรรดิ ${SK.SK_REQ[SK.ULT]}` && SK.ultOf(h) < 0, "มังกร: เลือกอัลติก่อนเลเวล 25 ได้");
     h.lvls = 30; p.lvl = 31; ok(SK.ultPick(a.bag, n, 0) === "" && h.ul === 0 && LD.ldOf(h).u === "u" && SK.skUp(a.bag, SK.ULT, n), "มังกร: เลือกอัลติแล้วต้องใส่ปุ่ม u และอัปได้");
     ok(ACT.slotInfo(a, SK.ULT).def === P.ults[0] && ACT.slotInfo(a, SK.ULT).mp === SK.tierMp("U", p.lvl), "ฟ้าเพลิงมังกร: ราคาต้องเป็นขั้น U");

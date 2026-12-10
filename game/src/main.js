@@ -46,7 +46,7 @@ import { openSoul, soulOpen } from "./soului.js";
 import { openStat, statOpen } from "./statui.js";
 import * as SOUL from "./soul.js";
 import { artInfo, formMp, secMp, artMp, dashDist, heroMods, DASH_MP, gensOf, genRelease, GEN_ROLE, GEN_MAX, genStats } from "./action.js";
-import { setOrder, ORDER_TH, ORDER_KEYS, ORDER_DESC } from "./action.js";
+import { setOrder, ORDER_TH, ORDER_KEYS, ORDER_DESC, fireUp } from "./action.js";
 import * as LD from "./loadout.js";
 import * as BK from "./book.js";
 import * as PD from "./padui.js";
@@ -1656,10 +1656,15 @@ function lockMsg(r) {
   const why = SK.skWhy(act.bag, R.i, act.hero.nation); if (why === "ไม่มีสกิลนี้") return R.ult ? "เผ่านี้ยังไม่มีอัลติ" : "เผ่านี้ยังไม่มีท่านี้";
   return why === "" ? "ยังไม่ได้เรียนสกิลนี้ · เรียนได้ที่เมนู > สกิล" : why === "แต้มสกิลไม่พอ" ? "ยังไม่ได้เรียน · ต้องมีแต้มสกิล (ได้ทุกครั้งที่เลเวลอัป)" : why;
 }
+// ปุ่มสกิลทำงานตอนปล่อยนิ้ว: มือถือยิงคลิกตามมาทีหลังตรงจุดเดิม ถ้าหน้าสกิลเพิ่งเปิดใต้นิ้ว คลิกนั้นจะทะลุไปกดการ์ด/ปุ่มอัป
+// เลยกลืนคลิกแรกที่ไม่ได้อยู่บนแผงปุ่ม ภายใน 0.5 วิหลังเปิดหน้า
+let padGuard = 0;
+document.addEventListener("click", e => { if (performance.now() < padGuard && !(e.target.closest && e.target.closest("#pad"))) { padGuard = 0; e.stopPropagation(); e.preventDefault(); } }, true);
+const padOpen = tab => { padGuard = performance.now() + 500; openHero(tab); };
 // ใช้สกิลในช่อง: ล็อกอยู่ = บอกวิธีปลด · ยังไม่ได้เรียนแต่เรียนได้แล้ว = เปิดหน้าสกิลให้เลย
 function useRef(r, aim) {
-  if (!act.hero) return; const inf = infoRef(r); if (!inf) { const R = LD.refOf(r, SK.CLS); if (R && R.ult && SK.skWhy(act.bag, R.i, act.hero.nation) === "เลือกอัลติก่อน") { toast("เลือกอัลติ 1 ใน 2 ได้แล้ว · เปิดหน้าสกิลให้"); return openHero("skill"); } return toast(lockMsg(r)); }
-  if (!inf.open) { const R = LD.refOf(r, SK.CLS); if (R.kind !== "w" && R.kind !== "t" && SK.skWhy(act.bag, R.i, act.hero.nation) === "") { toast("สกิลนี้เรียนได้แล้ว · เปิดหน้าสกิลให้"); return openHero("skill"); } return toast(lockMsg(r)); }
+  if (!act.hero) return; const inf = infoRef(r); if (!inf) { const R = LD.refOf(r, SK.CLS); if (R && R.ult && SK.skWhy(act.bag, R.i, act.hero.nation) === "เลือกอัลติก่อน") { toast("เลือกอัลติ 1 ใน 2 ได้แล้ว · เปิดหน้าสกิลให้"); return padOpen("skill"); } return toast(lockMsg(r)); }
+  if (!inf.open) { const R = LD.refOf(r, SK.CLS); if (R.kind !== "w" && R.kind !== "t" && SK.skWhy(act.bag, R.i, act.hero.nation) === "") { toast("สกิลนี้เรียนได้แล้ว · เปิดหน้าสกิลให้"); return padOpen("skill"); } return toast(lockMsg(r)); }
   cast(r, aim);
 }
 // กดค้างที่ปุ่ม = ดูรายละเอียดสกิล (ปล่อยแล้วไม่ใช้)
@@ -3260,7 +3265,7 @@ function startNet(room, name, pin) {
     init(m, first) {
       if (m.save && m.save.fog) fog.srv = m.save.fog;
       if (m.grant) lvGrant = m.grant;
-      if (m.save && first) { if (m.save.bag) Object.assign(act.bag, m.save.bag); if (Array.isArray(m.save.army)) act.army = m.save.army; }
+      if (m.save && first) { if (m.save.bag) Object.assign(act.bag, m.save.bag); if (Array.isArray(m.save.army)) { act.army = m.save.army; fireUp(act.army); } }
       for (const mo of act.monsters) if (mo.beast) { const nb = sim.beasts.find(b => b.id === mo.beast.id); if (nb) { mo.beast = nb; nb.wrapped = true; } else mo.beast = { id: -1, gone: true, hp: 0 }; }
       if (act.hero) {                                // ซิงก์ใหม่ระหว่างสิงร่าง: ย้ายไปใช้วัตถุร่างตัวใหม่ คงสถานะที่เล่นอยู่
         const old = act.hero, np = sim.people.find(q => q.id === old.id);
@@ -3316,7 +3321,7 @@ function login(online) {
   $("lsolo").onclick = () => { box.style.display = "none"; startSolo(); };
   let save = null; try { save = JSON.parse(localStorage.getItem("seven-solo") || "null"); } catch { /* ไม่มีที่เก็บ */ }
   if (save && save.snap && save.n !== n) { Object.assign(act.bag, save.bag || {}); save = null; }      // เกมที่บันทึกไว้เป็นแผนที่ขนาดเก่า: เริ่มโลกใหม่ เก็บไว้แต่ของติดตัว
-  if (save && save.snap) { $("lcont").style.display = ""; $("lcont").onclick = () => { box.style.display = "none"; restoreInto(sim, save.snap, origTiles); Object.assign(act.bag, save.bag || {}); act.army = save.army || []; begin(); rule(save.me); toast("โหลดเกมที่บันทึกไว้แล้ว"); }; }
+  if (save && save.snap) { $("lcont").style.display = ""; $("lcont").onclick = () => { box.style.display = "none"; restoreInto(sim, save.snap, origTiles); Object.assign(act.bag, save.bag || {}); act.army = save.army || []; fireUp(act.army); begin(); rule(save.me); toast("โหลดเกมที่บันทึกไว้แล้ว"); }; }
 }
 window.addEventListener("pointerdown", e => { unlock(); if (e.target.closest && e.target.closest("button")) sfx("click"); }, true);
 // ปุ่มตั้งค่ามุมขวาบน: เสียง คู่มือ และเมนูประเทศ

@@ -607,6 +607,18 @@ function addAlly(a, kind, name, x, y, hp, dmg, speed, life, tint) {
   return u;
 }
 // ลูกน้องถาวร (a.army): ทหารเงา ศพคืนชีพ โกเลมน้ำแข็ง แมลงสาบ · ออกสนามเป็นพวกพ้องที่ชี้กลับมาที่ src
+// ทหารไฟที่อัญเชิญก่อนปรับค่า (เลือด ×1.6, ดาเมจ ×1.3, โต 1.5%/เลเวล): อัปเป็นค่าใหม่ครั้งเดียวตอนโหลดเซฟ
+// หาเลเวลตอนอัญเชิญจากดาเมจสูตรเก่า แล้วเช็กเลือดซ้ำ ถ้าไม่ตรงสูตรเก่า = ได้ค่าใหม่อยู่แล้ว ไม่แตะ
+export function fireUp(army) {
+  const d = MONSTERS.troop5; let n = 0;
+  for (const u of army || []) if (u && u.sum === "fire" && !u.fv) {
+    u.fv = 1; const L = +((/ขั้น (\d+)/.exec(u.name || "") || [])[1]); if (!(L >= 1) || !(u.dmg > 0)) continue;
+    const gl = 3 + L, hb = d.hp * HARD_HP * (1 + 0.4 * (gl - 1)), db = d.dmg * HARD_DMG * (1 + 0.3 * (gl - 1)), lv = (u.dmg / (db * 1.3) - 1) / 0.015, lvl = Math.round(lv);
+    if (Math.abs(lv - lvl) > 1e-3 || lvl < 0 || lvl > 999 || u.max !== Math.round(hb * 1.6 * (1 + 0.02 * lvl))) continue;
+    u.max = Math.round(hb * 1.8 * (1 + 0.02 * lvl)); u.dmg = db * 1.67 * (1 + 0.0175 * lvl); n++;
+  }
+  return n;
+}
 function fieldUnit(a, u, x, y) { const al = addAlly(a, u.kind, u.name, x, y, u.max, u.dmg, u.speed, Infinity, u.tint); al.src = u; const p = a.hero; if (p && SUMS[u.sum] === p.nation) smod(al, brSum(a.bag, p.nation)); return al; }
 // แขนงวิวัฒน์ของสกิลอัญเชิญ: เลือด ดาเมจ ความเร็ว ระเบิดตอนล้ม ฟื้นเลือดให้เจ้านาย
 function smod(al, o) {
@@ -985,7 +997,7 @@ function pathSkill(a, i) {
       a.buff.thorns = 10; ev("form", p.x, p.y, 1.2);
       const left = sumLeft(a, "fire"); if (left <= 0) { say(a, p.x, p.y - 2.2, "ทหารไฟเต็มจำนวนแล้ว (ได้เกราะเพลิง)", "#ffb070"); break; }
       const gl = 3 + L, d = MONSTERS.troop5;
-      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "fire", kind: "troop5", name: `อสูรเพลิง ขั้น ${L}`, max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * lvl)), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * (1 + 0.0175 * lvl), speed: d.speed + 1, tint: null };
+      for (let k = 0; k < Math.min(2, left); k++) { const u = { sum: "fire", fv: 1, kind: "troop5", name: `อสูรเพลิง ขั้น ${L}`, max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * lvl)), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * (1 + 0.0175 * lvl), speed: d.speed + 1, tint: null };
         a.army.push(u); const al = fieldUnit(a, u, p.x + fx * 1.5 + (k ? -fy : fy) * 0.9, p.y + fy * 1.5 + (k ? fx : -fx) * 0.9); ev("flame", al.x, al.y - 0.4, 1.4); }
       say(a, p.x, p.y - 2.4, "อสูรเพลิงรับใช้!", "#ffb070"); break;
     }
@@ -1122,7 +1134,8 @@ export function strike(a, raw, by) {
   if (a.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.2));
   if (a.form === "dragon" || a.buff.scales > 0 || a.buff.stealth > 0) dmg = Math.ceil(dmg * 0.5);
   dmg = Math.max(1, BK.onHurt(a, K, null, dmg));
-  p.hp -= dmg; a.calm = 0; a.hurt = 0.25; a.mounted = false; if (!(a.buff.awake > 0)) a.rage = Math.min(100, a.rage + 5 * rz(a));
+  p.hp -= dmg; a.calm = 0; a.hurt = 0.25; a.mounted = a.mounted && TRN.rideKeep(a.bag);   // ขี่พาหนะขั้น 2: โดนผู้เล่นตีก็ไม่ตก (เหมือนโดนมอน)
+  if (!(a.buff.awake > 0)) a.rage = Math.min(100, a.rage + 5 * rz(a));
   say(a, p.x, p.y - 1.2, `-${dmg}`, "#ff6a5a");
   if (p.hp > 0) return;
   a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by }; a.fallen.lost = Math.floor(a.bag.gold * 0.1); a.bag.gold -= a.fallen.lost;
