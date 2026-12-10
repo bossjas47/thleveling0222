@@ -52,7 +52,7 @@ const S = (b, id) => TRN.trOf(b).s[id];
   ok(TRN.trCount(b, "st", 29) === null && TRN.trCount(b, "st") === "stl" && TRN.trLv(b, "stl") === 1 && TRN.trCount(b, "st") === null, "ฆ่าครบ 30 ต้องปลดล่องหนครั้งเดียว");
   ok(TRN.trCount(b, "md", 19) === null && TRN.trCount(b, "md") === "med" && TRN.trLv(b, "med") === 1, "มานาหมด 20 ครั้งต้องปลดสมาธิ");
   ok(/ตอนนี้ 0\/30/.test(TRN.trLockText(bag(), "stl")), "ข้อความปลดต้องบอกความคืบหน้า");
-  b.h.tower = 30; ok(TRN.trLv(b, "hand") === 0 && /ผ่าน 29 ชั้น/.test(TRN.trLockText(b, "hand")), "ผ่าน 29 ชั้นยังไม่ได้หัตถ์บัญชา");
+  b.h.tower = 30; ok(TRN.trLv(b, "hand") === 0 && /ปิดแล้ว 0 ครั้ง/.test(TRN.trLockText(b, "hand")), "ยังไม่ปิดเกตครบ ยังไม่ได้หัตถ์บัญชา");
   b.h.tower = 31; ok(TRN.trLv(b, "hand") === 1, "ผ่านหอคอยชั้น 30 ต้องได้หัตถ์บัญชา");
   ok(TRN.trLv(bag(), "dash") === 1 && TRN.trLv(bag(), "run") === 1 && TRN.trLv(bag(), "nope") === 0, "แดชและวิ่งต้องมีตั้งแต่เริ่ม");
   console.log("ทักษะฝึกฝน: เงื่อนไขปลดล่องหน สมาธิ หัตถ์บัญชา ✔");

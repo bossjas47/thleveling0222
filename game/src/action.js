@@ -255,7 +255,8 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   const ph = rnd() * 6.283;                                          // ทางคดเคี้ยวจากทางเข้าถึงผู้เฝ้า (รับประกันว่าเดินถึง)
   for (let y = CAVE_IN.y; y >= CAVE_BOSS.y; y -= 0.5) clear(CAVE_CX + Math.sin(y * 0.13 + ph) * 9 * Math.min(1, (CAVE_IN.y - y) / 8, (y - CAVE_BOSS.y) / 8), y, 1.7);
   clear(CAVE_IN.x, CAVE_IN.y, 3.2); clear(CAVE_BOSS.x, CAVE_BOSS.y, 5.5);
-  const packs = CAVE_PACKS.map(([x, y]) => ({ x: O + x + (rnd() - 0.5) * 6, y: O + y + (rnd() - 0.5) * 4 })); for (const q of packs) clear(q.x, q.y, 2.2);
+  const GT = inst && inst.tag === "gate" && inst.mobs ? inst : null;      // เกตแบบใหม่: มอนจำนวนมาก เกิดเป็นโซน
+  const packs = (GT && GT.zones > 7 ? [...CAVE_PACKS, [33, 46]] : CAVE_PACKS).map(([x, y]) => ({ x: O + x + (rnd() - 0.5) * 6, y: O + y + (rnd() - 0.5) * 4 })); for (const q of packs) clear(q.x, q.y, 2.2);
   // ผังดันเจี้ยน: 0 = ที่โล่ง (ภูมิประเทศเดิม) · 1 = ห้องต่อกันด้วยทางเดินยาวคดไปมา · 2 = โพรงถ้ำ · ใช้กับถ้ำทั่วไป เกต และหอคอย (เรด อีเวนต์ ลานทดสอบคงที่โล่ง)
   const lay = !inst || inst.tag === "gate" || inst.tag === "tower" ? Math.floor(rnd() * 3) : 0;
   if (lay) {
@@ -304,16 +305,31 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
     a.monsters.push({ id: a.nextId++, kind: kd, lvl, ...spot(CAVE_CX + (wr() - 0.5) * 8, O + 23 + wr() * 6), hp, max: hp, elite: true, dmg: B.dmg * 1.1 * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, mech: 1, wild: 1, title: MONSTERS[kd].name, ck: 399 });
     a.cave.wild = kd; if (a.onWild) a.onWild(kd); }
   let ckN = 0;                                       // เลขประจำตัวมอนในถ้ำ ตรงกันทุกเครื่อง (ปาร์ตี้ใช้ซิงก์เลือดและการตาย)
-  for (const r of inst && (inst.tag === "trial" || arena) ? [] : packs) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
+  if (GT) {                                          // เกต: เตรียมมอนทั้งหมดไว้เป็นคิวต่อโซน (ลำดับสุ่มตรงกันทุกเครื่อง) แล้วปล่อยเมื่อผู้กล้าเดินถึง · บอสเลือด = สัดส่วนของเลือดรวมมอนทั้งเกต
+    const ord = packs.slice().sort((p1, p2) => p2.y - p1.y || p1.x - p2.x), Z = Math.max(1, Math.min(ord.length, GT.zones)), zs = [], X = GT.mobX * (GT.red ? GT.redX : 1); let tot = 0, ref = 0;
+    for (let k = 0; k < Z; k++) { const q = ord[Z > 1 ? Math.round(k * (ord.length - 1) / (Z - 1)) : 0]; zs.push({ x: q.x, y: q.y, on: 0, q: [] }); }
+    const R = 4 + Math.sqrt(GT.mobs / Z) * 1.1;
+    for (let j = 0; j < GT.mobs; j++) { const z = zs[j % Z], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < GT.elite, hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * X * (elite ? 2.2 : 1)), dmg = def.dmg * HARD_DMG * soft * mDmgL(lvl) * X * (elite ? 1.5 : 1);
+      z.q.push({ kind, lvl, ...spot(z.x + (rnd() - 0.5) * R, z.y + (rnd() - 0.5) * R), hp, max: hp, elite, dmg, ck: ckN++ }); if (ckN === 399) ckN++; tot += hp; if (!elite && dmg > ref) ref = dmg; }
+    a.cave.gate = { zs, live: GT.live, r: GT.zoneR, total: GT.mobs, left: GT.mobs };
+    const bs = a.monsters.find(m => m.inst); if (bs) { bs.hp = bs.max = bs.base = Math.max(1, Math.round(tot * GT.bossK)); bs.dmg = Math.max(bs.dmg, ref * 2.2); }
+  }
+  for (const r of GT || inst && (inst.tag === "trial" || arena) ? [] : packs) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
     const kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < (soft < 1 ? 0.1 : inst && inst.tag === "gate" && inst.rank >= 3 ? 0.2 + 0.08 * (inst.rank - 2) + (inst.red ? 0.1 : 0) : 0.2), hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * (elite ? 2.2 : 1));
     a.monsters.push({ id: a.nextId++, kind, lvl, ...spot(r.x + (rnd() - 0.5) * 4, r.y + (rnd() - 0.5) * 3), hp, max: hp, elite, dmg: def.dmg * HARD_DMG * soft * mDmgL(lvl) * (elite ? 1.5 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ck: ckN++ });
   }
   if (inst && inst.mod === "fierce") for (const m of a.monsters) m.dmg *= 1.35;
-  a.cave.ak = !inst ? 1 : inst.tag === "gate" ? 3 : inst.tag === "tower" ? 2 : 1;      // มอนในเกตโหด ×3 · ในหอคอยนิรันดร์ ×2 (บอส ×4 อยู่แล้วจากค่าตั้งต้น)
+  a.cave.ak = !inst ? 1 : GT ? GT.mobX * (GT.red ? GT.redX : 1) : inst.tag === "gate" ? 3 : inst.tag === "tower" ? 2 : 1;      // มอนในเกตโหด ×3 · ในหอคอยนิรันดร์ ×2 (บอส ×4 อยู่แล้วจากค่าตั้งต้น)
   if (a.cave.ak > 1) for (const m of a.monsters) if (!m.inst && !m.wild) { m.hp = m.max = Math.round(m.hp * a.cave.ak); m.dmg *= a.cave.ak; }
   if (inst && inst.tag === "gate") { const ref = a.monsters.find(m => !m.inst && !m.wild && !m.elite), bs = a.monsters.find(m => m.inst); if (ref && bs) bs.dmg = Math.max(bs.dmg, ref.dmg * 2.2); }      // บอสเกตต้องตีแรงกว่าลูกสมุนเสมอ (สูตรบอสเดิมโตตามเลเวลช้ากว่ามอน)
   a.trial = null; if (inst && inst.tag === "trial") trialSetup(a);       // ลานทดสอบทักษะฝึกฝน: ลานสร้างโจทย์เอง
 }
+// เกต: โซนที่ผู้กล้าเดินถึงแล้วปล่อยมอนจากคิว โดยมอนเกตที่มีชีวิตพร้อมกันไม่เกิน G.live
+function gateTick(a, p) { const G = a.cave.gate; let live = 0, q = 0; for (const m of a.monsters) if (m.gz && m.hp > 0) live++;
+  for (const z of G.zs) { if (!z.on && Math.hypot(z.x - p.x, z.y - p.y) < G.r) z.on = 1;
+    if (z.on) while (z.q.length && live < G.live) { a.monsters.push({ id: a.nextId++, ...z.q.shift(), cd: 0.6, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, gz: 1 }); live++; }
+    q += z.q.length; }
+  G.left = q + live; }
 export function leaveCave(a) { a.seq.length = 0;
   const c = a.cave; if (!c) return;
   let back = 0; for (const u of a.army) if (u.sum === "shadow" && u.dead) { u.dead = false; u.in = true; back++; }      // เงาที่ล้มในถ้ำกลับเข้าร่างตอนออก
@@ -1356,7 +1372,7 @@ function trialSetup(a) {
     T.goal = trSpot(a, CAVE_CX, CAVE_IN.y - 24); trArena(a, T.goal.x, T.goal.y, 6); goalRing(a, T.goal, 1.2);
     for (let k = 0; k < 6; k++) { const r = 2.5 + (k % 2) * 2.5; trMob(a, "goblin", { x: T.goal.x + Math.cos(k * 1.05) * r, y: T.goal.y + Math.sin(k * 1.05) * r }, {}); }
   } else if (id === "hand") {                         // หุ่นบอสหอคอย: ง้างท่าใหญ่วงเหลือง (เหลือง = ขัดได้) ทุก 9 วินาที
-    const B = T.boss = trMob(a, "golem", { x: A.x, y: A.y - 4 }, { trb: 1, elite: true, title: "หุ่นบอสหอคอย (ฝึกขัด)", bigT: 4 }); B.hp = B.max = B.hp * 40; B.dmg *= 0.4;
+    const B = T.boss = trMob(a, "golem", { x: A.x, y: A.y - 4 }, { trb: 1, elite: true, title: "หุ่นบอสเกต (ฝึกขัด)", bigT: 4 }); B.hp = B.max = B.hp * 40; B.dmg *= 0.4;
   } else if (id === "med") {                          // วงศัตรูล้อมรอบตัว ตีเบา (ครั้งละราว 0.5% ของชีวิตสูงสุด) เป็นแรงกดดันให้อยากลุก
     T.dm = Math.max(1, maxHp(a, p) * 0.005);
     for (let k = 0; k < 4; k++) trMob(a, k % 2 ? "slime" : "skeleton", { x: p.x + Math.cos(k * 1.57 + 0.4) * 6, y: p.y + Math.sin(k * 1.57 + 0.4) * 6 }, { alert: 99, dmg: T.dm });
@@ -1902,6 +1918,7 @@ export function update(a, dt, input) {
   if (!p) return;
   if (!p.alive) { a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by: null }; leave(a); return; }   // ตายจากเหตุอื่น เช่น อดอาหารหรือแก่
   a.bag.dw = dualOn(a) ? 1 : 0;
+  if (a.cave && a.cave.gate) gateTick(a, p);
   { const LG = !a.form && legFx(a.bag); if (LG && LG.counter && !(a.lgCt > a.now)) { const m = a.monsters.find(q => q.hp > 0 && !q.pvp && !q.pyl && !q.still && Math.hypot(q.x - p.x, q.y - p.y) < 1.4);   // หอกยามประตูนรก: แทงสวน
     if (m) { a.lgCt = a.now + 1; const d = Math.hypot(m.x - p.x, m.y - p.y) || 1; hit(a, m, power(a, p) * 0.8, (m.x - p.x) / d, (m.y - p.y) / d); say(a, p.x, p.y - 1.9, "แทงสวน!", "#e8f4ff"); } } }
   const c = CLASSES[p.cls];

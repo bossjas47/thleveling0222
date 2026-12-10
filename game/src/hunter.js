@@ -172,7 +172,7 @@ export const statLeft = h => h.lvls * 3 + rankOf(h) * 5 + (h.bonus || 0) - (h.st
 // แต้มแผนภูมิวิญญาณ: ทุก 2 เลเวล · ระดับนักล่า · เลื่อนขั้นอาชีพ 2/3 · หอคอยชั้น 50/100/150/200 · ปราบบอสเรดครั้งแรก
 const advPts = h => { const t = Math.max(1, ...Object.values(h.adt || {}).map(Number).filter(x => x > 0)); return t >= 3 ? 6 : t >= 2 ? 3 : 0; };
 const bits = v => { let n = 0; for (let i = 0; i < 8; i++) if (v & (1 << i)) n++; return n; };
-export const soulPts = h => Math.floor((h.lvls || 0) / 2) + rankOf(h) * 2 + advPts(h) + 2 * Math.floor(Math.min(200, towerDone(h)) / 50) + 2 * bits(h.rd || 0);
+export const soulPts = h => Math.floor((h.lvls || 0) / 2) + rankOf(h) * 2 + advPts(h) + 2 * Math.min(4, Math.max(Math.floor(Math.min(200, towerDone(h)) / 50), Math.floor((h.gates || 0) / 10))) + 2 * bits(h.rd || 0);
 export const skillLeft = h => soulPts(h) - spentAll(ranks(h));
 
 /* ---------- สกิลกดใช้: ต้องปลดล็อกทีละช่อง แล้วฝึกระดับ 1 ถึง 5 ---------- */
@@ -181,7 +181,7 @@ const towerDone = (h, n) => Math.max(h.tower || 1, ((n && n.tower) || 0) + 1) - 
 export const AS_REQ = {
   3: { lvl: 1, text: "ได้ตั้งแต่เริ่มเล่น", have: () => [1, 1] },      // สกิลอาชีพมีให้ใช้ตั้งแต่แรก ผู้เล่นใหม่จะได้ไม่เจอปุ่มล็อกทั้งแถว
   0: { lvl: 8, text: "ล้มตัวหัวหน้า 3 ตัว", have: h => [h.elites, 3] },
-  1: { lvl: 16, text: "ผ่านหอคอยนิรันดร์ชั้น 5", have: (h, n) => [towerDone(h, n), 5] },
+  1: { lvl: 16, text: "ปิดเกต 1 ครั้ง", have: (h, n) => [towerDone(h, n) >= 5 ? 1 : (h.gates || 0) + (n ? n.gatesWon || 0 : 0), 1] },      // เดิม: ผ่านหอคอยชั้น 5 (คนที่ผ่านแล้วยังนับ)
   2: { lvl: 26, text: "ปิดเกต 1 ครั้ง หรือร่วมปราบบอสโลก 1 ครั้ง", have: (h, n) => [(h.gates || 0) + (n ? (n.gatesWon || 0) + (n.bossKills || 0) : 0), 1] },
 };
 export const AS_ORDER = [3, 0, 1, 2], AS_MAX = 5;

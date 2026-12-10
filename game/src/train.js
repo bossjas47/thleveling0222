@@ -23,10 +23,10 @@ export const TRAIN = {
     from: "อยู่ใกล้ศัตรูโดยไม่ถูกเห็น +1 ต่อวินาที · ฆ่าตอนล่องหน +5",
     lv: ["หายตัว 4 วินาที เดินช้าลง 30% ตีแล้วหลุด ตีแรกแรงขึ้น 50% (ขั้นเล็ก พัก 20 วินาที)", "7 วินาที เดินเร็วเกือบปกติ ศัตรูที่ไล่อยู่ลืมเรา", "10 วินาที ฆ่าแล้วยังหายตัวต่อได้ 1 ครั้ง ตีจากหลังแรง 2 เท่า"],
     trial: "แอบผ่านค่ายก็อบลินไปแตะธงกลางค่ายโดยไม่ถูกเห็น" },
-  hand: { name: "หัตถ์บัญชา", grp: "ต่อสู้", kind: "กดใช้", icon: "fist", open: "ผ่านหอคอยนิรันดร์ชั้น 30",
+  hand: { name: "หัตถ์บัญชา", grp: "ต่อสู้", kind: "กดใช้", icon: "fist", open: "ปิดเกต 5 ครั้ง",
     from: "ขัดท่าที่กำลังง้าง +4 · โยนศัตรูชนตัวอื่น +3 · ดึงซากศพหรือผลักศัตรู +1",
     lv: ["มือไร้ร่างผลักศัตรู 1 ตัวกระเด็น 3 ช่อง ไม่มีเป้าก็ดึงซากศพรอบตัว 8 ช่อง (ขั้นเล็ก พัก 8 วินาที)", "ยกศัตรูลอย 1.5 วินาทีแล้วโยนไปทางที่หัน ชนตัวอื่นเสียเลือดทั้งคู่", "ทุก 30 วินาที กวาดศัตรูทั้งวงรัศมี 3 ช่องมาทุ่มรวมกัน ขัดท่าใหญ่ของบอสได้"],
-    trial: "ขัดท่าใหญ่ของหุ่นบอสหอคอย 5 ครั้งในการสู้ครั้งเดียว" },
+    trial: "ขัดท่าใหญ่ของหุ่นบอสเกต 5 ครั้งในการสู้ครั้งเดียว" },
   med: { name: "สมาธิ", grp: "เอาตัวรอด", kind: "กดใช้", icon: "soul", open: "มานาหมดระหว่างสู้ 20 ครั้ง",
     from: "นั่งสมาธิตอนมีศัตรูในระยะ 10 ช่อง +1 ต่อวินาที",
     lv: ["นั่งนิ่ง ฟื้นมานา 2 เท่าจนกว่าจะขยับ ใช้ได้แม้กำลังสู้", "3 เท่า และสกิลถัดไปแรงขึ้น 10%", "ได้โล่มานา: ดาเมจ 20% หักจากมานาแทนเลือด"],
@@ -65,7 +65,7 @@ export const STL_LV = [null, { t: 4, slow: 0.7, k: 1.5 }, { t: 7, slow: 0.95, k:
 export const HAND_LV = [null, { push: 3, pull: 8 }, { lift: 1.5 }, { sweep: 3 }];
 export const MED_LV = [null, { k: 2 }, { k: 3, next: 1.1 }, { k: 3, next: 1.1, sh: 0.2 }];
 export const STL_CD = 20, HAND_CD = 8, HAND_BIG_CD = 30, MED_CD = 1.5;
-export const UNLOCK = { stl: ["st", 30], med: ["md", 20], swim: ["sw", 200], parry: ["pr", 20], back: ["bk", 100], sense: ["dg", 50], tough: ["sx", 300] }, HAND_FLOOR = 30;
+export const UNLOCK = { stl: ["st", 30], med: ["md", 20], swim: ["sw", 200], parry: ["pr", 20], back: ["bk", 100], sense: ["dg", 50], tough: ["sx", 300] }, HAND_FLOOR = 30, HAND_GATES = 5;
 // มานาของท่ากดใช้: ล่องหนและหัตถ์บัญชาขั้นเล็ก (กวาดทั้งวงขั้นกลาง) · สมาธิไม่ใช้มานา
 export const trMp = (id, lvl, big) => (id === "med" ? 0 : tierMp(big ? "M" : "S", lvl));
 
@@ -87,7 +87,7 @@ export function trOf(bag) {
 export function trOpen(bag, id) {
   if (!TRAIN[id]) return false; const u = UNLOCK[id];
   if (u) return trOf(bag).u[u[0]] >= u[1];
-  if (id === "hand") return Math.floor(H(bag).tower || 1) - 1 >= HAND_FLOOR;
+  if (id === "hand") return Math.floor(H(bag).tower || 1) - 1 >= HAND_FLOOR || (H(bag).gates || 0) >= HAND_GATES;      // หอคอยถูกยกเลิก: คนที่เคยผ่านชั้น 30 ยังนับ
   if (id === "ride") return !!H(bag).mount;                    // ขี่พาหนะ: ปลดเมื่อมีพาหนะ (h.mount)
   return true;
 }
@@ -114,7 +114,7 @@ export function trCount(bag, key, n = 1) {
 export function trLockText(bag, id) {
   const T = TRAIN[id]; if (!T) return ""; const u = UNLOCK[id];
   if (u) return `ปลดเมื่อ${T.open} (ตอนนี้ ${Math.min(u[1], trOf(bag).u[u[0]])}/${u[1]})`;
-  if (id === "hand") return `ปลดเมื่อ${T.open} (ตอนนี้ผ่าน ${Math.max(0, Math.floor(H(bag).tower || 1) - 1)} ชั้น)`;
+  if (id === "hand") return `ปลดเมื่อ${T.open} (ตอนนี้ปิดแล้ว ${H(bag).gates || 0} ครั้ง)`;
   if (id === "ride") return `ปลดเมื่อ${T.open} (ยังไม่มี · หาได้ที่เมนูตัวละคร > ตื่นพลังและพาหนะ)`;
   return "";
 }

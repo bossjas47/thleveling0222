@@ -21,8 +21,28 @@ export function towerSpec(f) {
   const kinds = GATE_MOBS[tk] || (deep ? GATE_MOBS[DEEP_BOSSES[f % 5]] : undefined);
   return { big, deep, mid, top, tk, lvl, kinds, hp: MONSTERS.dgboss.hp * fk * (big ? 2.2 : mid ? 1.5 : 1) * (top ? 1.6 : 1) * K[0], dmg: MONSTERS.dgboss.dmg * dk * (big ? 1.3 : mid ? 1.15 : 1) * (top ? 1.2 : 1) * K[1] };
 }
-const GATE_LV = [10, 30, 60, 100, 150, 220, 300];          // เลเวลมอนตามแรงค์ E–S · ช่องสุดท้าย = เกตแดงแรงค์ S
-export const gateLvl = (rank, red) => GATE_LV[Math.min(6, rank + (red ? 1 : 0))];      // เกตแดง: มอนเลเวลสูงกว่าแรงค์หนึ่งขั้น
+/* ---------- ตารางเกต (แก้ตัวเลขที่นี่ที่เดียว) ----------
+   lv = ช่วงเลเวลมอน (สุ่มต่อเกต ทั้งเกตเลเวลเดียวกัน) · need = เลเวลผู้กล้าขั้นต่ำ · mobs = จำนวนมอนที่เลเวลต่ำสุดของช่วง
+   zones = จำนวนโซน · elite = โอกาสเป็นตัวหัวหน้า · stones/price = หินมานา (ใช้ในรอบ 2 ยังไม่มีผลในเกม) */
+export const GATE_T = [
+  { lv: [1, 14],    need: 1,   mobs: 50,  zones: 5, elite: 0.05, stones: 20,  price: 100 },    // E
+  { lv: [15, 29],   need: 5,   mobs: 65,  zones: 5, elite: 0.08, stones: 60,  price: 1300 },   // D
+  { lv: [30, 49],   need: 20,  mobs: 85,  zones: 6, elite: 0.10, stones: 160, price: 2700 },   // C
+  { lv: [50, 79],   need: 40,  mobs: 120, zones: 7, elite: 0.12, stones: 270, price: 4900 },   // B
+  { lv: [80, 109],  need: 70,  mobs: 145, zones: 7, elite: 0.15, stones: 460, price: 6700 },   // A
+  { lv: [110, 150], need: 100, mobs: 185, zones: 8, elite: 0.18, stones: 570, price: 9800 },   // S
+];
+export const GATE_GROW = 0.5;       // เลเวลสูงสุดของช่วง: จำนวนมอน (และหิน) เพิ่มสูงสุด 50%
+export const GATE_RED_P = 0.10;     // โอกาสเป็นเกตแดง ทุกแรงค์
+export const GATE_RED_X = 2;        // เกตแดง: จำนวนมอน เลือดมอน ดาเมจมอน คูณเท่านี้
+export const GATE_LIVE = 40;        // มอนที่มีชีวิตพร้อมกันสูงสุด (ที่เหลือรอเกิดในโซน)
+export const GATE_ZONE_R = 12;      // เดินเข้าใกล้ศูนย์กลางโซนกี่ช่องมอนจึงเริ่มเกิด
+export const GATE_MOB_X = 3;        // ตัวคูณเลือดและดาเมจของมอนในเกตเทียบกับมอนเลเวลเดียวกันนอกเกต
+export const GATE_BOSS_HP = 0.5;    // เลือดบอส = สัดส่วนของเลือดรวมมอนธรรมดาทั้งเกต
+const gfrac = g => { const [a, b] = GATE_T[g.rank].lv; return Math.max(0, Math.min(1, (gateLvl(g) - a) / (b - a))); };
+export const gateLvl = g => { const [a, b] = GATE_T[g.rank].lv; return g.lv || a + (g.id * 7919) % (b - a + 1); };      // เกตเก่าที่ไม่มีเลเวลติดตัว: คิดจากเลขเกต
+export const gateMobs = g => Math.round(GATE_T[g.rank].mobs * (1 + GATE_GROW * gfrac(g)) * (g.red ? GATE_RED_X : 1));
+export const gateNeed = g => GATE_T[g.rank].need;
 export const gateGold = g => Math.round(100 * (g.rank + 1) ** 1.5 / 10) * 10 * (g.red ? 2 : 1), gateEss = g => (3 + g.rank * 2) * (g.red ? 2 : 1);
 export const gateRep = g => (30 + g.rank * 40) * (g.red ? 2 : 1), gateGems = g => Math.max(0, g.rank - 1) * (g.red ? 2 : 1);
 export const gateName = g => `เกต${g.red ? "แดง" : ""}ระดับ ${GATE_RANKS[g.rank]}`;
@@ -61,7 +81,7 @@ export function stepPeril(s, api) {
         if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || !passable(s.world.tile[y * n + x]) || s.bgrid[y * n + x] >= 0) continue;
         if (A.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 8) || P.gates.some(g => hyp(g.x - x, g.y - y) < 12)) continue;
         const r0 = api.rand(s), rank = Math.min(5, Math.floor(r0 ** (blood ? 1.05 : 1.5) * (4.5 + th * 0.8 + (blood ? 1.5 : 0))));
-        const g = { id: P.nextId++, x, y, rank, until: s.t + GATE_DAYS * DAY }; if ((r0 * 997) % 1 < 0.13) g.red = 1;      // เกตแดง ~13%: โหดกว่าแรงค์ ออกกลางทางไม่ได้ รางวัลสองเท่า (ไม่สุ่มเพิ่ม ใช้เศษของ r0)
+        const g = { id: P.nextId++, x, y, rank, until: s.t + GATE_DAYS * DAY }; if ((r0 * 997) % 1 < GATE_RED_P) g.red = 1; { const [la, lb] = GATE_T[rank].lv; g.lv = la + Math.floor(((r0 * 7877) % 1) * (lb - la + 1)); }      // เกตแดง ~13%: โหดกว่าแรงค์ ออกกลางทางไม่ได้ รางวัลสองเท่า (ไม่สุ่มเพิ่ม ใช้เศษของ r0)
         P.gates.push(g);
         for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${gateName(g)} เปิดใกล้${nat.name} เข้าร่างผู้กล้าไปเคลียร์ภายใน ${GATE_DAYS} วัน ไม่อย่างนั้นเกตจะแตก`, x, y, "เกตเปิด", "bad");
         break;
