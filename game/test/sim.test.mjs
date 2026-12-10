@@ -651,7 +651,7 @@ console.log("ผ่าน");
   // สิ่งปลูกสร้างเสริม · อาวุธของนักสู้ · ร่างเงา
   { const { lifeMax } = await import("../src/war.js"); const { WEAPONS, BUILD, WORKS } = await import("../src/config.js"); const { capacity } = await import("../src/economy.js");
     if (WORKS.some(k => !BUILD[k])) throw new Error("สิ่งปลูกสร้างใหม่ไม่ครบ");
-    const c0 = capacity(s, A); for (const k of WORKS) bld(1, k, 11, 11); if (capacity(s, A) !== c0 + 150) throw new Error("ยุ้งฉางต้องเพิ่มความจุ");
+    const c0 = capacity(s, A); for (const k of WORKS) { const b = bld(1, k, 11, 11); if (k === "dojo") b.lv = 2; } bld(1, "store", 11, 11).lv = 2; if (capacity(s, A) !== c0 + 300) throw new Error("โกดังขั้น 2 ต้องเพิ่มความจุ 300");
     const f = s.people.find(p => p.nation === 1 && p.alive && p.cls && !p.champ && (p.lvl || 1) < 9); const l0 = f.lvl || 1, w0 = A.wood, r0 = A.renown || 0; A.gold = 1000;
     while (s.t % 1440 !== 1) run(1); run(1440 * 3);
     if (!(A.armory === 1) || !(A.wood !== w0) || !((A.renown || 0) > r0)) throw new Error("ผลรายวันของสิ่งปลูกสร้างผิด " + [A.armory, A.renown, r0]);
@@ -720,8 +720,10 @@ console.log("ผ่าน");
   if (!sv.ok || sv.under !== RU.under || A.gold !== 75 || command(s, { type: "survey", nation: 5, x: RU.x, y: RU.y }).ok) throw new Error("สำรวจใต้ดินผิด");
   if (RG.shaftRule(s, A, RU.x, RU.y) !== null) throw new Error("สำรวจแล้วต้องสร้างเหมืองลึกได้");
   const key = { iron: "iron", gold: "gold", gems: "gems", crystal: "ess", coal: "tools" }[RU.under];
-  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "shaft", type: "shaft", x: RU.x, y: RU.y }); const before = A[key] || 0; RG.dailyRegion(s, {});
-  if (!((A[key] || 0) > before)) throw new Error("เหมืองลึกต้องได้แร่ " + RU.under);
+  if (RG.mineRule(s, A, RU.x, RU.y) !== null) throw new Error("สำรวจแล้วต้องตั้งเหมืองแร่นอกภูเขาได้");
+  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "mine", type: "mine", lv: 3, x: RU.x, y: RU.y }); const before = A[key] || 0; RG.dailyRegion(s, {});
+  if (!((A[key] || 0) > before)) throw new Error("เหมืองแร่ขั้น 3 ต้องขุดแร่ใต้ดินได้ " + RU.under);
+  if (!RG.deepMines(s, A).includes(s.buildings[s.buildings.length - 1])) throw new Error("เหมืองแร่ขั้น 3 ต้องนับเป็นเหมืองขุดแร่ใต้ดิน");
   s.buildings.pop(); A.gems = 2; const sg = command(s, { type: "sellGems", nation: 5, n: 5 }); if (!sg.ok || sg.n !== 2 || A.gems !== 0) throw new Error("ขายอัญมณีผิด");
   console.log(`  พื้นที่เมืองหลวง: ${RG.SURFACE[R0.surface].name} · ใกล้สุดมี${RG.UNDER[RU.under].name}`);
   console.log("โลกใหม่: ผ่าน");
@@ -806,7 +808,8 @@ console.log("ผ่าน");
   // โรคระบาด กักโรค โรงพยาบาล
   ok(!command(s, { type: "quarantine", nation: 5 }).ok, "ไม่มีโรคต้องกักไม่ได้"); A.plague = s.t + 5 * 1440;
   ok(command(s, { type: "quarantine", nation: 5 }).on === true, "กักโรคไม่ได้"); PR.dailyPeril(s, { rand: () => 0.99, news() {}, maxHp: () => 100 }); ok(A.plagueK === 0.5, "กักโรคต้องลดคนตาย");
-  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "hospital", type: "hospital", x: A.cx + 3, y: A.cy + 3 }); PR.dailyPeril(s, { rand: () => 0.99, news() {}, maxHp: () => 100 }); ok(A.plagueK === 0.25, "โรงพยาบาลต้องลดคนตาย");
+  s.buildings.push({ id: s.buildings.length, nation: 5, kind: "healer", type: "healer", x: A.cx + 3, y: A.cy + 3 }); PR.dailyPeril(s, { rand: () => 0.99, news() {}, maxHp: () => 100 }); ok(A.plagueK === 0.5, "สถานรักษาขั้น 1 ยังไม่กันโรคระบาด");
+  s.buildings[s.buildings.length - 1].lv = 2; PR.dailyPeril(s, { rand: () => 0.99, news() {}, maxHp: () => 100 }); ok(A.plagueK === 0.25, "สถานรักษาขั้น 2 ต้องลดคนตาย");
   command(s, { type: "quarantine", nation: 5 }); const B = s.nations.find(q => q !== A && !q.dormant && Math.hypot(q.cx - A.cx, q.cy - A.cy) < 160);
   if (B) { B.plague = 0; B.immune = 0; PR.dailyPeril(s, { rand: () => 0.01, news() {}, maxHp: () => 100 }); ok(B.plague > s.t, "ไม่กักโรคต้องแพร่ไปประเทศใกล้เคียง"); }
   s.buildings.pop();
@@ -886,7 +889,7 @@ console.log("ผ่าน");
   ok(!cmd({ type: "route", target: 0 }).ok, "ไม่มีตลาดต้องเปิดเส้นทางไม่ได้"); s.buildings.push({ id: s.buildings.length, nation: 5, kind: "market", type: "market", x: A.cx + 3, y: A.cy + 3 });
   const rt = cmd({ type: "route", target: 0 }); ok(rt.ok && rt.income >= 8 && !cmd({ type: "route", target: 0 }).ok && C.routes.length === 1, "เปิดเส้นทางการค้าผิด");
   // ห่วงโซ่การผลิตและของฟุ่มเฟือย
-  for (const t of ["ranch", "weaver", "winery", "jeweler", "academy"]) s.buildings.push({ id: s.buildings.length, nation: 5, kind: t, type: t, x: A.cx + 4, y: A.cy + 4 });
+  for (const [t, prod] of [["ranch"], ["workshop", "cloth"], ["workshop", "wine"], ["workshop", "jewel"], ["academy"]]) s.buildings.push({ id: s.buildings.length, nation: 5, kind: t, type: t, prod, x: A.cx + 4, y: A.cy + 4 });
   A.gems = 2; const api = { rand: () => 0.5, news() {}, sanctioned: () => false, kill() {}, maxHp: () => 100 }, gB = B.gold, m0 = A.mana || 0;
   CV.dailyCivic(s, api); ok(A.cloth >= 1 && A.wine >= 1 && A.jewel === 1 && A.gems === 1 && A.lux === 3 && B.gold > gB && A.mana >= m0 + 15, "ห่วงโซ่การผลิตหรือเส้นทางการค้าผิด");
   A.cloth = 10; const g1 = A.gold; ok(cmd({ type: "sellLux", good: "cloth", n: 4 }).gold === 48 && A.gold === g1 + 48 && A.cloth === 6, "ขายของฟุ่มเฟือยผิด");
@@ -1755,4 +1758,75 @@ console.log("ผ่าน");
   ok(s.bgrid[hit.y * w.n + hit.x] === hit.id, "อาคารที่ไฟไหม้ต้องยังอยู่บนแผนที่");
   const r2 = command(s, { type: "repair", nation: hit.nation, building: hit.id }); ok(r2.ok && !hit.broken, "ซ่อมอาคารที่ไฟไหม้ฟรีไม่ได้ " + r2.error);
   console.log("ไฟไหม้: อาคารแค่พัง ซ่อมฟรีได้ ✔");
+}
+
+// ---------- เมืองรอบ 4: รวมชนิดสิ่งก่อสร้าง · แปลงเซฟเก่าที่เดิม · ผังเขต · โรงช่างเลือกของ ----------
+{
+  const { serializeSim, restoreSim, inTerritory } = await import("../src/sim.js");
+  const CT = await import("../src/city.js"), { BUILD, WORKS } = await import("../src/config.js"), { capacity } = await import("../src/economy.js");
+  const { UPGRADABLE } = await import("../src/realm.js"), { passable, buildable } = await import("../src/world.js"), WR = await import("../src/war.js"), CV = await import("../src/civic.js");
+  const w = generateWorld(), orig = w.tile.slice(), s = createSim(w), n = w.n, ok = (c, m) => { if (!c) throw new Error(m); };
+  for (let i = 0; i < 1440; i++) step(s);
+  const A = s.nations[5]; command(s, { type: "join", nation: 5 });
+  ok(Object.keys(BUILD).length <= 30 && Object.keys(BUILD).every(k => UPGRADABLE[k]) && CT.BCAT.every(([, , ks]) => ks.every(k => BUILD[k])) && WORKS.every(k => BUILD[k]), "ชนิดสิ่งก่อสร้างต้องเหลือไม่เกิน 30 ชนิดและอัปได้ทุกชนิด");
+  for (const old of Object.keys(CT.MERGED)) ok(!BUILD[old], "ชนิดเดิมต้องไม่อยู่ในรายการสร้างแล้ว " + old);
+  // แปลงในที่เดิม: คงตำแหน่ง เจ้าของ ความเสียหาย สภาพพัง และขั้น (ยกขึ้นให้ได้ผลเท่าเดิม)
+  const spots = []; for (let r = 6; r < 40 && spots.length < 14; r++) for (let dx = -r; dx <= r && spots.length < 14; dx += 3) { const x = A.cx + dx, y = A.cy + r, i = y * n + x; if (s.bgrid[i] < 0 && buildable(w.tile[i])) spots.push([x, y]); }
+  const olds = Object.keys(CT.MERGED), put = (old, type, extra = {}) => { const [x, y] = spots.shift(), b = { id: s.buildings.length, nation: 5, type, kind: old, x, y, progress: 0, growth: 0, worker: 0, gone: type === "gone", ...extra }; s.buildings.push(b); if (type !== "gone") s.bgrid[y * n + x] = b.id; return b; };
+  const made = olds.map((old, k) => put(old, old, k === 1 ? { hp: 40, broken: true } : k === 3 ? { lv: 3, hp: 70 } : k === 8 ? { lv: 2 } : {}));
+  const site = put("weaver", "site"), gone = put("bank", "gone");
+  const before = made.map(b => ({ ...b })), res = () => JSON.stringify(["gold", "wood", "stone", "food", "iron", "cloth", "wine", "jewel", "gems", "tools"].map(k => A[k])), r0 = res(), cap0 = capacity(s, A), nw = s.news.length;
+  ok(CT.remodel(s, (s2, nat, ic, text) => s.news.push({ nation: nat.id, text })) === 1, "ต้องแปลงอาคารของประเทศเดียว");
+  made.forEach((b, k) => { const o = before[k], [kind, L, prod] = CT.MERGED[o.kind];
+    ok(b.kind === kind && b.type === kind && b.x === o.x && b.y === o.y && b.nation === 5 && b.hp === o.hp && b.broken === o.broken && (b.lv || 1) === Math.max(o.lv || 1, L) && b.prod === prod && s.bgrid[b.y * n + b.x] === b.id, `แปลง ${o.kind} → ${kind} ผิด ` + JSON.stringify(b)); });
+  ok(site.type === "site" && site.kind === "workshop" && site.prod === "cloth" && gone.type === "gone" && gone.kind === "market", "ไซต์ก่อสร้างและซากต้องเปลี่ยนชนิดตามด้วย");
+  ok(res() === r0 && capacity(s, A) === cap0 + 200 && s.news.length === nw + 1 && s.news[s.news.length - 1].nation === 5, "แปลงแล้วต้องไม่เสียของ (ยุ้งฉาง 150 → โกดัง 200) และแจ้งผู้เล่น");
+  const snap1 = JSON.stringify(s.buildings); ok(CT.remodel(s) === 0 && JSON.stringify(s.buildings) === snap1, "แปลงซ้ำต้องไม่เปลี่ยนอะไร");
+  // ผลเดิมยังอยู่: ธนาคาร → ตลาดขั้น 3 ได้ดอกเบี้ย · คลังอาวุธ → ลานฝึกขั้น 3 โจมตี +30%
+  A.gold = 1000; const g0 = A.gold; WR.dailyWorks(s, { news() {} }); ok(A.gold > g0 && A.armory === 2, "ดอกเบี้ยหรือโบนัสโจมตีหายไปหลังแปลง " + [A.gold - g0, A.armory]);
+  // เซฟเก่าโหลดผ่าน restoreInto ก็แปลงให้
+  const late = put("shaft", "shaft", { lv: 1 }); const g2 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(s, orig))));
+  ok(g2.buildings[late.id].kind === "mine" && g2.buildings[late.id].type === "mine" && g2.buildings[late.id].lv === 3 && !g2.buildings.some(b => CT.MERGED[b.kind]), "โหลดเซฟเก่าต้องแปลงอาคาร");
+  console.log(`  แปลงอาคาร ${olds.length} ชนิด: ${made.map((b, k) => `${before[k].kind}→${b.kind}${(b.lv || 1) > 1 ? b.lv : ""}`).join(" ")}`);
+  // ผังเขต: ตรวจคำสั่ง
+  const Z = c => command(s, { type: "zone", nation: 5, ...c }), mine = [];
+  for (let r = 4; r <= 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = A.cx + dx, y = A.cy + dy, i = y * n + x; if (passable(w.tile[i]) && inTerritory(s, A, x, y)) mine.push(i); }
+  const far = s.nations[2].cy * n + s.nations[2].cx;
+  ok(!Z({ zone: "castle", tiles: [mine[0]] }).ok && !Z({ zone: "house", tiles: [] }).ok && !Z({ zone: "house", tiles: new Array(CT.ZONE_PER_ORDER + 1).fill(mine[0]) }).ok, "ผังเขตชนิดแปลก ไม่มีช่อง หรือเกินต่อครั้งต้องไม่ได้");
+  ok(!Z({ zone: "house", tiles: [far] }).ok && !Z({ zone: "house", tiles: ["x", 1.5, -3, n * n] }).ok && !A.zone, "นอกเขตแดนหรือช่องผิดรูปต้องทาสีไม่ได้");
+  const water = []; for (let i = 0; i < n * n && water.length < 3; i++) if (!passable(w.tile[i])) water.push(i);
+  const hz = mine.slice(0, 120), r1 = Z({ zone: "house", tiles: [...hz, ...water] });
+  ok(r1.ok && r1.n === hz.length && hz.every(i => A.zone[i] === 1) && water.every(i => !A.zone[i]) && CT.zoneCounts(A).house === hz.length, "ทาสีเขตบ้านผิด");
+  ok(!Z({ zone: "house", tiles: hz.slice(0, 5) }).ok, "ทาสีซ้ำชนิดเดิมต้องแจ้งว่าไม่มีอะไรเปลี่ยน");
+  ok(Z({ zone: null, tiles: [hz[0]] }).ok && !A.zone[hz[0]] && !Z({ zone: null, tiles: [hz[0]] }).ok, "ลบผังเขตผิด");
+  const keep = A.zone; A.zone = {}; for (let k = 0; k < CT.ZONE_MAX; k++) A.zone[k] = 3; ok(!Z({ zone: "farm", tiles: [mine[200]] }).ok, "ผังเขตเต็มต้องทาเพิ่มไม่ได้"); A.zone = keep;
+  // โรงช่าง: เลือกของทีละอย่าง สลับได้
+  const ws = put("workshop", "workshop", { prod: "cloth" });
+  ok(command(s, { type: "workshop", nation: 5, building: ws.id, prod: "wine" }).ok && ws.prod === "wine", "สลับโรงช่างเป็นไวน์ไม่ได้");
+  ok(!command(s, { type: "workshop", nation: 5, building: ws.id, prod: "gold" }).ok && !command(s, { type: "workshop", nation: 2, building: ws.id, prod: "jewel" }).ok && ws.prod === "wine", "เลือกของแปลกหรือโรงช่างคนอื่นต้องไม่ได้");
+  for (const b of s.buildings) if (b.nation === 5 && b.kind === "workshop" && b !== ws) b.prod = "jewel";
+  A.food = 2000; A.gems = 0; const wi0 = A.wine || 0, cl0 = A.cloth || 0; CV.dailyCivic(s, { rand: () => 0.5, news() {}, sanctioned: () => false, kill() {}, maxHp: () => 100 });
+  ok((A.wine || 0) > wi0 && (A.cloth || 0) === cl0, "โรงช่างต้องผลิตของที่เลือกอย่างเดียว " + [A.wine, A.cloth]);
+  console.log(`  ผังเขต: ทาสีเขตบ้าน ${hz.length} ช่อง · โรงช่างสลับผ้า → ไวน์ได้`);
+}
+// ---------- เมืองรอบ 4: ช่างสร้างบ้านและไร่เองในผังเขตเท่านั้น · ไม่มีผังก็สร้างแบบเดิม ----------
+{
+  const { inTerritory } = await import("../src/sim.js"), { passable } = await import("../src/world.js"), { civic } = await import("../src/civic.js");
+  const w = generateWorld(), s = createSim(w), n = w.n, ok = (c, m) => { if (!c) throw new Error(m); };
+  for (let i = 0; i < 1440; i++) step(s);
+  const ids = [1, 3], ring = (nat, r0, r1, f) => { const a = []; for (let dy = -r1; dy <= r1; dy++) for (let dx = -r1; dx <= r1; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)), x = nat.cx + dx, y = nat.cy + dy; if (d >= r0 && f(dx, dy) && passable(w.tile[y * n + x]) && inTerritory(s, nat, x, y)) a.push(y * n + x); } return a; };
+  for (const id of ids) { const N = s.nations[id], put = (zone, a) => { for (let k = 0; k < a.length; k += 400) ok(command(s, { type: "zone", nation: id, zone, tiles: a.slice(k, k + 400) }).ok, "ทาสีผังเขตไม่ได้"); };
+    put("house", ring(N, 2, 14, (dx, dy) => dy < 0)); put("farm", ring(N, 2, 16, (dx, dy) => dy > 1)); }
+  for (const id of [...ids, 4]) { const N = s.nations[id]; N.wood += 600; N.stone += 200; N.popCap = N.pop; for (const b of s.buildings) if (b.nation === id && b.type === "farm") b.broken = true; }      // บังคับให้ต้องการบ้านและไร่ใหม่
+  const first = s.buildings.length, roads0 = Object.keys(civic(s).roads).length;
+  for (let i = 0; i < 1440 * 4; i++) step(s);
+  const fresh = s.buildings.slice(first).filter(b => ids.includes(b.nation)), code = b => s.nations[b.nation].zone[b.y * n + b.x] || 0;
+  const homes = fresh.filter(b => b.kind === "house" || b.kind === "well"), farms = fresh.filter(b => b.kind === "farm"), rest = fresh.filter(b => !homes.includes(b) && !farms.includes(b) && b.kind !== "town");
+  ok(homes.length >= 2 && farms.length >= 1, "ต้องมีบ้านและไร่ใหม่ในผังเขต " + [homes.length, farms.length]);
+  ok(homes.every(b => code(b) === 1), "บ้าน/บ่อน้ำต้องอยู่ในเขตบ้าน " + homes.map(code));
+  ok(farms.every(b => code(b) === 2), "ไร่ต้องอยู่ในเขตไร่ " + farms.map(code));
+  ok(rest.every(b => code(b) === 0 || code(b) === 3), "อาคารอื่นต้องไม่ลงเขตบ้านหรือเขตไร่");
+  const other = s.buildings.slice(first).filter(b => b.nation === 4 && (b.kind === "house" || b.kind === "farm"));
+  ok(other.some(b => b.kind === "house") && other.every(b => b.kind === "house" ? b.x % 3 === 0 && b.y % 3 === 0 : b.x % 3 !== 0 && b.y % 3 !== 0), "ประเทศที่ไม่มีผังเขตต้องสร้างบ้านและไร่ตามตารางเดิม");
+  console.log(`  ผังเขต: บ้านใหม่ ${homes.length} ไร่ใหม่ ${farms.length} อาคารอื่น ${rest.length} · ถนนใหม่ ${Object.keys(civic(s).roads).length - roads0} ช่อง · ประเทศไม่มีผังสร้างบ้าน/ไร่ตามตาราง ${other.length} แห่ง`);
 }

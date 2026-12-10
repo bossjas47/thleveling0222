@@ -191,13 +191,20 @@ export function warCommand(s, nat, cmd, api) {
 export function dailyWorks(s, api) {
   const day = Math.floor(s.t / CFG.DAY);
   for (const nat of s.nations) {
-    const c = {}; for (const b of s.buildings) if (b.nation === nat.id) c[b.type] = (c[b.type] || 0) + 1;
-    nat.armory = Math.min(2, c.armory || 0);
-    if (c.tavern) { moodAll(s, nat, 2 * Math.min(2, c.tavern)); nat.gold = Math.max(0, nat.gold - 2 * c.tavern); }
-    if (c.sawmill) nat.wood += 12 * c.sawmill;
-    if (c.bank) { const g = Math.min(40 * c.bank, Math.floor(nat.gold * 0.02)); nat.gold += g; if (nat.today) nat.today.tax += g; }
-    if (c.monument) { moodAll(s, nat, 1); if (day % 3 === 0) nat.renown = (nat.renown || 0) + 1; }
-    if (c.dojo) { const f = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.controlled && !p.undead && (p.lvl || 1) < 10 && adult(s, p)).sort((a, b) => (a.lvl || 1) - (b.lvl || 1) || a.id - b.id).slice(0, 2 * c.dojo); for (const p of f) p.lvl = (p.lvl || 1) + 1; }
+    // c = จำนวนอาคาร · m = ผลรวมตัวคูณขั้น (ขั้นละ +50%) · t = ตัวคูณขั้นของอาคารนั้นเรียงมากไปน้อย
+    const c = {}, m = {}, t = {}; for (const b of s.buildings) if (b.nation === nat.id) { const k = 1 + 0.5 * (lv(b) - 1); c[b.type] = (c[b.type] || 0) + 1; m[b.type] = (m[b.type] || 0) + k; (t[b.type] = t[b.type] || []).push(k); }
+    for (const k in t) t[k].sort((a, b) => b - a);
+    const top = (k, n) => (t[k] || []).slice(0, n).reduce((a, b) => a + b, 0);
+    nat.armory = Math.min(2, Math.round((m.dojo || 0) * 2 - (c.dojo || 0) * 2));      // ลานฝึกขั้น 2 = คลังอาวุธเดิม 1 แห่ง (นับสูงสุด 2)
+    if (c.tavern) { moodAll(s, nat, Math.round(2 * top("tavern", 2))); nat.gold = Math.max(0, nat.gold - 2 * c.tavern); }
+    if (c.sawmill) nat.wood += Math.round(12 * m.sawmill);
+    const k3 = (t.market || []).filter(k => k >= 2).length;                            // ตลาดขั้น 3: ดอกเบี้ยแบบธนาคารเดิม
+    if (k3) { const g = Math.min(40 * k3, Math.floor(nat.gold * 0.02)); nat.gold += g; if (nat.today) nat.today.tax += g; }
+    if (c.plaza) { moodAll(s, nat, Math.round(top("plaza", 1))); if (day % 3 === 0) nat.renown = (nat.renown || 0) + 1; }
+    if (c.temple) moodAll(s, nat, Math.round(top("temple", 1)));
+    if (c.port && m.port > c.port) nat.food += Math.round(30 * (m.port - c.port));      // ท่าเรือขั้นสูงจับปลาได้มากขึ้น (ส่วนขั้น 1 อยู่ใน saga.js)
+    if (c.wonder && m.wonder > c.wonder) nat.glory = (nat.glory || 0) + Math.round(2 * (m.wonder - c.wonder));
+    if (c.dojo) { const f = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.controlled && !p.undead && (p.lvl || 1) < 10 && adult(s, p)).sort((a, b) => (a.lvl || 1) - (b.lvl || 1) || a.id - b.id).slice(0, Math.round(2 * m.dojo)); for (const p of f) p.lvl = (p.lvl || 1) + 1; }
   }
 }
 // ตีอาวุธให้นักสู้สวม (จ่ายของจากคลัง) หรือมอบของคราฟจากกระเป๋าผู้ปกครอง (gift)

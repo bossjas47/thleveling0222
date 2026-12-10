@@ -12,7 +12,7 @@ export function fenceAt(s, i, nation) {
   return b;
 }
 export function batter(s, b, dmg) {
-  b.hp = (b.hp === undefined ? FENCE_HP[b.type] : b.hp) - dmg;
+  b.hp = (b.hp === undefined ? FENCE_HP[b.type] * (b.lv || 1) : b.hp) - dmg;
   s.events.push({ type: "clash", x: b.x + 0.5, y: b.y + 0.5 });
   if (b.hp > 0) return false;
   b.broken = 1; b.hp = 0; s.events.push({ type: "fire", x: b.x, y: b.y });      // พังแต่ไม่หายจากแผนที่ เดินผ่านได้จนกว่าเจ้าของกดซ่อม (ฟรี)

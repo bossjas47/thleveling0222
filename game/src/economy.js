@@ -30,7 +30,7 @@ const FEE = 0.1, MAX_TRADE = 0.2, LOOT_CAP = 0.15;
 export const have = (nat, g) => nat[g] || 0;
 const count = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type) k++; return k; };
 export const hasMarket = (s, nat) => s.buildings.some(b => b.nation === nat.id && b.type === "market");
-export const capacity = (s, nat) => { let c = 300 + (knows(nat, "logistics") ? 100 : 0); for (const b of s.buildings) if (b.nation === nat.id) { if (b.type === "store") c += 200 + 100 * (lv(b) - 1); else if (b.type === "granary") c += 150; } return c; };
+export const capacity = (s, nat) => { let c = 300 + (knows(nat, "logistics") ? 100 : 0); for (const b of s.buildings) if (b.nation === nat.id) { if (b.type === "store") c += 200 + 100 * (lv(b) - 1); } return c; };
 const season = s => Math.floor(s.t / (DAY * CFG.DAYS_PER_SEASON)) % 4;
 
 export function initEconomy(s) {
@@ -48,7 +48,7 @@ export function price(s, g) {
   const k = Math.sqrt(target(s, g) / Math.max(1, s.market[g]));
   return GOODS[g].base * Math.max(0.4, Math.min(2.5, k));
 }
-const feeOf = nat => PATHS[nat.id].fee || FEE;
+const feeOf = (s, nat) => (PATHS[nat.id].fee || FEE) * (s.buildings.some(b => b.nation === nat.id && b.type === "market" && lv(b) >= 2) ? 0.5 : 1);      // ตลาดขั้น 2 ขึ้นไป: ค่าธรรมเนียมครึ่งเดียว
 // ซื้อ (qty > 0) หรือขาย (qty < 0) กับตลาดกลาง คืนข้อความผิดพลาดหรือจำนวนทองที่เปลี่ยน
 function trade(s, nat, g, qty) {
   if (!GOODS[g] || !Number.isFinite(qty) || qty === 0) return "คำสั่งซื้อขายไม่ถูกต้อง";
@@ -65,7 +65,7 @@ function trade(s, nat, g, qty) {
   }
   const q = Math.min(-qty, Math.floor(nat[g]), lim * 2);
   if (q < 1) return "ไม่มีของให้ขาย";
-  const gain = Math.floor(q * avg(q) * (1 - feeOf(nat)));
+  const gain = Math.floor(q * avg(q) * (1 - feeOf(s, nat)));
   nat[g] -= q; nat.gold += gain; s.market[g] += q; nat.today.trade += gain;
   return { qty: q, gold: gain };
 }
@@ -171,7 +171,7 @@ export function dailyEconomy(s, api) {
   for (const nat of s.nations) {
     const P = PATHS[nat.id], T_ = nat.today;
     const tax = nat.adults * TAXES[nat.tax].rate * taxMul(nat); nat.gold += tax; T_.tax = tax;
-    const up = adminCost(nat) + (P.id === "beast" ? 0 : nat.troops * 2 * P.unit.power) + 3 * (count(s, nat, "smith") + count(s, nat, "market") + count(s, nat, "camp"));
+    const up = adminCost(nat) + (P.id === "beast" ? 0 : nat.troops * 2 * P.unit.power) + 3 * (count(s, nat, "smith") + Math.min(1, count(s, nat, "market")) + count(s, nat, "camp"));
     T_.upkeep = -up;
     if (nat.gold >= up) nat.gold -= up;
     else {
@@ -288,5 +288,5 @@ export function placeRule(s, kind, x, y) {
   if (kind !== "mine") return null;
   const n = s.world.n;
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const t = s.world.tile[(y + dy) * n + x + dx]; if (t === T.MOUNT || t === T.PEAK) return null; }
-  return "เหมืองเหล็กต้องอยู่ห่างภูเขาไม่เกิน 2 ช่อง";
+  return "เหมืองแร่ต้องอยู่ห่างภูเขาไม่เกิน 2 ช่อง";
 }

@@ -68,8 +68,8 @@ export function stepCorps(s, api) {
 export function dailyCorps(s, api) {
   const C = corps(s), day = Math.floor(s.t / DAY);
   for (const nat of s.nations) {
-    let ranch = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "ranch") ranch++;
-    if (ranch) nat.food += 18 * ranch;
+    let ranch = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "ranch") ranch += 1 + 0.5 * ((b.lv || 1) - 1);
+    if (ranch) nat.food += Math.round(18 * ranch);
   }
   for (const p of s.people) if (p.alive && p.merc && p.merc <= s.t && !p.controlled && !p.aboard) {      // ทหารรับจ้างหมดสัญญา
     api.release(s, p); p.alive = false; p.cause = "หมดสัญญาจ้าง";
@@ -108,8 +108,8 @@ export function corpsCommand(s, nat, cmd, api) {
     case "mount": {
       const p = own(s, nat, cmd.person); if (!p || !p.cls || p.undead) return fail("ต้องเป็นนักสู้ของคุณ");
       if (p.mount) return fail("ขี่ม้าอยู่แล้ว");
-      const st = s.buildings.filter(b => b.nation === nat.id && b.type === "stable").length; if (!st) return fail("ต้องมีคอกม้าก่อน");
-      if (s.people.filter(q => q.alive && q.nation === nat.id && q.mount).length >= st * 6) return fail(`คอกม้า ${st} แห่งมีม้าได้ ${st * 6} ตัว`);
+      const sb = s.buildings.filter(b => b.nation === nat.id && b.type === "stable"), st = sb.length, cap = sb.reduce((a, b) => a + Math.floor(6 * (1 + 0.5 * ((b.lv || 1) - 1))), 0); if (!st) return fail("ต้องมีคอกม้าก่อน");
+      if (s.people.filter(q => q.alive && q.nation === nat.id && q.mount).length >= cap) return fail(`คอกม้า ${st} แห่งมีม้าได้ ${cap} ตัว`);
       if (!nat.horseLand) { if (nat.gold < MOUNT_COST || nat.food < 20) return fail(`ต้องใช้ทอง ${MOUNT_COST} และอาหาร 20`); nat.gold -= MOUNT_COST; nat.food -= 20; }
       p.mount = 1; return { ok: true };
     }

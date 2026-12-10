@@ -15,7 +15,7 @@ export const PROPS = { sanction: "คว่ำบาตร", war: "ประก�
 export function intrigue(s) { const R = s.realm; if (!R.intr) R.intr = { feds: [], nextFed: 1, props: [], nextProp: 1, sanc: {}, war: null }; return R.intr; }
 const count = (s, nat, type) => s.buildings.reduce((a, b) => a + (b.nation === nat.id && b.type === type), 0);
 const awake = s => s.nations.filter(q => !q.dormant && q.pop > 0);
-export const spyChance = (s, nat, tgt, kind) => Math.max(0.1, Math.min(0.95, MISSIONS[kind].base - (tgt.counter ? 0.25 : 0) - (tgt.laws && tgt.laws.curfew ? 0.15 : 0) - 0.05 * Math.min(3, count(s, tgt, "watch")) + 0.05 * Math.min(2, count(s, nat, "tavern"))));
+export const spyChance = (s, nat, tgt, kind) => Math.max(0.1, Math.min(0.95, MISSIONS[kind].base - (tgt.counter ? 0.25 : 0) - (tgt.laws && tgt.laws.curfew ? 0.15 : 0) - 0.05 * Math.min(3, count(s, tgt, "tower")) + 0.05 * Math.min(2, count(s, nat, "tavern"))));
 export const fedOf = (s, id) => intrigue(s).feds.find(f => f.members.includes(id)) || null;
 export const sanctioned = (s, id) => (intrigue(s).sanc[id] || 0) > s.t;
 export const worldWar = (s, a, b) => { const w = s.realm.intr && s.realm.intr.war; return !!(w && w.until > s.t && w.target === b && w.side.includes(a)); };

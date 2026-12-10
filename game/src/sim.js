@@ -1,12 +1,12 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
 import { frontier, stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
-import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, RULER, TECH, counter } from "./config.js";
+import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, RULER, TECH, CRAFTS, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 import { steward, nextBuild, dailyBrain } from "./brain.js";
 import { stepParty, partyCommand } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
-import { dailyRegion, regionCommand, shaftRule } from "./region.js";
+import { dailyRegion, regionCommand, mineRule } from "./region.js";
 import { grand, stepGrand, dailyGrand, grandCommand } from "./grand.js";
 import { peril, stepPeril, dailyPeril, perilCommand } from "./peril.js";
 import { dailySiege, siegeCommand } from "./siege.js";
@@ -26,6 +26,7 @@ import { marketCommand } from "./market.js";
 import { cwarCommand, stepCwar, cwOpen } from "./cwar.js";
 import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, farmMul, knows, rulerRank, bound, win, mendB } from "./realm.js";
 import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
+import { remodel, cityCommand, zoneSpot, zoned, zoneKind, wellSpot, connectRoad } from "./city.js";
 
 const DAY = CFG.DAY;
 const NAME_A = ["กา", "ธี", "มา", "ศิ", "อร", "นา", "วี", "ภู", "ชา", "ริน", "เท", "สุ", "พิ", "ลา", "เม", "ไอ", "โซ", "เค"];
@@ -291,7 +292,7 @@ function stroll(s, p, nat, far) {
   if (i < 0 || !goTo(s, p, i, "stroll", 900)) { p.wait = 20; return; }
 }
 // อาคารเศรษฐกิจที่ยังไม่มีคนประจำ
-const POSTS = { quarry: 1, mine: 1, smith: 1, healer: 1, market: 1, bakery: 1, academy: 1 };
+export const POSTS = { quarry: 1, mine: 1, smith: 1, healer: 1, market: 1, bakery: 1, academy: 1 };
 function postJob(s, p, nat) {
   if (nat.jc.post >= Math.max(1, nat.adults * 0.35)) return false;
   const n = s.world.n, b = s.buildings.find(q => q.nation === nat.id && POSTS[q.type] && !q.worker && !q.broken);
@@ -361,20 +362,26 @@ function buildJob(s, p, nat, forced) {
   const n = s.world.n;
   let sites = liveSites(s, nat);
   if (!sites.length && nat.autoBuild && nat.pop >= nat.popCap - (PATHS[nat.id].noBirth ? 6 : 2) && nat.wood >= BUILD.house.wood) {      // เงาต้องมีบ้านว่างไว้รับเงาที่สกัดมา
-    const i = ringSearch(s, nat.cx, nat.cy, 4, 16, (i, x, y) =>
-      buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0);
-    if (i >= 0) { nat.wood -= BUILD.house.wood; sites = [startSite(s, nat, "house", i % n, (i / n) | 0)]; }
+    const z = zoneSpot(s, nat, "house", "house");       // มีผังเขตบ้าน: สร้างในเขตเท่านั้น · ไม่มี: ตารางทุก 3 ช่องแบบเดิม (เว้นช่องที่เป็นเขตอื่น)
+    const i = z !== null ? z : ringSearch(s, nat.cx, nat.cy, 4, 16, (i, x, y) =>
+      buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0 && !zoned(nat, i));
+    if (i >= 0) { nat.wood -= BUILD.house.wood; sites = [startSite(s, nat, "house", i % n, (i / n) | 0)]; if (z !== null) connectRoad(s, nat, i % n, (i / n) | 0); }
+  }
+  // ผังเขตบ้าน: คนขาดน้ำแล้วช่างขุดบ่อน้ำในเขตบ้านให้เอง (ประเทศที่ไม่มีผังเขตใช้ลำดับของผู้ช่วย AI แบบเดิม)
+  if (!sites.length && nat.autoBuild && nat.zone && nat.thirsty && nat.wood >= BUILD.well.wood + 10 && nat.stone >= BUILD.well.stone && s.buildings.reduce((k, b) => k + (b.nation === nat.id && b.kind === "well" && b.type !== "gone"), 0) < Math.ceil((nat.pop - 15) / 20)) {
+    const i = wellSpot(s, nat);
+    if (i >= 0) { nat.wood -= BUILD.well.wood; nat.stone -= BUILD.well.stone; sites = [startSite(s, nat, "well", i % n, (i / n) | 0)]; connectRoad(s, nat, i % n, (i / n) | 0); }
   }
   // ประเทศที่ไม่มีผู้เล่นคุม สร้างค่ายประจำสายเองเมื่อพร้อม
   if (!sites.length && nat.autoBuild && steward(nat) && nat.pop >= 10 && nat.wood >= BUILD.camp.wood + 20 && !s.buildings.some(b => b.nation === nat.id && (b.type === "camp" || b.kind === "camp") && !b.gone)) {
-    const i = ringSearch(s, nat.cx, nat.cy, 5, 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0);
-    if (i >= 0) { nat.wood -= BUILD.camp.wood; sites = [startSite(s, nat, "camp", i % n, (i / n) | 0)]; }
+    const i = aiSpot(s, nat, "camp", 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0);
+    if (i >= 0) { nat.wood -= BUILD.camp.wood; sites = [startSite(s, nat, "camp", i % n, (i / n) | 0)]; if (nat.zone) connectRoad(s, nat, i % n, (i / n) | 0); }
   }
   if (!sites.length && nat.autoBuild && steward(nat) && nat.pop >= 9) {            // AI ดูแลเมือง: สร้างสิ่งที่จำเป็นถัดไปเอง
     const want = nextBuild(s, nat), def = want && BUILD[want], keep = nat.player ? 30 : 20;
     if (def && nat.wood >= def.wood + keep && nat.stone >= (def.stone || 0) && nat.gold >= (def.gold || 0) + (nat.player && def.gold ? 40 : 0)) {
-      const i = ringSearch(s, nat.cx, nat.cy, 5, want === "mine" || want === "port" ? 26 : 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0 && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
-      if (i >= 0) { nat.wood -= def.wood; nat.stone -= def.stone || 0; nat.gold -= def.gold || 0; sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; }
+      const i = aiSpot(s, nat, want, want === "mine" || want === "port" ? 26 : 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
+      if (i >= 0) { nat.wood -= def.wood; nat.stone -= def.stone || 0; nat.gold -= def.gold || 0; sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; if (nat.zone) connectRoad(s, nat, i % n, (i / n) | 0); }
       else if (want === "port") nat.noPort = true;   // ไม่มีชายฝั่งในเขตแดน เลิกหา
     }
   }
@@ -383,6 +390,13 @@ function buildJob(s, p, nat, forced) {
   if (!goTo(s, p, site.y * n + site.x, "go", site.kind === "town" ? 60000 : undefined)) return false;
   setJob(s, p, "build"); p.bld = site.id;
   return true;
+}
+// ที่วางของผู้ช่วย AI: ประเทศที่มีผังเขตวางตามผัง (บ่อน้ำอยู่ในเขตบ้านเท่านั้น อย่างอื่นลงเขตโรงงานก่อน ไม่พอค่อยใช้ช่องนอกผัง) · ไม่มีผังใช้ตารางทุก 3 ช่องแบบเดิม
+function aiSpot(s, nat, kind, rad, ok) {
+  const z = zoneKind(kind), i = zoneSpot(s, nat, z, kind, ok);
+  if (i !== null && i >= 0) return i;
+  if (i !== null && z !== "work") return -1;
+  return ringSearch(s, nat.cx, nat.cy, 5, rad, (i, x, y) => x % 3 === 0 && y % 3 === 0 && ok(i, x, y) && !zoned(nat, i));
 }
 function startSite(s, nat, kind, x, y) {
   const b = addBuilding(s, "site", nat.id, x, y);
@@ -395,8 +409,9 @@ function farmJob(s, p, nat, season) {
   if (SEASONS[season].farm <= 0) return false;
   let farm = s.buildings.find(b => b.nation === nat.id && b.type === "farm" && !b.worker && !b.broken);
   if (!farm && nat.autoBuild && nat.wood >= BUILD.farm.wood) {
-    const i = ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) =>
-      buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 !== 0 && y % 3 !== 0);
+    const z = zoneSpot(s, nat, "farm", "farm");         // มีผังเขตไร่: เปิดไร่ในเขตเท่านั้น
+    const i = z !== null ? z : ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) =>
+      buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 !== 0 && y % 3 !== 0 && !zoned(nat, i));
     if (i >= 0) { nat.wood -= BUILD.farm.wood; farm = addBuilding(s, "farm", nat.id, i % n, (i / n) | 0); }
   }
   if (!farm || !goTo(s, p, farm.y * n + farm.x, "go")) return false;
@@ -701,9 +716,10 @@ export function command(s, cmd) {
         const q = s.bgrid[(y + dy) * n + x + dx]; if (q >= 0 && s.buildings[q].type !== "farm" && !(BUILD[s.buildings[q].kind] || {}).fence) return fail("ชิดสิ่งก่อสร้างอื่นเกินไป เว้นอย่างน้อย 1 ช่อง");
       }
       if ((cmd.kind === "market" || cmd.kind === "wall" || cmd.kind === "wonder") && s.buildings.some(b => b.nation === nat.id && b.kind === cmd.kind && b.type !== "gone")) return fail(`มี${def.name}อยู่แล้ว`);
-      const rule = placeRule(s, cmd.kind, x, y) || (cmd.kind === "shaft" ? shaftRule(s, nat, x, y) : null); if (rule) return fail(rule);
+      const rule = cmd.kind === "mine" ? mineRule(s, nat, x, y) : placeRule(s, cmd.kind, x, y); if (rule) return fail(rule);
       nat.wood -= def.wood; nat.stone -= def.stone || 0; nat.gold -= def.gold || 0;
-      startSite(s, nat, cmd.kind, x, y);
+      const site = startSite(s, nat, cmd.kind, x, y);
+      if (cmd.kind === "workshop") site.prod = CRAFTS[cmd.prod] ? cmd.prod : "cloth";
       return { ok: true };
     }
     case "repair": {                                 // ซ่อมอาคารของตัวเองที่พังหรือร้าว: ฟรี (ส่ง building = -1 ซ่อมทุกหลัง)
@@ -873,7 +889,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || intrigueCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || cityCommand(s, nat, cmd) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 const BEAST_EL = { fire: 1, frost: 1, venom: 1, shock: 1, dark: 1 };
@@ -927,6 +943,7 @@ export function restoreInto(s, d, base) {
   for (const nat of s.nations) { if (nat.jc.post === undefined) nat.jc.post = 0; if (!nat.units) nat.units = new Array(Math.max(0, nat.troops)).fill(Math.round((nat.vet || 0) / 3)); }
   s.realm = d.realm || null; migrateRealm(s);
   unfaith(s);                                       // ตัดระบบขอพรแล้ว: ศรัทธาที่ค้างในเซฟเก่าแปลงเป็นทองครั้งเดียว
+  remodel(s, news);                                 // รวมสิ่งก่อสร้าง (รอบ 4): อาคารชนิดเดิมเปลี่ยนชนิดที่เดิม คงขั้นและสภาพไว้
   for (const nat of s.nations) if (nat.bread === undefined) nat.bread = 0;
   if (old) assignHomes(s);
   s.events.length = 0; if (!base) s.dirty.length = 0;

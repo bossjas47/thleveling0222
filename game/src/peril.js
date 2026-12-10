@@ -25,12 +25,13 @@ export function peril(s) {
 }
 const awake = s => s.nations.filter(q => !q.dormant && q.pop > 0);
 const built = (s, nat, type) => s.buildings.reduce((a, b) => a + (b.nation === nat.id && b.type === type), 0);
+const cure = (s, nat) => s.buildings.reduce((a, b) => a + (b.nation === nat.id && b.type === "healer" ? Math.max(0, (b.lv || 1) - 1) : 0), 0);      // สถานรักษาขั้น 2 = โรงพยาบาลเดิม 1 หลัง
 export const pillars = s => s.buildings.filter(b => b.type === "pillar");
 // ช่องนี้ต้องสาปไหม: ใกล้ขอบแผนที่กว่าความลึกปัจจุบัน และไม่มีเสาชำระในรัศมี
 export function cursed(s, x, y, ps) {
   const P = s.realm && s.realm.peril; if (!P || P.curse <= 0) return false;
   const n = s.world.n; if (Math.min(x, y, n - 1 - x, n - 1 - y) >= P.curse) return false;
-  for (const b of ps || pillars(s)) if (hyp(b.x - x, b.y - y) <= PILLAR_R) return false;
+  for (const b of ps || pillars(s)) if (hyp(b.x - x, b.y - y) <= PILLAR_R + 4 * ((b.lv || 1) - 1)) return false;      // เสาขั้นสูงกันได้กว้างขึ้นขั้นละ 4 ช่อง
   return true;
 }
 
@@ -95,13 +96,13 @@ export function dailyPeril(s, api) {
       nat.disasters = (nat.disasters || 0) + 1;
       api.news(s, nat, "storm", text, nat.cx, nat.cy, DISASTERS[key], "bad");
     }
-    // โรคระบาด: โรงพยาบาลและการกักโรคลดคนตาย · ไม่กักโรคมีโอกาสแพร่ไปประเทศใกล้เคียง
-    const hosp = Math.min(2, built(s, nat, "hospital"));
+    // โรคระบาด: สถานรักษาขั้น 2–3 และการกักโรคลดคนตาย · ไม่กักโรคมีโอกาสแพร่ไปประเทศใกล้เคียง
+    const hosp = Math.min(2, cure(s, nat));
     nat.plagueK = (nat.quar ? 0.5 : 1) * [1, 0.5, 0.3][hosp];
     if (nat.quar) { nat.gold = Math.max(0, nat.gold - Math.ceil(nat.pop * 0.3)); nat.happy = Math.max(0, nat.happy - 2); if (!(nat.plague > s.t)) nat.quar = 0; }
     if (nat.plague > s.t && !nat.quar) for (const o of awake(s)) {
       if (o === nat || o.plague > s.t || o.quar || (o.immune || 0) > s.t || hyp(o.cx - nat.cx, o.cy - nat.cy) > 160) continue;
-      if (api.rand(s) < 0.12 * (built(s, o, "hospital") ? 0.5 : 1)) { o.plague = s.t + 4 * DAY; api.news(s, o, "plague", `โรคระบาดแพร่มาจาก${nat.name} สั่งกักโรคได้ที่แท็บกองทัพ ภัยของโลก`, o.cx, o.cy, "โรคระบาดแพร่มาถึง", "bad"); }
+      if (api.rand(s) < 0.12 * (cure(s, o) ? 0.5 : 1)) { o.plague = s.t + 4 * DAY; api.news(s, o, "plague", `โรคระบาดแพร่มาจาก${nat.name} สั่งกักโรคได้ที่แท็บกองทัพ ภัยของโลก`, o.cx, o.cy, "โรคระบาดแพร่มาถึง", "bad"); }
     }
     if (nat.plague > s.t) nat.immune = nat.plague + 10 * DAY;
   }

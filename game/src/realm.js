@@ -41,7 +41,8 @@ export const seasonYear = s => Math.floor((s.t - s.realm.t0) / YEAR) + 1;
 export const maxHp = (nat, b) => (b.kind === "wall" || b.kind === "palisade" ? 300 : b.kind === "gate" ? 200 : 100) * lv(b) * (knows(nat, "masonry") ? 1.5 : 1);
 // ราคาอัปเกรดจากระดับปัจจุบันไประดับถัดไป
 export function upCost(b) { const d = BUILD[b.kind], k = lv(b); return { wood: Math.max(10, d.wood) * k, stone: Math.max(10, d.stone || 0) * k, gold: 20 * k }; }
-export const UPGRADABLE = { house: 1, farm: 1, store: 1, camp: 1, quarry: 1, mine: 1, smith: 1, healer: 1, well: 1, wall: 1, bakery: 1, academy: 1 };
+export const UPGRADABLE = Object.fromEntries(Object.keys(BUILD).map(k => [k, 1]));      // ทุกชนิดอัปได้ 3 ขั้น (เมืองรองมีชนิด store)
+const AI_UP = { house: 1, farm: 1, store: 1, camp: 1, quarry: 1, mine: 1, smith: 1, healer: 1, well: 1, bakery: 1, academy: 1 };      // ที่ AI อัปเองทุกวัน (ชุดเดิม)
 export const UPTEXT = { house: "อยู่ได้เพิ่ม 2 คน", farm: "ผลผลิต +25%", store: "เก็บของเพิ่มชนิดละ 100", camp: "เก็บหน่วยพิเศษได้เพิ่ม 1", quarry: "ผลิต +50%", mine: "ผลิต +50%", smith: "ผลิต +50%", healer: "ผลิต +50%", well: "รองรับเพิ่ม 10 คน", wall: "ทนขึ้นและกันการล้อมได้มากขึ้น", bakery: "ผลิต +50%", academy: "แต้มวิจัย +50%" };
 
 /* ---------- ภารกิจ: เป้าหมายระยะยาว สำเร็จแล้วได้บารมีและของรางวัลทันที ---------- */
@@ -157,7 +158,7 @@ function aiRealm(s, api, nat) {
   }
   if (s.t % DAY === 0 && plv(nat) < PATH_MAX && nat.gold >= pathCost(plv(nat) + 1) + 400) { nat.gold -= pathCost(plv(nat) + 1); nat.plv = plv(nat) + 1; }
   if (s.t % DAY === 0 && nat.gold > 150) {
-    const b = s.buildings.find(q => q.nation === nat.id && UPGRADABLE[q.type] && q.type !== "wall" && lv(q) < (knows(nat, "architecture") ? 3 : 2) && rulerRank(nat) >= lv(q));
+    const b = s.buildings.find(q => q.nation === nat.id && AI_UP[q.type] && lv(q) < (knows(nat, "architecture") ? 3 : 2) && rulerRank(nat) >= lv(q));
     if (b) { const c = upCost(b); if (nat.wood >= c.wood + 40 && nat.stone >= c.stone && nat.gold >= c.gold + 100) upgrade(s, nat, b, c); }
   }
 }

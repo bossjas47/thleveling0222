@@ -2,7 +2,7 @@
 import { CFG, CLASSES } from "./config.js";
 import { T, hash, passable } from "./world.js";
 import { relOf, relate, allied } from "./society.js";
-import { regionAt } from "./region.js";
+import { regionAt, deepMines } from "./region.js";
 
 const DAY = CFG.DAY, hyp = Math.hypot;
 export function civic(s) {
@@ -37,7 +37,7 @@ export function roadPlan(s, x0, y0, x1, y1) {
 export const LUX = { cloth: { name: "ผ้าทอ", price: 12 }, wine: { name: "ไวน์", price: 15 }, jewel: { name: "เครื่องประดับ", price: 80 } };
 export const LAWS = {
   serfdom:    { name: "ผูกชาวนากับที่ดิน", desc: "อาหารเพิ่มวันละ 1 ต่อ 4 คน · ชาวบ้าน −15" },
-  guilds:     { name: "สิทธิสมาคมช่าง", desc: "โรงทอ โรงบ่ม ร้านเพชรพลอยผลิตเพิ่ม 50% · พ่อค้า +15 ขุนนาง −10" },
+  guilds:     { name: "สิทธิสมาคมช่าง", desc: "โรงช่างผลิตเพิ่ม 50% · พ่อค้า +15 ขุนนาง −10" },
   conscript:  { name: "เกณฑ์ทหาร", desc: "ทหารตีแรง +10% · ชาวบ้าน −10" },
   privilege:  { name: "อภิสิทธิ์ขุนนาง", desc: "ขุนนาง +20 · ภาษีหาย 10%" },
   faith:      { name: "เสรีภาพทางศาสนา", desc: "ชาวบ้าน +5 ขุนนาง −5" },
@@ -107,10 +107,12 @@ export function dailyCivic(s, api) {
   for (const nat of awake(s)) {
     const g = law(nat, "guilds") ? 1.5 : 1, R = regionAt(s.world, nat.cx, nat.cy), S = R && R.surface;
     for (const k in LUX) if (nat[k] === undefined) nat[k] = 0;
-    // ห่วงโซ่การผลิต: คอกสัตว์ → โรงทอ → ผ้า · อาหาร → โรงบ่ม → ไวน์ · อัญมณี + ทอง → ร้านเพชรพลอย → เครื่องประดับ
-    const wv = Math.min(count(s, nat, "weaver"), count(s, nat, "ranch") * 2); nat.cloth += Math.round(wv * 2 * g * (S === "game" || S === "horses" ? 1.5 : 1));
-    for (let i = count(s, nat, "winery"); i > 0; i--) if (nat.food >= 6 + nat.pop * 2) { nat.food -= 6; nat.wine += Math.round(2 * g * (S === "fertile" ? 2 : 1)); }
-    for (let i = count(s, nat, "jeweler"); i > 0; i--) if ((nat.gems || 0) >= 1 && nat.gold >= 10) { nat.gems--; nat.gold -= 10; nat.jewel += g > 1 && i % 2 ? 2 : 1; }
+    // ห่วงโซ่การผลิตของโรงช่าง (เลือกทีละอย่าง ขั้นละ +50%): คอกสัตว์ → ผ้า · อาหาร → ไวน์ · อัญมณี + ทอง → เครื่องประดับ
+    const ws = s.buildings.filter(b => b.nation === nat.id && b.type === "workshop" && !b.broken), wm = (k, f) => ws.reduce((a, b) => a + ((b.prod || "cloth") === k ? f(b) : 0), 0), day = Math.floor(s.t / DAY);
+    const wv = Math.min(wm("cloth", b => 1 + 0.5 * ((b.lv || 1) - 1)), count(s, nat, "ranch") * 2); nat.cloth += Math.round(wv * 2 * g * (S === "game" || S === "horses" ? 1.5 : 1));
+    for (const b of ws) if (b.prod === "wine") { const u = 1 + 0.5 * ((b.lv || 1) - 1); if (nat.food >= 6 * u + nat.pop * 2) { nat.food -= 6 * u; nat.wine += Math.round(2 * u * g * (S === "fertile" ? 2 : 1)); } }
+    let ji = wm("jewel", b => Math.floor(1 + 0.5 * ((b.lv || 1) - 1) + (day + b.id) % 2 * 0.5));      // ขั้น 2 ทำ 1 หรือ 2 ชิ้นสลับวัน (เฉลี่ย 1.5)
+    for (; ji > 0; ji--) if ((nat.gems || 0) >= 1 && nat.gold >= 10) { nat.gems--; nat.gold -= 10; nat.jewel += g > 1 && ji % 2 ? 2 : 1; }
     // การบริโภค: ของแต่ละชนิดที่พอใช้ = ราษฎรพอใจ
     const need = Math.max(1, Math.ceil(nat.pop / 20)); let lux = 0;
     for (const k of ["cloth", "wine"]) if (nat[k] >= need) { nat[k] -= need; lux++; }
@@ -134,8 +136,8 @@ export function dailyCivic(s, api) {
     if (L("privilege") && nat.ledger) nat.gold = Math.max(0, nat.gold - Math.round((nat.ledger.tax || 0) * 0.1));
     if (L("granary")) { if (nat.gold >= 6) { nat.gold -= 6; nat.food += 8; } else delete nat.laws.granary; }
     // มานา
-    const shafts = s.buildings.filter(b => b.nation === nat.id && b.type === "shaft" && (regionAt(s.world, b.x, b.y) || {}).under === "crystal").length;
-    nat.mana = Math.min(manaCap(s, nat), (nat.mana || 0) + 5 + 10 * Math.min(2, count(s, nat, "academy")) + 2 * Math.min(3, count(s, nat, "temple")) + 4 * shafts + (hasRelic(nat, "sigil") ? 8 : 0));
+    const shafts = deepMines(s, nat).reduce((k, b) => k + ((regionAt(s.world, b.x, b.y) || {}).under === "crystal" ? ((b.lv || 1) >= 3 ? 1 : 0.5) : 0), 0);      // เหมืองแร่ขุดผลึกเวท (ขั้น 1–2 ครึ่งเดียว)
+    nat.mana = Math.min(manaCap(s, nat), (nat.mana || 0) + 5 + 10 * Math.min(2, count(s, nat, "academy")) + Math.round(2 * s.buildings.filter(b => b.nation === nat.id && b.type === "temple").map(b => 1 + 0.5 * ((b.lv || 1) - 1)).sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0)) + 4 * shafts + (hasRelic(nat, "sigil") ? 8 : 0));
     // ของวิเศษ
     if (hasRelic(nat, "crown")) nat.gold += 12; if (hasRelic(nat, "tome")) { nat.wood += 8; nat.stone += 8; } if (hasRelic(nat, "heart")) nat.food += 12;
   }

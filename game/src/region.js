@@ -11,15 +11,15 @@ export const SURFACE = {
   game:    { name: "ฝูงสัตว์ป่า", desc: "คอกสัตว์ในพื้นที่นี้ได้อาหารเพิ่มวันละ 10" },
   fish:    { name: "แหล่งปลาชุม", desc: "ท่าเรือในพื้นที่นี้ได้อาหารเพิ่มวันละ 15" },
   horses:  { name: "ทุ่งม้าป่า", desc: "คอกม้าในพื้นที่นี้ให้ขี่ม้าได้ฟรี และขายม้าได้ทองวันละ 4" },
-  herbs:   { name: "สมุนไพรหายาก", desc: "กระท่อมหมอในพื้นที่นี้ขายยาได้ทองวันละ 4 และราษฎรมีความสุขขึ้นวันละ 1" },
+  herbs:   { name: "สมุนไพรหายาก", desc: "สถานรักษาในพื้นที่นี้ขายยาได้ทองวันละ 4 และราษฎรมีความสุขขึ้นวันละ 1" },
   rock:    { name: "หินผาแกร่ง", desc: "เหมืองหินในพื้นที่นี้ได้หินเพิ่มวันละ 5" },
 };
 export const UNDER = {
-  iron:    { name: "สายแร่เหล็ก", desc: "เหมืองเหล็กในพื้นที่นี้ได้เหล็กเพิ่มวันละ 2 · เหมืองลึกได้เหล็กวันละ 8" },
-  gold:    { name: "สายแร่ทอง", desc: "เหมืองลึกได้ทองวันละ 25" },
-  gems:    { name: "อัญมณี", desc: "เหมืองลึกได้อัญมณีวันละ 1 (ใช้ฝังของ ขายได้ และเพิ่มบารมี)" },
-  crystal: { name: "ผลึกเวท", desc: "เหมืองลึกได้มานาวันละ 4 และแก่นดันเจี้ยน 1 ทุก 4 วัน" },
-  coal:    { name: "ถ่านหิน", desc: "เหมืองลึกได้เครื่องมือวันละ 2 และอาวุธวันละ 1" },
+  iron:    { name: "สายแร่เหล็ก", desc: "เหมืองแร่ในพื้นที่นี้ได้เหล็กเพิ่มวันละ 2 · ขุดใต้ดินได้เหล็กวันละ 8" },
+  gold:    { name: "สายแร่ทอง", desc: "เหมืองแร่ขุดใต้ดินได้ทองวันละ 25" },
+  gems:    { name: "อัญมณี", desc: "เหมืองแร่ขุดใต้ดินได้อัญมณีวันละ 1 (ใช้ฝังของ ขายได้ และเพิ่มบารมี)" },
+  crystal: { name: "ผลึกเวท", desc: "เหมืองแร่ขุดใต้ดินได้มานาวันละ 4 และแก่นดันเจี้ยน 1 ทุก 4 วัน" },
+  coal:    { name: "ถ่านหิน", desc: "เหมืองแร่ขุดใต้ดินได้เครื่องมือวันละ 2 และอาวุธวันละ 1" },
 };
 const SK = Object.keys(SURFACE), UK = Object.keys(UNDER);
 const cache = new WeakMap();
@@ -52,10 +52,22 @@ export const regionAt = (world, x, y) => regions(world)[Math.floor(y / RSIZE) * 
 export const SURVEY_COST = 25;
 export const surveyed = (nat, id) => !!(nat.survey && nat.survey[id]);
 
-/* ---------- ทุกวัน: อาคารที่ตรงกับของเด่นของพื้นที่ได้ผลผลิตเพิ่ม · เหมืองลึกขุดแร่ใต้ดิน ---------- */
+const lv = b => b.lv || 1;
+// เหมืองแร่ที่ขุดแร่ใต้ดิน (รวมเหมืองลึกเดิม): พื้นที่มีแร่ และเหมืองขั้น 3 หรือเจ้าของสำรวจพื้นที่แล้ว · ประเทศหนึ่งขุดได้พื้นที่ละ 2 เหมือง (ขั้นสูงก่อน)
+export function deepMines(s, nat) {
+  const by = new Map();
+  for (const b of s.buildings) {
+    if (b.nation !== nat.id || b.type !== "mine" || b.broken) continue;
+    const R = regionAt(s.world, b.x, b.y); if (!R || !R.under || !(lv(b) >= 3 || surveyed(nat, R.id))) continue;
+    const a = by.get(R.id) || []; a.push(b); by.set(R.id, a);
+  }
+  const out = []; for (const a of by.values()) out.push(...a.sort((p, q) => lv(q) - lv(p) || p.id - q.id).slice(0, 2));
+  return out;
+}
+/* ---------- ทุกวัน: อาคารที่ตรงกับของเด่นของพื้นที่ได้ผลผลิตเพิ่ม · เหมืองแร่ขุดแร่ใต้ดิน ---------- */
 export function dailyRegion(s, api) {
-  const day = Math.floor(s.t / CFG.DAY);
-  for (const nat of s.nations) nat.horseLand = 0;
+  const day = Math.floor(s.t / CFG.DAY), deep = new Set();
+  for (const nat of s.nations) { nat.horseLand = 0; if (!nat.dormant) for (const b of deepMines(s, nat)) deep.add(b); }
   for (const b of s.buildings) {
     if (b.gone || b.type === "gone" || b.type === "site" || b.type === "capital") continue;
     const nat = s.nations[b.nation], R = regionAt(s.world, b.x, b.y); if (!R || nat.dormant) continue;
@@ -68,7 +80,7 @@ export function dailyRegion(s, api) {
     else if (S === "herbs" && t === "healer") { nat.gold += 4; nat.happy = Math.min(100, nat.happy + 1); }
     else if (S === "rock" && t === "quarry") nat.stone += 5;
     if (U === "iron" && t === "mine") nat.iron = (nat.iron || 0) + 2;
-    if (t === "shaft" && U && surveyed(nat, R.id)) {
+    if (deep.has(b) && (lv(b) >= 3 || (day + b.id) % 2 === 0)) {      // ขั้น 3 ขุดเต็มทุกวัน · ขั้น 1–2 บนพื้นที่ที่สำรวจแล้ววันเว้นวัน
       if (U === "iron") nat.iron = (nat.iron || 0) + 8;
       else if (U === "gold") { nat.gold += 25; if (nat.today) nat.today.tax += 25; }
       else if (U === "gems") nat.gems = (nat.gems || 0) + 1;
@@ -102,11 +114,17 @@ export function regionCommand(s, nat, cmd) {
   }
   return null;
 }
-// กฎการวางเหมืองลึก
+// กฎการวางเหมืองแร่: ติดภูเขา (ห่างไม่เกิน 2 ช่อง) หรืออยู่บนพื้นที่ที่สำรวจพบแร่ใต้ดินแล้ว (นอกภูเขาได้พื้นที่ละ 2 แห่ง)
 export function shaftRule(s, nat, x, y) {
   const R = regionAt(s.world, x, y);
   if (!R || !surveyed(nat, R.id)) return "ต้องสำรวจใต้ดินของพื้นที่นี้ก่อน (แท็บเมือง ทรัพยากรพื้นที่)";
   if (!R.under) return "ใต้ดินพื้นที่นี้ไม่มีแร่";
-  if (s.buildings.filter(b => b.nation === nat.id && b.kind === "shaft" && b.type !== "gone" && regionAt(s.world, b.x, b.y) === R).length >= 2) return "พื้นที่หนึ่งมีเหมืองลึกได้ 2 แห่ง";
+  if (s.buildings.filter(b => b.nation === nat.id && b.kind === "mine" && b.type !== "gone" && regionAt(s.world, b.x, b.y) === R && !nearMount(s, b.x, b.y)).length >= 2) return "พื้นที่หนึ่งมีเหมืองแร่นอกภูเขาได้ 2 แห่ง";
   return null;
+}
+const nearMount = (s, x, y) => { const n = s.world.n; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const t = s.world.tile[(y + dy) * n + x + dx]; if (t === T.MOUNT || t === T.PEAK) return true; } return false; };
+export function mineRule(s, nat, x, y) {
+  if (nearMount(s, x, y)) return null;
+  const e = shaftRule(s, nat, x, y), R = regionAt(s.world, x, y);
+  return !e ? null : R && surveyed(nat, R.id) && R.under ? e : "เหมืองแร่ต้องอยู่ห่างภูเขาไม่เกิน 2 ช่อง หรืออยู่บนพื้นที่ที่สำรวจพบแร่ใต้ดินแล้ว (นอกภูเขาได้พื้นที่ละ 2 แห่ง)";
 }
