@@ -1876,3 +1876,16 @@ console.log("ผ่าน");
   const r2 = command(s, { type: "repair", nation: hit.nation, building: hit.id }); ok(r2.ok && !hit.broken, "ซ่อมอาคารที่ไฟไหม้ฟรีไม่ได้ " + r2.error);
   console.log("ไฟไหม้: อาคารแค่พัง ซ่อมฟรีได้ ✔");
 }
+
+// ---------- คำสั่งที่หน้าจอส่งต้องอยู่ใน ALLOWED ของเซิร์ฟเวอร์ (ไม่งั้นเล่นออนไลน์แล้วเซิร์ฟเวอร์ทิ้งคำสั่งเงียบ ๆ เช่น loot/salvage เคยหลุด) ----------
+{
+  const fs = await import("node:fs"), dir = new URL("../src/", import.meta.url);
+  const wk = fs.readFileSync(new URL("../server/worker.js", import.meta.url), "utf8").match(/const ALLOWED = new Set\(\[([\s\S]*?)\]\)/);
+  assert(wk, "หา ALLOWED ใน worker.js ไม่เจอ");
+  const allowed = new Set([...wk[1].matchAll(/"(\w+)"/g)].map(m => m[1])), sent = new Set();
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".js"))) for (const m of fs.readFileSync(new URL(f, dir), "utf8").matchAll(/\border\(\{\s*type:\s*"(\w+)"/g)) sent.add(m[1]);
+  const miss = [...sent].filter(t => !allowed.has(t));
+  assert(sent.size > 50, `หาคำสั่งที่หน้าจอส่งได้น้อยผิดปกติ (${sent.size})`);
+  assert(!miss.length, `คำสั่งที่หน้าจอส่งแต่ไม่อยู่ใน ALLOWED ของเซิร์ฟเวอร์: ${miss.join(", ")}`);
+  console.log(`คำสั่งหน้าจอ ${sent.size} ชนิดอยู่ใน ALLOWED ครบ ✔`);
+}

@@ -2844,7 +2844,7 @@ function activity(p) {
   if (ageYears(sim, p) < CFG.ADULT_AGE) return p.state === "gohome" ? "กลับบ้าน" : "เล่นแถวบ้าน";
   switch (p.state) {
     case "gohome": return "กลับบ้าน";
-    case "stroll": return "เดินเล่นในเมือง";
+    case "stroll": return !p.plaza ? "เดินเล่นในเมือง" : sim.buildings.some(b => b.nation === p.nation && b.type === "tavern" && !b.broken) ? "ไปนั่งโรงเตี๊ยมยามเย็น" : "ไปเที่ยวลานเมืองยามเย็น";   // ไปเที่ยวตอนเย็น (evening ใน sim.js เลือกโรงเตี๊ยมก่อนถ้ามี)
     case "tolunch": return "กลับบ้านกินข้าว";
     case "eat": return "กินข้าวเที่ยง";
     case "defend": return "ออกไปตั้งรับผู้บุกรุก";
