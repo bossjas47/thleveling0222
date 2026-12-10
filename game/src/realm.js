@@ -224,7 +224,6 @@ export function siegeHit(s, api, nat, from, b) {
   let dmg = 2 * PATHS[from.id].unit.power * unitBonus(b.vx || 0) * counter(from.id, nat.id) * warMul(from) * (s.beasts.some(q => q.cat && q.from === from.id && !q.gone && q.hp > 0) ? 1.6 : 1);
   if (wall) dmg *= [0.5, 0.4, 0.3][lv(wall) - 1];
   if (knows(nat, "masonry")) dmg *= 0.7;
-  if (nat.aegis > s.t) dmg *= 0.3;                  // ปาฏิหาริย์เกราะคุ้มเมือง
   nat.hold = Math.max(0, nat.hold - dmg); nat.siegeAt = s.t;
   if (api.rand(s) < 0.35) {                           // ทุบอาคาร: กำแพงรับแทนก่อน
     let t = wall;

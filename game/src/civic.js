@@ -40,7 +40,7 @@ export const LAWS = {
   guilds:     { name: "สิทธิสมาคมช่าง", desc: "โรงทอ โรงบ่ม ร้านเพชรพลอยผลิตเพิ่ม 50% · พ่อค้า +15 ขุนนาง −10" },
   conscript:  { name: "เกณฑ์ทหาร", desc: "ทหารตีแรง +10% · ชาวบ้าน −10" },
   privilege:  { name: "อภิสิทธิ์ขุนนาง", desc: "ขุนนาง +20 · ภาษีหาย 10%" },
-  faith:      { name: "เสรีภาพศรัทธา", desc: "ศรัทธา +2 ต่อวัน · ชาวบ้าน +5 ขุนนาง −5" },
+  faith:      { name: "เสรีภาพทางศาสนา", desc: "ชาวบ้าน +5 ขุนนาง −5" },
   curfew:     { name: "เคอร์ฟิว", desc: "สายลับศัตรูสำเร็จยากขึ้น 15% · ชาวบ้าน −8 พ่อค้า −8" },
   granary:    { name: "ยุ้งฉางหลวง", desc: "อาหารเพิ่มวันละ 8 และชาวบ้าน +10 · เสียทองวันละ 6" },
 };
@@ -132,7 +132,6 @@ export function dailyCivic(s, api) {
     // กฎหมาย
     if (L("serfdom")) nat.food += Math.round(nat.pop / 4);
     if (L("privilege") && nat.ledger) nat.gold = Math.max(0, nat.gold - Math.round((nat.ledger.tax || 0) * 0.1));
-    if (L("faith")) nat.faith = Math.min(300, (nat.faith || 0) + 2);
     if (L("granary")) { if (nat.gold >= 6) { nat.gold -= 6; nat.food += 8; } else delete nat.laws.granary; }
     // มานา
     const shafts = s.buildings.filter(b => b.nation === nat.id && b.type === "shaft" && (regionAt(s.world, b.x, b.y) || {}).under === "crystal").length;
