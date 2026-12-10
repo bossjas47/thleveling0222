@@ -520,6 +520,24 @@
   .up2 { color:#a6e58e; } .dn2 { color:#ff9478; }
   .ptrack { flex:1 1 100%; gap:4px; } .ptrack button { min-height:24px !important; padding:0 !important; border-radius:5px !important; font-size:10px !important; }
   .pinfo { flex:1 1 100%; margin:2px 0; font-size:12.5px; color:var(--ut); }
+  /* ---- รอบ 2 ทักษะฝึกฝน ---- */
+  #stw nav.tabs { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  #stw .tab .trd { display:inline-block; margin-left:4px; padding:0 6px; border-radius:999px; background:var(--gold); color:#1b1406; font-size:12px; line-height:1.4; }
+  #stw .win.trt .act { display:none; }
+  #stw .trk { padding:10px 12px; margin-bottom:8px; border-radius:14px; background:#0d1a30; border:1px solid #1f3355; }
+  #stw .trk.lock { opacity:.72; }
+  #stw .trk.rdy { border-color:var(--gold); box-shadow:0 0 0 1px #f0c35a55; }
+  #stw .trk h4 { margin:0 0 4px; font:600 16px Kanit,inherit; display:flex; align-items:baseline; gap:8px; }
+  #stw .trk h4 small { font:400 12px inherit; color:var(--mut); white-space:nowrap; }
+  #stw .trk .lvb { margin-left:auto; font:600 13px Kanit,inherit; padding:1px 9px; border-radius:999px; background:#13284a; color:var(--ice); border:1px solid var(--ice); white-space:nowrap; }
+  #stw .trk .lvb.max { background:var(--gold); color:#1b1406; border-color:var(--gold); }
+  #stw .trk .trbar { position:relative; height:10px; margin:6px 0 4px; border-radius:5px; background:#162640; overflow:hidden; }
+  #stw .trk .trbar span { position:absolute; inset:0 auto 0 0; background:linear-gradient(90deg,#3f8fd8,var(--ice)); }
+  #stw .trk .trf, #stw .trk .trq { font-size:12.5px; color:var(--mut); }
+  #stw .trk .trf b { color:var(--ink); font-weight:600; }
+  #stw .trk .trq.full { color:var(--gold); }
+  #stw .trk .trn { margin:2px 0; font-size:13px; color:var(--good); }
+  #stw .trk .trb { margin-top:8px; width:100%; min-height:40px; border-radius:10px; border:1px solid var(--gold); background:#2a2410; color:var(--gold); font-weight:600; }
 </style>
 </head>
 <body>

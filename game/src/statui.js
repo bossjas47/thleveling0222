@@ -1,7 +1,9 @@
 // หน้าต่างสถานะ: ลงแต้มไว้ก่อน (สีฟ้า) ดูผลกับสกิลและความเร็วสด ๆ แล้วค่อยยืนยัน · สูตรอยู่ใน hunter.js
 // ctx = { bag, h, cls, lvl, clsName, natName, speed, atkCd, skills(), mobs: [[ชื่อ, ความเร็ว]], dash(sp), save(), sfx(k), onClose() }
 //   skills() → [{ n, t, ph, cd, mp, cat }] ค่าฐานก่อนคูณค่าสถานะ (cat: atk ตีปกติ · sum สกิลเรียก · buff · blast)
+//   tab = แท็บที่เปิดก่อน ("tr" = ทักษะฝึกฝน) · trial(id) = เข้าบททดสอบ · wall() = เวลาจริงของเครื่อง (โควตาวันนี้)
 import { STATS, MILES, MS_AT, eff, statFx, statLeft, addStats, reset, RESET_G, mods } from "./hunter.js";
+import { TRAIN, TR_IDS, TR_Q, TR_OVER, TR_L3, trOf, trLv, trProg, trToday, trCanTrial, trReady, trLockText } from "./train.js";
 
 const K = ["str", "vit", "agi", "int", "per"], SH = { str: "STR", vit: "VIT", agi: "AGI", int: "INT", per: "PER" };
 const COL = { str: "#ff6b5a", vit: "#5bd48a", agi: "#3fe0c5", int: "#a98bff", per: "#ffb44a" };
@@ -99,10 +101,11 @@ function ensure() {
 }
 export const statOpen = () => !!(root && root.classList.contains("on"));
 export function openStat(ctx) {
-  ensure(); C = ctx; S = { add: { str: 0, vit: 0, agi: 0, int: 0, per: 0 }, tab: "st", md: null };
+  ensure(); C = ctx; S = { add: { str: 0, vit: 0, agi: 0, int: 0, per: 0 }, tab: ctx.tab || "st", md: null };
+  const rd = TR_IDS.some(id => trReady(C.bag, id));
   root.innerHTML = `<div class="win"><div class="wh"><h3>หน้าต่างสถานะ</h3><span class="pts" id="stwPts"></span><button class="ib" data-a="x" aria-label="ปิด">✕</button></div>
     <div class="who"><div>ระดับ<b>เลเวล ${C.lvl}</b></div><div>อาชีพ<b>${C.clsName}</b></div><div>เผ่า<b>${C.natName}</b></div></div>
-    <nav class="tabs"><button class="tab on" data-t="st">ค่าสถานะ</button><button class="tab" data-t="sk">ผลต่อสกิล</button><button class="tab" data-t="sp">ความเร็ว</button></nav>
+    <nav class="tabs"><button class="tab on" data-t="st">ค่าสถานะ</button><button class="tab" data-t="sk">ผลต่อสกิล</button><button class="tab" data-t="sp">ความเร็ว</button><button class="tab" data-t="tr">ทักษะ${rd ? '<b class="trd">!</b>' : ""}</button></nav>
     <div class="body" id="stwBody"></div>
     <div class="act"><button data-a="reset" id="stwReset"></button><button data-a="undo" id="stwUndo">ยกเลิก</button><button data-a="auto" id="stwAuto">แนะนำ</button><button class="ok" data-a="ok" id="stwOk">ยืนยัน</button></div>
     <div class="toast" id="stwToast"></div></div>`;
@@ -117,8 +120,23 @@ function render() {
   const any = used() > 0; $("#stwOk").disabled = $("#stwUndo").disabled = !any; $("#stwAuto").disabled = l < 1;
   const rs = $("#stwReset"); rs.textContent = C.h.frR ? "ล้างฟรี" : `ล้าง ${RESET_G}`; rs.disabled = any || (!C.h.frR && C.bag.gold < RESET_G) || !K.some(k => C.h.st[k] > 0);
   const body = $("#stwBody"), y = body.scrollTop;
-  body.innerHTML = S.tab === "st" ? stats() : S.tab === "sk" ? skills() : speed();
+  body.innerHTML = S.tab === "st" ? stats() : S.tab === "sk" ? skills() : S.tab === "tr" ? train() : speed(); $(".win").classList.toggle("trt", S.tab === "tr");
   body.scrollTop = y;
+}
+// แท็บทักษะฝึกฝน (รอบ 2): ระดับ แถบแต้ม โควตาวันนี้ ระดับถัดไปได้อะไร ปุ่มเข้าบททดสอบ
+function train() {
+  const now = C.wall ? C.wall() : Date.now(), f = n => Math.floor(n).toLocaleString();
+  return `<div class="nt">ทักษะฝึกฝนเก่งขึ้นจาก<b>การใช้จริง</b>เท่านั้น · แต่ละทักษะวันละ ${TR_Q} แต้มแรกได้เต็ม เกินแล้วได้ ${Math.round(TR_OVER * 100)}% (ขึ้นวันใหม่ 06:00 น.) · ก่อนขึ้น Lv3 ต้องผ่านบททดสอบ · ทักษะติดตัวจักรพรรดิ ไม่หายเมื่อร่างตาย</div>` + TR_IDS.map(id => {
+    const T = TRAIN[id], L = trLv(C.bag, id), s = trOf(C.bag).s[id], g = trProg(C.bag, id), q = trToday(C.bag, id, now), rdy = trReady(C.bag, id);
+    const head = `<h4>${T.name}<small>${T.grp} · ${T.kind}</small><span class="lvb${L >= 3 ? " max" : ""}">${L ? `Lv${L}` : "ล็อก"}</span></h4>`;
+    if (!L) return `<div class="trk lock">${head}<div class="trf"><b>${trLockText(C.bag, id)}</b></div><div class="trf">Lv1: ${T.lv[0]}</div></div>`;
+    const trial = L >= 3 ? "" : s.ok ? `<div class="trf"><b>ผ่านบททดสอบแล้ว</b> · แต้มครบ ${f(TR_L3)} ขึ้น Lv3 ทันที</div>` : L === 2 ? `<div class="trf">บททดสอบ: ${T.trial}${rdy ? " · <b>แต้มครบแล้ว ผ่านแล้วขึ้น Lv3 ทันที</b>" : ""}</div><button class="trb" data-tr="${id}">เข้าบททดสอบ${T.name}</button>` : `<div class="trf">บททดสอบ (เปิดเมื่อ Lv2): ${T.trial}</div>`;
+    return `<div class="trk${rdy ? " rdy" : ""}">${head}<div class="trbar"><span style="width:${(g.k * 100).toFixed(1)}%"></span></div>
+      <div class="trf">${L >= 3 ? "ระดับสูงสุดแล้ว" : `แต้ม <b>${f(g.p)}</b> / ${f(g.goal)}`}</div>
+      ${L >= 3 ? "" : `<div class="trq${q >= TR_Q ? " full" : ""}">วันนี้ ${f(q)} / ${TR_Q} (เกินแล้วได้ ${Math.round(TR_OVER * 100)}%)</div>`}
+      <div class="trf">ตอนนี้: ${T.lv[L - 1]}</div>${L < 3 ? `<div class="trn">Lv${L + 1}: ${T.lv[L]}</div>` : ""}
+      <div class="trf">ฝึกจาก: ${T.from}</div>${trial}</div>`;
+  }).join("");
 }
 function stats() {
   const s = nowSt(), F = statFx(s);
@@ -179,8 +197,9 @@ function confirmBox(title, text, okText, fn) {
 }
 function onClick(e) {
   if (e.target === root) return close();
-  const t = e.target.closest("[data-t],[data-p],[data-m],[data-md],[data-a]"); if (!t || t.closest(".cf")) return;
+  const t = e.target.closest("[data-t],[data-p],[data-m],[data-md],[data-a],[data-tr]"); if (!t || t.closest(".cf")) return;
   const d = t.dataset;
+  if (d.tr) { const go = C.trial, id = d.tr; if (!go || !trCanTrial(C.bag, id)) return; C.sfx("click"); close(); go(id); return; }
   if (d.t) { S.tab = d.t; $("#stwBody").scrollTop = 0; render(); return; }
   if (d.p) { if (left() < 1) return; const k = d.p, was = (C.h.st[k] || 0) + S.add[k]; S.add[k]++; C.sfx("click"); const i = MS_AT.findIndex(x => was < x && was + 1 >= x); render(); if (i >= 0) toast(`ถึงขีดทะลุ: ${MILES[k][i][0]} (ยืนยันเพื่อปลด)`); return; }
   if (d.m) { if (S.add[d.m] > 0) S.add[d.m]--; render(); return; }
