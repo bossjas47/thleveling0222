@@ -2411,7 +2411,9 @@ function openHero(tab) {
   $("hmttl").innerHTML = `<b>${SK.titleOf(p.nation)} ${p.name}</b><span>เลเวลจักรพรรดิ ${SK.empLv(h)} · นักล่าระดับ ${HN.HRANKS[HN.rankOf(h)]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}</span>`;
   const tabs = $("hmtabs"); tabs.innerHTML = "";
   for (const [k, [name, icn]] of Object.entries(HTABS)) tabs.appendChild(btn(`${ic(icn, 22)}${name}${badges[k] ? `<b class="bd">${badges[k] > 99 ? "99+" : badges[k]}</b>` : ""}`, () => openHero(k), { on: k === heroTab }));
-  body.innerHTML = ""; body._tab = heroTab; HPAGE[heroTab](body, B, h, p); body.scrollTop = same ? top : 0;
+  body.innerHTML = ""; body._tab = heroTab; HPAGE[heroTab](body, B, h, p);
+  if (net) { const live = [...duelLive].some(([, d]) => d.a !== me && d.b !== me), db = btn(`${ic("army", 20)}<b>สนามประลอง · ท้าดวล${live ? " / เข้าดู" : ""}</b> <small>ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</small>`, () => { closeHero(); duelPick(); }); db.style.cssText = "display:block;width:100%;margin:0 0 10px;padding:12px;font-size:15px;border:1px solid #c9a44a;border-radius:10px;background:#3a2412;color:#ffe9a0"; body.prepend(db); }
+  body.scrollTop = same ? top : 0;
 }
 
 // แผงล่าง: เมนูไอคอน 7 หมวด แต่ละหมวดเปิดเป็นแผงการ์ด แตะหมวดเดิมซ้ำเพื่อพับแผงดูแผนที่
