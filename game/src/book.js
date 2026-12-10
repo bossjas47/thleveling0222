@@ -27,7 +27,7 @@ export const inVeil = (a, o) => a.zones.some(z => z.veil && dist(o, z) < z.r);
 const isBug = u => u.kind === "roach" || u.tint === BUG;
 const undead = u => u.tint === "undead" && u.hp > 0;
 const shade = u => u.src && u.src.sum === "shadow" && u.hp > 0;
-const bug = (a, K, x, y, life, name) => { const p = a.hero, u = K.addAlly(a, "slime", name || "แมลงกัด", x, y, 30 + p.lvl * 6, 5 + p.lvl * 2, 3.8, life, BUG); return u; };
+const bug = (a, K, x, y, life, name) => { const p = a.hero, u = K.addAlly(a, "slime", name || "แมลงกัด", x, y, 40 + p.lvl * 10, 5 + p.lvl * 2 + K.power(a, p) * 0.15, 3.8, life, BUG); return u; };
 const infect = (a, m, t) => { if (live(m)) m.inf = Math.max(m.inf || 0, a.now + t); };
 // เอลฟ์น้ำแข็ง (รอบ 3 ชุดหลัง) · ค่าความแรงที่ปรับบ่อยรวมไว้ตรงนี้
 const ICEAGE_K = 1.1, SHATTER_K = 2.5, ICEWALL_T = 0.9;                                    // ยุคน้ำแข็ง: แรงต่อครั้ง · ทุบผลึก: ตัวที่แข็ง · กำแพงน้ำแข็ง: ครึ่งความหนา
@@ -227,7 +227,7 @@ const CAST = {
     if (a.form) { const f = a.form; a.form = null; const hb = K.power(a, p, 0.6); a.form = f; b *= hb / Math.max(1e-6, K.power(a, p, 0.8)); }   // ร่างมังกรไม่ทำให้อัลตินี้แรงขึ้น: คิดจากพลังร่างคน
     c.zone("meteor", x, y, 6, 6, b * 3.5, { bz: "dsky", pw: b * 0.3 }); c.ev("firestorm", x, y, 6); K.say(a, x, y - 3.2, "ฟ้าเพลิงมังกร!", "#ff7a3c");
   },
-  dheart(a, K, c) {                                     // อัลติ: 20 วิ ร่างมังกรไม่กินมานา (RACE.dragon.drain) ตีแรงขึ้น 50% ตัวใหญ่ขึ้น · แปลงร่างให้ทันที
+  dheart(a, K, c) {                                     // อัลติ: 20 วิ ร่างมังกรไม่กินมานา (RACE.dragon.drain) ตีแรงขึ้น 25% ตัวใหญ่ขึ้น · แปลงร่างให้ทันที
     if (a.echoing) return false;
     const p = c.p; a.buff.dheart = 20;
     if (!a.form && !a.swim && K.formOpen(a.bag, p.nation)) { a.form = "dragon"; a.formCd = 2; a.mounted = false; c.ev("form", p.x, p.y, 2.5); }
@@ -441,7 +441,7 @@ const RACE = {
     mods(a, p, m) {
       if ((a.bag.gold || 0) > 1000) m.atk *= 1.05;                             // เกล็ดหนา: พกทองเกิน 1,000 ตีแรงขึ้น 5%
       if (a.buff.dboil > 0) m.atk *= 1.25;                                       // เลือดมังกรเดือด
-      if (a.buff.dheart > 0 && a.form === "dragon") m.atk *= 1.5;                // หัวใจมังกรเฒ่า
+      if (a.buff.dheart > 0 && a.form === "dragon") m.atk *= 1.25;                // หัวใจมังกรเฒ่า
     },
     hurt(a, K, m, dmg) { const p = a.hero; return m && m.x !== undefined && p && (m.x - p.x) * a.face.x + (m.y - p.y) * a.face.y > 0 ? Math.max(1, Math.round(dmg * 0.9)) : dmg; },   // เกล็ดหนา: ตีจากด้านหน้าลด 10%
     hit(a, K, m, dmg) { return m.dArm > a.now ? dmg * 1.15 : dmg; },           // กรงเล็บมังกร: เกราะแตก โดนแรงขึ้น 15%
