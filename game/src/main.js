@@ -43,6 +43,7 @@ import * as MK from "./market.js";
 import * as CW from "./cwar.js";
 import * as BL from "./blade.js";
 import { openSoul, soulOpen } from "./soului.js";
+import { openStat, statOpen } from "./statui.js";
 import * as SOUL from "./soul.js";
 import { artInfo, dashDist, heroMods, DASH_MP, gensOf, genRelease, GEN_ROLE, GEN_MAX, genStats } from "./action.js";
 
@@ -726,6 +727,7 @@ function drawMonster(m, ally) {
   else if (m.beast && m.beast.brk > sim.t) { ctx.font = `bold ${Math.round(12 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = "#ffd24a"; const tx = `มึน ×1.5 · ${m.beast.brk - sim.t} วิ`; ctx.strokeText(tx, px, py - h - 16 * k); ctx.fillText(tx, px, py - h - 16 * k); }
   if (m.el && m.elU > act.now) { ctx.fillStyle = EX.ELEMENTS[m.el].color; ctx.beginPath(); ctx.arc(px + 12 * k, py - h - 4 * k, 2.6 * dpr, 0, 6.283); ctx.fill(); }
   if (m.parasite) { ctx.fillStyle = "#9be04a"; ctx.fillRect(px - 2 * dpr, py - h - 9 * k, 4 * dpr, 4 * dpr); }
+  if (!ally && m.wind > 0 && !m.pvp && HN.msOn(act.bag.h, "per", 0)) { const t = performance.now() / 90, r = (3 + Math.sin(t)) * dpr; ctx.fillStyle = "rgba(255,200,90,.35)"; ctx.beginPath(); ctx.arc(px, py - h * 0.55, r * 2.2, 0, 6.283); ctx.fill(); ctx.fillStyle = "#ffe07a"; ctx.beginPath(); ctx.arc(px, py - h * 0.55, r, 0, 6.283); ctx.fill(); }   // ตาเห็นจุดอ่อน
   const bw = Math.round(18 * s / 16), bx = px - bw / 2, by = py - h - 5 * k;
   ctx.fillStyle = "#000"; ctx.fillRect(bx - 1, by - 1, bw + 2, 3 * k + 2);
   ctx.fillStyle = ally ? (m.tint === "shadow" ? "#8a6ce0" : "#5ac86a") : "#e0432e"; ctx.fillRect(bx, by, Math.max(0, bw * m.hp / m.max), 3 * k);
@@ -1199,7 +1201,7 @@ function possess(p) {
     if (!p.alive || !p.controlled) p = sim.people.find(q => q.id === p.id) || p;     // ซิงก์ใหม่ระหว่างรอ วัตถุร่างเปลี่ยน
     const home = sim.nations[me];                  // ถ้าอยู่ในปราสาท ให้ออกมายืนหน้าประตู
     if (Math.hypot(p.x - home.cx - 0.5, p.y - home.cy - 0.5) < 1.6) { p.x = home.cx + 0.5; p.y = home.cy + 2.4; }
-    guideMark("hero"); lastHero = p.id; enter(act, p); if (keepLv) { const L = keepLv; keepLv = 0; lvLift(L, `จุติร่างใหม่ เลเวล ${L} ต่อจากร่างเดิม`); } heroGuard(); heroUiInit(); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
+    guideMark("hero"); lastHero = p.id; enter(act, p); if (HN.H(act.bag).stNw) setTimeout(() => toast("ค่าสถานะแบบใหม่: ทุกค่ามีผลกับทุกสกิล · ล้างแต้มฟรี 1 ครั้ง · เปิดที่เมนูฮีโร่ > ตัวละคร"), 1500); if (keepLv) { const L = keepLv; keepLv = 0; lvLift(L, `จุติร่างใหม่ เลเวล ${L} ต่อจากร่างเดิม`); } heroGuard(); heroUiInit(); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
     for (const id of ["hud", "pad", "leave", "bHunt", "bHome", "bAwk", "bRally", "hint"]) $(id).style.display = "block"; autoHome = null; rallyOpen = false; $("wrap").classList.add("hero"); resize();
     setTimeout(() => { $("hint").style.display = "none"; }, 6000);
@@ -1329,13 +1331,25 @@ function openSoulUI(back) {
   openSoul({ bag: B, h, nation: nat, lv: () => SK.empLv(h), total: () => HN.soulPts(h), rank: () => HN.rankOf(h), learn: id => HN.learn(B, id, nat),
     inFight: () => !!(act.hero && act.calm < 4), save: () => { if (act.hero) act.hero.hp = Math.min(act.hero.hp, maxHp(act, act.hero)); saveBag(); }, sfx, onClose: back });
 }
+// หน้าต่างสถานะ: ลงแต้มแล้วยืนยัน · ดูผลกับสกิลจริงของร่างนี้และความเร็วเทียบมอน
+const STAT_MOBS = ["goblin", "orc", "wolf", "hound", "stormknight", "bloodknight"];
+function openStatUI(back) {
+  const B = act.bag, h = HN.H(B), p = act.hero, nat = p ? p.nation : me >= 0 ? me : 0, cls = p ? p.cls : "sword", C = CLASSES[cls] || CLASSES.sword;
+  const atkCd = C.atk.cd * BL.wmSpd(BL.wmLv(h, cls)), cat = t => { const c = SK.catOf(t); return c === "summon" ? "sum" : c === "buff" || c === "support" ? "buff" : "blast"; };
+  const skills = () => { const ph = HN.CLS_PH[cls] === undefined ? 1 : HN.CLS_PH[cls], d = SK.clsDef(cls, B), L = Math.max(1, SK.skLv(B, SK.CLS)), out = [{ n: "ตีปกติ", t: C.name, ph, cd: atkCd, cat: "atk" }, { n: d.name, t: "สกิลอาชีพ", ph, cd: d.cd * SK.skCdK(L), mp: SK.CLS_MP, cat: d.type === "heal" || d.type === "guard" ? "buff" : "blast" }];
+    for (let i = 0; i < 4; i++) { const df = SK.skDef(nat, i, null), l = SK.skLv(B, i); if (df) out.push({ n: df.name, t: l ? `สกิลเผ่า ระดับ ${l}` : "สกิลเผ่า (ยังไม่ปลด)", ph: HN.NAT_PH[nat] ? HN.NAT_PH[nat][0] : 1, cd: df.cd * SK.skCdK(Math.max(1, l)), mp: SK.skMp(df, Math.max(1, l)), cat: cat(df.type) }); }
+    return out; };
+  openStat({ bag: B, h, cls, lvl: p ? p.lvl : SK.empLv(h), clsName: C.name, natName: PATHS[nat].race || PATHS[nat].name, speed: C.speed * (PATHS[nat].spd || 1), atkCd, skills,
+    mobs: STAT_MOBS.filter(k => MONSTERS[k]).map(k => [MONSTERS[k].name, MONSTERS[k].speed]), dash: dashDist,
+    save: () => { if (act.hero) act.hero.hp = Math.min(act.hero.hp, maxHp(act, act.hero)); saveBag(); badgeAt = 0; }, sfx, onClose: back });
+}
 function openHunter(page) {
-  if (act.hero && (!page || page === "active" || page === "stat")) return openHero(page === "active" ? "skill" : page === "stat" ? "char" : undefined);
+  if (page === "stat") return openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); });
+  if (act.hero && (!page || page === "active")) return openHero(page === "active" ? "skill" : undefined);
   guideMark("hunt");
   const B = act.bag, h = HN.H(B), r = HN.rankOf(h), hero = act.hero, back = { html: "<b>กลับ</b>", fn: () => openHunter() }, re = pg => () => { saveBag(); openHunter(pg); };
   for (const t of HN.achieve(B)) toast(`ได้ฉายา "${t.name}"`);
   hunterSync();
-  if (page === "stat") return choose(`แต้มสถานะ · เหลือ ${HN.statLeft(h)}`, `ได้ 3 แต้มทุกเลเวลอัป · 5 แต้มเมื่อเลื่อนระดับนักล่า · 1 แต้มเมื่อทำภารกิจประจำวันครบ 3 อย่าง · ${HN.STAT_SOFT} แต้มแรกของแต่ละค่าได้ผลเต็ม เกินจากนั้นได้ผล 40% · โบนัสทุกอย่างบวกรวมกัน ไม่คูณทบ`, [...Object.entries(HN.STATS).map(([k, v]) => ({ html: `<b>${v[0]} ${h.st[k]}</b><span>${v[1]}${h.st[k] >= HN.STAT_SOFT ? " · เกินเกณฑ์แล้ว ได้ผล 40%" : ""}</span>`, off: HN.statLeft(h) < 1, fn: () => { HN.addStat(B, k); if (hero) hero.hp = Math.min(hero.hp, maxHp(act, hero)); re("stat")(); } })), { html: "<b>ล้างแต้มสถานะและผังสกิล</b><span>100 ทอง · ความชำนาญสกิลกดใช้ไม่หาย</span>", off: B.gold < 100, fn: () => { HN.reset(B); re("stat")(); } }, back]);
   if (page === "active") { const nat = me >= 0 ? sim.nations[me] : null, nm = i => (i === 3 ? (hero ? CLASSES[hero.cls].skill.name : "สกิลอาชีพ") : PATHS[nat ? nat.id : 0].skills[i].name);
     if (hero) HN.asSync(B, hero.lvl, nat);
     return choose(`สกิลกดใช้ · ตำราสกิล ${h.books || 0} เล่ม`, "สกิลต้องปลดล็อกด้วยเลเวลของร่างและบททดสอบ ปลดแล้วติดตัวคุณข้ามร่าง · ระดับขึ้นจากความชำนาญ คือใช้สกิลตอนมีศัตรูอยู่ใกล้ · ระดับ 1 แรง 60% พักนานขึ้น 30% ถึงระดับ 5 จึงแรงเต็ม 100% · ระดับ 3 ขึ้นไปต้องใช้ตำราสกิลทะลวงขั้น (ได้จากผู้เฝ้าดันเจี้ยน หอคอยทุก 5 ชั้น เกต และตัวหัวหน้า)",
@@ -1414,7 +1428,7 @@ function openHunter(page) {
   choose(`สมาคมนักล่า · ระดับ ${HN.HRANKS[r]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}`, `แต้มสมาคม ${h.rep}${next ? ` (ระดับถัดไป ${next})` : " (สูงสุด)"} · ล่าไปแล้ว ${h.kills} ตัว · ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50% แต้ม +2)${sets.length ? " · ชุด: " + sets.join(", ") : ""} · ระดับยิ่งสูงโจมตียิ่งแรง (+2% ต่อระดับ)`, [
     ...(h.lvls >= 1 && !h.cb ? [{ html: `<b>รับของชดเชยการรีเซ็ตโลก</b><span>${hero ? `กู้เลเวลร่างนี้เป็น ${Math.max(hero.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · แต้มสกิล 2 แต้ม · ${PATHS[me].unit.name} 3 หน่วยและเสบียงให้เมือง · รับได้ครั้งเดียว` : "ต้องอยู่ในร่างผู้กล้า"}</span>`, off: !hero, fn: () => comeback() }] : []),
     ...qs.map((q, i) => ({ html: `<b>${q.done ? "✔ " : ""}ภารกิจ: ${HN.questText(q)}</b><span>${q.done ? "รับรางวัลแล้ว" : `${Math.min(q.have, q.need)}/${q.need} · รางวัล ${q.gold} ทอง แต้มสมาคม ${q.rep}${q.have >= q.need ? " · แตะเพื่อรับ" : ""}`}</span>`, off: q.done || q.have < q.need, fn: () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); } re()(); } })),
-    { html: `<b>แต้มสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} กาย ${h.st.vit} ว่องไว ${h.st.agi} ปัญญา ${h.st.int} สัมผัส ${h.st.per}</span>`, fn: () => openHunter("stat") },
+    { html: `<b>หน้าต่างสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} อึด ${h.st.vit} ว่องไว ${h.st.agi} ปัญญา ${h.st.int} สัมผัส ${h.st.per}</span>`, fn: () => openStatUI(() => openHunter()) },
     { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
     { html: `<b>แผนภูมิวิญญาณ</b><span>เหลือ ${HN.skillLeft(h)} แต้ม · 5 สาย 65 จุด</span>`, fn: () => openHunter("tree") },
     { html: `<b>รูนสลักสกิล</b><span>เปลี่ยนธาตุและผลของสกิล · มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน</span>`, fn: () => openHunter("rune") },
@@ -1628,7 +1642,7 @@ const SKILLKEY = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: SK.CLS, K
 const KEYMAP = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 function keyMove() { let x = 0, y = 0; for (const k of keys) if (KEYMAP[k]) { x += KEYMAP[k][0]; y += KEYMAP[k][1]; } if (!stick) { input.mx = x; input.my = y; } }
 window.addEventListener("keydown", e => {
-  if (!act.hero || soulOpen() || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
+  if (!act.hero || soulOpen() || statOpen() || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
   if (KEYMAP[e.code]) { keys.add(e.code); keyMove(); e.preventDefault(); }
   else if (e.code === "Space" || e.code === "KeyJ") { input.attack = true; e.preventDefault(); }
   else if (e.repeat) return;
@@ -1790,7 +1804,7 @@ const hmTile = (icon, title, sub, fn, badge, off) => btn(`${icon}<b>${title}</b>
 function heroBadges() {
   const B = act.bag, h = HN.H(B), day = Math.floor(sim.t / CFG.DAY);
   const ups = act.hero ? SK.SLOTS5.some(i => !SK.skWhy(B, i)) : false, qs = HN.quests(B, sim.world.seed, sim.t).filter(q => !q.done && q.have >= q.need).length;
-  return { gear: act.hero ? gUps(B).length : 0, char: Math.max(0, HN.statLeft(h)), skill: (ups ? SK.skPts(B) : 0) + Math.max(0, HN.skillLeft(h)) + (act.hero ? SK.SLOTS5.filter(i => SK.brPending(B, i) >= 0).length : 0) + (act.hero && [1, 2, 3, 4].some(j => SK.empLv(h) >= WS_REQ[j] && BL.wsLv(h, act.hero.cls, j) < BL.WS_MAX) ? Math.max(0, BL.wsLeft(h, act.hero.cls)) : 0), army: 0, adv: qs + (h.lvls >= 1 && !h.cb ? 1 : 0) };
+  return { gear: act.hero ? gUps(B).length : 0, char: Math.max(0, HN.statLeft(h)) + (h.stNw ? 1 : 0), skill: (ups ? SK.skPts(B) : 0) + Math.max(0, HN.skillLeft(h)) + (act.hero ? SK.SLOTS5.filter(i => SK.brPending(B, i) >= 0).length : 0) + (act.hero && [1, 2, 3, 4].some(j => SK.empLv(h) >= WS_REQ[j] && BL.wsLv(h, act.hero.cls, j) < BL.WS_MAX) ? Math.max(0, BL.wsLeft(h, act.hero.cls)) : 0), army: 0, adv: qs + (h.lvls >= 1 && !h.cb ? 1 : 0) };
 }
 function upSkill(i) {
   const B = act.bag, why = SK.skWhy(B, i), p = act.hero; if (!p) return;
@@ -2050,18 +2064,16 @@ const HPAGE = {
     if (h.frame || h.sst) setTimeout(() => { const cd = body.querySelector(".hm-card"); if (cd) { if (h.frame) cd.style.boxShadow = `0 0 0 2px ${SS.FRAMES[h.frame]}, 0 0 14px ${SS.FRAMES[h.frame]}66`; if (h.sst && !cd.querySelector(".sst")) cd.querySelector("div").insertAdjacentHTML("beforeend", `<small class="sst" style="display:block;color:${SS.FRAMES[h.frame] || "#ffd24a"}">${h.sst}</small>`); } }, 0);
     body.appendChild(hmCard($("hmface").toDataURL(), p.nation, `${CLASSES[p.cls].name}${HN.advOf(B, p.cls) ? ` · ${HN.advName(B, p.cls)}` : ""}`, `<span class="lv">เลเวลร่าง ${p.lvl}</span>`,
       `พลังชีวิต ${Math.ceil(p.hp)}/${mh} · มานา ${Math.floor(act.mp)}/${mm} (ฟื้น ${SK.manaRegen(B).toFixed(1)}/วิ) · อาวุธ +${B.weapon} เกราะ +${B.armor} · ทอง ${Math.floor(B.gold)}<br><i>เลเวลจักรพรรดิ ${SK.empLv(h)} = เลเวลอัปสะสมทุกร่าง ใช้ปลดสกิล ไม่หายเมื่อร่างตาย</i>`, goBtn("อุปกรณ์", () => openHero("gear"), "blue")));
-    body.appendChild(hmH(`แต้มสถานะ เหลือ ${left}`, "ได้ 3 แต้มทุกเลเวลอัป · 5 แต้มเมื่อเลื่อนระดับนักล่า"));
-    for (const [k, v] of Object.entries(HN.STATS)) {
-      const r = el("div", "hm-stat", `<div><b>${v[0]}</b><span>${v[1]}${h.st[k] >= HN.STAT_SOFT ? " · เกินเกณฑ์ ได้ผล 40%" : ""}</span></div><em>${h.st[k]}</em>`);
-      r.appendChild(btn("+", () => { if (HN.addStat(B, k)) { p.hp = Math.min(p.hp, maxHp(act, p)); sfx("click"); saveBag(); badgeAt = 0; } openHero(); }, { off: left < 1 })); body.appendChild(r);
-    }
+    body.appendChild(hmH(`ค่าสถานะ · เหลือ ${left} แต้ม`, "ทุกค่ามีผลกับทุกสกิล · ลงแต้มในหน้าต่างสถานะแล้วกดยืนยัน"));
+    { const r = el("div", "hm-stat", `<div><b>${["str", "vit", "agi", "int", "per"].map(k => `${HN.STATS[k][0]} ${h.st[k]}`).join(" · ")}</b><span>${h.stNw ? "ระบบค่าสถานะใหม่ · ล้างแต้มฟรี 1 ครั้ง · " : ""}แตะเพื่อเปิดหน้าต่างสถานะ ดูผลต่อสกิลและความเร็ว</span></div><em>${left}</em>`);
+      r.style.cursor = "pointer"; r.onclick = () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }); r.appendChild(btn("เปิด", () => {}, {})); body.appendChild(r); }
     body.appendChild(hmH("อุปกรณ์และความสามารถ"));
     const g = el("div", "hm-grid"); body.appendChild(g);
     g.appendChild(hmTile(ic("arms", 28), "ตีบวกและฝังอัญมณี", `ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, toPage("forge")));
     g.appendChild(hmTile(ic("up", 28), "คลาสขั้นสูง", HN.advOf(B, p.cls) ? `ขั้น ${HN.advTier(B, p.cls)} · ${HN.advName(B, p.cls)}` : `เลือกได้เมื่อร่างเลเวล ${HN.ADV_LVL}`, toPage("adv"), (!HN.advOf(B, p.cls) && p.lvl >= HN.ADV_LVL) || (HN.advNext(B, p.cls) && p.lvl >= HN.advNextLv(HN.advTier(B, p.cls))) ? "!" : ""));
     g.appendChild(hmTile(ic("glory", 28), "ตื่นพลังและพาหนะ", `ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name : "ยังไม่มีพาหนะ"}`, toPage("form")));
     g.appendChild(hmTile(ic("rank", 28), "ฉายาและความสำเร็จ", `${h.got.length}/${HN.ACH.length}`, toPage("title")));
-    g.appendChild(hmTile(ic("auto", 28), "ล้างแต้มสถานะ", "100 ทอง · คืนแต้มทั้งหมด", () => choose("ล้างแต้มสถานะและผังสกิลติดตัว", "ใช้ 100 ทอง · แต้มคืนมาให้แจกใหม่", [{ html: "<b>ล้างเลย</b>", off: B.gold < 100, fn: () => { HN.reset(B); saveBag(); openHero("char"); } }, { html: "<b>ไม่ล้าง</b>", fn: () => openHero("char") }], () => {})));
+    g.appendChild(hmTile(ic("auto", 28), "หน้าต่างสถานะ", h.frR ? "ล้างแต้มฟรี 1 ครั้ง" : `ลงแต้ม · ล้าง ${HN.RESET_G} ทอง`, () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }), h.stNw ? "!" : ""));
   },
   skill(body, B, h, p) {
     const pts = SK.skPts(B), P = PATHS[p.nation], E = SK.empLv(h);

@@ -6,13 +6,41 @@ import { hash } from "./world.js";
 import { soulOf, soulFx, ranks, spentAll, soulLearn, rk as srk } from "./soul.js";
 
 export const HRANKS = ["E", "D", "C", "B", "A", "S"], HRANK_REP = [0, 100, 300, 700, 1500, 3000];
-// ค่าสถานะ 5 อย่าง: 40 แต้มแรกของแต่ละค่าได้ผลเต็ม เกินจากนั้นได้ผล 40% (กันทุ่มค่าเดียวจนพลังเว่อ)
+// ค่าสถานะ 5 อย่าง: ทุกค่าเสริมทุกสกิลคนละทาง · แต้ม 1–60 ได้ผลเต็ม 61–150 ได้ 70% 151 ขึ้นไปได้ 45% · ถึง 50/100/150 ปลดขีดทะลุ
 export const STATS = {
-  str: ["พลัง", "โจมตี +1.2% ต่อแต้ม"], vit: ["กาย", "พลังชีวิต +1.8% และรับความเสียหายน้อยลง 0.2% ต่อแต้ม"],
-  agi: ["ว่องไว", "ความเร็ว +0.5% ต่อแต้ม (สูงสุด 30 แต้ม) และคริติคอล +0.2% ต่อแต้ม"],
-  int: ["ปัญญา", "มานาสูงสุด +8 ฟื้นมานาเร็วขึ้น สกิลแรง +1.5% และพักสกิลสั้นลง 0.4% ต่อแต้ม"], per: ["สัมผัส", "คริติคอล +0.4% คริติคอลแรง +1% และทองจากการล่า +1% ต่อแต้ม"],
+  str: ["พลัง", "ดาเมจกายภาพของตีปกติและสกิล +1.2% · ทหารที่เรียกโจมตีแรงขึ้น · ผลักศัตรูไกลขึ้น"],
+  vit: ["ความอึด", "ชีวิต +1.6% รับดาเมจ −0.15% · ระหว่างร่ายรับดาเมจน้อยลงอีก · ฮีล โล่ บัฟ และชีวิตทหารเพิ่ม"],
+  agi: ["ความว่องไว", "เดินเร็ว ตีถี่ ร่ายไว พักสกิลและพักแดชสั้นลง · ศัตรูง้างนานขึ้นในสายตาคุณ · คริ +0.1%"],
+  int: ["สติปัญญา", "ดาเมจเวทของตีปกติและสกิล +1.5% · มานา +10 ฟื้นมานาเร็วขึ้น · สถานะ โซน บัฟนานขึ้น ใช้มานาน้อยลง พักสกิลสั้นลง"],
+  per: ["ประสาทสัมผัส", "คริ +0.3% แรงคริ +0.8% · รัศมีสกิลกว้างขึ้น · ตีปกติมีโอกาสติดสถานะประจำสาย · ทองจากการล่า +1%"],
 };
-export const STAT_SOFT = 40, eff = n => (n <= STAT_SOFT ? n : STAT_SOFT + (n - STAT_SOFT) * 0.4);
+export const STAT_SOFT = 60, STAT_SOFT2 = 150, eff = n => (n <= STAT_SOFT ? n : n <= STAT_SOFT2 ? STAT_SOFT + (n - STAT_SOFT) * 0.7 : 123 + (n - STAT_SOFT2) * 0.45);
+export const MS_AT = [50, 100, 150];
+// ขีดทะลุ: ลงแต้มจริงถึง 50/100/150 (ไม่นับลดทอน)
+export const MILES = {
+  str: [["หมัดหนัก", "จังหวะสุดท้ายของชุดตีปกติทำให้ศัตรูทั่วไปล้ม 0.5 วิ"], ["แรงกดทับ", "ตีผลึกโล่และหอรบแรงขึ้น 30% ตีหัวหน้าและบอสแรงขึ้น 10%"], ["ฟาดซ้ำ", "ตีปกติมีโอกาส 10% ฟาดซ้ำทันทีฟรี"]],
+  vit: [["กายไม่ล้ม", "ไม่ช้าลงจากเวทน้ำแข็งและใยของศัตรู"], ["เลือดเหล็ก", "ฟื้นเลือด 0.5% ต่อวินาทีแม้กำลังสู้"], ["ปราการเนื้อ", "ดาเมจครั้งเดียวที่เกิน 20% ของเลือดสูงสุด ส่วนที่เกินลดลงครึ่ง"]],
+  agi: [["ภาพติดตา", "แดชทิ้งภาพติดตาให้ศัตรูตีหลอก (ทุก 4 วิ)"], ["โลกเชื่องช้า", "ศัตรูง้างนานขึ้นอีก 15% หลบฉิวเฉียดแล้วตีครั้งถัดไปแรง +30%"], ["ก้าวไร้เงา", "แดชผ่านศัตรูทำดาเมจ 80% ของพลังโจมตี"]],
+  int: [["จิตตั้งมั่น", "สกิลแรกหลังไม่ได้ร่ายมา 5 วิ แรงขึ้น 20%"], ["ธารมานาไหลกลับ", "สกิลที่โดนศัตรูคืนมานา 10% ของที่ใช้"], ["ร่ายซ้อน", "ทุกสกิลที่ 5 ไม่ใช้มานาและไม่ติดพัก"]],
+  per: [["ตาเห็นจุดอ่อน", "ศัตรูที่กำลังง้างมีจุดอ่อนเรืองแสง ตีตอนนั้นติดคริแน่นอน"], ["สัมผัสภัย", "วงเตือนของศัตรูอยู่นานขึ้นอีก 0.3 วิ"], ["นัยน์ตานักล่า", "ตีคริแล้วเป้ารับดาเมจ +8% นาน 3 วิ"]],
+};
+export const msOn = (h, k, i) => ((h && h.st && h.st[k]) || 0) >= MS_AT[i];
+// สัดส่วนกายภาพของตีปกติตามอาชีพ (ที่เหลือเป็นเวท ได้จากสติปัญญา)
+export const CLS_PH = { sword: 1, saber: 1, great: 1, shield: 1, fighter: 1, assassin: 1, dual: 1, bow: 0.8, mage: 0.2, healer: 0.3 };
+// สัดส่วนกายภาพของสกิลประจำเผ่า [ร่างคน, ร่างแปลง]
+export const NAT_PH = [[0.2, 0.2], [0.6, 0.6], [0.8, 0.8], [0.2, 0.2], [0.3, 0.3], [0.1, 0.1], [0.6, 0.8]];
+// ผลของค่าสถานะทุกช่องทาง (ค่าเป็นสัดส่วน 0.1 = 10%) · ใช้ทั้งในเกมและในหน้าต่างสถานะ
+export function statFx(st) {
+  const E = k => eff((st && st[k]) || 0), str = E("str"), vit = E("vit"), agi = E("agi"), int = E("int"), per = E("per");
+  return {
+    phys: 0.012 * str, mag: 0.015 * int, kb: Math.min(0.5, 0.004 * str), sAtk: 0.004 * str + 0.006 * int,
+    hp: 0.016 * vit, taken: Math.min(0.2, 0.0015 * vit), cguard: Math.min(0.25, 0.002 * vit), sup: 0.008 * vit, sHp: 0.008 * vit,
+    move: Math.min(0.45, 0.0035 * agi), aspd: Math.min(0.5, 0.004 * agi), cast: Math.min(0.3, 0.0025 * agi), dashCd: Math.min(0.4, 0.0025 * agi),
+    react: Math.min(0.3, 0.0015 * agi) + (((st && st.agi) || 0) >= 100 ? 0.15 : 0), sSpd: Math.min(0.3, 0.002 * agi),
+    cd: Math.min(0.4, 0.0015 * agi + 0.002 * int), mp: 10 * int, mreg: 0.32 * int, dur: 0.004 * int, cost: Math.min(0.2, 0.001 * int),
+    crit: 0.001 * agi + 0.003 * per, cdmg: 0.008 * per, rad: Math.min(0.3, 0.0025 * per), stc: Math.min(0.25, 0.003 * per), gold: 0.01 * per,
+  };
+}
 export const TREE = {
   edge:  { name: "คมกล้า", branch: "สายคม", desc: "โจมตี +4% ต่อขั้น" },
   crit:  { name: "จุดตาย", branch: "สายคม", need: "edge", desc: "คริติคอล +3% ต่อขั้น" },
@@ -124,7 +152,7 @@ export function H(bag) {
   if (!bag.h) bag.h = { cb: 1 };                    // กระเป๋าใหม่ไม่มีสิทธิ์รับของชดเชยการรีเซ็ตโลก (เฉพาะผู้เล่นที่มีความก้าวหน้าอยู่ก่อน)
   const h = bag.h, d = { rep: 0, kills: 0, elites: 0, bosses: 0, floors: 0, goldWon: 0, maxUp: 0, lvls: 0, quests: 0, gems: 0, title: "" };
   for (const k in d) if (h[k] === undefined) h[k] = d[k];
-  if (!h.st || h.st.int === undefined) h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; if (!h.sk) h.sk = {}; if (!h.adv) h.adv = {}; if (!h.got) h.got = []; if (!h.q) h.q = { day: -1, list: [] };
+  if (!h.st || h.st.int === undefined) h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; if (h.stv !== 2) { h.stv = 2; if (h.st.str + h.st.vit + h.st.agi + h.st.int + h.st.per > 0) { h.frR = 1; h.stNw = 1; } } if (!h.sk) h.sk = {}; if (!h.adv) h.adv = {}; if (!h.got) h.got = []; if (!h.q) h.q = { day: -1, list: [] };
   return h;
 }
 export const rankOf = h => { let r = 0; for (let i = 0; i < HRANK_REP.length; i++) if (h.rep >= HRANK_REP[i]) r = i; return r; };
@@ -189,22 +217,22 @@ export const advOf = (bag, cls) => adv(H(bag), cls);
 export function mods(bag, cls) {
   const h = H(bag), a = advSum(h, cls), ach = Math.min(16, h.got.length) * 0.005, king = setK(bag, 3) * SETS[3].all;
   // โบนัสทุกแหล่งบวกรวมกันก่อนแล้วค่อยคูณครั้งเดียว (เดิมคูณทบกันทุกชั้นจนพลังพุ่งเกินสัตว์ประหลาด)
-  const E = k => eff(h.st[k] || 0), G = gearBonus(bag);          // G = ค่าเสริมและคุณสมบัติพิเศษจากอุปกรณ์ตามแรงค์
+  const F = statFx(h.st), G = gearBonus(bag);          // F = ผลค่าสถานะ · G = ค่าเสริมและคุณสมบัติพิเศษจากอุปกรณ์ตามแรงค์
   const S = soulFx(h), P = k => (S[k] || 0) / 100, r = S.r, R = id => srk(r, id);     // แผนภูมิวิญญาณ
   return {
-    atk: 1 + 0.012 * E("str") + P("atk") + ((a.atk || 1) - 1) + king + ach + 0.02 * rankOf(h) + G.atk / 100,
-    hp: 1 + 0.018 * E("vit") + ((a.hp || 1) - 1) + king + ach + G.hpp / 100 + P("hp"),
-    speed: Math.max(0.5, 1 + 0.005 * Math.min(30, h.st.agi) + ((a.speed || 1) - 1) + G.swift / 100 + P("spd")),
-    crit: Math.max(0, Math.min(0.4, 0.002 * E("agi") + 0.004 * E("per") + (a.crit || 0) + setK(bag, 0) * SETS[0].crit + G.crit / 100 + Math.max(0, P("crit"))) + Math.min(0, P("crit"))),
-    critMul: Math.min(2, 1.5 + 0.008 * E("per") + G.cdmg / 100) + P("cdmg"),
+    atk: 1 + P("atk") + ((a.atk || 1) - 1) + king + ach + 0.02 * rankOf(h) + G.atk / 100,
+    hp: 1 + F.hp + ((a.hp || 1) - 1) + king + ach + G.hpp / 100 + P("hp"),
+    speed: Math.max(0.5, 1 + F.move + ((a.speed || 1) - 1) + G.swift / 100 + P("spd")),
+    crit: Math.max(0, Math.min(0.4, F.crit + (a.crit || 0) + setK(bag, 0) * SETS[0].crit + G.crit / 100 + Math.max(0, P("crit"))) + Math.min(0, P("crit"))),
+    critMul: Math.min(2.3, 1.5 + F.cdmg + G.cdmg / 100) + P("cdmg"),
     exec: 1 + 0.08 * R("exec"),
-    taken: Math.max(0.5, 1 - 0.002 * E("vit") - P("dr") - (1 - (a.taken || 1)) - setK(bag, 1) * SETS[1].taken - G.tough / 100),
+    taken: Math.max(0.5, 1 - F.taken - P("dr") - (1 - (a.taken || 1)) - setK(bag, 1) * SETS[1].taken - G.tough / 100),
     leech: P("leech") * (R("kBlood") ? 2 : 1) + G.leech / 100,
-    cd: Math.max(0.5, 1 - 0.004 * E("int") - P("cd") - (1 - (a.cd || 1)) - setK(bag, 2) * SETS[2].cd - G.haste / 100 - (G.sp.focus || 0)),
-    skill: 1 + 0.015 * E("int") + P("sp"),
-    potion: 1 + P("pot"), xp: 1 + P("xp") + G.xp / 100, gold: 1 + 0.01 * E("per") + G.gold / 100 + P("gold"), sp: G.sp,
+    cd: Math.max(0.5, 1 - F.cd - P("cd") - (1 - (a.cd || 1)) - setK(bag, 2) * SETS[2].cd - G.haste / 100 - (G.sp.focus || 0)),
+    skill: 1 + P("sp"), phys: F.phys, mag: F.mag, F, atkSpd: 1 + F.aspd,
+    potion: 1 + P("pot"), xp: 1 + P("xp") + G.xp / 100, gold: 1 + F.gold + G.gold / 100 + P("gold"), sp: G.sp,
     second: R("second") ? [0, 180, 120, 60][Math.min(3, R("second"))] : 0,
-    boss: 1 + P("boss"), loot: 1 + P("loot"), mount: 1 + P("mount"), ahp: Math.max(0.3, 1 + P("ahp")), aatk: 1 + P("aatk"), aspd: 1 + P("aspd"), so: S,
+    boss: 1 + P("boss"), loot: 1 + P("loot"), mount: 1 + P("mount"), ahp: Math.max(0.3, 1 + P("ahp")), aatk: 1 + P("aatk") + F.sAtk, aspd: 1 + P("aspd") + F.sSpd, so: S,
   };
 }
 
@@ -259,4 +287,7 @@ export function upgrade(bag, it, roll) {
   return { ok: true, win: false, up: it.up || 0 };
 }
 export function socket(bag, it, key) { const h = H(bag); if (!GEMS[key] || h.gems < 1) return false; h.gems--; it.gem = key; return true; }
-export const reset = bag => { const h = H(bag); if (bag.gold < 100) return false; bag.gold -= 100; h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; return true; };
+export const RESET_G = 100;
+export const reset = bag => { const h = H(bag); if (!h.frR && bag.gold < RESET_G) return false; if (h.frR) h.frR = 0; else bag.gold -= RESET_G; h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; return true; };
+// ลงแต้มหลายค่าพร้อมกัน (หน้าต่างสถานะ: กด + ไว้ก่อนแล้วยืนยัน) · ถ้าแต้มไม่พอไม่ลงเลย
+export function addStats(bag, add) { const h = H(bag); let n = 0; for (const k in add) { if (!STATS[k] || !(add[k] >= 0) || add[k] !== Math.floor(add[k])) return false; n += add[k]; } if (n < 1 || n > statLeft(h)) return false; for (const k in add) h.st[k] += add[k]; return true; }

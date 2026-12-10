@@ -671,7 +671,7 @@ console.log("ผ่าน");
   h.lvls = 10; ok(HN.statLeft(h) === 30 && HN.skillLeft(h) === 5, "แต้มจากเลเวลผิด");
   ok(!HN.learn(a.bag, "combo") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "crit") && HN.learn(a.bag, "crit"), "ผังสกิลต้องเรียนตามชั้น");
   for (let i = 0; i < 5; i++) HN.addStat(a.bag, "vit");
-  ok(ACT.maxHp(a, p) > hp0 * 1.08 && HN.mods(a.bag, "sword").atk > 1.03 && HN.mods(a.bag, "sword").crit >= 0.03, "แต้มและสกิลต้องมีผล");
+  ok(ACT.maxHp(a, p) > hp0 * 1.07 && HN.mods(a.bag, "sword").atk > 1.03 && HN.mods(a.bag, "sword").crit >= 0.03, "แต้มและสกิลต้องมีผล");
   ok(!HN.advance(a.bag, "sword", 19, 0) && HN.advance(a.bag, "sword", 20, 1) && !HN.advance(a.bag, "sword", 30, 0) && HN.mods(a.bag, "sword").atk > 1.3 && HN.mods(a.bag, "bow").atk < 1.1, "คลาสขั้นสูงผิด");
   { // แผนภูมิวิญญาณ: ชั้น แก่นแท้ ล้างผัง ชุดผัง
     const SO = await import("../src/soul.js"), b2 = { gold: 0 }, h2 = HN.H(b2); h2.lvls = 99;
@@ -893,8 +893,20 @@ console.log("ผ่าน");
     const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50, as: { 0: 3, 3: 2 }, books: 2, rs: { 3: ["nova"] }, runes: {} } }; SK.skSync(old);
     ok(old.h.spb === 8 && old.h.books === 0 && old.h.rs[4][0] === "nova" && !old.h.rs[3].length && SK.skPts(old) === 1 + 9 + 8, "แปลงความก้าวหน้าเดิมเป็นแต้มสกิลผิด");
     ok(SK.sumCap(old, "shadow") === Infinity && SK.sumCap(old, "undead") === 3 && SK.crushR(49) === 0 && SK.crushR(100) === 9 && SK.dragonMul(1) === 1.25, "เพดานอัญเชิญหรือร่างมังกรผิด"); }
-  { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk > 1.9 && m.atk < 2.3, `ทุ่มพลัง 180 แต้มต้องไม่เกินราว 2 เท่า (${m.atk})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
+  { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk === 1 && 1 + m.phys > 2.4 && 1 + m.phys < 2.8, `ทุ่มพลัง 180 แต้มต้องได้กายภาพราว 2.6 เท่า (${m.phys})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
   let k = 1; for (let i = 0; i < 31; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
+  { // รีเวิร์กค่าสถานะ: ลดทอน 3 ช่วง · ลงหลายค่าพร้อมกัน · ล้างฟรีครั้งเดียว · ขีดทะลุ · ความเร็วไม่ตัน
+    ok(HN.eff(60) === 60 && Math.abs(HN.eff(150) - 123) < 1e-9 && Math.abs(HN.eff(250) - 168) < 1e-9, "ลดทอนผิด");
+    const b4 = { gold: 0, items: [], eq: {} }, h4 = HN.H(b4); h4.lvls = 100;
+    ok(!h4.frR && HN.addStats(b4, { agi: 100, str: 50 }) && HN.statLeft(h4) === 150 && !HN.addStats(b4, { int: 151 }) && !HN.addStats(b4, { int: -1, per: 5 }) && h4.st.int === 0, "ลงแต้มหลายค่าผิด");
+    ok(HN.msOn(h4, "agi", 1) && !HN.msOn(h4, "agi", 2) && HN.msOn(h4, "str", 0) && !HN.msOn(h4, "per", 0), "ขีดทะลุผิด");
+    const F = HN.statFx(h4.st), F30 = HN.statFx({ agi: 30 }); ok(F.move > 0.29 && F.move > F30.move * 2 && F.react > 0.27 && F.aspd > 0.3 && F.cast > 0.2, "ความว่องไวต้องเร่งทุกอย่างและไม่ตันที่ 30");
+    ok(HN.mods(b4, "sword").speed > 1.29 && HN.mods(b4, "sword").atkSpd > 1.3, "ความเร็วจากค่าสถานะไม่เข้า");
+    const b5 = { gold: 0, items: [], eq: {}, h: { lvls: 20, st: { str: 30, vit: 0, agi: 30, int: 0, per: 0 } } }, h5 = HN.H(b5);
+    ok(h5.frR === 1 && h5.stNw === 1 && HN.reset(b5) && b5.gold === 0 && !h5.frR && HN.statLeft(h5) === 60 && !HN.reset(b5), "ผู้เล่นเดิมต้องได้ล้างฟรีครั้งเดียว");
+    b5.gold = 150; HN.addStat(b5, "str"); ok(HN.reset(b5) && b5.gold === 50 && HN.H(b5).stv === 2 && !HN.H(b5).frR, "ล้างครั้งต่อไปต้องใช้ทอง");
+    const mg = HN.mods({ gold: 0, items: [], eq: {}, h: { lvls: 40, st: { str: 0, vit: 0, agi: 0, int: 100, per: 0 } } }, "mage"); ok(mg.mag > 1.2 && mg.phys === 0 && mg.skill === 1, "สติปัญญาต้องเข้าดาเมจเวท");
+  }
   console.log("ความยากของการเติบโต: ผ่าน");
 }
 
@@ -1628,4 +1640,27 @@ console.log("ผ่าน");
   a.skillCd = 0; a.mp = 999; ACT.update(a, 1 / 30, { mx: 0, my: 0, skill: true }); ok(raids.includes("runTaunt"), "อาชีพโล่ใช้สกิลแล้วยั่วยุ");
   ACT.leaveCave(a); ACT.leave(a);
   console.log("ชุด 4: เรด 3–7 คน ผนึก/ผลึกโล่/แท็งก์/ฮีล/คลื่นมรณะ ดรอป S ✔");
+}
+
+// ---------- ค่าสถานะใหม่ในการต่อสู้: ตีถี่ ร่ายไว ศัตรูง้างนาน สู้ผู้เล่นครึ่งเดียว ขีดทะลุ ----------
+{
+  const ACT = await import("../src/action.js");
+  const w = generateWorld(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); };
+  const setup = (st, cls = "sword") => { const a = ACT.createAction(s); a.onSlay = () => {}; const p = s.people.find(q => q.alive && q.nation === 4 && !q.controlled); if (p._sx === undefined) { p._sx = p.x; p._sy = p.y; } p.x = p._sx; p.y = p._sy; p.cls = cls; p.lvl = 30; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: 200, stv: 2, st: { str: 0, vit: 0, agi: 0, int: 0, per: 0, ...st } }; ACT.enter(a, p); a.mp = 999; p.hp = ACT.maxHp(a, p); a.spawnIn = 1e9; a.monsters.length = 0; return { a, p }; };
+  const mob = (a, p, dx, o = {}) => { const m = { id: a.nextId++, kind: "golem", lvl: 1, x: p.x + dx, y: p.y, hp: 1e6, max: 1e6, dmg: 0, cd: 99, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ...o }; a.monsters.push(m); return m; };
+  const I = o => ({ mx: 0, my: 0, ...o });
+  const swings = st => { const { a, p } = setup(st); mob(a, p, 0.8); let n = 0; for (let k = 0; k < 120; k++) { const c0 = a.atkCd; ACT.update(a, 1 / 30, I({ attack: true })); if (a.atkCd > c0 + 0.01) n++; } ACT.leave(a); return n; };
+  const n0 = swings({}), n1 = swings({ agi: 150 }); ok(n1 >= n0 * 1.3, `ความว่องไวต้องตีถี่ขึ้น (${n0} → ${n1})`);
+  { const { a, p } = setup({ agi: 150 }), sp = ACT.heroMods(a, p).speed; a.pvpN = true; const sp2 = ACT.heroMods(a, p).speed; a.pvpN = false; const b = setup({}), sp0 = ACT.heroMods(b.a, b.p).speed;
+    ok(sp > sp0 * 1.35 && sp2 < sp && sp2 > sp0 * 1.15, `ความเร็วเดิน (${sp0.toFixed(2)} → ${sp.toFixed(2)} สู้ผู้เล่น ${sp2.toFixed(2)})`); ACT.leave(a); ACT.leave(b.a); }
+  const windT = st => { const { a, p } = setup(st, "bow"); const m = mob(a, p, 1, { wind: 0.32, cd: 99 }); let f = 0; while (m.wind > 0 && f < 200) { ACT.update(a, 1 / 60, I()); f++; } ACT.leave(a); return f; };
+  const w0 = windT({}), w1 = windT({ agi: 150 }); ok(w1 >= w0 * 1.25, `ศัตรูต้องง้างนานขึ้นในสายตาคนว่องไว (${w0} → ${w1} เฟรม)`);
+  const lock = st => { const { a } = setup(st); a.lockT = 1; for (let k = 0; k < 15; k++) ACT.update(a, 1 / 30, I()); const r = a.lockT; ACT.leave(a); return r; };
+  ok(lock({ agi: 150 }) < lock({}) - 0.05, "ร่ายไวต้องลดเวลายืนนิ่ง");
+  const weak = st => { const { a, p } = setup(st, "bow"); const m = mob(a, p, 3, { wind: 9 }); a.dealt = 0; for (let k = 0; k < 40; k++) ACT.hit(a, m, 100, 0, 0); ACT.leave(a); return a.dealt / 40; };
+  ok(weak({ per: 50 }) > 140 && weak({ per: 49 }) < 130, `ตาเห็นจุดอ่อนต้องคริตอนศัตรูง้าง (${weak({ per: 50 }).toFixed(0)} / ${weak({ per: 49 }).toFixed(0)})`);
+  { const { a, p } = setup({ int: 150 }, "mage"); mob(a, p, 2); let free = 0; for (let k = 0; k < 10; k++) { a.skillCd = 0; a.mp = 500; ACT.update(a, 1 / 30, I({ skill: true })); if (a.texts.some(t => t.text.startsWith("ร่ายซ้อน"))) { free++; a.texts.length = 0; } } ok(free === 2 && a.castC === 10, `ร่ายซ้อนต้องเกิดทุกสกิลที่ 5 (${free} ครั้ง ${a.castC})`); ACT.leave(a); }
+  const hurt = st => { const { a, p } = setup(st, "bow"), mh = ACT.maxHp(a, p); a.bag.armor = 0; const m = mob(a, p, 1, { dmg: mh * 0.7, wind: 0.001 }); const h0 = p.hp; ACT.update(a, 1 / 60, I()); const r = (h0 - p.hp) / mh; m.hp = 0; ACT.leave(a); return r; };
+  const hv = hurt({ vit: 150 }), hv0 = hurt({ vit: 149 }); ok(hv < hv0 * 0.8 && hv > 0.2, `ปราการเนื้อต้องลดดาเมจก้อนใหญ่ (${hv.toFixed(2)} / ${hv0.toFixed(2)})`);
+  console.log("ค่าสถานะใหม่ในการต่อสู้ ✔");
 }
