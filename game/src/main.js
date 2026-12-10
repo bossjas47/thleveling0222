@@ -17,6 +17,9 @@ import { sysInit, bossBar, sysLevel, sysLow, sysTodo } from "./sysui.js";
 import { grand, RELICS as GRELICS, WONDERS, WONDER_PARTS } from "./grand.js";
 import { civic, roadPlan, LUX, LAWS, LAW_MAX, law, RELICS, routeMax, routeIncome, seaRoute } from "./civic.js";
 import { ENGINES, eng, morale, moraleName, war2, ransomCost, SUPPLY_RANGE } from "./siege.js";
+import * as PTS from "./parts.js";
+import * as ORE_FX from "../vendor/pixelfx/fx/pickups/mana-ore.js";
+import { paint } from "./art.js";
 import { peril, cursed, pillars, GATE_RANKS, GATE_COLORS, gateLvl, gateMobs, gateNeed, GATE_T, GATE_LIVE, GATE_ZONE_R, GATE_MOB_X, GATE_RED_X, GATE_BOSS_HP, GATE_NODES, GATE_MINE_T, GATE_MINE_SOL, GATE_MINE_CIT, GATE_CIT_MAX, GATE_CIT_HP, gateStones, gateLeft, stonePrice, gateGold, gateEss, gateRep, gateGems, gateName, GATE_SETS, GATE_DAYS, PILLAR_R, CURSE_START, GATE_MOBS, DEEP_K } from "./peril.js";
 import { runs, partyHp, runName, RAIDS, RAID_MIN, RAID_HP, EVENT, EVENT_HP, EVENT_HIT } from "./party.js";
 import { AI_MODES, aiMode } from "./brain.js";
@@ -882,12 +885,11 @@ function drawCave(c) {
   const now = performance.now(), ex = SX(C.exit.x), ey = SY(C.exit.y), er = s * (0.55 + 0.06 * Math.sin(now / 300));
   ctx.fillStyle = "rgba(142,200,255,.35)"; ctx.beginPath(); ctx.ellipse(ex, ey, er, er * 0.55, 0, 0, 6.283); ctx.fill(); ctx.strokeStyle = "#8ec8ff"; ctx.lineWidth = 2 * dpr; ctx.stroke();
   drawZones();
-  if (C.ore) { const col = GATE_COLORS[C.ore.rank]; ctx.textAlign = "center"; ctx.font = `bold ${Math.round(10 * dpr)}px sans-serif`;
-    for (const q of C.ore.nodes) { const x = SX(q.x), y = SY(q.y); if (x < -40 || y < -40 || x > cv.width + 40 || y > cv.height + 40) continue; const k = s * (q.n > 0 ? 0.42 : 0.2);
-      ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(x, y + k * 0.2, k * 1.1, k * 0.4, 0, 0, 6.283); ctx.fill();
-      ctx.fillStyle = q.n > 0 ? col : "#5b5f6b"; ctx.strokeStyle = "#10131c"; ctx.lineWidth = 1.5 * dpr;
-      for (const [ox, w, hh] of [[-0.6, 0.45, 1.0], [0.55, 0.4, 0.8], [0, 0.55, 1.6]]) { ctx.beginPath(); ctx.moveTo(x + (ox - w) * k, y); ctx.lineTo(x + (ox - w * 0.7) * k, y - hh * k * 0.7); ctx.lineTo(x + ox * k, y - hh * k); ctx.lineTo(x + (ox + w * 0.7) * k, y - hh * k * 0.7); ctx.lineTo(x + (ox + w) * k, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-      if (q.n > 0) { ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fillRect(x - k * 0.12, y - k * 1.35, k * 0.14, k * 0.7); ctx.fillStyle = "#fff"; ctx.strokeStyle = "#10131c"; ctx.strokeText(String(q.n), x, y + k * 0.9); ctx.fillText(String(q.n), x, y + k * 0.9); } } }
+  if (C.ore) { ctx.textAlign = "center"; ctx.font = `bold ${Math.round(10 * dpr)}px sans-serif`; const fr = Math.floor(now / 1000 * ORE_FX.meta.fps) % ORE_N, k = s / 16;
+    for (const q of C.ore.nodes) { const x = SX(q.x), y = SY(q.y); if (x < -60 || y < -60 || x > cv.width + 60 || y > cv.height + 60) continue;
+      const lv = q.n <= 0 ? 0 : q.n >= q.max ? 3 : q.n > q.max / 2 ? 2 : 1, im = oreArt(C.ore.rank, lv, lv ? (fr + (q.max * 7 + (q.x | 0) * 3) % ORE_N) % ORE_N : 0), [ox, oy] = ORE_FX.meta.origin;
+      ctx.drawImage(im, Math.round(x - ox * k), Math.round(y - oy * k + 2 * k), Math.round(im.width * k), Math.round(im.height * k));
+      if (q.n > 0) { ctx.lineWidth = 2.5 * dpr; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#10131c"; ctx.strokeText(String(q.n), x, y + 0.75 * s); ctx.fillText(String(q.n), x, y + 0.75 * s); } } }
   const ents = [{ y: h0.y, p: h0 }];
   for (const m of act.monsters) if (!m.pvp) ents.push({ y: m.y, m });
   shadeLod = act.allies.length <= 60; for (const m of act.allies) ents.push({ y: m.y, m, ally: true });
@@ -992,6 +994,13 @@ function joinRun(r) {
     if (r.tag === "raid") enterRaid(r.key, r.id); else if (r.tag === "event") enterEvent(r.id); else { const g = peril(sim).gates.find(g => g.id === r.key); if (g) enterGate(g, r.id); } });
 }
 /* ---------- หินมานา: ขุดในเกต (ตัวเอง ทหาร ประชาชน) แล้วขายเป็นทอง ---------- */
+// โมเดลแร่: เอฟเฟกต์ pixelfx (vendor/pixelfx/fx/pickups/mana-ore.js) อบเป็นภาพทีละเฟรมตามแรงค์และปริมาณที่เหลือ (เก็บไว้ใช้ซ้ำ)
+const ORE_N = Math.round(ORE_FX.meta.duration * ORE_FX.meta.fps), oreCache = new Map();
+const oreRamp = col => { const v = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)), h = (k, w) => "#" + v.map(c => Math.round(Math.min(255, c * k) * (1 - w) + 255 * w).toString(16).padStart(2, "0")).join(""); return [h(0.14, 0), h(0.28, 0), h(0.46, 0), h(0.68, 0), h(0.9, 0), h(1, 0.3), h(1, 0.7), "#ffffff"]; };
+function oreArt(rank, lv, fr) { const key = rank * 1000 + lv * 100 + fr; let c = oreCache.get(key);
+  if (!c) { const o = { ...ORE_FX.meta.options, palette: oreRamp(GATE_COLORS[rank]), level: [0, 0.42, 0.7, 1][lv] }, t = fr / ORE_FX.meta.fps, [w, h] = ORE_FX.meta.size, [ox, oy] = ORE_FX.meta.origin;
+    c = paint(w, h, p => { p.place(ox, oy); ORE_FX.drawBack(p, t, o); ORE_FX.draw(p, t, o); }); oreCache.set(key, c); }
+  return c; }
 const stonesOf = () => act.bag.ms || (act.bag.ms = [0, 0, 0, 0, 0, 0]);
 let oreAt = 0;
 function oreCredit(r) { if (!r || !r.ok) return; if (r.n > 0) { stonesOf()[r.rank] += r.n; saveBag(); } const O = act.cave && act.cave.ore; if (O) { O.got += r.n; if (r.left <= 0 && O.nodes.some(q => q.n > 0)) { for (const q of O.nodes) q.n = 0; toast("หินมานาของเกตนี้ถูกขุดหมดแล้ว"); } } }
@@ -1022,7 +1031,33 @@ function mineMenu() {
 function stoneMenu() {                               // ขายหินมานา (ทองเข้ากระเป๋าผู้กล้า)
   const M = stonesOf(), rows = [];
   for (let r = 0; r < 6; r++) if (M[r] > 0) { const pr = stonePrice(r); rows.push({ html: `<b style="color:${GATE_COLORS[r]}">หินมานา${GATE_RANKS[r]} × ${M[r]}</b><span>ขายทั้งหมดได้ ${(M[r] * pr).toLocaleString()} ทอง (ก้อนละ ${pr.toLocaleString()})</span>`, fn: () => choose(`ขายหินมานา${GATE_RANKS[r]}`, `มี ${M[r]} ก้อน · ก้อนละ ${pr.toLocaleString()} ทอง`, [1, 10, 100, M[r]].filter((n, i, A) => n <= M[r] && A.indexOf(n) === i).map(n => ({ html: `<b>ขาย ${n} ก้อน</b><span>ได้ ${(n * pr).toLocaleString()} ทอง</span>`, fn: () => { if (M[r] < n) return; M[r] -= n; act.bag.gold += n * pr; saveBag(); sfx("coin"); toast(`ขายหินมานา${GATE_RANKS[r]} ${n} ก้อน ได้ทอง ${(n * pr).toLocaleString()}`, "good"); stoneMenu(); } })), () => stoneMenu()) }); }
-  choose("หินมานา", rows.length ? "ขุดได้จากเกต · ขายเป็นทอง (รอบถัดไปจะใช้คราฟของได้)" : "ยังไม่มีหินมานา · เข้าเกตแล้วยืนนิ่งข้างแร่เพื่อขุด", rows.length ? rows : [{ html: "<b>ปิด</b>", fn: () => {} }], () => {});
+  const P = PTS.partsOf(act.bag), CR = PTS.coresOf(act.bag), np = Object.values(P).reduce((x, v) => x + v, 0), nc = CR.reduce((x, v) => x + v, 0);
+  choose("หินมานาและคราฟ", `หินมานาขุดจากแร่ในเกต · ชิ้นส่วนได้จากมอนในเกต (ตัวธรรมดา ${Math.round(PTS.PART_P * 100)}% ตัวหัวหน้า ${Math.round(PTS.PART_ELITE * 100)}%) · แก่นจ้าวเกตได้จากบอสเกต`, [
+    { html: `<b>คราฟอุปกรณ์</b><span>อาวุธ เกราะ เครื่องประดับ แรงค์ E–S · เลเวลของตามผู้กล้า</span>`, fn: () => craftGear() },
+    { html: `<b>ปรุงยา ตำรา และของเข้าคลังเมือง</b><span>ใช้ชิ้นส่วนสายเวทและสายเมือง</span>`, fn: () => craftMisc() },
+    { html: `<b>ชิ้นส่วนที่มี ${np} ชิ้น · แก่นจ้าวเกต ${nc}</b><span>${Object.keys(PTS.LINES).map(l => `${PTS.LINES[l]} ${PTS.lineHave(act.bag, l)}`).join(" · ")}</span>`, fn: () => partList() },
+    ...rows], () => {});
+}
+function partList() {
+  const P = PTS.partsOf(act.bag), CR = PTS.coresOf(act.bag), rows = [];
+  for (let r = 0; r < 6; r++) if (CR[r] > 0) rows.push({ html: `<b style="color:${GATE_COLORS[r]}">แก่นจ้าวเกต${GATE_RANKS[r]} × ${CR[r]}</b><span>ใช้คราฟอุปกรณ์แรงค์ ${GATE_RANKS[r]} ชิ้นละ 1</span>`, off: true, fn: () => {} });
+  for (const l of Object.keys(PTS.LINES)) for (const k of Object.keys(P).filter(k => PTS.partOf(k)[0] === l).sort((x, y) => P[y] - P[x])) rows.push({ html: `<b>${PTS.partOf(k)[1]} × ${P[k]}</b><span>สาย${PTS.LINES[l]} · จาก${MONSTERS[k] ? MONSTERS[k].name : k}</span>`, off: true, fn: () => {} });
+  choose("ชิ้นส่วนที่มี", rows.length ? "มอนแต่ละชนิดดรอปชิ้นส่วนของตัวเอง ชิ้นส่วนในสายเดียวกันใช้แทนกันได้" : "ยังไม่มีชิ้นส่วน · ล่ามอนในเกต", rows.length ? rows : [{ html: "<b>กลับ</b>", fn: () => stoneMenu() }], () => stoneMenu());
+}
+function craftGear() {
+  choose("คราฟอุปกรณ์", "เลือกสาย", Object.keys(PTS.GEAR_LINES).map(l => ({ html: `<b>${PTS.LINES[l]}</b><span>มีชิ้นส่วนสายนี้ ${PTS.lineHave(act.bag, l)} ชิ้น · ทำได้: ${PTS.GEAR_LINES[l].map(t => GR.TYPES[t].name).join(" ")}</span>`, fn: () =>
+    choose(`คราฟ${PTS.LINES[l]}`, "เลือกแรงค์", GATE_RANKS.map((rk, r) => { const R = PTS.gearRecipe(l, r), no = PTS.lack(act.bag, R); return { off: !!no, html: `<b style="color:${GATE_COLORS[r]}">แรงค์ ${rk}</b><span>${PTS.costText(R)}${no ? ` · ขาด: ${no}` : " · ทำได้"}</span>`, fn: () =>
+      choose(`คราฟ${PTS.LINES[l]}แรงค์ ${rk}`, PTS.costText(R), PTS.GEAR_LINES[l].map(ty => ({ html: `<b>${GR.TYPES[ty].name}</b>`, fn: () => {
+        if (act.bag.items.length >= 30) return toast("กระเป๋าเต็ม (30 ชิ้น) ขายของที่ไม่ใช้ก่อน", "bad"); if (!PTS.pay(act.bag, R)) return toast("ของไม่พอ", "bad");
+        const it = GR.makeGear(Math.random, Date.now() % 1e9, ty, r, BL.craftLvl(GATE_T[r].lv[0], act.hero ? act.hero.lvl : 1)); act.bag.items.push(it); saveBag(); sfx("build"); toast(`คราฟ${it.name} (แรงค์ ${rk} เลเวล ${it.lvl}) สำเร็จ อยู่ในกระเป๋า`, "good"); craftGear(); } })), () => craftGear()) }; }), () => craftGear()) })), () => stoneMenu());
+}
+function craftMisc() {
+  choose("ปรุงยา ตำรา และของเข้าคลังเมือง", "", PTS.MISC.map(R => { const no = PTS.lack(act.bag, R); return { off: !!no, html: `<b>${R.name}</b><span>${PTS.costText(R)}${no ? ` · ขาด: ${no}` : " · ทำได้"}</span>`, fn: () => {
+    const g = R.give, done = () => { saveBag(); sfx("build"); toast(`ได้${R.name}`, "good"); craftMisc(); };
+    if (g.iron || g.ess) { if (me < 0) return; return order({ type: "loot", nation: me, iron: g.iron || 0, ess: g.ess || 0 }, x => { if (!x.ok) return toast(x.error, "bad"); PTS.pay(act.bag, R); done(); }); }
+    if (!PTS.pay(act.bag, R)) return toast("ของไม่พอ", "bad");
+    if (g.mpots) act.bag.mpots = (act.bag.mpots || 0) + g.mpots; if (g.potions) act.bag.potions += g.potions; if (g.spb) { const h = HN.H(act.bag); h.spb = (h.spb || 0) + g.spb; }
+    done(); } }; }), () => stoneMenu());
 }
 function partyAsk(tag, key, solo) {                 // ออนไลน์: ถามว่าเข้าคนเดียว เปิดปาร์ตี้ หรือร่วมปาร์ตี้ของเพื่อน
   if (!net) return solo();
@@ -2511,7 +2546,7 @@ const HPAGE = {
     const g = el("div", "hm-grid"); body.appendChild(g);
     if (net) g.appendChild(hmTile(ic("army", 28), "สนามประลอง", `ท้าดวลเพื่อน · ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}`, () => { closeHero(); duelPick(); }, [...duelLive].some(([, d]) => d.a !== me && d.b !== me) ? "ดู" : ""));
     g.appendChild(hmTile(ic("time", 28), "ท้าทายประจำวัน", `${EX.dailyMod(sim.world.seed, day).name}${h.dc && h.dc.d === day ? ` · ดีสุด ${h.dc.best.toFixed(1)} วิ` : " · ยังไม่ได้ทำ"}`, toPage("daily")));
-    { const M = stonesOf(), n = M.reduce((x, v) => x + v, 0); g.appendChild(hmTile(ic("gold", 28), "หินมานา", n ? `มี ${n} ก้อน · มูลค่า ${M.reduce((x, v, r) => x + v * stonePrice(r), 0).toLocaleString()} ทอง` : "ขุดได้จากเกต", () => { closeHero(); stoneMenu(); }, n ? "ขาย" : "")); }
+    { const M = stonesOf(), n = M.reduce((x, v) => x + v, 0); g.appendChild(hmTile(ic("gold", 28), "หินมานาและคราฟ", n ? `หิน ${n} ก้อน · มูลค่า ${M.reduce((x, v, r) => x + v * stonePrice(r), 0).toLocaleString()} ทอง` : `ชิ้นส่วน ${Object.values(PTS.partsOf(B)).reduce((x, v) => x + v, 0)} ชิ้น · ขุดหินได้จากเกต`, () => { closeHero(); stoneMenu(); }, n ? "ขาย" : "")); }
     g.appendChild(hmTile(ic("world", 28), "ประตูมิติ", `ใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}`, toPage("realm")));
     g.appendChild(hmTile(ic("info", 28), "ซากปริศนา", EX.puzzleReady(B, day) ? "จำสัญลักษณ์ ได้รูน" : "วันนี้ไขแล้ว", () => { closeHero(); puzzleStart(); }, EX.puzzleReady(B, day) ? "!" : "", !EX.puzzleReady(B, day)));
     g.appendChild(hmTile(ic("gold", 28), "ลานละเล่น", "ทอยเต๋า แข่งพาหนะ", toPage("play")));

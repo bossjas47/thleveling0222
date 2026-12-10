@@ -21,6 +21,7 @@ import * as TRN from "./train.js";
 import { skSync, skLv, skPow, skCdK, skMp, clsMp, tierMp, wsMp, calmRegen, atkMp, MP_CALM, MPOT_K, MPOT_CD, skDef, clsDef, CLS, formOpen, manaMax, manaRegen, sumCap, dragonLv, dragonMul, crushR, SK_REQ, empLv, brMods, brSum, catOf, mxPow, mxAdd, SUMS, ULT, SL_N, BOOK, hasSk } from "./skills.js";
 import * as BK from "./book.js";
 import * as SW from "./sword.js";
+import * as PTS from "./parts.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
 const HABITAT = {
@@ -657,6 +658,7 @@ export function hit(a, m, dmg, kx, ky) {
     if (cx.slot === CLS) a.skillCd = Math.max(0, a.skillCd - 0.5); else { const c = a.form ? a.fcd : a.pcd; c[cx.slot] = Math.max(0, c[cx.slot] - 0.5); }
   }
   if (a.onKillMob) a.onKillMob(m);
+  if (a.cave && a.cave.gate && (m.gz || m.inst) && !m.pvp) { const d = PTS.partDrop(a.bag, m, a.cave.inst, a.rand); if (d) { if (d.core !== undefined) say(a, p.x, p.y - 3, `ได้แก่นจ้าวเกต${"EDCBAS"[d.core]} ×${d.n}`, "#ffd86a", 2); else if (a.texts.length < 30) say(a, m.x, m.y - 1.6, `+${d.n} ${d.name}`, "#c8f0a8"); } }      // เกตรอบ 3: ชิ้นส่วนมอน และแก่นจากบอส
   soulKill(a, m);
   const guardian = !!(a.cave && (m.inst || (m.beast && m.beast.dg !== undefined)));
   if (guardian || (m.elite && a.rand() < 0.06)) { const id = addRune(a.bag, a.rand()); say(a, p.x, p.y - 2.6, `ได้${RUNES[id].name}`, "#9fe8ff"); }
