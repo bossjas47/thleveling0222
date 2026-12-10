@@ -73,6 +73,7 @@ export const KEYACT = [
   ["art", "ท่าติดเล่มอาวุธ", ["KeyB"]], ["cls", "สกิลอาชีพ (ตรง)", ["Digit5", "KeyK"]],
   ["w1", "ท่าอาวุธ 2 (ตรง)", ["Digit6"]], ["w2", "ท่าอาวุธ 3 (ตรง)", ["Digit7"]], ["w3", "ท่าอาวุธ 4 (ตรง)", ["Digit8"]], ["w4", "ท่าอาวุธ 5 (ตรง)", ["Digit9"]],
   ["rally", "รวมพล", ["KeyY"]], ["awk", "ตื่นพลัง", ["KeyF"]], ["mount", "ขี่พาหนะ", ["KeyG"]], ["menu", "เมนู", ["KeyM"]],
+  ["t0", "ล่องหน (ทักษะฝึกฝน)", ["KeyU"]], ["t1", "หัตถ์บัญชา (ทักษะฝึกฝน)", ["KeyI"]], ["t2", "สมาธิ (ทักษะฝึกฝน)", ["KeyN"]],
 ];
 const KKEY = "sr.keys.v1", FIXED = new Set(["ShiftLeft", "ShiftRight", "Escape", "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 export const keyFixed = code => FIXED.has(code);
