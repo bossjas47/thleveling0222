@@ -2,6 +2,8 @@
 import { hex, mix, ramp } from "./grade.js";
 import { paint } from "./art.js";
 import { BEASTS, buildBeast } from "./beastart.js";
+import { ART as MA1 } from "./mobart1.js"; import { ART as MA2 } from "./mobart2.js"; import { ART as MA3 } from "./mobart3.js"; import { ART as MA4 } from "./mobart4.js";
+Object.assign(BEASTS, MA1, MA2, MA3, MA4);      // มอน บอส และลูกน้องดันเจี้ยนชุดใหม่
 
 const K = hex("#16121c"), SKIN = hex("#f0c39a"), SKIN2 = hex("#c98f6a"), SHADOW = hex("#10141c");
 const STEEL = ramp(["#3a3f4c", "#6a7284", "#9aa4b8", "#cdd6e4", "#f4f8ff"]);
@@ -140,7 +142,7 @@ export function buildHeroArt(nations) {
   for (const cls of Object.keys(LOOK)) heroes[cls] = nations.map((n, i) => heroSheet(n.color, cls, i));
   for (const [k, [w, h, fn]] of Object.entries(WEAPONS)) weapons[k] = paint(w, h, fn);
   for (const [k, [w, h, fn]] of Object.entries(SHOTS)) shots[k] = paint(w, h, fn);
-  for (const k of ["slime", "wolf", "goblin", "skeleton", "golem", "demon", "icelord", "guardian", "roach", "ant", "orc", "highorc", "iceelf", "orcmage", "iceemp", "bloodknight", "hound", "lancer", "spider", "naga", "wraith", "archmage", "stormknight", "spiderq", "magmatitan", "nagaking", "firesoldier", "redwyrm", "rockbear", "demonemp"]) {      // ภาพสัตว์ประหลาดและบอสอยู่ใน beastart.js
+  for (const k of ["slime", "wolf", "goblin", "skeleton", "golem", "demon", "icelord", "guardian", "roach", "ant", "orc", "highorc", "iceelf", "orcmage", "iceemp", "bloodknight", "hound", "lancer", "spider", "naga", "wraith", "archmage", "stormknight", "spiderq", "magmatitan", "nagaking", "firesoldier", "redwyrm", "rockbear", "demonemp", ...Object.keys(MA1), ...Object.keys(MA2), ...Object.keys(MA3), ...Object.keys(MA4)]) {      // ภาพสัตว์ประหลาดและบอสอยู่ใน beastart.js
     const img = buildBeast(k), [w, h] = BEASTS[k];
     monsters[k] = { img, white: whiteOf(img), shadow: shadowify(img), w, h };
   }
