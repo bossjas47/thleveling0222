@@ -259,7 +259,7 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   const dl = inst ? Math.max(inst.floor || 0, inst.lvl || 0) : 0;      // ดันชั้น/เลเวล 70–200: สุ่มมีบอสสัตว์ยักษ์ (มังกรหรือหมี) เดินอยู่กลางลาน
   let ws = (inst && inst.run ? inst.run * 9973 + (inst.floor || inst.rank || 0) * 31 : 0) | 0;      // ปาร์ตี้: ทุกเครื่องสุ่มบอสสัตว์ยักษ์ได้ผลเดียวกัน
   const wr = inst && inst.run ? () => { ws = (ws + 0x6d2b79f5) | 0; let t = Math.imul(ws ^ (ws >>> 15), ws | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } : a.rand;
-  if (inst && inst.boss && dl >= WILD_MIN && dl <= WILD_MAX && wr() < WILD_P) { const kd = WILD_BOSSES[wr() < 0.5 ? 0 : 1], B = inst.boss, hp = Math.round(B.hp * 1.3 * lvHp(lvl) * lvBoss(lvl));
+  if (inst && inst.boss && inst.tag !== "event" && dl >= WILD_MIN && dl <= WILD_MAX && wr() < WILD_P) { const kd = WILD_BOSSES[wr() < 0.5 ? 0 : 1], B = inst.boss, hp = Math.round(B.hp * 1.3 * lvHp(lvl) * lvBoss(lvl));
     a.monsters.push({ id: a.nextId++, kind: kd, lvl, ...spot(CAVE_CX + (wr() - 0.5) * 8, O + 23 + wr() * 6), hp, max: hp, elite: true, dmg: B.dmg * 1.1 * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, mech: 1, wild: 1, title: MONSTERS[kd].name, ck: 399 });
     a.cave.wild = kd; if (a.onWild) a.onWild(kd); }
   let ckN = 0;                                       // เลขประจำตัวมอนในถ้ำ ตรงกันทุกเครื่อง (ปาร์ตี้ใช้ซิงก์เลือดและการตาย)
