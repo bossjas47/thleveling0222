@@ -556,7 +556,7 @@ console.log("ผ่าน");
   const { createSim, step, command, serializeSim, restoreSim } = await import("../src/sim.js");
   const { CLASSES, CFG } = await import("../src/config.js");
   const { lifeMax } = await import("../src/war.js");
-  const { saga, wed } = await import("../src/saga.js");
+  const { saga } = await import("../src/saga.js");
   const w = generateWorld(), orig = w.tile.slice(), s = createSim(w), A = s.nations[1], B = s.nations[2], run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
   run(61 + 180); const cls = Object.keys(CLASSES)[0], YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4, bld = (type, x, y) => { const b = { id: s.buildings.length, nation: 1, type, kind: type, x, y, progress: 0, growth: 0, worker: 0, gone: false }; s.buildings.push(b); return b; };
   Object.assign(A, { gold: 5000, wood: 2000 });
@@ -574,27 +574,14 @@ console.log("ผ่าน");
     const m1 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(old))), m2 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(old))), N = m1.nations[1];
     if (FAITH_GOLD !== 1 || N.gold !== A.gold + 250 || m1.nations[2].gold !== B.gold || m1.nations.some(q => "faith" in q || "aegis" in q)) throw new Error("แปลงศรัทธาเป็นทองผิด " + JSON.stringify([N.gold, A.gold, N.faith, N.aegis]));
     if (!m1.news.some(x => x.nation === 1 && x.text.includes("ศรัทธาที่สะสมไว้ 250 แปลงเป็นทอง 250"))) throw new Error("ต้องแจ้งผู้เล่นว่าศรัทธาแปลงเป็นทองแล้ว");
-    saga(m1); if (N.crownAt !== A.crownAt || N.reign !== A.reign || N.ships !== A.ships || N.gen !== A.gen || N.cataPts !== A.cataPts) throw new Error("แปลงแล้วข้อมูลราชวงศ์และเรือต้องคงเดิม");
+    saga(m1); if (N.gen !== A.gen || N.cataPts !== A.cataPts) throw new Error("แปลงแล้วรุ่นราชวงศ์เดิมและเกียรติยศภัยพิบัติต้องคงเดิม");
     unfaith(m1); const m3 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(m1, orig))));
     if (N.gold !== A.gold + 250 || m3.nations[1].gold !== A.gold + 250 || m3.news.filter(x => x.text.includes("ศรัทธาที่สะสมไว้")).length !== 1) throw new Error("ต้องแปลงครั้งเดียว");
     for (let i = 0; i < 120; i++) { step(m1); step(m2); m1.events.length = m2.events.length = m1.dirty.length = m2.dirty.length = 0; }
     if (simHash(m1) !== simHash(m2) || JSON.stringify(serializeSim(m1, orig)) !== JSON.stringify(serializeSim(m2, orig))) throw new Error("แปลงเซฟเก่าแล้วทุกเครื่องต้องได้โลกเดียวกัน");
     console.log(`แปลงเซฟเก่า: ศรัทธา 250 → ทอง ${Math.round(A.gold)} → ${Math.round(m3.nations[1].gold)} ครั้งเดียว`); }
-  // ท่าเรือและกองเรือ
-  if (command(s, { type: "ship", nation: 1 }).ok) throw new Error("ไม่มีท่าเรือต้องต่อเรือไม่ได้");
-  bld("port", 5, 5); for (let i = 0; i < 3; i++) if (!command(s, { type: "ship", nation: 1 }).ok) throw new Error("ต่อเรือไม่ได้"); if (command(s, { type: "ship", nation: 1 }).ok || A.ships !== 3) throw new Error("ท่าเรือเดียวมีเรือได้ 3 ลำ");
-  const bf = B.food; B.ships = 0; r = command(s, { type: "sail", nation: 1, kind: "raid", target: 2 }); if (!r.ok || A.ships !== 0 || saga(s).fleets.length !== 1) throw new Error("ออกเรือปล้นไม่ได้ " + r.error);
-  if (command(s, { type: "sail", nation: 1, kind: "hunt" }).ok) throw new Error("กองเรือยังไม่กลับ ต้องออกซ้ำไม่ได้");
-  const fa = A.gold; const mine = () => saga(s).fleets.some(f => f.from === 1 && f.kind !== "trade"); for (let h = 0; h < 200 && mine(); h++) run(60);
-  if (mine() || A.ships < 1) throw new Error("กองเรือต้องกลับถึงท่าพร้อมเรือครบ " + JSON.stringify(saga(s).fleets));
-  r = command(s, { type: "sail", nation: 1, kind: "hunt" }); if (!r.ok) throw new Error("ออกล่าสมบัติไม่ได้"); for (let h = 0; h < 200 && mine(); h++) run(60); if (mine()) throw new Error("ล่าสมบัติแล้วต้องกลับมา");
-  // ราชวงศ์: เกี่ยวดอง ห้ามตีกัน หย่า ผลัดแผ่นดิน
-  s.rel[1 * 7 + 3] = s.rel[3 * 7 + 1] = 0; if (command(s, { type: "marry", nation: 1, target: 3 }).ok) throw new Error("ความสัมพันธ์ไม่ถึงต้องเกี่ยวดองไม่ได้");
-  s.rel[1 * 7 + 3] = s.rel[3 * 7 + 1] = 20; if (!command(s, { type: "marry", nation: 1, target: 3 }).ok || !wed(s, 1, 3)) throw new Error("เกี่ยวดองไม่ได้");
-  A.troops = 2; A.units = [0, 0]; if (command(s, { type: "attack", nation: 1, target: 3, count: 1 }).ok) throw new Error("เกี่ยวดองกันอยู่ต้องยกทัพไม่ได้");
-  const s2 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(s, orig)))); if (!wed(s2, 1, 3) || s2.nations[1].ships !== A.ships || !s2.people.some(p => p.champ)) throw new Error("บันทึกมหากาพย์แล้วโหลดกลับไม่ตรง");
-  if (!command(s, { type: "divorce", nation: 1 }).ok || wed(s, 1, 3)) throw new Error("หย่าไม่ได้");
-  A.crownAt = s.t - 20 * YEAR; const g0 = A.gen; run(1440); if (A.gen !== g0 + 1 || A.legacy < 1) throw new Error("ครบรัชกาลต้องผลัดแผ่นดิน");
+  // บันทึกแล้วโหลดกลับ แม่ทัพยังอยู่ (ตัดกองเรือและราชวงศ์แล้ว)
+  const s2 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(s, orig)))); if (!s2.people.some(p => p.champ)) throw new Error("บันทึกมหากาพย์แล้วโหลดกลับไม่ตรง");
   // ภัยพิบัติปลายฤดูกาล
   s.realm.t0 -= 40 * YEAR; run(61); const gate = s.beasts.find(b => b.gate); if (!gate || !saga(s).cata) throw new Error("ถึงปีที่ 40 ประตูอสูรต้องเปิด");
   run(1440 + 60); const demons = s.beasts.filter(b => b.kind === "demon").length; if (!demons || saga(s).cata.wave < 1) throw new Error("ต้องมีฝูงอสูรบุก");
@@ -602,14 +589,14 @@ console.log("ผ่าน");
   for (let i = 0; i < 400 && !gate.gone; i++) command(s, { type: "beast", nation: 1, id: gate.id, dmg: 2000 }); run(2);
   if (!saga(s).cata.done || s.beasts.some(b => b.gate) || !(A.ess >= 1) || !(A.cataPts > p0)) throw new Error("ทำลายประตูแล้วภัยพิบัติต้องจบและได้รางวัล " + JSON.stringify([saga(s).cata, A.ess, A.cataPts]));
   const w0 = saga(s).cata.wave; run(3 * 1440); if (saga(s).cata.wave !== w0) throw new Error("ประตูปิดแล้วต้องไม่มีระลอกใหม่");
-  console.log(`มหากาพย์: แม่ทัพพลังชีวิต ${lifeMax(men[0])} · ปล้นทางทะเลได้ทอง ${Math.round(A.gold - fa)} อาหารเป้าหมาย ${Math.round(bf)} → ${Math.round(B.food)} · รุ่นที่ ${A.gen} · ฝูงอสูร ${demons} ตัว ระลอก ${w0} · เกียรติยศภัยพิบัติ ${A.cataPts}`);
+  console.log(`มหากาพย์: แม่ทัพพลังชีวิต ${lifeMax(men[0])} · ฝูงอสูร ${demons} ตัว ระลอก ${w0} · เกียรติยศภัยพิบัติ ${A.cataPts}`);
   console.log("มหากาพย์: ผ่าน");
 }
 {
   const { generateWorld } = await import("../src/world.js");
   const { createSim, step, command, slay } = await import("../src/sim.js");
   const { CLASSES, CFG, PATHS } = await import("../src/config.js");
-  const { saga, CHAMP_SKILLS, route, portOf, consortOf, wed } = await import("../src/saga.js");
+  const { saga, CHAMP_SKILLS } = await import("../src/saga.js");
   const w = generateWorld(), s = createSim(w), A = s.nations[1], run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
   run(61 + 180); const cls = Object.keys(CLASSES)[0], YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4, bld = (nation, type, x, y) => { const b = { id: s.buildings.length, nation, type, kind: type, x, y, progress: 0, growth: 0, worker: 0, gone: false }; s.buildings.push(b); return b; };
   Object.assign(A, { gold: 5000, wood: 2000 });
@@ -620,34 +607,11 @@ console.log("ผ่าน");
   men.slice(1).forEach(p => { p.x = A.cx - 9; p.y = A.cy - 9; }); command(s, { type: "move", nation: 1, person: men[0].id, x: A.cx, y: A.cy + 3 });
   if (men.slice(1).filter(p => p.order >= 0).length !== 5) throw new Error("กองประจำตัวต้องตามคำสั่งแม้อยู่ไกล");
   const rm = command(s, { type: "muster", nation: 1, person: men[0].id }); if (!rm.ok || rm.n !== 5) throw new Error("เกณฑ์กองใหม่ผิด " + JSON.stringify(rm));
-  // เกาะสมบัติและเรือค้า
-  const S = saga(s); if (S.isles.length !== 4 || false) throw new Error("ต้องมีเกาะ 4 เกาะ");
-  run(61); if (!S.carved || S.isles.some(q => w.tile[q.y * w.n + q.x] <= 1 || w.tile[(q.y + 3) * w.n + q.x] <= 1)) throw new Error("เกาะสมบัติต้องเป็นแผ่นดินเดินได้");
-  bld(1, "port", 5, 5); bld(2, "port", 7, 7); A.ships = 2; if (!command(s, { type: "sail", nation: 1, kind: "hunt" }).ok || S.fleets[0].isle === undefined) throw new Error("ล่าสมบัติต้องมุ่งไปเกาะ");
-  while (s.t % 1440 !== 1) run(1); if (!S.fleets.some(f => f.kind === "trade" && f.from === 1)) throw new Error("ต้องมีเรือค้าออกจากท่า");
-  for (let h = 0; h < 300 && S.fleets.some(f => f.from === 1 && f.kind !== "trade"); h++) run(60); if (A.ships < 1) throw new Error("กองเรือล่าสมบัติต้องกลับ");
-  // เรือต้องอ้อมแผ่นดิน: ทุกจุดผ่านระหว่างทาง (ยกเว้นปลายทาง) อยู่บนน้ำ และเส้นตรงระหว่างจุดไม่ตัดแผ่นดิน
-  { const pa = S.isles[0], pb = S.isles[1], R = route(s, pa.x + 0.5, pa.y + 0.5, pb.x + 0.5, pb.y + 0.5), wet = (x, y) => w.tile[Math.floor(y) * w.n + Math.floor(x)] <= 1;
-    if (R.length < 6) throw new Error("ต้องหาเส้นทางเรือได้ " + R.length);
-    for (let i = 0; i + 3 < R.length - 2; i += 2) for (let k = 0; k <= 20; k++) if (!wet(R[i] + (R[i + 2] - R[i]) * k / 20, R[i + 1] + (R[i + 3] - R[i + 1]) * k / 20)) throw new Error("เส้นทางเรือตัดแผ่นดิน"); }
-  // ขุดสมบัติด้วยตัวเอง
-  { const iq = S.isles[3]; iq.ready = 0; if (command(s, { type: "dig", nation: 1, isle: 3 }).ok) throw new Error("ไม่ได้เข้าร่างต้องขุดไม่ได้");
-    const hp = s.people.find(p => p.nation === 1 && p.alive && p.cls); hp.controlled = true; const g1 = A.gold; if (!command(s, { type: "dig", nation: 1, isle: 3 }).ok || A.gold !== g1 + 200 || !(iq.ready > s.t)) throw new Error("ขุดสมบัติไม่ได้");
-    if (command(s, { type: "dig", nation: 1, isle: 3 }).ok) throw new Error("ขุดซ้ำต้องไม่ได้"); hp.controlled = false; }
-  // คู่อภิเษกตัวจริง
-  { for (const x of [...S.wed]) command(s, { type: "divorce", nation: x[0] }); if (s.people.some(p => p.alive && p.consort)) throw new Error("หย่าแล้วคู่อภิเษกต้องกลับบ้าน");
-    s.rel[1 * 7 + 4] = s.rel[4 * 7 + 1] = 30; A.gold += 200; if (!command(s, { type: "marry", nation: 1, target: 4 }).ok) throw new Error("เกี่ยวดองไม่ได้");
-    const c1 = consortOf(s, 1, 4), c4 = consortOf(s, 4, 1); if (!c1 || !c4 || !c1.royal) throw new Error("ต้องมีคู่อภิเษกตัวจริงทั้งสองเมือง");
-    slay(s, c1.id, "ทดสอบ"); while (s.t % 1440 !== 1) run(1); if (wed(s, 1, 4) || consortOf(s, 4, 1)) throw new Error("คู่อภิเษกตายพันธะต้องสิ้นสุด"); }
-  // ทายาทตัวจริง
-  const h1 = s.people.find(p => p.id === A.heir && p.alive); if (!h1) throw new Error("ต้องมีทายาทเป็นคนจริง");
-  const kid = s.people.find(p => p.nation === 1 && p.alive && p.id !== h1.id && !p.undead); if (!command(s, { type: "heir", nation: 1, person: kid.id }).ok || A.heir !== kid.id) throw new Error("เปลี่ยนทายาทไม่ได้");
-  slay(s, kid.id, "ทดสอบ"); run(2); while (s.t % 1440 !== 1) run(1); if (A.heir === kid.id || !A.heir) throw new Error("ทายาทตายต้องตั้งคนใหม่");
-  const h2 = s.people.find(p => p.id === A.heir); A.crownAt = s.t - 20 * YEAR; A.happy = 80; run(1440); if (!h2.royal || A.gen < 2) throw new Error("ทายาทต้องขึ้นครอง");
+  const S = saga(s);
   // ประตูยังเปิด เสียเกียรติยศทุกระลอก
   s.realm.t0 -= 40 * YEAR; run(61); A.cataPts = 0; A.pop = Math.max(A.pop, 6); run(1440 + 60); if (!(S.cata && S.cata.wave >= 1)) throw new Error("ต้องมีระลอกอสูร");
   if (!s.nations.some(q => (q.cataPts || 0) < 0)) throw new Error("ประตูยังเปิดต้องเสียเกียรติยศ");
-  console.log(`มหากาพย์ 2: แม่ทัพสกิล ${CHAMP_SKILLS[2].name} กอง 5 คน · เกาะ ${S.isles.map(q => q.name).join(" ")} · ทายาท ${h2.name} ขึ้นครองเป็นองค์ที่ ${A.gen}`);
+  console.log(`มหากาพย์ 2: แม่ทัพสกิล ${CHAMP_SKILLS[2].name} กอง 5 คน`);
   // สิ่งปลูกสร้างเสริม · อาวุธของนักสู้ · ร่างเงา
   { const { lifeMax } = await import("../src/war.js"); const { WEAPONS, BUILD, WORKS } = await import("../src/config.js"); const { capacity } = await import("../src/economy.js");
     if (WORKS.some(k => !BUILD[k])) throw new Error("สิ่งปลูกสร้างใหม่ไม่ครบ");
@@ -664,7 +628,7 @@ console.log("ผ่าน");
     const civ = s.people.find(p => p.nation === 1 && p.alive && !p.cls); if (civ && command(s, { type: "arm", nation: 1, person: civ.id, item: 2 }).ok) throw new Error("ชาวบ้านต้องสวมไม่ได้");
     const N0 = s.nations[1]; const hp = s.people.find(p => p.nation === 1 && p.alive && p.cls); hp.controlled = true; N0.popCap = N0.pop + 5; N0.raisedDay = 0; const rr = command(s, { type: "raise", nation: 1, kind: "wolf" });
     if (PATHS[1].noBirth) { if (!rr.ok || !s.people.some(p => p.shade === "wolf")) throw new Error("เงาต้องจำร่างเดิม " + rr.error); } hp.controlled = false; }
-  // กองทัพขั้นสูง: ท่าที ลาดตระเวน ม้า เรือขนทหาร กำแพง ประมูล ทหารรับจ้าง คอกสัตว์
+  // กองทัพขั้นสูง: ท่าที ลาดตระเวน ม้า กำแพง ประมูล ทหารรับจ้าง คอกสัตว์
   { const { corps } = await import("../src/corps.js"); const { fenceAt, batter } = await import("../src/fence.js"); const { lifeMax } = await import("../src/war.js"); const n = w.n;
     const fs = s.people.filter(p => p.nation === 1 && p.alive && p.cls && !p.undead && !p.champ && !p.controlled).slice(0, 4); if (fs.length < 2) throw new Error("ต้องมีนักสู้สำหรับทดสอบ");
     let r = command(s, { type: "stance", nation: 1, people: fs.map(p => p.id), stance: 2 }); if (!r.ok || fs[0].stance !== 2) throw new Error("ตั้งท่าทีไม่ได้");
@@ -677,10 +641,6 @@ console.log("ผ่าน");
     const wb = bld(1, "palisade", A.cx + 6, A.cy + 6); s.bgrid[wb.y * n + wb.x] = wb.id; if (fenceAt(s, wb.y * n + wb.x, 1) || !fenceAt(s, wb.y * n + wb.x, 2) || !fenceAt(s, wb.y * n + wb.x, -1)) throw new Error("กำแพงต้องขวางคนอื่นแต่ไม่ขวางเจ้าของ");
     batter(s, wb, 299); if (wb.type !== "palisade") throw new Error("กำแพงยังไม่ควรพัง"); batter(s, wb, 5); if (wb.type !== "palisade" || !wb.broken || s.bgrid[wb.y * n + wb.x] !== wb.id || fenceAt(s, wb.y * n + wb.x, 2)) throw new Error("กำแพงต้องพังแบบไม่หายจากแผนที่ และเดินผ่านได้");
     r = command(s, { type: "repair", nation: 1, building: wb.id }); if (!r.ok || wb.broken || !fenceAt(s, wb.y * n + wb.x, 2)) throw new Error("ซ่อมกำแพงฟรีไม่ได้ " + r.error);
-    // เรือขนทหาร
-    const port = s.buildings.find(b => b.nation === 1 && b.type === "port"); S.fleets = S.fleets.filter(f => f.from !== 1 || f.kind === "trade"); A.ships = 2; for (const p of fs) { p.x = port.x + 1.5; p.y = port.y + 0.5; }
-    const iq = S.isles[0]; r = command(s, { type: "ferry", nation: 1, people: fs.map(p => p.id), x: iq.x, y: iq.y }); if (!r.ok || !fs[0].aboard || A.ships !== 1) throw new Error("ลงเรือไม่ได้ " + r.error);
-    for (let h = 0; h < 300 && fs[0].aboard; h++) run(60); if (fs[0].aboard || Math.hypot(fs[0].x - iq.x, fs[0].y - iq.y) > 6) throw new Error("ทหารต้องขึ้นฝั่งที่เกาะ " + [fs[0].x, fs[0].y, iq.x, iq.y]);
     // ประมูล
     if (!s.buildings.some(b => b.nation === 1 && b.type === "market")) bld(1, "market", 15, 15); const C = corps(s);
     r = command(s, { type: "auction", nation: 1, item: { craft: 12 }, min: 50 }); if (!r.ok || C.lots.length !== 1) throw new Error("ลงประมูลไม่ได้ " + r.error);
@@ -824,9 +784,9 @@ console.log("ผ่าน");
   console.log("ภัยของโลก: ผ่าน");
 }
 
-// ---------- การศึกขั้นสูงและการเมือง: เครื่องล้อมเมือง เชลย ขวัญ เสบียง สายลับ สหพันธ์ สภาโลก ----------
+// ---------- การศึกขั้นสูง: เครื่องล้อมเมือง เชลย ขวัญ เสบียง (ตัดสายลับ สหพันธ์ สภาโลกแล้ว) ----------
 {
-  const SG = await import("../src/siege.js"), IN = await import("../src/intrigue.js"), { allied } = await import("../src/society.js");
+  const SG = await import("../src/siege.js");
   const w = generateWorld(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); }, run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
   command(s, { type: "join", nation: 5 }); const A = s.nations[5], B = s.nations[0], cmd = c => command(s, { nation: 5, ...c });
   run(120); A.gold = 5000; A.wood = 5000; B.gold = 1000;
@@ -845,32 +805,13 @@ console.log("ผ่าน");
   // เสบียง: ทหารไกลบ้านกินอาหาร ไม่พอแล้วขวัญตก
   const f = s.people.find(p => p.nation === 5 && p.alive && !p.child); f.cls = "sword"; f.patrol = { x: 1, y: 1 }; f.x = A.cx + 100 > w.n - 5 ? A.cx - 100 : A.cx + 100; A.food = 50; A.morale = 60;
   SG.dailySiege(s, { ...api, wound() {} }); ok(A.farTroops === 1 && A.food === 49 && !A.noSupply, "เสบียงผิด"); A.food = 0; SG.dailySiege(s, { ...api, wound() {} }); ok(A.noSupply === 1 && A.morale < 60 && SG.moraleMul(A) < 0.75, "ขาดเสบียงต้องขวัญตก"); f.patrol = null; f.x = A.cx;
-  // สายลับ
-  A.gold = 1000; B.gold = 500; s.rngOld = null; let rr = 0.01; const realRand = Math.random;
-  const R1 = cmd({ type: "spy", target: 0, mission: "intel" }); ok(R1.ok && A.gold === 970 && !cmd({ type: "spy", target: 0, mission: "steal" }).ok, "สายลับต้องมีเวลาพัก");
-  A.spyAt = 0; const ch = IN.spyChance(s, A, B, "steal"); B.counter = 1; ok(Math.abs(ch - IN.spyChance(s, A, B, "steal") - 0.25) < 1e-9, "ต่อต้านสายลับต้องลดโอกาส"); B.counter = 0;
-  let wins = 0, tries = 0; while (wins < 1 && tries++ < 40) { A.spyAt = 0; A.gold = 1000; const r = cmd({ type: "spy", target: 0, mission: "steal" }); if (r.win) wins++; } ok(wins === 1 && B.gold < 500, "ขโมยคลังต้องสำเร็จได้");
-  ok(cmd({ type: "counterspy" }).on === true && A.counter === 1, "เปิดต่อต้านสายลับไม่ได้");
-  // สหพันธ์
-  A.gold = 1000; ok(cmd({ type: "fedCreate", name: "เหนือ<b>" }).ok && IN.fedOf(s, 5).name === "เหนือb" && !cmd({ type: "fedCreate", name: "x" }).ok, "ตั้งสหพันธ์ผิด");
-  s.rel[5 * 7 + 1] = s.rel[1 * 7 + 5] = 0; ok(!cmd({ type: "fedInvite", target: 1 }).ok, "ความสัมพันธ์ไม่ถึงต้องเชิญไม่ได้"); s.rel[5 * 7 + 1] = s.rel[1 * 7 + 5] = 40;
-  ok(cmd({ type: "fedInvite", target: 1 }).joined && IN.fedOf(s, 1) === IN.fedOf(s, 5) && allied(s, 5, 1), "เข้าสหพันธ์แล้วต้องเป็นพันธมิตร");
-  const gd = A.gold; IN.dailyIntrigue(s, { rand: () => 0.99, attack() {} }); ok(A.gold === gd + 5 - 8, "ผลประโยชน์สหพันธ์ผิด");
-  // สภาโลก: คว่ำบาตร
-  for (const o of s.nations) if (o.id !== 5 && o.id !== 2) { s.rel[o.id * 7 + 2] = s.rel[2 * 7 + o.id] = -40; }
-  const pr = cmd({ type: "propose", kind: "sanction", target: 2 }); ok(pr.ok && !cmd({ type: "propose", kind: "war", target: 3 }).ok && !command(s, { type: "vote", nation: 2, id: pr.id, yes: true }).ok, "เสนอญัตติผิด");
-  IN.stepIntrigue(s, { news() {} }); ok(IN.sanctioned(s, 2) && !IN.intrigue(s).props.length, "ญัตติคว่ำบาตรต้องผ่าน");
-  s.nations[2].player = true; ok(command(s, { type: "offer", nation: 2, to: 5, give: { food: 1 }, want: { gold: 1 } }).error.includes("คว่ำบาตร"), "ถูกคว่ำบาตรต้องค้าขายไม่ได้"); s.nations[2].player = false;
-  A.gold = 1000; const pw = cmd({ type: "propose", kind: "war", target: 2 }); ok(pw.ok, "เสนอสงครามโลกไม่ได้"); IN.stepIntrigue(s, { news() {} }); ok(IN.worldWar(s, 5, 2) && !IN.worldWar(s, 2, 5), "สงครามโลกผิด");
-  A.gold = 1000; cmd({ type: "propose", kind: "lift", target: 2 }); for (const o of s.nations) if (o.id !== 5) IN.intrigue(s).props[0].votes[o.id] = 1; IN.stepIntrigue(s, { news() {} }); ok(!IN.sanctioned(s, 2) && !IN.worldWar(s, 5, 2), "ยกเลิกมาตรการผิด");
-  ok(cmd({ type: "fedLeave" }).ok && !IN.fedOf(s, 5) && !allied(s, 5, 1), "ออกจากสหพันธ์ผิด");
   run(1440 * 3); console.log(`การศึกขั้นสูง: ขวัญ ${Math.round(SG.morale(A))} · เชลย ${SG.war2(s).prisoners.length}`);
   console.log("การศึกขั้นสูง: ผ่าน");
 }
 
-// ---------- บ้านเมืองขั้นสูง: ถนน สะพาน เส้นทางการค้า ของฟุ่มเฟือย ชนชั้น กฎหมาย เวท ซากโบราณ ----------
+// ---------- บ้านเมืองขั้นสูง: ถนน สะพาน เส้นทางการค้า (ทางบกและทางเรือ) ของฟุ่มเฟือย กฎหมาย วิทยาการแทนเวทเมือง ซากโบราณ ----------
 {
-  const CV = await import("../src/civic.js"), { T, passable } = await import("../src/world.js"), IN = await import("../src/intrigue.js");
+  const CV = await import("../src/civic.js"), { T, passable } = await import("../src/world.js"), { TECH } = await import("../src/config.js");
   const w = generateWorld(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); }, run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
   command(s, { type: "join", nation: 5 }); const A = s.nations[5], B = s.nations[0], cmd = c => command(s, { nation: 5, ...c }), n = w.n, C = CV.civic(s);
   run(120); A.gold = 5000; A.wood = 5000; A.stone = 5000; A.food = 2000;
@@ -885,30 +826,98 @@ console.log("ผ่าน");
   // เส้นทางการค้า
   ok(!cmd({ type: "route", target: 0 }).ok, "ไม่มีตลาดต้องเปิดเส้นทางไม่ได้"); s.buildings.push({ id: s.buildings.length, nation: 5, kind: "market", type: "market", x: A.cx + 3, y: A.cy + 3 });
   const rt = cmd({ type: "route", target: 0 }); ok(rt.ok && rt.income >= 8 && !cmd({ type: "route", target: 0 }).ok && C.routes.length === 1, "เปิดเส้นทางการค้าผิด");
+  // ค้าทางเรือ (แทนกองเรือ): ท่าเรือทั้งสองเมือง เปิดได้โดยไม่ต้องมีตลาดหรือถนน รายได้เต็ม 2 เท่าแบบมีถนน และท่าเรือเพิ่มได้อีก 1 เส้น
+  { const D = s.nations[3], E = s.nations[1], port = N => s.buildings.push({ id: s.buildings.length, nation: N.id, kind: "port", type: "port", x: N.cx + 2, y: N.cy + 2 }), rc = c => command(s, { type: "route", nation: 3, ...c });
+    D.gold = 500; const m0 = CV.routeMax(s, D), land = CV.routeIncome(s, D, E);
+    ok(!rc({ target: 1 }).ok, "ไม่มีตลาดหรือท่าเรือต้องเปิดเส้นทางไม่ได้"); port(D); ok(CV.routeMax(s, D) === m0 + 1 && !CV.seaRoute(s, D, E) && !rc({ target: 1 }).ok, "ท่าเรือฝั่งเดียวต้องเปิดเส้นทางทางเรือไม่ได้");
+    port(E); const sr = rc({ target: 1 }); ok(sr.ok && sr.sea && CV.seaRoute(s, D, E) && sr.income === CV.routeIncome(s, D, E) && sr.income >= land * 2 - 1 && D.gold === 460, "เปิดเส้นทางการค้าทางเรือผิด " + JSON.stringify([sr, land]));
+    ok(C.routes.some(r => r.a === 3 && r.b === 1), "ต้องมีเส้นทางทางเรือในรายการเส้นทางการค้า"); }
   // ห่วงโซ่การผลิตและของฟุ่มเฟือย
   for (const t of ["ranch", "weaver", "winery", "jeweler", "academy"]) s.buildings.push({ id: s.buildings.length, nation: 5, kind: t, type: t, x: A.cx + 4, y: A.cy + 4 });
-  A.gems = 2; const api = { rand: () => 0.5, news() {}, sanctioned: () => false, kill() {}, maxHp: () => 100 }, gB = B.gold, m0 = A.mana || 0;
-  CV.dailyCivic(s, api); ok(A.cloth >= 1 && A.wine >= 1 && A.jewel === 1 && A.gems === 1 && A.lux === 3 && B.gold > gB && A.mana >= m0 + 15, "ห่วงโซ่การผลิตหรือเส้นทางการค้าผิด");
+  A.gems = 2; const api = { rand: () => 0.5, news() {}, kill() {}, maxHp: () => 100 }, gB = B.gold;
+  CV.dailyCivic(s, api); ok(A.cloth >= 1 && A.wine >= 1 && A.jewel === 1 && A.gems === 1 && A.lux === 3 && B.gold > gB, "ห่วงโซ่การผลิตหรือเส้นทางการค้าผิด");
   A.cloth = 10; const g1 = A.gold; ok(cmd({ type: "sellLux", good: "cloth", n: 4 }).gold === 48 && A.gold === g1 + 48 && A.cloth === 6, "ขายของฟุ่มเฟือยผิด");
-  // กฎหมายและชนชั้น
+  // กฎหมาย (ตัดชนชั้น 3 ชั้น เคอร์ฟิว และกฎศรัทธาแล้ว)
   ok(cmd({ type: "law", law: "privilege" }).on && !cmd({ type: "law", law: "guilds" }).ok, "เปลี่ยนกฎหมายต้องมีเวลารอ"); A.lawAt = 0;
-  cmd({ type: "law", law: "guilds" }); A.lawAt = 0; cmd({ type: "law", law: "conscript" }); A.lawAt = 0; ok(!cmd({ type: "law", law: "curfew" }).ok && CV.civicDmg(A) === 1.1, "กฎหมายเกิน 3 ฉบับต้องไม่ได้");
-  const nb0 = A.cls3.noble; for (let i = 0; i < 6; i++) CV.dailyCivic(s, api); ok(A.cls3.noble > nb0 && A.cls3.burgher > 50, "กฎหมายต้องมีผลต่อชนชั้น");
-  cmd({ type: "law", law: "conscript" }); A.lawAt = 0; cmd({ type: "law", law: "curfew" }); B.gold = 500; ok(IN.spyChance(s, B, A, "steal") < IN.spyChance(s, A, B, "steal"), "เคอร์ฟิวต้องกันสายลับ");
-  // เวท
-  A.mana = 200; const f0 = A.food; ok(cmd({ type: "cast", spell: "rain" }).ok && A.food === f0 + A.pop * 2 && A.mana === 170, "ฝนทิพย์ผิด");
-  ok(!cmd({ type: "cast", spell: "ward" }).ok, "ยังไม่เรียนต้องร่ายไม่ได้"); A.ess = 4; ok(cmd({ type: "learnSpell", spell: "ward" }).ok && A.ess === 2 && cmd({ type: "cast", spell: "ward" }).ok && CV.civicGuard(s, A) === 0.5, "เกราะเวทผิด");
-  cmd({ type: "learnSpell", spell: "meteor" }); A.mana = 100; const before = s.buildings.filter(b => b.nation === 0 && b.hp !== undefined).length; const mt = cmd({ type: "cast", spell: "meteor", target: 0 }); ok(mt.ok && s.buildings.filter(b => b.nation === 0 && b.hp !== undefined).length > before, "อุกกาบาตผิด");
-  ok(!cmd({ type: "cast", spell: "purge" }).ok, "ยังไม่รู้เวทชำระต้องร่ายไม่ได้");
+  cmd({ type: "law", law: "guilds" }); A.lawAt = 0; cmd({ type: "law", law: "conscript" }); A.lawAt = 0; ok(!cmd({ type: "law", law: "granary" }).ok && CV.civicDmg(A) === 1.1, "กฎหมายเกิน 3 ฉบับต้องไม่ได้");
+  A.morale = 60; for (let i = 0; i < 6; i++) CV.dailyCivic(s, api); ok(A.morale === 66 && !("cls3" in A), "อภิสิทธิ์ขุนนางต้องเพิ่มขวัญทหาร และต้องไม่มีชนชั้นแล้ว");
+  ok(!cmd({ type: "law", law: "curfew" }).ok && !cmd({ type: "law", law: "faith" }).ok && !CV.LAWS.curfew && !CV.LAWS.faith, "กฎหมายที่ตัดแล้วต้องเลือกไม่ได้");
+  // วิทยาการที่มาแทนเวทเมือง: เวทคุ้มเมือง ลมส่งฝีเท้า สมุนไพรหลวง · คำสั่งเวทเก่าถูกปฏิเสธ
+  ok(!cmd({ type: "cast", spell: "rain" }).ok && !cmd({ type: "learnSpell", spell: "ward" }).ok && TECH.warding && TECH.swift && TECH.herbal && !CV.SPELLS, "เวทเมืองต้องเหลือแต่ในวิทยาการ");
+  const gd0 = CV.civicGuard(s, A); A.tech.warding = 1; ok(Math.abs(CV.civicGuard(s, A) - gd0 * 0.8) < 1e-9, "เวทคุ้มเมืองต้องลดความเสียหาย 20%");
+  const wp = { x: A.cx + 0.5, y: A.cy + 0.5, nation: 5 }, wk0 = CV.civicWalk(s, wp); A.tech.swift = 1; ok(Math.abs(CV.civicWalk(s, wp) - wk0 * 1.1) < 1e-9, "ลมส่งฝีเท้าต้องเดินเร็วขึ้น 10%");
+  const sk = s.people.find(p => p.nation === 5 && p.alive); sk.sick = s.t + 5 * CFG.DAY; A.plague = s.t + 3 * CFG.DAY; A.tech.herbal = 1; CV.dailyCivic(s, api); ok(sk.sick === s.t + CFG.DAY && A.plague === s.t + 2.5 * CFG.DAY, "สมุนไพรหลวงผิด");
   // ซากโบราณ
   ok(C.ruins.length === 6 && C.ruins.every(r => passable(w.tile[r.y * n + r.x])), "ซากโบราณต้องอยู่บนบก");
   for (const p of s.people.filter(p => p.nation === 5 && p.alive && !p.child).slice(0, 3)) { p.cls = "sword"; p.lvl = 10; }
   const ex = cmd({ type: "expedition", ruin: 0 }); ok(ex.ok && ex.chance >= 70 && !cmd({ type: "expedition", ruin: 1 }).ok, "ส่งคณะสำรวจผิด");
   C.trips[0].back = s.t; C.trips[0].power = 1; CV.stepCivic(s, { ...api, rand: () => 0.1 }); ok(!C.trips.length && A.relics && A.relics.length === 1 && C.ruins[0].ready > s.t && C.taken.length === 1, "คณะสำรวจต้องได้ของวิเศษ");
   const rl = cmd({ type: "ruinLoot", ruin: 1 }); ok(rl.ok && rl.text && !cmd({ type: "ruinLoot", ruin: 1 }).ok, "บุกซากเองผิด");
-  run(1440 * 2); ok(Number.isFinite(A.gold) && Number.isFinite(A.food) && A.mana >= 0, "ค่าต้องไม่เพี้ยน");
-  console.log(`บ้านเมืองขั้นสูง: ถนน ${Object.keys(C.roads).length} ช่อง สะพาน ${C.bridges.length} · ของวิเศษ ${A.relics.map(k => CV.RELICS[k].name).join(" ")} · ชนชั้น ${JSON.stringify(A.cls3)}`);
+  run(1440 * 2); ok(Number.isFinite(A.gold) && Number.isFinite(A.food) && !("mana" in A), "ค่าต้องไม่เพี้ยน");
+  console.log(`บ้านเมืองขั้นสูง: ถนน ${Object.keys(C.roads).length} ช่อง สะพาน ${C.bridges.length} · ของวิเศษ ${A.relics.map(k => CV.RELICS[k].name).join(" ")}`);
   console.log("บ้านเมืองขั้นสูง: ผ่าน");
+}
+
+// ---------- ตัดและรวมระบบเก่า: เซฟเก่าที่มีสายลับ สหพันธ์ ชนชั้น ราชวงศ์ เวทเมือง กองเรือ โหลดได้ แปลงครั้งเดียว ทุกเครื่องได้ผลเท่ากัน ----------
+{
+  const { serializeSim, restoreSim, simHash } = await import("../src/sim.js"), RT = await import("../src/retire.js"), { TECH } = await import("../src/config.js");
+  const w = generateWorld(), orig = w.tile.slice(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); }, run = (m, k) => { for (let i = 0; i < k; i++) { step(m); m.events.length = 0; m.dirty.length = 0; } };
+  command(s, { type: "join", nation: 5 }); run(s, 240);
+  const old = JSON.parse(JSON.stringify(serializeSim(s, orig))), P = old.nations[5], Q = old.nations[2], g5 = P.gold, w5 = P.wood, f5 = P.food, e5 = P.ess || 0, g2 = Q.gold, w2 = Q.wood;
+  ok(!(P.tech && (P.tech.warding || P.tech.swift)), "โลกทดสอบต้องยังไม่มีวิทยาการที่จะได้จากการแปลง");
+  // เวทเมือง: มานาเศษทศนิยม · เรียนเวทคุ้มเมือง เร่งฝีเท้า อุกกาบาต · เวทที่ร่ายค้างไว้
+  Object.assign(P, { mana: 123.7, spells: { ward: 1, haste: 1, meteor: 1 }, ward: s.t + 600, hasteT: s.t + 300 }); Q.mana = 40;
+  // กองเรือ: จอด 2 ลำ + ออกปล้น 3 ลำพร้อมของที่ปล้นมา · เรือค้าของประเทศ 2 ถือทองกลางทาง · ทหาร 2 คนอยู่บนเรือขนทหาร
+  P.ships = 2; Q.ships = 0;
+  const S = old.realm.saga || (old.realm.saga = { cata: null });
+  Object.assign(S, { fleets: [{ id: 1, from: 5, kind: "raid", to: 0, n: 3, x: 5, y: 5, tx: 9, ty: 9, back: true, cargo: { food: 20, wood: 10, gold: 30 }, note: "" }, { id: 2, from: 2, kind: "trade", to: 5, n: 0, x: 5, y: 5, tx: 9, ty: 9, back: false, cargo: { gold: 25 }, note: "" }], isles: [{ x: 3, y: 3, name: "เกาะ", ready: 0 }], carved: true, nextFleet: 3, wed: [[5, 2]] });
+  const crew = old.people.filter(p => p.nation === 5 && p.alive).slice(0, 2), cs = old.people.find(p => p.nation === 2 && p.alive);
+  crew.forEach(p => { p.aboard = 1; p.x = 1; p.y = 1; }); crew[0].royal = true; cs.consort = 5; cs.royal = true;
+  // ราชวงศ์ · ชนชั้น · กฎหมายที่ตัดแล้ว · สายลับ สหพันธ์ สภาโลก คว่ำบาตร
+  Object.assign(P, { heir: crew[1].id, crownAt: 0, reign: 30, legacy: 2, gen: 3, cls3: { peasant: 60, burgher: 40, noble: 70 }, laws: { curfew: 1, faith: 1, granary: 1 }, counter: 1, spyAt: s.t + 100 });
+  old.realm.intr = { feds: [{ id: 1, name: "เหนือ", members: [5, 1], inv: [3] }], nextFed: 2, props: [{ id: 1, kind: "sanction", by: 5, target: 2, votes: { 5: 1 }, end: s.t + 600 }], nextProp: 2, sanc: { 2: s.t + 9999 }, war: null };
+  const m1 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(old))), m2 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(old))), N = m1.nations[5], N2 = m1.nations[2];
+  // มานา → ทอง 1:1 (ปัดลง) · เรือรบ (จอด 2 + ออกทะเล 3) → ทอง 40 ไม้ 80 ต่อลำ · ของบนเรือเข้าคลัง
+  ok(RT.MANA_GOLD === 1 && RT.SHIP_REFUND.gold === 40 && RT.SHIP_REFUND.wood === 80, "อัตราแปลงผิด");
+  ok(N.gold === g5 + 123 + 5 * 40 + 30 && N.wood === w5 + 5 * 80 + 10 && N.food === f5 + 20 && N2.gold === g2 + 40 + 25 && N2.wood === w2, "แปลงมานาและเรือเป็นทองผิด " + JSON.stringify([N.gold - g5, N.wood - w5, N.food - f5, N2.gold - g2]));
+  // เวทที่เรียนไว้ → วิทยาการ · เวทที่ไม่มีวิทยาการคู่กันคืนแก่นดันเจี้ยน
+  ok(N.tech.warding === 1 && N.tech.swift === 1 && TECH[RT.SPELL_TECH.heal] && TECH[RT.SPELL_TECH.rain] && N.ess === e5 + RT.SPELL_ESS, "แปลงเวทเป็นวิทยาการผิด " + JSON.stringify([N.tech, N.ess, e5]));
+  ok(["mana", "spells", "ward", "hasteT", "ships", "cls3", "heir", "crownAt", "reign", "legacy", "counter", "spyAt"].every(k => !(k in N)) && !("mana" in N2) && !("ships" in N2) && N.gen === 3, "ฟิลด์ของประเทศจากระบบเก่าต้องถูกลบ (รุ่นราชวงศ์เดิมคงไว้)");
+  ok(!N.laws.curfew && !N.laws.faith && N.laws.granary === 1 && !m1.realm.intr && ["fleets", "isles", "wed", "carved", "nextFleet"].every(k => !(k in m1.realm.saga)), "ฟิลด์ระบบเก่าต้องถูกลบ");
+  const cr = m1.people.filter(p => crew.some(c => c.id === p.id)), cs2 = m1.people.find(p => p.id === cs.id);
+  ok(cr.length === 2 && cr.every(p => p.alive && !("aboard" in p) && !("royal" in p) && p.x === N.cx + 0.5 && p.y === N.cy + 1.5), "ทหารบนเรือต้องขึ้นฝั่งที่เมืองหลวง");
+  ok(cs2 && cs2.alive && cs2.nation === 2 && !("consort" in cs2) && !("royal" in cs2), "คู่อภิเษกต้องเป็นชาวเมืองธรรมดาของเมืองที่อยู่");
+  ok(m1.news.filter(x => x.nation === 5 && x.text.includes("มานาที่สะสมไว้ 123 แปลงเป็นทอง 123")).length === 1 && m1.news.some(x => x.nation === 5 && x.text.includes("เรือรบ 5 ลำ")), "ต้องแจ้งผู้เล่นเรื่องมานาและเรือ");
+  // โหลดซ้ำต้องไม่แปลงซ้ำ
+  const m3 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(m1, orig)))), N3 = m3.nations[5];
+  ok(N3.gold === N.gold && N3.wood === N.wood && N3.ess === N.ess && m3.nations[2].gold === N2.gold && m3.news.filter(x => x.text.includes("มานาที่สะสมไว้")).length === 1 && m3.news.filter(x => x.text.includes("เรือรบ 5 ลำ")).length === 1, "ต้องแปลงครั้งเดียว");
+  // ทุกเครื่องที่โหลดเซฟเดียวกันได้โลกเดียวกัน และเดินต่อได้
+  ok(simHash(m1) === simHash(m2), "โหลดเซฟเก่าสองครั้งต้องได้ simHash เท่ากัน");
+  run(m1, 300); run(m2, 300);
+  ok(simHash(m1) === simHash(m2) && JSON.stringify(serializeSim(m1, orig)) === JSON.stringify(serializeSim(m2, orig)), "แปลงเซฟเก่าแล้วทุกเครื่องต้องได้โลกเดียวกัน");
+  ok(m1.nations.every(q => Number.isFinite(q.gold) && Number.isFinite(q.food) && !("mana" in q) && !("ships" in q)) && !m1.realm.intr, "เดินต่อหลังแปลงแล้วค่าต้องไม่เพี้ยน");
+  // คำสั่งของระบบที่ตัดแล้ว (จากเครื่องรุ่นเก่า) ถูกปฏิเสธโดยไม่เสียอะไร
+  const gq = N.gold, wq = N.wood;
+  for (const c of [{ type: "spy", target: 0, mission: "intel" }, { type: "counterspy" }, { type: "fedCreate", name: "x" }, { type: "propose", kind: "sanction", target: 2 }, { type: "vote", id: 1, yes: true }, { type: "learnSpell", spell: "ward" }, { type: "cast", spell: "rain" }, { type: "ship" }, { type: "sail", kind: "hunt" }, { type: "marry", target: 2 }, { type: "heir", person: crew[0].id }, { type: "ferry", people: [crew[0].id], x: 3, y: 3 }, { type: "dig", isle: 0 }])
+    ok(!command(m1, { nation: 5, ...c }).ok, "คำสั่งระบบที่ตัดแล้วต้องถูกปฏิเสธ " + c.type);
+  ok(N.gold === gq && N.wood === wq, "คำสั่งที่ถูกปฏิเสธต้องไม่เสียทองหรือไม้");
+  console.log(`แปลงเซฟเก่า (ตัดระบบ): มานา 123.7 → ทอง 123 · เรือ 5 ลำ → ทอง ${5 * RT.SHIP_REFUND.gold} ไม้ ${5 * RT.SHIP_REFUND.wood} · เวทคุ้มเมือง/เร่งฝีเท้า → ${TECH.warding.name} ${TECH.swift.name} · อุกกาบาต → แก่น ${RT.SPELL_ESS} · รุ่นราชวงศ์คงไว้ ${N.gen}`);
+  console.log("แปลงเซฟเก่า (ตัดระบบ): ผ่าน");
+}
+
+// ---------- ชาวบ้านกับนักสู้: ผู้ใหญ่ไม่ได้อาชีพนักสู้เอง · ฝึก (เปลี่ยนอาชีพ) หรือสิงร่างจึงเป็นนักสู้ ----------
+{
+  const { CLASSES } = await import("../src/config.js");
+  const w = generateWorld(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); }, run = k => { for (let i = 0; i < k; i++) { step(s); s.events.length = 0; s.dirty.length = 0; } };
+  command(s, { type: "join", nation: 5 }); run(1440 * 2 + 5);
+  const YEAR = CFG.DAY * CFG.DAYS_PER_SEASON * 4, adult = p => (s.t - p.born) / YEAR >= CFG.ADULT_AGE, A = s.nations[5], k = Object.keys(CLASSES)[0];
+  const civ = s.people.filter(p => p.alive && p.nation === 5 && !p.cls && !p.undead && adult(p));
+  ok(civ.length >= 2, "ผ่านไปหลายวันแล้วต้องยังมีผู้ใหญ่ที่เป็นชาวบ้าน (ไม่ได้อาชีพนักสู้อัตโนมัติ)");
+  A.gold = 100; ok(command(s, { type: "train", nation: 5, person: civ[0].id, cls: k }).ok && civ[0].cls === k && civ[0].lvl === 1 && A.gold === 80, "ฝึกชาวบ้านเป็นนักสู้ไม่ได้");
+  ok(!command(s, { type: "possess", nation: 5, person: civ[1].id }).ok && !civ[1].cls, "สิงร่างชาวบ้านต้องเลือกอาชีพก่อน");
+  ok(command(s, { type: "possess", nation: 5, person: civ[1].id, cls: k }).ok && civ[1].cls === k && civ[1].lvl === 1 && civ[1].controlled, "สิงร่างชาวบ้านแล้วต้องได้อาชีพและควบคุมได้");
+  console.log(`ชาวบ้านกับนักสู้: ผู้ใหญ่ชาวบ้าน ${civ.length} คน · นักสู้ ${s.people.filter(p => p.alive && p.nation === 5 && p.cls).length} คน`);
+  console.log("ชาวบ้านกับนักสู้: ผ่าน");
 }
 
 // ---------- ปาร์ตี้ ตลาดกลาง เรดบอส และ AI ----------
@@ -1243,7 +1252,7 @@ console.log("ผ่าน");
   ok(d2.d < dA.d * 1.35, `ดาบคู่ต้องไม่แรงเกินสายเร็ว (${d2.d} เทียบแอสซาซิน ${dA.d})`);
   // เดินผ่านบ้านเมืองอื่นตอน "ตาม" ไม่ตี · สั่ง "บุก" ถึงตี
   for (let i = 0; i < 4000; i++) step(s);
-  { const b = s.buildings.find(q => q.nation === 3 && q.type === "house" && !q.broken), p = s.people.find(q => q.alive && q.nation === 0 && !q.controlled && !q.undead);
+  { const b = s.buildings.find(q => q.nation === 3 && q.type === "house" && !q.broken), p = s.people.find(q => q.alive && q.nation === 0 && !q.controlled && !q.undead && !q.child); if (p && !p.cls) { p.cls = "sword"; p.lvl = 1; }       // ชาวบ้านไม่มีอาชีพนักสู้แล้ว ให้อาชีพก่อนสิงร่าง (เหมือนคำสั่ง possess)
     ok(b, "ต้องมีบ้านให้ทดสอบ"); const a = hook(ACT.createAction(s)); let hits = 0; a.onBld = () => hits++;
     ACT.enter(a, p); a.spawnIn = 1e9; a.monsters.length = 0; p.x = b.x + 0.5; p.y = b.y + 1.5;
     for (let t = 0; t < 3; t += 0.05) ACT.update(a, 0.05, I({ attack: true })); const h0 = hits;

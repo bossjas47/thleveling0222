@@ -1,6 +1,8 @@
 // สมองของ AI: ผู้ช่วยปกครอง (คุมประเทศที่ไม่มีคนคุม หรือช่วยผู้เล่นตอนออฟไลน์/ตลอดเวลา) และลำดับสิ่งก่อสร้างตามความจำเป็น
 import { CFG, BUILD, PATHS, CLASSES, NPC_CLASSES } from "./config.js";
 import { rulerRank, knows } from "./realm.js";
+import { civic, routeIncome, seaRoute } from "./civic.js";
+import { relOf } from "./society.js";
 
 export const AI_MODES = ["ปิด", "เฉพาะตอนออฟไลน์", "ตลอดเวลา"];
 export const aiMode = nat => (nat.ai === undefined ? 1 : nat.ai);
@@ -47,5 +49,13 @@ export function dailyBrain(s, api) {
       if (p) command(s, { type: "train", nation: nat.id, person: p.id, cls: keys[(fighters + nat.id) % keys.length] });
     }
     if (nat.plague > s.t && !nat.quar && nat.gold >= 80) command(s, { type: "quarantine", nation: nat.id });
+    // ค้าทางเรือ (แทนกองเรือค้าเดิม): ประเทศที่ระบบคุมและมีท่าเรือ เปิดเส้นทางการค้าทางเรือ 1 เส้นไปเมืองที่มีท่าเรือใกล้สุด (รายได้ใกล้เคียงเรือค้าเดิม)
+    if (!nat.player && nat.gold >= 200 && s.buildings.some(b => b.nation === nat.id && b.type === "port")) {
+      const C = civic(s), mine = C.routes.filter(r => r.a === nat.id);
+      if (!mine.length) {
+        const to = s.nations.filter(o => o.id !== nat.id && !o.dormant && !mine.some(r => r.b === o.id) && relOf(s, nat.id, o.id) >= -20 && seaRoute(s, nat, o)).sort((a, b) => routeIncome(s, nat, a) - routeIncome(s, nat, b) || a.id - b.id)[0];
+        if (to) command(s, { type: "route", nation: nat.id, target: to.id });
+      }
+    }
   }
 }

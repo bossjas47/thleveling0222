@@ -359,7 +359,7 @@ function genMove(a, u, tm) {
 function shadeHome(a) {
   const p = a.hero, N = a.sim.nations[p.nation]; if (a.cave || !N) return null;
   if (Math.hypot(p.x - N.cx, p.y - N.cy) < 15) return null;
-  const q = a.sim.people.find(o => o.alive && o.nation === p.nation && o.shade && !o.controlled && !o.aboard && Math.hypot(o.x - N.cx, o.y - N.cy) < 20);
+  const q = a.sim.people.find(o => o.alive && o.nation === p.nation && o.shade && !o.controlled && Math.hypot(o.x - N.cx, o.y - N.cy) < 20);
   if (!q) return "ไม่มีประชาชนเงาในเมืองให้ก้าวผ่าน";
   evA(a, "dark", p.x, p.y, 2); p.x = q.x; p.y = q.y + 0.6; if (!walkable(a, p.x, p.y)) { p.x = N.cx + 0.5; p.y = N.cy + 2.5; }
   for (const u of a.allies) { u.x = p.x + (a.rand() - 0.5) * 2; u.y = p.y + (a.rand() - 0.5) * 2; }
@@ -431,7 +431,7 @@ function warTick(a, p) {
 function guards(a, p) {
   const S = a.sim, shades = new Map(), w = cwOpen(S, p.nation), war = w && w.state === "on" && w.a === p.nation && Math.hypot(p.x - w.x, p.y - w.y) < 30 ? w : null;
   for (const q of S.people) if (q.alive && (q.shade || (war && q.cls && q.nation === war.d && !q.child))) shades.set(q.id, q);   // สงครามเมือง: ทหารฝ่ายรับออกมาสู้ด้วย
-  const ok = q => q && q.alive && !q.controlled && !q.aboard && q.nation !== p.nation && !allied(S, p.nation, q.nation) && S.nations[q.nation];
+  const ok = q => q && q.alive && !q.controlled && q.nation !== p.nation && !allied(S, p.nation, q.nation) && S.nations[q.nation];
   let n = 0; const have = new Set();
   for (let i = a.monsters.length - 1; i >= 0; i--) { const m = a.monsters[i]; if (!m.gd) continue; const q = shades.get(m.gd);
     if (m.hp > 0 && (!ok(q) || (!inTerritory(S, S.nations[q.nation], p.x, p.y) && Math.hypot(m.x - p.x, m.y - p.y) > GUARD_R + 6))) { a.monsters.splice(i, 1); continue; }   // ตายไปแล้ว ทำสนธิสัญญา หรือผู้กล้าออกนอกเขตไปไกล: เงากลับเมือง

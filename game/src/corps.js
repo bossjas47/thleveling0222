@@ -1,9 +1,8 @@
-// กองทัพขั้นสูง: ท่าที ลาดตระเวน จุดรวมพล ม้า เรือขนทหาร · กองทัพเงา · ตลาดประมูลและทหารรับจ้าง · คอกสัตว์
+// กองทัพขั้นสูง: ท่าที ลาดตระเวน จุดรวมพล ม้า · กองทัพเงา · ตลาดประมูลและทหารรับจ้าง · คอกสัตว์
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
 import { CFG, MONSTERS, PATHS, CLASSES, NPC_CLASSES, WEAPONS, craftItem } from "./config.js";
 import { gearUp, cleanFx, RANK_MAX } from "./gear.js";
-import { T, passable } from "./world.js";
-import { saga, route, portOf } from "./saga.js";
+import { passable } from "./world.js";
 import { raidLvl } from "./frontier.js";
 
 const DAY = CFG.DAY, YEAR = DAY * CFG.DAYS_PER_SEASON * 4, hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -15,7 +14,7 @@ export function corps(s) {
   return R.corps;
 }
 const has = (s, nat, type) => s.buildings.some(b => b.nation === nat.id && b.type === type);
-const own = (s, nat, id) => { const p = s.people.find(q => q.id === id); return p && p.alive && p.nation === nat.id && !p.aboard ? p : null; };
+const own = (s, nat, id) => { const p = s.people.find(q => q.id === id); return p && p.alive && p.nation === nat.id ? p : null; };
 // หาช่องว่างเดินได้รอบจุด (เรียงเป็นก้นหอย) สำหรับวางคนหลายคน
 function spots(s, x, y, k) {
   const n = s.world.n, out = [];
@@ -38,10 +37,9 @@ function cleanItem(it) {
 
 /* ---------- ทุกชั่วโมง ---------- */
 export function stepCorps(s, api) {
-  const C = corps(s), S = saga(s), n = s.world.n;
+  const C = corps(s), n = s.world.n;
   for (const p of s.people) {
     if (!p.alive) continue;
-    if (p.aboard) { const f = S.fleets.find(f => f.id === p.aboard); if (f) { p.x = f.x; p.y = f.y; } else { const nat = s.nations[p.nation]; p.aboard = 0; place(p, nat.cx, nat.cy + 1); } continue; }
     if (p.controlled) continue;
     if (p.patrol && !p.atk) {                        // ลาดตระเวนไปกลับระหว่างสองจุด
       const e = p.patrol[p.pk || 0], d = hyp(e % n + 0.5 - p.x, Math.floor(e / n) + 0.5 - p.y);
@@ -71,7 +69,7 @@ export function dailyCorps(s, api) {
     let ranch = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "ranch") ranch++;
     if (ranch) nat.food += 18 * ranch;
   }
-  for (const p of s.people) if (p.alive && p.merc && p.merc <= s.t && !p.controlled && !p.aboard) {      // ทหารรับจ้างหมดสัญญา
+  for (const p of s.people) if (p.alive && p.merc && p.merc <= s.t && !p.controlled) {      // ทหารรับจ้างหมดสัญญา
     api.release(s, p); p.alive = false; p.cause = "หมดสัญญาจ้าง";
   }
   for (const L of C.lots) {                          // ประเทศที่ระบบคุมร่วมประมูล ถ้าราคายังไม่เกินมูลค่าของ
@@ -101,7 +99,7 @@ export function corpsCommand(s, nat, cmd, api) {
     case "unpatrol": { const ps = crew(cmd.people); for (const p of ps) { p.patrol = null; p.pk = 0; } return { ok: true, n: ps.length }; }
     case "rally": {                                  // จุดรวมพล: นักสู้ทุกคนที่ว่างเดินมารวมกัน
       if (!tileOk(cmd.x, cmd.y)) return fail("เดินไปตรงนั้นไม่ได้");
-      const ps = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.controlled && !p.aboard && !p.atk && adult(s, p)), sp = spots(s, cmd.x, cmd.y, ps.length);
+      const ps = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.controlled && !p.atk && adult(s, p)), sp = spots(s, cmd.x, cmd.y, ps.length);
       ps.forEach((p, i) => { p.order = sp[i][1] * n + sp[i][0]; p.patrol = null; if (p.state === "sleep") p.state = "idle"; });
       return { ok: true, n: ps.length };
     }
@@ -112,19 +110,6 @@ export function corpsCommand(s, nat, cmd, api) {
       if (s.people.filter(q => q.alive && q.nation === nat.id && q.mount).length >= st * 6) return fail(`คอกม้า ${st} แห่งมีม้าได้ ${st * 6} ตัว`);
       if (!nat.horseLand) { if (nat.gold < MOUNT_COST || nat.food < 20) return fail(`ต้องใช้ทอง ${MOUNT_COST} และอาหาร 20`); nat.gold -= MOUNT_COST; nat.food -= 20; }
       p.mount = 1; return { ok: true };
-    }
-    case "ferry": {                                  // เรือขนทหารข้ามน้ำไปขึ้นฝั่ง
-      const port = portOf(s, nat), S = saga(s); if (!port) return fail("ต้องมีท่าเรือก่อน");
-      if (!tileOk(cmd.x, cmd.y)) return fail("ต้องเลือกจุดขึ้นฝั่งที่เป็นแผ่นดิน");
-      let coast = false; for (let dy = -5; dy <= 5 && !coast; dy++) for (let dx = -5; dx <= 5; dx++) { const X = cmd.x + dx, Y = cmd.y + dy; if (X >= 0 && Y >= 0 && X < n && Y < n && s.world.tile[Y * n + X] <= T.WATER) { coast = true; break; } }
-      if (!coast) return fail("จุดขึ้นฝั่งต้องอยู่ใกล้ชายน้ำไม่เกิน 5 ช่อง");
-      const ps = crew(cmd.people).filter(p => hyp(p.x - port.x, p.y - port.y) <= 16); if (!ps.length) return fail("คนที่เลือกต้องอยู่ใกล้ท่าเรือไม่เกิน 16 ช่อง");
-      const need = Math.ceil(ps.length / 4); if (nat.ships < need) return fail(`ต้องใช้เรือ ${need} ลำ (ลำละ 4 คน) ตอนนี้มี ${nat.ships}`);
-      if (S.fleets.some(f => f.from === nat.id && f.kind !== "trade")) return fail("กองเรือชุดก่อนยังไม่กลับมา");
-      const f = { id: S.nextFleet++, from: nat.id, kind: "ferry", to: -1, n: need, x: port.x + 0.5, y: port.y + 0.5, tx: cmd.x + 0.5, ty: cmd.y + 0.5, back: false, cargo: {}, note: "", crew: ps.map(p => p.id) };
-      for (const p of ps) { p.aboard = f.id; p.path = null; p.order = -1; p.atk = null; p.patrol = null; api.release(s, p); p.state = "idle"; p.x = f.x; p.y = f.y; }
-      nat.ships -= need; S.fleets.push(f);
-      return { ok: true, n: ps.length, ships: need };
     }
     case "rename": {
       const p = own(s, nat, cmd.person); if (!p) return fail("ไม่ใช่ประชากรของคุณ");
@@ -142,7 +127,7 @@ export function corpsCommand(s, nat, cmd, api) {
       if (!tileOk(cmd.x, cmd.y)) return fail("เรียกไปตรงนั้นไม่ได้");
       if ((nat.callAt || 0) > s.t) return fail(`เงายังเหนื่อย เรียกได้อีกครั้งใน ${Math.ceil((nat.callAt - s.t) / 60)} ชั่วโมง`);
       if (hyp(cmd.x - nat.cx, cmd.y - nat.cy) > CFG.TERRITORY && !s.people.some(p => p.alive && p.nation === nat.id && p.controlled && hyp(p.x - cmd.x, p.y - cmd.y) <= 10)) return fail("เรียกได้ในเขตแดน หรือใกล้ร่างที่คุณสิงอยู่");
-      const ps = s.people.filter(p => p.alive && p.nation === nat.id && p.shade && !p.controlled && !p.aboard); if (!ps.length) return fail("ยังไม่มีเงาในเมือง");
+      const ps = s.people.filter(p => p.alive && p.nation === nat.id && p.shade && !p.controlled); if (!ps.length) return fail("ยังไม่มีเงาในเมือง");
       const sp = spots(s, cmd.x, cmd.y, ps.length);
       ps.forEach((p, i) => { api.release(s, p); place(p, sp[i][0], sp[i][1]); p.atk = null; let best = null, bd = 12; for (const b of s.beasts) { if (b.gone || b.hp <= 0 || b.from === nat.id || (b.target !== nat.id && !b.world)) continue; const d = hyp(b.x - p.x, b.y - p.y); if (d < bd) { bd = d; best = b; } } if (best) p.atk = { k: "m", id: best.id, n: -1 }; });
       nat.callAt = s.t + DAY / 2; s.events.push({ type: "dark", x: cmd.x + 0.5, y: cmd.y + 0.5, size: 3 });
