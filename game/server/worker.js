@@ -25,7 +25,7 @@ const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหล�
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "cwDeclare", "cwPush", "cwHit", "runTaunt", "runHeal", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss", "gateMine", "minerLoss", "hunterXp",
+const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "cwDeclare", "cwPush", "cwHit", "runTaunt", "runHeal", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss", "gateMine", "minerLoss", "hunterXp", "expedition", "huntAuto", "stoneTake",
   "tax", "smith", "trade", "auto", "feast", "deposit", "loot", "salvage", "make", "zone", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft", "cityUp", "reqGive", "assault", "townSpec", "champion", "muster", "arm", "stance", "patrol", "unpatrol", "rally", "mount", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "road", "route", "routeEnd", "sellLux", "law", "expedition", "ruinLoot", "guardSlay", "runMob"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
@@ -192,6 +192,7 @@ export class World extends DurableObject {
   apply(cmd, by, seq) {
     const r = command(this.sim, cmd); this.cast({ type: "cmd", cmd, by, seq });
     if (r && r.ok && (cmd.type === "mkBuy" || cmd.type === "mkTake")) for (const p of Object.values(this.players)) if (p.nation === by) { if (cmd.type === "mkBuy") p.debit = (p.debit || 0) + r.price; else p.credit = (p.credit || 0) + r.gold; }   // ตลาด: หักทองผู้ซื้อ เติมทองผู้ขาย
+    if (cmd.type === "stoneTake" && r && r.ok) { const v = r.ms.reduce((x, n, k) => x + n * stonePrice(k), 0); for (const p of Object.values(this.players)) if (p.nation === by) p.credit = (p.credit || 0) + v; }   // หินจากทีมสำรวจ
     if (cmd.type === "gateMine" && r && r.ok && r.n > 0) for (const p of Object.values(this.players)) if (p.nation === by) p.credit = (p.credit || 0) + r.n * stonePrice(r.rank);   // หินมานาที่ขุดได้ ขายเป็นทองได้
     if ((cmd.type === "wkClaim" || cmd.type === "ssClaim") && r && r.ok && r.gold) for (const p of Object.values(this.players)) if (p.nation === by) p.credit = (p.credit || 0) + r.gold;   // ทองรางวัลกิจกรรมเข้ากระเป๋าได้
   }
@@ -281,6 +282,8 @@ export class World extends DurableObject {
     }
     if (cmd.type === "gateMine") { if (!hero) return false; cmd.n = clamp(Math.floor(Number(cmd.n) || 0), 0, 4000); cmd.id = Math.floor(Number(cmd.id) || 0); if (cmd.n < 1) return false; }
     if (cmd.type === "hunterXp") { if (!hero || !pl) return false; const now = Date.now(); if (now - (pl.hxAt || 0) < 20000) return false; pl.hxAt = now; cmd.xp = clamp(Math.floor(Number(cmd.xp) || 0), 0, 960); if (cmd.xp < 1 || !Array.isArray(cmd.ids)) return false; cmd.ids = cmd.ids.slice(0, 4).map(x => Math.floor(Number(x) || 0)); }
+    if (cmd.type === "expedition") { cmd.gate = Math.floor(Number(cmd.gate) || 0); if (!Array.isArray(cmd.ids)) return false; cmd.ids = cmd.ids.slice(0, 4).map(x => Math.floor(Number(x) || 0)); }
+    if (cmd.type === "huntAuto") cmd.on = !!cmd.on;
     if (cmd.type === "minerLoss") { if (!hero) return false; cmd.pid = Math.floor(Number(cmd.pid) || 0); }
     if (cmd.type === "heroLoss") { if (!hero) return false; cmd.n = clamp(Math.floor(Number(cmd.n) || 0), 0, 5); if (cmd.n < 1) return false; }
     if (cmd.type === "pylon") { if (!hero) return false; cmd.k = clamp(Math.round(Number(cmd.k) || 0), 0, 2); cmd.dmg = clamp(Math.round(Number(cmd.dmg) || 0), 0, 150 + 80 * lvl); if (cmd.dmg < 1) return false; }

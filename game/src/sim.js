@@ -1,6 +1,6 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
-import { hunterCommand } from "./hunters.js";
+import { hunterCommand, stepHunters } from "./hunters.js";
 import { frontier, stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
@@ -694,7 +694,7 @@ export function step(s) {
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
   stepCwar(s, API);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepGrand(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepHunters(s, API); stepGrand(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }
 

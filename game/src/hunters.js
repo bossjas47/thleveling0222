@@ -1,6 +1,6 @@
 // มนุษย์ฮันเตอร์: ประชาชนผู้ใหญ่ทุกคนตื่นพลัง มีแรงค์ E–S และสาย 6 สาย (ยังทำงานในเมืองตามเดิม)
 // แรงค์และสายตั้งต้นคิดจากเลขประจำตัว จึงไม่ต้องย้ายข้อมูลโลกเก่า · เลเวล/แรงค์ที่เลื่อนแล้วเก็บบนตัวคน (hl hx hr)
-import { GATE_T } from "./peril.js";
+import { GATE_T, peril, gateStones, gateLeft, gateName } from "./peril.js";
 import { CFG } from "./config.js";
 export const H_RANKS = "EDCBAS", H_ODDS = [0.45, 0.28, 0.15, 0.08, 0.035, 0.005];      // โอกาสตื่นพลังแต่ละแรงค์
 export const HUN_PARTY = 4;                 // พาเข้าเกตได้กี่คน
@@ -40,7 +40,50 @@ export function hunterGain(s, p, xp, api) {
   }
   return out;
 }
+// ---------- ทีมสำรวจ: ส่งฮันเตอร์ไปเคลียร์เกตเอง (เราไม่ต้องเข้าเอง) หินมานาเข้าคลังหินของเมือง ----------
+export const EX_POW = [1, 3, 8, 20, 45, 100], EX_NEED = [3, 9, 24, 60, 135, 300];      // พลังต่อคนตามแรงค์ · พลังที่เกตต้องการ (ราว 3 คนแรงค์เดียวกัน)
+export const EX_TIME = 0.5, EX_DIE = 0.2, EX_HURT = 0.5, EX_AUTO_P = 0.8;             // ใช้เวลาครึ่งวัน · แพ้แบบพลังไม่ถึง 60%: ตายคนละ 20% · แพ้: บาดเจ็บคนละ 50% · ส่งอัตโนมัติเมื่อโอกาสชนะ ≥ 80%
+export const hPow = p => EX_POW[hRank(p)] * (1 + 0.03 * (hLv(p) - 1));
+export const exNeed = g => EX_NEED[g.rank] * (g.red ? 2 : 1);
+export const exChance = (pow, g) => Math.max(0.05, Math.min(0.95, 0.5 + 0.9 * (pow / exNeed(g) - 1)));
+export const hBusy = (s, p) => p.exU > s.t;                                             // ออกสำรวจหรือพักฟื้นอยู่
+const exList = s => { const P = peril(s); return P.ex || (P.ex = []); };
+export const exOf = (s, nation) => exList(s).filter(e => e.nat === nation);
+const freeH = (s, nat) => s.people.filter(p => p.nation === nat.id && !p.controlled && isHunter(s, p) && !hBusy(s, p));
+function exSend(s, nat, g, team, api) {
+  const until = s.t + EX_TIME * CFG.DAY, pow = team.reduce((x, p) => x + hPow(p), 0); for (const p of team) p.exU = until;
+  exList(s).push({ nat: nat.id, gate: g.id, ids: team.map(p => p.id), until, pow });
+  api.news(s, nat, "boss", `ทีมฮันเตอร์ ${team.length} คนออกไปเคลียร์${gateName(g)} โอกาสสำเร็จ ${Math.round(exChance(pow, g) * 100)}%`, g.x, g.y, "ทีมสำรวจออกเดินทาง", "");
+  return { ok: true, until, chance: exChance(pow, g) };
+}
+export function stepHunters(s, api) {
+  const P = peril(s), L = P.ex; 
+  if (L && L.length) for (let i = L.length - 1; i >= 0; i--) { const e = L[i]; if (s.t < e.until) continue; L.splice(i, 1);
+    const nat = s.nations[e.nat], g = P.gates.find(q => q.id === e.gate), team = e.ids.map(id => s.people.find(p => p.id === id)).filter(p => p && p.alive);
+    if (!g || !team.length) continue;                 // เกตถูกคนอื่นปิดไปก่อน: กลับมือเปล่า
+    const pow = team.reduce((x, p) => x + hPow(p), 0), win = api.rand(s) < exChance(pow, g);
+    if (win) { const n = gateLeft(s, g), r = api.command(s, { type: "gateClear", nation: nat.id, id: g.id }); if (!r || !r.ok) continue;
+      const M = P.gm && P.gm[g.id]; if (M) M.mined = M.total; nat.ms = nat.ms || [0, 0, 0, 0, 0, 0]; nat.ms[g.rank] += n;
+      const xp = hXpGate(g.rank, g.red), ups = []; for (const p of team) if (hunterGain(s, p, xp, api).up) ups.push(p.name);
+      api.news(s, nat, "boss", `ทีมฮันเตอร์เคลียร์${gateName(g)}สำเร็จ ได้หินมานา ${n} ก้อนเข้าคลังหิน${ups.length ? ` · ${ups.join(", ")} เลื่อนแรงค์!` : ""}`, g.x, g.y, "ทีมสำรวจกลับมา", "good"); }
+    else { const weak = pow < exNeed(g) * 0.6, dead = [], hurt = [];
+      for (const p of team) { if (weak && api.rand(s) < EX_DIE) { dead.push(p.name); api.kill(s, p, `เสียชีวิตในเกต${gateName(g)}`); } else if (api.rand(s) < EX_HURT) { hurt.push(p.name); p.exU = s.t + HUN_REST * CFG.DAY; } }
+      api.news(s, nat, "boss", `ทีมฮันเตอร์เคลียร์${gateName(g)}ไม่สำเร็จ${dead.length ? ` · เสียชีวิต: ${dead.join(", ")}` : ""}${hurt.length ? ` · บาดเจ็บ: ${hurt.join(", ")}` : ""}`, g.x, g.y, "ทีมสำรวจล้มเหลว", "bad"); }
+  }
+  // ส่งอัตโนมัติ (ฟังก์ชันนี้ถูกเรียกทุกชั่วโมงในเกม)
+  for (const nat of s.nations) { if (!nat.hauto || !nat.player) continue; const busy = new Set(exList(s).map(e => e.gate)), free = freeH(s, nat).sort((a, b) => hPow(b) - hPow(a) || a.id - b.id).slice(0, HUN_PARTY); if (!free.length) continue;
+    const pow = free.reduce((x, p) => x + hPow(p), 0), g = P.gates.filter(q => !busy.has(q.id) && exChance(pow, q) >= EX_AUTO_P).sort((a, b) => b.rank - a.rank || a.id - b.id)[0];
+    if (g) exSend(s, nat, g, free, api); }
+}
 export function hunterCommand(s, nat, cmd, api) {
+  const fail = error => ({ ok: false, error });
+  if (cmd.type === "expedition") {
+    const P = peril(s), g = P.gates.find(q => q.id === cmd.gate); if (!g) return fail("เกตนี้ปิดไปแล้ว"); if (exList(s).some(e => e.gate === g.id)) return fail("มีทีมอื่นกำลังเคลียร์เกตนี้อยู่");
+    const ids = Array.isArray(cmd.ids) ? [...new Set(cmd.ids)].slice(0, HUN_PARTY) : [], team = ids.map(id => s.people.find(p => p.id === id && p.nation === nat.id)).filter(p => p && !p.controlled && isHunter(s, p) && !hBusy(s, p));
+    if (!team.length) return fail("ไม่มีฮันเตอร์ที่ว่าง"); return exSend(s, nat, g, team, api);
+  }
+  if (cmd.type === "huntAuto") { nat.hauto = cmd.on ? 1 : 0; return { ok: true, on: !!nat.hauto }; }
+  if (cmd.type === "stoneTake") { const m = (nat.ms || [0, 0, 0, 0, 0, 0]).map(n => Math.floor(n || 0)); if (!m.some(n => n > 0)) return fail("คลังหินว่าง"); nat.ms = [0, 0, 0, 0, 0, 0]; return { ok: true, ms: m }; }
   if (cmd.type !== "hunterXp") return null;
   const ids = Array.isArray(cmd.ids) ? cmd.ids.slice(0, 8) : [], xp = Math.max(0, Math.min(2000, Math.floor(Number(cmd.xp) || 0))), ups = [];
   for (const id of ids) { const p = s.people.find(q => q.id === id && q.nation === nat.id); if (!isHunter(s, p) || p.controlled) continue; const o = hunterGain(s, p, xp, api); if (o.up) { ups.push(p.name); api.news(s, nat, "boss", `${p.name} ตื่นพลังซ้ำ เลื่อนเป็นฮันเตอร์แรงค์ ${H_RANKS[hRank(p)]}!`, p.x, p.y, "ตื่นพลังซ้ำ", "good"); } }
