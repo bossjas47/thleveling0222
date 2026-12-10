@@ -4,10 +4,16 @@
 // เผ่าใหม่: ใส่ข้อมูลใน config.js แล้วเพิ่มท่าใน CAST (ตามชนิด type) และกติกาเผ่าใน RACE (ตาม id ของเผ่า) ไม่ต้องแตะ action.js
 import { PATHS, MONSTERS } from "./config.js";
 import { clock, isNight } from "./sim.js";
-import { manaMax, manaRegen, calmRegen } from "./skills.js";
+import { manaMax, manaRegen, calmRegen, ULT } from "./skills.js";
+import { NAT_PH } from "./hunter.js";
 
 export const FURY_MAX = 100, FURY_HIT = 4, FURY_HURT = 6, FURY_DECAY = 8, FURY_CALM = 3;   // ความคลั่ง: ตี +4 โดนตี +6 · เลิกสู้ 3 วิลดวิละ 8
 export const RESIST_T = 10, RESIST_K = 0.8;                                                // บอสต้านท่าเดิมที่ใช้ซ้ำใน 10 วิ: แรงเหลือ 80%
+// อสูรเพลิง: เกจความร้อน 0–100 · ร่ายท่าไฟ +8/+12/+16/+20 ตามขั้น (สูบลมเตา +30) · เกิน 70 สกิลแรงขึ้น 25% (อัลติไม่เพิ่ม) · ถึง 100 หลอมละลาย 5 วิ ไม่ใช้มานา เสียเลือด 2%/วิ แล้วเย็นเหลือ 0 · ไม่ร่าย 4 วิลดวิละ 8
+export const HEAT_MAX = 100, HEAT_HOT = 70, HEAT_K = 1.25, MELT_T = 5, MELT_HP = 0.02, HEAT_IDLE = 4, HEAT_DECAY = 8, LAVA_HEAT = 80;
+export const HEAT_GAIN = { S: 8, M: 12, L: 16, U: 20, bellows: 30, vent: 0 };
+export const BURN_MP = 0.03, FIRE_DR = 0.15, BELLOWS_MP = 0.15, BRAND_T = 8, BRAND_K = 1.5, LAVA_T = 15, LAVA_DR = 0.2;   // คืนมานาเมื่อศัตรูติดไฟตาย · ยืนบนไฟลดดาเมจ · สูบลม · ตีตรา · ร่างลาวา
+const HAMMER_K = 2.6, HAMMER_Z = 0.35, WALL_K = 0.5, WALL_BURN = 0.2, VENT_0 = 0.5, VENT_K = 0.03, BRAND_HIT = 1, BRAND_BOOM = 2, BRAND_R = 3, LAVA_BOOM = 2, LAVA_DPS = 0.4, LAVA_BURN = 0.25;   // ตัวคูณพลังสกิลของท่าใหม่
 const BUG = "#9be04a";                                                                     // สีแมลงฝ่ายเรา (ปรสิต ไข่รัง ราชินี)
 const idOf = a => (a.hero && PATHS[a.hero.nation] ? PATHS[a.hero.nation].id : "");
 const dist = (o, q) => Math.hypot(o.x - q.x, o.y - q.y);
@@ -22,6 +28,14 @@ const undead = u => u.tint === "undead" && u.hp > 0;
 const shade = u => u.src && u.src.sum === "shadow" && u.hp > 0;
 const bug = (a, K, x, y, life, name) => { const p = a.hero, u = K.addAlly(a, "slime", name || "แมลงกัด", x, y, 30 + p.lvl * 6, 5 + p.lvl * 2, 3.8, life, BUG); return u; };
 const infect = (a, m, t) => { if (live(m)) m.inf = Math.max(m.inf || 0, a.now + t); };
+const inArc = (m, p, dir, w) => { if (dist(m, p) < 0.5) return true; let da = Math.atan2(m.y - p.y, m.x - p.x) - dir; da = Math.atan2(Math.sin(da), Math.cos(da)); return Math.abs(da) <= w; };
+const cool = a => { a.heat = 0; a.meltOn = false; if (a.buff) a.buff.melt = 0; };                                // เตาเย็น: ความร้อน 0 เลิกหลอมละลาย
+const burning = (a, m) => (m.dot && m.dot.t > 0) || (m.st && m.st.t > 0 && m.st.k === "burn") || m.brandT > a.now;
+const BURN = { id: -5, st: "burn", cc: 0 };                                               // บริบทของไฟที่ไม่ได้มาจากการร่าย (ลาวา เหล็กร้อนระเบิด): ติดสถานะไฟ
+const lava = (a, x, y, r) => {                          // ร่างลาวา: บ่อลาวา 4 วิ (มีได้ 14 บ่อ เก่าสุดหายก่อน) ศัตรูโดนครั้งเดียวทุก 0.5 วิไม่ว่าแตะกี่บ่อ
+  const old = a.zones.filter(z => z.lava); if (old.length >= 14) a.zones.splice(a.zones.indexOf(old[0]), 1); a.lavaX = x; a.lavaY = y;
+  a.zones.push({ type: "fire", x, y, r, life: 4, max: 4, dps: (a.lavaP || 0) * LAVA_DPS, tick: 99, bz: "wall", w: a.lavaW || (a.lavaW = { hit: new Map(), burn: 0 }), lava: 1, cx: BURN });
+};
 
 /* ---------- ท่าในตำรา: c = { p, sk, i, L, lvl, base, tgt, dir, fx, fy, rk, bm, zone, fail, ev, foes, knock, near, want } · คืน false = ใช้ไม่สำเร็จ (ไม่เสียมานา ไม่ติดพัก) ---------- */
 const CAST = {
@@ -139,6 +153,37 @@ const CAST = {
     const p = c.p, u = K.addAlly(a, "spiderq", "ราชินีรัง", p.x + c.fx * 1.6, p.y + c.fy * 1.6, Math.round(K.maxHp(a, p) * 1.5), K.power(a, p) * 1.2, 2.4, 30, BUG);
     u.queen = 1; u.eggT = 1; c.ev("summon", u.x, u.y, 2); K.say(a, u.x, u.y - 2.8, "ราชินีตื่น!", "#c8ff9a");
   },
+  /* ---------- อสูรเพลิง ---------- */
+  hammer(a, K, c) {                                     // ค้อนเตาหลอม: ดาเมจกายภาพ (คิดจากค่าพลังแทนสติปัญญา) ทุบวงหน้า กระเด็น ทิ้งเหล็กหลอม 4 วิ
+    const p = c.p, pw = c.base * K.power(a, p, 1) / Math.max(1e-9, K.power(a, p, (NAT_PH[p.nation] || [1])[0])), x = p.x + c.fx * 1.4, y = p.y + c.fy * 1.4;
+    K.sweep(a, p.x, p.y, 3.4, pw * HAMMER_K, c.dir, 1.05); for (const m of c.foes(3.8)) if (inArc(m, p, c.dir, 1.05)) c.knock(m, 10);
+    c.zone("fire", x, y, 1.8, 4, pw * HAMMER_Z); c.ev("quake", x, y, 2.4); c.ev("blast", x, y, 1.6);
+  },
+  firewall(a, K, c) {                                   // กำแพงเพลิง: ไฟ 7 ท่อนเรียงขวางหน้าเป้า 6 วิ (ท่อนที่ซ้อนกันใช้ตัวนับร่วม ดู ZONE.wall)
+    const t = c.tgt && dist(c.tgt, c.p) < 8 ? c.tgt : null, x = t ? t.x : c.p.x + c.fx * 3, y = t ? t.y : c.p.y + c.fy * 3, w = { hit: new Map(), burn: c.base * WALL_BURN };
+    for (let k = -3; k <= 3; k++) { const sx = x - c.fy * k, sy = y + c.fx * k; c.zone("fire", sx, sy, 0.8, 6, c.base * WALL_K, { tick: 99, bz: "wall", w }); c.ev("blast", sx, sy, 1); }
+    c.ev("firestorm", x, y, 2); K.say(a, x, y - 2.2, "กำแพงเพลิง!", "#ffb070");
+  },
+  vent(a, K, c) {                                       // ระบายเตา: ระเบิดรอบตัวตามความร้อนที่มี แล้วเตาเย็นเหลือ 0 (หลอมละลายอยู่ก็ดับ) · เสียงก้องใช้ความร้อนของครั้งจริง
+    const p = c.p, h = a.echoing ? a.ventH || 0 : a.heat || 0, R = 3.2; if (!a.echoing) { a.ventH = h; cool(a); }
+    K.sweep(a, p.x, p.y, R, c.base * (VENT_0 + VENT_K * h)); c.ev("firestorm", p.x, p.y, R); c.ev("blast", p.x, p.y, R); K.say(a, p.x, p.y - 2.6, `ระบายเตา ${Math.round(h)}!`, "#ffb070");
+  },
+  bellows(a, K, c) {                                    // สูบลมเตา: ดูดไฟบนพื้นของเรารอบตัวเข้าร่าง คืนมานา 15% (ความร้อน +30 ได้ตอนร่ายสำเร็จ ดู RACE.fire.cast)
+    if (a.echoing) return false;
+    const p = c.p, fs = a.zones.filter(z => z.type === "fire" && dist(z, p) < 6 * c.rk); if (!fs.length) return c.fail("ไม่มีไฟบนพื้นให้ดูด");
+    for (const z of fs) { a.zones.splice(a.zones.indexOf(z), 1); if (a.events.length < 50) a.events.push({ type: "blast", x: z.x, y: z.y, size: 0.8 }); }
+    const g = Math.round(manaMax(a.bag, p.lvl) * BELLOWS_MP); mana(a, BELLOWS_MP); c.ev("drain", p.x, p.y, 2.5); K.say(a, p.x, p.y - 2.4, `สูบลมเตา +${g} มานา`, "#7fb8ff");
+  },
+  brand(a, K, c) {                                      // ตีตราเหล็กร้อน: 8 วิ ไฟทุกชนิดเผาแรงขึ้น 50% ตายแล้วระเบิดลามไฟ (ดู RACE.fire)
+    const t = c.tgt && dist(c.tgt, c.p) < 9 ? c.tgt : null; if (!t) return c.fail("ไม่มีเป้าหมาย");
+    if (!t.pvp && !t.pyl) { t.brandT = a.now + BRAND_T; t.brandP = c.base; }
+    K.hit(a, t, c.base * BRAND_HIT, 0, 0); c.ev("crit", t.x, t.y - 0.4, 1.3, c.dir); c.ev("blast", t.x, t.y, 1); K.say(a, t.x, t.y - 2.3, "ตีตราเหล็กร้อน!", "#ff9a4a");
+  },
+  lavaform(a, K, c) {                                   // ร่างลาวา: 15 วิ ยักษ์ลาวา ปะทุตอนแปลง เดินทิ้งลาวา ตีติดไฟ ความร้อนค้าง 80–99 (ดู RACE.fire)
+    if (a.echoing) return false;
+    const p = c.p; a.buff.lava = LAVA_T; a.lavaP = c.base; a.lavaW = { hit: new Map(), burn: c.base * WALL_BURN }; cool(a); a.heat = LAVA_HEAT;
+    K.sweep(a, p.x, p.y, 3.5, c.base * LAVA_BOOM); lava(a, p.x, p.y, 1.6); c.ev("firestorm", p.x, p.y, 3.5); c.ev("form", p.x, p.y, 2.4); K.say(a, p.x, p.y - 3, "ร่างลาวา!", "#ff7a2a");
+  },
 };
 export const cast = (a, K, c, type) => { const f = CAST[type || c.sk.type]; return !!f && f(a, K, c) !== false; };
 
@@ -161,6 +206,13 @@ const ZONE = {
   swarm(a, K, z, dt) {                                  // ฝูงตั๊กแตน: ไล่ตามเป้า เป้าตายกระโดดไปตัวที่ใกล้ที่สุด
     let t = z.tgt; if (!t || !(t.hp > 0) || !a.monsters.includes(t)) { t = null; let bd = 6; for (const m of a.monsters) if (live(m) && dist(m, z) < bd) { bd = dist(m, z); t = m; } z.tgt = t; }
     if (t) { const d = dist(t, z), s = Math.min(d, 9 * dt); if (d > 0.05) { z.x += (t.x - z.x) / d * s; z.y += (t.y - z.y) / d * s; } }
+  },
+  wall(a, K, z) {                                       // ไฟหลายท่อน (กำแพงเพลิง บ่อลาวา): ทุก 0.5 วิเผาศัตรูที่แตะ (ท่อนที่ซ้อนกันไม่ตีซ้ำ) และติดไฟ 3 วิ
+    for (const m of a.monsters) {
+      if (!(m.hp > 0) || dist(m, z) > z.r + 0.4 || z.w.hit.get(m) > a.now) continue;
+      z.w.hit.set(m, a.now + 0.5); K.hit(a, m, z.dps * 0.5, 0, 0);
+      if (m.hp > 0 && z.w.burn > 0 && !m.pvp && !m.pyl && (!m.dot || m.dot.t < 1)) m.dot = { t: 3, tk: 1, d: Math.max(1, z.w.burn) };
+    }
   },
 };
 export const zone = (a, K, z, dt) => { const f = ZONE[z.bz]; return f ? !!f(a, K, z, dt) : false; };
@@ -232,6 +284,48 @@ const RACE = {
     kill(a, K, m) { if (m.inf > a.now && a.allies.length < 60) bug(a, K, m.x, m.y, 20, "แมลงเชื้อ"); },   // ติดเชื้อตายแล้วแตกเป็นแมลงฝ่ายเรา
     noPoison: true,                                                            // เปลือกแข็ง: ติดพิษไม่ได้
   },
+  fire: {
+    tick(a, K, p, dt) {
+      if (a.heatH !== p) { a.heatH = p; cool(a); }                              // ร่างใหม่: เตาเริ่มเย็น
+      a.onFire = a.zones.some(z => (z.type === "fire" || z.type === "meteor") && dist(z, p) < z.r);   // ยืนบนไฟของตัวเอง
+      if (a.onFire) { const mx = manaMax(a.bag, p.lvl); a.mp = Math.min(mx, a.mp + (a.mpCalm ? calmRegen(a.bag, p.lvl) : manaRegen(a.bag, p.lvl)) * dt); }   // เติมเชื้อเพลิง: ฟื้นมานาเร็วขึ้น 2 เท่า
+      if (a.buff.lava > 0) {                                                    // ร่างลาวา: ความร้อนค้าง 80–99 ไม่ล้น · เดินแล้วทิ้งลาวาทุก 1.2 ช่อง
+        a.heat = Math.min(HEAT_MAX - 1, Math.max(a.heat || 0, LAVA_HEAT)); a.meltOn = false; a.buff.melt = 0;
+        if (Math.hypot(p.x - a.lavaX, p.y - a.lavaY) >= 1.2) lava(a, p.x, p.y, 1.2);
+        return;
+      }
+      if (a.meltOn) {                                                           // หลอมละลาย: เสียเลือด 2%/วิ (ไม่ตาย) ครบเวลาแล้วเย็นเหลือ 0
+        if (a.buff.melt > 0) { if (p.hp > 1) p.hp = Math.max(1, p.hp - K.maxHp(a, p) * MELT_HP * dt); }
+        else { cool(a); K.say(a, p.x, p.y - 2.4, "เตาเย็นลง", "#d8c8b8"); }
+        return;
+      }
+      if (a.heat > 0 && a.now - (a.heatT === undefined ? -99 : a.heatT) > HEAT_IDLE) a.heat = Math.max(0, a.heat - HEAT_DECAY * dt);   // ไม่ร่ายท่าไฟ 4 วิ: ค่อย ๆ เย็น
+    },
+    mods(a, p, m) { if (a.heat > HEAT_HOT && !(a.ctx && a.ctx.slot === ULT)) m.skill *= HEAT_K; if (a.onFire) m.taken *= 1 - FIRE_DR; if (a.buff.lava > 0) m.taken *= 1 - LAVA_DR; },   // ร้อนจัด (อัลติไม่เพิ่ม) · ไฟไม่ไหม้เจ้าของ · ร่างลาวา
+    hit(a, K, m, dmg, cx) {
+      const fire = a.proc || a.zt || (cx && cx.st === "burn") || (a.byAlly ? !!(a.hitU && a.hitU.src && a.hitU.src.sum === "fire") : a.buff.lava > 0);
+      if (m.brandT > a.now && fire) dmg *= BRAND_K;                             // ตีตราเหล็กร้อน: ไฟทุกชนิด (สกิล ไฟบนพื้น ไฟติดตัว ทหารไฟ ร่างลาวา) แรงขึ้น 50%
+      if (a.buff.lava > 0 && !a.byAlly && !a.proc && m.hp > 0 && (!m.dot || m.dot.t < 1)) m.dot = { t: 3, tk: 1, d: Math.max(1, (a.lavaP || 0) * LAVA_BURN) };   // ร่างลาวา: ตีทุกครั้งติดไฟ
+      return dmg;
+    },
+    kill(a, K, m) {                                                             // เติมเชื้อเพลิง: ศัตรูที่ติดไฟตายคืนมานา 3% · ตัวที่ตีตราไว้ระเบิดลามไฟ
+      const br = m.brandT > a.now; if (burning(a, m)) mana(a, BURN_MP); if (!br) return; m.brandT = 0;
+      const pw = m.brandP || 0, sv = [a.proc, a.byAlly, a.hitU]; a.proc = true; a.byAlly = false; a.hitU = null;
+      for (const o of a.monsters) if (o !== m && live(o) && dist(o, m) < BRAND_R + 0.4) { K.hit(a, o, pw * BRAND_BOOM, 0, 0); if (o.hp > 0 && (!o.dot || o.dot.t < 1)) o.dot = { t: 4, tk: 1, d: Math.max(1, pw * 0.3) }; }
+      [a.proc, a.byAlly, a.hitU] = sv;
+      a.zones.push({ type: "fire", x: m.x, y: m.y, r: 2.2, life: 4, max: 4, dps: pw * 0.3, tick: 0, cx: BURN });
+      if (a.events.length < 60) a.events.push({ type: "firestorm", x: m.x, y: m.y, size: BRAND_R }); K.say(a, m.x, m.y - 2.4, "เหล็กร้อนระเบิด!", "#ff9a4a");
+    },
+    cast(a, K, i, def) {                                                        // ร่ายท่าไฟสำเร็จ: ร้อนขึ้นตามขั้น · ถึง 100 หลอมละลาย (ร่างลาวาไม่ล้น)
+      if (a.buff.melt > 0) return;
+      const g = def.type in HEAT_GAIN ? HEAT_GAIN[def.type] : HEAT_GAIN[def.tier] || 0; if (!g) return;
+      a.heatT = a.now; a.heat = Math.min(HEAT_MAX, (a.heat || 0) + g);
+      if (a.buff.lava > 0) { a.heat = Math.min(HEAT_MAX - 1, a.heat); return; }
+      if (a.heat >= HEAT_MAX) { const p = a.hero; a.buff.melt = MELT_T; a.meltOn = true; K.say(a, p.x, p.y - 2.8, "หลอมละลาย! สกิลไม่ใช้มานา", "#ff6a2a"); a.events.push({ type: "form", x: p.x, y: p.y, size: 2 }); }
+    },
+    free: a => a.buff.melt > 0,                                                 // หลอมละลาย: ท่าในตำราและอัลติไม่ใช้มานา
+    hud: a => (a.buff.melt > 0 ? ` · หลอม ${Math.ceil(a.buff.melt)} วิ` : ` · ร้อน ${Math.floor(a.heat || 0)}`),   // สั้นไว้ให้พอดีหลอดมานา
+  },
 };
 const raceOf = a => RACE[idOf(a)];
 
@@ -268,3 +362,8 @@ export function onHurt(a, K, m, dmg) { const R = raceOf(a); if (R && R.hurt) dmg
 // ศัตรูที่ยืนในม่านราตรีตีพลาด 40%
 export function miss(a, m) { if (!m || m.x === undefined || !a.zones.length || !inVeil(a, m) || a.rand() >= 0.4) return false; if (a.texts.length < 30) a.texts.push({ x: m.x, y: m.y - 1.6, text: "พลาด!", color: "#c9b2ff", t: 0 }); return true; }
 export const noPoison = a => { const R = raceOf(a); return !!(R && R.noPoison); };
+// ร่ายท่าในตำราหรืออัลติสำเร็จ (หลังหักมานา): ผลของเผ่า เช่นความร้อนของอสูรเพลิง
+export function onCast(a, K, i, def) { const R = raceOf(a); if (R && R.cast) R.cast(a, K, i, def); }
+// ท่าในตำราและอัลติไม่ใช้มานาตอนนี้ไหม (หลอมละลาย) · ข้อความต่อท้ายหลอดมานาบนจอ (ความร้อน)
+export const freeCast = a => { const R = raceOf(a); return !!(R && R.free && R.free(a)); };
+export const hud = a => { const R = raceOf(a); return R && R.hud ? R.hud(a) : ""; };

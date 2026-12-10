@@ -602,11 +602,19 @@ function drawAim(p) {                              // ลากปุ่มส�
 }
 // ร่างราชันย์เงา: ตัวใหญ่ขึ้น ไฟเงาลุกท่วมรอบตัว
 function drawHero(p, A) {
+  if (A === act && p === act.hero && act.buff.lava > 0) return drawLava(p, A);
   if (!(A === act && p === act.hero && act.buff.monarch > 0)) return drawHero0(p, A);
   const s = cam.s, px = Math.round(cam.x + p.x * s), py = Math.round(cam.y + p.y * s), sa = fxl.shadeAura(), t = performance.now();
   for (let j = 0; j < 3; j++) { const L = sa.beds[j], q = s * (1.9 + 0.15 * Math.sin(t / 240 + j * 2)) / 44; ctx.globalAlpha = 0.75; ctx.drawImage(L.canvas, px - L.ox * q, py - L.oy * q - s * (0.2 + j * 0.35), L.w * q, L.h * q); }
   ctx.globalAlpha = 1; ctx.save(); ctx.translate(px, py); ctx.scale(1.3, 1.3); ctx.translate(-px, -py); drawHero0(p, A); ctx.restore();
   ctx.font = `800 ${Math.round(10 * dpr)}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = "#c9b2ff"; const tx = `ราชันย์เงา ${Math.ceil(act.buff.monarch)}`; ctx.strokeText(tx, px, py - s * 3.1); ctx.fillText(tx, px, py - s * 3.1);
+}
+// ร่างลาวา (อัลติอสูรเพลิง): ตัวใหญ่ขึ้น ไอลาวาแดงส้มเต้นรอบตัว
+function drawLava(p, A) {
+  const s = cam.s, px = Math.round(cam.x + p.x * s), py = Math.round(cam.y + p.y * s), t = performance.now();
+  ctx.fillStyle = `rgba(255,${80 + Math.round(40 * Math.sin(t / 150))},20,${0.3 + 0.1 * Math.sin(t / 110)})`; ctx.beginPath(); ctx.ellipse(px, py - s * 0.9, s * 1.1, s * 1.45, 0, 0, 6.283); ctx.fill();
+  ctx.save(); ctx.translate(px, py); ctx.scale(1.35, 1.35); ctx.translate(-px, -py); drawHero0(p, A); ctx.restore();
+  ctx.font = `800 ${Math.round(10 * dpr)}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = "#ffb070"; const tx = `ร่างลาวา ${Math.ceil(act.buff.lava)}`; ctx.strokeText(tx, px, py - s * 3.1); ctx.fillText(tx, px, py - s * 3.1);
 }
 function drawHero0(p, A) {
   const s = cam.s, k = s / 16, now = performance.now(), flip = A.face.x < 0;
@@ -735,6 +743,7 @@ function drawMonster(m, ally) {
   if (m.el && m.elU > act.now) { ctx.fillStyle = EX.ELEMENTS[m.el].color; ctx.beginPath(); ctx.arc(px + 12 * k, py - h - 4 * k, 2.6 * dpr, 0, 6.283); ctx.fill(); }
   if (m.parasite) { ctx.fillStyle = "#9be04a"; ctx.fillRect(px - 2 * dpr, py - h - 9 * k, 4 * dpr, 4 * dpr); }
   if (!ally && (m.inf > act.now || m.debt > act.now || m === act.prey)) { ctx.fillStyle = m === act.prey ? "#ffb46a" : m.debt > act.now ? "#c79bff" : "#c8ff9a"; ctx.fillRect(px + 3 * dpr, py - h - 9 * k, 4 * dpr, 4 * dpr); }   // ตำราเผ่า: เหยื่อที่ตีตรา ติดหนี้ ติดเชื้อ
+  if (!ally && m.brandT > act.now) { ctx.fillStyle = "#ff7a2a"; ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5 * dpr; ctx.strokeRect(px - 7 * dpr, py - h - 10 * k, 5 * dpr, 5 * dpr); ctx.fillRect(px - 7 * dpr, py - h - 10 * k, 5 * dpr, 5 * dpr); }   // ตีตราเหล็กร้อน (อสูรเพลิง)
   if (!ally && m.rsI > act.now) { const x = px - 12 * k, y = py - h - 8 * k, r = 3.4 * dpr; ctx.fillStyle = "#b9c4d8"; ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y - r); ctx.lineTo(x + r, y + r * 0.2); ctx.lineTo(x, y + r * 1.5); ctx.lineTo(x - r, y + r * 0.2); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // ไอคอนโล่: บอสต้านท่าที่ใช้ซ้ำ −20%
   if (!ally && m.wind > 0 && !m.pvp && HN.msOn(act.bag.h, "per", 0)) { const t = performance.now() / 90, r = (3 + Math.sin(t)) * dpr; ctx.fillStyle = "rgba(255,200,90,.35)"; ctx.beginPath(); ctx.arc(px, py - h * 0.55, r * 2.2, 0, 6.283); ctx.fill(); ctx.fillStyle = "#ffe07a"; ctx.beginPath(); ctx.arc(px, py - h * 0.55, r, 0, 6.283); ctx.fill(); }   // ตาเห็นจุดอ่อน
   const bw = Math.round(18 * s / 16), bx = px - bw / 2, by = py - h - 5 * k;
@@ -1780,7 +1789,7 @@ function renderHud() {
   setT($("hudhp"), "t", `${Math.ceil(p.hp)} / ${mh}`, v => { $("hudhp").textContent = v; });
   { const fo = BK.furyOn(act), fu = Math.floor(act.fury || 0);                                   // ร่างอสูร: หลอดนี้เป็นความคลั่งแทนมานา
     $("mpbar").firstChild.style.width = Math.max(0, Math.min(1, fo ? fu / BK.FURY_MAX : act.mp / mm)) * 100 + "%"; setT($("mpbar"), "fu", fo ? 1 : 0, v => $("mpbar").classList.toggle("fury", !!v));
-    setT($("hudmp"), "t", fo ? `ความคลั่ง ${fu} / ${BK.FURY_MAX}` : `มานา ${Math.floor(act.mp)} / ${mm}${fu && BK.furyRace(act) ? ` · คลั่ง ${fu}` : ""}`, v => { $("hudmp").textContent = v; }); }
+    setT($("hudmp"), "t", fo ? `ความคลั่ง ${fu} / ${BK.FURY_MAX}` : `มานา ${Math.floor(act.mp)} / ${mm}${fu && BK.furyRace(act) ? ` · คลั่ง ${fu}` : ""}${BK.hud(act)}`, v => { $("hudmp").textContent = v; }); }
   $("xpbar").firstChild.style.width = Math.min(100, p.xp / xpNeed(p.lvl) * 100) + "%";
   const tr = troopsOut(act), sums = act.allies.filter(u => u.src).length;
   setT($("hudbag"), "t", `${ic("gold")}<b>${Math.floor(B.gold)}</b>${tr ? ` ${ic("troop")}<b>${tr}</b>` : ""}${sums ? ` ${ic("skill")}<b>${sums}</b>` : ""}${act.stored ? ` · เงาในร่าง <b>${act.stored}</b>` : ""}${act.fell ? ` · เงาล้ม <b>${act.fell}</b>` : ""}`, v => { $("hudbag").innerHTML = v; });

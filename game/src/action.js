@@ -27,6 +27,7 @@ const HABITAT = {
 };
 
 const HARD_HP = 3, HARD_DMG = 3.2;               // ความยากของสัตว์ประหลาดทั่วไป (เดิม 1 และ 1.2)
+const METEOR_K = 1.3;                             // พายุไฟจากฟ้า (อัลติอสูรเพลิง): แรงลูกไฟแต่ละลูก × พลังสกิล (ตกทุก 0.3 วิ นาน 6 วิ)
 // มอนเลเวลสูงถึกและแรงขึ้นทวีคูณ ให้ทันผู้กล้าที่โตทั้งจากเลเวล อุปกรณ์ และสกิล: เลเวล 10 ลงไปเท่าเดิม · 30 เลือด 2.4 เท่า · 60 เลือด 6 เท่า · ตีแรงขึ้น 2% ต่อเลเวล
 export const lvHp = L => (L <= 10 ? 1 : 1 + 0.06 * (L - 10) + 0.0016 * (L - 10) * (L - 10)), lvDmg = L => Math.max(1, 1 + 0.02 * (L - 10));
 // ความแรงของมอนทั่วไปตามเลเวล (เดิมโต 30% ต่อเลเวล ผู้เล่นเลือดไม่ทัน ลดเหลือ 24%)
@@ -113,7 +114,7 @@ const M = (a, p) => {
 // บัฟจากสกิลที่เลือกแขนงไว้ยังทำงานอยู่ไหม (ดูจากคีย์บัฟที่สกิลนั้นตั้ง)
 const bmOn = (a, b) => b.keys.some(k => (k === "guard" ? a.guard : a.buff[k]) > 0);
 // ค่ามานาของสกิลช่อง i หลังหักแขนงประหยัดมานา
-const costOf = (a, i, def, L) => { const lv = a.hero ? a.hero.lvl : 1; if (i !== CLS && def.fu !== undefined && BK.furyOn(a)) return 0; return Math.round((i === CLS ? clsMp(L, lv) : skMp(def, L, lv)) * (brMods(a.bag, i, def.type).mp ? 0.7 : 1)); };
+const costOf = (a, i, def, L) => { const lv = a.hero ? a.hero.lvl : 1; if (i !== CLS && def.fu !== undefined && BK.furyOn(a)) return 0; if (i !== CLS && BK.freeCast(a)) return 0; return Math.round((i === CLS ? clsMp(L, lv) : skMp(def, L, lv)) * (brMods(a.bag, i, def.type).mp ? 0.7 : 1)); };
 const furyOf = (a, i, def) => (i !== CLS && def && def.fu !== undefined && BK.furyOn(a) ? Math.round(def.fu * (brMods(a.bag, i, def.type).mp ? 0.7 : 1)) : 0);   // ร่างอสูร: ค่าความคลั่งของท่า
 const KLIST = ["weapon", "helm", "armor", "gloves", "boots", "charm"];
 // ของที่ตกจากศัตรู: แรงค์สุ่มตามตารางของแหล่งที่มา (common elite boss gift relic) ประเภทสุ่มตามช่อง
@@ -957,7 +958,7 @@ function pathSkill(a, i) {
         a.army.push(u); const al = fieldUnit(a, u, p.x + fx * 1.5 + (k ? -fy : fy) * 0.9, p.y + fy * 1.5 + (k ? fx : -fx) * 0.9); ev("flame", al.x, al.y - 0.4, 1.4); }
       say(a, p.x, p.y - 2.4, "อสูรเพลิงรับใช้!", "#ffb070"); break;
     }
-    case "meteor": { const zx = tgt ? tgt.x : p.x + fx * 4, zy = tgt ? tgt.y : p.y + fy * 4; zone("meteor", zx, zy, 6, 6, base * 1.3); scorch(a, zx, zy, 6, base * 3); ev("firestorm", zx, zy, 4); break; }
+    case "meteor": { const zx = tgt ? tgt.x : p.x + fx * 4, zy = tgt ? tgt.y : p.y + fy * 4; zone("meteor", zx, zy, 6, 6, base * METEOR_K); scorch(a, zx, zy, 6, base * 3); ev("firestorm", zx, zy, 4); break; }
     /* ---------- มังกร: ร่างมนุษย์ ---------- */
     case "breath": sweep(a, p.x, p.y, 6, base * 2.5, dir, 0.6); ev("flame", p.x, p.y - 0.4, 6, dir); break;
     case "tail": sweep(a, p.x, p.y, 3.2, base * 1.8); for (const m of foes(3.6)) knock(m, 11); ev("roar", p.x, p.y, 3.2); break;
@@ -1296,6 +1297,7 @@ function tryCast(a, i) {
     if (fu && def.type !== "execute" && !(a.buff.bmoon > 0)) a.fury = Math.max(0, (a.fury || 0) - fu);   // จันทร์เลือด: ความคลั่งไม่ลด
     a.mp = Math.max(0, a.mp - pay); if (r.cycle) a.mp = Math.min(manaMax(a.bag, p.lvl), a.mp + cost * 0.08 * Math.min(2, r.cycle));
     if (i === CLS && r.echo && a.rand() < 0.25) { a.skillCd = 0; say(a, p.x, p.y - 2.6, "สะท้อนเวท!", "#c9a8ff"); } }
+  if (i !== CLS) BK.onCast(a, K, i, def);           // ตำราเผ่า: ผลหลังร่ายสำเร็จ (ความร้อนของอสูรเพลิง)
   mastery(a, i, 1); return true;
 }
 const NO_ECHO = { execute: 1, swap: 1, firesol: 1, devour: 1, leap: 1, hiveswap: 1, twin: 1, wolfking: 1, queen: 1, nightstorm: 1 };
