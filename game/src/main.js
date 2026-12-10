@@ -34,6 +34,7 @@ import { regions, regionAt, SURFACE, UNDER, SURVEY_COST, surveyed, RSIZE } from 
 import { corps, STANCES, MOUNT_COST, MERC_COST, MERC_DAYS, itemValue } from "./corps.js";
 import { saga, CATA_YEAR, CHAMP_COST, CHAMP_SKILLS, champsOf, champLimit } from "./saga.js";
 import { buildArt, HOUSE, STORE, CASTLE, CAMP, WONDER } from "./art.js";
+import { tierArt, farmTier } from "./tierart.js";
 import { createNet } from "./net.js";
 import { ZONES, ZONE_SIDE, zoneCount } from "./zone.js";
 import { GOODS, GOOD_IDS, TAXES, SMITH, SHOP, price, capacity, hasMarket, feastCost, BANK_K, nameOf as dealName } from "./economy.js";
@@ -288,6 +289,7 @@ function draw(c) {
     } else if (b.type === "farm") {
       const st = SEASONS[season].farm === 0 ? 4 : Math.min(3, Math.floor(b.growth / 25));
       ctx.drawImage(art.farms, st * 16, 0, 16, 16, SX(b.x), SY(b.y), SX(b.x + 1) - SX(b.x), SY(b.y + 1) - SY(b.y));
+      if (lv(b) > 1) ctx.drawImage(farmTier(lv(b)), SX(b.x), SY(b.y - 0.5), SX(b.x + 1) - SX(b.x), SY(b.y + 1) - SY(b.y - 0.5));       // ไร่ขั้น 2–3: รั้ว ขอบหิน ร่องน้ำ หุ่นไล่กา
     } else ents.push({ y: b.y + 1, b });
   }
   for (const nat of sim.nations) { if (nat.dormant) continue;
@@ -322,14 +324,13 @@ function draw(c) {
         const b = e.b, A = art.nations[b.nation];
         if (b.type === "site") stamp(art.site, Math.min(2, Math.floor(b.progress / BUILD[b.kind].work * 3)) * 30, 30, b.x + 0.5, b.y + 1.05);
         else if (b.town) stamp(frontierArt("town", sim.nations[b.nation].color), 0, 48, b.x + 0.5, b.y + 1.05);
-        else { let at;
-          if (FRONT.has(b.type)) { const im = frontierArt(artKind(b), sim.nations[b.nation].color); at = stamp(im, 0, im.width, b.x + 0.5, b.y + 1.05); }
-          else if (b.type === "store") at = stamp(A.store, 0, STORE.w, b.x + 0.5, b.y + 1.05);
-          else if (b.type === "camp") at = stamp(A.camp, 0, CAMP.w, b.x + 0.5, b.y + 1.05);
+        else { let at; const col = sim.nations[b.nation].color, T = (im, kind, v) => tierArt(im, kind, lv(b), col, v), put = im => stamp(im, 0, im.width, b.x + 0.5, b.y + 1.05);   // อัปเกรดแล้วรูปร่างอาคารโตขึ้นตามขั้น (tierart.js)
+          if (FRONT.has(b.type)) put(T(frontierArt(artKind(b), col), artKind(b)));
+          else if (b.type === "store") put(T(A.store, "store"));
+          else if (b.type === "camp") put(T(A.camp, "camp"));
           else if (b.type === "wonder") at = stamp(A.wonder, 0, WONDER.w, b.x + 0.5, b.y + 1.05);
-          else if (A.eco[b.type]) at = stamp(A.eco[b.type], 0, ECO.w, b.x + 0.5, b.y + 1.05);
-          else { at = stamp(A.house[b.id % HOUSE.n], 0, HOUSE.w, b.x + 0.5, b.y + 1.05); if (!town || town.awake.has(b.id)) lit(at, HOUSE.win); }   // บ้านที่ทุกคนหลับแล้วปิดไฟ
-          if (lv(b) > 1 && !b.broken) dressUp(b, at, k); }
+          else if (A.eco[b.type]) put(T(A.eco[b.type], b.type));
+          else { const v = b.id % HOUSE.n, im = T(A.house[v], "house", v); at = put(im); if (!town || town.awake.has(b.id)) lit(at, im.win || HOUSE.win); } }   // บ้านที่ทุกคนหลับแล้วปิดไฟ
         if (b.type !== "site") badge(b);
       }
     }
@@ -509,21 +510,6 @@ function snowCap(im, sx, sw) {
   g.clearRect(0, 0, sw, im.height); g.putImageData(out, 0, 0); m.set(sx, c); return c;
 }
 // อาคารขั้น 2 มีรั้วไม้กับกระถางดอกไม้ ขั้น 3 ฐานหินก่ออิฐและธงประจำเผ่า (มองแวบเดียวรู้ว่าเมืองไหนโตกว่า)
-function dressUp(b, at, k) {
-  const [px, py, w, h] = at, L = lv(b), R = (x, y, ww, hh, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(ww), Math.ceil(hh)); };
-  const bx = px + w * 0.06, bw = w * 0.88, base = py + h;
-  if (L >= 3) {                                   // ฐานหิน และธงบนเสา
-    R(bx, base - 3 * k, bw, 3 * k, "#2a2622"); R(bx + k * 0.5, base - 2.5 * k, bw - k, 2 * k, "#8d8a84");
-    for (let x = bx + k; x < bx + bw - k; x += 4 * k) R(x, base - 2.5 * k, k * 0.5, 2 * k, "#5e5a54");
-    R(bx + k * 0.5, base - 1.5 * k, bw - k, k * 0.4, "#5e5a54");
-    const fx = px + w * 0.86, fy = py - 2 * k, col = sim.nations[b.nation].color, wv = Math.sin(performance.now() / 300 + b.id) > 0 ? k : 0;
-    R(fx, fy, k, 9 * k, "#2a1c10"); R(fx + k, fy, 5 * k, 3.5 * k, "#14120c"); R(fx + k, fy + 0.5 * k, 4.5 * k, 2.5 * k, col); R(fx + 4.5 * k, fy + 0.5 * k + wv, k, 2.5 * k - wv, col); R(fx + k, fy + 0.5 * k, 4.5 * k, 0.6 * k, "#fff6");
-  } else {                                        // รั้วไม้เตี้ยหน้าอาคาร และกระถางดอกไม้
-    R(bx, base - 2.2 * k, bw, 0.8 * k, "#6a4426");
-    for (let x = bx; x < bx + bw; x += 3 * k) { R(x, base - 3.2 * k, k, 3.2 * k, "#3a2412"); R(x, base - 3.2 * k, k * 0.6, 3 * k, "#9a6a3a"); }
-    R(px + w * 0.2, base - 4 * k, 3 * k, 1.2 * k, "#6a4426"); R(px + w * 0.2, base - 5 * k, k, k, "#ff6a8a"); R(px + w * 0.2 + 2 * k, base - 5 * k, k, k, "#ffd24a");
-  }
-}
 function badge(b) {
   const s = cam.s, px = cam.x + (b.x + 0.5) * s, top = cam.y + (b.y - (b.type === "farm" ? 0.1 : 1.45)) * s, L = lv(b);
   if (L > 1) {

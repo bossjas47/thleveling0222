@@ -251,6 +251,8 @@ function house(color, variant) {
   });
 }
 
+// ชุดเครื่องมือวาดอาคาร ให้ tierart.js ใช้วาดส่วนต่อเติมของอาคารขั้น 2 และ 3 ในลายเส้นเดียวกัน
+export const KIT = { cottage, bricks, barrel, crate, fence, yard, banner, groundShadow: (p, cx, y, rx, ry) => groundShadow(p, cx, y, rx, ry), roofRamp, HOUSES, STONE, PLASTER, TIMBER, SLATE, SHINGLE, CLAY, STRAW, DIRT, GLASS, LIT };
 export const STORE = { w: 46, h: 42 };
 function store(color) {
   const B = roofRamp(color);
