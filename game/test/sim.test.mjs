@@ -1076,7 +1076,7 @@ console.log("ผ่าน");
     ok(SK.skUp(bag, 0) && SK.skLv(bag, 0) === 2 && SK.skPts(bag) === 0 && SK.skWhy(bag, 0) === "แต้มสกิลไม่พอ", "อัปสกิลผิด");
     h.lvls = 8; ok(SK.skPts(bag) === 8 && SK.skUp(bag, 1) && SK.skUp(bag, 2) && !SK.skUp(bag, 3), "ปลดช่องตามเลเวลจักรพรรดิผิด");
     h.spb = 30; for (let k = 0; k < 20; k++) SK.skUp(bag, 0); ok(SK.skLv(bag, 0) === SK.SK_MAX, "ระดับต้องไม่เกิน 10");
-    ok(Math.abs(SK.skPow(1) - 0.8) < 1e-9 && SK.skPow(6) > SK.skPow(5) * 1.1 && SK.skCdK(10) < SK.skCdK(9) * 0.85 && SK.skMp({ tier: "U" }, 1, 60) === 90 && SK.skMp({ tier: "U" }, 3, 60) === 81, "ผลตามระดับสกิลผิด");
+    ok(Math.abs(SK.skPow(1) - 0.8) < 1e-9 && SK.skPow(6) > SK.skPow(5) * 1.1 && SK.skCdK(10) < SK.skCdK(9) * 0.93 && SK.skMp({ tier: "U" }, 1, 60) === 90 && SK.skMp({ tier: "U" }, 3, 60) === 81, "ผลตามระดับสกิลผิด");
     bag.gold = 100; ok(SK.skReset(bag) && bag.gold === 0 && SK.skLv(bag, 0) === 1 && SK.skPts(bag) === 1 + 8 + 30, "ล้างแต้มสกิลผิด");
     ok(SK.manaMax(bag, 1) === 140 && SK.manaMax(bag, 11) === 170, "มานาสูงสุดผิด");
     const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50, as: { 0: 3, 3: 2 }, books: 2, rs: { 3: ["nova"] }, runes: {} } }; SK.skSync(old);
@@ -1085,7 +1085,7 @@ console.log("ผ่าน");
   { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk === 1 && 1 + m.phys > 2.4 && 1 + m.phys < 2.8, `ทุ่มพลัง 180 แต้มต้องได้กายภาพราว 2.6 เท่า (${m.phys})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
   let k = 1; for (let i = 0; i < 31; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
   { // รีเวิร์กค่าสถานะ: ลดทอน 3 ช่วง · ลงหลายค่าพร้อมกัน · ล้างฟรีครั้งเดียว · ขีดทะลุ · ความเร็วไม่ตัน
-    ok(HN.eff(60) === 60 && Math.abs(HN.eff(150) - 123) < 1e-9 && Math.abs(HN.eff(250) - 168) < 1e-9, "ลดทอนผิด");
+    ok(HN.eff(60) === 60 && Math.abs(HN.eff(150) - 123) < 1e-9 && Math.abs(HN.eff(250) - 148) < 1e-9, "ลดทอนผิด");
     const b4 = { gold: 0, items: [], eq: {} }, h4 = HN.H(b4); h4.lvls = 100;
     ok(!h4.frR && HN.addStats(b4, { agi: 100, str: 50 }) && HN.statLeft(h4) === 150 && !HN.addStats(b4, { int: 151 }) && !HN.addStats(b4, { int: -1, per: 5 }) && h4.st.int === 0, "ลงแต้มหลายค่าผิด");
     ok(HN.msOn(h4, "agi", 1) && !HN.msOn(h4, "agi", 2) && HN.msOn(h4, "str", 0) && !HN.msOn(h4, "per", 0), "ขีดทะลุผิด");
@@ -1696,7 +1696,7 @@ console.log("ผ่าน");
     a.now += 31; a.genAt = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(a.allies.some(u => u.gen === 0), "ขุนพลฟื้นหลัง 30 วินาที");
     // ร่างราชันย์เงา
     const atk0 = ACT.heroMods(a, p).atk; for (const u of a.allies) if (u.gen !== undefined) u.mvT = 9; a.bag.h.ul = 0; a.bag.h.sl[9] = 5; cast(a, 9);   // ตำราเผ่า: บัลลังก์ราตรีย้ายไปเป็นอัลติ (ช่อง 9)
-    ok(a.buff.monarch > 20 && a.buff.domain > 20 && Math.abs(ACT.heroMods(a, p).atk / atk0 - 1.4) < 0.01, "ร่างราชันย์ต้องแรงขึ้น 40%");
+    ok(a.buff.monarch > 20 && a.buff.domain > 20 && Math.abs(ACT.heroMods(a, p).atk / atk0 - 1.15) < 0.01, "ร่างราชันย์ต้องแรงขึ้น 15%");
     ok(a.allies.filter(u => u.gen !== undefined).every(u => u.mvT <= 0.1), "ร่างราชันย์รีเซ็ตท่าขุนพล");
     // ปลดขุนพล
     ok(ACT.genRelease(a, 1) && ACT.gensOf(a.bag).length === 2 && !a.allies.some(u => u.gen === 2), "ปลดขุนพลแล้วเหลือ 2 ตน เลขเรียงใหม่");
