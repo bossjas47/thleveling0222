@@ -31,7 +31,8 @@ import { ECO } from "./art.js";
 import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
-import { createAction, enter, leave, escort, special, slotInfo, wslot, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
+import * as SW from "./sword.js";
+import { createAction, enter, leave, escort, special, slotInfo, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded } from "./society.js";
 import { ic, iconURL } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
@@ -1780,7 +1781,7 @@ function useRef(r, aim) {
 // กดค้างที่ปุ่ม = ดูรายละเอียดสกิล (ปล่อยแล้วไม่ใช้)
 function showTip(r) {
   const R = LD.refOf(r, SK.CLS), inf = R && infoRef(r); if (!inf || !inf.def) return; const d = inf.def; let t;
-  if (R.kind === "w") t = `<b>${d.name}</b> · ${CLASSES[act.hero.cls].name} ท่า ${R.i + 1}${d.ult ? " (ท่าไม้ตาย)" : ""}<br>${d.desc}<br><i>มานา ${inf.mp} (${SK.TIER_TH[SK.wsTier(d)]}) · พัก ${d.cd} วิ${d.st ? ` · ใส่สถานะ${STATUS[d.st].name}` : ""}</i>`;
+  if (R.kind === "w") t = `<b>${d.name}</b> · ${CLASSES[act.hero.cls].name} ท่า ${R.i + 1}${d.sp ? " (สกิลพิเศษ)" : d.ult ? " (ท่าไม้ตาย)" : ""}${inf.set ? ` · ${SW.SETS[inf.set].name}` : ""}<br>${d.desc}<br><i>${swCost(d, inf.mp)} · พัก ${d.cd} วิ${d.st ? ` · ใส่สถานะ${STATUS[d.st].name}` : ""}</i>`;
   else if (R.kind === "t") t = `<b>${d.name}</b> · ทักษะฝึกฝน ${inf.L ? `Lv${inf.L}/3` : "(ยังไม่ปลด)"}<br>${d.desc}<br><i>${inf.mp ? `มานา ${inf.mp} · ` : ""}พัก ${inf.max} วิ · ฝึกจาก: ${TRN.TRAIN[inf.id].from}</i>`;
   else { const L = inf.L, Lx = Math.max(1, L), desc = R.kind === "cls" ? CLS_DESC[d.type] || "" : d.desc || "";
     t = `<b>${d.name}</b> · ${L ? `ระดับ ${L}/${SK.SK_MAX}` : "ยังไม่ได้เรียน"}<br>${desc}<br><i>${inf.fu ? `ความคลั่ง ${inf.fu}` : `มานา ${inf.mp}${d.tier ? ` (${SK.TIER_TH[d.tier]})` : ""}`}${d.cd ? ` · พัก ${Math.round(d.cd * SK.skCdK(Lx) * 10) / 10} วิ` : ""}</i>`; }
@@ -1894,6 +1895,8 @@ function heroUiInit() {
 }
 let badgeAt = 0, badges = { char: 0, skill: 0, army: 0, adv: 0 }, rallyOpen = false, cmdOpen = false, cmdAuto = 0;
 const setT = (o, k, v, f) => { if (o["_" + k] !== v) { o["_" + k] = v; f(v); } };
+// ค่าใช้ท่าของชุดดาบ: มานา / ถังเลือด / เลือด / ความร้อน
+const swCost = (d, mp) => d.pas ? "PASSIVE · ทำงานเอง" : d.blood ? `ถังเลือด ${d.blood}` : d.heat ? `ความร้อน ${d.heat}` : d.hp ? `เลือด ${Math.round(d.hp * 100)}%` : `มานา ${mp} (${SK.TIER_TH[SK.wsTier(d)]})`;
 function skBtn(b, inf, pal, lockT, canUp) {
   if (!b._built) { b._built = 1; b.innerHTML = `<i class="ico"></i><i class="cdv"></i><b class="cdt"></b><b class="nm"></b><em class="mp"></em><u class="up">+</u>`; }
   const [ico, cdv, cdt, nm, mp, up] = b.children, def = inf.def, lock = !inf.open, cd = Math.max(0, inf.cd || 0);
@@ -1903,8 +1906,8 @@ function skBtn(b, inf, pal, lockT, canUp) {
   b._pc = cd;
   setT(b, "cdf", cd > 0 && b._max > 0 ? Math.min(1, cd / b._max).toFixed(2) : "0", v => cdv.style.setProperty("--cd", v));
   setT(b, "cdt", lock ? lockT : cd > 0 ? (cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd))) : "", v => { cdt.textContent = v; });
-  setT(b, "st", (lock ? "L" : "") + (!lock && (inf.fu ? inf.fu > (act.fury || 0) : inf.mp > act.mp) ? "M" : "") + (inf.on ? "O" : "") + (inf.fu ? "F" : ""), v => { b.classList.toggle("lock", v.includes("L")); b.classList.toggle("nomp", v.includes("M")); b.classList.toggle("on", v.includes("O")); b.classList.toggle("fu", v.includes("F")); });
-  setT(b, "mpv", lock || !(inf.fu || inf.mp) ? "" : String(inf.fu || inf.mp), v => { mp.textContent = v; mp.style.display = v ? "" : "none"; });
+  setT(b, "st", (lock ? "L" : "") + (!lock && (inf.fu ? inf.fu > (act.fury || 0) : inf.mp > act.mp || inf.lack) ? "M" : "") + (inf.on || inf.chg ? "O" : "") + (inf.fu ? "F" : ""), v => { b.classList.toggle("lock", v.includes("L")); b.classList.toggle("nomp", v.includes("M")); b.classList.toggle("on", v.includes("O")); b.classList.toggle("fu", v.includes("F")); });
+  setT(b, "mpv", lock || !(inf.fu || inf.mp || (def && (def.blood || def.heat))) ? "" : String(inf.fu || inf.mp || def.blood || def.heat), v => { mp.textContent = v; mp.style.display = v ? "" : "none"; });
   setT(b, "upv", canUp ? 1 : 0, v => { up.style.display = v ? "block" : "none"; });
 }
 function renderHud() {
@@ -1918,6 +1921,10 @@ function renderHud() {
   { const fo = BK.furyOn(act), fu = Math.floor(act.fury || 0);                                   // ร่างอสูร: หลอดนี้เป็นความคลั่งแทนมานา
     $("mpbar").firstChild.style.width = Math.max(0, Math.min(1, fo ? fu / BK.FURY_MAX : act.mp / mm)) * 100 + "%"; setT($("mpbar"), "fu", fo ? 1 : 0, v => $("mpbar").classList.toggle("fury", !!v));
     setT($("hudmp"), "t", fo ? `ความคลั่ง ${fu} / ${BK.FURY_MAX}` : `มานา ${Math.floor(act.mp)} / ${mm}${fu && BK.furyRace(act) ? ` · คลั่ง ${fu}` : ""}${BK.hud(act)}`, v => { $("hudmp").textContent = v; }); }
+  { const g = swGauge(act), b = $("ssbar");                                                      // เกจกลไกของชุดดาบ (จังหวะ ชาร์จ ถังเลือด ความร้อน ฯลฯ)
+    setT(b, "k", g ? g.key : "", v => { b.style.display = v ? "block" : "none"; if (g) b.style.setProperty("--gc", g.color); });
+    if (g) { b.firstChild.style.width = Math.max(0, Math.min(1, g.v / g.max)) * 100 + "%"; setT(b, "on", g.on ? 1 : 0, v => b.classList.toggle("on", !!v));
+      setT($("hudss"), "t", `${g.en} · ${g.name} ${g.max > 10 ? Math.floor(g.v) : Math.round(g.v * 10) / 10}/${g.max}`, v => { $("hudss").textContent = v; }); } }
   $("xpbar").firstChild.style.width = Math.min(100, p.xp / xpNeed(p.lvl) * 100) + "%";
   const tr = troopsOut(act), sums = act.allies.filter(u => u.src).length;
   setT($("hudbag"), "t", `${ic("gold")}<b>${Math.floor(B.gold)}</b>${tr ? ` ${ic("troop")}<b>${tr}</b>` : ""}${sums ? ` ${ic("skill")}<b>${sums}</b>` : ""}${act.stored ? ` · เงาในร่าง <b>${act.stored}</b>` : ""}${act.fell ? ` · เงาล้ม <b>${act.fell}</b>` : ""}`, v => { $("hudbag").innerHTML = v; });
@@ -1926,7 +1933,7 @@ function renderHud() {
     SLOT_IDS.forEach((id, k) => { const r = k === 4 ? L.u : L.s[s][k], b = $(id), R = LD.refOf(r, SK.CLS), inf = R && infoRef(r);
       setT(b, "w", R && R.kind === "w" ? 1 : 0, v => b.classList.toggle("w", !!v));
       if (!inf) return skBtn(b, { def: null, open: false, cd: 0, mp: 0 }, 7, R && R.ult && SK.hasSk(p.nation, SK.ULT) ? (E < SK.SK_REQ[SK.ULT] ? `ลว.${SK.SK_REQ[SK.ULT]}` : "เลือก") : "ว่าง", false);
-      skBtn(b, inf, R.kind === "path" ? p.nation : 7, R.kind === "t" ? "ล็อก" : R.kind === "w" ? `ลว.${WS_REQ[R.i]}` : E < SK.SK_REQ[R.i] ? `ลว.${SK.SK_REQ[R.i]}` : "เรียน", R.kind !== "w" && R.kind !== "t" && !SK.skWhy(B, R.i, p.nation)); });
+      skBtn(b, inf, R.kind === "path" ? p.nation : 7, R.kind === "t" ? "ล็อก" : R.kind === "w" ? (inf.sp ? `อว.${SW.SP_WL}` : `ลว.${WS_REQ[R.i]}`) : E < SK.SK_REQ[R.i] ? `ลว.${SK.SK_REQ[R.i]}` : "เรียน", R.kind !== "w" && R.kind !== "t" && !SK.skWhy(B, R.i, p.nation)); });
     const b = $("bSet"), alt = altCls(), nx = alt ? CLASSES[act.wcls ? act.base : alt] : null;                    // ปุ่มชุด: บอกชุดที่ใช้อยู่และอาวุธที่จะสลับไป
     setT(b, "t", `${s}|${nx ? nx.name : ""}`, () => { b.innerHTML = `<i class="cdv"></i><b>ชุด ${s + 1}</b><small>⇄ ${nx ? nx.name : `ชุด ${2 - s}`}</small>`; });
     setT(b, "cd", act.swapCd > 0 ? Math.min(1, act.swapCd / SWAP_CD).toFixed(2) : "0", v => b.style.setProperty("--cd", v)); }
@@ -2184,6 +2191,7 @@ function gearDetail(body, B, it, slot) {
   d.innerHTML = `<div class="hd">${gearIc(it, 54)}<div><b>${gName(it)}</b><span>${KINDS[it.slot]}${T ? ` แบบ${T.name}` : ""} · ${RARITY[it.q].name} · เลเวลของ ${it.lvl}${worn ? " · <b style='color:#7dff9a'>ใส่อยู่</b>" : ""}</span></div></div>`
     + `<table class="gtab"><tr><th>ค่าพลัง</th><th>ชิ้นนี้</th>${worn ? "" : `<th>${cur ? "ที่ใส่อยู่" : "ช่องนี้ว่าง"}</th><th>ถ้าใส่</th>`}</tr>${GST.map(([k, n]) => { const a = HN.itemStat(it, k), b = cur ? HN.itemStat(cur, k) : 0, df = a - b; if (!a && !b) return ""; return `<tr><td>${n}</td><td>+${a}</td>${worn ? "" : `<td>${b ? `+${b}` : "<span class='z'>-</span>"}</td><td class="${df > 0 ? "u" : df < 0 ? "d" : "z"}">${df > 0 ? "▲ +" : df < 0 ? "▼ " : ""}${df || "เท่าเดิม"}</td>`}</tr>`; }).join("")}</table>`
     + (LGD.legOf(it) ? `<p><b style="color:#ffb23a">อาวุธตำนาน:</b> ${LGD.legOf(it).text}<br><i style="color:#c8c0a8">${LGD.legOf(it).lore}</i></p>` : it.slot === "weapon" && GR.VNAMES[it.ty] ? `<p><b>แบบ:</b> ${GR.varOf(it).name} — ${GR.varOf(it).desc}</p>` : "")
+    + swArtLine(it)
     + `<p><b>ค่าเสริม:</b> ${fx.length ? fx.join(" · ") : "ไม่มี (แรงค์ D ขึ้นไปสุ่มได้ 1-3 อย่าง)"}${cur ? `<br><b>ชิ้นที่ใส่อยู่:</b> ${GR.fxLines(cur).join(" · ") || "ไม่มีค่าเสริม"}` : ""}</p>`
     + `<p><b>พลังพิเศษ ★:</b> ${sp ? `${sp.name} — ${sp.text(sp.val)}` : T ? `${GR.SPECIALS[T.sp].name} (ปลดเมื่อเป็นแรงค์ A ขึ้นไป) — ${GR.SPECIALS[T.sp].text(GR.SPECIALS[T.sp].v[0])}` : "ไม่มี"}</p>`
     + `<p><b>ตีบวก:</b> ${it.up ? `+${it.up} (ค่าพลัง +${it.up * 8}%)` : "ยังไม่ได้ตีบวก"} · <b>อัญมณี:</b> ${it.gem ? HN.GEMS[it.gem][0] : "ช่องว่าง"}${S ? ` · <b>ชุด${S.name}:</b> ${S.desc}` : ""}</p>`
@@ -2400,18 +2408,23 @@ const HPAGE = {
     if (P.book) body.appendChild(hmCard(skillIcon(P.skills[0].type, p.nation), p.nation, `ตำรา${P.race}`, `<span class="lv">${P.skills.length} ท่า · อัลติเลือก 1 ใน 2</span>`, `${P.book.sig}<br><b>คืนมานา</b> ${P.book.mana}<br><b>ติดตัว</b> ${P.book.pas}<br><small>ท่าที่ 5-8 และอัลติใส่ปุ่มได้ที่เมนู > ปุ่ม</small>`, null));
     for (const i of SK.slotsOf(p.nation)) body.appendChild(i === SK.ULT && SK.ultOf(h) < 0 ? hmCard(skillIcon("burst", p.nation), p.nation, "ULTIMATE <small>อัลติ · เลือก 1 ใน 2</small>", `<span class="lv">${E >= SK.SK_REQ[i] ? "เลือกได้แล้ว" : `ปลดที่เลเวลจักรพรรดิ ${SK.SK_REQ[i]}`}</span>`, P.ults.map(u => `<b>${u.name}</b> ${u.desc}`).join("<br>"), goBtn("เลือกอัลติ", ultPicker, "gold", E < SK.SK_REQ[i])) : skCard(i, B, p, E));
     { const cls = p.cls, base = act.base || cls, c2 = h.cls2 && CLASSES[h.cls2] ? h.cls2 : null, ps = PATH_ST[p.nation], S = STATUS[ps];
-      body.appendChild(hmH(`WEAPON SKILLS <i>สกิลอาวุธ · ${CLASSES[cls].name} (5 ท่า)</i>`, "ท่า 1 คือสกิลอาชีพด้านบน · ใส่ท่าไหนลงช่องปุ่มก็ได้ที่เมนู > ปุ่ม (เริ่มต้น: ชุด 2 กับปุ่มอัลติ) · คอมพิวเตอร์กด 6-9 ใช้ได้เลย · แรงขึ้นตามระดับสกิลอาชีพ"));
+      const SS = SW.ssKey(act), SD = SS ? SW.SETS[SS] : null;
+      if (SD) { const g = swGauge(act), wl = WLV.wlOf(act.bag.eq.weapon), card = el("div", "swart");            // ชุดท่าของดาบที่ถือ: กลไกประจำชุด
+        card.style.setProperty("--gc", SD.color);
+        card.innerHTML = `<div class="swt"><span>SWORD ART</span><b>${SD.en}</b><small>${SD.name}</small></div><div class="swm"><div class="swn"><b>${g ? (g.max > 10 ? Math.floor(g.v) : Math.round(g.v * 10) / 10) : 0}</b><small>/ ${SD.max}</small></div><div class="swx"><span>${SD.mech}</span><small>กลไก: ${SD.mth}</small><p>${SD.text}</p></div></div><div class="swg"><div><span>WEAPON LV</span><b>${wl}</b></div><div><span>SPECIAL</span><b class="${wl >= SW.SP_WL ? "ok" : "no"}">${wl >= SW.SP_WL ? "UNLOCKED" : `LV ${SW.SP_WL}`}</b></div><div><span>MOVES</span><b>3 + 1</b></div></div>`;
+        body.appendChild(card); }
+      body.appendChild(hmH(SD ? `SWORD SKILLS <i>ท่าของ${SD.name} · เปลี่ยนตามดาบที่ถือ</i>` : `WEAPON SKILLS <i>สกิลอาวุธ · ${CLASSES[cls].name} (5 ท่า)</i>`, SD ? "ใส่ท่าลงช่องปุ่มได้ที่เมนู > ปุ่ม · ถอดดาบหรือเปลี่ยนเล่ม ท่าจะเปลี่ยนตาม" : "ท่า 1 คือสกิลอาชีพด้านบน · ใส่ท่าไหนลงช่องปุ่มก็ได้ที่เมนู > ปุ่ม (เริ่มต้น: ชุด 2 กับปุ่มอัลติ) · คอมพิวเตอร์กด 6-9 ใช้ได้เลย · แรงขึ้นตามระดับสกิลอาชีพ"));
       { const wL = BL.wmLv(h, cls), x = BL.wmXp(h, cls), nx = BL.WM_XP[Math.min(BL.WM_MAX, wL + 1)], C = BL.CHARGE[cls], S2 = BL.SECRET[cls], pc = BL.parryChance(cls, wL);      // ความชำนาญอาวุธ
         const bar = `<span class="lv">ขั้น ${wL}/${BL.WM_MAX} · ${wL >= BL.WM_MAX ? "สูงสุด" : `${x}/${nx}`}</span><i style="display:block;width:100%;min-width:150px;height:6px;margin-top:4px;border-radius:3px;background:linear-gradient(90deg,#ffb04a ${wL >= BL.WM_MAX ? 100 : Math.round((x - BL.WM_XP[wL]) / (nx - BL.WM_XP[wL]) * 100)}%,#0006 0)"></i>`;
         body.appendChild(hmCard(skillIcon("sword", 7), 7, `ความชำนาญ${CLASSES[cls].name} · ${BL.WM_NAME[wL]}`, bar,
           `ฆ่ามอนตอนถืออาวุธนี้ได้ความชำนาญ (ทั่วไป 1 · หัวหน้า 3 · บอส 10 · มอนที่อ่อนเกินไปไม่นับ) แยกกันทุกอาวุธ<br>ตอนนี้: แรง +${3 * wL}% · ตีเร็วขึ้น ${(1.5 * wL).toFixed(1)}%${pc ? ` · ปัดป้อง ${Math.round(pc * 100)}% สวนกลับแรง ×${BL.riposte(wL).toFixed(2)}` : ""} · ตีปกติชุดละ ${cls === "dual" ? "6 (ท่าพายุคมคู่)" : BL.comboLen(cls)} จังหวะสุดท้ายแรง ×${BL.comboFin(wL).toFixed(2)}${cls === "dual" ? "" : ""}<br>ชาร์จ (กดปุ่มโจมตีค้างแล้วลากนิ้วลง หรือกดค้างคีย์ C): ${C ? `"${C.name}"` : ""} ${wL >= BL.WM_CHARGE2 ? "ชาร์จได้ 2 ระดับ (ค้าง 1.1 วิ = เต็มพลัง แรง ×1.9 วงกว้างขึ้น)" : `ระดับ 1 · ขั้น ${BL.WM_CHARGE2} ชาร์จเต็มได้`}<br>${S2 ? (wL >= BL.WM_SECRET ? `<b style="color:#ffd08a">ท่าลับ "${S2.name}" พร้อมแล้ว</b> ชาร์จเต็มแล้วปล่อย (มานา ${secMp(act)} · พัก ${BL.SECRET_CD} วิ)` : `ขั้น ${BL.WM_SECRET} ปลดท่าลับ "${S2.name}"`) : ""}<br><i>ทุกขั้นได้ 2 แต้มท่า · เหลือ ${BL.wsLeft(h, cls)} แต้ม</i>`,
           BL.wsUsed(h, cls) ? goBtn("ล้างแต้มท่า", () => { BL.wsReset(h, cls); saveBag(); openHero("skill"); }, "dark") : null)); }
       for (let j = 1; j < 5; j++) {
-        const d = wskDef(cls, j), open = E >= WS_REQ[j], L = BL.wsLv(h, cls, j), b = BL.wsBr(h, cls, j), w = BL.wsMod(h, cls, j, d, ps), left = BL.wsLeft(h, cls), box = el("span", "hm-btns");
+        const d = wdef(act, j) || wskDef(cls, j), sp = SD && d.sp, open = sp ? SW.spOpen(act.bag) : E >= WS_REQ[j], L = BL.wsLv(h, cls, j), b = BL.wsBr(h, cls, j), w = BL.wsMod(h, cls, j, d, ps), left = BL.wsLeft(h, cls), box = el("span", "hm-btns");
         if (open && L < BL.WS_MAX) box.appendChild(goBtn(`อัปเป็นระดับ ${L + 1}<small>ใช้ 1 แต้มท่า</small>`, () => { if (BL.wsUp(h, cls, j)) { sfx("level"); saveBag(); } openHero("skill"); }, "green", left < 1));
         if (open && L >= BL.WS_BR_LV) box.appendChild(goBtn(b ? `แขนง: ${BL.WS_BR[b].name}` : "เลือกแขนง", () => choose(`แขนงของ ${d.name}`, "เปลี่ยนได้ตลอด ไม่เสียแต้ม", [1, 2, 3].map(k => ({ html: `<b>${BL.WS_BR[k].name}${k === b ? " ✔" : ""}</b><span>${k === 3 ? (d.st ? "ศัตรูขยับไม่ได้นานขึ้น 50%" : `ใส่สถานะ${S.name} (เปิดคอมโบ)`) : BL.WS_BR[k].desc}</span>`, fn: () => { BL.wsPick(h, cls, j, k); saveBag(); openHero("skill"); } })), () => openHero("skill")), b ? "" : "gold"));
         const upTxt = L ? `<br><b style="color:#ffd08a">ระดับ ${L}: แรง ×${w.pk.toFixed(2)} · พัก ×${w.ck.toFixed(2)}${w.mk < 1 ? ` · มานา ×${w.mk}` : ""}${L >= BL.WS_MAX ? ` · ขั้นสุด: ${w.d.n > (d.n || 1) ? `จังหวะ ${w.d.n}` : "วงกว้างขึ้น 25%"}` : `${L < BL.WS_BR_LV ? ` · ระดับ ${BL.WS_BR_LV} เลือกแขนง` : ""} · ระดับ ${BL.WS_MAX} ขั้นสุด`}</b>` : "";
-        body.appendChild(hmCard(skillIcon(d.icon, 7), 7, `${d.name}${d.ult ? " <small>(ท่าไม้ตาย)</small>" : ""}`, `<span class="lv">${open ? `MOVE ${j + 1} · LV ${L}/${BL.WS_MAX}` : `LOCKED · ปลดที่เลเวลจักรพรรดิ ${WS_REQ[j]}`}</span>`, `${d.desc}<br><i>มานา ${Math.round(SK.wsMp(d, p.lvl) * w.mk)} (${SK.TIER_TH[SK.wsTier(d)]}) · พัก ${Math.round(d.cd * w.ck * 10) / 10} วิ${w.d.st ? ` · ใส่สถานะ${STATUS[w.d.st].name}` : ""}</i>${upTxt}`, box.children.length ? box : null));
+        body.appendChild(hmCard(skillIcon(d.icon, 7), 7, `${d.name}${sp ? " <small>(สกิลพิเศษ)</small>" : d.ult ? " <small>(ท่าไม้ตาย)</small>" : ""}`, `<span class="lv">${open ? `${sp ? "SPECIAL" : `MOVE ${SD ? j : j + 1}`} · LV ${L}/${BL.WS_MAX}` : sp ? `LOCKED · ปลดเมื่ออาวุธเลเวล ${SW.SP_WL}` : `LOCKED · ปลดที่เลเวลจักรพรรดิ ${WS_REQ[j]}`}</span>`, `${d.desc}<br><i>${swCost(d, Math.round(SK.wsMp(d, p.lvl) * w.mk))} · พัก ${Math.round(d.cd * w.ck * 10) / 10} วิ${w.d.st ? ` · ใส่สถานะ${STATUS[w.d.st].name}` : ""}</i>${upTxt}`, box.children.length ? box : null));
       }
       body.appendChild(hmH("OFF-HAND <i>อาวุธรอง</i>", `สลับกลางสนามได้ทุก ${SWAP_CD} วินาที (ปุ่ม "ชุด" ปัดปุ่มโจมตีขึ้น หรือคีย์ X · สลับชุดสกิลไปพร้อมกัน) · เลือดคงสัดส่วนเดิม · ออกจากร่างแล้วร่างกลับเป็นอาวุธเดิม`));
       body.appendChild(hmCard(skillIcon("swap", 7), 7, c2 ? `อาวุธรอง: ${CLASSES[c2].name}` : "ยังไม่ได้เลือกอาวุธรอง", `<span class="lv">อาวุธหลักของร่างนี้: ${CLASSES[base].name}</span>`, c2 ? WSK[c2].map(d => d.name).join(" · ") : "เลือกได้ฟรี เปลี่ยนเมื่อไรก็ได้",
@@ -2477,10 +2490,15 @@ const HPAGE = {
     { const c = SS.ssOf(sim), w = sim.realm && sim.realm.ssPrev, cl = w && SS.ssPlace(w, me) >= 0 && !w.got[me]; g.appendChild(hmTile(ic("rank", 28), "ฤดูกาลและอันดับ", c ? `ฤดูกาล ${SS.ssLabel(c.n)} · แต้ม ${c.pts[me] || 0}` : `ระดับ ${HN.HRANKS[HN.rankOf(h)]}`, toPage("rank"), cl ? "!" : "")); }
   },
 };
+// ดาบเล่มนี้ให้ชุดท่าไหน (หน้าอุปกรณ์)
+function swArtLine(it) {
+  const k = it && it.slot === "weapon" ? (LGD.legOf(it) ? (SW.SETS[it.lg] ? it.lg : null) : it.ty === 0 ? "v" + (it.v | 0) : null) : null, S = k && SW.SETS[k]; if (!S) return "";
+  return `<p class="swline" style="--gc:${S.color}"><b>SWORD ART · ${S.en}</b><br>ชุดท่า${S.name} · กลไก${S.mth}<br><i>${S.sk.map((d, i) => (i === 3 ? "★ " : "") + d.name).join(" · ")}</i><br><small>${k[0] === "v" ? "ใช้ได้เมื่ออาชีพดาบถือเป็นอาวุธหลัก" : "ใช้ได้เมื่ออาชีพสายดาบถือเป็นอาวุธหลัก"} · ★ ปลดเมื่ออาวุธเลเวล ${SW.SP_WL}</small></p>`;
+}
 // หน้า "ปุ่ม": จัดสกิลลงช่อง ขนาด/ตำแหน่งปุ่ม และคีย์บอร์ด
 function refLabel(r, cls) {
   const R = LD.refOf(r, SK.CLS), p = act.hero; if (!R || !p) return { name: "ว่าง", sub: "ไม่ใส่สกิล", src: "" };
-  if (R.kind === "w") { const d = wskDef(cls, R.i); return { name: d ? d.name : `ท่าอาวุธ ${R.i + 1}`, sub: `ท่า ${R.i + 1} ของ${CLASSES[cls].name}${d && d.ult ? " (ท่าไม้ตาย)" : ""}`, src: d ? skillIcon(d.icon, 7) : "" }; }
+  if (R.kind === "w") { const d = cls === p.cls ? wdef(act, R.i) : wskDef(cls, R.i); return { name: d ? d.name : `ท่าอาวุธ ${R.i + 1}`, sub: `ท่า ${R.i + 1} ของ${CLASSES[cls].name}${d && d.ult ? " (ท่าไม้ตาย)" : ""}`, src: d ? skillIcon(d.icon, 7) : "" }; }
   if (R.kind === "cls") { const d = SK.clsDef(cls, act.bag); return { name: d.name, sub: `สกิลอาชีพ${CLASSES[cls].name}`, src: skillIcon(d.type, 7) }; }
   if (R.kind === "t") { const id = TRN.TR_ACT[R.i], T = TRN.TRAIN[id], L = TRN.trLv(act.bag, id); return { name: T.name, sub: `ทักษะฝึกฝน ${L ? `Lv${L}` : "(ยังไม่ปลด)"}`, src: skillIcon(T.icon, 7) }; }
   const d = SK.skDef(p.nation, R.i, null, HN.H(act.bag).ul); if (!d) return { name: R.ult ? "อัลติ" : "ว่าง", sub: R.ult ? "ยังไม่ได้เลือกอัลติ (เลเวลจักรพรรดิ 25)" : "เผ่านี้ยังไม่มีท่านี้", src: "" };
