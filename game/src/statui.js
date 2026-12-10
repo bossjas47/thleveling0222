@@ -82,6 +82,43 @@ const CSS = `
 #stw .cf .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 #stw .cf button{min-height:42px;border-radius:12px;border:1px solid var(--ln);background:#122038;font-weight:600}
 #stw .cf .ok{background:linear-gradient(#a6ecff,#4fb8e8);color:#06192b;border:0}
+
+/* ---------- ธีมโฮโลแกรม (design.md): กรอบฟ้าเรือง มุมเหลี่ยม พื้นกริด ตัวเลขขาวเรือง ---------- */
+#stw{--hc:#4fc3f7;--hl:#7fd8ff;--hb:#2f6f93;--hw:#dff6ff;--hm:#8fc6e2;--hg:0 0 18px #29b6f655,inset 0 0 30px #29b6f622;--ice:#7fd8ff;--mut:#8fc6e2;--ink:#dff6ff;--ln:#2f6f93}
+#stw .win{border-radius:4px;border:1px solid var(--hc);box-shadow:var(--hg);background-color:rgba(4,14,26,.96);background-image:linear-gradient(rgba(79,195,247,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(79,195,247,.05) 1px,transparent 1px);background-size:32px 32px}
+#stw .wh{justify-content:center;border-bottom:0;padding:12px 12px 6px}
+#stw .wh h3{flex:none;padding:2px 34px;border:1px solid var(--hl);box-shadow:0 0 12px #29b6f677,inset 0 0 10px #29b6f633;color:#eafaff;letter-spacing:5px;text-shadow:0 0 10px var(--hc);font-size:19px}
+#stw .wh .pts{position:absolute;left:12px;top:14px;border-radius:4px;background:#0a1a2a;color:var(--hw);border:1px solid var(--hc);box-shadow:0 0 10px #29b6f655}
+#stw .wh .pts.zero{border-color:var(--hb);box-shadow:none;color:var(--hm)}
+#stw .wh .ib{position:absolute;right:10px;top:10px;border-radius:6px;border-color:var(--hb);background:#0a1a2a;color:var(--hl)}
+#stw .who{align-items:center;text-align:center;color:var(--hm)}
+#stw .who .lv{display:flex;flex-direction:column;align-items:center;line-height:1}
+#stw .who .lv b{font-size:40px;font-weight:700;color:#fff;text-shadow:0 0 14px var(--hc);font-variant-numeric:tabular-nums}
+#stw .tabs .tab{border-radius:4px;border-color:var(--hb);background:transparent;color:var(--hm)}
+#stw .tabs .tab.on{border-color:var(--hl);color:#eafaff;background:#0e2a44;box-shadow:0 0 10px #29b6f655}
+#stw .st,#stw .sk,#stw .trk{--c:#7fd8ff !important;border-radius:4px;background:rgba(6,20,36,.85);border:1px solid var(--hb);border-left:1px solid var(--hb);box-shadow:inset 0 0 14px #29b6f61a}
+#stw .st h4{color:var(--hw)} #stw .st h4 small{color:var(--hl);letter-spacing:1px}
+#stw .val{color:#fff;text-shadow:0 0 8px var(--hc);font-variant-numeric:tabular-nums}
+#stw .bar{height:10px;border-radius:6px;background:transparent;border:1px solid var(--hl);box-shadow:0 0 8px #29b6f655}
+#stw .bar span{background:#d8f4ff;opacity:1;box-shadow:0 0 8px var(--hl)} #stw .bar em{background:var(--hc);opacity:.45} #stw .bar u{background:#041222}
+#stw .pm button{border-radius:6px;border-color:var(--hb);background:#0a1a2a;color:var(--hl)}
+#stw .pm button.plus{background:#0a1a2a;border-color:var(--hc);color:#bfefff;box-shadow:0 0 10px #29b6f655,inset 0 0 8px #29b6f633}
+#stw .mk button{border-radius:4px}
+#stw .nt,#stw .md,#stw .big div,#stw .cf>div{border-radius:4px}
+#stw .act{background:rgba(4,14,26,.9);border-top:1px solid var(--hb)}
+#stw .act button{border-radius:6px;border-color:var(--hb);background:transparent;color:var(--hw)}
+#stw .act .ok{background:#0e2a44;color:#eafaff;border:1px solid var(--hl);box-shadow:0 0 12px #29b6f677;text-shadow:0 0 6px var(--hc)}
+#stw .cf .ok{background:#0e2a44;color:#eafaff;border:1px solid var(--hl)}
+@media (orientation:landscape) and (max-height:500px){
+ #stw .win{max-width:820px}
+ #stw .who{grid-template-columns:auto repeat(2,minmax(0,1fr));padding:0 16px}
+ #stw .stg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #stw .stg .st{margin:0}
+ #stw .who .lv{flex-direction:row;align-items:baseline;gap:6px} #stw .who .lv b{font-size:30px}
+ #stw .wh{padding:8px 12px 4px} #stw .who{padding:0 16px 2px} #stw .tabs{padding:4px 12px 8px} #stw .tab{min-height:34px}
+ #stw .st{padding:8px 10px;gap:4px 8px} #stw .st .val{grid-column:auto;grid-row:2;font-size:22px} #stw .st .pm{grid-row:1/3;grid-column:2;align-self:center}
+ #stw .mk button{font-size:11px;padding:0 7px} #stw .eff{font-size:12px;line-height:1.35}
+}
 `;
 let root = null, C = null, S = null;
 const $ = (s, p = root) => p.querySelector(s);
@@ -103,8 +140,8 @@ export const statOpen = () => !!(root && root.classList.contains("on"));
 export function openStat(ctx) {
   ensure(); C = ctx; S = { add: { str: 0, vit: 0, agi: 0, int: 0, per: 0 }, tab: ctx.tab || "st", md: null };
   const rd = TR_IDS.some(id => trReady(C.bag, id));
-  root.innerHTML = `<div class="win"><div class="wh"><h3>หน้าต่างสถานะ</h3><span class="pts" id="stwPts"></span><button class="ib" data-a="x" aria-label="ปิด">✕</button></div>
-    <div class="who"><div>ระดับ<b>เลเวล ${C.lvl}</b></div><div>อาชีพ<b>${C.clsName}</b></div><div>เผ่า<b>${C.natName}</b></div></div>
+  root.innerHTML = `<div class="win"><div class="wh"><h3>สถานะ</h3><span class="pts" id="stwPts"></span><button class="ib" data-a="x" aria-label="ปิด">✕</button></div>
+    <div class="who"><div class="lv"><b>${C.lvl}</b>เลเวล</div><div>อาชีพ<b>${C.clsName}</b></div><div>เผ่า<b>${C.natName}</b></div></div>
     <nav class="tabs"><button class="tab on" data-t="st">ค่าสถานะ</button><button class="tab" data-t="sk">ผลต่อสกิล</button><button class="tab" data-t="sp">ความเร็ว</button><button class="tab" data-t="tr">ทักษะ${rd ? '<b class="trd">!</b>' : ""}</button></nav>
     <div class="body" id="stwBody"></div>
     <div class="act"><button data-a="reset" id="stwReset"></button><button data-a="undo" id="stwUndo">ยกเลิก</button><button data-a="auto" id="stwAuto">แนะนำ</button><button class="ok" data-a="ok" id="stwOk">ยืนยัน</button></div>
@@ -149,7 +186,7 @@ function stats() {
   };
   const cdK = `พักสกิลรวมจากความว่องไวและสติปัญญา <b>${pct(-F.cd)}</b> (สูงสุด −40%)`;
   const nt = C.h.stNw ? `<div class="nt"><b>ค่าสถานะแบบใหม่</b> ทุกค่ามีผลกับทุกสกิลแล้ว ความว่องไวเร่งทั้งเดิน ตี ร่าย แดช · แต้ม 1–60 ได้ผลเต็ม 61–150 ได้ 70% 151 ขึ้นไปได้ 45% · ถึง 50/100/150 ปลดขีดทะลุ · ได้ล้างแต้มฟรี 1 ครั้ง (ปุ่มล่างซ้าย)</div>` : "";
-  return nt + K.map(k => {
+  return nt + `<div class="stg">` + K.map(k => {
     const v = s[k], a = S.add[k], c = C.h.st[k] || 0, md = S.md && S.md[0] === k ? MILES[k][S.md[1]] : null;
     return `<div class="st" style="--c:${COL[k]}"><h4>${STATS[k][0]} <small>${SH[k]} · มีผล ${f1(eff(v))}</small></h4>
       <div class="pm"><button data-m="${k}" aria-label="ลด${STATS[k][0]}" ${a ? "" : "disabled"}>−</button><button class="plus" data-p="${k}" aria-label="เพิ่ม${STATS[k][0]}" ${left() > 0 ? "" : "disabled"}>+</button></div>
@@ -158,7 +195,7 @@ function stats() {
       <div class="mk">${MS_AT.map((t, i) => `<button class="${v >= t ? "on" : ""}" data-md="${k}:${i}">${t} ${MILES[k][i][0]}</button>`).join("")}</div>
       ${md ? `<div class="md"><b style="color:${COL[k]}">${md[0]}</b> · ${md[1]}${v >= MS_AT[S.md[1]] ? "" : ` · ต้องลง ${MS_AT[S.md[1]]} แต้ม`}</div>` : ""}
       <div class="eff">${tx[k]}</div></div>`;
-  }).join("") + `<p class="note">${cdK} · ได้ 3 แต้มทุกเลเวลอัป 5 แต้มต่อระดับนักล่า · เส้นในแถบคือ 60 และ 150 แต้ม (เริ่มลดทอน)</p>`;
+  }).join("") + `</div><p class="note">${cdK} · ได้ 3 แต้มทุกเลเวลอัป 5 แต้มต่อระดับนักล่า · เส้นในแถบคือ 60 และ 150 แต้ม (เริ่มลดทอน)</p>`;
 }
 function skills() {
   const s0 = { ...C.h.st }, s1 = nowSt(), m0 = modsOf(s0), m1 = modsOf(s1);

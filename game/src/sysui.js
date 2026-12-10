@@ -49,7 +49,7 @@ const CSS = `
 
 /* ---------- เมนูผู้กล้า: หน้าต่างระบบ ---------- */
 #hmenu { padding:6px; background:rgba(2,5,12,.72); }
-#hmbox { max-width:960px; background:linear-gradient(180deg,#0e1b36,#070d1c); border:1px solid var(--sl); border-radius:4px; box-shadow:var(--glow), 0 16px 50px #000; overflow:visible; animation:sysin .16s ease-out; }
+#hmbox { max-width:960px; background-color:rgba(4,14,26,.96); background-image:linear-gradient(rgba(79,195,247,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(79,195,247,.05) 1px,transparent 1px); background-size:32px 32px; border:1px solid #4fc3f7; border-radius:4px; box-shadow:0 0 18px #29b6f655, inset 0 0 30px #29b6f622, 0 16px 50px #000; overflow:visible; animation:sysin .16s ease-out; }
 #hmhd { background:linear-gradient(90deg, rgba(47,111,208,.35), rgba(5,10,20,.2)); border-bottom:1px solid var(--sl); padding:5px 6px 5px 10px; border-radius:3px 3px 0 0; }
 #hmface { border-radius:4px; border:1px solid var(--sc); background:radial-gradient(#1d3a6c,#081020); width:40px; height:40px; }
 #hmttl b { color:var(--sc); letter-spacing:.4px; } #hmttl span { color:var(--sd); }
