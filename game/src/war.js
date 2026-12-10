@@ -1,10 +1,10 @@
 // สงครามตรง: สั่งคนของเราเข้าตีคน อาคาร หรือสัตว์ประหลาดของฝ่ายอื่น · พลังชีวิตของคนในตัวจำลอง · เมืองรองผลิตเฉพาะทางและส่งคาราวาน
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
-import { CFG, BUILD, WEAPONS, RULER } from "./config.js";
+import { CFG, BUILD, WEAPONS } from "./config.js";
 import { passable } from "./world.js";
 import { armsBonus } from "./economy.js";
 import { allied, relate } from "./society.js";
-import { warMul, maxHp, bound, raze, wreck, lv, rulerRank } from "./realm.js";
+import { warMul, maxHp, bound, raze, wreck, lv, rulerRank, rankNeed } from "./realm.js";
 import { moodAll } from "./society.js";
 import { wed, band } from "./saga.js";
 import { useEng, moraleMul, addMorale, capture } from "./siege.js";
@@ -208,7 +208,7 @@ export function armCommand(s, nat, cmd) {
   if (!p.cls || p.undead) return fail("ต้องเป็นนักสู้ที่มีอาชีพแล้ว");
   if (!w || !Number.isInteger(cmd.item)) return fail("ไม่มีของชิ้นนี้");
   if (!s.buildings.some(b => b.nation === nat.id && b.type === "smith")) return fail("ต้องมีโรงตีเหล็กก่อน");
-  if (rulerRank(nat) < w.rank) return fail(`ต้องมียศ${RULER[w.rank].name}ขึ้นไป`);
+  if (rulerRank(nat) < w.rank) return fail(rankNeed(w.rank));
   if (!cmd.gift) { for (const k in w.cost) if ((nat[k] || 0) < w.cost[k]) return fail(`ของในคลังไม่พอสำหรับ${w.item.name}`); for (const k in w.cost) nat[k] -= w.cost[k]; }
   if (!p.gear) p.gear = {};
   p.gear[w.item.slot] = w.id; p.life = undefined;

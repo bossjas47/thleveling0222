@@ -78,8 +78,9 @@ BUILD.winery = { name: "โรงบ่มไวน์", wood: 50, stone: 20, go
 BUILD.jeweler = { name: "ร้านเพชรพลอย", wood: 40, stone: 40, gold: 80, work: 800, rank: 2, desc: "ใช้อัญมณี 1 กับทอง 10 ทำเครื่องประดับวันละ 1 ชิ้น ขายได้ 80 ทอง ขุนนางชอบมาก" };
 BUILD.academy = { name: "หอเวท", wood: 60, stone: 80, gold: 100, work: 1200, rank: 1, desc: "มานา +10 ต่อวัน เก็บมานาได้เพิ่ม 100 และเรียนเวทใหม่ได้ด้วยแก่นดันเจี้ยน (สูงสุด 2 หลัง)" };
 export const WORKS = ["tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft", "pillar", "hospital", "weaver", "winery", "jeweler", "academy"];
-// ยศผู้ปกครอง: ได้จากบารมี (ทำภารกิจสำเร็จ) ยศสูงขึ้นปลดล็อกสิ่งก่อสร้างและการอัปเกรด
-export const RULER = [{ name: "ผู้ใหญ่บ้าน", at: 0 }, { name: "เจ้าเมือง", at: 30 }, { name: "เจ้าแคว้น", at: 80 }, { name: "ราชา", at: 160 }, { name: "จักรพรรดิ", at: 300 }];
+// ยศผู้ปกครอง: ตามระดับเมือง (realm.js CITY) หมู่บ้าน = ผู้ใหญ่บ้าน ตำบล = เจ้าเมือง เมือง = เจ้าแคว้น นคร = ราชา มหานคร = จักรพรรดิ
+// ยศสูงขึ้นปลดล็อกสิ่งก่อสร้างและการอัปเกรด (BUILD.rank คือยศที่ต้องมี)
+export const RULER = [{ name: "ผู้ใหญ่บ้าน" }, { name: "เจ้าเมือง" }, { name: "เจ้าแคว้น" }, { name: "ราชา" }, { name: "จักรพรรดิ" }];
 export const SEASON_YEARS = 60;       // (เลิกใช้) เดิมฤดูกาลโลกจบที่ 60 ปีแล้วรีเซ็ตทุกเมือง · ตอนนี้โลกไม่จบฤดูกาล
 export const VASSALS_TO_WIN = 3;
 // วิทยาการ: cost = แต้มวิจัย

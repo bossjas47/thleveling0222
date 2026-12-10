@@ -2,6 +2,7 @@
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง
 import { CFG, PATHS, CLASSES, NPC_CLASSES, MONSTERS, counter } from "./config.js";
 import { houseCap, wellCap, knows } from "./realm.js";
+import { REQ_GLAD } from "./requests.js";
 // สายเงา: ปลุกเงาเป็นประชากรได้วันละ 8 ตน +2 ต่อเลเวลสกิลสกัดเงา (sk = เลเวลสกิล 0-10 เซิร์ฟเวอร์ตรวจกับเซฟแล้ว)
 export const raiseCap = sk => 8 + 2 * Math.max(0, Math.min(10, Math.floor(Number(sk) || 0)));
 
@@ -131,6 +132,7 @@ export function dailySociety(s, api) {
         if (p.hunger > 40) { hungry++; want -= 20; }
       }
       if (p.home < 0) { roof++; want -= 15; }
+      if (p.glad > s.t) want += REQ_GLAD;                               // คำขอที่ได้รับการตอบสนอง: อารมณ์ดีไปอีกหลายวัน
       if (living && !p.controlled) {
         if (p.sick) {
           if (nat.med >= 1) { nat.med -= 1; p.sick = 0; }                // มียาก็หาย

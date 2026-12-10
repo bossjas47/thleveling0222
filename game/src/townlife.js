@@ -2,6 +2,7 @@
 // ทั้งหมดคำนวณบนเครื่องแต่ละคนจากสถานะเกมเดียวกัน ไม่แตะระบบเกมเลย จึงไม่ทำให้หลุดซิงก์ และเซิร์ฟเวอร์ไม่ต้องทำงานเพิ่ม
 import { CFG, TRAITS, CLASSES, JOBS } from "./config.js";
 import { ageYears } from "./sim.js";
+import { REQ_GLAD } from "./requests.js";
 
 const H = (a, b = 0) => { let x = (a * 374761393 + b * 668265263) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return (x ^ (x >>> 16)) >>> 0; };
 const pick = (arr, a, b) => arr[H(a, b) % arr.length];
@@ -322,6 +323,7 @@ export function moodWhy(sim, p) {
   if (p.hunger > 40) out.push([-20, "หิว"]);
   if (p.home < 0) out.push([-15, "ไม่มีบ้าน"]);
   if (p.sick > sim.t) out.push([-10, "ป่วย"]);
+  if (p.glad > sim.t) out.push([REQ_GLAD, "ได้ตามที่ขอไว้"]);
   for (const [v, why] of nat.mood || []) if (!/\d+ คน/.test(why)) out.push([v, why]);
   return out.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
 }

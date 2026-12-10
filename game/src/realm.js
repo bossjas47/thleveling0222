@@ -1,4 +1,4 @@
-// อาณาจักร: ฤดูกาลและเงื่อนไขชนะ ภารกิจกับยศผู้ปกครอง วิทยาการ การอัปเกรดสิ่งก่อสร้าง ขุนนาง การล้อมเมืองและเมืองขึ้น บอสโลก
+// อาณาจักร: ฤดูกาลและเงื่อนไขชนะ ระดับเมืองกับยศผู้ปกครอง วิทยาการ การอัปเกรดสิ่งก่อสร้าง ขุนนาง การล้อมเมืองและเมืองขึ้น บอสโลก
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง (ให้ผลซ้ำเดิมได้)
 import { steward } from "./brain.js";
 import { dungeonCleared, hasSiege } from "./frontier.js";
@@ -17,7 +17,7 @@ export const lvMul = b => 1 + 0.5 * (lv(b) - 1);                         // อ�
 export const houseCap = b => CFG.HOUSE_CAP + (PATHS[b.nation].hive || 0) + 2 * (lv(b) - 1);
 export function recountCap(s, nat) { let c = CFG.CAPITAL_CAP; for (const b of s.buildings) if (b.nation === nat.id && b.type === "house" && !b.broken) c += houseCap(b); nat.popCap = c; }
 export const knows = (nat, t) => !!(nat.tech && nat.tech[t]);
-export function rulerRank(nat) { let r = 0; for (let i = 0; i < RULER.length; i++) if ((nat.renown || 0) >= RULER[i].at) r = i; return r; }
+export const rulerRank = nat => Math.min(RULER.length - 1, clv(nat) - 1);      // ยศผู้ปกครองตามระดับเมือง (หมู่บ้าน = ผู้ใหญ่บ้าน ... มหานคร = จักรพรรดิ)
 export const office = (nat, post) => (nat.ob && nat.ob[post]) || 1;
 export const plv = nat => nat.plv || 0;
 export const pathCost = L => Math.round(10 + 3 * L + 0.05 * L * L);          // ทองที่ใช้ขึ้นเป็นขั้น L
@@ -44,64 +44,90 @@ export function upCost(b) { const d = BUILD[b.kind], k = lv(b); return { wood: M
 export const UPGRADABLE = { house: 1, farm: 1, store: 1, camp: 1, quarry: 1, mine: 1, smith: 1, healer: 1, well: 1, wall: 1, bakery: 1, academy: 1 };
 export const UPTEXT = { house: "อยู่ได้เพิ่ม 2 คน", farm: "ผลผลิต +25%", store: "เก็บของเพิ่มชนิดละ 100", camp: "เก็บหน่วยพิเศษได้เพิ่ม 1", quarry: "ผลิต +50%", mine: "ผลิต +50%", smith: "ผลิต +50%", healer: "ผลิต +50%", well: "รองรับเพิ่ม 10 คน", wall: "ทนขึ้นและกันการล้อมได้มากขึ้น", bakery: "ผลิต +50%", academy: "แต้มวิจัย +50%" };
 
-/* ---------- ภารกิจ: เป้าหมายระยะยาว สำเร็จแล้วได้บารมีและของรางวัลทันที ---------- */
-// test คืน [ตอนนี้, เป้า]
-export const QUESTS = [
-  { id: "house5", name: "ตั้งถิ่นฐาน", desc: "มีบ้าน 5 หลัง", renown: 10, gift: { wood: 30 }, test: (s, n, c) => [c.house, 5] },
-  { id: "well", name: "น้ำสะอาด", desc: "สร้างบ่อน้ำ", renown: 8, gift: { stone: 10 }, test: (s, n, c) => [c.well, 1] },
-  { id: "pop20", name: "หมู่บ้านใหญ่", desc: "ประชากร 20 คน", renown: 12, gift: { gold: 40 }, test: (s, n) => [n.pop, 20] },
-  { id: "market", name: "เปิดตลาด", desc: "สร้างตลาด", renown: 10, gift: { gold: 30 }, test: (s, n, c) => [c.market, 1] },
-  { id: "troop3", name: "ตั้งกองทัพ", desc: "มีหน่วยพิเศษ 3 หน่วย", renown: 15, gift: { arms: 2 }, test: (s, n) => [n.troops, 3] },
-  { id: "tools", name: "ยุคเหล็ก", desc: "มีเครื่องมือ 10 ชิ้น", renown: 15, gift: { iron: 10 }, test: (s, n) => [Math.floor(n.tools), 10] },
-  { id: "bread", name: "กลิ่นขนมปัง", desc: "มีขนมปัง 20 ก้อน", renown: 12, gift: { gold: 40 }, test: (s, n) => [Math.floor(n.bread || 0), 20] },
-  { id: "up2", name: "ต่อเติม", desc: "อัปเกรดสิ่งก่อสร้างถึงระดับ 2", renown: 10, gift: { stone: 20 }, test: (s, n, c) => [c.maxLv, 2] },
-  { id: "pact", name: "มิตรประเทศ", desc: "มีสนธิสัญญากับประเทศอื่น", renown: 15, gift: { gold: 50 }, test: (s, n, c) => [c.pacts, 1] },
-  { id: "hero5", name: "ผู้กล้า", desc: "มีนักสู้เลเวล 5", renown: 15, gift: { med: 3 }, test: (s, n, c) => [c.top, 5] },
-  { id: "pop40", name: "เมือง", desc: "ประชากร 40 คน", renown: 20, gift: { gold: 80 }, test: (s, n) => [n.pop, 40] },
-  { id: "academy", name: "แสวงปัญญา", desc: "สร้างสำนักปราชญ์", renown: 15, gift: { gold: 50 }, test: (s, n, c) => [c.academy, 1] },
-  { id: "defend3", name: "กำแพงมนุษย์", desc: "ขับไล่ผู้บุกรุกสำเร็จ 3 ครั้ง", renown: 20, gift: { arms: 3 }, test: (s, n) => [n.wins || 0, 3] },
-  { id: "tech3", name: "นักปราชญ์", desc: "ค้นคว้าวิทยาการ 3 อย่าง", renown: 25, gift: { gold: 100 }, test: (s, n, c) => [c.techs, 3] },
-  { id: "happy80", name: "ร่มเย็นเป็นสุข", desc: "ความสุขเฉลี่ย 80", renown: 20, gift: { gold: 60 }, test: (s, n) => [n.happy, 80] },
-  { id: "boss", name: "ปราบอสูรบรรพกาล", desc: "ร่วมปราบบอสโลก 1 ครั้ง", renown: 30, gift: { gold: 150 }, test: (s, n) => [n.bossKills || 0, 1] },
-  { id: "hero10", name: "วีรชน", desc: "มีนักสู้เลเวล 10", renown: 30, gift: { arms: 5 }, test: (s, n, c) => [c.top, 10] },
-  { id: "gold1000", name: "ท้องพระคลัง", desc: "มีทองในคลัง 1,000", renown: 25, gift: { tools: 5 }, test: (s, n) => [Math.floor(n.gold), 1000] },
-  { id: "up3", name: "นครศิลา", desc: "อัปเกรดสิ่งก่อสร้างถึงระดับ 3", renown: 25, gift: { stone: 60 }, test: (s, n, c) => [c.maxLv, 3] },
-  { id: "pop80", name: "มหานคร", desc: "ประชากร 80 คน", renown: 40, gift: { gold: 200 }, test: (s, n) => [n.pop, 80] },
-  { id: "vassal", name: "เจ้าประเทศราช", desc: "ยึดเมืองหลวงประเทศอื่นเป็นเมืองขึ้น", renown: 50, gift: { gold: 200 }, test: (s, n, c) => [c.vassals, 1] },
-  { id: "tech8", name: "ยุคทอง", desc: "ค้นคว้าวิทยาการ 8 อย่าง", renown: 40, gift: { gold: 200 }, test: (s, n, c) => [c.techs, 8] },
+/* ---------- ระดับเมือง 5 ขั้น (แทนยศบารมีกับภารกิจอัตโนมัติ 22 ข้อเดิม) ----------
+   nat.clv = 1..5 · ทำเป้าหมายของขั้นปัจจุบันครบแล้วผู้เล่นกดเลื่อนขั้น (คำสั่ง cityUp) ประเทศที่ไม่มีผู้เล่นเลื่อนเอง
+   ยศผู้ปกครอง (RULER) = ระดับเมือง − 1 ทุกด่านที่เคยดูยศ (อัปเกรด สิ่งก่อสร้าง เมืองรอง คราฟ) จึงตามระดับเมืองแทน
+   goal.test คืน [ตอนนี้, เป้า] · eat: true = เฉพาะเผ่าที่กินอาหาร (ต้องการน้ำและไร่) · eat: false = เป้าแทนของเผ่าที่ไม่กิน */
+export const CITY = [
+  { name: "หมู่บ้าน", goals: [
+    { desc: "ประชากร 15 คน", test: (s, n) => [n.pop, 15] },
+    { desc: "บ่อน้ำ 1 บ่อ", eat: true, test: (s, n, c) => [c.well, 1] },
+    { desc: "ไร่ 4 แปลง", eat: true, test: (s, n, c) => [c.farm, 4] },
+    { desc: "เหมืองหิน 1 แห่ง", eat: false, test: (s, n, c) => [c.quarry, 1] },
+    { desc: "ค่ายประจำสาย 1 แห่ง", eat: false, test: (s, n, c) => [c.camp, 1] },
+    { desc: "บ้าน 4 หลัง", test: (s, n, c) => [c.house, 4] },
+  ] },
+  { name: "ตำบล", renown: 30, gift: { wood: 60, stone: 40, gold: 80 }, goals: [
+    { desc: "ประชากร 30 คน", test: (s, n) => [n.pop, 30] },
+    { desc: "ความสุขเฉลี่ย 60", test: (s, n) => [n.happy, 60] },
+    { desc: "มีตลาด", test: (s, n, c) => [c.market, 1] },
+    { desc: "ทำคำขอชาวเมืองสำเร็จ 3 ข้อ", test: (s, n) => [n.reqDone || 0, 3] },
+  ] },
+  { name: "เมือง", renown: 50, gift: { gold: 150, stone: 60, iron: 20 }, goals: [
+    { desc: "ประชากร 50 คน", test: (s, n) => [n.pop, 50] },
+    { desc: "ทำคำขอชาวเมืองสำเร็จ 10 ข้อ", test: (s, n) => [n.reqDone || 0, 10] },
+    { desc: "ค้นคว้าวิทยาการ 3 อย่าง", test: (s, n, c) => [c.techs, 3] },
+    { desc: "จัดงานฉลอง 1 ครั้ง", test: (s, n) => [n.feasts || 0, 1] },
+  ] },
+  { name: "นคร", renown: 80, gift: { gold: 250, stone: 100, tools: 10 }, goals: [
+    { desc: "ประชากร 80 คน", test: (s, n) => [n.pop, 80] },
+    { desc: "ความสุขเฉลี่ย 70", test: (s, n) => [n.happy, 70] },
+    { desc: "อาคารขั้น 3 จำนวน 4 หลัง", test: (s, n, c) => [c.lv3, 4] },
+    { desc: "เส้นทางการค้า 2 เส้น", test: (s, n, c) => [c.routes, 2] },
+  ] },
+  { name: "มหานคร", renown: 120, gift: { gold: 400, med: 10, arms: 5 }, goals: [] },
 ];
+export const clv = nat => Math.max(1, Math.min(CITY.length, nat.clv || 1));
+export const cityName = nat => CITY[clv(nat) - 1].name;
+// ข้อความเมื่อติดด่านระดับเมือง (r = ยศที่ต้องมี = ระดับเมือง − 1)
+export const rankNeed = r => `ต้องเป็น${CITY[r] ? CITY[r].name : "เมืองขั้นสูงกว่านี้"}ก่อน (ยศ${RULER[r] ? RULER[r].name : ""}) ทำเป้าหมายระดับเมืองให้ครบแล้วเลื่อนขั้น`;
 const GIFT_NAME = { wood: "ไม้", stone: "หิน", gold: "ทอง", iron: "เหล็ก", arms: "อาวุธ", med: "ยา", tools: "เครื่องมือ" };
-export const giftText = g => Object.entries(g).map(([k, v]) => `${GIFT_NAME[k]} ${v}`).join(" ");
+export const giftText = g => Object.entries(g || {}).map(([k, v]) => `${GIFT_NAME[k] || k} ${v}`).join(" ");
 
 function contexts(s) {
-  const year = YEAR;
-  const c = s.nations.map(() => ({ house: 0, well: 0, market: 0, academy: 0, bakery: 0, maxLv: 1, top: 0, pacts: 0, vassals: 0, techs: 0, lab: 0, lvSum: 0 }));
+  const c = s.nations.map(() => ({ house: 0, well: 0, farm: 0, market: 0, quarry: 0, camp: 0, academy: 0, bakery: 0, maxLv: 1, lv3: 0, vassals: 0, techs: 0, routes: 0, lab: 0, lvSum: 0 }));
   for (const b of s.buildings) {
     if (b.type === "gone" || b.type === "site" || b.type === "capital") continue;
     const x = c[b.nation]; if (x[b.type] !== undefined) x[b.type]++;
     if (lv(b) > x.maxLv) x.maxLv = lv(b);
+    if (lv(b) >= 3 && !b.broken) x.lv3++;
     x.lvSum += lv(b) - 1;
     if (b.type === "academy" && b.on > s.t - 60) x.lab += lvMul(b);
   }
-  for (const p of s.people) if (p.alive && p.cls && !p.undead && (p.lvl || 1) > c[p.nation].top && (s.t - p.born) / year >= CFG.ADULT_AGE) c[p.nation].top = p.lvl || 1;
-  for (const p of s.pacts) { c[p[0]].pacts++; c[p[1]].pacts++; }
   s.realm.lord.forEach(l => { if (l >= 0) c[l].vassals++; });
+  for (const r of (s.realm.civic && s.realm.civic.routes) || []) { if (c[r.a]) c[r.a].routes++; if (c[r.b]) c[r.b].routes++; }   // เส้นทางการค้าที่ประเทศนี้อยู่ปลายใดปลายหนึ่ง
   s.nations.forEach((n, i) => { c[i].techs = Object.keys(n.tech).length; });
   return c;
 }
-export function questState(s, nat) { const c = contexts(s)[nat.id]; return QUESTS.map(q => { const [cur, goal] = q.test(s, nat, c); return { q, cur: Math.min(cur, goal), goal, done: !!nat.done[q.id] }; }); }
+// เป้าหมายของขั้นปัจจุบัน [{ desc, cur, goal, done }] (ขั้นสูงสุดคืนรายการว่าง)
+export function cityGoals(s, nat, c = contexts(s)[nat.id]) {
+  const T = CITY[clv(nat) - 1], eats = PATHS[nat.id].eat > 0;
+  return T.goals.filter(g => g.eat === undefined || g.eat === eats).map(g => { const [cur, goal] = g.test(s, nat, c); return { desc: g.desc, cur: Math.max(0, Math.min(Math.floor(cur), goal)), goal, done: cur >= goal }; });
+}
+export const cityReady = (s, nat, c) => clv(nat) < CITY.length && cityGoals(s, nat, c).every(g => g.done);
+function cityUp(s, api, nat) {
+  nat.clv = clv(nat) + 1; const T = CITY[nat.clv - 1];
+  nat.renown = (nat.renown || 0) + T.renown;
+  for (const k in T.gift) nat[k] = (nat[k] || 0) + T.gift[k];
+  s.events.push({ type: "built", x: nat.cx, y: nat.cy });
+  if (nat.player) api.news(s, nat, "quest", `บ้านเมืองเติบโตเป็น${T.name} ผู้ปกครองได้ยศ "${RULER[nat.clv - 1].name}" ได้บารมี ${T.renown} และ${giftText(T.gift)}`, nat.cx, nat.cy, `เลื่อนระดับเมืองเป็น${T.name}`, "good");
+  else api.logEvent(s, nat.id, `บ้านเมืองเติบโตเป็น${T.name}`);
+}
 export function glory(s, nat, c) {
   return Math.round(nat.pop + (nat.renown || 0) * 2 + nat.troops * 3 + c.vassals * 60 + c.techs * 10 + c.lvSum * 4 + Math.min(40, nat.gold / 100) + plv(nat) * 2 + (nat.pts || 0) * 15 + (nat.dgClears || 0) * 3 + (nat.cataPts || 0) + (nat.gen || 1) * 2);
 }
 
 /* ---------- เริ่มต้นและรับโลกที่บันทึกไว้ก่อนมีระบบนี้ ---------- */
+const OLD_RANK_AT = [0, 30, 80, 160, 300];          // เกณฑ์บารมีของยศแบบเก่า ใช้ครั้งเดียวตอนแปลงเซฟเก่า
 export function initRealm(s) { s.realm = null; migrateRealm(s); }
 export function migrateRealm(s) {
   if (!s.realm) s.realm = { season: 1, t0: s.t, winner: null, hall: [], lord: [-1, -1, -1, -1, -1, -1, -1], lordUntil: [0, 0, 0, 0, 0, 0, 0], bossAt: s.t + 3 * DAY };
   if (s.realm.winner) s.realm.winner = null;        // เซฟเก่าที่มีผู้ชนะค้างอยู่: ยกเลิก ไม่เริ่มโลกใหม่
   for (const nat of s.nations) {
-    const d = { renown: 0, done: {}, tech: {}, rp: 0, study: null, office: {}, ob: {}, hold: 100, bread: 0, bake: 0, wins: 0, bossKills: 0, glory: 0, wk: 1, siegeAt: 0, cold: false, plv: 0, ess: 0, pts: 0, dgClears: 0 };
+    const d = { renown: 0, done: {}, tech: {}, rp: 0, study: null, office: {}, ob: {}, hold: 100, bread: 0, bake: 0, wins: 0, bossKills: 0, glory: 0, wk: 1, siegeAt: 0, cold: false, plv: 0, ess: 0, pts: 0, dgClears: 0, reqs: [], reqDone: 0, reqN: 0, feasts: nat.feastAt ? 1 : 0 };
     for (const k in d) if (nat[k] === undefined) nat[k] = d[k];
+    // เซฟก่อนมีระดับเมือง: ระดับเมือง = ยศเดิมที่คิดจากบารมี + 1 ไม่มีใครตกขั้น (ธงภารกิจเก่าใน nat.done ทิ้งไว้เฉย ๆ ไม่มีผล)
+    if (nat.clv === undefined) { let r = 0; for (let i = 0; i < OLD_RANK_AT.length; i++) if ((nat.renown || 0) >= OLD_RANK_AT[i]) r = i; nat.clv = r + 1; }
     recountCap(s, nat);
   }
 }
@@ -112,14 +138,10 @@ export function stepRealm(s, api) {
   if (R.winner) R.winner = null;                      // ฤดูกาลโลกไม่จบแล้ว: ผู้ชนะที่ค้างจากเซฟเก่าไม่ทำให้โลกรีเซ็ต
   for (const nat of s.nations) {
     const c = ctx[nat.id];
-    // ภารกิจ
-    for (const q of QUESTS) {
-      if (nat.done[q.id]) continue;
-      const [cur, goal] = q.test(s, nat, c); if (cur < goal) continue;
-      nat.done[q.id] = 1; const r0 = rulerRank(nat); nat.renown += q.renown;
-      for (const k in q.gift) nat[k] += q.gift[k];
-      if (nat.player) api.news(s, nat, "quest", `${q.desc} สำเร็จ ได้บารมี ${q.renown} และ${giftText(q.gift)}`, nat.cx, nat.cy, `ภารกิจสำเร็จ: ${q.name}`, "good");
-      if (rulerRank(nat) > r0) api.news(s, nat, "quest", `บารมีถึง ${nat.renown} ได้เลื่อนยศเป็น "${RULER[rulerRank(nat)].name}" ปลดล็อกสิ่งก่อสร้างและการอัปเกรดใหม่`, nat.cx, nat.cy, "เลื่อนยศผู้ปกครอง", "good");
+    // ระดับเมือง: ประเทศที่ไม่มีผู้เล่นเลื่อนขั้นเองเมื่อทำเป้าหมายครบ · ผู้เล่นได้ข่าวครั้งเดียวว่ากดเลื่อนขั้นได้แล้ว
+    if (!nat.dormant && cityReady(s, nat, c)) {
+      if (!nat.player) cityUp(s, api, nat);
+      else if (nat.cityNote !== clv(nat)) { nat.cityNote = clv(nat); api.news(s, nat, "quest", `ทำเป้าหมายของ${cityName(nat)}ครบแล้ว กดเลื่อนเป็น${CITY[clv(nat)].name}ได้ที่แท็บปกครอง หน้าระดับเมือง`, nat.cx, nat.cy, "พร้อมเลื่อนระดับเมือง", "good"); }
     }
     // วิจัย: สำนักปราชญ์ที่มีคนประจำให้แต้ม ไม่ได้เลือกเรื่องไว้ก็ค้นเรื่องที่ถูกที่สุดเอง
     if (!nat.study || nat.tech[nat.study]) { nat.study = null; let best = 1e9; for (const t in TECH) if (!nat.tech[t] && TECH[t].cost < best) { best = TECH[t].cost; nat.study = t; } }
@@ -362,7 +384,7 @@ export function realmCommand(s, nat, cmd, api) {
       const b = s.buildings[cmd.building];
       if (!b || b.nation !== nat.id || !UPGRADABLE[b.type]) return fail("อัปเกรดสิ่งก่อสร้างนี้ไม่ได้");
       const k = lv(b); if (k >= 3) return fail("ระดับสูงสุดแล้ว");
-      if (rulerRank(nat) < 1) return fail(`ต้องมียศ "${RULER[1].name}" ก่อน (ทำภารกิจเพิ่มบารมี)`);
+      if (rulerRank(nat) < 1) return fail(rankNeed(1));
       if (k === 2 && !knows(nat, "architecture")) return fail(`ระดับ 3 ต้องค้นคว้า "${TECH.architecture.name}" ก่อน`);
       const c = upCost(b);
       if (nat.wood < c.wood) return fail(`ไม้ไม่พอ ต้องใช้ ${c.wood}`);
@@ -370,6 +392,13 @@ export function realmCommand(s, nat, cmd, api) {
       if (nat.gold < c.gold) return fail(`ทองไม่พอ ต้องใช้ ${c.gold}`);
       upgrade(s, nat, b, c);
       return { ok: true, lv: b.lv };
+    }
+    case "cityUp": {                                  // เลื่อนระดับเมือง: เป้าหมายของขั้นปัจจุบันต้องครบทุกข้อ
+      if (clv(nat) >= CITY.length) return fail(`เป็น${cityName(nat)}แล้ว ถึงขั้นสูงสุด`);
+      const left = cityGoals(s, nat).filter(g => !g.done);
+      if (left.length) return fail(`ยังขาด: ${left.map(g => `${g.desc} (${g.cur}/${g.goal})`).join(" · ")}`);
+      cityUp(s, api, nat);
+      return { ok: true, clv: nat.clv, name: cityName(nat) };
     }
     case "study": if (!TECH[cmd.tech] || nat.tech[cmd.tech]) return fail("เลือกวิทยาการไม่ถูกต้อง"); nat.study = cmd.tech; return { ok: true };
     case "appoint": {
