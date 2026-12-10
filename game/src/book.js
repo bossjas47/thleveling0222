@@ -139,6 +139,58 @@ const CAST = {
     const p = c.p, u = K.addAlly(a, "spiderq", "ราชินีรัง", p.x + c.fx * 1.6, p.y + c.fy * 1.6, Math.round(K.maxHp(a, p) * 1.5), K.power(a, p) * 1.2, 2.4, 30, BUG);
     u.queen = 1; u.eggT = 1; c.ev("summon", u.x, u.y, 2); K.say(a, u.x, u.y - 2.8, "ราชินีตื่น!", "#c8ff9a");
   },
+  /* ---------- เผ่ามังกร (ท่าที่ไม่ควรร่ายซ้ำเองจากเสียงก้อง: a.echoing คืน false เงียบ ๆ) ---------- */
+  dclaw(a, K, c) {                                      // พุ่งตะปบ 3 จังหวะ กายภาพล้วน (ร่างคนของมังกรปกติกายภาพ 0.6 ตาม NAT_PH) · จังหวะสุดท้ายเกราะแตก 6 วิ
+    const p = c.p, t = K.nearest(a, 4); if (!t) return c.fail("เข้าใกล้เป้าหมายก่อน");
+    for (let k = 0; k < 8 && dist(t, p) > 2; k++) { const d = dist(t, p), x = p.x, y = p.y; K.moveBy(a, p, (t.x - p.x) / d * 0.2, (t.y - p.y) / d * 0.2); if (x === p.x && y === p.y) break; }   // ก้าวพุ่งเข้าหาเป้าไม่เกิน 1.6 ช่อง
+    const pw = c.base * 0.6 * K.power(a, p, 1) / Math.max(1e-6, K.power(a, p, 0.6));
+    for (let k = 0; k < 3; k++) a.seq.push({ t: 0.15 * k, cx: a.ctx, f: () => {                // ตะปบไม่ผลักศัตรูออก จะได้โดนครบ 3 จังหวะ
+      const h = a.hero, o = t.hp > 0 ? t : h && K.nearest(a, 3.2); if (!h || !o || dist(o, h) > 3.6) return;
+      const dir = Math.atan2(o.y - h.y, o.x - h.x), R = 2.8 * ((a.ctx && a.ctx.rk) || 1);
+      for (const m of a.monsters) { if (!(m.hp > 0)) continue; let da = Math.atan2(m.y - h.y, m.x - h.x) - dir; da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (m !== o && (dist(m, h) > R + 0.4 || Math.abs(da) > 0.7)) continue; K.hit(a, m, pw, 0, 0); if (k === 2 && live(m)) m.dArm = a.now + 6; }
+      a.events.push({ type: "slash", x: o.x, y: o.y - 0.4, ang: dir + (k - 1) * 0.7, size: 1.6 });
+    } });
+  },
+  dwing(a, K, c) {                                      // บินข้ามสิ่งกีดขวาง 6 ช่องไปทางที่เล็ง (มีเป้าทางนั้น: ลงเลยเป้า 1 ช่อง) · ลงพื้นแล้วลมพัดรอบตัว
+    if (a.echoing) return false;
+    const p = c.p, am = a.aim, ux = am ? am.x : c.fx, uy = am ? am.y : c.fy, t = c.tgt;
+    const D = t && (t.x - p.x) * ux + (t.y - p.y) * uy > dist(t, p) * 0.8 ? Math.min(6, dist(t, p) + 1) : 6;
+    let L = 0; for (let d = D; d >= 0.5 && !L; d -= 0.25) if (K.walkable(a, p.x + ux * d, p.y + uy * d)) L = d;     // จุดลงไกลสุดที่เป็นพื้น (ข้ามภูเขา น้ำ กำแพง)
+    if (!L) return c.fail("ไม่มีที่ลงพื้นทางนั้น");
+    c.ev("dash", p.x, p.y); p.x += ux * L; p.y += uy * L; a.face.x = ux; a.face.y = uy; a.mounted = false; a.evadeT = Math.max(a.evadeT || 0, a.now + 0.35);
+    K.sweep(a, p.x, p.y, 3, c.base * 1.2); for (const m of c.foes(3.4)) c.knock(m, 10); c.ev("roar", p.x, p.y, 3);
+  },
+  dboil(a, K, c) {                                      // จ่ายเลือด 10% แทนมานา (ท่านี้ไม่มีขั้นราคามานา) · 10 วิ โจมตี +30% (RACE.dragon.mods) ไฟลุกรอบตัว
+    if (a.echoing) return false;
+    const p = c.p, mh = K.maxHp(a, p), hp = Math.round(mh * 0.1); if (!(p.hp > hp + 1)) return c.fail("เลือดไม่พอ");
+    p.hp -= hp; a.buff.dboil = 10; c.zone("fire", p.x, p.y, 2.4, 10, c.base * 0.3, { bz: "follow" });
+    K.say(a, p.x, p.y - 1.2, `-${hp}`, "#ff6a5a"); c.ev("firestorm", p.x, p.y, 2.4); c.ev("form", p.x, p.y, 1.6);
+  },
+  dgold(a, K, c) {                                      // จ่ายทอง 50 เป็นโล่ 30% ของเลือดเต็ม 12 วิ
+    if (a.echoing) return false;
+    const p = c.p; if (!((a.bag.gold || 0) >= 50)) return c.fail("ทองไม่พอ ต้องใช้ 50");
+    a.bag.gold -= 50; a.shield = Math.max(a.shield > 0 && a.shieldT > a.now ? a.shield : 0, K.maxHp(a, p) * 0.3); a.shieldT = a.now + 12;
+    c.ev("form", p.x, p.y, 1.8); K.say(a, p.x, p.y - 2.4, "เกราะทองคำ −50 ทอง", "#ffd24a");
+  },
+  dsky(a, K, c) {                                       // อัลติ: ฝนไฟวงใหญ่ 6 วิ (ลูกไฟตกทุก 0.3 วิ) · ในวงติดไฟ ศัตรูทั่วไปหวาดกลัว 2 วิ (ZONE.dsky)
+    const p = c.p, t = c.tgt && dist(c.tgt, p) < 10 ? c.tgt : null, x = t ? t.x : p.x + c.fx * 4, y = t ? t.y : p.y + c.fy * 4; let b = c.base;
+    if (a.form) { const f = a.form; a.form = null; const hb = K.power(a, p, 0.6); a.form = f; b *= hb / Math.max(1e-6, K.power(a, p, 0.8)); }   // ร่างมังกรไม่ทำให้อัลตินี้แรงขึ้น: คิดจากพลังร่างคน
+    c.zone("meteor", x, y, 6, 6, b * 1.5, { bz: "dsky", pw: b * 0.3 }); c.ev("firestorm", x, y, 6); K.say(a, x, y - 3.2, "ฟ้าเพลิงมังกร!", "#ff7a3c");
+  },
+  dheart(a, K, c) {                                     // อัลติ: 20 วิ ร่างมังกรไม่กินมานา (RACE.dragon.drain) ตีแรงขึ้น 50% ตัวใหญ่ขึ้น · แปลงร่างให้ทันที
+    if (a.echoing) return false;
+    const p = c.p; a.buff.dheart = 20;
+    if (!a.form && !a.swim && K.formOpen(a.bag, p.nation)) { a.form = "dragon"; a.formCd = 2; a.mounted = false; c.ev("form", p.x, p.y, 2.5); }
+    c.ev("firestorm", p.x, p.y, 3); K.say(a, p.x, p.y - 2.8, "หัวใจมังกรเฒ่า!", "#ffd24a");
+  },
+  dtail(a, K, c) { const p = c.p; c.zone("fire", p.x, p.y, 3.5, 3, c.base * 0.9, { bz: "dtail" }); c.ev("roar", p.x, p.y, 3.5); },   // ร่างมังกร: พายุหาง 3 วิ ดึงเข้ากลาง (ZONE.dtail)
+  droar(a, K, c) {                                      // ร่างมังกร: ศัตรูทั้งจอมึน 1.5 วิ · บอสมึน 40% แต่ง้างท่าช้าลงครึ่งหนึ่ง 5 วิ (RACE.dragon.tick)
+    const p = c.p; let n = 0;
+    for (const m of c.foes(13)) { if (m.pvp) continue; const big = !!(m.beast || m.inst || K.isBoss(m)); m.cc = Math.max(m.cc || 0, 1.5 * (big ? 0.4 : 1)); m.wind = 0; if (big) m.dWind = a.dWind = a.now + 5; n++; }
+    if (!n) return c.fail("ไม่มีศัตรูในระยะ");
+    c.ev("roar", p.x, p.y, 9); c.ev("quake", p.x, p.y, 5);
+  },
 };
 export const cast = (a, K, c, type) => { const f = CAST[type || c.sk.type]; return !!f && f(a, K, c) !== false; };
 
@@ -161,6 +213,18 @@ const ZONE = {
   swarm(a, K, z, dt) {                                  // ฝูงตั๊กแตน: ไล่ตามเป้า เป้าตายกระโดดไปตัวที่ใกล้ที่สุด
     let t = z.tgt; if (!t || !(t.hp > 0) || !a.monsters.includes(t)) { t = null; let bd = 6; for (const m of a.monsters) if (live(m) && dist(m, z) < bd) { bd = dist(m, z); t = m; } z.tgt = t; }
     if (t) { const d = dist(t, z), s = Math.min(d, 9 * dt); if (d > 0.05) { z.x += (t.x - z.x) / d * s; z.y += (t.y - z.y) / d * s; } }
+  },
+  /* ---------- เผ่ามังกร ---------- */
+  dsky(a, K, z) {                                       // ฟ้าเพลิงมังกร: ในวงติดไฟ (เผาทุก 1 วิ) · ศัตรูทั่วไปหวาดกลัว 2 วิ ครั้งเดียวต่อตัว
+    const fr = z.fr || (z.fr = new Set());
+    for (const m of a.monsters) { if (!live(m) || dist(m, z) > z.r) continue;
+      if (!m.dot || m.dot.t < 0.3) m.dot = { t: 3, tk: 1, d: z.pw };
+      if (!fr.has(m)) { fr.add(m); if (!m.beast && !m.inst && !K.isBoss(m)) m.fear = Math.max(m.fear || 0, 2); } }
+  },
+  dtail(a, K, z, dt) {                                  // หางพายุ: ตามตัวเรา ดึงศัตรูทั่วไปเข้ากลาง (บอสไม่ขยับ)
+    const h = a.hero; if (!h) return true; z.x = h.x; z.y = h.y;
+    for (const m of a.monsters) { if (!live(m) || m.beast || m.inst || K.isBoss(m)) continue; const d = dist(m, z); if (d > 1 && d < z.r + 1.5) { const s = Math.min(d - 1, 5 * dt); K.moveBy(a, m, (z.x - m.x) / d * s, (z.y - m.y) / d * s); } }
+    if ((z.sw = (z.sw || 0) - dt) <= 0 && a.events.length < 60) { z.sw = 0.2; a.events.push({ type: "slash", x: h.x, y: h.y - 0.4, ang: a.now * 7, size: z.r }); }
   },
 };
 export const zone = (a, K, z, dt) => { const f = ZONE[z.bz]; return f ? !!f(a, K, z, dt) : false; };
@@ -232,6 +296,30 @@ const RACE = {
     kill(a, K, m) { if (m.inf > a.now && a.allies.length < 60) bug(a, K, m.x, m.y, 20, "แมลงเชื้อ"); },   // ติดเชื้อตายแล้วแตกเป็นแมลงฝ่ายเรา
     noPoison: true,                                                            // เปลือกแข็ง: ติดพิษไม่ได้
   },
+  dragon: {
+    tick(a, K, p, dt) {
+      if (a.dGold !== undefined) { const g = (a.bag.gold || 0) - a.dGold; a.dGold = undefined; if (g > 0) mana(a, Math.min(0.2, 0.01 * g / (5 * p.lvl))); }   // หวงสมบัติ: ทองจากตัวที่ล้ม 5×เลเวล ต่อ 1%
+      if (a.dWind > a.now) {                                                   // คำรามสะเทือนฟ้า: บอสง้างตีและวงเตือนนับช้าลง
+        for (const m of a.monsters) if (m.dWind > a.now && m.wind > 0) m.wind += dt * 0.5;
+        for (const z of a.hazards) if (z.m && z.m.dWind > a.now && z.t > 0) z.t = Math.min(z.max, z.t + dt * 0.4);
+      }
+    },
+    mods(a, p, m) {
+      if ((a.bag.gold || 0) > 1000) m.atk *= 1.05;                             // เกล็ดหนา: พกทองเกิน 1,000 ตีแรงขึ้น 5%
+      if (a.buff.dboil > 0) m.atk *= 1.3;                                       // เลือดมังกรเดือด
+      if (a.buff.dheart > 0 && a.form === "dragon") m.atk *= 1.5;                // หัวใจมังกรเฒ่า
+    },
+    hurt(a, K, m, dmg) { const p = a.hero; return m && m.x !== undefined && p && (m.x - p.x) * a.face.x + (m.y - p.y) * a.face.y > 0 ? Math.max(1, Math.round(dmg * 0.9)) : dmg; },   // เกล็ดหนา: ตีจากด้านหน้าลด 10%
+    hit(a, K, m, dmg) { return m.dArm > a.now ? dmg * 1.15 : dmg; },           // กรงเล็บมังกร: เกราะแตก โดนแรงขึ้น 15%
+    kill(a) { if (a.dGold === undefined) a.dGold = a.bag.gold || 0; },           // จำทองก่อนทองของตัวที่ล้มเข้ากระเป๋า (คิดคืนมานาที่ tick ถัดไป)
+    drain(a, K, p, d) {                                                        // ร่างมังกรกินมานา d: หัวใจมังกรเฒ่าไม่กิน · มานาหมดกินเลือดแทน (มานา 2/วิ = เลือด 1%/วิ)
+      if (a.buff.dheart > 0) return true;
+      if (a.mp > d) return false;
+      const mh = K.maxHp(a, p), hp = mh * 0.005 * d; if (p.hp - hp < mh * 0.15) return false;   // เลือดเหลือ 15%: คืนร่างตามปกติ
+      a.mp = 0; p.hp -= hp; if (!(a.dHpSay > a.now)) { a.dHpSay = a.now + 5; K.say(a, p.x, p.y - 2.4, "มานาหมด ใช้เลือดแทน", "#ff8a8a"); }
+      return true;
+    },
+  },
 };
 const raceOf = a => RACE[idOf(a)];
 
@@ -268,3 +356,5 @@ export function onHurt(a, K, m, dmg) { const R = raceOf(a); if (R && R.hurt) dmg
 // ศัตรูที่ยืนในม่านราตรีตีพลาด 40%
 export function miss(a, m) { if (!m || m.x === undefined || !a.zones.length || !inVeil(a, m) || a.rand() >= 0.4) return false; if (a.texts.length < 30) a.texts.push({ x: m.x, y: m.y - 1.6, text: "พลาด!", color: "#c9b2ff", t: 0 }); return true; }
 export const noPoison = a => { const R = raceOf(a); return !!(R && R.noPoison); };
+// ร่างมังกรกินมานาต่อเนื่อง (d = มานาที่จะหักเฟรมนี้) · คืน true = เผ่าจัดการเอง (ไม่หักมานา ไม่คืนร่าง)
+export const drain = (a, K, p, d) => { const R = raceOf(a); return !!(R && R.drain && R.drain(a, K, p, d)); };

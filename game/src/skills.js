@@ -114,6 +114,7 @@ export const BR_CAT = {
 };
 export const CAT_NAME = { blast: "สกิลโจมตี", summon: "สกิลอัญเชิญ", buff: "สกิลเสริมพลัง", control: "สกิลควบคุม", support: "สกิลฟื้นฟู" };
 const T_CAT = { raise: "summon", extract: "summon", knight: "summon", pack: "summon", roach: "summon", golem: "summon", firesol: "summon", shspike: "control",
+  dwing: "control", dboil: "buff", dgold: "support", dheart: "buff", droar: "control",   // ตำราเผ่ามังกร (รอบ 3) · dclaw dsky dtail = สกิลโจมตี
   hunt: "buff", frenzy: "buff", thorns: "buff", scales: "buff", domain: "buff", bridge: "buff", guard: "buff",
   howl: "control", roar: "control", parasite: "control", heal: "support",
   bonearmor: "support", debt: "control", soulchain: "control", bonerush: "buff", debtnight: "buff", veil: "control", pin: "control", devour: "support", twin: "buff", recall: "support",   // ตำราเผ่า (รอบ 3)

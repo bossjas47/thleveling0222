@@ -20,7 +20,7 @@ const TIERS = ["S", "M", "L", "U"];
     for (const d of P.ults) ok(d.tier === "U", `${d.name}: อัลติต้องเป็นขั้น U`);
     ok(SK.slotsOf(n).join() === "0,1,2,3,5,6,7,8,9,4", `${P.race}: ลำดับช่องในหน้าสกิลผิด (${SK.slotsOf(n)})`);
   }
-  for (let n = 4; n < 7; n++) { const P = PATHS[n]; ok(P.skills.length === 4 && !P.ults && !P.book && SK.slotsOf(n).join() === "0,1,2,3,4", `${P.race}: เผ่าที่ยังไม่ได้ตำราใหม่ต้องมี 4 ท่าเดิม`); }
+  for (let n = 4; n < 6; n++) { const P = PATHS[n]; ok(P.skills.length === 4 && !P.ults && !P.book && SK.slotsOf(n).join() === "0,1,2,3,4", `${P.race}: เผ่าที่ยังไม่ได้ตำราใหม่ต้องมี 4 ท่าเดิม`); }
   ok(PATHS[1].skills[0].name === "ผูกเงา" && PATHS[1].ults[0].name === "บัลลังก์ราตรี" && PATHS[1].ults[0].type === "domain", "เปลี่ยนชื่อท่าของชาวเงาไม่ครบ");
   ok(PATHS[2].form.fury && PATHS[2].form.skills.length === 6 && PATHS[2].form.skills.every(d => d.fu > 0), "ร่างอสูรต้องมี 6 ท่าที่ใช้ความคลั่ง");
   console.log("ข้อมูลตำรา 4 เผ่า: 8 ท่า อัลติ 2 ทาง ขั้นราคาครบ · 3 เผ่าหลังยังเป็น 4 ท่า ✔");
@@ -261,5 +261,91 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     ACT.leave(a);
   }
   console.log("ติดตัวเผ่า: เปลือกแข็งติดพิษไม่ได้ ✔");
+}
+
+// ---------- เผ่ามังกร: ตำรา 8 ท่า อัลติ 2 ทาง ร่างมังกร 6 ท่า · หวงสมบัติ (ทองคืนมานา ร่างมังกรใช้เลือดแทน) · เกล็ดหนา ----------
+{
+  const n = 6, P = PATHS[n], typ = t => P.skills.find(d => d.type === t), at = t => SK.BOOK[P.skills.indexOf(typ(t))];
+  ok(P.skills.length === 8 && P.ults && P.ults.length === 2 && P.book && P.book.v >= 1 && P.book.sig && P.book.mana && P.book.pas, "มังกร: ตำราต้องมี 8 ท่า อัลติ 2 ทาง ทางคืนมานาและติดตัว");
+  ok(P.skills.slice(0, 4).map(d => d.type).join() === "breath,tail,roar,scales" && P.skills.every(d => d.cd > 0 && d.name && d.desc && !d.mp), "มังกร: ท่าเดิม 4 ท่าต้องอยู่ที่เดิม ทุกท่ามีเวลาพัก ไม่มีมานาแบบเก่า");
+  ok(P.skills.every(d => (d.type === "dboil" ? !d.tier : TIERS.includes(d.tier))) && P.ults.every(d => d.tier === "U" && !d.from && d.cd > 0), "มังกร: ขั้นราคามานาผิด (เลือดมังกรเดือดจ่ายด้วยเลือด อัลติเป็นขั้น U)");
+  ok(P.form.skills.length === 6 && P.form.skills.every(d => TIERS.includes(d.tier) && d.cd > 0 && !d.fu && !d.mp), "ร่างมังกรต้องมี 6 ท่าที่ใช้มานา");
+  ok(SK.slotsOf(n).join() === "0,1,2,3,5,6,7,8,9,4", `มังกร: ลำดับช่องในหน้าสกิลผิด (${SK.slotsOf(n)})`);
+  { const bag = { gold: 0, h: { sv: 2, sl: [3, 2, 4, 5, 6], lvls: 40, mx: { 3: 120 } } }, h = SK.skSync(bag, n);
+    ok(h.bk === P.book.v && h.bkN === 1 && h.sl.reduce((t, v) => t + v, 0) === 2 && h.mx[3] === 120 && h.mx[SK.ULT] === undefined, "มังกร: ต้องคืนแต้มครั้งเดียว ดาวชำนาญอยู่ที่เดิม (ไม่มีท่าย้ายไปเป็นอัลติ)"); }
+
+  // ทุกท่าใช้ได้ทันทีที่ปลด · เลือดมังกรเดือดเสียเลือด 10% ไม่เสียมานา · เกราะทองคำเสียทอง 50
+  { const { a, p } = hero(n, 1), h = a.bag.h; a.rand = () => 0.01; a.bag.gold = 5000;
+    for (let b = 0; b < 8; b++) {
+      const i = SK.BOOK[b], req = SK.SK_REQ[i], d = P.skills[b];
+      h.sl = [1, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+      if (req > 1) { h.lvls = req - 2; ok(SK.skWhy(a.bag, i, n) === `ปลดที่เลเวลจักรพรรดิ ${req}` && !SK.skUp(a.bag, i, n), `${d.name}: ต้องยังอัปไม่ได้ก่อนเลเวล ${req}`); }
+      h.lvls = req - 1; p.lvl = req; ok(SK.skWhy(a.bag, i, n) === "" && SK.skUp(a.bag, i, n), `${d.name}: ถึงเลเวล ${req} ต้องอัปได้`);
+      scene(a, p); const mx = mxOf(a, p), info = ACT.slotInfo(a, i), cost = d.tier ? SK.tierMp(d.tier, p.lvl) : 0;
+      ok(info && info.def === d && info.mp === cost, `${d.name}: ราคามานาต้องเป็น ${cost} (${info && info.mp})`);
+      a.mp = mx; a.pcd[i] = 0; p.hp = ACT.maxHp(a, p); const hp0 = p.hp, g0 = a.bag.gold, x0 = p.x;
+      frame(a, { path: i });
+      ok(a.pcd[i] > 0, `มังกร ${d.name} (ช่อง ${i}): ใช้ไม่ได้ที่เลเวลปลด ${req}`);
+      ok(near(mx - a.mp, cost), `${d.name}: ต้องเสียมานา ${cost} (เสีย ${mx - a.mp})`);
+      if (d.type === "dboil") ok(hp0 - p.hp === Math.round(ACT.maxHp(a, p) * 0.1) && a.buff.dboil > 0 && a.zones.some(z => z.bz === "follow"), `เลือดมังกรเดือดต้องเสียเลือด 10% (${hp0 - p.hp}) ได้บัฟและไฟรอบตัว`);
+      if (d.type === "dgold") ok(g0 - a.bag.gold === 50 && near(a.shield, ACT.maxHp(a, p) * 0.3) && a.shieldT > a.now + 11, "เกราะทองคำต้องเสียทอง 50 ได้โล่ 30% นาน 12 วินาที");
+      if (d.type === "dwing") ok(Math.abs(p.x - x0) > 1, "ปีกพุ่งทะยานต้องพาตัวไปข้างหน้า");
+      for (let k = 0; k < 20; k++) frame(a);
+      ok(Number.isFinite(p.x + p.y + p.hp + a.mp) && a.hero, `${d.name}: ค่าเพี้ยนหลังใช้ท่า`);
+    }
+    // เลือดไม่พอ / ทองไม่พอ: ใช้ไม่ได้ ไม่ติดพัก
+    scene(a, p); p.hp = Math.round(ACT.maxHp(a, p) * 0.08); a.pcd[at("dboil")] = 0; frame(a, { path: at("dboil") }); ok(!(a.pcd[at("dboil")] > 0) && p.hp > 0, "เลือดไม่ถึง 10% ต้องใช้เลือดมังกรเดือดไม่ได้");
+    scene(a, p); p.hp = ACT.maxHp(a, p); a.bag.gold = 49; a.mp = mxOf(a, p); a.pcd[at("dgold")] = 0; frame(a, { path: at("dgold") }); ok(!(a.pcd[at("dgold")] > 0) && a.bag.gold === 49 && !(a.shield > 0), "ทองไม่ถึง 50 ต้องใช้เกราะทองคำไม่ได้");
+    ACT.leave(a);
+    console.log(`  เผ่ามังกร: ใช้ได้ครบ 8 ท่าที่เลเวลปลด ${SK.BOOK.map(i => SK.SK_REQ[i]).join("/")} (เลือดเดือดจ่ายเลือด เกราะทองจ่ายทอง)`);
+  }
+
+  // ผลของท่า: กรงเล็บทำลายเกราะ · เลือดเดือด +30% · ฟ้าเพลิงติดไฟและหวาดกลัว · หัวใจมังกรเฒ่าแปลงร่าง ไม่กินมานา แรงขึ้น 50%
+  { const { a, p } = hero(n, 40), h = a.bag.h; a.rand = () => 0.5; for (const i of SK.BOOK) h.sl[i] = 1;
+    const cast = i => { a.pcd[i] = 0; a.fcd[i] = 0; a.mp = mxOf(a, p); frame(a, { path: i }); return (a.form && i !== SK.ULT ? a.fcd : a.pcd)[i] > 0; };
+    let m = scene(a, p); m.hp = m.max = 1e7; a.prey = null; ACT.hit(a, m, 1000, 0, 0); const d0 = m.max - m.hp;
+    m.hp = m.max; ok(cast(at("dclaw")), "ใช้กรงเล็บมังกรไม่ได้"); for (let k = 0; k < 15; k++) frame(a);
+    ok(m.dArm > a.now && m.hp < m.max, "กรงเล็บมังกรต้องตีโดนและทำลายเกราะ");
+    m.hp = m.max; ACT.hit(a, m, 1000, 0, 0); ok(Math.abs((m.max - m.hp) / d0 - 1.15) < 0.01, `เกราะแตกต้องโดนแรงขึ้น 15% (${d0} → ${m.max - m.hp})`);
+    scene(a, p); const atk0 = ACT.heroMods(a, p).atk; a.buff.dboil = 5; ok(near(ACT.heroMods(a, p).atk, atk0 * 1.3, 1e-9), "เลือดมังกรเดือด: โจมตี +30%");
+    h.lvls = 23; p.lvl = 24; ok(SK.ultPick(a.bag, n, 0) === `ปลดที่เลเวลจักรพรรดิ ${SK.SK_REQ[SK.ULT]}` && SK.ultOf(h) < 0, "มังกร: เลือกอัลติก่อนเลเวล 25 ได้");
+    h.lvls = 30; p.lvl = 31; ok(SK.ultPick(a.bag, n, 0) === "" && h.ul === 0 && LD.ldOf(h).u === "u" && SK.skUp(a.bag, SK.ULT, n), "มังกร: เลือกอัลติแล้วต้องใส่ปุ่ม u และอัปได้");
+    ok(ACT.slotInfo(a, SK.ULT).def === P.ults[0] && ACT.slotInfo(a, SK.ULT).mp === SK.tierMp("U", p.lvl), "ฟ้าเพลิงมังกร: ราคาต้องเป็นขั้น U");
+    m = scene(a, p); const o = mob(a, p.x + 3, p.y + 1, { kind: "dgboss", hp: 1e7, max: 1e7 });
+    ok(cast(SK.ULT) && a.zones.some(z => z.bz === "dsky" && z.type === "meteor"), "ฟ้าเพลิงมังกรต้องวางฝนไฟ"); frame(a);
+    ok(m.dot && m.dot.t > 0 && m.fear > 0 && o.dot && !(o.fear > 0), "ฟ้าเพลิงมังกร: ศัตรูในวงติดไฟ ศัตรูทั่วไปหวาดกลัว บอสไม่กลัว");
+    for (let k = 0; k < 60; k++) frame(a); ok(m.hp < m.max && o.hp < o.max, "ฝนไฟต้องทำดาเมจ");
+    h.ul = 1; clear(a); a.formCd = 0; ok(cast(SK.ULT) && a.form === "dragon" && a.buff.dheart > 0, "หัวใจมังกรเฒ่าต้องแปลงร่างมังกรให้ทันที");
+    a.mp = 50; for (let k = 0; k < 30; k++) frame(a); ok(a.form === "dragon" && near(a.mp, 50), `หัวใจมังกรเฒ่า: ร่างมังกรไม่กินมานา (${a.mp})`);
+    const fa = ACT.heroMods(a, p).atk; a.buff.dheart = 0; frame(a); ok(near(fa, ACT.heroMods(a, p).atk * 1.5, 1e-9) && a.mp < 50, "หัวใจมังกรเฒ่า: ร่างมังกรแรงขึ้น 50% · หมดบัฟแล้วกินมานาตามเดิม");
+    // ร่างมังกร: ท่าใหม่ 2 ท่าใช้ระดับร่วมกับช่อง 5 และ 6 · ช่อง 7-8 ว่าง
+    m = scene(a, p); a.form = "dragon"; m.x = p.x + 3.5; const d1 = Math.hypot(m.x - p.x, m.y - p.y);
+    ok(cast(5) && a.zones.some(z => z.bz === "dtail"), "หางพายุต้องใช้ได้ในร่างมังกร"); for (let k = 0; k < 20; k++) frame(a);
+    ok(Math.hypot(m.x - p.x, m.y - p.y) < d1 - 0.5 && m.hp < m.max, "หางพายุต้องดึงศัตรูเข้ากลางและทำดาเมจ");
+    m = scene(a, p); a.form = "dragon"; const b = mob(a, p.x - 4, p.y, { kind: "dgboss", hp: 1e7, max: 1e7 }), far = mob(a, p.x + 11, p.y);
+    ok(cast(6) && m.cc >= 1.4 && far.cc >= 1.4 && b.cc > 0 && b.cc <= 0.61 && b.dWind > a.now, "คำรามสะเทือนฟ้า: ศัตรูทั้งจอมึน 1.5 วินาที บอสมึนสั้นลงแต่ง้างช้าลง");
+    a.hazards.push({ x: p.x + 20, y: p.y, r: 1, t: 1, max: 1, dmg: 1, m: b }); a.hazards.push({ x: p.x + 20, y: p.y, r: 1, t: 1, max: 1, dmg: 1, m: far }); for (let k = 0; k < 3; k++) frame(a, {}, 0.1);
+    ok(a.hazards[0].t > a.hazards[1].t + 0.03, "คำรามสะเทือนฟ้า: วงเตือนของบอสต้องนับช้าลง");
+    ok(!ACT.slotInfo(a, 7) && !ACT.slotInfo(a, 8), "ร่างมังกรมี 6 ท่า ช่อง 7-8 ต้องว่าง");
+    ACT.leave(a);
+  }
+
+  // หวงสมบัติ: ทองจากตัวที่ล้มคืนมานา 1% ต่อทอง 5×เลเวล (ทองที่ได้ทางอื่นไม่คืน) · ร่างมังกรมานาหมดใช้เลือดแทน เลือดเหลือ 15% คืนร่าง
+  { const { a, p } = hero(n, 40); a.rand = () => 0.5; const mx = mxOf(a, p);
+    clear(a); const m = mob(a, p.x + 2, p.y, { kind: "highorc", lvl: 40, hp: 1, max: 50 }); a.mp = 0; const g0 = a.bag.gold; ACT.hit(a, m, 999, 0, 0); const g = a.bag.gold - g0;
+    ok(g > 0, "ฆ่าศัตรูต้องได้ทอง"); frame(a, {}, 1e-4); ok(near(a.mp, mx * Math.min(0.2, 0.01 * g / (5 * p.lvl)), 0.05), `ทอง ${g} ต้องคืนมานา ${(mx * 0.01 * g / 200).toFixed(1)} (${a.mp.toFixed(1)})`);
+    a.mp = 0; a.bag.gold += 500; frame(a, {}, 1e-4); ok(a.mp < 0.01, "ทองที่ไม่ได้มาจากศัตรูที่ล้มต้องไม่คืนมานา");
+    clear(a); a.form = "dragon"; a.mp = 0; const mh = ACT.maxHp(a, p); p.hp = mh; for (let k = 0; k < 30; k++) frame(a);
+    ok(a.form === "dragon" && a.mp === 0 && p.hp < mh * 0.995 && p.hp > mh * 0.985, `ร่างมังกรมานาหมดต้องอยู่ต่อด้วยเลือดราว 1%/วิ (${((1 - p.hp / mh) * 100).toFixed(2)}%)`);
+    p.hp = Math.floor(mh * 0.15); frame(a); ok(!a.form && p.hp > 0 && a.texts.some(t => t.text === "มานาหมด คืนร่างมนุษย์"), "เลือดเหลือ 15% ต้องคืนร่างมนุษย์");
+    ACT.leave(a); }
+
+  // เกล็ดหนา: ตีจากด้านหน้าลด 10% (ด้านหลัง/ผู้เล่นด้วยกันไม่ลด) · พกทองเกิน 1,000 ตีแรงขึ้น 5%
+  { const { a, p } = hero(n, 40); a.rand = () => 0.5; clear(a); a.face.x = 1; a.face.y = 0;
+    const f = mob(a, p.x + 1, p.y), bk = mob(a, p.x - 1, p.y);
+    ok(BK.onHurt(a, null, f, 100) === 90 && BK.onHurt(a, null, bk, 100) === 100 && BK.onHurt(a, null, null, 100) === 100, "เกล็ดหนา: ด้านหน้าต้องลด 10% ด้านหลังไม่ลด");
+    a.bag.gold = 1000; const k0 = ACT.heroMods(a, p).atk; a.bag.gold = 1001; ok(near(ACT.heroMods(a, p).atk, k0 * 1.05, 1e-9), "เกล็ดหนา: พกทองเกิน 1,000 ตีแรงขึ้น 5%");
+    ACT.leave(a); }
+  console.log("เผ่ามังกร: ตำรา 8 ท่า อัลติ 2 ทาง ร่างมังกร 6 ท่า · ทองคืนมานา ร่างมังกรใช้เลือดแทน · เกล็ดหนา ✔");
 }
 console.log("ตำราเผ่า (รอบ 3): ผ่านทั้งหมด ✔");
