@@ -1045,7 +1045,8 @@ export function strike(a, raw, by) {
 /* ---------- ทักษะฝึกฝน (รอบ 2): แต้มจากการใช้จริง · ผลตามระดับ · ท่ากดใช้ 3 ท่า (ช่องปุ่ม t0..t2) · ลานทดสอบก่อน Lv3 ---------- */
 const wall = a => (a.wall ? a.wall() : Date.now());                  // นาฬิกาจริงของเครื่อง (โควตาต่อวันตามวันที่จริง) ชุดทดสอบตั้ง a.wall เองได้
 const trL = (a, id) => TRN.trLv(a.bag, id);
-const foes = (a, p, r) => a.monsters.some(m => m.hp > 0 && !m.pyl && !m.still && Math.hypot(m.x - p.x, m.y - p.y) < r);   // มีศัตรูอยู่ในระยะ r ช่อง
+const tameW = (p, m) => m.kind === "wolf" && !m.beast && PATHS[p.nation].id === "beast" && m.hp === m.max;      // หมาป่าที่ไม่ทำร้ายสายสัตว์ป่า ไม่นับเป็นศัตรู (กันนั่งฟาร์มแต้ม)
+const foes = (a, p, r) => a.monsters.some(m => m.hp > 0 && !m.pyl && !m.still && !tameW(p, m) && Math.hypot(m.x - p.x, m.y - p.y) < r);   // มีศัตรูอยู่ในระยะ r ช่อง
 const heavy = m => !!(m.inst || m.beast || m.pvp || m.pyl || m.still || m.trb || m.wild || BOSSY[m.kind]);           // ผลัก ยก หรือชนกระเด็นไม่ได้
 function trG(a, id, n) {                                               // ได้แต้มฝึก · เลเวลขึ้นหรือแต้มครบรอสอบ แจ้งบนจอและผ่าน onTrain
   const r = TRN.gain(a.bag, id, n, wall(a)), p = a.hero; if (!r) return;
@@ -1680,7 +1681,7 @@ export function update(a, dt, input) {
   { const rg = gearBonus(a.bag).sp.regen; if (rg && p.hp > 0) p.hp = Math.min(maxHp(a, p), p.hp + maxHp(a, p) * rg * dt); }      // เกราะเบา: ฟื้นชีวิตตลอดเวลา
   if (a.bmods && p.hp > 0) for (const k in a.bmods) { const b = a.bmods[k]; if (b.heal && bmOn(a, b)) p.hp = Math.min(maxHp(a, p), p.hp + maxHp(a, p) * 0.015 * dt); }   // แขนงฟื้นฟูระหว่างบัฟ
   a.linkB = Math.min(maxHp(a, p) * 0.03, (a.linkB || 0) + maxHp(a, p) * 0.03 * dt);                                                // แขนงสายใยชีวิต: เติมโควตาฟื้นเลือดต่อวินาที
-  if (a.buff.vanish > 0 && a.monsters.some(m => m.hp > 0 && !m.pyl && !m.still && !m.vanSaw && Math.hypot(m.x - p.x, m.y - p.y) < 6)) trG(a, "stl", dt);   // อยู่ใกล้ศัตรูโดยไม่ถูกเห็น +1/วิ
+  if (a.buff.vanish > 0 && a.monsters.some(m => m.hp > 0 && !m.pyl && !m.still && !m.vanSaw && !tameW(p, m) && Math.hypot(m.x - p.x, m.y - p.y) < 6)) trG(a, "stl", dt);   // อยู่ใกล้ศัตรูโดยไม่ถูกเห็น +1/วิ
   if (a.med) { a.medT = (a.medT || 0) + dt; if (foes(a, p, 10)) trG(a, "med", dt); }                // นั่งสมาธิตอนมีศัตรูในระยะ 10 ช่อง +1/วิ
   if (a.trial && !a.trial.done && a.cave) { trialTick(a, p, dt); if (!a.hero) return; }
 
