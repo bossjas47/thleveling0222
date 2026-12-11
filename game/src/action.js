@@ -157,11 +157,12 @@ export const xpNeed = lvl => Math.round(60 * Math.pow(lvl, 1.9));
 // ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
 // XP จากบอส: บอสทั่วไปไม่เกิน 30% ของหลอดเลเวล · บอสโลกได้ตามดาเมจที่ลง (ครบ 10 ล้านได้เต็ม) สูงสุด 15% ของหลอด
 export const GATE_XP = 0.4;        // มอนธรรมดาในเกตให้ XP 40% (เกตมีมอนเป็นร้อยตัว ไม่งั้นเคลียร์รอบเดียวขึ้น 2–4 เลเวล) · บอสเกตไม่ลด
-export const BOSS_XP = 0.3, EVENT_XP = 0.15, EVENT_XP_DMG = 1e7;
+export const MOB_XP = 1.4;      // ประสบการณ์จากมอนทั่วไป ×1.4
+export const BOSS_XP = 0.6, EVENT_XP = 0.3, EVENT_XP_DMG = 1e7;
 function bossXp(a, p, m, xp, bossy) {
   const need = xpNeed(p.lvl), I = a.cave && a.cave.inst;
   if (m.inst && I && I.tag === "event") { const R = a.sim.realm && a.sim.realm.runs, run = R && R.find(r => r.id === I.run), mine = (run && run.by && run.by[p.nation]) || 0; return Math.max(1, Math.round(need * EVENT_XP * Math.min(1, mine / EVENT_XP_DMG))); }
-  if (m.inst && I && I.tag === "gate") return need;            // บอสเกต: ได้ XP เท่ากับ 1 เลเวลเต็มของผู้กล้า (ให้เป็นหน่วย XP)
+  if (m.inst && I && I.tag === "gate") return need * 2;            // บอสเกต: ได้ XP เท่ากับ 2 เลเวลเต็มของผู้กล้า (เดิม 1 เลเวล) (ให้เป็นหน่วย XP)
   return bossy ? Math.min(xp, Math.round(need * BOSS_XP)) : xp;
 }
 export const gapK = (hl, ml) => { const d = hl - ml; return d >= 3 ? Math.max(0.25, 1 - 0.25 * (d - 2)) : d < 0 ? Math.min(1.5, 1 - 0.1 * d) : 1; };
@@ -189,7 +190,7 @@ export function enter(a, person) {
 export const rallyCap = bag => Math.min(40, 10 + Math.floor(empLv(H(bag)) / 2)) + 2 * Math.max(0, Math.min(2, soulFx(H(bag)).r.muster | 0));   // รวมพลไว: ทหารเพิ่ม
 export const troopsOut = a => a.allies.filter(u => u.troop).length;
 export function rally(a, n) {
-  const p = a.hero; if (!p) return 0; const kind = "troop" + p.nation, def = MONSTERS[kind], k = 1 + 0.06 * (p.lvl - 1);
+  const p = a.hero; if (!p) return 0; const kind = "troop" + p.nation, def = MONSTERS[kind], k = 2 * (1 + 0.12 * (p.lvl - 1));      // ทหารค่ายแรงขึ้น: ฐาน ×2 โต 12% ต่อเลเวล (เดิม 6%)
   let made = 0;
   for (let i = troopsOut(a); i < n; i++, made++) { const an = i * 2.4, r = 1.6 + (i % 8) * 0.25; const al = Object.assign(addAlly(a, kind, def.name, p.x + Math.cos(an) * r, p.y + Math.sin(an) * r, Math.round(def.hp * k), def.dmg * k, def.speed + 0.6, Infinity, def.tint), { troop: true }); let ri = 0; const used = new Set(a.allies.filter(q => q.troop && q.ri !== undefined).map(q => q.ri)); while (used.has(ri)) ri++; al.ri = ri; soField(a, al, SOL.rosterAt(a.bag, ri, p.nation)); }      // ทหารค่ายแต่ละคนมีตัวตนในทำเนียบ
   if (made) a.events.push({ type: "rally", x: p.x, y: p.y, size: 3 });
@@ -712,7 +713,7 @@ export function hit(a, m, dmg, kx, ky) {
   if (m.inst && a.cave) { a.cave.won = true; a.bag.potions += 1; a.bag.mpots = (a.bag.mpots || 0) + 1; a.events.push({ type: "levelup", x: p.x, y: p.y }); if (a.onInst) a.onInst(a.cave.inst); }
   else if (guardian) { a.cave.won = true; a.bag.potions += 2; give(a, relic(a, a.cave.floor)); a.events.push({ type: "levelup", x: p.x, y: p.y }); }   // ผู้เฝ้าล้ม: ของถ้ำหนึ่งชิ้น
   const bossy = !!(m.inst || BOSSY[m.kind]), day = Math.floor(a.sim.t / CFG.DAY), rk = bossy ? 1 : gapK(p.lvl, m.lvl) * tire(a.bag, m.kind, day);
-  const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, bk = m.kind === bountyKind(a.sim.world.seed, day) ? 1.5 : 1, gk = !bossy && a.cave && a.cave.inst && a.cave.inst.tag === "gate" ? GATE_XP : 1, xp0 = Math.max(1, Math.round(def.xp * m.lvl * ek * hm.xp * rk * gk * (a.wk && a.wk.xp || 1)));
+  const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, bk = m.kind === bountyKind(a.sim.world.seed, day) ? 1.5 : 1, gk = !bossy && a.cave && a.cave.inst && a.cave.inst.tag === "gate" ? GATE_XP : 1, xp0 = Math.max(1, Math.round(def.xp * m.lvl * ek * hm.xp * rk * gk * (bossy ? 1 : MOB_XP) * (a.wk && a.wk.xp || 1)));
   const gold = m.pvp || m.pyl ? 0 : Math.max(1, Math.round((def.gold || 2) * (1 + 0.5 * m.lvl) * ek * bk * rk * gk * (hm.gold || 1)));      // มอนดรอปทอง: ทองพื้นฐานของชนิด × (1 + เลเวล/2) · อีลีท ×3 · ค่าหัว ×1.5 · มอนในเกต 40%
   const xp = bossXp(a, p, m, xp0, bossy);
   if (!m.beast || guardian) { const k = onKill(a.bag, a.sim.world.seed, a.sim.t, m, gold, guardian, a.cave ? a.cave.floor : 0); if ((m.elite || guardian) && a.rand() < (guardian ? 1 : 0.25)) { H(a.bag).gems++; say(a, p.x, p.y - 2.3, "ได้อัญมณี 1 เม็ด", "#7fd8ff"); } }
@@ -1189,7 +1190,7 @@ function pathSkill(a, i) {
     case "golem": {
       if (sumLeft(a, "golem") <= 0) return fail("โกเลมเต็มจำนวนแล้ว อัปสกิลเพื่อเพิ่ม");
       const gl = 3 + L, d = MONSTERS.golem;                       // ระดับ 1 = แรงเท่าโกเลมป่าเลเวล 4
-      const u = { sum: "golem", kind: "golem", name: `โกเลมน้ำแข็ง ขั้น ${L}`, max: Math.round(d.hp * HARD_HP * (1 + 0.4 * (gl - 1))), dmg: d.dmg * HARD_DMG * (1 + 0.3 * (gl - 1)), speed: d.speed + 1.4, tint: null };
+      const u = { sum: "golem", kind: "golem", name: `โกเลมน้ำแข็ง ขั้น ${L}`, max: Math.round(d.hp * HARD_HP * (1 + 0.4 * (gl - 1)) * (1 + 0.05 * lvl)), dmg: d.dmg * HARD_DMG * (1 + 0.3 * (gl - 1)) * (1 + 0.03 * lvl), speed: d.speed + 1.4, tint: null };      // โตตามเลเวลผู้กล้า (เดิมไม่โตเลย)
       a.army.push(u); const al = fieldUnit(a, u, p.x + fx * 1.5, p.y + fy * 1.5); ev("spikes", al.x, al.y, 2); say(a, al.x, al.y - 2.4, "โกเลมน้ำแข็งตื่น", "#a4d8f4"); break;
     }
     case "lance": for (const [o, k] of [[0, 2.6], [-0.28, 1.5], [0.28, 1.5]]) a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(dir + o) * 18, vy: Math.sin(dir + o) * 18, life: 0.6, dmg: base * k, splash: 0, kind: "lance", pierce: new Set(), freeze: 2.5 }); break;
