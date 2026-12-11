@@ -81,6 +81,19 @@ body #hmtabs button[aria-pressed="true"] { background:var(--s3); border-color:va
   #hmtabs button { min-height:50px; font-size:12px; }
 }
 @media (max-height:430px) { #hmhd { padding:3px 5px 3px 8px; } #hmface { width:34px; height:34px; } #hmttl b { font-size:14.5px; } #hmtabs button { min-height:46px; } #hmx { width:40px; height:40px; } }
+/* ---------- ปรับปรุง UI รอบ 1 (HUD และเมนูผู้กล้า): ตัวหนังสือใหญ่ขึ้น ป้ายไทยนำ ปุ่มที่ล็อกไม่รก ---------- */
+#hmtabs .tl { display:flex; flex-direction:column-reverse; gap:1px; font-size:8.5px; font-weight:600; letter-spacing:1.2px; color:#7f95b8; } #hmtabs .tl small { font-size:14px; font-weight:800; letter-spacing:0; opacity:1; color:var(--st); }
+body #hmtabs button[aria-pressed="true"] .tl { color:#bfe6ff; } #hmtabs button img { width:24px; height:24px; }
+#hmbody { font-size:14px; line-height:1.45; }
+.hm-h { font-size:14px; } .hm-h small, .hm-card .hm-btns small { font-size:12px; } .hm-card b { font-size:15.5px; } .hm-card b small { font-size:12.5px; } .hm-card .lv { font-size:13px; } .hm-card p { font-size:13.5px; line-height:1.5; }
+.hm-go { font-size:14px; } .hm-go:disabled { font-size:12.5px; } .hm-go small { font-size:11.5px; } .hm-tile b { font-size:14.5px; } .hm-tile span { font-size:12.5px; line-height:1.35; } .hm-btns > button:not(.hm-go) { font-size:13.5px; } .hm-stat b { font-size:15px; } .hm-stat span { font-size:12.5px; }
+#hmbody small, #hmbody span { font-size:max(12px, 1em * .88); }
+#hud { font-size:12.5px; } #hud .bar { height:16px; } #hud .bar span { font:700 11.5px/15px system-ui,'Noto Sans Thai',sans-serif; } #hudbag { font-size:12.5px; }
+.rbtn::after { margin-top:2px; padding:1px 6px; border-radius:8px; background:rgba(4,9,20,.78); font-size:11.5px; text-shadow:none; color:#eaf3ff; }
+#pad .sk .nm { padding:0 5px; border-radius:7px; background:rgba(4,9,20,.72); font-size:11px; text-shadow:none; }
+#pad .sk.lock { opacity:.55; } #pad .sk.lock .cdt { inset:auto 0 -3px 0; font-size:10.5px; font-weight:700; } #pad .sk.lock .cdt, #pad .sk.lock .nm { color:#b8c6dc; } #pad .sk.lock .nm { display:none; }
+@media (min-width:521px) and (max-height:430px) { #bHome { top:78px; } #bMount { top:132px; } #bRally { top:186px; } #bAwk { top:240px; } #bParty { top:294px; } #bWeek { top:284px; } #bWeek::after { left:0; transform:none; } #rallybar { top:188px; } #bCmd { top:190px; } #cmdring { top:207px; } }
+@media (max-height:430px) { #hud { transform:scale(.96); } #hmtabs .tl small { font-size:13px; } #hmtabs .tl { font-size:0; gap:0; } }
 
 /* ---------- หน้าต่างเลือก/ยืนยัน และโหมดปกครอง: ใช้โทนเดียวกัน ---------- */
 #pickbox, #loginbox { background:linear-gradient(180deg,#0e1b36,#070d1c) !important; border:1px solid var(--sl) !important; border-radius:4px !important; box-shadow:var(--glow), 0 16px 50px #000 !important; }
