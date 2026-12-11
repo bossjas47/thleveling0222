@@ -98,6 +98,7 @@ export class World extends DurableObject {
     if (!M.lvBoss) { M.lvBoss = 1; for (const k in this.players) if (k.trim().toLowerCase() === "boss") { const pl = this.players[k]; pl.lvSet = 1; delete pl.grant; delete pl.lvOk; } }   // เจ้าของขอรีเซ็ตเลเวลบัญชี Boss ที่เด้งเป็น 40 จากบัคชดเชยซ้ำ กลับเป็นเลเวล 1
     if (M.lvPiran && !M.lvPiranX) for (const k in this.players) { const pl = this.players[k]; if (pl) delete pl.lvSet; }   // การหาเจ้าของจากชื่อตัวละครจับผิดคนได้ (ชื่อซ้ำกันข้ามประเทศ): ยกเลิกคำสั่งรีเซ็ตที่ยังค้าง
     M.lvPiran = 1; M.lvPiranX = 1;
+    if (!M.lvNec170) { M.lvNec170 = 1; for (const k in this.players) { const pl = this.players[k]; if (pl && pl.nation === 0) { pl.grant = Math.max(pl.grant || 0, 170); delete pl.lvSet; } } }   // เจ้าของแจ้ง: ผู้เล่นเนโครเลเวลตกจาก 170 เหลือ 107 · คืนเป็น 170
     if (!M.lvDrag200) { M.lvDrag200 = 1; for (const k in this.players) { const pl = this.players[k]; if (pl && pl.nation === 6) { pl.grant = Math.max(pl.grant || 0, 200); delete pl.lvSet; } } }   // เจ้าของสั่งคืนเลเวลผู้เล่นสายมังกรเป็น 200 (เลเวลตกหลังตีบอสมด) · รับตอนสิงร่าง
     if (!M.stone80) { M.stone80 = 1; for (const o of this.sim.nations) if (o.player && !o.dormant) o.stone = (o.stone || 0) + 80; }   // หินหายากเกินไป: แจกหิน 80 ให้ประเทศผู้เล่นครั้งเดียว พร้อมเร่งเหมืองหิน
     if (!M.lvDick) { M.lvDick = 1; for (const k in this.players) { const pl = this.players[k], nm = pl && pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.nm; if (pl && (k.trim().toLowerCase() === "dick" || (typeof nm === "string" && nm.trim().toLowerCase() === "dick"))) pl.grant = Math.max(pl.grant || 0, 15); } }   // คืนเลเวล 15 ให้ผู้เล่น Dick ที่เลเวลเด้งกลับเป็น 4 หลังตาย (บัคร่างใหม่รับเลเวลต่อ)
@@ -209,7 +210,7 @@ export class World extends DurableObject {
   weekCheck() { const R = this.sim.realm, n = weekNow(Date.now()); if (R && (!R.wk || R.wk.n < n)) this.apply({ type: "wkStart", n, nation: 0 }, -1); const sn = seasonNow(Date.now()); if (R && (!R.ss || R.ss.n < sn)) this.apply({ type: "ssStart", n: sn, nation: 0 }, -1);
     if (R && !R.ant && Date.now() >= ANT_AT) this.apply({ type: "antStart", nation: 0 }, -1); }      // เกตจักรพรรดิมด: เปิดตามนาฬิกาเซิร์ฟเวอร์เท่านั้น (antStart ไม่อยู่ในรายการคำสั่งที่ผู้เล่นส่งได้)
   sendInit(ws, c) {
-    this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), chat: this.chat, save: c.name && this.players[c.name] ? this.players[c.name].save || null : null, grant: c.name && this.players[c.name] && this.players[c.name].grant || 0, lvSet: c.name && this.players[c.name] && this.players[c.name].lvSet || 0 });
+    this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), chat: this.chat, save: c.name && this.players[c.name] ? this.players[c.name].save || null : null, grant: c.name && this.players[c.name] && this.players[c.name].grant || 0, lvSet: c.name && this.players[c.name] && this.players[c.name].lvSet || 0, top: c.name && this.players[c.name] && this.players[c.name].top || 0 });
   }
 
   // ค่าที่เครื่องผู้เล่นรายงานเกี่ยวกับร่างที่สิง: รับเฉพาะตัวเลข อยู่ในช่วงที่เป็นไปได้ เลเวลขึ้นได้ทีละขั้น ตำแหน่งกระโดดไกลไม่ได้
@@ -258,7 +259,7 @@ export class World extends DurableObject {
     const bag = { gold: int(b.gold, 0, room), potions: int(b.potions, 0, 99), mpots: int(b.mpots, 0, 99), weapon: int(b.weapon, 0, 9), armor: int(b.armor, 0, 9), items: (Array.isArray(b.items) ? b.items : []).slice(0, 40).map(item).filter(Boolean), eq: {} };
     // ความก้าวหน้าสมาคมนักล่าและสัตว์เลี้ยง: เก็บตามที่ส่งมา (จำกัดขนาด) ถ้าไม่ส่งมาให้คงของเดิม
     const keep = (v, max) => { try { const j = JSON.stringify(v); return j && j.length < max ? JSON.parse(j) : null; } catch { return null; } };
-    const h = b.h && typeof b.h === "object" ? keep(b.h, 60000) : null; if (h) bag.h = h; else if (old && old.h) bag.h = old.h;
+    const h = b.h && typeof b.h === "object" ? keep(b.h, 200000) : null; if (h) bag.h = h; else if (old && old.h) { bag.h = old.h; if (b.h && Number(b.h.lvls) > (old.h.lvls || 0)) old.h.lvls = Math.min(299, Math.floor(Number(b.h.lvls)), Math.max(old.h.lvls || 0, (pl.top || 1) - 1)); }   // ข้อมูลความก้าวหน้าใหญ่เกินจะคงของเดิม แต่เลเวลสะสมต้องไม่ค้าง (เดิมเพดาน 60000 ตัวอักษร ผู้เล่นเลเวลสูงเซฟไม่ติดแล้วเลเวลย้อน)
     if (b.pet && typeof b.pet === "object" && typeof b.pet.kind === "string") bag.pet = { kind: b.pet.kind.slice(0, 16), lvl: int(b.pet.lvl, 1, MAXL + 20), max: int(b.pet.max, 1, 1e6), dmg: clamp(Number(b.pet.dmg) || 1, 1, 1e5) };
     for (const slot of ["weapon", "off", "helm", "armor", "gloves", "boots", "charm", "charm2"]) { const it = b.eq && item(b.eq[slot]); if (it && it.slot === (slot === "charm2" ? "charm" : slot === "off" ? "weapon" : slot) && (slot !== "off" || offOK(it))) bag.eq[slot] = it; }   // มือรองรับเฉพาะดาบสั้น
     // ของที่เพิ่มมาในรอบหลัง: หินมานา ร่างกาย ยาคืนร่าง ปาร์ตี้ฮันเตอร์ หินรูนบอส ทำเนียบทหารและอาวุธของทหาร (จำกัดขนาด)

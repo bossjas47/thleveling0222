@@ -1573,7 +1573,7 @@ function possess(p) {
     if (!p.alive || !p.controlled) p = sim.people.find(q => q.id === p.id) || p;     // ซิงก์ใหม่ระหว่างรอ วัตถุร่างเปลี่ยน
     const home = sim.nations[me];                  // ถ้าอยู่ในปราสาท ให้ออกมายืนหน้าประตู
     if (Math.hypot(p.x - home.cx - 0.5, p.y - home.cy - 0.5) < 1.6) { p.x = home.cx + 0.5; p.y = home.cy + 2.4; }
-    guideMark("hero"); lastHero = p.id; SK.skSync(act.bag, p.nation); { const h0 = HN.H(act.bag); if (!(h0.lvls >= p.lvl - 1)) h0.lvls = p.lvl - 1; } enter(act, p); if (keepLv) { const L = keepLv, X = keepXp; keepLv = keepXp = 0; if (L > p.lvl && lvLift(L, `ร่างใหม่รับเลเวล ${L} ต่อจากร่างเดิม`)) { p.xp = X; saveBag(); } } { const top = Math.min(HN.LV_CAP, (HN.H(act.bag).lvls || 0) + 1); if (top > p.lvl && lvLift(top, `คืนเลเวล ${top} ที่เคยไปถึงแล้ว`)) saveBag(); }   // ร่างในโลกเลเวลต่ำกว่าที่เคยไปถึง (เช่นเซิร์ฟเวอร์ยังรับเลเวลไม่ทันแล้วรีโหลดหน้า): ยกกลับตามเลเวลสะสมในกระเป๋า      // ตายแล้วเลเวลและประสบการณ์อยู่ครบ
+    guideMark("hero"); lastHero = p.id; SK.skSync(act.bag, p.nation); { const h0 = HN.H(act.bag); if (!(h0.lvls >= p.lvl - 1)) h0.lvls = p.lvl - 1; } enter(act, p); if (keepLv) { const L = keepLv, X = keepXp; keepLv = keepXp = 0; if (L > p.lvl && lvLift(L, `ร่างใหม่รับเลเวล ${L} ต่อจากร่างเดิม`)) { p.xp = X; saveBag(); } } { const top = Math.min(HN.LV_CAP, Math.max((HN.H(act.bag).lvls || 0) + 1, lvSet ? 0 : srvTop)); if (top > p.lvl && lvLift(top, `คืนเลเวล ${top} ที่เคยไปถึงแล้ว`)) saveBag(); }   // ร่างในโลกเลเวลต่ำกว่าที่เคยไปถึง (เช่นเซิร์ฟเวอร์ยังรับเลเวลไม่ทันแล้วรีโหลดหน้า): ยกกลับตามเลเวลสะสมในกระเป๋า      // ตายแล้วเลเวลและประสบการณ์อยู่ครบ
     { const nm = HN.H(act.bag).nm; if (nm && p.name !== nm) order({ type: "rename", nation: me, person: p.id, name: nm }, () => {}); } bookNote(); if (HN.H(act.bag).stNw) setTimeout(() => toast("ค่าสถานะแบบใหม่: ทุกค่ามีผลกับทุกสกิล · ล้างแต้มฟรี 1 ครั้ง · เปิดที่เมนูฮีโร่ > ตัวละคร"), 1500); if (keepLv) { const L = keepLv; keepLv = 0; lvLift(L, `จุติร่างใหม่ เลเวล ${L} ต่อจากร่างเดิม`); } heroGuard(); heroUiInit(); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
     for (const id of ["hud", "pad", "leave", "bHunt", "bHome", "bAwk", "bRally", "hint"]) $(id).style.display = "block"; autoHome = null; rallyOpen = false; $("wrap").classList.add("hero"); resize();
@@ -1952,7 +1952,7 @@ act.onInst = inst => {                               // ล้มบอสขอ
 };
 act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause });
 // ชดเชยเลเวลจากเซิร์ฟเวอร์ (ครั้งเดียว): ร่างที่สิงอยู่ขึ้นเป็นเลเวลที่ให้ แล้วแจ้งเซิร์ฟเวอร์ว่ารับแล้ว
-let lvGrant = 0, keepLv = 0, keepXp = 0, lvSet = 0;
+let lvGrant = 0, keepLv = 0, keepXp = 0, lvSet = 0, srvTop = 0;      // srvTop: เลเวลสูงสุดที่เซิร์ฟเวอร์เคยรับของผู้เล่นนี้
 // รีเซ็ตเลเวลตามที่เซิร์ฟเวอร์สั่ง: เลเวล แต้มสถานะ ผังวิญญาณ และแต้มสกิลกลับไปตามเลเวลใหม่ ของติดตัวอยู่ครบ
 function applyLvSet() {
   const L = lvSet, hero = act.hero, h = HN.H(act.bag); lvSet = 0;
@@ -3840,6 +3840,7 @@ function startNet(room, name, pin) {
     init(m, first) {
       if (m.save && m.save.fog) fog.srv = m.save.fog;
       if (m.grant) lvGrant = m.grant;
+      if (m.top > 0) srvTop = m.top;
       if (m.lvSet) { lvSet = m.lvSet; lvGrant = 0; }
       if (m.save && first) { if (m.save.bag) Object.assign(act.bag, m.save.bag); if (Array.isArray(m.save.army)) { act.army = m.save.army; fireUp(act.army); } }
       for (const mo of act.monsters) if (mo.beast) { const nb = sim.beasts.find(b => b.id === mo.beast.id); if (nb) { mo.beast = nb; nb.wrapped = true; } else mo.beast = { id: -1, gone: true, hp: 0 }; }
