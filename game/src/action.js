@@ -588,8 +588,16 @@ function spawn(a) {
 export const cloaked = (a, m) => !!(MONSTERS[m.kind] && MONSTERS[m.kind].cloak) && m.hp > 0 && !(m.revT > a.now);
 export const senses = a => (((H(a.bag).st || {}).per) || 0) > CLOAK_PER;
 function reveal(a, x, y, r, t) { let n = 0; for (const m of a.monsters) if (m.hp > 0 && MONSTERS[m.kind] && MONSTERS[m.kind].cloak && Math.hypot(m.x - x, m.y - y) < r) { if (!(m.revT > a.now)) { n++; if (a.events.length < 60) a.events.push({ type: "dark", x: m.x, y: m.y, size: 0.9 }); say(a, m.x, m.y - 1.8, "เผยตัว!", "#8ff0ff"); } m.revT = Math.max(m.revT || 0, a.now + (t || CLOAK_SHOW)); } return n; }
+// ปรับสมดุลรายเผ่า: ตัวคูณดาเมจของผู้กล้าเอง (ไม่รวมลูกน้อง) ตามเลเวล [เลเวล, ตัวคูณ] · NAT_AOE = เป้าที่ 3 ขึ้นไปในจังหวะเดียวกัน (0.3 วิ)
+// เอลฟ์น้ำแข็ง (4): ต้นเกมแรงเกิน 60% และตีหมู่แรงเกิน 25–30% ทุกช่วง · ชาวแมลง (3): เป้าเดียวช่วงเลเวล 20 แรงเกิน 30%
+export const NAT_K = { 4: [[7, 0.6], [22, 0.8], [39, 0.95], [64, 1]], 3: [[12, 1], [22, 0.78], [34, 1]] }, NAT_AOE = { 4: [[22, 1], [39, 0.8]] };
+const curveK = (T, L) => { if (!T) return 1; if (L <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (L <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (L - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
 export function hit(a, m, dmg, kx, ky) {
   const p = a.hero;
+  if (p && !a.byAlly && (NAT_K[p.nation] || NAT_AOE[p.nation])) {
+    dmg *= curveK(NAT_K[p.nation], p.lvl);
+    if (NAT_AOE[p.nation]) { if (!(a.aoeT > a.now)) { a.aoeT = a.now + 0.3; a.aoeIds = []; } if (!a.aoeIds.includes(m.id)) a.aoeIds.push(m.id); if (a.aoeIds.indexOf(m.id) >= 2) dmg *= curveK(NAT_AOE[p.nation], p.lvl); }
+  }
   if (cloaked(a, m) && !senses(a)) { if (!(a.missSay > a.now)) { a.missSay = a.now + 0.8; say(a, m.x, m.y - 1.4, "ฟันโดนแต่อากาศ", "#9aa8b8"); } return; }
   dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2) * (p && !m.pvp ? raceK(p.nation, p.lvl) : 1)));
   if (a.rbPow && a.rbPow.t > a.now && !a.byAlly) dmg = Math.round(dmg * a.rbPow.k); else if (a.byAlly && a.rbAlly > a.now) dmg = Math.round(dmg * 1.2);      // หินรูนบอส: สัตย์โลหิต/บัลลังก์โลหิต · คำรามบรรพกาล
