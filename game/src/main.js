@@ -1863,7 +1863,7 @@ function puzzleStart() {
   const win = () => { const id = EX.addRune(B, Math.random()); B.gold += 40; h.rep += 30; saveBag(); sfx("level"); toast(`ไขปริศนาสำเร็จ · ได้${EX.RUNES[id].name} ทอง 40 แต้มสมาคม 30`, "good"); };
   const ask = k => choose(`สัญลักษณ์ตัวที่ ${k + 1} จาก ${len}`, "แตะสัญลักษณ์ตามลำดับที่จำไว้ ผิดครั้งเดียวจบ", EX.GLYPHS.map((g, j) => ({ html: `<b style="font-size:24px">${g}</b>`, fn: () => (j !== seq[k] ? lose() : k + 1 === len ? win() : ask(k + 1)) })));
   EX.puzzleMark(B, day);
-  choose("ซากปริศนา: จำลำดับสัญลักษณ์", `จำลำดับนี้ให้ได้ แล้วกดเริ่มตอบ (ได้วันละครั้ง ยิ่งระดับนักล่าสูงยิ่งยาว)`, [{ html: `<b style="font-size:26px;letter-spacing:6px">${seq.map(i => EX.GLYPHS[i]).join(" ")}</b>`, off: true, fn: () => {} }, { html: "<b>จำได้แล้ว เริ่มตอบ</b>", fn: () => ask(0) }]);
+  choose("ซากปริศนา: จำลำดับสัญลักษณ์", `จำลำดับนี้ให้ได้ แล้วกดเริ่มตอบ (ได้วันละครั้ง ยิ่งระดับนักล่าสูงยิ่งยาว)`, [{ html: `<b style="font-size:26px;letter-spacing:0">${seq.map(i => EX.GLYPHS[i]).join(" ")}</b>`, off: true, fn: () => {} }, { html: "<b>จำได้แล้ว เริ่มตอบ</b>", fn: () => ask(0) }]);
 }
 /* ---------- มหาสมบัติของโลก: สมบัติเอกและโรงประมูล สิ่งมหัศจรรย์ ทหารรับจ้าง (แตะธงมุมซ้ายบน) ---------- */
 function grandMenu(page) {

@@ -90,20 +90,20 @@ const CSS = `
 
 /* ---------- ธีมโฮโลแกรม (design.md) · ตรงกับต้นแบบ artifact "หน้าต่างสถานะ" ---------- */
 #stw{--hc:var(--a7);--hl:var(--a7);--hb:var(--a4);--hw:var(--a9);--hm:var(--a7);--ice:var(--a7);--mut:var(--a7);--ink:var(--a9);--ln:var(--a4);background:color-mix(in srgb, var(--a0) 80%, transparent)}
-#stw,#stw *{font-family:"Chakra Petch","Bai Jamjuree","Kanit",sans-serif;letter-spacing:.2px}
+#stw,#stw *{font-family:"Chakra Petch","Bai Jamjuree","Kanit",sans-serif;letter-spacing:0}
 #stw .win{max-width:480px;border-radius:4px;border:1px solid var(--hc);box-shadow:none;background-color:var(--a1);justify-content:center;border:0;padding:12px 12px 4px}
-#stw .wh h3{flex:none;padding:3px 44px;border:1px solid var(--hl);box-shadow:none;color:var(--a9);letter-spacing:7px;text-shadow:none;font-size:20px;font-weight:700}
+#stw .wh h3{flex:none;padding:3px 44px;border:1px solid var(--hl);box-shadow:none;color:var(--a9);letter-spacing:0;text-shadow:none;font-size:20px;font-weight:700}
 #stw .wh .pts{position:absolute;left:12px;top:15px;border-radius:4px;background:transparent;color:var(--hm);border:1px solid var(--hb);font-size:12px;font-weight:600;padding:2px 9px}
 #stw .wh .pts b{color:#fff;margin-left:4px;text-shadow:none} #stw .wh .pts:not(.zero){border-color:var(--hc);box-shadow:none;color:var(--hw)}
 #stw .wh .ib{position:absolute;right:10px;top:9px;width:38px;height:38px;border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hl);font-size:16px}
 #stw .who{display:flex;justify-content:center;align-items:center;gap:26px;padding:4px 16px 6px;color:var(--hm);font-size:12px}
 #stw .who .lv{display:flex;flex-direction:column;align-items:center;line-height:1}
 #stw .who .lv b{font-size:46px;font-weight:700;color:#fff;text-shadow:none;font-variant-numeric:tabular-nums}
-#stw .who .lv span{font-size:12px;letter-spacing:3px;color:var(--hm);margin-top:2px}
+#stw .who .lv span{font-size:12px;letter-spacing:0;color:var(--hm);margin-top:2px}
 #stw .who .kv2{display:grid;grid-template-columns:auto auto;gap:2px 8px;align-items:baseline}
-#stw .who .kv2 span{font-size:12px;letter-spacing:1.5px;color:var(--hm);text-align:right} #stw .who .kv2 b{color:var(--hw);font-size:14px;font-weight:600}
+#stw .who .kv2 span{font-size:12px;letter-spacing:0;color:var(--hm);text-align:right} #stw .who .kv2 b{color:var(--hw);font-size:14px;font-weight:600}
 #stw .tabs{padding:4px 12px 8px;gap:6px}
-#stw .tabs .tab{min-height:38px;border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hm);font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.1}
+#stw .tabs .tab{min-height:38px;border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hm);font-size:12px;font-weight:700;letter-spacing:0;line-height:1.1}
 #stw .tabs .tab small{display:block;font-size:12px;font-weight:400;letter-spacing:0;opacity:.85}
 #stw .tabs .tab.on{border-color:var(--hl);color:var(--a9);background:var(--a2);box-shadow:none;text-shadow:none}
 #stw .pnl{border:1px solid var(--hb);box-shadow:none;background:color-mix(in srgb, var(--a1) 70%, transparent);padding:10px 14px;margin-bottom:8px}
@@ -114,14 +114,14 @@ const CSS = `
 #stw .atr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 26px}
 #stw .ar{display:grid;grid-template-columns:20px 32px minmax(0,1fr) auto auto;gap:6px;align-items:center;min-height:46px;cursor:pointer;border-bottom:1px solid transparent}
 #stw .ar.sel{border-bottom-color:var(--hb)}
-#stw .ar svg{color:var(--a9)} #stw .ar .cd{font-size:14px;font-weight:700;color:var(--hw);letter-spacing:1px} #stw .ar.sel .cd{color:var(--hl);text-shadow:none}
+#stw .ar svg{color:var(--a9)} #stw .ar .cd{font-size:14px;font-weight:700;color:var(--hw);letter-spacing:0} #stw .ar.sel .cd{color:var(--hl);text-shadow:none}
 #stw .ar .nm{font-size:12px;color:var(--hm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stw .ar .v{font-size:24px;font-weight:700;color:#fff;text-shadow:none;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} #stw .ar .v i{font-size:14px;color:var(--hl);margin-left:2px}
 #stw .ar button{height:36px;border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hl);font-size:20px;font-weight:700;padding:0}
 #stw .ar button.plus{height:40px;border-color:var(--hc);color:var(--a9);box-shadow:none}
-#stw .ar button{width:40px} #stw .ar button.mn{width:30px} #stw .ar button:disabled{border-color:var(--a3);color:var(--a4);box-shadow:none} #stw .ar button.mn:disabled{display:none}
+#stw .ar button{width:40px} #stw .ar button.mn{width:30px} #stw .ar button:disabled{border-color:var(--a3);color:var(--ink2);box-shadow:none} #stw .ar button.mn:disabled{display:none}
 #stw .ap{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-height:46px}
-#stw .ap span{font-size:12px;letter-spacing:1.5px;color:var(--hm);text-align:right;line-height:1.25} #stw .ap span small{display:block;letter-spacing:0;font-size:12px}
+#stw .ap span{font-size:12px;letter-spacing:0;color:var(--hm);text-align:right;line-height:1.25} #stw .ap span small{display:block;letter-spacing:0;font-size:12px}
 #stw .ap b{font-size:30px;font-weight:700;color:#fff;text-shadow:none;font-variant-numeric:tabular-nums}
 #stw .det h4{margin:0 0 6px;display:flex;align-items:baseline;gap:8px;font-size:14px;color:var(--hw);font-weight:700} #stw .det h4 small{font-size:12px;color:var(--hm);font-weight:400}
 #stw .det .bar{height:9px;border-radius:8px;background:transparent;border:1px solid var(--hl);box-shadow:none;position:relative;overflow:hidden;margin-bottom:6px}
@@ -135,7 +135,7 @@ const CSS = `
 #stw .sk,#stw .trk,#stw .big div,#stw .cf>div{border-radius:4px;background:color-mix(in srgb, var(--a1) 75%, transparent);border:1px solid var(--hb)}
 #stw .sk h4,#stw .trk h4{color:var(--hw)} #stw .kv b,#stw .big b{color:#fff}
 #stw .act{background:color-mix(in srgb, var(--a0) 92%, transparent);border-top:1px solid var(--hb);gap:8px}
-#stw .act button{border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hw);font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.1}
+#stw .act button{border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hw);font-size:12px;font-weight:700;letter-spacing:0;line-height:1.1}
 #stw .act button small{display:block;font-size:12px;font-weight:400;letter-spacing:0;color:var(--hm)}
 #stw .act .ok{background:var(--a2);color:var(--a9);border:1px solid var(--hl);box-shadow:none;text-shadow:none} #stw .act .ok small{color:var(--hw)}
 #stw .cf .ok{background:var(--a2);color:var(--a9);border:1px solid var(--hl);border-radius:4px} #stw .cf button{border-radius:4px}
