@@ -82,7 +82,7 @@ export class World extends DurableObject {
         try { await this.unseason(); } catch (e) { console.log(`unseason error: ${e && e.message}`); }
       } else {
         this.sim = createSim(world, { fresh: true });   // โลกใหม่ว่างเปล่า ประเทศเกิดเมื่อมีผู้เล่นเลือกสาย
-        this.mig = { unburn: 1, lv40s: 1, lv40x: 1 };   // ห้องใหม่ไม่ต้องรับการชดเชยของห้องเก่า
+        this.mig = { unburn: 1, lv40s: 1, lv40x: 1, lvDick: 1 };   // ห้องใหม่ไม่ต้องรับการชดเชยของห้องเก่า
         this.lastReal = this.lastSeen = Date.now();
         await this.save();
       }
@@ -98,6 +98,7 @@ export class World extends DurableObject {
     if (!M.lvBoss) { M.lvBoss = 1; for (const k in this.players) if (k.trim().toLowerCase() === "boss") { const pl = this.players[k]; pl.lvSet = 1; delete pl.grant; delete pl.lvOk; } }   // เจ้าของขอรีเซ็ตเลเวลบัญชี Boss ที่เด้งเป็น 40 จากบัคชดเชยซ้ำ กลับเป็นเลเวล 1
     if (M.lvPiran && !M.lvPiranX) for (const k in this.players) { const pl = this.players[k]; if (pl) delete pl.lvSet; }   // การหาเจ้าของจากชื่อตัวละครจับผิดคนได้ (ชื่อซ้ำกันข้ามประเทศ): ยกเลิกคำสั่งรีเซ็ตที่ยังค้าง
     M.lvPiran = 1; M.lvPiranX = 1;
+    if (!M.lvDick) { M.lvDick = 1; for (const k in this.players) { const pl = this.players[k], nm = pl && pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.nm; if (pl && (k.trim().toLowerCase() === "dick" || (typeof nm === "string" && nm.trim().toLowerCase() === "dick"))) pl.grant = Math.max(pl.grant || 0, 15); } }   // คืนเลเวล 15 ให้ผู้เล่น Dick ที่เลเวลเด้งกลับเป็น 4 หลังตาย (บัคร่างใหม่รับเลเวลต่อ)
   }
   // ก่อนแก้บัค ไฟไหม้ (เหตุสุ่มและคำสาปสายไฟ) ลบอาคารทิ้งถาวร · หาจากบันทึกข่าวที่ยังเหลือ แล้วคืนอาคารนั้นในสภาพพังให้เจ้าของกดซ่อมฟรี
   unburn() {
@@ -217,9 +218,10 @@ export class World extends DurableObject {
     if (num(h.max)) o.max = clamp(Math.round(h.max), 1, 200000);
     if (num(h.hp)) o.hp = clamp(Math.round(h.hp), 0, o.max || 200000);
     if (num(h.lvl) && h.lvl > (p.lvl || 1) && now - (c.lvlAt || 0) > 1500) {
-      const pl = this.players[c.name], had = Math.max(pl && pl.save && pl.save.bag && pl.save.bag.h ? Math.min(300, (pl.save.bag.h.lvls || 0) + 1) : 1, (pl && (pl.grant || pl.lvOk)) || 0);   // เลเวลที่เคยไปถึงแล้วกู้คืนได้ทันที
+      const pl = this.players[c.name], had = Math.max(pl && pl.save && pl.save.bag && pl.save.bag.h ? Math.min(300, (pl.save.bag.h.lvls || 0) + 1) : 1, (pl && (pl.grant || pl.lvOk)) || 0, (pl && pl.top) || 0);   // เลเวลที่เคยไปถึงแล้วกู้คืนได้ทันที
       o.lvl = h.lvl <= had ? Math.floor(h.lvl) : (p.lvl || 1) + 1; c.lvlAt = now;
     }
+    { const pl = this.players[c.name], L = o.lvl || p.lvl || 1; if (pl && !pl.lvSet && L > (pl.top || 0)) pl.top = L; }   // เลเวลสูงสุดที่เซิร์ฟเวอร์เคยรับ: ร่างใหม่หลังตายรับต่อได้ทันที (เดิมไต่ทีละ 1 แล้วเด้งกลับ)
     if (num(h.xp)) o.xp = clamp(h.xp, 0, 1e8);
     for (const k of ["fx", "fy"]) if (num(h[k])) o[k] = clamp(h[k], -1, 1);
     o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0; if (h.fm === 1 || h.fm === 2) o.fm = h.fm;   // ร่างแปลง: 1 อสูร 2 มังกร
@@ -359,7 +361,7 @@ export class World extends DurableObject {
   onMessage2(ws, c, m) {
     switch (m.type) {
       case "lvSetOk": {                              // เครื่องผู้เล่นตั้งเลเวลใหม่แล้ว: ลดเลเวลร่างในโลกและเลเวลสะสมที่จำไว้
-        const pl = c.name && this.players[c.name]; if (!pl || !pl.lvSet) return; const L = pl.lvSet; delete pl.lvSet; delete pl.lvOk; delete pl.grant;
+        const pl = c.name && this.players[c.name]; if (!pl || !pl.lvSet) return; const L = pl.lvSet; delete pl.lvSet; delete pl.lvOk; delete pl.grant; delete pl.top;
         if (pl.save && pl.save.bag && pl.save.bag.h) pl.save.bag.h.lvls = L - 1;
         for (const q of this.sim.people) if (q.nation === c.nation && q.lvl > L) { q.lvl = L; q.xp = 0; }      // ทุกร่างของประเทศนี้ ไม่อย่างนั้นสิงร่างเก่าแล้วเลเวลเด้งกลับ
         return; }
