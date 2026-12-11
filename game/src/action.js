@@ -359,8 +359,10 @@ function oreHero(a, p, dt, input) { const O = a.cave.ore; O.popT -= dt;
   const still = !(input && (input.mx || input.my || input.attack)), nd = still ? oreNear(O, p.x, p.y, 1.7) : null; a.mining = nd ? 1 : 0;
   if (nd) { const g = oreDig(O, nd, 1, dt, O); if (g) { O.pend += g; O.pop += g; if (nd.n <= 0 && a.events.length < 60) a.events.push({ type: "blast", x: nd.x, y: nd.y, size: 0.8 }); } } }
 // ทหารที่สั่งขุด และประชาชนที่ส่งเข้าเกต: เดินไปแร่ที่ใกล้ที่สุด (ไม่ไกลจากผู้กล้าเกิน 14 ช่อง) แล้วขุด · คืน true = จัดการแล้ว
-function oreAlly(a, u, p, dt) { const O = a.cave.ore; let nd = u.nd && u.nd.n > 0 && Math.hypot(u.nd.x - p.x, u.nd.y - p.y) < 16 ? u.nd : null;
-  if (!nd) { let bd = 1e9; for (const q of O.nodes) if (q.n > 0 && Math.hypot(q.x - p.x, q.y - p.y) < 14) { const d = u.miner ? Math.hypot(q.x - p.x, q.y - p.y) : Math.hypot(q.x - u.x, q.y - u.y); if (d < bd) { bd = d; nd = q; } } u.nd = nd; }
+// ประชาชนขุดแร่: ไปหาแร่ที่ใกล้ตัวเองที่สุดทั้งเกต (เดิมจำกัด 14 ช่องจากผู้กล้า เลยยืนเฉย) · แร่ที่มีคนขุดอยู่แล้วถือว่าไกลขึ้น จะได้กระจายกัน
+const O_nodes = O => O.nodes || [];
+function oreAlly(a, u, p, dt) { const O = a.cave.ore; let nd = u.nd && u.nd.n > 0 && (u.miner || Math.hypot(u.nd.x - p.x, u.nd.y - p.y) < 30) ? u.nd : null;
+  if (!nd) { let bd = 1e9; for (const q of O.nodes) if (q.n > 0 && (u.miner || Math.hypot(q.x - p.x, q.y - p.y) < 28)) { const d = Math.hypot(q.x - u.x, q.y - u.y) + (u.miner ? 0.6 * (q.dig || 0) : 0); if (d < bd) { bd = d; nd = q; } } u.nd = nd; }
   if (!nd) { if (!u.miner) return false; const dx = p.x - u.x, dy = p.y - u.y, d = Math.hypot(dx, dy); if (d > 2.5) { const st = u.speed * dt; moveBy(a, u, dx / d * st, dy / d * st); u.dirX = dx < 0 ? -1 : 1; } return true; }
   const dx = nd.x - u.x, dy = nd.y - u.y, d = Math.hypot(dx, dy);
   if (d > 1.3) { const st = u.speed * dt; moveBy(a, u, dx / d * st, dy / d * st); u.dirX = dx < 0 ? -1 : 1; return true; }
@@ -2272,6 +2274,8 @@ export function update(a, dt, input) {
   if (ord === "focus" && !(a.ordM && a.ordM.hp > 0 && a.ordM.fr === F)) { a.order = ord = "follow"; a.ordM = null; say(a, p.x, p.y - 2.4, "เป้าล้มแล้ว ลูกน้องกลับมาตาม", "#ffe08a"); }
   const rng = ord === "attack" ? 12 : ord === "hunt" ? 16 : 7, far = ord === "attack" ? 20 : ord === "hunt" ? 28 : ord === "hold" ? HOLD_R + 3 : 12;
   const bl = ord === "attack" && !a.cave ? a.sim.buildings.filter(b => b.nation !== p.nation && b.type !== "gone" && !b.broken && b.type !== "capital" && Math.abs(b.x - p.x) < 16 && Math.abs(b.y - p.y) < 16) : [];
+  let thr = null;                                    // มอนที่เข้าใกล้คนขุดแร่ (5 ช่อง): ทหารใกล้ ๆ ไปกันให้เองโดยไม่ต้องสั่ง
+  if (ORE) { for (const q of O_nodes(ORE)) q.dig = 0; for (const u of a.allies) { if (!u.miner || u.hp <= 0) continue; if (u.nd) u.nd.dig = (u.nd.dig || 0) + 1; for (const m of a.monsters) if (m.hp > 0 && !m.pyl && Math.abs(m.x - u.x) < 5 && Math.abs(m.y - u.y) < 5) (thr || (thr = [])).push(m); } }
   const hv = a._hp && dt > 0 ? Math.min(12, Math.hypot(p.x - a._hp[0], p.y - a._hp[1]) / dt) : 0; a._hp = [p.x, p.y];      // ความเร็วจริงของผู้กล้าเฟรมนี้ ให้ลูกน้องเดินตามทัน
   const aSp = SK(a, "aspd") + SF(a).sSpd, aAk = SK(a, "aatk") + SF(a).sAtk, shB = (BLD(a, "shadow", 1) ? 1.08 : 1) * Math.min(1, SHADE_DMG_N / (a.allies.filter(u => u.tint === "shadow" && !u.decoy).length || 1)), mk = SR(a, "mark") && a.markM && a.markM.hp > 0 && a.markM.fr === F ? a.markM : null, mend = SR(a, "mend"), front = SR(a, "front"); let near = 0;
   const RC = a.rcnt || (a.rcnt = [0, 0, 0]); RC[0] = RC[1] = RC[2] = 0;           // นับตามแถว (นักล่าอยู่แถวหน้า) · sk = ลำดับในแถว
@@ -2293,6 +2297,7 @@ export function update(a, dt, input) {
     else if (u.rt > 0 && u.tm && u.tm.hp > 0 && u.tm.fr === F) tm = u.tm;       // หาเป้าใหม่เป็นช่วงๆ (ทหารเยอะมากไม่หน่วง)
     else { tm = allyPick(a, u, rng, far, ax0, ay0, ord); u.rt = a.allies.length > 30 ? 0.3 + (i % 7) * 0.03 : 0.12; }
     if (mk && !u.ret && ord !== "retreat" && Math.hypot(mk.x - u.x, mk.y - u.y) < rng + 4) tm = mk;       // ล่าเป้าเดียว
+    if (thr && !u.ret && ord !== "retreat" && ord !== "focus") { let b = null, bd = 22; for (const t of thr) { const d = Math.hypot(t.x - u.x, t.y - u.y) + (t.aN || 0) * 1.5; if (d < bd) { bd = d; b = t; } } if (b) tm = b; }      // คุ้มกันคนขุดอัตโนมัติ
     if (tm !== u.tm) { if (u.tm && u.tm.fr === F) u.tm.aN--; if (tm) { u.slot = tm.aN++; u.ta = Math.atan2(u.y - tm.y, u.x - tm.x) + (u.slot & 1 ? -1 : 1) * ((u.slot + 1) >> 1) * 0.75 * spr; } u.tm = tm; }   // จองที่รุม: ตัวที่มาทีหลังอ้อมไปคนละมุม
     if ((mend || front) && Math.hypot(u.x - p.x, u.y - p.y) < 6) { near++; if (mend && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * 0.02 * mend * dt); }
     if (!tm && !u.ret && bl.length) { let bb = 10; for (const b of bl) { const d = Math.hypot(b.x + 0.5 - u.x, b.y + 0.5 - u.y); if (d < bb) { bb = d; tb = b; } } }

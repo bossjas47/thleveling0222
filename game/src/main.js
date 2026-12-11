@@ -211,20 +211,23 @@ function hudTick(now) {
   if (++todoN % 10 === 0) todoTick();
   const f = !!h && act.calm < 3 && h.hp > 0 && act.monsters.some(m => m.hp > 0 && (m.x - h.x) ** 2 + (m.y - h.y) ** 2 < 100); if (st._f !== f) { st._f = f; st.classList.toggle("fight", f); }
 }
+// โหมดประหยัดแบต: วาด 30 ภาพต่อวินาทีและลดความละเอียดจอ (มือถือเปิดไว้ตั้งแต่แรก ปิดได้ในเมนูปุ่มและมุมมอง)
+let ecoOn = (() => { try { const v = localStorage.getItem("seven-eco"); return v === null ? matchMedia("(pointer: coarse)").matches : v === "1"; } catch { return false; } })(), ecoLast = 0;
+function setEco(v) { ecoOn = !!v; try { localStorage.setItem("seven-eco", ecoOn ? "1" : "0"); } catch { /* ไม่มีที่เก็บ */ } perfSet(perfQ); }
 function perfSet(q) {
   document.getElementById("stage").classList.toggle("lowfx", q > 0); perfQ = q; perfT = 0; const [, fc, pc, sl] = PERF[q]; fxl.cap = fc; fxl.slow = sl; juice.cap = pc;
   const o = dpr; resize(); if (o > 0 && dpr !== o && started) { const k = dpr / o; cam.x *= k; cam.y *= k; cam.s *= k; }
 }
 function perfTick(dt) {
   if (dt > 0.2 || document.hidden) return;                       // สลับแอป/โหลดหนักครั้งเดียว ไม่นับ
-  perfMs += (dt * 1000 - perfMs) * 0.06;
+  perfMs += (dt * 1000 - (ecoOn ? 16.7 : 0) - perfMs) * 0.06;      // โหมดประหยัดตั้งใจวาดช้าลง ไม่นับว่าเครื่องหน่วง
   if (perfMs > 25 && perfQ < 2) { if ((perfT += dt) > 1.2) perfSet(perfQ + 1); }
   else if (perfMs < 17.5 && perfQ > 0) { if ((perfT += dt) > 8) perfSet(perfQ - 1); }
   else perfT = 0;
 }
 function resize() {
   const r = cv.getBoundingClientRect();
-  dpr = Math.min(window.devicePixelRatio || 1, PERF[perfQ][0]);
+  dpr = Math.min(window.devicePixelRatio || 1, PERF[perfQ][0], ecoOn ? 1.5 : 9);
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   padLayout();
 }
@@ -2744,6 +2747,8 @@ HPAGE.pad = (body, B, h, p) => {
     body.appendChild(row); }
   body.appendChild(hmH("มุมมอง", "เห็นกว้างขึ้น = ตัวละครเล็กลง · คอมพิวเตอร์หมุนล้อเมาส์ได้"));
   { const row = el("div", "hm-btns"); for (const [px, nm] of [[38, "ใกล้"], [30, "ปกติ"], [25, "กว้าง"], [21, "กว้างมาก"], [18, "กว้างสุด"]]) row.appendChild(btn(nm, () => { setView(px); openHero("pad"); }, { on: viewPx === px })); body.appendChild(row); }
+  body.appendChild(hmH("ประหยัดแบต", "วาด 30 ภาพต่อวินาทีและลดความคมของภาพ เครื่องร้อนน้อยลง แบตอยู่นานขึ้น"));
+  { const row = el("div", "hm-btns"); for (const [v, nm] of [[true, "เปิด (ประหยัด)"], [false, "ปิด (ลื่นสุด)"]]) row.appendChild(btn(nm, () => { setEco(v); openHero("pad"); }, { on: ecoOn === v })); body.appendChild(row); }
   { const row = el("div", "hm-btns"); row.appendChild(goBtn("จัดตำแหน่งปุ่มเอง (ลากวาง)", padEditStart, "gold")); row.appendChild(goBtn("คืนตำแหน่งเดิม", () => { padCfg.pos = {}; PD.savePad(padCfg); padLayout(); toast("คืนตำแหน่งปุ่มแล้ว"); }, "dark")); body.appendChild(row); }
   body.appendChild(hmH("คีย์บอร์ด", "แตะคำสั่งแล้วกดคีย์ใหม่ (Esc = ยกเลิก) · Shift แตะ = แดช กดค้าง = วิ่ง · WASD/ลูกศร = เดิน"));
   { const box = el("div", "kb-list");
@@ -3674,6 +3679,7 @@ let frameErr = "", frameErrN = 0;
 let stopT = 0, stopAt = 0;                         // จังหวะหยุดตอนคริ/ล้มตัวใหญ่ (ฝั่งแสดงผล): เวลาต่อสู้เดินช้าลงชั่วพริบตา เว้นช่วงไม่ให้หน่วงตอนตีรัว
 const hitStop = t => { const n = performance.now(); if (n - stopAt > 350) { stopAt = n; stopT = t; } };
 function frame(now) {
+  if (ecoOn && now - ecoLast < 30) { requestAnimationFrame(frame); return; } ecoLast = now;      // ประหยัดแบต: ข้ามเฟรมให้เหลือราว 30 ภาพต่อวินาที (จอ 60/90/120 Hz ได้ผลเท่ากัน)
   try { frameBody(now); guideTick(now); perfTick(frameDt); hudTick(now); }
   catch (e) { const m = String(e && e.message || e); frameErrN++; if (m !== frameErr || frameErrN % 600 === 0) { frameErr = m; console.error(e); try { toast(`เกิดข้อผิดพลาด: ${m.slice(0, 90)} · แจ้งผู้ทำเกมได้เลย`, "bad"); } catch (_) {} } }
   requestAnimationFrame(frame);
