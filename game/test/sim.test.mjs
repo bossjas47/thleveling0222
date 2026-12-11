@@ -347,8 +347,8 @@ console.log("ผ่าน");
   A.clv = 1; A.wood = 2000; A.stone = 2000; A.gold = 3000;
   const spot = (dx0) => { for (let r = 6; r < 24; r++) for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) { const x = A.cx + dx + dx0, y = A.cy + dy; if (cmd({ type: "build", kind: "house", x, y }).ok) return [x, y]; } };
   const [hx, hy] = spot(0), hid = g.bgrid[hy * n + hx];
-  let ranked = false; for (let r = 6; r < 24 && !ranked; r++) for (let dx = -r; dx <= r; dx++) { const e = cmd({ type: "build", kind: "academy", x: A.cx + dx, y: A.cy - r }); assert.equal(e.ok, false, "ยศไม่ถึงต้องสร้างสำนักปราชญ์ไม่ได้"); if (e.error.includes("ยศ")) { ranked = true; break; } }
-  assert(ranked, "ต้องถูกปฏิเสธเพราะยศ");
+  // 2.0: เลิกจำกัดยศในการสร้าง · ระดับเมือง 1 ลองสร้างสำนักปราชญ์ ต้องไม่ถูกปฏิเสธด้วยเหตุผลเรื่องยศ (ใช้โลกสำเนาเพื่อไม่กระทบข้อถัดไป)
+  { const g2 = restoreSim(generateWorld(), JSON.parse(JSON.stringify(serializeSim(g, orig)))), A2 = g2.nations[5]; let built = false; for (let r = 6; r < 24 && !built; r++) for (let dx = -r; dx <= r; dx++) { const e = command(g2, { nation: 5, type: "build", kind: "academy", x: A2.cx + dx, y: A2.cy - r }); assert(e.ok || !String(e.error).includes("ยศ"), "ต้องไม่ติดยศแล้ว: " + e.error); if (e.ok) { built = true; break; } } assert(built, "ระดับเมือง 1 ต้องสร้างสำนักปราชญ์ได้"); }
   assert.equal(cmd({ type: "build", kind: "house", x: hx + 1, y: hy }).ok, false, "ห้ามสร้างชิดกัน");
   g.buildings[hid].type = "house"; A.clv = 3;
   const cap0 = (command(g, { nation: 5, type: "policy" }), A.popCap);
@@ -585,7 +585,7 @@ console.log("ผ่าน");
   s.buildings.push({ id: s.nextId++, nation: 5, type: "smith", kind: "smith", x: 1, y: 1 }); Object.assign(nat, { wood: 900, iron: 900, stone: 900, gold: 9000, arms: 9, clv: 5, ess: 0 });
   if (command(s, { type: "craft", nation: 5, item: 7 }).ok) throw new Error("ขั้นเพชรต้องใช้แก่นดันเจี้ยน"); nat.ess = 2; if (!command(s, { type: "craft", nation: 5, item: 7 }).ok || nat.ess !== 0) throw new Error("มีแก่นแล้วต้องคราฟได้");
   // เมืองรอง: ยศ ระยะ และเขตแดนใหม่
-  if (townLimit(1) !== 0 || townLimit(4) !== 3) throw new Error("ขีดเมืองรองผิด");
+  if (townLimit(1) !== 3 || townLimit(4) !== 3) throw new Error("ขีดเมืองรองผิด");
   let tx = -1, ty = -1, err = ""; outer: for (let d = 34; d < 88; d += 3) for (let a = 0; a < 16; a++) { const x = Math.round(nat.cx + Math.cos(a * 0.39) * d), y = Math.round(nat.cy + Math.sin(a * 0.39) * d); const q = command(s, { type: "build", nation: 5, kind: "town", x, y }); if (q.ok) { tx = x; ty = y; break outer; } err = q.error; }
   if (tx < 0) throw new Error("ต้องตั้งเมืองรองได้: " + err);
   if (command(s, { type: "build", nation: 5, kind: "house", x: tx + 3, y: ty }).ok) throw new Error("เมืองรองยังไม่เสร็จ เขตแดนต้องยังไม่ขยาย");
