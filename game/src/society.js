@@ -3,7 +3,7 @@
 import { CFG, PATHS, CLASSES, NPC_CLASSES, MONSTERS, counter } from "./config.js";
 import { houseCap, wellCap, knows } from "./realm.js";
 import { REQ_GLAD } from "./requests.js";
-// สายเงา: ปลุกเงาเป็นประชากรได้วันละ 8 ตน +2 ต่อเลเวลสกิลสกัดเงา (sk = เลเวลสกิล 0-10 เซิร์ฟเวอร์ตรวจกับเซฟแล้ว)
+// สายเงา: ปลุกเงาเป็นประชากรได้ไม่จำกัดต่อวัน (ยังต้องมีบ้านพอ) · raiseCap เก็บไว้ให้โค้ดเก่าเรียกได้
 export const raiseCap = sk => 8 + 2 * Math.max(0, Math.min(10, Math.floor(Number(sk) || 0)));
 
 const DAY = CFG.DAY;
@@ -196,7 +196,6 @@ export function socCommand(s, nat, cmd, api) {
       if (!PATHS[nat.id].noBirth) return fail("สายนี้ปลุกเงาเป็นประชากรไม่ได้");
       if (!s.people.some(p => p.nation === nat.id && p.controlled && p.alive)) return fail("ต้องสิงร่างออกไปล่าเอง");
       if (nat.pop >= nat.popCap) return fail("บ้านไม่พอ สร้างบ้านเพิ่มก่อน");
-      const cap = raiseCap(cmd.sk); if (nat.raisedDay >= cap) return fail(`วันนี้ปลุกเงาครบ ${cap} ตนแล้ว · อัปสกิลผูกเงาเพื่อเพิ่มวันละ 2 ตน`);
       const p = addShadow(s, api, nat); if (typeof cmd.kind === "string" && MONSTERS[cmd.kind]) { p.shade = cmd.kind; p.cls = Object.keys(CLASSES)[0]; p.lvl = Math.max(1, Math.min(60, Math.floor(Number(cmd.lvl) || 1))); p.name = `เงา${MONSTERS[cmd.kind].name} ${p.name}`; } nat.raisedDay++; nat.pop++; nat.births++;
       api.logEvent(s, nat.id, `ปลุกเงาขึ้นเป็นประชากร: ${p.name}`);
       return { ok: true, name: p.name, id: p.id };
