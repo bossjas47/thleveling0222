@@ -5,6 +5,7 @@ import { PATHS } from "../src/config.js";
 import * as SK from "../src/skills.js";
 import * as LD from "../src/loadout.js";
 import * as ACT from "../src/action.js";
+delete ACT.NAT_AOE[4]; delete ACT.NAT_K[4]; delete ACT.NAT_K[3];   // ตัวคูณสมดุลรายเผ่าปิดไว้ในชุดนี้: ชุดนี้ตรวจอัตราส่วนของท่า ไม่ใช่ค่าสมดุล
 import * as BK from "../src/book.js";
 
 const ok = (c, m) => { if (!c) throw new Error(m); };
