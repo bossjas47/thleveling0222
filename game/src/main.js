@@ -35,6 +35,7 @@ import { corps, STANCES, MOUNT_COST, MERC_COST, MERC_DAYS, itemValue } from "./c
 import { saga, CATA_YEAR, CHAMP_COST, CHAMP_SKILLS, champsOf, champLimit } from "./saga.js";
 import { buildArt, HOUSE, STORE, CASTLE, CAMP, WONDER } from "./art.js";
 import { tierArt, farmTier } from "./tierart.js";
+import { fineArt } from "./frontart.js";
 import { createNet } from "./net.js";
 import { ZONES, ZONE_SIDE, zoneCount } from "./zone.js";
 import { GOODS, GOOD_IDS, TAXES, SMITH, SHOP, price, capacity, hasMarket, feastCost, BANK_K, nameOf as dealName } from "./economy.js";
@@ -325,7 +326,7 @@ function draw(c) {
         if (b.type === "site") stamp(art.site, Math.min(2, Math.floor(b.progress / BUILD[b.kind].work * 3)) * 30, 30, b.x + 0.5, b.y + 1.05);
         else if (b.town) stamp(frontierArt("town", sim.nations[b.nation].color), 0, 48, b.x + 0.5, b.y + 1.05);
         else { let at; const col = sim.nations[b.nation].color, T = (im, kind, v) => tierArt(im, kind, lv(b), col, v), put = im => stamp(im, 0, im.width, b.x + 0.5, b.y + 1.05);   // อัปเกรดแล้วรูปร่างอาคารโตขึ้นตามขั้น (tierart.js)
-          if (FRONT.has(b.type)) put(T(frontierArt(artKind(b), col), artKind(b)));
+          if (FRONT.has(b.type)) put(fineArt(artKind(b), col, lv(b)) || T(frontierArt(artKind(b), col), artKind(b)));
           else if (b.type === "store") put(T(A.store, "store"));
           else if (b.type === "camp") put(T(A.camp, "camp"));
           else if (b.type === "wonder") at = stamp(A.wonder, 0, WONDER.w, b.x + 0.5, b.y + 1.05);
@@ -2759,7 +2760,7 @@ const thumbs = {}, faces = {};
 function thumb(kind) {                              // รูปสิ่งก่อสร้างของประเทศเรา ใช้ในการ์ด
   const key = me + kind;
   if (!thumbs[key]) {
-    const A = art.nations[me]; let im = kind === "house" ? A.house[0] : kind === "store" ? A.store : kind === "camp" ? A.camp : kind === "wonder" ? A.wonder : kind === "town" || FRONT.has(kind) ? frontierArt(kind, sim.nations[me].color) : A.eco[kind];
+    const A = art.nations[me]; let im = kind === "house" ? A.house[0] : kind === "store" ? A.store : kind === "camp" ? A.camp : kind === "wonder" ? A.wonder : kind === "town" || FRONT.has(kind) ? fineArt(kind, sim.nations[me].color, 1) || frontierArt(kind, sim.nations[me].color) : A.eco[kind];
     if (kind === "farm") { im = document.createElement("canvas"); im.width = im.height = 16; im.getContext("2d").drawImage(art.farms, 48, 0, 16, 16, 0, 0, 16, 16); }
     thumbs[key] = im.toDataURL();
   }
