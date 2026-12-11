@@ -35,7 +35,7 @@ export const NAT_PH = [[0.2, 0.2], [0.6, 0.6], [0.8, 0.8], [0.2, 0.2], [0.3, 0.3
 export function statFx(st) {
   const E = k => eff((st && st[k]) || 0), str = E("str"), vit = E("vit"), agi = E("agi"), int = E("int"), per = E("per");
   return {
-    phys: 0.010 * str, mag: 0.0125 * int, kb: Math.min(0.5, 0.004 * str), sAtk: 0.004 * str + 0.006 * int,
+    phys: 0.010 * str, mag: 0.0125 * int, kb: Math.min(0.5, 0.004 * str), sAtk: 0.004 * str + 0.004 * int,
     hp: 0.013 * vit, taken: Math.min(0.2, 0.0015 * vit), cguard: Math.min(0.25, 0.002 * vit), sup: 0.008 * vit, sHp: 0.008 * vit,
     move: Math.min(0.45, 0.0035 * agi), aspd: Math.min(0.5, 0.004 * agi), cast: Math.min(0.3, 0.0025 * agi), dashCd: Math.min(0.4, 0.0025 * agi),
     react: Math.min(0.3, 0.0015 * agi) + (((st && st.agi) || 0) >= 100 ? 0.15 : 0), sSpd: Math.min(0.3, 0.002 * agi),

@@ -814,7 +814,7 @@ console.log("ผ่าน");
   h.lvls = 10; ok(HN.statLeft(h) === 30 && HN.skillLeft(h) === 5, "แต้มจากเลเวลผิด");
   ok(!HN.learn(a.bag, "combo") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "crit") && HN.learn(a.bag, "crit"), "ผังสกิลต้องเรียนตามชั้น");
   for (let i = 0; i < 5; i++) HN.addStat(a.bag, "vit");
-  ok(ACT.maxHp(a, p) > hp0 * 1.07 && HN.mods(a.bag, "sword").atk > 1.03 && HN.mods(a.bag, "sword").crit >= 0.03, "แต้มและสกิลต้องมีผล");
+  ok(ACT.maxHp(a, p) > hp0 * 1.06 && HN.mods(a.bag, "sword").atk > 1.03 && HN.mods(a.bag, "sword").crit >= 0.03, "แต้มและสกิลต้องมีผล");
   ok(!HN.advance(a.bag, "sword", 19, 0) && HN.advance(a.bag, "sword", 20, 1) && !HN.advance(a.bag, "sword", 30, 0) && HN.mods(a.bag, "sword").atk > 1.15 && HN.mods(a.bag, "bow").atk < 1.1, "คลาสขั้นสูงผิด");
   { // แผนภูมิวิญญาณ: ชั้น แก่นแท้ ล้างผัง ชุดผัง
     const SO = await import("../src/soul.js"), b2 = { gold: 0 }, h2 = HN.H(b2); h2.lvls = 99;

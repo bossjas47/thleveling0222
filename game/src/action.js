@@ -778,7 +778,9 @@ function legKill(a, p, m, LG, stl0) {
     u.lgS = 1; say(a, m.x, m.y - 2, "ลุกขึ้น!", "#b49cff");
   }
 }
+const SUM_CAP = 8;
 function addAlly(a, kind, name, x, y, hp, dmg, speed, life, tint) {
+  if (life > 5 && life < 1e8) { const same = a.allies.filter(q => q.name === name && q.life < 1e8); for (let i = 0; i <= same.length - SUM_CAP; i++) { const k = a.allies.indexOf(same[i]); if (k >= 0) a.allies.splice(k, 1); } }   // ตัวที่เรียกมาชั่วคราวชนิดเดียวกันมีได้ไม่เกิน SUM_CAP ตัว (เรียกเพิ่ม = ตัวเก่าสุดหายไป) กันสายสติปัญญาร่ายซ้ำจนมีหมาป่า 30 ตัว
   const u = { id: a.nextId++, kind, name, x, y, hp, max: hp, dmg, speed, life, tint, cd: 0, flash: 0, dirX: 1, fr: a.fr };
   a.allies.push(u); if (a.events.length < 60) a.events.push({ type: "dark", x, y });
   return u;
