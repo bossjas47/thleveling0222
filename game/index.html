@@ -96,7 +96,7 @@
   #pad .sk .cdt { position:absolute; inset:0; display:grid; place-items:center; font:800 16px/1 system-ui,sans-serif; font-size:calc(17px * var(--k,1)); color:#fff; text-shadow:0 1px 2px #000, 0 0 4px #000; pointer-events:none; }
   #pad .sk .nm { position:absolute; left:50%; top:100%; transform:translateX(-50%); margin-top:1px; white-space:nowrap; font-size:12px; font-weight:700; color:#f6eed6; text-shadow:0 1px 2px #000, 0 0 3px #000, 0 0 3px #000; pointer-events:none; }
   #pad .sk .mp { position:absolute; right:-5px; bottom:-3px; min-width:20px; padding:0 4px; height:16px; border-radius:8px; background:#1d4fa8; color:#e3edff; font:700 12px/16px system-ui,sans-serif; border:1px solid #000; pointer-events:none; }
-  #pad .sk .up { position:absolute; left:-2px; top:-2px; width:13px; height:13px; border-radius:50%; background:#e0432e; font-size:0; text-decoration:none; display:none; border:1px solid #000; box-shadow:0 0 0 1px #ffd0c8; pointer-events:none; animation:uppulse .9s ease-in-out infinite alternate; }   /* จุดแดงกะพริบ = อัปสกิลได้ (ไปอัปที่เมนู) */
+  #pad .sk .up { position:absolute; left:-2px; top:-2px; width:13px; height:13px; border-radius:50%; background:#e0432e; font-size:0; text-decoration:none; display:none; border:1px solid #000; box-shadow:0 0 0 1px #ffd0c8; pointer-events:none; }   /* จุดแดงกะพริบ = อัปสกิลได้ (ไปอัปที่เมนู) */
   @keyframes uppulse { to { transform:scale(1.25); } }
   #pad .sk.lock .ico, #pad .sk.lock .nm { filter:grayscale(1) brightness(.6); } #pad .sk.lock .cdt { font-size:12px; } #pad .sk.lock .mp { display:none; }
   #pad .sk.nomp .ico { filter:saturate(.25) brightness(.65); } #pad .sk.nomp .mp { background:#8a2020; }
@@ -111,7 +111,7 @@
   #pad .sk.set b { font-size:calc(13px * var(--k,1)); font-weight:800; color:var(--a9); } #pad .sk.set small { font-size:calc(10px * var(--k,1)); font-weight:700; color:var(--a7); }
   #pad .sk.on { box-shadow:0 0 0 3px #ffe27a, 0 4px 10px #000b; }
   #pad .sk.aim { transform:scale(1.08); box-shadow:0 0 0 3px #fff; }
-  #pad #bAtk { --c1:#6e1a10; --c2:#d0563c; --ring:#ffb09a66; }
+  #pad #bAtk { --c1:#5a140c; --c2:#a83a26; --ring:#ffb09a66; }
   #pad #bAtk .gauge { position:absolute; inset:-7px; border-radius:50%; background:conic-gradient(#ffd24a calc(var(--g,0) * 1turn), transparent 0); -webkit-mask:radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask:radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); pointer-events:none; }   /* วงชาร์จทองรอบนอกขอบปุ่ม (--g 0..1) */
   #pad #bAtk::before, #pad #bAtk.can::after { position:absolute; left:0; right:0; font-size:calc(9px * var(--k,1)); line-height:1; color:#fff; opacity:.5; text-shadow:0 1px 2px #000; pointer-events:none; }
   #pad #bAtk::before { content:"▲"; top:calc(3px * var(--k,1)); }            /* ปัดขึ้น = สลับชุด */
@@ -494,7 +494,7 @@
   #loginbox p { font-size:12px; color:var(--ud); min-height:1.4em; margin:0 16px; }
   #loginbox button { min-height:50px; font-size:16px; }
   /* ---- การ์ดสิ่งที่เลือกบนแผนที่ ---- */
-  #card.ui { display:none; max-height:46vh; overflow-y:auto; padding:0 0 12px; background:linear-gradient(var(--a2),var(--a2)); border-top:2px solid var(--ul2); border-radius:8px 8px 0 0; }
+  #card.ui { display:none; max-height:46vh; overflow-y:auto; padding:0 0 12px; background:linear-gradient(var(--a2),var(--a2)); border:1px solid var(--ul2); border-bottom:0; border-radius:8px 8px 0 0; }
   #card h2 { position:sticky; top:0; z-index:1; display:flex; align-items:center; gap:9px; margin:0; padding:7px 6px 7px 12px; font-size:16px; color:var(--ug); background:var(--a2); border-bottom:1px solid #000; border-radius:8px 8px 0 0; }
   #card h2 i { width:16px; height:16px; } #card h2 > span { min-width:0; flex:1; line-height:1.2; } #card h2 small { display:block; font-size:12px; font-weight:400; color:var(--ud); }
   #card h2 button { flex:none; width:40px; height:40px; min-height:0; padding:0; border-radius:50%; font-size:20px; }
