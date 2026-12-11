@@ -41,7 +41,7 @@ const METEOR_K = 1.3;                             // พายุไฟจาก
 export const lvHp = L => (L <= 10 ? 1 : 1 + 0.06 * (L - 10) + 0.0016 * (L - 10) * (L - 10)), lvDmg = L => Math.max(1, 1 + 0.02 * (L - 10));
 // ความแรงของมอนทั่วไปตามเลเวล (เดิมโต 30% ต่อเลเวล ผู้เล่นเลือดไม่ทัน ลดเหลือ 24%)
 const mDmgL = L => (1 + 0.24 * (L - 1)) * lvDmg(L);
-export const BOSS_K = 4, SHADE_DMG_N = 6;          // บอสด่านถึกขึ้น 4 เท่าหลังลดพลังผู้เล่น · ดาเมจรวมของทหารเงาเท่ากับ 6 ตนไม่ว่าจะปล่อยกี่ตน
+export const BOSS_K = 4;                           // บอสด่านถึกขึ้น 4 เท่าหลังลดพลังผู้เล่น · ทหารเงาทุกตนตีเต็มดาเมจของตัวเอง (เดิมล็อกดาเมจรวมไว้เท่า 6 ตน)
 export const lvBoss = L => BOSS_K * Math.max(1, 1 + 0.05 * (L - 10));       // บอสในด่านเฉพาะตัว (หอคอย เกต ซาก) ถึกขึ้นอีกชั้น: เลเวล 30 = 2 เท่า · 60 = 3.5 เท่า
 export function createAction(sim) {
   let seed = (sim.world.seed ^ 0x5bd1e995) | 0;
@@ -2324,7 +2324,7 @@ export function update(a, dt, input) {
   let thr = null;                                    // มอนที่เข้าใกล้คนขุดแร่ (5 ช่อง): ทหารใกล้ ๆ ไปกันให้เองโดยไม่ต้องสั่ง
   if (ORE) { for (const q of O_nodes(ORE)) q.dig = 0; for (const u of a.allies) { if (!u.miner || u.hp <= 0) continue; if (u.nd) u.nd.dig = (u.nd.dig || 0) + 1; for (const m of a.monsters) if (m.hp > 0 && !m.pyl && Math.abs(m.x - u.x) < 5 && Math.abs(m.y - u.y) < 5) (thr || (thr = [])).push(m); } }
   const hv = a._hp && dt > 0 ? Math.min(12, Math.hypot(p.x - a._hp[0], p.y - a._hp[1]) / dt) : 0; a._hp = [p.x, p.y];      // ความเร็วจริงของผู้กล้าเฟรมนี้ ให้ลูกน้องเดินตามทัน
-  const aSp = SK(a, "aspd") + SF(a).sSpd, aAk = SK(a, "aatk") + SF(a).sAtk, shB = (BLD(a, "shadow", 1) ? 1.08 : 1) * Math.min(1, SHADE_DMG_N / (a.allies.filter(u => u.tint === "shadow" && !u.decoy).length || 1)), mk = SR(a, "mark") && a.markM && a.markM.hp > 0 && a.markM.fr === F ? a.markM : null, mend = SR(a, "mend"), front = SR(a, "front"); let near = 0;
+  const aSp = SK(a, "aspd") + SF(a).sSpd, aAk = SK(a, "aatk") + SF(a).sAtk, shB = (BLD(a, "shadow", 1) ? 1.08 : 1), mk = SR(a, "mark") && a.markM && a.markM.hp > 0 && a.markM.fr === F ? a.markM : null, mend = SR(a, "mend"), front = SR(a, "front"); let near = 0;
   const RC = a.rcnt || (a.rcnt = [0, 0, 0]); RC[0] = RC[1] = RC[2] = 0;           // นับตามแถว (นักล่าอยู่แถวหน้า) · sk = ลำดับในแถว
   for (const u of a.allies) { u.fr = F; u.pkN = 0; if (u.ro === undefined) u.ro = allyRole(u); u.sk = RC[u.ro === 3 ? 0 : u.ro]++; if (u.tm && u.tm.fr === F && u.tm.hp > 0) u.tm.aN++; }
   const oAt = gAt || a.ordAt, hold = ord === "hold" && oAt, ax0 = hold ? oAt.x : p.x, ay0 = hold ? oAt.y : p.y, spr = ord === "spread" ? 2.1 : 1, W0 = rowW(RC[0]), W1 = rowW(RC[1]), W2 = rowW(RC[2]);
