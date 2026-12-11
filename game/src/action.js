@@ -187,7 +187,8 @@ export function enter(a, person) {
   a.allies = []; a.seq.length = 0; a.wcls = a.base = a.ctx = null; a.lockT = a.swapCd = a.hitN = 0; a.chain = { step: 0, t: -9, last: "" }; a.bmods = {}; a.linkB = 0;
   TRN.trOf(a.bag); a.tcd = [0, 0, 0]; a.trial = null; a.med = a.medNext = 0; a.handBig = 0;      // ทักษะฝึกฝน: เตรียมข้อมูลเซฟเก่า ล้างพักท่า
   shadeSync(a); a.syncT = 5;
-  a.army.forEach((u, i) => { if (!u.sum) u.sum = u.tint === "shadow" ? "shadow" : "undead"; if (u.sum === "shadow" && !u.dead && !u.in && shadesOut(a) >= shadeField(a)) u.in = true; if (!u.dead && !u.in && MONSTERS[u.kind]) fieldUnit(a, u, person.x + Math.cos(i * 2.1) * 1.5, person.y + Math.sin(i * 2.1) * 1.5); });
+  a.army.forEach((u, i) => { if (!u.sum) u.sum = u.tint === "shadow" ? "shadow" : "undead"; if (u.sum === "undead") u.max = Math.min(u.max, Math.round(maxHp(a, person) * 1.5));   // ศพคืนชีพที่ปลุกไว้ก่อนลดพลัง: เลือดไม่เกิน 1.5 เท่าของเจ้านาย
+    if (u.sum === "shadow" && !u.dead && !u.in && shadesOut(a) >= shadeField(a)) u.in = true; if (!u.dead && !u.in && MONSTERS[u.kind]) fieldUnit(a, u, person.x + Math.cos(i * 2.1) * 1.5, person.y + Math.sin(i * 2.1) * 1.5); });
   { const L = crewOf(a.bag), back = L.length * 30 + (a.bag.pet ? 30 : 0); if (back) { a.bag.gold += back; L.length = 0; delete a.bag.pet; say(a, person.x, person.y - 2.4, `ระบบลูกน้องและสัตว์เลี้ยงปิดแล้ว คืนทอง ${back}`, "#ffd24a"); } }   // ไม่มีมอนเป็นพวกแล้ว
 }
 // รวมพล: หน่วยพิเศษจากค่ายประจำสายออกมาสู้ข้างจักรพรรดิ จนครบ n หน่วย (ล้มจริง ประเทศเสียกำลังพลจริงผ่าน onTroop)
@@ -939,7 +940,7 @@ export function shadeDrop(a, u) {
 }
 function recruit(a, sum, c, k, name, tint) {          // ลูกน้องจากศพ: แรงตามตอนมีชีวิต แต่ไม่เกินเพดานเทียบกับตัวจักรพรรดิ (กันบอสโลกกลายเป็นลูกน้อง)
   const p = a.hero, def = MONSTERS[c.kind] || MONSTERS.skeleton;
-  const u = { sum, kind: MONSTERS[c.kind] ? c.kind : "skeleton", name, max: Math.round(Math.min(maxHp(a, p) * 2.5, c.max * k)), dmg: Math.min(power(a, p) * 0.8, c.dmg * k), speed: (def.speed || 2.5) + 1, tint };
+  const u = { sum, kind: MONSTERS[c.kind] ? c.kind : "skeleton", name, max: Math.round(Math.min(maxHp(a, p) * 1.5, c.max * k)), dmg: Math.min(power(a, p) * 0.8, c.dmg * k), speed: (def.speed || 2.5) + 1, tint };
   if (sum === "shadow") { u.lvl0 = c.lvl || 1; u.elite = !!c.elite; const st = shadeStats(a, u.kind, u.lvl0, u.elite); u.lv = st.lv; u.max = Math.round(Math.min(maxHp(a, p) * SHADE_HP, Math.max(u.max, st.max))); u.dmg = Math.min(power(a, p) * SHADE_DMG, Math.max(u.dmg, st.dmg)); }
   a.army.push(u); if (sum === "shadow" && shadesOut(a) >= shadeField(a)) { u.in = true; return { src: u }; }      // สนามเต็ม: เงาใหม่เข้าร่างไปก่อน
   return fieldUnit(a, u, c.x, c.y);
@@ -1161,7 +1162,7 @@ function pathSkill(a, i) {
       let n = 0;
       for (const c of cs) {
         if (sumLeft(a, "undead") <= 0) { say(a, c.x, c.y - 0.8, "ปลุกได้เต็มจำนวนแล้ว อัปสกิลเพื่อเพิ่ม", "#b9b4d8"); break; }
-        a.corpses.splice(a.corpses.indexOf(c), 1); recruit(a, "undead", c, 1, `ศพคืนชีพ${(MONSTERS[c.kind] || MONSTERS.skeleton).name}`, "undead"); ev("summon", c.x, c.y, 1); n++;
+        a.corpses.splice(a.corpses.indexOf(c), 1); recruit(a, "undead", c, 0.85, `ศพคืนชีพ${(MONSTERS[c.kind] || MONSTERS.skeleton).name}`, "undead"); ev("summon", c.x, c.y, 1); n++;
       }
       if (!n) return false; BK.mana(a, 0.01 * n); break;
     }
