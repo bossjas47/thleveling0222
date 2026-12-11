@@ -589,8 +589,8 @@ export const cloaked = (a, m) => !!(MONSTERS[m.kind] && MONSTERS[m.kind].cloak) 
 export const senses = a => (((H(a.bag).st || {}).per) || 0) > CLOAK_PER;
 function reveal(a, x, y, r, t) { let n = 0; for (const m of a.monsters) if (m.hp > 0 && MONSTERS[m.kind] && MONSTERS[m.kind].cloak && Math.hypot(m.x - x, m.y - y) < r) { if (!(m.revT > a.now)) { n++; if (a.events.length < 60) a.events.push({ type: "dark", x: m.x, y: m.y, size: 0.9 }); say(a, m.x, m.y - 1.8, "เผยตัว!", "#8ff0ff"); } m.revT = Math.max(m.revT || 0, a.now + (t || CLOAK_SHOW)); } return n; }
 // ปรับสมดุลรายเผ่า: ตัวคูณดาเมจของผู้กล้าเอง (ไม่รวมลูกน้อง) ตามเลเวล [เลเวล, ตัวคูณ] · NAT_AOE = เป้าที่ 3 ขึ้นไปในจังหวะเดียวกัน (0.3 วิ)
-// เอลฟ์น้ำแข็ง (4): ต้นเกมแรงเกิน 60% และตีหมู่แรงเกิน 25–30% ทุกช่วง · ชาวแมลง (3): เป้าเดียวช่วงเลเวล 20 แรงเกิน 30%
-export const NAT_K = { 4: [[7, 0.6], [22, 0.8], [39, 0.95], [64, 1]], 3: [[12, 1], [22, 0.78], [34, 1]] }, NAT_AOE = { 4: [[22, 1], [39, 0.8]] };
+// เอลฟ์น้ำแข็ง (4): ต้นเกมแรงเกิน 60% และตีหมู่แรงเกิน 25–30% ทุกช่วง · ชาวแมลง (3): เป้าเดียวช่วงเลเวล 20 แรงเกิน 30% · เผ่ามังกร (6): ไม่มีลูกน้องอัญเชิญ สู้เผ่าสายอัญเชิญไม่ได้ จึงบวกดาเมจตัวเอง
+export const NAT_K = { 4: [[7, 0.6], [22, 0.8], [39, 0.95], [64, 1]], 3: [[12, 1], [22, 0.78], [34, 1]], 6: [[64, 1.25], [94, 1.15], [130, 1.1]] }, NAT_AOE = { 4: [[22, 1], [39, 0.8]] };
 const curveK = (T, L) => { if (!T) return 1; if (L <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (L <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (L - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
 export function hit(a, m, dmg, kx, ky) {
   const p = a.hero;
