@@ -157,7 +157,7 @@ export const xpNeed = lvl => Math.round(60 * Math.pow(lvl, 1.9));
 // ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
 // XP จากบอส: บอสทั่วไปไม่เกิน 30% ของหลอดเลเวล · บอสโลกได้ตามดาเมจที่ลง (ครบ 10 ล้านได้เต็ม) สูงสุด 15% ของหลอด
 export const GATE_XP = 0.4;        // มอนธรรมดาในเกตให้ XP 40% (เกตมีมอนเป็นร้อยตัว ไม่งั้นเคลียร์รอบเดียวขึ้น 2–4 เลเวล) · บอสเกตไม่ลด
-export const MOB_XP = 1.4;      // ประสบการณ์จากมอนทั่วไป ×1.4
+export const MOB_XP = 1.96;      // ประสบการณ์จากมอนทั่วไป ×1.4
 export const WBOSS_XP = 3;       // บอสโลกในแมพ (อสูรบรรพกาล): ทุกคนที่ร่วมตีได้ XP เท่ากับ 3 เลเวลเต็ม
 export const BOSS_XP = 0.6, EVENT_XP = 0.3, EVENT_XP_DMG = 1e7;
 function bossXp(a, p, m, xp, bossy) {
@@ -324,7 +324,8 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
     const R = 4 + Math.sqrt(GT.mobs / Z) * 1.1;
     for (let j = 0; j < GT.mobs; j++) { const z = zs[j % Z], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < GT.elite, hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * X * HK * (elite ? 2.2 : 1)), dmg = def.dmg * HARD_DMG * soft * mDmgL(lvl) * X * (elite ? 1.5 : 1);
       z.q.push({ kind, lvl, ...spot(z.x + (rnd() - 0.5) * R, z.y + (rnd() - 0.5) * R), hp, max: hp, elite, dmg, ck: ckN++ }); if (ckN === 399) ckN++; tot += hp; if (!elite && dmg > ref) ref = dmg; }
-    a.cave.gate = { zs, live: GT.live, r: GT.zoneR, total: GT.mobs, left: GT.mobs };
+    if (Array.isArray(GT.dead) && GT.dead.length) { const D = new Set(GT.dead); for (const z of zs) z.q = z.q.filter(q => !D.has(q.ck)); }   // ตัวที่ล้มไปแล้วในรอบก่อน ไม่เกิดซ้ำ
+    a.cave.gate = { zs, live: GT.live, r: GT.zoneR, total: GT.mobs, left: zs.reduce((n, z) => n + z.q.length, 0) };
     if (GT.stones > 0) {                               // หินมานา: แร่ nodes ก้อนต่อโซน แบ่งหินเท่ากัน · gone = หินที่ถูกขุดไปแล้วก่อนเข้ามา (หักจากแร่ก้อนแรกๆ)
       const nodes = [], N = Z * (GT.nodes || 3), per = Math.floor(GT.stones / N); let extra = GT.stones - per * N, gone = Math.max(0, GT.stones - (GT.left === undefined ? GT.stones : GT.left));
       for (let k = 0; k < N; k++) { const z = zs[k % Z], an = rnd() * 6.283, d = 2.5 + rnd() * R * 0.4, max = per + (extra-- > 0 ? 1 : 0), cut = Math.min(max, gone); gone -= cut; nodes.push({ ...spot(z.x + Math.cos(an) * d, z.y + Math.sin(an) * d), n: max - cut, max, acc: 0 }); }
@@ -715,6 +716,7 @@ export function hit(a, m, dmg, kx, ky) {
   if (a.rbLich && a.rbLich.t > a.now && a.rbLich.n > 0 && !m.pvp && !m.pyl && !m.inst && !m.beast && !BOSSY[m.kind] && Math.hypot(m.x - p.x, m.y - p.y) < 9) { a.rbLich.n--; addAlly(a, "skeleton", "โครงกระดูกโองการ", m.x, m.y, Math.max(1, Math.round(Math.min(m.max * 0.5, maxHp(a, p)))), a.rbLich.P * 0.5, 3.4, 15, "undead"); a.events.push({ type: "rune_lichking", x: m.x, y: m.y, size: 1.2 }); }
   if (a.byAlly && a.hitU && a.hitU.so) { const u = a.hitU; if (SOL.onKill(u.so) && a.texts.length < 30) say(a, u.x, u.y - 1.8, `${u.so.nm} สังหารครบ ${u.so.k}!`, "#ffe27a"); u.dmg = u.b0 ? u.b0.dmg * SOL.mult(a.bag, u.so, SOL.hasGeneral(a.bag, a.army)).dmg + SOL.mult(a.bag, u.so).add : u.dmg; }      // ทหารมีตัวตน: นับยอดสังหาร ขวัญขึ้น
   if (a.onKillMob) a.onKillMob(m);
+  if (m.gz && m.ck !== undefined && a.cave && a.cave.inst && Array.isArray(a.cave.inst.dead) && !a.cave.inst.dead.includes(m.ck)) a.cave.inst.dead.push(m.ck);   // เกต: จำตัวที่ล้มแล้ว ตายแล้วกลับเข้ามาใหม่ไม่เกิดซ้ำ
   if (a.cave && a.cave.gate && m.inst && !m.pvp && a.rand() < BD.BODY.potP) { a.bag.rg = (a.bag.rg || 0) + 1; say(a, p.x, p.y - 3.4, "ได้ยาคืนร่าง!", "#8affc8"); }
   if (a.cave && a.cave.gate && (m.gz || m.inst) && !m.pvp) { const d = PTS.partDrop(a.bag, m, a.cave.inst, a.rand); if (d) { if (d.core !== undefined) say(a, p.x, p.y - 3, `ได้แก่นจ้าวเกต${"EDCBAS"[d.core]} ×${d.n}`, "#ffd86a", 2); else if (a.texts.length < 30) say(a, m.x, m.y - 1.6, `+${d.n} ${d.name}`, "#c8f0a8"); } }      // เกตรอบ 3: ชิ้นส่วนมอน และแก่นจากบอส
   soulKill(a, m);

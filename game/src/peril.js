@@ -124,7 +124,7 @@ export function stepPeril(s, api) {
     let near = null, bd = 1e9; for (const q of A) { const d = hyp(q.cx - g.x, q.cy - g.y); if (d < bd) { bd = d; near = q; } }
     if (!near || s.beasts.filter(b => b.target === near.id && !b.gone).length >= 8) continue;      // เมืองที่โดนบุกหนักอยู่แล้วไม่ซ้ำเติม
     const kind = ["goblin", "ant", "orc", "golem", "highorc", "highorc"][g.rank];
-    const cnt = Math.round((5 + g.rank * 3) * (g.red ? 1.5 : 1)); const blv = Math.round((2 + (g.rank + (g.red ? 1 : 0)) * 4) * 2.5); api.spawnBeasts(s, api, near, kind, cnt, blv);      // ฝูงที่บุกเมือง: แรงกว่าเดิม 2.5 เท่า แต่ไม่ใช้เลเวลในเกต (เมืองจะรับไม่ไหว)
+    const gmN = gateMobs(g), cnt = Math.max(1, Math.ceil((5 + g.rank * 3) * (g.red ? 1.5 : 1) * Math.max(0, gmN - (g.kd ? g.kd.length : 0)) / gmN));      // ฝูงที่ออกมา: ตามสัดส่วนมอนที่ยังเหลือในเกต (เหลือน้อยก็ออกน้อย อย่างน้อย 1 ตัว) const blv = Math.round((2 + (g.rank + (g.red ? 1 : 0)) * 4) * 2.5); api.spawnBeasts(s, api, near, kind, cnt, blv);      // ฝูงที่บุกเมือง: แรงกว่าเดิม 2.5 เท่า แต่ไม่ใช้เลเวลในเกต (เมืองจะรับไม่ไหว)
     for (const o of s.nations) if (o.player) api.news(s, o, "raid", `${gateName(g)} แตกแล้ว ฝูง${MONSTERS[kind].name} ${cnt} ตัว (เลเวล ${blv}) กำลังบุก${near.name}`, g.x, g.y, "เกตแตก", "bad");
   }
 }
@@ -168,6 +168,12 @@ export function dailyPeril(s, api) {
 
 export function perilCommand(s, nat, cmd, api) {
   const fail = error => ({ ok: false, error }), P = peril(s);
+  if (cmd.type === "gateKill") {                    // มอนในเกตที่ล้มแล้ว: จำไว้ในโลก กลับเข้ามาไม่เกิดซ้ำ และตอนเกตแตกฝูงที่ออกมาเหลือตามจริง
+    const g = P.gates.find(q => q.id === cmd.id); if (!g) return fail("เกตนี้หายไปแล้ว");
+    const K = g.kd || (g.kd = []), top = gateMobs(g) + 40;
+    for (const c of Array.isArray(cmd.ck) ? cmd.ck.slice(0, 400) : []) { const k = Math.floor(Number(c)); if (k >= 0 && k < top && !K.includes(k) && K.length < top) K.push(k); }
+    return { ok: true, n: K.length };
+  }
   if (cmd.type === "gateMine") {                    // ขุดหินมานา: ให้ตามที่เหลือในบัญชีของเกต
     const r = gmRec(s, P, cmd.id); if (!r) return fail("เกตนี้หายไปแล้ว");
     const n = Math.max(0, Math.min(r.total - r.mined, Math.floor(Number(cmd.n) || 0))); r.mined += n; r.t = s.t;

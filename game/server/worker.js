@@ -25,7 +25,7 @@ const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหล�
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "cwDeclare", "cwPush", "cwHit", "runTaunt", "runHeal", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss", "gateMine", "minerLoss", "hunterXp", "expedition", "huntAuto", "stoneTake", "runeGift", "runeTake",
+const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "cwDeclare", "cwPush", "cwHit", "runTaunt", "runHeal", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss", "gateMine", "gateKill", "minerLoss", "hunterXp", "expedition", "huntAuto", "stoneTake", "runeGift", "runeTake",
   "tax", "smith", "trade", "auto", "feast", "deposit", "loot", "salvage", "make", "zone", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft", "cityUp", "reqGive", "assault", "townSpec", "champion", "muster", "arm", "stance", "patrol", "unpatrol", "rally", "post", "mount", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "road", "route", "routeEnd", "sellLux", "law", "expedition", "ruinLoot", "guardSlay", "runMob"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
@@ -303,6 +303,7 @@ export class World extends DurableObject {
     else if (cmd.type === "expedition") { cmd.gate = Math.floor(Number(cmd.gate) || 0); if (!Array.isArray(cmd.ids)) return false; cmd.ids = cmd.ids.slice(0, 4).map(x => Math.floor(Number(x) || 0)); }
     if (cmd.type === "huntAuto") cmd.on = !!cmd.on;
     if (cmd.type === "runeGift") { cmd.id = String(cmd.id || "").slice(0, 20); cmd.target = cmd.target | 0; }
+    if (cmd.type === "gateKill") { if (!hero) return false; cmd.id = Math.floor(Number(cmd.id) || 0); if (!Array.isArray(cmd.ck) || !cmd.ck.length) return false; cmd.ck = cmd.ck.slice(0, 400).map(x => clamp(Math.floor(Number(x) || 0), 0, 4000)); }
     if (cmd.type === "minerLoss") { if (!hero) return false; cmd.pid = Math.floor(Number(cmd.pid) || 0); }
     if (cmd.type === "heroLoss") { if (!hero) return false; cmd.n = clamp(Math.floor(Number(cmd.n) || 0), 0, 5); if (cmd.n < 1) return false; }
     if (cmd.type === "pylon") { if (!hero) return false; cmd.k = clamp(Math.round(Number(cmd.k) || 0), 0, 2); cmd.dmg = clamp(Math.round(Number(cmd.dmg) || 0), 0, 150 + 80 * lvl); if (cmd.dmg < 1) return false; }
