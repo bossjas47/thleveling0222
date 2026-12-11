@@ -316,6 +316,19 @@ function bossSpot(s, api) {
   }
   return null;
 }
+// พลังบอสโลกตามเลเวลเฉลี่ยของผู้กล้าผู้เล่น: [เลเวล, เลือดเมื่อมีผู้เล่น 1 คน, ตีปกติ] · ทุบพื้น = ตีปกติ x 2.33
+const WBOSS = [[10, 84000, 150], [22, 200000, 310], [39, 480000, 600], [64, 1100000, 1400], [94, 2400000, 2500], [130, 4300000, 4300]];
+export function wbossAt(lvl, k) {
+  const T = WBOSS; if (lvl <= T[0][0]) return T[0][k] * Math.max(0.5, lvl / T[0][0]);
+  for (let i = 1; i < T.length; i++) if (lvl <= T[i][0]) return T[i - 1][k] + (T[i][k] - T[i - 1][k]) * (lvl - T[i - 1][0]) / (T[i][0] - T[i - 1][0]);
+  const L = T[T.length - 1]; return L[k] * lvl / L[0];
+}
+export function wbossLvl(s) {
+  const top = {}; let sum = 0, n = 0;
+  for (const q of s.people) if (q.alive && q.lvl > (top[q.nation] || 0)) top[q.nation] = q.lvl;
+  for (const o of s.nations) if (o.player && !o.dormant) { sum += top[o.id] || 1; n++; }
+  return Math.max(5, Math.min(200, Math.round(n ? sum / n : 5)));
+}
 function warnWorldBoss(s, api) {
   const R = s.realm; if (R.bossWarn || (R.saga && R.saga.cata && !R.saga.cata.done)) return;
   const p = bossSpot(s, api); if (!p) return;
@@ -324,11 +337,11 @@ function warnWorldBoss(s, api) {
 }
 function spawnWorldBoss(s, api) {
   if (s.realm.saga && s.realm.saga.cata && !s.realm.saga.cata.done) { s.realm.bossAt = s.t + DAY; return; }      // ช่วงภัยพิบัติ ประตูอสูรคือบอสของโลก
-  const R = s.realm, def = MONSTERS.wboss, lvl = Math.min(16, 1 + Math.floor(seasonYear(s) / 4)), p = R.bossWarn || bossSpot(s, api), players = s.nations.filter(q => q.player && !q.dormant).length;
+  const R = s.realm, def = MONSTERS.wboss, lvl = wbossLvl(s), p = R.bossWarn || bossSpot(s, api), players = s.nations.filter(q => q.player && !q.dormant).length;
   R.bossWarn = null;
   if (!p) { R.bossAt = s.t + 60; return; }
-  const hp = Math.round(def.hp * (1 + 0.5 * (lvl - 1)) * (1 + 0.5 * Math.max(0, players - 1)));
-  s.beasts.push({ id: s.nextId++, kind: "wboss", lvl, x: p.x + 0.5, y: p.y + 0.5, hp, max: hp, dmg: def.dmg * (1 + 0.25 * (lvl - 1)), target: -1, world: true, hold: 0, gone: false, until: s.t + 2 * DAY, hit: {}, aid: {} });
+  const hp = Math.round(wbossAt(lvl, 1) * (1 + 0.75 * Math.max(0, players - 1)));
+  s.beasts.push({ id: s.nextId++, kind: "wboss", lvl, x: p.x + 0.5, y: p.y + 0.5, hp, max: hp, dmg: wbossAt(lvl, 2), target: -1, world: true, hold: 0, gone: false, until: s.t + 2 * DAY, hit: {}, aid: {} });
   for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${def.name} เลเวล ${lvl} ปรากฏตัวแล้ว อยู่ 2 วัน เข้าร่างผู้กล้าไปสู้หรือส่งหน่วยพิเศษไปช่วยได้ที่แท็บ "กองทัพ" รางวัลแบ่งตามความเสียหาย อันดับ 1 ถึง 3 ได้อัญมณีเพิ่ม`, p.x, p.y, "บอสโลกปรากฏตัว", "bad");
   R.bossAt = s.t + 5 * DAY;
 }
@@ -374,7 +387,7 @@ export function stepWorldBoss(s, api, b, i) {
       const nat = s.nations[k], share = b.hit[k] / Math.max(1, total); if (share < 0.05) continue;
       const pos = rank.findIndex(e => e[0] === nat.id), gems = [3, 2, 1][pos] || 0, ren = [3, 2, 1][pos] || 0;
       if (pos === 0) grandBoss(s, api, nat);
-      const g = 50 + Math.round(200 * b.lvl * share); nat.gold += g; nat["s" + nat.id] += 3; nat.bossKills = (nat.bossKills || 0) + 1; nat.gems = (nat.gems || 0) + gems; nat.renown = (nat.renown || 0) + ren;
+      const g = 500 + Math.round(100 * b.lvl * share); nat.gold += g; nat["s" + nat.id] += 3; nat.bossKills = (nat.bossKills || 0) + 1; nat.gems = (nat.gems || 0) + gems; nat.renown = (nat.renown || 0) + ren;
       api.news(s, nat, "boss", `${def.name}ถูกปราบแล้ว เราได้อันดับ ${pos + 1} จาก ${rank.length} ทำความเสียหาย ${Math.round(share * 100)}% ได้ทอง ${g} ของประจำสาย 3${gems ? ` อัญมณี ${gems} เม็ด และบารมี ${ren}` : ""}`, b.x, b.y, "ปราบบอสโลกสำเร็จ", "good");
     }
     for (const o of s.nations) if (o.player && !(b.hit[o.id] > 0)) api.news(s, o, "boss", `${def.name}ถูกประเทศอื่นปราบไปแล้ว`, b.x, b.y, "บอสโลกถูกปราบ", "good");

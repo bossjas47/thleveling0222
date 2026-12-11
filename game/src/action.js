@@ -2394,7 +2394,7 @@ export function update(a, dt, input) {
     if ((m.mech || m.kind === "wboss" || m.kind === "dgboss") && heroD < 14 && !blind) {       // กลไกบอส: ทุบพื้นมีวงเตือน · เลือดครึ่งเรียกลูกสมุน · เลือดน้อยคลั่ง
       m.slamT = (m.slamT === undefined ? 4 : m.slamT) - dt;
       if (MECH[m.kind]) { if (MECH[m.kind](a, m, p, dt, heroD)) continue; }
-      else if (m.slamT <= 0) { m.slamT = m.rage ? 3.5 : 6; a.hazards.push({ x: p.x, y: p.y, r: 2.6, t: 1.3, max: 1.3, dmg: m.dmg * 1.6, m, col: TELE.dmg }); if (m.rage) a.hazards.push({ x: m.x, y: m.y, r: 3.6, t: 1.8, max: 1.8, dmg: m.dmg * 1.3, m, col: TELE.dmg }); }
+      else if (m.slamT <= 0) { m.slamT = m.rage ? 3.5 : 6; a.hazards.push({ x: p.x, y: p.y, r: 2.6, t: 1.3, max: 1.3, dmg: m.dmg * (m.kind === "wboss" && !m.inst ? 2.33 : 1.6), m, col: TELE.dmg }); if (m.rage) a.hazards.push({ x: m.x, y: m.y, r: 3.6, t: 1.8, max: 1.8, dmg: m.dmg * 1.3, m, col: TELE.dmg }); }
       if (!m.called && m.hp < m.max * 0.5 && !NOCALL[m.kind]) { m.called = true; say(a, m.x, m.y - 2.4, "เรียกลูกสมุน!", "#ff9a8a"); const kd = CALLS[m.kind] || (a.cave ? CAVE_KINDS[a.cave.idx % 3][0] : "skeleton"), df = MONSTERS[kd];
         for (let j = 0; j < 3; j++) { const ak = a.cave && a.cave.ak || 1, hp = Math.round(df.hp * HARD_HP * ak * (1 + 0.35 * (m.lvl - 1)) * lvHp(m.lvl)); a.monsters.push({ id: a.nextId++, kind: kd, lvl: m.lvl, x: m.x + Math.cos(j * 2.1) * 2, y: m.y + Math.sin(j * 2.1) * 2, hp, max: hp, dmg: df.dmg * HARD_DMG * 0.7 * ak * mDmgL(m.lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, alert: 20 }); } }
       const gA = a.cave && a.cave.inst && a.cave.inst.tag === "gate" && a.cave.inst.rank >= 4;      // บอสเกต A/S: คลั่งเร็วขึ้นและเรียกลูกสมุนอีกระลอก
