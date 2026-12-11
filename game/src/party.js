@@ -2,6 +2,8 @@
 import { peril, GATE_RANKS, TOWER_TOP, GATE_MOBS } from "./peril.js";
 import { makeGear } from "./gear.js";
 import { hash } from "./world.js";
+import { makeLegend } from "./legend.js";
+import { BR_MAIL } from "./bossrune.js";
 
 // เรดปาร์ตี้ 3–7 คน: บอสผนึกจนคนครบ 3 · ผลึกโล่ · แท็งก์ (โล่ตั้งรับดึงบอส) · ฮีลเลอร์ (ฟื้นพลังรักษาทั้งปาร์ตี้) · ชนะแล้วทุกคนได้อุปกรณ์แรงค์ S
 export const RAIDS = [
@@ -11,8 +13,16 @@ export const RAIDS = [
 ];
 export const RAID_MIN = 3, RAID_HP = 2.5, RAID_TAUNT = 20;
 // อีเวนต์บอสโลก: ห้องเดียวทุกคนเข้าได้ (สูงสุด 50) เลือดรวม 100 ล้านไม่เพิ่มตามจำนวนคน ไม่หมดอายุจนกว่าจะล้มได้ · ในดันเจี้ยนผู้เล่นตีกันเองไม่ได้
-export const EVENT = { name: "บัลลังก์จักรพรรดิอสูรโลหิต", boss: "demonemp", lvl: 150, mobs: ["demon", "skeleton", "wraith"] }, EVENT_HP = 100000000, EVENT_HIT = 2000000, EVENT_CAP = 50;
-const RAID_TY = [0, 1, 2, 3, 4, 12];
+export const EVENT = { name: "รังจักรพรรดิมด", boss: "antemp", lvl: 150, mobs: ["antguard"] }, EVENT_HP = 20000000, EVENT_HIT = 2000000, EVENT_CAP = 50;
+// เกตพิเศษจักรพรรดิมด: เซิร์ฟเวอร์สั่ง antStart ตอนถึงเวลา (ANT_AT) เท่านั้น · ก่อนหน้านั้นไม่มีใครเปิดห้องได้ · ล้มแล้วปิดถาวร
+export const antOf = s => (s.realm && s.realm.ant) || null;
+export function antStart(s, news) {
+  if (!s.realm || s.realm.ant) return { ok: false, error: "เปิดไปแล้ว" };
+  s.realm.ant = { open: 1, at: s.t, done: 0 };
+  for (const o of s.nations) if (o.player && !o.dormant) news(s, o, "boss", "เกตพิเศษเปิดแล้ว! จักรพรรดิมดบนเกาะกลางแม่น้ำ เลือดรวม 20 ล้าน ทุกคนเข้าร่วมได้ ไม่ตีกันเอง · เข้าร่างผู้กล้า แล้วเปิดเมนู > ผจญภัย > จักรพรรดิมด", o.cx, o.cy, "เกตจักรพรรดิมดเปิด", "bad");
+  return { ok: true };
+}
+const RAID_TY = [0, 1, 2, 3, 4, 12], EVENT_GOLD = [6000, 4500, 3500, 2000];      // ทองตามอันดับดาเมจ (อันดับ 4 ลงไปได้เท่ากัน)
 
 export const runs = s => { const R = s.realm; if (!R.runs) { R.runs = []; R.nextRun = 1; } return R.runs; };
 export const RUN_HIT = 5000000;                       // ดาเมจต่อคำสั่งของบอสปาร์ตี้ทั่วไป (เดิม 60,000 ทำให้เลือดบอสในจอเพื่อนไม่ตรงกัน)
@@ -21,7 +31,7 @@ export const runName = r => (r.tag === "event" ? `อีเวนต์${EVENT.n
 
 export function stepParty(s) {                      // ทุกชั่วโมง: เก็บปาร์ตี้ที่จบแล้วหรือเงียบเกิน 4 ชั่วโมง
   const R = runs(s);
-  for (let i = R.length - 1; i >= 0; i--) if ((R[i].done && s.t - R[i].doneAt >= 60) || R[i].tag === "event" || s.t - R[i].at > 240) R.splice(i, 1);   // ห้องบอสโลกเดิมถูกเก็บ: บอสย้ายไปอยู่ท้ายเกตระดับ S
+  for (let i = R.length - 1; i >= 0; i--) if ((R[i].done && s.t - R[i].doneAt >= 60) || (R[i].tag === "event" ? !antOf(s) : s.t - R[i].at > 240)) R.splice(i, 1);   // ห้องจักรพรรดิมดอยู่จนกว่าจะล้ม (เลือดที่ตีไปแล้วไม่หาย)
 }
 
 export function partyCommand(s, nat, cmd, api) {
@@ -29,12 +39,12 @@ export function partyCommand(s, nat, cmd, api) {
   switch (cmd.type) {
     case "runOpen": {
       const tag = cmd.tag === "gate" ? "gate" : cmd.tag === "raid" ? "raid" : cmd.tag === "event" ? "event" : "tower"; let key, rank = 0;
-      if (tag === "event") return fail("จักรพรรดิอสูรโลหิตย้ายไปเป็นบอสของเกตระดับ S แล้ว");
-      if (tag === "event") {                         // (เลิกใช้) อีเวนต์: มีห้องเดียว ใครกดก็เข้าห้องเดิม
+      if (tag === "event") {                         // เกตจักรพรรดิมด: มีห้องเดียว ใครกดก็เข้าห้องเดิม · เปิดได้เมื่อเซิร์ฟเวอร์สั่ง antStart แล้วเท่านั้น
+        const A = antOf(s); if (!A || !A.open) return fail("เกตจักรพรรดิมดยังไม่เปิด · เปิด 21:00 น. คืนนี้"); if (A.done) return fail("จักรพรรดิมดถูกปราบแล้ว เกตปิดแล้ว");
         for (const r of R) if (!r.done && r.tag !== "event") r.members = r.members.filter(m => m !== nat.id);
         let ev = R.find(r => r.tag === "event" && !r.done);
         if (!ev) { ev = { id: s.realm.nextRun++, tag, key: 0, rank: 0, leader: nat.id, members: [], dmg: 0, by: {}, at: s.t, done: false, doneAt: 0 }; R.push(ev);
-          for (const o of s.nations) if (o.player && !o.dormant) api.news(s, o, "boss", `อีเวนต์บอสโลกเปิดแล้ว! จักรพรรดิอสูรโลหิต เลือด 20 ล้าน ทุกคนเข้าร่วมได้ ไม่ตีกันเอง · กดปุ่มร่วมปาร์ตี้ หรือ เมนู > ผจญภัย > อีเวนต์บอสโลก`, o.cx, o.cy, "บอสโลกปรากฏ", "bad"); }
+          for (const o of s.nations) if (0) api.news(s, o, "boss", `อีเวนต์บอสโลกเปิดแล้ว! จักรพรรดิอสูรโลหิต เลือด 20 ล้าน ทุกคนเข้าร่วมได้ ไม่ตีกันเอง · กดปุ่มร่วมปาร์ตี้ หรือ เมนู > ผจญภัย > อีเวนต์บอสโลก`, o.cx, o.cy, "บอสโลกปรากฏ", "bad"); }
         if (!ev.members.includes(nat.id)) ev.members.push(nat.id); ev.at = s.t;
         return { ok: true, id: ev.id };
       }
@@ -83,15 +93,17 @@ export function partyCommand(s, nat, cmd, api) {
       if (!run || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในปาร์ตี้นี้");
       if (run.done) return { ok: true, again: true };
       if (run.tag === "raid" && run.members.length < RAID_MIN) return fail(`เรดต้องมีอย่างน้อย ${RAID_MIN} คน`);
-      if (run.tag === "event") {                     // บอสโลกล้มจริงเมื่อดาเมจรวมครบ 100 ล้าน · ทุกคนที่ลงดาเมจได้อุปกรณ์ S อันดับ 1 ได้ 2 ชิ้น
-        if (run.dmg < EVENT_HP * 0.999) return fail("บอสโลกยังไม่ล้ม");
-        run.done = true; run.doneAt = s.t;
+      if (run.tag === "event") {                     // จักรพรรดิมดล้มจริงเมื่อดาเมจรวมครบ 20 ล้าน · ทุกคนที่ลงดาเมจ: อุปกรณ์ S + หินรูนก้าวสังหาร + ทองตามอันดับ · อันดับ 1–3 ได้เคียวจักรพรรดิมด
+        if (run.dmg < EVENT_HP * 0.999) return fail("จักรพรรดิมดยังไม่ล้ม");
+        run.done = true; run.doneAt = s.t; if (s.realm.ant) { s.realm.ant.done = 1; s.realm.ant.doneAt = s.t; }
         const who = Object.keys(run.by).map(Number).filter(m => run.by[m] > 0 && s.nations[m]).sort((x, y) => run.by[y] - run.by[x]);
         who.forEach((m, rank) => {
-          const o = s.nations[m]; let k = 0; const rnd = () => hash(run.id * 131 + m, s.t + 11, ++k), got = []; if (!o.inbox) o.inbox = [];
-          for (let j = 0; j < (rank === 0 ? 2 : 1); j++) { const it = makeGear(rnd, s.nextId++, RAID_TY[Math.floor(rnd() * RAID_TY.length)], 5, EVENT.lvl, 4); o.inbox.push(it); got.push(it.name); }
-          o.gold += 500;
-          if (o.player) api.news(s, o, "boss", `จักรพรรดิอสูรโลหิตล้มแล้ว! อันดับดาเมจที่ ${rank + 1} (${Math.round(run.by[m]).toLocaleString()}) ได้ ${got.join(" และ ")} (แรงค์ S) เข้ากล่องของ และทอง 500`, o.cx, o.cy, "บอสโลกพ่าย", "good");
+          const o = s.nations[m]; let k = 0; const rnd = () => hash(run.id * 131 + m, s.t + 11, ++k), got = [], gold = EVENT_GOLD[Math.min(rank, EVENT_GOLD.length - 1)]; if (!o.inbox) o.inbox = [];
+          { const it = makeGear(rnd, s.nextId++, RAID_TY[Math.floor(rnd() * RAID_TY.length)], 5, EVENT.lvl, 4); o.inbox.push(it); got.push(`${it.name} (แรงค์ S)`); }
+          if (rank < 3) for (const it of makeLegend("L19", s.nextId, EVENT.lvl)) { s.nextId++; o.inbox.push(it); got.push(`${it.name} (อาวุธตำนาน)`); }
+          const box = o.rmail || (o.rmail = []); if (box.length < BR_MAIL) { box.push("antemp"); got.push("หินรูนก้าวสังหาร (รับที่เมนู > ผจญภัย > หินรูนบอส)"); }
+          o.gold += gold;
+          if (o.player) api.news(s, o, "boss", `จักรพรรดิมดล้มแล้ว! อันดับดาเมจที่ ${rank + 1} (${Math.round(run.by[m]).toLocaleString()}) ได้ ${got.join(" · ")} และทอง ${gold.toLocaleString()}`, o.cx, o.cy, "จักรพรรดิมดพ่าย", "good");
         });
         return { ok: true };
       }

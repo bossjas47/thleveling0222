@@ -23,6 +23,7 @@ export const LEGENDS = {
   L16: { ty: 4, q: 5, name: "คทาผู้ปลุกเงา", fx: { raise: 0.15 }, text: "ฆ่ามอนแล้ว 15% ลุกขึ้นเป็นทหารเงารับใช้ 20 วินาที (สูงสุด 3 ตัว)", lore: "ผู้ถือคนแรกสั่งให้ศัตรูลุกขึ้นมาสู้ให้ตัวเอง และศัตรูก็ลุกขึ้นจริง" },
   L17: { ty: 4, q: 4, name: "คทาความโลภก้นเหว", fx: { magic: 0.3, mpUp: 0.2 }, text: "ดาเมจสกิล +30% แต่ใช้มานาเพิ่ม 20%", lore: "ยิ่งให้พลังมาก ยิ่งกินมาก คทาที่ไม่เคยรู้จักคำว่าพอ" },
   L18: { ty: 4, q: 4, name: "คทาหัวใจน้ำแข็งนิรันดร์", fx: { freeze: 4 }, text: "สกิลที่โดนศัตรูทำให้แข็ง 1 วินาที (ทุก 4 วินาที)", lore: "ผลึกกลางคทาคือหัวใจที่หยุดเต้นของราชินีเผ่าน้ำแข็ง" },
+  L19: { ty: 12, q: 5, ev: 1, name: "เคียวจักรพรรดิมด", fx: { aspd: 0.2, halfCrit: 0.25 }, text: "ตีเร็วขึ้น 20% และศัตรูชีวิตต่ำกว่าครึ่ง โอกาสคริติคอล +25% (ดาบสั้น ถือได้ทุกอาชีพ)", lore: "ใบเคียวที่หักจากแขนจักรพรรดิมดคืนที่รังกลางแม่น้ำแตก ได้เฉพาะสามอันดับแรกของคืนนั้น" },
 };
 export const LEG_IDS = Object.keys(LEGENDS);
 export const legOf = it => (it && typeof it.lg === "string" && Object.hasOwn(LEGENDS, it.lg) ? LEGENDS[it.lg] : null);
@@ -47,7 +48,7 @@ export function makeLegend(id, nextId, lvl) {
 // สุ่มอาวุธตำนานที่บอสเกตแรงค์นี้ดรอปได้ (null = ไม่ดรอป)
 export function rollLegend(rand, rank) {
   if (!(rand() < dropChance(rank))) return null;
-  const S = rank >= 5 && rand() < 1 / 3, pool = LEG_IDS.filter(k => LEGENDS[k].q === (S ? 5 : 4));
+  const S = rank >= 5 && rand() < 1 / 3, pool = LEG_IDS.filter(k => LEGENDS[k].q === (S ? 5 : 4) && !LEGENDS[k].ev);      // ev = ของอีเวนต์ ไม่ดรอปจากเกต
   return pool[Math.floor(rand() * pool.length) % pool.length];
 }
 // รวมผลของอาวุธตำนานที่ถืออยู่ (มือหลัก + มือรองเมื่อถือสองมือ) · ชิ้นคู่ต้องใส่ครบสองมือ

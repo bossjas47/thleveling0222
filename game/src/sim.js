@@ -6,7 +6,7 @@ import { frontier, stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from ".
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 import { steward, nextBuild, dailyBrain } from "./brain.js";
-import { stepParty, partyCommand } from "./party.js";
+import { stepParty, partyCommand, antStart } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand } from "./region.js";
 import { grand, stepGrand, dailyGrand, grandCommand } from "./grand.js";
@@ -708,6 +708,7 @@ export function step(s) {
    ทุกคำสั่งระบุประเทศของผู้สั่งและถูกตรวจสิทธิ์ที่นี่ เพื่อให้เซิร์ฟเวอร์ใช้ฟังก์ชันเดียวกันได้ภายหลัง */
 export function command(s, cmd) {
   if (cmd.type === "wkStart") return weekStart(s, cmd.n, news);
+  if (cmd.type === "antStart") return antStart(s, news);                  // เปิดเกตจักรพรรดิมด: เซิร์ฟเวอร์สั่งเท่านั้น (worker ทิ้งคำสั่งนี้ถ้ามาจากผู้เล่น)
   if (cmd.type === "ssStart") return seasonStart(s, cmd.n, news);         // เริ่มฤดูกาลใหม่: เซิร์ฟเวอร์สั่งเท่านั้น           // เริ่มกิจกรรมโลกสัปดาห์ใหม่: เซิร์ฟเวอร์สั่งเท่านั้น
   const nat = s.nations[cmd.nation], n = s.world.n;
   if (!nat) return fail("ไม่พบประเทศ");

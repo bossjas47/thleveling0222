@@ -3,7 +3,7 @@ import * as BD from "./body.js";
 import * as HU from "./hunters.js";
 import { initAdmin } from "./admin.js";
 import * as PR from "./price.js";
-import { VERSION, WHATS_NEW, CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
+import { ANT_AT, VERSION, WHATS_NEW, CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
 import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
@@ -197,7 +197,7 @@ function todoTick() {
   if (bs) L.push({ t: `สัตว์ร้ายบุกเมือง ${bs} ฝูง`, s: "ดูกองทัพและตั้งรับ", go: "ไป", fn: () => openTab("army") });
   const g = peril(sim).gates.filter(g => Math.hypot(g.x - nat.cx, g.y - nat.cy) < 14).sort((a, b) => a.until - b.until)[0];
   if (g) L.push({ t: `เกตระดับ ${GATE_RANKS[g.rank]} ใกล้เมือง`, s: `อีก ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม. แตก · เข้าร่างไปเคลียร์`, go: "ดู", fn: () => lookAt(Math.floor(g.x), Math.floor(g.y)) });
-  if (openRuns().some(r => r.tag === "event")) L.push({ t: "บอสโลกเปิดอยู่", s: "เข้าร่างผู้กล้า แล้วเข้าที่เมนูผจญภัย", go: "เข้าร่าง", fn: () => $("enter").click() });
+  { const A = sim.realm && sim.realm.ant; if (A && A.open && !A.done) L.push({ t: "เกตจักรพรรดิมดเปิดอยู่", s: `${antHpText()} · เข้าร่างผู้กล้า แล้วเข้าที่เมนูผจญภัย`, go: "เข้าร่าง", fn: () => $("enter").click() }); else if (!A && Date.now() < ANT_AT && ANT_AT - Date.now() < 6 * 3600e3) L.push({ t: "เกตพิเศษ: จักรพรรดิมด", s: `เปิด 21:00 น. คืนนี้ · ${antWait()}`, go: "", fn: () => toast("เกตจักรพรรดิมดเปิด 21:00 น. คืนนี้ เข้าก่อนไม่ได้") }); }
   if (pr) L.push({ t: `ข้อเสนอการทูต ${pr} เรื่อง`, s: "รอคำตอบจากเรา", go: "ดู", fn: () => openTab("diplo") });
   if (of) L.push({ t: `ข้อเสนอค้าขาย ${of} รายการ`, s: "ดูที่คลัง", go: "ดู", fn: () => openTab("trade") });
   const nw = sim.news.reduce((a, x) => a + (x.nation === me && x.t > newsSeen), 0); if (nw) L.push({ t: `รายงานใหม่ ${nw} เรื่อง`, s: "ยังไม่ได้อ่าน", go: "อ่าน", fn: () => openTab("news") });
@@ -920,7 +920,7 @@ const BOSS_TIP = { orcmage: "วงเขียวคือเสาเวทก
   nagaking: "ราชานาคา: คลื่นน้ำเป็นแนวยาว น้ำวนดูดเราเข้าหา หางกวาดรอบตัว หนีออกนอกวงฟ้า" };
 Object.assign(BOSS_TIP, { redwyrm: "มังกร: พ่นไฟเป็นกรวยด้านหน้า ตีปีกผลักออกเมื่ออยู่ใกล้ ทะยานฟ้าแล้วโฉบลงตรงวงแดง · สายเงาสกัดศพได้เป็นพาหนะบิน",
   rockbear: "หมี: พุ่งชนเป็นแนวตรง ตบพื้นเป็นวงซ้อน คำรามทำให้เดินช้า ขว้างหินจากไกล · สายเงาสกัดศพได้เป็นพาหนะ" });
-Object.assign(BOSS_TIP, { demonemp: "หลบวงแดงทุกวง: ดาบโลหิตผ่าปฐพี (แนวตรง) ฝนดาวโลหิต บัลลังก์นรก (วงใหญ่รอบตัวบอส) · เลือดต่ำกว่า 30% จะคลั่ง ท่าถี่ขึ้น", lichking: "ราชันลิช: วงวิญญาณล้อมรอบตัวเรา วิ่งทะลุออกก่อนระเบิด วงกลางดูดเลือดคืนให้มัน เสาเพลิงเขียวไล่ดักทาง ฆ่าองครักษ์กระดูกก่อน",
+Object.assign(BOSS_TIP, { antemp: "เร็วและแรงที่สุดในเกม วงแดงขึ้นสั้นมาก ต้องขยับตลอด: เล็งจุดตาย (เส้นตรง เบี่ยงออกข้าง) · วาร์ปมาข้างหลัง (วิ่งออกจากวง) · พายุใบเคียว (ยืนในช่องว่าง) · ฝนกรด · เลือดต่ำกว่า 35% กางปีกโฉบ 4 ครั้งติด", demonemp: "หลบวงแดงทุกวง: ดาบโลหิตผ่าปฐพี (แนวตรง) ฝนดาวโลหิต บัลลังก์นรก (วงใหญ่รอบตัวบอส) · เลือดต่ำกว่า 30% จะคลั่ง ท่าถี่ขึ้น", lichking: "ราชันลิช: วงวิญญาณล้อมรอบตัวเรา วิ่งทะลุออกก่อนระเบิด วงกลางดูดเลือดคืนให้มัน เสาเพลิงเขียวไล่ดักทาง ฆ่าองครักษ์กระดูกก่อน",
   minotaur: "มิโนทอร์: ขวานกวาดครึ่งวงด้านหน้า อ้อมไปข้างหลัง กระทืบพื้นเป็นคลื่นสองชั้น ยืนระหว่างวงในกับวงนอก",
   hydra: "ไฮดรา: สามหัวพ่นพิษสามแนว ยืนในช่องระหว่างแนว ฉกดักทางแล้วทิ้งบ่อพิษ อย่าเดินทางตรง",
   abyssknight: "อัศวินเหวลึก: ฟันกากบาทสองจังหวะ ถอยออกนอกระยะ ดาบม่วงร่วงไล่ตามทางเดิน หักเลี้ยวตลอด",
@@ -980,12 +980,16 @@ function enterRaid(key, run) {
 // อีเวนต์บอสโลก: ห้องเดียวทุกคนเข้าได้ เลือดรวม 100 ล้าน · ในดันเจี้ยนตีกันเองไม่ได้
 function enterEvent(run) {
   const D = MONSTERS[EVENT.boss];
-  enterCave(act, 993, Math.round(EVENT.lvl / 10), `อีเวนต์${EVENT.name}`, { tag: "event", run, lvl: EVENT.lvl, kinds: EVENT.mobs, boss: { kind: EVENT.boss, name: D.name, hp: D.hp, dmg: D.dmg * 3 } });
-  toast("จักรพรรดิอสูรโลหิต เลือดรวม 100 ล้าน ทุกคนช่วยกันตี · หลบวงแดงทุกวง: ดาบผ่าปฐพี ฝนดาวโลหิต บัลลังก์นรก (วงใหญ่รอบตัวบอส)", "bad");
+  enterCave(act, 993, Math.round(EVENT.lvl / 10), `เกตพิเศษ ${EVENT.name}`, { tag: "event", isle: 1, run, lvl: EVENT.lvl, kinds: EVENT.mobs, boss: { kind: EVENT.boss, name: D.name, hp: D.hp, dmg: D.dmg * 3 } });
+  toast("จักรพรรดิมด เลือดรวม 20 ล้าน ทุกคนช่วยกันตี · เร็วและแรงที่สุดในเกม วงแดงขึ้นสั้นมาก ขยับตลอด · ระวังโดนวาร์ปมาข้างหลัง", "bad");
 }
+const antWait = () => { const ms = Math.max(0, ANT_AT - Date.now()), h = Math.floor(ms / 3600e3), m = Math.ceil((ms - h * 3600e3) / 60e3); return h ? `อีก ${h} ชม. ${m} นาที` : `อีก ${m} นาที`; };
+const antHpText = () => { const r = sim.realm && sim.realm.runs && sim.realm.runs.find(r => r.tag === "event" && !r.done); return `เลือด ${Math.max(0, Math.ceil((1 - (r ? r.dmg : 0) / EVENT_HP) * 100))}%`; };
 function eventJoin() {
+  if (!net) return toast("เกตจักรพรรดิมดต้องเล่นออนไลน์กับเพื่อน", "bad");
+  { const A = sim.realm && sim.realm.ant; if (A && A.done) return toast("จักรพรรดิมดถูกปราบแล้ว เกตปิดแล้ว"); if (!A || !A.open) return toast(Date.now() < ANT_AT ? `เกตจักรพรรดิมดเปิด 21:00 น. คืนนี้ · ${antWait()}` : "เกตกำลังเปิด รอสักครู่แล้วลองใหม่", "bad"); }
   if (!act.hero || act.cave) return toast("ต้องอยู่ในร่างผู้กล้านอกถ้ำ", "bad");
-  if (!net) return toast("อีเวนต์บอสโลกต้องเล่นออนไลน์", "bad");
+
   order({ type: "runOpen", nation: me, tag: "event" }, x => { if (!x || !x.ok) return toast((x && x.error) || "เข้าอีเวนต์ไม่สำเร็จ", "bad"); if (!act.hero || act.cave) return;
     party.pend = party.unack = 0; party.last = null; enterEvent(x.id); });
 }
@@ -2462,7 +2466,7 @@ function legSection(body, B, h, p) {
   const head = btn(`<b>อาวุธตำนาน ${have.size ? `(มี ${[...have].filter(Boolean).length}/18)` : ""}</b><small>เศษบอส ${sh} · ${legOpen ? "แตะเพื่อพับ" : "แตะเพื่อดูทั้ง 18 ชิ้น"}</small>`, () => { legOpen = !legOpen; $("hmbody")._tab = null; openHero("gear"); }, { cls: "hm-go dark" });
   body.appendChild(head); if (!legOpen) return;
   body.appendChild(el("div", "gnote", "ดรอปจากบอสเกตแรงค์ A (5%) และ S (10%) · หรือตีเองจากเศษบอส (บอสเกต B ได้ 1 · A ได้ 2 · S ได้ 3 · เกตแดงได้สองเท่า) · ไม่ขายในร้าน"));
-  for (const id of LGD.LEG_IDS) {
+  for (const id of LGD.LEG_IDS) { if (LGD.LEGENDS[id].ev) continue;      // ของอีเวนต์ ตีเองไม่ได้
     const L = LGD.LEGENDS[id], F = LGD.FORGE[L.q], card = el("div", "gitem tall"), got = have.has(id);
     card.innerHTML = `${gearIc({ slot: "weapon", ty: L.ty, q: L.q }, 42)}<b><em class="rk r${L.q}">${RARITY[L.q].short}</em><span style="color:${RARITY[L.q].color}">${L.name}</span>${got ? " ✔" : ""}</b><span class="cmp">${GR.TYPES[L.ty].name}${L.pair ? " · คู่" : ""}</span><small>${L.text}<br><i>${L.lore}</i></small>`;
     body.appendChild(card);
@@ -2726,7 +2730,7 @@ const HPAGE = {
     g.appendChild(hmTile(ic("world", 28), "ประตูมิติ", `ใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}`, toPage("realm")));
     g.appendChild(hmTile(ic("info", 28), "ซากปริศนา", EX.puzzleReady(B, day) ? "จำสัญลักษณ์ ได้รูน" : "วันนี้ไขแล้ว", () => { closeHero(); puzzleStart(); }, EX.puzzleReady(B, day) ? "!" : "", !EX.puzzleReady(B, day)));
     g.appendChild(hmTile(ic("gold", 28), "ลานละเล่น", "ทอยเต๋า แข่งพาหนะ", toPage("play")));
-    g.appendChild(hmTile(ic("raid", 28), "จักรพรรดิอสูรโลหิต", "ย้ายไปเป็นบอสของเกตระดับ S ทุกเกตแล้ว", () => toast("จักรพรรดิอสูรโลหิตรออยู่ท้ายเกตระดับ S ทุกเกต · ล้มครั้งแรกได้หินรูนบัลลังก์โลหิต")));
+    { const A = sim.realm && sim.realm.ant, open = !!(A && A.open && !A.done); g.appendChild(hmTile(ic("raid", 28), "เกตพิเศษ: จักรพรรดิมด", A && A.done ? "ถูกปราบแล้ว เกตปิดแล้ว" : open ? `เปิดอยู่ · ${antHpText()} · ทุกคนเข้าได้` : Date.now() < ANT_AT ? `เปิด 21:00 น. คืนนี้ · ${antWait()}` : "กำลังเปิด", () => { if (open) closeHero(); eventJoin(); }, open ? "!" : "", !open)); }
     { const n = openRuns().filter(r => r.tag === "raid").length; g.appendChild(hmTile(ic("people", 28), "เรดปาร์ตี้", net ? (n ? `เปิดอยู่ ${n} ห้อง` : `${RAID_MIN}–7 คน · ดรอป S`) : "ต้องเล่นออนไลน์", () => { closeHero(); raidPick(); }, n ? "!" : "")); }
     { const th = WK.themeNow(sim), w = WK.wkOf(sim); if (th) g.appendChild(hmTile(`<img src="${skillIcon(th.icon, 7)}" width="28" height="28" alt="" style="image-rendering:pixelated">`, "กิจกรรมโลก", `${th.name} ${Math.min(100, Math.floor(w.prog / w.need * 100))}%`, () => { closeHero(); weekOpen(); }, wkClaimable() || "")); }
     { const c = SS.ssOf(sim), w = sim.realm && sim.realm.ssPrev, cl = w && SS.ssPlace(w, me) >= 0 && !w.got[me]; g.appendChild(hmTile(ic("rank", 28), "ฤดูกาลและอันดับ", c ? `ฤดูกาล ${SS.ssLabel(c.n)} · แต้ม ${c.pts[me] || 0}` : `ระดับ ${HN.HRANKS[HN.rankOf(h)]}`, toPage("rank"), cl ? "!" : "")); }

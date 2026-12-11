@@ -3,7 +3,7 @@
 // ตัวจำลองให้ผลซ้ำเดิมได้ทุกครั้ง เครื่องผู้เล่นจึงได้โลกเดียวกันโดยไม่ต้องส่งสถานะทั้งโลกทุกวินาที
 import { DurableObject } from "cloudflare:workers";
 import STATIC from "./static.gen.js";
-import { CFG, NATIONS, CLASSES } from "../src/config.js";
+import { CFG, NATIONS, CLASSES, ANT_AT } from "../src/config.js";
 import { generateWorld } from "../src/world.js";
 import { RANKS, RANK_MAX, gearUp, cleanFx, offOK } from "../src/gear.js";
 import { legOf } from "../src/legend.js";
@@ -205,7 +205,8 @@ export class World extends DurableObject {
     if ((cmd.type === "wkClaim" || cmd.type === "ssClaim") && r && r.ok && r.gold) for (const p of Object.values(this.players)) if (p.nation === by) p.credit = (p.credit || 0) + r.gold;   // ทองรางวัลกิจกรรมเข้ากระเป๋าได้
   }
   // กิจกรรมโลกรายสัปดาห์: เวลาจริงขึ้นสัปดาห์ใหม่ (จันทร์ 00:00 เวลาไทย) สั่งทุกเครื่องเริ่มธีมใหม่พร้อมกัน
-  weekCheck() { const R = this.sim.realm, n = weekNow(Date.now()); if (R && (!R.wk || R.wk.n < n)) this.apply({ type: "wkStart", n, nation: 0 }, -1); const sn = seasonNow(Date.now()); if (R && (!R.ss || R.ss.n < sn)) this.apply({ type: "ssStart", n: sn, nation: 0 }, -1); }
+  weekCheck() { const R = this.sim.realm, n = weekNow(Date.now()); if (R && (!R.wk || R.wk.n < n)) this.apply({ type: "wkStart", n, nation: 0 }, -1); const sn = seasonNow(Date.now()); if (R && (!R.ss || R.ss.n < sn)) this.apply({ type: "ssStart", n: sn, nation: 0 }, -1);
+    if (R && !R.ant && Date.now() >= ANT_AT) this.apply({ type: "antStart", nation: 0 }, -1); }      // เกตจักรพรรดิมด: เปิดตามนาฬิกาเซิร์ฟเวอร์เท่านั้น (antStart ไม่อยู่ในรายการคำสั่งที่ผู้เล่นส่งได้)
   sendInit(ws, c) {
     this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), chat: this.chat, save: c.name && this.players[c.name] ? this.players[c.name].save || null : null, grant: c.name && this.players[c.name] && this.players[c.name].grant || 0, lvSet: c.name && this.players[c.name] && this.players[c.name].lvSet || 0 });
   }

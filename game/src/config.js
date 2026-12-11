@@ -400,6 +400,9 @@ export const NEW_BOSSES = ["lichking", "minotaur", "hydra", "abyssknight", "elde
 export const NEW_MOBS = ["gargoyle", "mimic", "cavebat", "cultist", "fungus", "lizardman", "crystalcrab", "ghoul", "ironbeetle", "wisp", "boneguard", "bullkin", "hydraling", "abysssquire", "sproutling"];
 for (const k of ["boss", "dgboss", "wboss", "gate", "orcmage", "iceemp", "bloodknight", ...DEEP_BOSSES, ...WILD_BOSSES, ...NEW_BOSSES]) { MONSTERS[k].hp *= BOSS_K; MONSTERS[k].dmg *= BOSS_K; }
 MONSTERS.demonemp = { name: "จักรพรรดิอสูรโลหิต", hp: 9000 * BOSS_K, dmg: MONSTERS.stormknight.dmg * 1.6, speed: 2.4, xp: 6000, gold: 3000, scale: 1.3 };   // อีเวนต์บอสโลก (เลือดจริงใช้ก้อนรวม 20 ล้านใน party.js)
+MONSTERS.antguard = { name: "มดองครักษ์", hp: 130, dmg: 18, speed: 4.4, xp: 45, gold: 16 };
+MONSTERS.antemp = { name: "จักรพรรดิมด", hp: 9000 * BOSS_K, dmg: MONSTERS.stormknight.dmg * 2.2, speed: 5.5, xp: 9000, gold: 5000, scale: 1.25 };   // เกตพิเศษ: เร็วและแรงที่สุดในเกม (เลือดจริงใช้ก้อนรวม 20 ล้าน)
+export const ANT_AT = Date.UTC(2026, 11, 11, 14, 0, 0);   // เกตจักรพรรดิมดเปิด 21:00 เวลาไทย วันที่ 11 ธ.ค. 2026 · เซิร์ฟเวอร์เป็นคนเปิด เครื่องผู้เล่นเปิดเองไม่ได้
 MONSTERS.stalker = { name: "นักล่าพรางเงา", hp: 110, dmg: 26, speed: 3.6, xp: 60, gold: 0, cloak: 1 };      // ล่องหน: มองไม่เห็นและตีไม่โดน จนกว่าประสาทสัมผัสเกิน CLOAK_PER หรือถูกเผยตัว
 export const CLOAK_PER = 20, CLOAK_SHOW = 5, CLOAK_FROM = 10, CLOAK_W = 3;      // แต้มประสาทสัมผัสที่ต้องเกิน · วินาทีที่เผยตัว · เลเวลถ้ำ/เกตที่เริ่มมี · น้ำหนักมอนปกติต่อ 1 (ยิ่งมากยิ่งเจอน้อย)
 MONSTERS.miner = { name: "คนขุดหินมานา", hp: 60, dmg: 0, speed: 2.6, xp: 0, gold: 0, art: "cultist", scale: 0.8 };   // ประชาชนที่ส่งเข้าเกต (เลือดจริงคิดจากผู้กล้า)
@@ -422,5 +425,6 @@ export const beats = id => BEATS[PATHS[id].id].map(x => PATHS.findIndex(p => p.i
 export const VERSION = "2.0 เบต้า 1";
 export const WHATS_NEW = [
   ["2.0 เบต้า 1", [
+    "เกตพิเศษ จักรพรรดิมด: เปิดคืนวันที่ 11 ธ.ค. เวลา 21:00 น. บนเกาะกลางแม่น้ำ เลือดรวม 20 ล้าน ทุกคนช่วยกันตี (เมนู > ผจญภัย)",
     "อัปสกิลแบบใหม่: สกิลละ 5 ขั้น เห็นก่อนกดว่าได้อะไร มีปุ่มอัปให้อัตโนมัติ · ระดับเดิมถูกแปลงให้โดยแต้มไม่หาย","หน้าตาเกมใหม่ทั้งระบบ สีและตราตามเผ่าของคุณ", "ร่างกายบาดเจ็บ: กดรักษาครั้งเดียว ซื้อเฝือกและใส่ให้เลย", "สร้างและอัปเกรดอาคารได้โดยไม่จำกัดยศ", "ในเกต: ปุ่มออกและปุ่มขุดหินอ่านง่ายขึ้น ชื่อชั้นไม่ถูกบัง", "แก้เกตแตกแล้วฝูงมอนไม่ออกบุกเมือง", "แก้ตัวหนังสืออ่านยากในบางเผ่า"]],
 ];
