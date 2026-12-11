@@ -5,7 +5,7 @@ import { CFG } from "../src/config.js";
 import { createSim, command, step } from "../src/sim.js";
 import { generateWorld } from "../src/world.js";
 let fails = 0; const ok = (c, t) => { if (!c) { fails++; console.log("FAIL", t); } };
-const s = createSim(generateWorld()), N = 5, nat = s.nations[N], P = peril(s); nat.player = true; P.gfix2 = 1;   // เกตในเทสวางตรงไหนก็ได้ ไม่ให้ตัวล้างเกตติดภูเขาลบทิ้ง
+const s = createSim(generateWorld()), N = 5, nat = s.nations[N], P = peril(s); nat.player = true; P.gfix2 = 1; P.gq = 1; P.nextGate = 1e15;   // เกตในเทสวางตรงไหนก็ได้ ไม่ให้ตัวล้างเกตติดภูเขาลบทิ้ง
 const hs = s.people.filter(q => q.nation === N && HU.isHunter(s, q)); ok(hs.length >= 4, `ผู้ใหญ่ ${hs.length} คน`);
 const run = h => { for (let i = 0; i < h * 60; i++) step(s, 1); }, gate = (id, rank, red) => { const g = { id, x: nat.cx + 30, y: nat.cy, rank, lv: 1, until: s.t + 99 * CFG.DAY }; if (red) g.red = 1; P.gates.push(g); return g; };
 ok(HU.exChance(3, { rank: 0 }) === 0.5 && HU.exChance(6, { rank: 0 }) === 0.95 && HU.exChance(0.5, { rank: 0 }) === 0.05 && HU.exNeed({ rank: 2, red: 1 }) === 48, "สูตรโอกาสและพลังที่ต้องการ");

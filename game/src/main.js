@@ -487,6 +487,7 @@ function fogUpdate(now) {
   for (const p of sim.people) if (p.nation === me && p.alive && !(p === act.hero && act.cave)) reveal(p.x, p.y, p === act.hero ? 11 : p.cls ? 9 : 5);
   for (const b of sim.beasts) if (b.from === me) reveal(b.x, b.y, 9);
   if (act.hero && !act.cave) for (const m of act.allies) reveal(m.x, m.y, 7);
+  for (const g of peril(sim).gates) reveal(g.x, g.y, 5);      // เกตส่องแสงทะลุหมอก: เปิดแล้วทุกคนเห็นตำแหน่งบนแผนที่ทันที
   const g = fog.cv.getContext("2d"), im = g.createImageData(FOGN, FOGN), d = im.data;
   for (let i = 0; i < FOGN * FOGN; i++) { d[i * 4] = 6; d[i * 4 + 1] = 7; d[i * 4 + 2] = 12; d[i * 4 + 3] = fog.lit[i] ? 0 : fog.seen[i] ? 150 : 255; }
   g.putImageData(im, 0, 0);

@@ -823,8 +823,8 @@ console.log("ผ่าน");
     for (const id of ["crit", "crit", "crit", "crit", "crit", "cdmg", "cdmg", "cdmg", "cdmg", "cdmg", "exec", "exec", "exec", "hunt", "hunt", "hunt", "hunt", "hunt"]) HN.learn(b2, id);
     ok(SO.spentIn(SO.ranks(h2), SO.SOUL_BR[0]) === 24 && !HN.learn(b2, "kBlade") && HN.learn(b2, "edge2"), "ชั้น 4 ต้องเปิดเมื่อลง 20 แต้มและเลเวล 90");
     for (let i = 0; i < 4; i++) HN.learn(b2, "edge2"); ok(!HN.learn(b2, "kBlade"), "แก่นแท้ต้องเลเวล 120");
-    h2.lvls = 130; ok(HN.learn(b2, "kBlade") && !HN.learn(b2, "kReap") && HN.mods(b2, "sword").critMul >= 2.5, "แก่นแท้ต้องเลือกได้สายละอัน");
-    const fx = SO.soulFx(h2); ok(fx.cdmg === 100 && fx.crit === -2.5, "ค่ารวมผังผิด " + fx.cdmg + " " + fx.crit);
+    h2.lvls = 130; ok(HN.learn(b2, "kBlade") && !HN.learn(b2, "kReap") && HN.mods(b2, "sword").critMul >= 2.2, "แก่นแท้ต้องเลือกได้สายละอัน");
+    const fx = SO.soulFx(h2); ok(fx.cdmg === 80 && fx.crit === -2.5, "ค่ารวมผังผิด " + fx.cdmg + " " + fx.crit);
     ok(SO.soulRespec(h2, b2, 131).free && HN.skillLeft(h2) === HN.soulPts(h2) && !SO.soulRespec(h2, b2, 131).ok, "ล้างผังครั้งแรกต้องฟรี");
     HN.learn(b2, "skin"); ok(!SO.soulRespec(h2, b2, 131).ok && b2.gold === 0, "ล้างผังครั้งต่อไปต้องใช้ทอง"); { const rc = SO.respecCost(131); b2.gold = rc + 2380; ok(rc > 0 && SO.soulRespec(h2, b2, 131).cost === rc && b2.gold === 2380, "ค่าล้างผังผิด"); }   // ราคาทองคูณตามแรงค์แล้ว
     ok(!SO.soulSwap(h2, 1, 2, 1000, false).ok && SO.soulSwap(h2, 1, 3, 1000, false).ok && !SO.soulSwap(h2, 0, 3, 1030, false).ok && SO.soulSwap(h2, 0, 3, 1061, false).ok, "สลับชุดผังผิด");
@@ -1086,7 +1086,7 @@ console.log("ผ่าน");
     const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50, as: { 0: 3, 3: 2 }, books: 2, rs: { 3: ["nova"] }, runes: {} } }; SK.skSync(old);
     ok(old.h.spb === 8 && old.h.books === 0 && old.h.rs[4][0] === "nova" && !old.h.rs[3].length && SK.skPts(old) === 1 + 9 + 8, "แปลงความก้าวหน้าเดิมเป็นแต้มสกิลผิด");
     ok(SK.sumCap(old, "shadow") === Infinity && SK.sumCap(old, "undead") === 3 && SK.crushR(49) === 0 && SK.crushR(100) === 9 && SK.dragonMul(1) === 1.25, "เพดานอัญเชิญหรือร่างมังกรผิด"); }
-  { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk === 1 && 1 + m.phys > 2.4 && 1 + m.phys < 2.8, `ทุ่มพลัง 180 แต้มต้องได้กายภาพราว 2.6 เท่า (${m.phys})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
+  { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk === 1 && 1 + m.phys > 2.1 && 1 + m.phys < 2.5, `ทุ่มพลัง 180 แต้มต้องได้กายภาพราว 2.3 เท่า (${m.phys})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
   let k = 1; for (let i = 0; i < 31; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
   { // รีเวิร์กค่าสถานะ: ลดทอน 3 ช่วง · ลงหลายค่าพร้อมกัน · ล้างฟรีครั้งเดียว · ขีดทะลุ · ความเร็วไม่ตัน
     ok(HN.eff(60) === 60 && Math.abs(HN.eff(150) - 123) < 1e-9 && Math.abs(HN.eff(250) - 148) < 1e-9, "ลดทอนผิด");

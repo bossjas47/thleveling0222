@@ -62,7 +62,7 @@ export const gateGold = g => Math.round(100 * (g.rank + 1) ** 1.5 / 10) * 10 * (
 export const gateRep = g => (30 + g.rank * 40) * (g.red ? 2 : 1), gateGems = g => Math.max(0, g.rank - 1) * (g.red ? 2 : 1);
 export const gateName = g => `เกต${g.red ? "แดง" : ""}ระดับ ${GATE_RANKS[g.rank]}`;
 export function peril(s) {
-  const R = s.realm; if (!R.peril) R.peril = { gates: [], nextGate: s.t + 2 * DAY, nextId: 1, curse: 0 };
+  const R = s.realm; if (!R.peril) R.peril = { gates: [], nextGate: s.t + 0.25 * DAY, nextId: 1, curse: 0 };
   return R.peril;
 }
 const awake = s => s.nations.filter(q => !q.dormant && q.pop > 0);
@@ -101,8 +101,9 @@ export function stepPeril(s, api) {
     api.news(s, q, "raid", `ทัพออร์กบุก${q.name}! (กิจกรรมออร์กบุกทั้งทวีป)`, q.cx, q.cy, "ออร์กบุก", "bad");
   }
   if (!P.gfix2) { P.gfix2 = 1; P.gates = P.gates.filter(g => g.x > 2 && g.y > 2 && g.x < n - 3 && g.y < n - 3 && gateSpot(s, g.x, g.y, null) && A.some(q => lands(s.world)[q.cy * n + q.cx] === lands(s.world)[g.y * n + g.x])); }      // เกตเก่าที่เกิดในภูเขา เข้าไม่ถึง: ลบทิ้ง
+  if (!P.gq) { P.gq = 1; if (P.nextGate > s.t + 0.6 * DAY) P.nextGate = s.t + 0.25 * DAY; }      // โลกที่สร้างไว้ก่อนปรับ: ไม่ต้องรอ 2 วัน
   if (s.t >= P.nextGate) {
-    P.nextGate = s.t + (0.6 + api.rand(s) * 0.4) * DAY * (blood ? 0.55 : 1);      // เกตเปิดถี่ขึ้นสองเท่า
+    P.nextGate = s.t + (0.35 + api.rand(s) * 0.25) * DAY * (blood ? 0.55 : 1);      // เกตเปิดทุก 0.35–0.6 วัน (เดิม 0.6–1 วัน) · เกตแรกของโลกเปิดหลัง 6 ชั่วโมงในเกม (เดิม 2 วัน)
     if (PL.length && P.gates.length < 4 + PL.length * 2 + (blood ? 3 : 0)) {
       const nat = PL[Math.floor(api.rand(s) * PL.length)], th = Math.max(1, Math.floor((s.t - s.realm.t0) / (CFG.DAYS_PER_SEASON * 4 * DAY)) + 1);
       for (let tries = 0; tries < 60; tries++) {

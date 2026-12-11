@@ -68,7 +68,7 @@ export class World extends DurableObject {
       const world = generateWorld(); this.orig = world.tile.slice();
       const meta = await this.ctx.storage.get("meta");
       if (meta && meta.n !== world.n) {                // แผนที่เปลี่ยนขนาด: เริ่มโลกใหม่ เก็บบัญชีและของติดตัวผู้เล่นไว้ ทุกคนเลือกสายใหม่
-        this.sim = createSim(world, { fresh: true }); this.players = meta.players || {};
+        this.sim = createSim(world, { fresh: true }); this.players = meta.players || {}; this.mig = meta.mig || {};      // จดการแก้ครั้งเดียวไว้ต่อ ไม่อย่างนั้นการชดเชยเก่าจะทำซ้ำ
         for (const k in this.players) { this.players[k].nation = -1; if (this.players[k].save) this.players[k].save.army = []; }
         this.lastReal = this.lastSeen = Date.now();
         await this.save();
@@ -91,6 +91,8 @@ export class World extends DurableObject {
   migrate() {
     const M = this.mig || (this.mig = {});
     if (!M.unburn) { M.unburn = 1; M.unburnN = this.unburn(); }   // บ้านที่ไฟไหม้หายไปก่อนแก้บัค: คืนกลับมาเป็นสภาพพัง
+    if (M.lv40s && !M.lv40x) for (const k in this.players) { const pl = this.players[k]; if (pl) delete pl.grant; }   // การชดเชยเลเวล 40 ทำซ้ำหลังเริ่มโลกใหม่ (บัค): ยกเลิกที่ยังไม่ได้รับ
+    M.lv40x = 1;
     if (!M.lv40s) { M.lv40s = 1; for (const k in this.players) { const pl = this.players[k]; if (pl && pl.nation === 1) pl.grant = Math.max(pl.grant || 0, 40); } }   // ชดเชยบัคเลเวลหลังตาย: สายเงาได้ร่างเลเวล 40
   }
   // ก่อนแก้บัค ไฟไหม้ (เหตุสุ่มและคำสาปสายไฟ) ลบอาคารทิ้งถาวร · หาจากบันทึกข่าวที่ยังเหลือ แล้วคืนอาคารนั้นในสภาพพังให้เจ้าของกดซ่อมฟรี
