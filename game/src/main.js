@@ -980,11 +980,11 @@ function enterRaid(key, run) {
 // อีเวนต์บอสโลก: ห้องเดียวทุกคนเข้าได้ เลือดรวม 100 ล้าน · ในดันเจี้ยนตีกันเองไม่ได้
 function enterEvent(run) {
   const D = MONSTERS[EVENT.boss];
-  const lvl = Math.max(10, Math.min(EVENT.lvl, act.hero ? act.hero.lvl : EVENT.lvl));      // ความแรงของบอสและลูกน้องในเครื่องเรา = เลเวลผู้กล้าของเรา (เลือดบอส 20 ล้านเป็นก้อนรวมของทุกคน ไม่เปลี่ยน)
+  const lvl = EVENT.lvl;      // สเกลพลังเดิม: บอสและลูกน้องเลเวล 150 ตายตัวสำหรับทุกคน (ถ้าจะให้ตามเลเวลผู้กล้า: Math.min(EVENT.lvl, act.hero.lvl) และ EVENT_DMG = 1.2)
   enterCave(act, 993, Math.round(lvl / 10), `เกตพิเศษ ${EVENT.name}`, { tag: "event", isle: 1, run, lvl, kinds: EVENT.mobs, boss: { kind: EVENT.boss, name: D.name, hp: D.hp, dmg: D.dmg * EVENT_DMG } });
   toast("จักรพรรดิมด เลือดรวม 20 ล้าน ทุกคนช่วยกันตี · เร็วและแรงที่สุดในเกม วงแดงขึ้นสั้นมาก ขยับตลอด · ระวังโดนวาร์ปมาข้างหลัง", "bad");
 }
-const EVENT_DMG = 1.2;      // ตีปกติของจักรพรรดิมด ≈ ครึ่งหลอดของผู้กล้าเลเวลเดียวกันที่ไม่ใส่ของ · ท่าใหญ่คูณ 4–9 จากค่านี้
+const EVENT_DMG = 3;      // ตีปกติของจักรพรรดิมด ≈ ครึ่งหลอดของผู้กล้าเลเวลเดียวกันที่ไม่ใส่ของ · ท่าใหญ่คูณ 4–9 จากค่านี้
 const antWait = () => { const ms = Math.max(0, ANT_AT - Date.now()), h = Math.floor(ms / 3600e3), m = Math.ceil((ms - h * 3600e3) / 60e3); return h ? `อีก ${h} ชม. ${m} นาที` : `อีก ${m} นาที`; };
 const antHpText = () => { const r = sim.realm && sim.realm.runs && sim.realm.runs.find(r => r.tag === "event" && !r.done); return `เลือด ${Math.max(0, Math.ceil((1 - (r ? r.dmg : 0) / EVENT_HP) * 100))}%`; };
 function eventJoin() {
