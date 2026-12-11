@@ -3521,9 +3521,9 @@ const GUIDE = [
   ["สั่งงานชาวบ้าน", "เลือกงานที่ชาวบ้านเน้น เช่น หาอาหาร", () => guide.f.policy, cityStep("jobs", '.seg[data-g="jobs"]')],
   ["เข้าร่างผู้กล้า", "กด “โหมดผู้กล้า” เพื่อเข้าร่าง", () => guide.f.hero, () => $("enter")],
   ["ล่าสัตว์ประหลาด 3 ตัว", () => (act.hero ? `ออกนอกเมือง กดโจมตีค้างไว้ ${Math.min(3, HN.H(act.bag).kills)}/3` : "กด “โหมดผู้กล้า” เพื่อออกล่า"), () => HN.H(act.bag).kills >= 3, heroBtn("bAtk")],
-  ["ใส่ของที่เก็บได้", () => (act.hero ? "กด “กระเป๋า” แล้วแตะของที่จะใส่" : "เข้าร่างแล้วเปิดกระเป๋า"), () => Object.values(act.bag.eq || {}).some(Boolean), heroBtn("bBag")],
-  ["เปิดสมาคมนักล่า", () => (act.hero ? "กด “สมาคม” ดูภารกิจประจำวัน" : "เข้าร่างแล้วเปิดสมาคม"), () => guide.f.hunt, heroBtn("bHunt")],
-  ["กลับเมืองเอง", () => (act.hero ? "กด “กลับเมือง” ให้เดินกลับเอง" : "เข้าร่างแล้วลองกดกลับเมือง"), () => guide.f.home, heroBtn("bHome")],
+  ["ใส่ของที่เก็บได้", () => (act.hero ? "กด “เมนู” เปิดแท็บ “อุปกรณ์” แล้วแตะของที่จะใส่" : "เข้าร่างแล้วเปิดเมนู"), () => Object.values(act.bag.eq || {}).some(Boolean), heroBtn("bHunt")],
+  ["ดูภารกิจประจำวัน", () => (act.hero ? "กด “เมนู” แล้วเปิดแท็บ “ผจญภัย”" : "เข้าร่างแล้วเปิดเมนู"), () => guide.f.hunt, heroBtn("bHunt")],
+  ["กลับเมืองเอง", () => (act.hero ? "กด “ทางลัด” มุมซ้ายล่าง แล้วกด “กลับเมือง”" : "เข้าร่างแล้วลองกดกลับเมือง"), () => guide.f.home, () => (!act.hero ? $("enter") : $("bHome").offsetWidth ? $("bHome") : [...document.querySelectorAll("#qpanel.on button")].find(b => b.textContent.includes("กลับเมือง")) || $("bFold"))],
   ["ลองเข้าเกต", "เดินไปที่เกตบนแผนที่ แล้วกดเข้าเกต", () => guide.f.tower || guide.f.gate || HN.H(act.bag).tower > 1 || HN.H(act.bag).gates > 0, () => (act.hero && $("cave").style.display !== "none" ? $("cave") : null)],
   ["ดูตลาดกลาง", () => (act.hero ? "กลับโหมดปกครอง แล้วเปิดการค้า" : "เปิดแท็บ “เมือง” แล้วแตะ “คลัง” ดูตลาดกลาง"), () => guide.f.trade, () => (act.hero ? $("leave") : !sheetOpen || !CITYG[tab] ? tabBtn("city") : [...$("cgrp").children].find(b => b._id === "trade"))],
 ];
