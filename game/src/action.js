@@ -158,10 +158,12 @@ export const xpNeed = lvl => Math.round(60 * Math.pow(lvl, 1.9));
 // XP จากบอส: บอสทั่วไปไม่เกิน 30% ของหลอดเลเวล · บอสโลกได้ตามดาเมจที่ลง (ครบ 10 ล้านได้เต็ม) สูงสุด 15% ของหลอด
 export const GATE_XP = 0.4;        // มอนธรรมดาในเกตให้ XP 40% (เกตมีมอนเป็นร้อยตัว ไม่งั้นเคลียร์รอบเดียวขึ้น 2–4 เลเวล) · บอสเกตไม่ลด
 export const MOB_XP = 1.4;      // ประสบการณ์จากมอนทั่วไป ×1.4
+export const WBOSS_XP = 3;       // บอสโลกในแมพ (อสูรบรรพกาล): ทุกคนที่ร่วมตีได้ XP เท่ากับ 3 เลเวลเต็ม
 export const BOSS_XP = 0.6, EVENT_XP = 0.3, EVENT_XP_DMG = 1e7;
 function bossXp(a, p, m, xp, bossy) {
   const need = xpNeed(p.lvl), I = a.cave && a.cave.inst;
   if (m.inst && I && I.tag === "event") { const R = a.sim.realm && a.sim.realm.runs, run = R && R.find(r => r.id === I.run), mine = (run && run.by && run.by[p.nation]) || 0; return Math.max(1, Math.round(need * EVENT_XP * Math.min(1, mine / EVENT_XP_DMG))); }
+  if (m.kind === "wboss" && m.beast && m.beast.world && m.beast.dg === undefined && !m.beast.gate) return need * WBOSS_XP;   // บอสโลกในแมพ: ได้ 3 เลเวลเต็ม
   if (m.inst && I && I.tag === "gate") return need * 2;            // บอสเกต: ได้ XP เท่ากับ 2 เลเวลเต็มของผู้กล้า (เดิม 1 เลเวล) (ให้เป็นหน่วย XP)
   return bossy ? Math.min(xp, Math.round(need * BOSS_XP)) : xp;
 }
@@ -677,6 +679,7 @@ export function hit(a, m, dmg, kx, ky) {
     else if (a.monsters.some(q => q.rc !== undefined && q.hp > 0)) { dmg = Math.max(1, Math.round(dmg * RAID_SHIELD)); if (!(a.sealSay > a.now)) { a.sealSay = a.now + 3; say(a, m.x, m.y - 2.6, "โล่ผลึก! ทำลายผลึกก่อน", "#c79bff"); } }
   }
   if (a.smart && !m.still) { if (!a.byAlly) m.gH = (m.gH || 0) + dmg; else if (a.hitU) grudge(m, a.hitU, dmg * (a.hitU.ro === 0 ? TAUNT_K : 1)); }   // ความแค้น (เขตลึก): จำว่าใครตี แนวหน้าล่อได้ ×2
+  if (m.beast && m.beast.world) m.mine = (m.mine || 0) + dmg;
   m.hp -= dmg; if (m.lock && m.hp < 1 && dmg < 1e8) m.hp = 1; m.flash = 0.14;
   if (!a.byAlly && !a.proc && !m.pvp && p) {                                  // หินรูนบอส: ดูดเลือด · ระเบิดเลือดเป็นวง
     if (a.rbLeech > a.now) { const mh = maxHp(a, p); p.hp = Math.min(mh, p.hp + Math.min(dmg * 0.08, mh * 0.03)); }
@@ -721,7 +724,7 @@ export function hit(a, m, dmg, kx, ky) {
   if (!m.pyl) a.corpses.push({ x: m.x, y: m.y, kind: m.kind, lvl: m.lvl, max: m.max, dmg: m.dmg, t: 30, boss: !!(m.inst || BOSSY[m.kind] || (m.beast && (m.beast.world || m.beast.dg !== undefined))) });
   if (m.parasite) for (let i = 0; i < 2; i++) addAlly(a, "slime", "แมลงปรสิต", m.x + i * 0.5, m.y, 30 + p.lvl * 6, 5 + p.lvl * 2, 3.6, 30, "#9be04a");
   BK.onKill(a, K, m);                                  // ตำราเผ่า: ทางคืนมานา ทวงหนี้ เหยื่อที่ตีตรา ติดเชื้อแตกเป็นแมลง
-  a.bag.gold += gold; p.xp += xp;
+  a.bag.gold += gold; p.xp += xp; m.xpd = 1;
   say(a, m.x, m.y - 1.3, `+${xp} ประสบการณ์${gold ? ` · +${gold} ทอง` : ""}${rk < 1 ? (gapK(p.lvl, m.lvl) < 1 ? " (มอนอ่อนเกินไป)" : " (ล่าชนิดนี้ซ้ำมากไป)") : ""}`, rk < 1 ? "#a8a8a8" : "#9fe08a");
   if (guardian || (m.elite && !bossy && a.rand() < 0.03)) { H(a.bag).spb = (H(a.bag).spb || 0) + 1; say(a, p.x, p.y - 2.3, "ได้แต้มสกิลพิเศษ 1", "#c79bff"); }
   if (!m.pyl && (bossy || guardian || rk >= 0.5)) {   // ความชำนาญอาวุธที่ถืออยู่ และวัตถุดิบคราฟ (เข้าคลังประเทศ) · มอนที่อ่อนเกินไปไม่ได้
@@ -2382,6 +2385,7 @@ export function update(a, dt, input) {
     const b = m.beast;
     if (b && (b.gone || b.hp <= 0) && m.hp > 0) m.hp = 0;                    // ชาวบ้านปราบไปแล้ว
     if (b && b.world && b.hp < m.hp) { const d0 = m.hp - b.hp; m.hp -= d0; if (m.rep !== undefined) m.rep -= d0; }     // บอสโลก: คนอื่นตีไปแล้วเท่าไร ตามให้ตรง
+    if (b && b.world && m.hp <= 0 && !m.xpd && m.mine > 0 && m.kind === "wboss" && b.dg === undefined && !b.gate) { const x = xpNeed(p.lvl) * WBOSS_XP; m.xpd = 1; p.xp += x; say(a, p.x, p.y - 2.2, `ร่วมปราบบอสโลก +${x} ประสบการณ์`, "#9fe08a", 2); }   // คนอื่นปิดบอส: เราที่ร่วมตีก็ได้ XP เท่ากัน
     const credit = () => { const d0 = b.hp - Math.max(0, m.hp); if (d0 > 0) { b.hit[p.nation] = (b.hit[p.nation] || 0) + d0; b.hp -= d0; } b.hold = a.sim.t + 3; };   // เล่นคนเดียว: นับความเสียหายที่เราทำกับบอสโลก
     if (m.hp <= 0 || heroD > 34 && !a.cave) { if (m.gd && m.hp <= 0) { if (a.onGuard) a.onGuard(m.gd); } if (b) { b.wrapped = false; if (m.hp <= 0) { b.dead = a.now + 5; b.deadRe = a.now + 1.5; if (a.onBeast) a.onBeast(b, m, true); else if (b.world) { credit(); b.hp = 0; b.gone = true; } else { b.hp = 0; b.gone = true; } } } a.monsters.splice(i, 1); continue; }
     if (b) {
