@@ -41,7 +41,7 @@ export const GATE_MOB_X = 3.3, GATE_BOSS_DMG = 1.1;   // บัฟเกตท�
 //        // ตัวคูณเลือดและดาเมจของมอนในเกตเทียบกับมอนเลเวลเดียวกันนอกเกต
 export const GATE_HP_K = [1, 1, 1, 0.7, 0.55, 0.45];      // ปรับสมดุล: เลือดมอนเกตแรงค์ B/A/S
 export const GATE_BOSS_K = [1, 1, 1, 0.5, 0.5, 0.5];      // เลือดบอสเกต B–S คูณเพิ่มอีกชั้น
-export const GATE_BOSS_HP = 0.5;    // เลือดบอส = สัดส่วนของเลือดรวมมอนธรรมดาทั้งเกต
+export const GATE_BOSS_HP = 0.4;   // (เดิม 0.5)   // เลือดบอส = สัดส่วนของเลือดรวมมอนธรรมดาทั้งเกต
 const gfrac = g => { const [a, b] = GATE_T[g.rank].lv; return Math.max(0, Math.min(1, (gateLvl(g) - a) / (b - a))); };
 export const gateLvl = g => { const [a, b] = GATE_T[g.rank].lv; return g.lv || a + (g.id * 7919) % (b - a + 1); };      // เกตเก่าที่ไม่มีเลเวลติดตัว: คิดจากเลขเกต
 export const gateMobs = g => Math.round(GATE_T[g.rank].mobs * (1 + GATE_GROW * gfrac(g)) * (g.red ? GATE_RED_X : 1));
