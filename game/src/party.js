@@ -34,6 +34,10 @@ export function stepParty(s) {                      // ทุกชั่วโ�
   for (let i = R.length - 1; i >= 0; i--) if ((R[i].done && s.t - R[i].doneAt >= 60) || (R[i].tag === "event" ? !antOf(s) : s.t - R[i].at > 240)) R.splice(i, 1);   // ห้องจักรพรรดิมดอยู่จนกว่าจะล้ม (เลือดที่ตีไปแล้วไม่หาย)
 }
 
+function quitRuns(R, id, keep) {
+  for (let i = R.length - 1; i >= 0; i--) { const r = R[i]; if (r === keep || r.done || r.tag === "event" || !r.members.includes(id)) { if (r !== keep && !r.done && r.tag !== "event" && r.leader === id && !r.members.length) R.splice(i, 1); continue; }
+    r.members = r.members.filter(m => m !== id); if (!r.members.length) R.splice(i, 1); else if (r.leader === id) r.leader = r.members[0]; }
+}
 export function partyCommand(s, nat, cmd, api) {
   const fail = error => ({ ok: false, error }), R = runs(s), run = R.find(r => r.id === cmd.id), command = api.command;
   switch (cmd.type) {
@@ -51,8 +55,11 @@ export function partyCommand(s, nat, cmd, api) {
       if (tag === "tower") { key = Math.max(1, Math.min(TOWER_TOP, Math.floor(Number(cmd.key) || 1))); }
       else if (tag === "raid") { key = Math.max(0, Math.min(RAIDS.length - 1, Math.floor(Number(cmd.key) || 0))); }
       else { const g = peril(s).gates.find(g => g.id === cmd.key); if (!g) return fail("เกตนี้ปิดไปแล้ว"); key = g.id; rank = g.rank; }
-      for (let i = R.length - 1; i >= 0; i--) if (R[i].leader === nat.id && !R[i].done && R[i].tag !== "event") R.splice(i, 1);
-      for (const r of R) if (!r.done) r.members = r.members.filter(m => m !== nat.id);
+      // เกตเดียวกัน = ห้องเดียวกันเสมอ: มีห้องของเกตนี้อยู่แล้ว (ใครเปิดก็ตาม รวมทั้งหัวหน้าที่ตายแล้วกลับเข้ามา) ก็เข้าห้องนั้น ไม่เปิดห้องใหม่ทับ
+      const ex = tag === "gate" ? R.find(r => !r.done && r.tag === "gate" && r.key === key) : null;
+      if (ex && !ex.members.includes(nat.id) && ex.members.length >= 7) return fail("ปาร์ตี้เต็มแล้ว");
+      quitRuns(R, nat.id, ex);                       // ออกจากห้องอื่น: ห้องที่ยังมีคนอยู่ส่งต่อหัวหน้า ไม่ลบทิ้ง (เดิมหัวหน้าเปิดห้องใหม่ = ห้องเก่าหายทั้งที่เพื่อนยังอยู่ข้างใน)
+      if (ex) { if (!ex.members.includes(nat.id)) ex.members.push(nat.id); if (!ex.members.includes(ex.leader)) ex.leader = ex.members[0]; ex.at = s.t; return { ok: true, id: ex.id }; }
       const r = { id: s.realm.nextRun++, tag, key, rank, leader: nat.id, members: [nat.id], dmg: 0, by: {}, at: s.t, done: false, doneAt: 0 }; R.push(r);
       for (const o of s.nations) if (o.player && o.id !== nat.id && !o.dormant) api.news(s, o, "boss", `${nat.name}เปิดปาร์ตี้${runName(r)} เข้าร่างผู้กล้าแล้วกดปุ่ม "ร่วมปาร์ตี้" เพื่อไปช่วยกันตีบอส ทุกคนได้รางวัล`, nat.cx, nat.cy, "เพื่อนเปิดปาร์ตี้", "good");
       return { ok: true, id: r.id };
@@ -61,7 +68,7 @@ export function partyCommand(s, nat, cmd, api) {
       if (!run || run.done) return fail("ปาร์ตี้นี้จบไปแล้ว");
       if (run.members.includes(nat.id)) return { ok: true, id: run.id };
       if (run.members.length >= (run.tag === "event" ? EVENT_CAP : 7)) return fail("ปาร์ตี้เต็มแล้ว");
-      for (const r of R) if (!r.done && r !== run) r.members = r.members.filter(m => m !== nat.id);
+      quitRuns(R, nat.id, run);
       run.members.push(nat.id); run.at = s.t;
       for (const m of run.members) if (m !== nat.id && s.nations[m].player) api.news(s, s.nations[m], "boss", `${nat.name}เข้าร่วมปาร์ตี้${runName(run)}แล้ว บอสถึกขึ้นตามจำนวนคน`, nat.cx, nat.cy, "เพื่อนเข้าปาร์ตี้", "good");
       return { ok: true, id: run.id };

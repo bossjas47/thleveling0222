@@ -1183,13 +1183,15 @@ function craftMisc() {
     if (g.mpots) act.bag.mpots = (act.bag.mpots || 0) + g.mpots; if (g.potions) act.bag.potions += g.potions; if (g.spb) { const h = HN.H(act.bag); h.spb = (h.spb || 0) + g.spb; }
     done(); } }; }), () => stoneMenu());
 }
-function partyAsk(tag, key, solo) {                 // ออนไลน์: ถามว่าเข้าคนเดียว เปิดปาร์ตี้ หรือร่วมปาร์ตี้ของเพื่อน
+function partyAsk(tag, key, solo) {                 // ออนไลน์: เกตเดียวกัน = ห้องเดียวกันเสมอ (เดิมให้เลือกเข้าคนเดียว เพื่อนเลยไปอยู่คนละที่ และหัวหน้าที่ตายกลับเข้าห้องตัวเองไม่ได้)
   if (!net) return solo();
-  const others = openRuns().filter(r => r.leader !== me);
-  choose("เข้าเกต", "ปาร์ตี้: บอสใช้พลังชีวิตก้อนเดียวกัน ถึกขึ้น 70% ต่อเพื่อน 1 คน ทุกคนได้รางวัลและเห็นกันในถ้ำ", [
-    { html: "<b>เข้าคนเดียว</b>", fn: solo },
-    { html: "<b>เปิดปาร์ตี้ให้เพื่อนเข้าร่วม</b><span>เพื่อนกดปุ่มร่วมปาร์ตี้จากที่ไหนก็ได้</span>", fn: () => order({ type: "runOpen", nation: me, tag, key }, x => { if (!x.ok) return toast(x.error, "bad"); if (!act.hero || act.cave) return; party.pend = party.unack = 0; party.last = null; { const g = peril(sim).gates.find(g => g.id === key); if (g) enterGate(g, x.id); } toast("เปิดปาร์ตี้แล้ว รอเพื่อนเข้ามาได้เลย", "good"); }) },
-    ...others.map(r => ({ html: `<b>ร่วมปาร์ตี้ของ${sim.nations[r.leader].name}</b><span>${runName(r)} · ${r.members.length} คน</span>`, fn: () => joinRun(r) }))], () => {});
+  const had = runs(sim).find(r => !r.done && r.tag === tag && r.key === key);
+  order({ type: "runOpen", nation: me, tag, key }, x => {
+    if (!x || !x.ok) { toast((x && x.error) || "เข้าปาร์ตี้ไม่สำเร็จ", "bad"); return; }
+    if (!act.hero || act.cave) return; party.pend = party.unack = 0; party.last = null;
+    const g = peril(sim).gates.find(g => g.id === key); if (!g) return; enterGate(g, x.id);
+    toast(had ? "เข้าห้องเดียวกับเพื่อนในเกตนี้แล้ว" : "เข้าเกตแล้ว · เพื่อนที่เข้าเกตนี้จะมาอยู่ห้องเดียวกันเอง", "good");
+  });
 }
 function partyPick() { const rs = openRuns().filter(r => !r.members.includes(me) || !act.cave); if (!rs.length) return toast("ตอนนี้ไม่มีปาร์ตี้เปิดอยู่"); choose("ร่วมปาร์ตี้", "เข้าไปช่วยเพื่อนตีบอสได้จากทุกที่ ออกจากถ้ำแล้วกลับมายืนที่เดิม", rs.map(r => ({ html: `<b>${sim.nations[r.leader].name} · ${runName(r)}</b><span>${r.members.length} คน</span>`, fn: () => joinRun(r) })), () => {}); }
 function partyTick(now) {                           // ทุกเฟรมในโหมดผู้กล้า
