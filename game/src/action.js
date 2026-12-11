@@ -2129,7 +2129,8 @@ export function update(a, dt, input) {
   if (a.st === undefined) a.st = BD.FAT.max;
   a.sprint = !!input.sprint && a.moving && !a.swim && !(a.chg > 0) && (a.mp > 0.5 || rfree) && a.st > 0 && BD.canDash(a.bag);
   if (a.sprint) a.st = Math.max(0, a.st - fatC(a, "run") * dt);
-  { const busy = a.moving || a.swing > 0 || a.dashT > 0 || a.chg > 0; a.stIdle = busy ? 0 : (a.stIdle || 0) + dt; if (a.stIdle >= BD.FAT.wait) a.st = Math.min(BD.FAT.max, a.st + BD.FAT.regen * dt); }      // ฟื้นเฉพาะตอนยืนนิ่ง
+  { const act1 = a.swing > 0 || a.dashT > 0 || a.chg > 0 || a.sprint, busy = a.moving || act1; a.stIdle = busy ? 0 : (a.stIdle || 0) + dt; a.stRest = act1 ? 0 : (a.stRest || 0) + dt;
+    if (a.stIdle >= BD.FAT.wait) a.st = Math.min(BD.FAT.max, a.st + BD.FAT.regen * dt); else if (a.stRest >= BD.FAT.wait) a.st = Math.min(BD.FAT.max, a.st + BD.FAT.walk * dt); }      // ยืนนิ่งฟื้นเร็ว · เดินเฉย ๆ (ไม่วิ่ง ไม่ตี ไม่แดช) ก็ฟื้นช้ากว่า
   if (a.sprint && !rfree) a.mp = Math.max(0, a.mp - SPRINT_MP * rk.mp * (1 - 0.25 * SR(a, "wing")) * dt);
   if (a.sprint) trRun(a, p, dt, rk, chased);
   if (input.dash && SR(a, "kFort")) { if (!(a.dashSay > a.now)) { a.dashSay = a.now + 2; say(a, p.x, p.y - 1.4, "ป้อมปราการ: แดชไม่ได้", "#9fc4ff"); } }
