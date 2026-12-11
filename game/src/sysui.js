@@ -196,6 +196,21 @@ header.ui { background:linear-gradient(180deg,#12244a,#070d1c); border-bottom:1p
 #todo > b { display:flex; align-items:center; gap:6px; padding:0 2px; font-size:12.5px; color:var(--sc); letter-spacing:.5px; } #todo > b::before { content:""; width:3px; height:12px; background:var(--sc); }
 #todo button { min-height:44px; display:flex; align-items:center; gap:8px; padding:4px 10px; border-radius:3px; background:var(--s2); border:1px solid #24406e; box-shadow:none; text-align:left; color:#fff; font-size:13px; font-weight:700; line-height:1.2; }
 #todo button small { display:block; font-size:11.5px; font-weight:500; color:var(--sd); } #todo button em { margin-left:auto; font-style:normal; font-size:12px; color:var(--sg); white-space:nowrap; }
+
+/* ---------- ปรับปรุง UI รอบ 4 (มือถือแนวนอน: หน้าเข้าเกม รายการเลือก ป้ายปุ่มริมจอ ป๊อปอัป) ---------- */
+@media (orientation:landscape) and (max-height:500px) {
+  #pick.ui, #login.ui, #pick, #login { padding:6px; }
+  #loginbox { max-width:760px !important; grid-template-columns:repeat(3,1fr); gap:8px 10px !important; padding-bottom:10px !important; align-content:start; }
+  #loginbox > :not(h1) { margin:0 !important; } #loginbox label:first-of-type { margin-left:12px !important; } #loginbox label:nth-of-type(3) { margin-right:12px !important; }
+  #loginbox h1 { grid-column:1 / -1; padding:8px 16px 7px !important; font-size:19px !important; } #loginbox h1 small { display:inline !important; margin-left:10px; }
+  #loginbox > p { grid-column:1 / -1; margin:0 12px !important; min-height:0 !important; } #loginbox p:empty { display:none; }
+  #loginbox button { min-height:46px !important; } #loginbox > #lgo { grid-column:1 / 3; margin-left:12px !important; } #loginbox > #lsolo { margin-right:12px !important; } #loginbox > #lcont { grid-column:1 / -1; margin:0 12px !important; }
+  #pickbox { max-width:780px !important; } #pick h1 { padding:8px 90px 7px 14px !important; font-size:16px !important; }
+  #picklist { grid-template-columns:1fr 1fr; gap:6px 8px !important; padding:4px 10px 10px !important; } #picklist button { min-height:46px !important; padding:7px 12px !important; } #picklist button.cancel, #picklist > :not(button) { grid-column:1 / -1; }
+  #pickdesc { padding:6px 14px 2px !important; font-size:12.5px !important; }
+}
+/* ป้ายใต้ปุ่มกลมริมซ้าย: ชิดขอบปุ่มแทนกึ่งกลาง ไม่ให้ตัวหนังสือล้นขอบจอ */
+.rbtn::after { left:0 !important; transform:none !important; } #stage.lefty .rbtn::after { left:auto !important; right:0; }
 `;
 export function sysInit(stage) {
   const st = document.createElement("style"); st.id = "sysui"; st.textContent = CSS; document.head.appendChild(st);

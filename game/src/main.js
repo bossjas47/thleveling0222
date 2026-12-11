@@ -2298,7 +2298,7 @@ const skStars = n => { const st = SK.mxStars(n); return `<span class="skstars" t
 function skHead(B, h, p, pts, E) {
   const sl = SK.slotsOf(p.nation), tot = sl.reduce((t, i) => t + SK.mxStars(SK.mxOf(B, i)), 0), pend = sl.filter(i => SK.brPending(B, i) >= 0).length, [c1, c2] = PCOL[p.nation] || PCOL[7];
   const d = el("div", "skhd"); d.style.setProperty("--c1", c1); d.style.setProperty("--c2", c2);
-  d.innerHTML = `<span class="skorb${pts > 0 ? " live" : ""}"><small>POINTS</small><b>${pts}</b><small>แต้มสกิล</small></span><div><h4>SKILLS<small>แกนพลังสกิล</small></h4><span class="skkv"><span>EMPEROR LV<small>เลเวลจักรพรรดิ</small></span><b>${E}</b><span>MASTERY<small>ดาวชำนาญ</small></span><b>${tot}<i>/${sl.length * 5}</i> ★</b>${pend ? `<em>PATH ×${pend}<small>รอเลือกแขนง</small></em>` : ""}</span><small>ได้แต้มทุกเลเวลอัป · ระดับ 3/6/10 เลือกแขนงวิวัฒน์ · ใช้สกิลบ่อยได้ดาว (ดาวละแรง +3%)</small></div>`;
+  d.innerHTML = `<span class="skorb${pts > 0 ? " live" : ""}"><b>${pts}</b><small>แต้มสกิล</small></span><div><h4>สกิล<small>แกนพลังสกิล</small></h4><span class="skkv"><span>เลเวลจักรพรรดิ</span><b>${E}</b><span>ดาวชำนาญ</span><b>${tot}<i>/${sl.length * 5}</i> ★</b>${pend ? `<em>รอเลือกแขนง ×${pend}</em>` : ""}</span><small>ได้แต้มทุกเลเวลอัป · ระดับ 3/6/10 เลือกแขนงวิวัฒน์ · ใช้สกิลบ่อยได้ดาว (ดาวละแรง +3%)</small></div>`;
   return d;
 }
 function skCard(i, B, p, E) {
@@ -2311,10 +2311,10 @@ function skCard(i, B, p, E) {
     if (o >= 0) { const b = SK.BRANCH[C[k][o]]; return `<button class="bn on" data-k="${k}"><img src="${skillIcon(b.icon, pal)}" alt="">${b.name}</button>`; }
     return ok ? `<button class="bn pick" data-k="${k}">✦ CHOOSE · เลือก</button>` : `<span class="bn lock">LV ${lv}</span>`; }).join(`<i class="ln"></i>`);
   c.innerHTML = `<div class="skl">${skRing(skillIcon(def.type, pal), pal, L, tier)}${skStars(SK.mxOf(B, i))}</div>
-    <div class="skm"><div class="skn"><b>${def.name}</b><span class="tg">${i === SK.CLS ? "CLASS · " : i === SK.ULT ? "ULT · " : ""}${CAT_EN[cat] || ""} <small>${SK.CAT_NAME[cat]}</small>${def.tag && def.tag !== "เดิม" ? ` · ${def.tag}` : ""}</span></div>
-      <div class="skt" style="color:${TIER_COL[tier]}">${L ? `${TIER_EN[tier]} <small>${SK.TIER_NAME[tier]}</small> · LV ${L}/${SK.SK_MAX}` : locked ? `LOCKED <small>ปลดที่เลเวลจักรพรรดิ ${SK.SK_REQ[i]}</small>` : "NOT LEARNED <small>ยังไม่ได้เรียน</small>"}</div>
+    <div class="skm"><div class="skn"><b>${def.name}</b><span class="tg">${i === SK.CLS ? "อาชีพ · " : i === SK.ULT ? "อัลติ · " : ""}${SK.CAT_NAME[cat]}${def.tag && def.tag !== "เดิม" ? ` · ${def.tag}` : ""}</span></div>
+      <div class="skt" style="color:${TIER_COL[tier]}">${L ? `${SK.TIER_NAME[tier]} · ระดับ ${L}/${SK.SK_MAX}` : locked ? `ล็อก · ปลดที่เลเวลจักรพรรดิ ${SK.SK_REQ[i]}` : "ยังไม่ได้เรียน"}</div>
       <div class="sks">${chip("PWR", now.pow + "%", nx && dif(now.pow, nx.pow, "%"))}${chip("MP", now.mp, nx && dif(now.mp, nx.mp, ""))}${now.cd ? chip("CD", now.cd + "s", nx && dif(now.cd, nx.cd, "s", 1)) : ""}</div></div>`;
-  const go = btn(why ? `<b>${L >= SK.SK_MAX ? "MAX" : L ? "LEVEL UP" : "LEARN"}</b><small>${L >= SK.SK_MAX ? "ปรมาจารย์" : why}</small>` : `<b>${L ? "LEVEL UP" : "LEARN"}</b><small>${L ? "อัป" : "เรียน"} · ใช้ 1 แต้ม</small>`, e => { e.stopPropagation(); upSkill(i); }, { cls: "skup" + (L >= SK.SK_MAX ? " max" : ""), off: !!why });
+  const go = btn(why ? `<b>${L >= SK.SK_MAX ? "สูงสุด" : L ? "อัประดับ" : "เรียน"}</b><small>${L >= SK.SK_MAX ? "ปรมาจารย์" : why}</small>` : `<b>${L ? "อัประดับ" : "เรียน"}</b><small>${L ? "อัป" : "เรียน"} · ใช้ 1 แต้ม</small>`, e => { e.stopPropagation(); upSkill(i); }, { cls: "skup" + (L >= SK.SK_MAX ? " max" : ""), off: !!why });
   c.appendChild(go); c.appendChild(el("div", "sktr", `<small>PATH<br>แขนง</small>${nodes}`));
   c.onclick = e => { const n = e.target.closest(".bn"); if (n && n.dataset.k !== undefined && !n.classList.contains("lock")) return brPicker(i, +n.dataset.k); skDetail(i); };
   return c;
@@ -2335,12 +2335,12 @@ function skDetail(i) {
   const P = PATHS[p.nation], fdef = i !== SK.CLS && P.form ? P.form.skills[SK.bookIx(i)] || null : null, fcat = fdef ? SK.catOf(fdef.type) : null;
   const o = skOverlay(), box = el("div", "skbox"); o.appendChild(box); box.style.setProperty("--t", TIER_COL[tier]);
   box.innerHTML = `<button class="skx" aria-label="ปิด">✕</button>
-    <div class="skdh">${skRing(skillIcon(def.type, pal), pal, L, tier)}<div><b>${def.name}</b><span style="color:${TIER_COL[tier]}">${L ? `${TIER_EN[tier]} · LV ${L}/${SK.SK_MAX}` : "NOT LEARNED"} · ${CAT_EN[cat] || ""} <small>${L ? SK.TIER_NAME[tier] + " · " : ""}${SK.CAT_NAME[cat]}</small></span>${skStars(n)}</div></div>
+    <div class="skdh">${skRing(skillIcon(def.type, pal), pal, L, tier)}<div><b>${def.name}</b><span style="color:${TIER_COL[tier]}">${L ? `${SK.TIER_NAME[tier]} · ระดับ ${L}/${SK.SK_MAX}` : "ยังไม่ได้เรียน"} · ${SK.CAT_NAME[cat]}</span>${skStars(n)}</div></div>
     <p class="skdd">${skDescOf(def, i)}</p>
     <div class="sks big"><span class="ch"><small>PWR แรง</small>${now.pow}%</span><span class="ch"><small>MP มานา</small>${now.mp}</span>${now.cd ? `<span class="ch"><small>CD พัก</small>${now.cd}s</span>` : ""}</div>
-    <div class="skmx"><div><b>MASTERY ${st}/5 <small>ดาวชำนาญ</small></b><span>${nextS ? `ใช้อีก ${nextS - n} ครั้งได้ดาวถัดไป` : "ครบ 5 ดาว แรงขึ้น 15%"}</span></div><i><u style="width:${nextS ? Math.round((n - prevS) / (nextS - prevS) * 100) : 100}%"></u></i></div>
+    <div class="skmx"><div><b>ดาวชำนาญ ${st}/5</b><span>${nextS ? `ใช้อีก ${nextS - n} ครั้งได้ดาวถัดไป` : "ครบ 5 ดาว แรงขึ้น 15%"}</span></div><i><u style="width:${nextS ? Math.round((n - prevS) / (nextS - prevS) * 100) : 100}%"></u></i></div>
     <div class="skms">ระดับ 3: มานาลด 10% · ระดับ 6: แรงขึ้นอีก 10% · ระดับ 10: พักสั้นลงอีก 7.5%</div>
-    <div class="hm-h"><span class="t">EVOLUTION <i>แขนงวิวัฒน์</i></span> <small>${fdef && fcat !== cat ? `ในร่างแปลง "${fdef.name}" เป็น${SK.CAT_NAME[fcat]} ได้ผลตามหมวดนั้น · ` : ""}เปลี่ยนทางที่เลือกแล้วใช้ ${SK.brSwapCost(act.bag)} ทอง</small></div>`;
+    <div class="hm-h"><span class="t">วิวัฒน์ <i>แขนงวิวัฒน์</i></span> <small>${fdef && fcat !== cat ? `ในร่างแปลง "${fdef.name}" เป็น${SK.CAT_NAME[fcat]} ได้ผลตามหมวดนั้น · ` : ""}เปลี่ยนทางที่เลือกแล้วใช้ ${SK.brSwapCost(act.bag)} ทอง</small></div>`;
   SK.BR_LV.forEach((lv, k) => {
     const row = el("div", "brrow" + (L >= lv ? "" : " lock")); row.innerHTML = `<span class="brlv">LV<b>${lv}</b></span>`;
     C[k].forEach((id, c) => { const b = SK.BRANCH[id], on = br[k] === c, f2 = fdef && fcat !== cat ? SK.BRANCH[SK.BR_CAT[fcat][k][c]] : null;
@@ -2627,9 +2627,9 @@ const HPAGE = {
       const SS = SW.ssKey(act), SD = SS ? SW.SETS[SS] : null;
       if (SD) { const g = swGauge(act), wl = WLV.wlOf(act.bag.eq.weapon), card = el("div", "swart");            // ชุดท่าของดาบที่ถือ: กลไกประจำชุด
         card.style.setProperty("--gc", SD.color);
-        card.innerHTML = `<div class="swt"><span>SWORD ART</span><b>${SD.en}</b><small>${SD.name}</small></div><div class="swm"><div class="swn"><b>${g ? (g.max > 10 ? Math.floor(g.v) : Math.round(g.v * 10) / 10) : 0}</b><small>/ ${SD.max}</small></div><div class="swx"><span>${SD.mech}</span><small>กลไก: ${SD.mth}</small><p>${SD.text}</p></div></div><div class="swg"><div><span>WEAPON LV</span><b>${wl}</b></div><div><span>SPECIAL</span><b class="${wl >= SW.SP_WL ? "ok" : "no"}">${wl >= SW.SP_WL ? "UNLOCKED" : `LV ${SW.SP_WL}`}</b></div><div><span>MOVES</span><b>3 + 1</b></div></div>`;
+        card.innerHTML = `<div class="swt"><span>วิชาดาบ</span><b>${SD.en}</b><small>${SD.name}</small></div><div class="swm"><div class="swn"><b>${g ? (g.max > 10 ? Math.floor(g.v) : Math.round(g.v * 10) / 10) : 0}</b><small>/ ${SD.max}</small></div><div class="swx"><span>${SD.mech}</span><small>กลไก: ${SD.mth}</small><p>${SD.text}</p></div></div><div class="swg"><div><span>เลเวลอาวุธ</span><b>${wl}</b></div><div><span>ท่าพิเศษ</span><b class="${wl >= SW.SP_WL ? "ok" : "no"}">${wl >= SW.SP_WL ? "UNLOCKED" : `LV ${SW.SP_WL}`}</b></div><div><span>ท่า</span><b>3 + 1</b></div></div>`;
         body.appendChild(card); }
-      body.appendChild(hmH(SD ? `SWORD SKILLS <i>ท่าของ${SD.name} · เปลี่ยนตามดาบที่ถือ</i>` : `WEAPON SKILLS <i>สกิลอาวุธ · ${CLASSES[cls].name} (5 ท่า)</i>`, SD ? "ใส่ท่าลงช่องปุ่มได้ที่เมนู > ปุ่ม · ถอดดาบหรือเปลี่ยนเล่ม ท่าจะเปลี่ยนตาม" : "ท่า 1 คือสกิลอาชีพด้านบน · ใส่ท่าไหนลงช่องปุ่มก็ได้ที่เมนู > ปุ่ม (เริ่มต้น: ชุด 2 กับปุ่มอัลติ) · คอมพิวเตอร์กด 6-9 ใช้ได้เลย · แรงขึ้นตามระดับสกิลอาชีพ"));
+      body.appendChild(hmH(SD ? `ท่าดาบ <i>ท่าของ${SD.name} · เปลี่ยนตามดาบที่ถือ</i>` : `ท่าอาวุธ <i>${CLASSES[cls].name} (5 ท่า)</i>`, SD ? "ใส่ท่าลงช่องปุ่มได้ที่เมนู > ปุ่ม · ถอดดาบหรือเปลี่ยนเล่ม ท่าจะเปลี่ยนตาม" : "ท่า 1 คือสกิลอาชีพด้านบน · ใส่ท่าไหนลงช่องปุ่มก็ได้ที่เมนู > ปุ่ม (เริ่มต้น: ชุด 2 กับปุ่มอัลติ) · คอมพิวเตอร์กด 6-9 ใช้ได้เลย · แรงขึ้นตามระดับสกิลอาชีพ"));
       { const wL = BL.wmLv(h, cls), x = BL.wmXp(h, cls), nx = BL.WM_XP[Math.min(BL.WM_MAX, wL + 1)], C = BL.CHARGE[cls], S2 = BL.SECRET[cls], pc = BL.parryChance(cls, wL);      // ความชำนาญอาวุธ
         const bar = `<span class="lv">ขั้น ${wL}/${BL.WM_MAX} · ${wL >= BL.WM_MAX ? "สูงสุด" : `${x}/${nx}`}</span><i style="display:block;width:100%;min-width:150px;height:6px;margin-top:4px;border-radius:3px;background:linear-gradient(90deg,#ffb04a ${wL >= BL.WM_MAX ? 100 : Math.round((x - BL.WM_XP[wL]) / (nx - BL.WM_XP[wL]) * 100)}%,#0006 0)"></i>`;
         body.appendChild(hmCard(skillIcon("sword", 7), 7, `ความชำนาญ${CLASSES[cls].name} · ${BL.WM_NAME[wL]}`, bar,
@@ -2645,17 +2645,17 @@ const HPAGE = {
       body.appendChild(hmH("OFF-HAND <i>อาวุธรอง</i>", `สลับกลางสนามได้ทุก ${SWAP_CD} วินาที (ปุ่ม "ชุด" ปัดปุ่มโจมตีขึ้น หรือคีย์ X · สลับชุดสกิลไปพร้อมกัน) · เลือดคงสัดส่วนเดิม · ออกจากร่างแล้วร่างกลับเป็นอาวุธเดิม`));
       body.appendChild(hmCard(skillIcon("swap", 7), 7, c2 ? `อาวุธรอง: ${CLASSES[c2].name}` : "ยังไม่ได้เลือกอาวุธรอง", `<span class="lv">อาวุธหลักของร่างนี้: ${CLASSES[base].name}</span>`, c2 ? WSK[c2].map(d => d.name).join(" · ") : "เลือกได้ฟรี เปลี่ยนเมื่อไรก็ได้",
         goBtn(c2 ? "เปลี่ยน" : "เลือก", () => choose("เลือกอาวุธรอง", "สลับใช้คู่กับอาวุธหลักของร่าง · สกิลอาวุธเปลี่ยนตามอาวุธที่ถืออยู่", Object.keys(CLASSES).filter(k => k !== base).map(k => ({ html: `<b>${CLASSES[k].name}${k === c2 ? " ✔" : ""}</b><span>${WSK[k].map(d => d.name).join(" · ")}</span>`, fn: () => { h.cls2 = k; saveBag(); toast(`อาวุธรอง: ${CLASSES[k].name}`, "good"); openHero("skill"); } })), () => openHero("skill")), "green")));
-      body.appendChild(hmH("COMBO <i>คอมโบ</i>", `สกิลสายของคุณใส่สถานะ "${S.name}" 3 วินาที → ใช้สกิลอาวุธใส่ตัวนั้น แรงขึ้น ${Math.round(COMBO_K * 100)}% และครั้งแรกเกิดท่าปิด "${S.fin}" (${S.finText}) · สกิลอาวุธบางท่าก็ใส่สถานะเองได้ (มึนงง ลอย ล้ม ตรึง พิษ) ใช้อีกท่าตามต่อก็เป็นคอมโบ · ใช้สกิลต่างท่าต่อกันภายใน 3 วินาที (รวมสลับอาวุธ) ขั้นคอมโบเพิ่ม แรง ×1.15 / ×1.3 / ×1.5 · สู้กับผู้เล่น โบนัสคอมโบเหลือครึ่ง และไม่ติดอาการขยับไม่ได้`)); }
+      body.appendChild(hmH("คอมโบ", `สกิลสายของคุณใส่สถานะ "${S.name}" 3 วินาที → ใช้สกิลอาวุธใส่ตัวนั้น แรงขึ้น ${Math.round(COMBO_K * 100)}% และครั้งแรกเกิดท่าปิด "${S.fin}" (${S.finText}) · สกิลอาวุธบางท่าก็ใส่สถานะเองได้ (มึนงง ลอย ล้ม ตรึง พิษ) ใช้อีกท่าตามต่อก็เป็นคอมโบ · ใช้สกิลต่างท่าต่อกันภายใน 3 วินาที (รวมสลับอาวุธ) ขั้นคอมโบเพิ่ม แรง ×1.15 / ×1.3 / ×1.5 · สู้กับผู้เล่น โบนัสคอมโบเหลือครึ่ง และไม่ติดอาการขยับไม่ได้`)); }
     if (P.form) {
       const open = SK.formOpen(B, p.nation);
-      body.appendChild(hmH(`TRANSFORM <i>${P.form.name}</i>`, open ? `แตะปุ่มแปลงร่าง (ปุ่มกลมด้านบนปุ่มสกิล) หรือกด T · ${P.form.tier ? `ใช้มานา ${formMp(act, P)}` : "ไม่ใช้มานา"} · ในร่างนี้ปุ่มสกิลเปลี่ยนเป็นชุดด้านล่าง (ใช้ระดับร่วมกับช่องเดียวกัน)` : `ปลดที่เลเวลจักรพรรดิ ${SK.formReq(p.nation)}`));
+      body.appendChild(hmH(`แปลงร่าง <i>${P.form.name}</i>`, open ? `แตะปุ่มแปลงร่าง (ปุ่มกลมด้านบนปุ่มสกิล) หรือกด T · ${P.form.tier ? `ใช้มานา ${formMp(act, P)}` : "ไม่ใช้มานา"} · ในร่างนี้ปุ่มสกิลเปลี่ยนเป็นชุดด้านล่าง (ใช้ระดับร่วมกับช่องเดียวกัน)` : `ปลดที่เลเวลจักรพรรดิ ${SK.formReq(p.nation)}`));
       if (P.id === "dragon") {
         const dl = SK.dragonLv(B), c = SK.dragonCost(dl, B), R = SK.crushR(dl);
         body.appendChild(hmCard(skillIcon("wing", 6), 6, "ระดับร่างมังกร", `<span class="lv">${dl}/${SK.DRAGON_MAX}</span>`, `ในร่างมังกรโจมตี ×${SK.dragonMul(dl).toFixed(2)} รับความเสียหายครึ่งเดียว แต่มานาค่อย ๆ ลด · ${R ? `ถล่มภูผาทำลายภูเขากว้าง ${R.toFixed(1)} ช่อง` : "ระดับ 50 ถล่มภูผาเริ่มทลายภูเขาได้"} · ระดับ 100 ทลายทั้งเทือก`, goBtn(dl >= SK.DRAGON_MAX ? "สูงสุด" : `อัป ${c} ทอง`, () => { if (SK.dragonUp(B)) { sfx("level"); saveBag(); } openHero(); }, "", dl >= SK.DRAGON_MAX || B.gold < c)));
       }
       P.form.skills.forEach((d, i) => body.appendChild(hmCard(skillIcon(d.type, p.nation), p.nation, d.name, `<span class="lv">ท่า ${i + 1} · ระดับ ${SK.skLv(B, SK.BOOK[i])}</span>`, `${d.desc || ""}<br><i>${d.fu ? `ความคลั่ง ${d.fu}` : `มานา ${SK.skMp(d, Math.max(1, SK.skLv(B, SK.BOOK[i])), p.lvl)}${d.tier ? ` (${SK.TIER_TH[d.tier]})` : ""}`} · พัก ${d.cd} วิ</i>`, null)));
     }
-    body.appendChild(hmH("SKILL BOOST <i>เสริมสกิล</i>"));
+    body.appendChild(hmH("เสริมสกิล"));
     const g = el("div", "hm-grid"); body.appendChild(g);
     if (P.ults && SK.ultOf(h) >= 0) g.appendChild(hmTile(ic("auto", 28), "เปลี่ยนอัลติ", `${SK.ultSwapCost(act.bag)} ทอง · ระดับที่อัปไว้อยู่ครบ`, ultPicker));
     g.appendChild(hmTile(ic("tech", 28), "รูนสลักสกิล", `มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน · เปลี่ยนธาตุและผลสกิล`, toPage("rune")));
@@ -2665,7 +2665,7 @@ const HPAGE = {
   army(body, B, h, p) {
     if (PATHS[p.nation].id === "shadow") {                // ขุนพลเงา
       const G = gensOf(B);
-      body.appendChild(hmH(`SHADOW GENERALS <i>ขุนพลเงา ${G.length}/${GEN_MAX}</i>`, "ผูกเงาจากศพบอสเพื่อได้ขุนพล · เลเวลขึ้นตามราชันย์ · ล้มแล้วฟื้นเองใน 30 วินาที"));
+      body.appendChild(hmH(`ขุนพลเงา ${G.length}/${GEN_MAX}`, "ผูกเงาจากศพบอสเพื่อได้ขุนพล · เลเวลขึ้นตามราชันย์ · ล้มแล้วฟื้นเองใน 30 วินาที"));
       if (!G.length) body.appendChild(el("div", "gnote", "ยังไม่มีขุนพล · ล้มบอส (ผู้เฝ้าดัน เกต หรือบอสโลก) แล้วใช้ \"ผูกเงา\" กับศพบอส"));
       G.forEach((g, i) => { const R = GEN_ROLE[g.role] || GEN_ROLE.knight, st = genStats(act, g), u = act.allies.find(x => x.gen === i);
         const card = el("div", "gitem tall"); card.innerHTML = `<img class="ic gi" src="${skillIcon(g.role === "mage" ? "eye" : g.role === "beast" ? "jaws" : "sword", 5)}" width="42" height="42"><b style="color:#ffd86a">${R.title} "${g.name}"</b><span class="cmp">${u ? "อยู่ในสนาม" : "รอฟื้น"}</span><small>ร่างเดิม: ${MONSTERS[g.kind] ? MONSTERS[g.kind].name : g.kind} · ชีวิต ${st.max} · แรง ${Math.round(st.dmg)}<br>ท่า "${R.move}": ${R.desc} · พักท่า ${R.cd} วิ${R.ai ? `<br>นิสัย: ${R.ai}` : ""}</small>`;
