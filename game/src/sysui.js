@@ -83,6 +83,17 @@ body #hmtabs button[aria-pressed="true"] { background:var(--s3); border-color:va
 @media (max-height:430px) { #hmhd { padding:3px 5px 3px 8px; } #hmface { width:34px; height:34px; } #hmttl b { font-size:14.5px; } #hmtabs button { min-height:46px; } #hmx { width:40px; height:40px; } }
 #hmq { width:100%; min-height:44px; margin:0 0 8px; padding:8px 12px; border-radius:4px; border:1px solid var(--sl); background:#060d1c; color:var(--st); font:600 15px/1.2 system-ui,'Noto Sans Thai',sans-serif; outline:none; } #hmq:focus { border-color:var(--sc); box-shadow:0 0 10px rgba(92,200,255,.35); } #hmq::placeholder { color:#6f86aa; font-weight:500; }
 #bFold { box-shadow:0 0 0 1px var(--sc), 0 0 10px rgba(92,200,255,.35); }
+/* ---------- ปรับปรุง UI รอบ 3 (หน้าเมือง มือถือแนวนอน): แผงสูงเต็มจอ แถวแท็บเตี้ยลง ตัวหนังสือใหญ่ขึ้น ---------- */
+@media (orientation:landscape) and (max-height:500px) and (min-width:600px) {
+  #ctl:has(#sheet[style*="flex"]) #tabs { margin-right:min(480px,56vw); }
+  #ctl:has(#sheet[style*="flex"]) #sheet { bottom:0; padding-bottom:env(safe-area-inset-bottom); width:min(480px,56vw); border-radius:6px 0 0 0; }
+  #cgrp { padding:4px 4px 0; gap:3px; } #ctl #cgrp button { min-height:36px; font-size:14px; border-radius:4px; } #ctl #cgrp button.x { width:38px; }
+  #sheethd { padding:3px 4px 3px 8px; gap:6px; } #ctl #pills button { min-height:32px; padding:0 12px; font-size:13.5px; }
+  #sheethd > b, #sheethd > span:first-child { font-size:14px; }
+  .bcard { padding:6px 6px 7px; gap:3px; } .bcard .pic { width:52px; height:52px; }
+}
+.sec { font-size:16px; } .chip { height:28px; font-size:13.5px; } .bcard > b { font-size:15px; } .bcard p { font-size:13.5px; line-height:1.45; } .bcard .bstat { font-size:12.5px; } .bgroup { font-size:14px; }
+#day, #season { font-size:11.5px; } #tabbody { font-size:14px; line-height:1.45; } #tabbody small { font-size:max(12px, .88em); }
 /* ---------- ปรับปรุง UI รอบ 1 (HUD และเมนูผู้กล้า): ตัวหนังสือใหญ่ขึ้น ป้ายไทยนำ ปุ่มที่ล็อกไม่รก ---------- */
 #hmtabs .tl { display:flex; flex-direction:column-reverse; gap:1px; font-size:8.5px; font-weight:600; letter-spacing:1.2px; color:#7f95b8; } #hmtabs .tl small { font-size:14px; font-weight:800; letter-spacing:0; opacity:1; color:var(--st); }
 body #hmtabs button[aria-pressed="true"] .tl { color:#bfe6ff; } #hmtabs button img { width:24px; height:24px; }
