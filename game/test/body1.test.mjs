@@ -20,11 +20,11 @@ const mk = (fat = true) => { const a = ACT.createAction(s); const p = s.people.f
 // ชุดทดสอบเก่า (ไม่เปิดระบบ): ไม่เสียแรง
 { const a = mk(false); a.st = 100; for (let i = 0; i < 200; i++) ACT.update(a, 0.02, inp({ attack: true })); ok(a.st === 100, "ไม่เปิดระบบ = ไม่เสียแรง"); }
 // ร่างกาย
-{ const bag = {}, seq = v => () => v; ok(BD.bodyHit(bag, 0.2, seq(0)) === null, "โดนเบา ไม่หัก"); const r = BD.bodyHit(bag, 0.3, seq(0)); ok(r && r.part === "ra" && r.lv === 1 && !BD.armOK(bag) && BD.anyArm(bag), "โดน 30%: แขนขวาหัก ถืออาวุธไม่ได้");
-  ok(BD.bodyHit(bag, 0.3, seq(0)) === null, "ส่วนที่หักโดน 30% ซ้ำ ยังไม่ขาด"); BD.swapHand(bag); ok(BD.armOK(bag), "สลับมือแล้วตีได้"); const c = BD.bodyHit(bag, 0.45, seq(0)); ok(c && c.lv === 2, "ส่วนที่หักโดน 45%: ขาด");
-  BD.bodyHit(bag, 0.3, seq(0.6)); ok(!BD.canDash(bag) && BD.canWalk(bag), "ขาหัก: แดชไม่ได้ ยังเดินได้"); BD.bodyHit(bag, 0.5, seq(0.6)); ok(!BD.canWalk(bag), "ขาขาด: เดินไม่ได้");
+{ const bag = {}, seq = v => () => v; ok(BD.bodyHit(bag, 0.2, seq(0)) === null, "โดนเบา ไม่หัก"); const r = BD.bodyHit(bag, 0.55, seq(0)); ok(r && r.part === "ra" && r.lv === 1 && !BD.armOK(bag) && BD.anyArm(bag), "โดน 55%: แขนขวาหัก ถืออาวุธไม่ได้");
+  ok(BD.bodyHit(bag, 0.55, seq(0)) === null, "ส่วนที่หักโดน 55% ซ้ำ ยังไม่ขาด"); BD.swapHand(bag); ok(BD.armOK(bag), "สลับมือแล้วตีได้"); const c = BD.bodyHit(bag, 0.8, seq(0)); ok(c && c.lv === 2, "ส่วนที่หักโดน 80%: ขาด");
+  BD.bodyHit(bag, 0.55, seq(0.6)); ok(!BD.canDash(bag) && BD.canWalk(bag), "ขาหัก: แดชไม่ได้ ยังเดินได้"); BD.bodyHit(bag, 0.9, seq(0.6)); ok(!BD.canWalk(bag), "ขาขาด: เดินไม่ได้");
   ok(BD.splint(bag) === 0 && BD.regrow(bag) === false, "เฝือกไม่ต่อส่วนที่ขาด ไม่มียาก็ต่อไม่ได้"); bag.rg = 2; ok(BD.regrow(bag) && BD.regrow(bag) && bag.rg === 0 && BD.canWalk(bag) && BD.hurtParts(bag).length === 0, "ยาคืนร่างต่อได้ทีละส่วน");
-  BD.bodyHit(bag, 0.3, seq(0.3)); ok(BD.splint(bag) === 1 && BD.hurtParts(bag).length === 0, "เฝือกรักษาส่วนที่หัก"); BD.bodyHit(bag, 0.3, seq(0)); BD.bodyReset(bag); ok(BD.hurtParts(bag).length === 0, "ตายแล้วร่างกายครบ"); }
+  BD.bodyHit(bag, 0.55, seq(0.3)); ok(BD.splint(bag) === 1 && BD.hurtParts(bag).length === 0, "เฝือกรักษาส่วนที่หัก"); BD.bodyHit(bag, 0.55, seq(0)); BD.bodyReset(bag); ok(BD.hurtParts(bag).length === 0, "ตายแล้วร่างกายครบ"); }
 // ในเกมจริง: แขนที่ถือเสียตีไม่ได้ · ขาขาดเดินไม่ได้
 { const a = mk(), p = a.hero, b = BD.bodyOf(a.bag); a.st = 100; b.ra = 1; let hit = 0; for (let i = 0; i < 50; i++) { ACT.update(a, 0.02, inp({ attack: true })); if (a.swing > 0.15) hit++; } ok(hit === 0, "แขนขวาหัก ตีไม่ได้"); BD.swapHand(a.bag); a.atkCd = 0; for (let i = 0; i < 50; i++) { ACT.update(a, 0.02, inp({ attack: true })); if (a.swing > 0.15) hit++; } ok(hit > 0, "สลับมือแล้วตีได้");
   const x0 = p.x; b.rl = 2; for (let i = 0; i < 50; i++) ACT.update(a, 0.02, inp({ mx: 1 })); ok(Math.abs(p.x - x0) < 0.01, "ขาขาด เดินไม่ได้"); b.rl = 0; for (let i = 0; i < 50; i++) ACT.update(a, 0.02, inp({ mx: 1 })); ok(p.x > x0 + 0.5, "ขาครบ เดินได้"); BD.bodyReset(a.bag); }
