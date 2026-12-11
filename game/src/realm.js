@@ -32,7 +32,9 @@ export function skillCd(nat, i) { const L = plv(nat); return (1 - Math.floor((L 
 export const heroMul = nat => 1 + plv(nat) * 0.003;                          // ร่างที่สิงแรงและอึดขึ้นตามขั้นสาย
 export const taxMul = nat => (knows(nat, "coinage") ? 1.15 : 1) * office(nat, "treasurer") * pathBonus(nat, "tax");
 export const warMul = nat => (knows(nat, "tactics") ? 1.15 : 1) * office(nat, "general") * pathBonus(nat, "war");
-export function troopCap(s, nat) { const u = PATHS[nat.id].unit; let c = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "camp") c += u.cap + lv(b) - 1; return c ? c + Math.floor(plv(nat) / 10) : 0; }
+export const CAMP_MAX = 4, HIRE_K = 30;              // ค่ายประจำสายที่ใช้งานได้ต่อเมือง (หลังที่เกินไม่ผลิตและไม่นับเพดาน) · ค่าจ้างต่อหน่วย = 30 × พลัง (เดิม 10)
+export function campsOn(s, id) { return s.buildings.filter(b => b.nation === id && b.type === "camp").sort((x, y) => lv(y) - lv(x) || x.id - y.id).slice(0, CAMP_MAX); }   // เลือกหลังที่ขั้นสูงสุดก่อน
+export function troopCap(s, nat) { const u = PATHS[nat.id].unit; let c = 0; for (const b of campsOn(s, nat.id)) c += u.cap + lv(b) - 1; return c ? c + Math.floor(plv(nat) / 10) : 0; }
 export const wellCap = (nat, b) => 20 + 10 * (lv(b) - 1) + (knows(nat, "irrigation") ? 10 : 0);
 export const farmMul = (nat, b) => (1 + 0.25 * (lv(b) - 1)) * (knows(nat, "farming") ? 1.2 : 1) * pathBonus(nat, "farm");
 export const lordOf = (s, id) => s.realm.lord[id];

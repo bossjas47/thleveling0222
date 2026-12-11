@@ -27,7 +27,7 @@ import { weekStart, weekCommand, wkFarm } from "./weekly.js";
 import { seasonStart, seasonCommand } from "./season.js";
 import { marketCommand } from "./market.js";
 import { cwarCommand, stepCwar, cwOpen } from "./cwar.js";
-import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, farmMul, knows, rulerRank, rankNeed, bound, win, mendB } from "./realm.js";
+import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, campsOn, HIRE_K, farmMul, knows, rulerRank, rankNeed, bound, win, mendB } from "./realm.js";
 import { stepRequests, dailyRequests, requestCommand } from "./requests.js";
 import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
 
@@ -667,12 +667,14 @@ function daily(s) {
 // เดินโลกไปหนึ่งนาทีในเกม
 // ค่ายประจำสายผลิตหน่วยพิเศษตามเวลา
 function stepCamps(s) {
+  const on = {};
   for (const b of s.buildings) {
     if (b.type !== "camp") continue;
     const nat = s.nations[b.nation], u = PATHS[nat.id].unit;
+    if (!(on[nat.id] ||= campsOn(s, nat.id)).includes(b)) { b.progress = 0; continue; }   // ค่ายที่เกิน 4 หลังไม่ผลิต
     if (nat.troops >= troopCap(s, nat)) { b.progress = 0; continue; }
     b.progress += 60;
-    const hire = Math.round(10 * u.power);           // ค่าจ้างต่อหน่วย จ่ายจากคลัง ไม่มีทองก็รอ
+    const hire = Math.round(HIRE_K * u.power);           // ค่าจ้างต่อหน่วย จ่ายจากคลัง ไม่มีทองก็รอ
     if (b.progress >= u.every && nat.gold < hire) { b.progress = u.every; continue; }
     if (b.progress >= u.every) { b.progress = 0; nat.troops++; nat.gold -= hire; logEvent(s, nat.id, `${u.building}ผลิต${u.name}เพิ่ม 1 (รวม ${nat.troops})`); }
   }
