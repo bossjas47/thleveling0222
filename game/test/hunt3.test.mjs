@@ -4,7 +4,7 @@ import { CFG } from "../src/config.js";
 import { createSim, step } from "../src/sim.js";
 import { generateWorld } from "../src/world.js";
 let fails = 0; const ok = (c, t) => { if (!c) { fails++; console.log("FAIL", t); } };
-ok(CFG.ADULT_AGE === 4 && CFG.PREGNANCY_DAYS === 1 && CFG.BIRTH_P === 0.3, "ตัวเลขการมีลูก");
+ok(CFG.ADULT_AGE === 4 && CFG.PREGNANCY_DAYS === 1 && CFG.BIRTH_P === 0.5, "ตัวเลขการมีลูก");
 const dist = (mr, fr) => { const c = [0, 0, 0, 0, 0, 0], N = 40000; for (let i = 0; i < N; i++) c[HU.inheritRank(1000 + i, mr, fr, (i * 0.61803398875) % 1)]++; return c.map(n => n / N); };
 { const d = dist(4, 2); console.log("พ่อ A แม่ C:", d.map((v, r) => `${HU.H_RANKS[r]} ${(v * 100).toFixed(1)}%`).join(" · "));
   ok(d[0] === 0 && d[1] === 0 && Math.abs(d[3] - 0.55) < 0.03 && Math.abs(d[2] - 0.22) < 0.04 && Math.abs(d[4] - 0.18) < 0.03 && Math.abs(d[5] - 0.035) < 0.012, "พ่อ A แม่ C: ฐาน B ตามสัดส่วน"); }
