@@ -158,6 +158,7 @@ export const WILD_UP = [0, 0.6, 0.8, 1];      // มอนในแผนที�
 export const xpNeed = lvl => Math.round(lvl <= 20 ? 60 * Math.pow(lvl, 1.9) : 60 * Math.pow(20, 1.9) * Math.pow(lvl / 20, 1.4));      // เลเวล 20 ขึ้นไปโตช้าลง (เดิมยกกำลัง 1.9 ตลอด ฟาร์มช่วงหลังช้าเกิน)
 // ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
 // XP จากบอส: บอสทั่วไปไม่เกิน 30% ของหลอดเลเวล · บอสโลกได้ตามดาเมจที่ลง (ครบ 10 ล้านได้เต็ม) สูงสุด 15% ของหลอด
+export const DG_BOSS_DMG = 0.8;   // บอสในดันทุกแบบ (เกต หอคอย เรด ซาก ผู้เฝ้าถ้ำ) ตีเบาลง 20% · ไม่รวมจักรพรรดิมด
 export const GATE_XP = 0.7;        // มอนธรรมดาในเกตให้ XP และทอง 70% (เกตมีมอนเป็นร้อยตัว ไม่งั้นเคลียร์รอบเดียวขึ้น 2–4 เลเวล) · บอสเกตไม่ลด
 export const MOB_XP = 1.96;      // ประสบการณ์จากมอนทั่วไป ×1.4
 export const WBOSS_XP = 3;       // บอสโลกในแมพ (อสูรบรรพกาล): ทุกคนที่ร่วมตีได้ XP เท่ากับ 3 เลเวลเต็ม
@@ -317,7 +318,7 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
   a.allies.forEach((u, i) => { u.x = p.x - 1 + (i % 3); u.y = p.y + 1; });
   const kinds0 = inst && inst.kinds || CAVE_KINDS[idx % 3], lvl = inst ? inst.lvl : floor * 2 + Math.floor(T0 / 2), kinds = lvl >= CLOAK_FROM && !(inst && (inst.tag === "raid" || inst.tag === "event")) ? [...Array(CLOAK_W).fill(kinds0).flat(), "stalker"] : kinds0,      // ถ้ำและเกตเลเวล 10+: มีนักล่าพรางเงาปนมา 1 ส่วนต่อมอนปกติ CLOAK_W ชุด
      soft = lvl <= 3 ? 0.6 : lvl <= 6 ? 0.8 : 1;   // ถ้ำและด่านเลเวลต้นเบาลง ให้ผู้กล้าใหม่ฝึกได้
-  if (inst && inst.boss) { const B = inst.boss, hp = Math.round(B.hp * lvHp(lvl) * lvBoss(lvl)); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: CAVE_BOSS.x, y: CAVE_BOSS.y, hp, max: hp, base: hp, elite: true, dmg: B.dmg * lvDmg(lvl), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name });
+  if (inst && inst.boss) { const B = inst.boss, hp = Math.round(B.hp * lvHp(lvl) * lvBoss(lvl)); a.monsters.push({ id: a.nextId++, kind: B.kind, lvl, x: CAVE_BOSS.x, y: CAVE_BOSS.y, hp, max: hp, base: hp, elite: true, dmg: B.dmg * lvDmg(lvl) * (inst.tag === "event" ? 1 : DG_BOSS_DMG), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, inst: true, mech: 1, title: B.name });
     const bm = a.monsters[a.monsters.length - 1]; if (B.kind === "iceemp") for (let k = 0; k < 4; k++) addMinion(a, bm, "iceelf", bm.x + Math.cos(k * 1.57 + 0.6) * 3, bm.y + 2 + Math.sin(k * 1.57 + 0.6) * 2, true);
     if (isle) { bm.x = ACX; bm.y = ACY - 4; for (let k = 0; k < 6; k++) addMinion(a, bm, "antguard", ACX + Math.cos(k * 1.047 + 0.5) * 7, ACY - 2 + Math.sin(k * 1.047 + 0.5) * 6, k % 3 === 0); }
     if (inst.tag === "raid") raidSetup(a); }
@@ -341,7 +342,7 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
       for (let k = 0; k < N; k++) { const z = zs[k % Z], an = rnd() * 6.283, d = 2.5 + rnd() * R * 0.4, max = per + (extra-- > 0 ? 1 : 0), cut = Math.min(max, gone); gone -= cut; nodes.push({ ...spot(z.x + Math.cos(an) * d, z.y + Math.sin(an) * d), n: max - cut, max, acc: 0 }); }
       a.cave.ore = { nodes, rank: GT.rank, total: GT.stones, pend: 0, got: 0, mineT: GT.mineT || 6, sol: GT.mineS || 0.5, cit: GT.mineC || 1 / 3, pop: 0, popT: 0 };
     }
-    const bs = a.monsters.find(m => m.inst); if (bs) { bs.hp = bs.max = bs.base = Math.max(1, Math.round(tot * GT.bossK * (GATE_BOSS_K[GT.rank | 0] || 1))); bs.dmg = Math.max(bs.dmg, ref * 2.2); }
+    const bs = a.monsters.find(m => m.inst); if (bs) { bs.hp = bs.max = bs.base = Math.max(1, Math.round(tot * GT.bossK * (GATE_BOSS_K[GT.rank | 0] || 1))); bs.dmg = Math.max(bs.dmg, ref * 2.2 * DG_BOSS_DMG); }
   }
   for (const r of GT || inst && (inst.tag === "trial" || arena || isle) ? [] : packs) for (let j = 0, c = 2 + Math.floor(rnd() * 2) + (floor > 5 ? 1 : 0); j < c; j++) {
     const kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < (soft < 1 ? 0.1 : inst && inst.tag === "gate" && inst.rank >= 3 ? 0.2 + 0.08 * (inst.rank - 2) + (inst.red ? 0.1 : 0) : 0.2), hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * (elite ? 2.2 : 1));
@@ -2387,7 +2388,7 @@ export function update(a, dt, input) {
   for (const b of a.sim.beasts) if (b.dead > a.now && !b.gone && b.hp > 0 && !b.world && a.onBeast && a.now >= (b.deadRe || 0)) { b.deadRe = a.now + 1.5; a.onBeast(b, { hp: 0 }, true); }   // ฆ่าแล้วแต่เซิร์ฟเวอร์ยังไม่ได้รับ (คำสั่งหลุด): ส่งซ้ำ
   for (const b of a.sim.beasts) if (!inFight.has(b.id) && !(b.dead > a.now) && !b.gone && b.hp > 0 && (a.cave ? !a.cave.inst && b.dg === a.cave.idx : b.dg === undefined && Math.hypot(b.x - p.x, b.y - p.y) < 30)) {
     b.wrapped = true; const at = a.cave ? a.cave.boss : b;
-    a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: at.x, y: at.y, hp: b.hp, max: b.max, dmg: b.dmg * (b.world || b.dg !== undefined ? 1 : 2), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });
+    a.monsters.push({ id: b.id, kind: b.kind, lvl: b.lvl, x: at.x, y: at.y, hp: b.hp, max: b.max, dmg: b.dmg * (b.world || b.dg !== undefined ? 1 : 2) * (b.dg !== undefined ? DG_BOSS_DMG : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, beast: b });
   }
   if (!a.cave && a.now >= (a.gdAt || 0)) { a.gdAt = a.now + 0.5; guards(a, p); warTick(a, p); }
   if (a.now >= (a.genAt || 0)) { a.genAt = a.now + 1; genSync(a, p); }
