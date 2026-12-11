@@ -33,7 +33,7 @@
   #stage > #pick, #stage > #login { z-index:20; }
   #stage > #hmenu { z-index:15; }                     /* เมนูฮีโร่ต้องอยู่เหนือแผนที่ย่อและปุ่มบนจอ */
   #feed { position:absolute; left:8px; bottom:8px; right:8px; pointer-events:none; font-size:12px; display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
-  #feed div { background:rgba(20,21,15,.84); border-left:2px solid var(--line); padding:1px 8px; max-width:100%; }
+  #feed div { background:rgba(20,21,15,.84); padding:1px 8px; max-width:100%; }
   #toast { position:absolute; left:50%; bottom:78px; transform:translateX(-50%); background:rgba(20,21,15,.96); border:1px solid var(--gold); color:var(--gold); padding:5px 14px; display:none; pointer-events:none; white-space:nowrap; max-width:94%; overflow:hidden; text-overflow:ellipsis; z-index:3; }
   #modebar, #news, #hud { position:absolute; background:rgba(30,32,26,.96); border:1px solid var(--lo); box-shadow:inset 1px 1px 0 var(--hi), 0 6px 16px #000a; }
   #squadbar { position:absolute; left:8px; right:8px; top:8px; display:none; align-items:center; gap:6px; padding:4px 4px 4px 10px; font-size:14px; background:rgba(30,32,26,.96); border:1px solid var(--lo); z-index:2; } #squadbar { flex-wrap:wrap; } #squadrow { flex-basis:100%; display:flex; gap:4px; flex-wrap:wrap; padding:2px 0 2px; } #squadrow button { flex:1; white-space:nowrap; padding:2px 4px; } #squadrow button[aria-pressed="true"] { background:var(--gold, var(--a4)); color:var(--a1); } #squadbar span { flex:1; } #squadbar button { min-height:32px; padding:2px 9px; font-size:12px; }
@@ -68,7 +68,7 @@
   .grp { flex:none; display:flex; gap:4px; flex-wrap:wrap; } .grp button { min-height:32px; padding:3px 10px; font-size:14px; flex:none; }
   .bar { height:9px; background:#0b0c09; border:1px solid #000; margin:3px 0; overflow:hidden; box-shadow:0 1px 0 var(--hi); }
   .bar > div { height:100%; width:0; }
-  #mine { position:absolute; display:none; min-height:30px; padding:3px 8px; font-size:12px; line-height:1.25; z-index:3; --c:var(--a7); }
+  #mine { position:absolute; display:none; min-height:30px; padding:3px 8px; font-size:12px; line-height:1.25; z-index:3; }
   #cave { position:absolute; right:8px; top:100px; display:none; min-height:40px; padding:4px 14px; font-size:14px; z-index:3; }
   #enter { position:absolute; right:8px; bottom:8px; display:none; min-height:40px; padding:4px 14px; font-size:14px; z-index:3; } #enter img { vertical-align:-3px; }
   .ptrack { display:grid; grid-template-columns:repeat(10,1fr); gap:3px; margin:6px 0; } .ptrack button { min-height:20px; padding:0; font-size:12px; line-height:1; background:#1c1d17; border:1px solid var(--line); color:var(--dim); box-shadow:none; }
@@ -108,7 +108,7 @@
   #pad .sk.set { border-radius:8px; --c1:var(--a2); --c2:var(--a4); --ring:color-mix(in srgb, var(--ink2) 53%, transparent); background:linear-gradient(var(--c2), var(--c1)); line-height:1.1; }
   #pad .sk.set .cdv { inset:0; border-radius:inherit; background:linear-gradient(90deg, rgba(0,0,0,.66) calc(var(--cd,0) * 100%), transparent 0); }
   #pad .sk.set b, #pad .sk.set small { position:relative; display:block; white-space:nowrap; text-shadow:0 1px 2px #000; pointer-events:none; }
-  #pad .sk.set b { font-size:calc(13px * var(--k,1)); font-weight:800; color:var(--a9); } #pad .sk.set small { font-size:calc(10px * var(--k,1)); font-weight:700; color:var(--a7); }
+  #pad .sk.set b { font-size:14px; font-weight:800; color:var(--a9); } #pad .sk.set small { font-size:12px; font-weight:700; color:var(--a7); }
   #pad .sk.on { box-shadow:0 0 0 3px #ffe27a, 0 4px 10px #000b; }
   #pad .sk.aim { transform:scale(1.08); box-shadow:0 0 0 3px #fff; }
   #pad #bAtk { --c1:#5a140c; --c2:#a83a26; --ring:#ffb09a66; }
@@ -538,7 +538,7 @@
   /* รอบ 6C: มือถือแนวนอน (จอเตี้ย) แผงเมือง/กองทัพเป็นแผงข้างขวา แผนที่ทางซ้ายยังเห็น · แผงเกาะเหนือแถบแท็บ */
   @media (orientation:landscape) and (max-height:500px) and (min-width:600px) {
     #ctl #tabs button { height:44px; flex-direction:row; gap:6px; } #ctl #tabs button img { width:24px; height:24px; } #ctl #tabs button span { font-size:14px; } .bdg { left:auto; right:6px; top:3px; }
-    #sheet, #card.ui { position:fixed; right:0; top:48px; bottom:calc(53px + env(safe-area-inset-bottom)); width:min(460px,54vw); max-height:none; border-top:0; border-left:2px solid var(--ul2); border-radius:8px 0 0 8px; box-shadow:-6px 0 18px #0008; z-index:3; }
+    #sheet, #card.ui { position:fixed; right:0; top:48px; bottom:calc(53px + env(safe-area-inset-bottom)); width:min(460px,54vw); max-height:none; border:1px solid var(--ul2); border-right:0; border-radius:8px 0 0 8px; box-shadow:-6px 0 18px #0008; z-index:3; }
     #card.ui { bottom:auto; max-height:calc(100dvh - 48px - 53px - env(safe-area-inset-bottom)); }
   }
   /* ---- ชิ้นส่วนในแผง ---- */

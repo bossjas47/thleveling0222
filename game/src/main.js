@@ -908,7 +908,8 @@ function drawCave(c) {
   ctx.font = `600 ${12 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)";
   ctx.strokeText("ทางออก", ex, ey - er); ctx.fillStyle = "#bfe0ff"; ctx.fillText("ทางออก", ex, ey - er);
   const boss = act.monsters.find(m => m.beast), t = C.inst && C.inst.spec ? "สนามประลอง · กำลังดูการดวล" : C.inst && C.inst.tag === "arena" ? `สนามประลอง · ${duel && performance.now() < duel.t0 ? `เริ่มใน ${Math.ceil((duel.t0 - performance.now()) / 1000)}` : "สู้!"} · แพ้ไม่ตาย ของไม่ตก` : act.trial ? trialText(act) : `${C.name} ชั้น ${C.floor}${C.theme ? ` (${C.theme})` : ""} · ${C.won ? "ผู้เฝ้าล้มแล้ว" : boss ? "ผู้เฝ้าอยู่สุดลานทางเหนือ" : "ผู้เฝ้ายังไม่กลับมา"}`;
-  ctx.textBaseline = "top"; ctx.strokeText(t, W / 2, 52 * dpr); ctx.fillStyle = "#e6d4ff"; ctx.fillText(t, W / 2, 52 * dpr);
+  const mb = $("mine"), cb = $("cave"), ob = mb.style.display === "block" ? mb : cb, ty = Math.max(52, ob.offsetWidth && Math.abs(ob.offsetLeft + ob.offsetWidth / 2 - W / dpr / 2) < ob.offsetWidth / 2 + 120 ? ob.offsetTop + ob.offsetHeight + 6 : 0) * dpr;   // ไม่ให้ชื่อชั้นไปซ่อนหลังปุ่มออก/ขุด
+  ctx.textBaseline = "top"; ctx.strokeText(t, W / 2, ty); ctx.fillStyle = "#e6d4ff"; ctx.fillText(t, W / 2, ty);
 }
 // บอสเกตตามแรงค์: A = ออร์กยักษ์จอมเวท (A+) หรือเอลฟ์จักรพรรดิน้ำแข็ง สลับกัน · S = อัศวินสีเลือด · ลูกสมุนในห้องตามบอส
 const BOSS_TIP = { orcmage: "วงเขียวคือเสาเวทกับลูกไฟ ออกจากวงก่อนลง มันจะถอยรักษาระยะ เลือดน้อยจะวาร์ปหนี", iceemp: "ฆ่าองครักษ์เอลฟ์ก่อน (มันยิงดักทางและรักษาจักรพรรดิ) วงฟ้าทำให้เดินช้า ระวังมันวาร์ปมาฟันข้างหลัง", bloodknight: "แรงค์ S: ฟันโลหิตง้างสั้นมาก ดูดเลือดฟื้นตัว พุ่งชาร์จเป็นแนววงแดง หลบด้านข้าง",
@@ -2567,7 +2568,7 @@ function marketPage(body, B, h, p) {   // ตลาดผู้เล่น: ซ
   const mine = M.list.filter(l => l.by === me), others = M.list.filter(l => l.by !== me), chips = el("div", "gchips"); body.appendChild(chips);
   ["ซื้อ", "ลงขาย", `ของที่วางขาย (${mine.length})`].forEach((t, i) => chips.appendChild(btn(t, () => { mkTab = i; rr(); }, { on: mkTab === i })));
   if (mkTab === 0) {
-    if (!others.length) body.appendChild(el("div", "gnote", "ยังไม่มีใครวางขาย"));
+    if (!others.length) { body.appendChild(el("div", "gnote", "ยังไม่มีใครวางขาย · ลงของเราขายก่อนได้")); body.appendChild(goBtn("ลงขายของเรา", () => { mkTab = 1; rr(); })); }
     for (const l of others.slice().sort((a, b) => b.it.q - a.it.q || a.price - b.price)) {
       body.appendChild(mkCard(l.it, `${nf(l.price)} ทอง · ${sim.nations[l.by] ? sim.nations[l.by].name : "?"}`));
       const off = B.gold < l.price ? `ทองไม่พอ ขาดอีก ${nf(l.price - B.gold)}` : B.items.length >= 30 ? "กระเป๋าเต็ม (30 ชิ้น)" : false;
@@ -2962,9 +2963,9 @@ function openTab(k, s) {
         if (!sv) d.appendChild(btn(`สำรวจ ${ic("gold")}${SURVEY_COST}`, () => order({ type: "survey", nation: me, x: R.x, y: R.y }, say(r => r.under ? `พบ${r.name}ใต้ดิน เหมืองเหล็กขั้น 2 ในพื้นที่นี้ขุดได้` : "ใต้ดินพื้นที่นี้ไม่มีแร่")), { cls: "go", off: nat.gold < SURVEY_COST && "ทองไม่พอ" }));
       }
     } else if (sub === "up") {
-      sec("up", "อัปเกรด", `อัปเกรดได้ถึงระดับ 3 · ต้องมียศ${RULER[1].name}ขึ้นไป · ระดับ 3 ต้องค้นคว้า "${TECH.architecture.name}" ก่อน`);
+      sec("up", "อัปเกรด", `อัปเกรดได้ถึงระดับ 3 · ระดับ 3 ต้องค้นคว้า "${TECH.architecture.name}" ก่อน`);
       const mine = sim.buildings.filter(b => b.nation === me && UPGRADABLE[b.type]).sort((x, y) => x.type.localeCompare(y.type) || lv(y) - lv(x));
-      if (!mine.length) empty("ยังไม่มีสิ่งก่อสร้างที่อัปเกรดได้");
+      if (!mine.length) { empty("ยังไม่มีสิ่งก่อสร้างที่อัปเกรดได้ · สร้างก่อนแล้วกลับมาที่นี่"); add(btn("ไปหน้าสร้าง", () => openTab(k, "new"), { cls: "go" })); }
       for (const b of mine.slice(0, 60)) {
         const c = upCost(b), L = lv(b), why = rk < 1 ? `ต้องยศ${RULER[1].name}` : L === 2 && !knows(nat, "architecture") ? `ต้องวิจัย${TECH.architecture.name}` : lack(c);
         const a = row(`<img class="pic" src="${thumb(b.kind)}" alt="">`, `${bname(b.kind)} ${stars(L)}`, L >= 3 ? "ระดับสูงสุดแล้ว" : `${UPTEXT[b.type]}${b.hp !== undefined ? " · เสียหาย" : ""}`, L < 3 ? `<div class="cost">${costChips(c)}</div>` : "");
@@ -2979,7 +2980,7 @@ function openTab(k, s) {
       grp([[`${ic("auto")}สร้างบ้าน·ไร่เอง: ${nat.autoBuild ? "เปิด" : "ปิด"}`, () => order({ type: "policy", nation: me, autoBuild: !nat.autoBuild }, again), nat.autoBuild],
         [`${ic("auto")}ผู้ช่วย AI: ${AI_MODES[aiMode(nat)]}`, () => order({ type: "policy", nation: me, ai: (aiMode(nat) + 1) % 3 }, again), aiMode(nat) > 0]]);
     } else {
-      sec("build", "สร้าง", "กด สร้าง แล้วแตะช่องว่างในเขตแดน (เส้นสีรอบเมือง) ชาวบ้านจะมาสร้างเอง · เลขสีทองมุมซ้ายคือจำนวนที่มีแล้ว · ระดับเมืองสูงขึ้น (แท็บปกครอง หน้าระดับเมือง) และวิทยาการปลดล็อกสิ่งก่อสร้างเพิ่ม", chip("crown", RULER[rk].name, "ยศของคุณ"));
+      sec("build", "สร้าง", "กด สร้าง แล้วแตะช่องว่างในเขตแดน (เส้นสีรอบเมือง) ชาวบ้านจะมาสร้างเอง · เลขสีทองมุมซ้ายคือจำนวนที่มีแล้ว · บางอย่างต้องค้นคว้าวิทยาการก่อน");
       const locked = [];
       const card = (kind, d, lock) => {
         const mine = sim.buildings.filter(b => b.nation === me && b.kind === kind && b.type !== "gone"), own = mine.length, cost = { wood: d.wood, stone: d.stone || 0, gold: d.gold || 0 }, why = lock || lack(cost), ok = "b" + kind;

@@ -22,7 +22,7 @@ const CSS = `
 #hudbag { color:var(--sd); } #hudbag b { color:var(--sg); }
 #bHunt, #leave { border-radius:4px; background:linear-gradient(180deg, color-mix(in srgb, var(--a3) 95%, transparent), color-mix(in srgb, var(--a1) 95%, transparent)); border:1px solid var(--sl); box-shadow:inset 0 1px 0 color-mix(in srgb, var(--a7) 30%, transparent); color:var(--st); }
 #bHunt { border-color:var(--sg); color:#ffe9a8; } #bHunt:active, #leave:active { transform:translateY(1px); background:var(--s3); }
-.rbtn .bd, #bHunt .bd, #hmtabs .bd, .hm-tile .bd { border-radius:4px; background:#d8414a; border:1px solid var(--a0); }
+.rbtn .bd, #bHunt .bd, #hmtabs .bd, .hm-tile .bd { border-radius:4px; background:#c2323b; border:1px solid var(--a0); }
 #stage > #mini { border-radius:4px; border:1px solid var(--sl); box-shadow:none; } #stage > #minilab { color:var(--sc); background:color-mix(in srgb, var(--a0) 80%, transparent); border-radius:0 0 4px 4px; }
 #cave { border-radius:4px; background:linear-gradient(180deg,#f5c85a,#b8892a); color:var(--a1); border:1px solid var(--a0); box-shadow:none; font-weight:800; text-align:center; }
 .rbtn { background:radial-gradient(circle at 34% 30%, var(--a4), var(--a2) 72%); border:1px solid var(--sc); box-shadow:0 3px 8px #000a; }
@@ -118,7 +118,7 @@ body #hmtabs button[aria-pressed="true"] .tl { color:var(--a9); } #hmtabs button
 .hm-go:disabled { background:var(--a2); border-color:var(--a3); color:var(--ink2); box-shadow:none; }
 header.ui { background:linear-gradient(180deg,var(--a3),var(--a1)); border-bottom:1px solid var(--sl); box-shadow:0 2px 10px color-mix(in srgb, var(--a5) 25%, transparent); }
 #ctl.ui { background:var(--a0); }
-#sheet, #card.ui { background:linear-gradient(180deg,var(--a2),var(--a1)); border-top:1px solid var(--sc); border-radius:8px 8px 0 0; box-shadow:0 -4px 16px color-mix(in srgb, var(--a5) 25%, transparent); }
+#sheet, #card.ui { background:linear-gradient(180deg,var(--a2),var(--a1)); border-top:1px solid var(--sc); border-radius:8px 8px 0 0; box-shadow:0 -4px 16px #0008; }
 #card h2 { background:var(--a2); border-radius:8px 8px 0 0; border-bottom:1px solid var(--sl); }
 #tabs { background:linear-gradient(180deg,var(--a2),var(--a0)); border-top:1px solid var(--sl); }
 #ctl #tabs button { border-radius:4px; }
@@ -283,6 +283,23 @@ body #pickhd { height:auto; }
   body.sheeton #guide { right:calc(min(460px,54vw) + 8px); }
   body.sheeton #toast { left:calc((100vw - min(460px,54vw)) / 2); max-width:calc(100vw - min(460px,54vw) - 16px); white-space:normal; }
 }
+
+/* ---------- รอบตรวจในเกม: เกต แผ่นเมือง การ์ดไม่ซ้อน ---------- */
+#cave { background:var(--a5); color:var(--a0); }
+#mine { background:var(--a2); color:var(--ink); border:1px solid var(--a4); border-radius:4px; box-shadow:none; font-weight:700; text-align:center; min-height:var(--hit); }
+.bcard { background:var(--a2); border:0; } .bcard .chip, .cost .chip { background:none; border:0; padding:0 4px 0 0; height:22px; }
+.bcard .pic { box-shadow:none; }
+.sec.top { float:right; margin:0 0 4px 8px; } .sec.top + .bgroup { margin-top:6px; }
+@media (orientation:landscape) and (max-height:500px) {
+  #sheet.cg:not(:has(#pills:empty)) #cgrp button[aria-pressed="true"]:not(.x) span { display:none; }
+  #sheethd:not(:has(#pills:empty)) #sheettitle { display:none; } #sheethd #pills { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } #sheethd #pills button { flex:none; }
+  #sheet.cg #pills { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } #sheet.cg #pills::-webkit-scrollbar { display:none; }
+  #sheet.cg #ctl #pills button, #sheet.cg #pills button { flex:none; padding:0 7px; }
+}
+
+.hm-h { letter-spacing:0; }
+:focus-visible { outline:2px solid var(--a7); outline-offset:2px; } canvas:focus-visible, #stage:focus-visible { outline:none; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; } }
 `;
 export function sysInit(stage) {
   document.addEventListener("click", e => { const t = e.target.closest && e.target.closest(".hm-h small, .gnote, .hm-card > p, .skhd > div > small"); if (t) t.classList.toggle("open"); });
