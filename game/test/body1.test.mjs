@@ -7,7 +7,7 @@ let fails = 0; const ok = (c, t) => { if (!c) { fails++; console.log("FAIL", t);
 const s = createSim(generateWorld()), inp = (o = {}) => ({ mx: 0, my: 0, attack: false, skill: false, potion: false, path: -1, ...o });
 const mk = (fat = true) => { const a = ACT.createAction(s); const p = s.people.find(q => q.alive && q.nation === 5); p.cls = "sword"; p.lvl = 30; p.xp = 0; a.onSlay = () => {}; ACT.enter(a, p); a.fat = fat; a.monsters.length = 0; return a; };
 // ค่าใช้และพละกำลัง
-{ const bag = { h: { st: { str: 0 } } }; ok(BD.fatCost(bag, "atk") === 4 / 3 && BD.fatCost(bag, "dash") === 5, "ค่าใช้พื้นฐาน"); bag.h.st.str = 100; ok(Math.abs(BD.fatCost(bag, "dash") - 4) < 1e-9, "พละกำลัง 100 ลด 20%"); bag.h.st.str = 999; ok(BD.fatCost(bag, "dash") === 2.5, "ลดสูงสุด 50%"); }
+{ const bag = { h: { st: { str: 0 } } }; ok(BD.fatCost(bag, "atk") === 4 / 3 && BD.fatCost(bag, "dash") === 3, "ค่าใช้พื้นฐาน"); bag.h.st.str = 100; ok(Math.abs(BD.fatCost(bag, "dash") - 2.4) < 1e-9, "พละกำลัง 100 ลด 20%"); bag.h.st.str = 999; ok(BD.fatCost(bag, "dash") === 1.5, "ลดสูงสุด 50%"); }
 // ตีแล้วหลอดลด · หมดแล้วตีช้าลงครึ่ง · ยืนนิ่ง 1 วิแล้วฟื้น 25/วิ
 { const a = mk(), p = a.hero; let n = 0, t = 0; a.st = 100; while (t < 60 && a.st >= 4) { const c0 = a.atkCd; p.hp = 1e9; ACT.update(a, 0.02, inp({ attack: true })); if (a.atkCd > c0 + 0.05) n++; t += 0.02; }
   ok(n >= 60 && n <= 90, `ตีได้ ${n} ครั้งก่อนหมดแรง (หลอด 100 ครั้งละ 4)`);
@@ -16,7 +16,7 @@ const mk = (fat = true) => { const a = ACT.createAction(s); const p = s.people.f
   ok(cdTired > cdFull * 1.8, `หมดแรงตีช้าลง (${cdFull.toFixed(2)} → ${cdTired.toFixed(2)} วิ)`);
   a.st = 0; a.swing = 0; for (let i = 0; i < 15; i++) ACT.update(a, 0.02, inp()); ok(a.st < 1, "ยืนนิ่งยังไม่ถึง 0.4 วิ ยังไม่ฟื้น"); for (let i = 0; i < 100; i++) ACT.update(a, 0.02, inp()); ok(a.st > 65 && a.st < 85, `ยืนนิ่งต่ออีก 2 วิ ฟื้น ${a.st.toFixed(0)}`);
   a.st = 50; for (let i = 0; i < 100; i++) ACT.update(a, 0.02, inp({ mx: 1 })); ok(a.st > 60 && a.st < 80, `เดินอยู่ฟื้นช้ากว่ายืนนิ่ง (${a.st.toFixed(0)})`);
-  a.st = 2; const x0 = p.x; ACT.update(a, 0.02, inp({ dash: true, mx: 1 })); ok(!(a.dashT > 0) && a.st >= 1.9, "แรงไม่พอ แดชไม่ได้"); a.st = 100; a.dashCd = 0; a.mp = 1e6; ACT.update(a, 0.02, inp({ dash: true, mx: 1 })); ok(a.st <= 95.01, `แดชใช้แรง 15 (เหลือ ${a.st})`); }
+  a.st = 2; const x0 = p.x; ACT.update(a, 0.02, inp({ dash: true, mx: 1 })); ok(!(a.dashT > 0) && a.st >= 1.9, "แรงไม่พอ แดชไม่ได้"); a.st = 100; a.dashCd = 0; a.mp = 1e6; ACT.update(a, 0.02, inp({ dash: true, mx: 1 })); ok(a.st <= 97.01, `แดชใช้แรง 3 (เหลือ ${a.st})`); }
 // ชุดทดสอบเก่า (ไม่เปิดระบบ): ไม่เสียแรง
 { const a = mk(false); a.st = 100; for (let i = 0; i < 200; i++) ACT.update(a, 0.02, inp({ attack: true })); ok(a.st === 100, "ไม่เปิดระบบ = ไม่เสียแรง"); }
 // ร่างกาย

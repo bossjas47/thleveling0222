@@ -153,7 +153,7 @@ function give(a, it) {
 export const itemScore = it => itemStat(it, "atk") * 3 + itemStat(it, "def") * 4 + itemStat(it, "hp") * 0.5 + extraScore(it);
 export const itemText = it => { const sp = spOf(it); return [RARITY[it.q] ? `แรงค์ ${RARITY[it.q].short}` : "", it.up ? `ตีบวก +${it.up}` : "", itemStat(it, "atk") ? `โจมตี +${itemStat(it, "atk")}` : "", itemStat(it, "def") ? `กันภัย +${itemStat(it, "def")}` : "", itemStat(it, "hp") ? `ชีวิต +${itemStat(it, "hp")}` : "", ...fxLines(it), sp ? `★${sp.name}` : "", BL.elOf(it) ? `ธาตุ${BL.elOf(it).name} (ท่า ${BL.elOf(it).art.name})` : "", it.gem ? `ฝัง${GEMS[it.gem][0]}` : "", it.set !== undefined ? `ชุด${SETS[it.set].name}` : ""].filter(Boolean).join(" · "); };
 export const maxHp = (a, p) => Math.round((CLASSES[p.cls].hp + 150 + (p.lvl - 1) * 30 + a.bag.armor * 12 + eqStat(a, "hp")) * 1.3 * PATHS[p.nation].hp * heroMul(a.sim.nations[p.nation]) * (perk(a.sim.nations[p.nation], 90) ? 1.15 : 1) * M(a, p).hp);
-export const xpNeed = lvl => Math.round(60 * Math.pow(lvl, 1.9));
+export const xpNeed = lvl => Math.round(lvl <= 20 ? 60 * Math.pow(lvl, 1.9) : 60 * Math.pow(20, 1.9) * Math.pow(lvl / 20, 1.4));      // เลเวล 20 ขึ้นไปโตช้าลง (เดิมยกกำลัง 1.9 ตลอด ฟาร์มช่วงหลังช้าเกิน)
 // ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
 // XP จากบอส: บอสทั่วไปไม่เกิน 30% ของหลอดเลเวล · บอสโลกได้ตามดาเมจที่ลง (ครบ 10 ล้านได้เต็ม) สูงสุด 15% ของหลอด
 export const GATE_XP = 0.7;        // มอนธรรมดาในเกตให้ XP และทอง 70% (เกตมีมอนเป็นร้อยตัว ไม่งั้นเคลียร์รอบเดียวขึ้น 2–4 เลเวล) · บอสเกตไม่ลด
