@@ -415,7 +415,6 @@ export function realmCommand(s, nat, cmd, api) {
       const b = s.buildings[cmd.building];
       if (!b || b.nation !== nat.id || !UPGRADABLE[b.type]) return fail("อัปเกรดสิ่งก่อสร้างนี้ไม่ได้");
       const k = lv(b); if (k >= 3) return fail("ระดับสูงสุดแล้ว");
-      if (rulerRank(nat) < 1) return fail(rankNeed(1));
       if (k === 2 && !knows(nat, "architecture")) return fail(`ระดับ 3 ต้องค้นคว้า "${TECH.architecture.name}" ก่อน`);
       const c = upCost(b);
       if (nat.wood < c.wood) return fail(`ไม้ไม่พอ ต้องใช้ ${c.wood}`);

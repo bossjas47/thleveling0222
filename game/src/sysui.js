@@ -205,12 +205,26 @@ header.ui { background:linear-gradient(180deg,#12244a,#070d1c); border-bottom:1p
   #loginbox h1 { grid-column:1 / -1; padding:8px 16px 7px !important; font-size:19px !important; } #loginbox h1 small { display:inline !important; margin-left:10px; }
   #loginbox > p { grid-column:1 / -1; margin:0 12px !important; min-height:0 !important; } #loginbox p:empty { display:none; }
   #loginbox button { min-height:46px !important; } #loginbox > #lgo { grid-column:1 / 3; margin-left:12px !important; } #loginbox > #lsolo { margin-right:12px !important; } #loginbox > #lcont { grid-column:1 / -1; margin:0 12px !important; }
-  #pickbox { max-width:780px !important; } #pick h1 { padding:8px 90px 7px 14px !important; font-size:16px !important; }
-  #picklist { grid-template-columns:1fr 1fr; gap:6px 8px !important; padding:4px 10px 10px !important; } #picklist button { min-height:46px !important; padding:7px 12px !important; } #picklist button.cancel, #picklist > :not(button) { grid-column:1 / -1; }
-  #pickdesc { padding:6px 14px 2px !important; font-size:12.5px !important; }
 }
 /* ป้ายใต้ปุ่มกลมริมซ้าย: ชิดขอบปุ่มแทนกึ่งกลาง ไม่ให้ตัวหนังสือล้นขอบจอ */
 .rbtn::after { left:0 !important; transform:none !important; } #stage.lefty .rbtn::after { left:auto !important; right:0; }
+
+/* ---------- ปรับปรุง UI รอบ 5: หน้าต่างรายการเลือก ออกแบบใหม่ทั้งหมด ----------
+   เดิม: กล่องแคบกลางจอ ปุ่มเม็ดยาเรียงลงมาแถวเดียว ต้องเลื่อน · ใหม่: แผงกว้าง หัวเตี้ย ตัวเลือกเป็นการ์ดเรียงหลายคอลัมน์ เห็นครบในจอเดียว
+   ตัวเลือกที่กดไม่ได้เป็นแถบข้อมูลเรียบ ๆ ไม่ใช่ปุ่ม · ปิดด้วย × หรือแตะนอกแผง (ไม่มีแถว "ยกเลิก" กินที่) */
+body #pick { padding:10px 14px !important; background:rgba(3,7,16,.74) !important; }
+body #pickbox { max-width:900px !important; width:100%; border-radius:8px !important; background:linear-gradient(180deg,#0c1a34,#070e1e) !important; border:1px solid #2b4a7e !important; box-shadow:0 0 0 1px #000, 0 18px 50px #000 !important; outline:0 !important; }
+body #pick h1 { padding:9px 100px 8px 16px !important; font-size:16px !important; line-height:1.25 !important; color:#eaf3ff !important; background:linear-gradient(90deg,#16356a,#0b1832 70%) !important; border-bottom:1px solid #2b4a7e !important; letter-spacing:0 !important; }
+body #pickhd { top:5px !important; right:8px !important; gap:6px !important; } body #pickhd button { width:34px !important; height:34px !important; min-height:0 !important; border-radius:6px !important; font-size:17px !important; padding:0 !important; }
+body #pickdesc { padding:8px 16px 0 !important; font-size:12.5px !important; line-height:1.45 !important; color:#9fb4d6 !important; }
+body #picklist { grid-template-columns:repeat(auto-fill,minmax(232px,1fr)) !important; gap:8px !important; padding:10px 12px 12px !important; }
+body #picklist button { display:block; min-height:56px !important; padding:8px 12px 9px 13px !important; text-align:left; border-radius:6px !important; background:#10223f !important; border:1px solid #25426f !important; border-left:3px solid #4aa3ff !important; box-shadow:none !important; color:#eaf3ff !important; line-height:1.3 !important; font-size:14px !important; font-weight:600; }
+body #picklist button b { display:block; font-size:14.5px !important; font-weight:800; color:#fff; } body #picklist button span { display:block; margin-top:3px !important; font-size:12px !important; font-weight:400; line-height:1.4; color:#a9bcda !important; }
+body #picklist button:active { background:#1a3564 !important; transform:translateY(1px); }
+body #picklist button.go, body #picklist button.up { border-left-color:#5fd38a !important; background:#0f2f24 !important; }
+body #picklist button:disabled { background:transparent !important; border-color:#172846 !important; border-left-color:#2a3d5e !important; color:#8ea2c2 !important; } body #picklist button:disabled b { color:#9fb0cc; font-weight:700; } body #picklist button:disabled span { color:#7f93b3 !important; }
+body #picklist button.cancel { display:none !important; }
+@media (max-width:520px) { body #picklist { grid-template-columns:1fr !important; } }
 `;
 export function sysInit(stage) {
   const st = document.createElement("style"); st.id = "sysui"; st.textContent = CSS; document.head.appendChild(st);

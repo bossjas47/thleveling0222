@@ -12,7 +12,7 @@ export const DUNGEON_FLOORS = 10, TOWN_RADIUS = 18, TOWER_RANGE = 7;
 // ระดับภัย: เพิ่มปีละ 1 ตลอดฤดูกาล สัตว์ประหลาดทั้งโลกแกร่งขึ้นตาม (ฝูงบุกเมือง จอมอสูร บอสโลก ผู้เฝ้าดันเจี้ยน และสัตว์ป่านอกเมือง)
 export const threat = s => Math.max(1, Math.floor((s.t - s.realm.t0) / YEAR) + 1);
 export const raidLvl = s => Math.min(24, 1 + Math.floor(threat(s) / 2));
-export const townLimit = rank => Math.max(0, rank - 1);              // เจ้าแคว้น 1 เมือง ราชา 2 จักรพรรดิ 3
+export const townLimit = () => 3;                                        // เมืองรองสร้างได้ 3 เมืองตั้งแต่ต้น ไม่ล็อกตามระดับเมือง
 export const hasSiege = (s, nat) => s.buildings.some(b => b.nation === nat.id && b.type === "siege");
 
 // หาช่องเดินได้ที่ใกล้จุดที่ต้องการที่สุด และไม่อยู่ในเขตแดนของประเทศใด (วนออกเป็นวง ไม่ใช้เลขสุ่ม)
