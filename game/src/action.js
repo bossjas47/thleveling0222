@@ -158,6 +158,7 @@ export const WILD_UP = [0, 0.6, 0.8, 1];      // มอนในแผนที�
 export const xpNeed = lvl => Math.round(lvl <= 20 ? 60 * Math.pow(lvl, 1.9) : 60 * Math.pow(20, 1.9) * Math.pow(lvl / 20, 1.4));      // เลเวล 20 ขึ้นไปโตช้าลง (เดิมยกกำลัง 1.9 ตลอด ฟาร์มช่วงหลังช้าเกิน)
 // ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
 // XP จากบอส: บอสทั่วไปไม่เกิน 30% ของหลอดเลเวล · บอสโลกได้ตามดาเมจที่ลง (ครบ 10 ล้านได้เต็ม) สูงสุด 15% ของหลอด
+export const MOB_GANG = 4, PACK_K = 0.08, PACK_MAX = 0.4;   // รุมตีพร้อมกันสูงสุด · สัตว์ป่า: ลดดาเมจ 8% ต่อศัตรูในระยะ 3 ช่อง สูงสุด 40%
 export const DG_BOSS_DMG = 0.7;   // บอสในดันทุกแบบ (เกต หอคอย เรด ซาก ผู้เฝ้าถ้ำ) ตีเบาลง 30% · ไม่รวมจักรพรรดิมด
 export const GATE_XP = 0.7;        // มอนธรรมดาในเกตให้ XP และทอง 70% (เกตมีมอนเป็นร้อยตัว ไม่งั้นเคลียร์รอบเดียวขึ้น 2–4 เลเวล) · บอสเกตไม่ลด
 export const MOB_XP = 1.96;      // ประสบการณ์จากมอนทั่วไป ×1.4
@@ -1369,6 +1370,9 @@ function hurtHero(a, m) {
   if (m.id !== undefined && cloaked(a, m) && a.events.length < 60) a.events.push({ type: "dark", x: m.x, y: m.y, size: 0.6 });      // มอนล่องหนลงมือ: เห็นแค่ควันวูบตรงที่มันอยู่
   if (m.id !== undefined) m.hitH = a.now;                     // ตัวที่ตีจักรพรรดิ: ลูกน้องเล็งก่อน
   if (a.dashT > 0 || a.evadeT > a.now) return;                // กำลังแดช (และหลบพลิ้วหลังแดช): หลบได้หมด                           // กำลังแดช: หลบได้หมด
+  if (a.cave && m.id !== undefined && !m.pvp && !m.inst && !m.beast && !BOSSY[m.kind]) {     // ในดัน: มอนธรรมดารุมตีผู้กล้าพร้อมกันได้ไม่เกิน MOB_GANG ตัว ตัวที่เหลือรอจังหวะ (บอสไม่นับ)
+    const A = a.atkers || (a.atkers = new Map()); for (const [k, t] of A) if (a.now - t > 1.5 || t > a.now) A.delete(k);
+    if (!A.has(m.id) && A.size >= MOB_GANG) { m.cd = Math.max(m.cd || 0, 0.5); return; } A.set(m.id, a.now); }
   if (TRN.pryPre(a, m, TK)) return;                   // ปัดป้อง Lv2+: กดโจมตีพอดีปัดได้แน่นอน · โอกาสรวม ×1.5
   const p = a.hero, gsp = gearBonus(a.bag).sp;
   if (a.buff.stealth > 0 || BK.miss(a, m)) return;   // หายตัวอยู่ ศัตรูตีไม่โดน · ม่านราตรี: ศัตรูในม่านตีพลาด
@@ -1389,6 +1393,7 @@ function hurtHero(a, m) {
   }
   if (gsp.dodge && a.rand() < gsp.dodge) { say(a, p.x, p.y - 1.2, "หลบ!", "#bfe8ff"); return; }                         // รองเท้า: ก้าวสายลม
   let dmg = Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) - a.bag.armor - eqStat(a, "def")));
+  if (PATHS[p.nation].id === "beast" && !m.pvp) { let k = 0; for (const o of a.monsters) if (o.hp > 0 && Math.hypot(o.x - p.x, o.y - p.y) < 3) k++; if (k) dmg = Math.max(1, Math.round(dmg * (1 - Math.min(PACK_MAX, PACK_K * k)))); }   // สัญชาตญาณฝูง (สัตว์ป่า): ยิ่งโดนล้อมยิ่งถึก
   if (a.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.2));
   if (a.rbRed && a.rbRed.t > a.now) dmg = Math.max(1, Math.ceil(dmg * (1 - a.rbRed.k)));      // หินรูนบอส: ประตูผนึก · ผิวหินผา
   if (a.buff.icearmor > 0) { dmg = Math.ceil(dmg * 0.65); freeze(m, 1.2); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); }
