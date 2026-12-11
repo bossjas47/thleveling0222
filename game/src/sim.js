@@ -444,14 +444,14 @@ function forageJob(s, p) {
 
 function woodJob(s, p) {
   // ตัดไม้ในป่า ถ้าไม่มีป่าให้เก็บกิ่งไม้และไม้พุ่มตามทุ่งหรือทะเลทราย ได้น้อยกว่า
-  if (gather(s, p, "wood", 40, T.FOREST, 1) || gather(s, p, "wood", 8, T.GRASS, 0.4)
+  if (gather(s, p, "wood", 40, T.FOREST, 1) || gather(s, p, "wood", 90, T.FOREST, 1, 40, 30000) || gather(s, p, "wood", 8, T.GRASS, 0.4)
     || gather(s, p, "wood", 8, T.DESERT, 0.4)) return;
   p.wait = 60;
 }
 
-function gather(s, p, job, radius, kind, rate) {
-  const i = ringSearch(s, Math.floor(p.x), Math.floor(p.y), 1, radius, i => s.world.tile[i] === kind && s.bgrid[i] < 0);
-  if (i < 0 || !goTo(s, p, i, "go")) return false;
+function gather(s, p, job, radius, kind, rate, minR = 1, cap) {
+  const i = ringSearch(s, Math.floor(p.x), Math.floor(p.y), minR, radius, i => s.world.tile[i] === kind && s.bgrid[i] < 0);
+  if (i < 0 || !goTo(s, p, i, "go", cap)) return false;
   setJob(s, p, job); p.rate = rate;
   return true;
 }
@@ -475,9 +475,12 @@ function finishWork(s, p, season) {
   } else if (p.job === "post") {
     const b = s.buildings[p.bld]; if (b && b.worker === p.id) b.worker = 0; p.bld = -1;
   } else if (p.job === "wood") {
-    const i = p.target;
-    p.carry = { kind: "wood", amt: Math.max(1, Math.round(CFG.WOOD_YIELD * p.rate)) };
+    const i = p.target, n = s.world.n, dt = dropTile(s, p), far = hyp(p.x - dt % n - 0.5, p.y - ((dt / n) | 0) - 0.5);
+    const total = (p.acc | 0) + Math.max(1, Math.round(CFG.WOOD_YIELD * p.rate));
     if (s.world.tile[i] === T.FOREST && --s.forestHp[i] === 0) { s.world.tile[i] = T.GRASS; s.dirty.push(i); }
+    // ป่าอยู่ไกลจากคลัง: ตัดต่ออีกหลายต้นแล้วค่อยแบกกลับทีเดียว (ทุก 10 ช่อง +1 รอบ สูงสุด +4) · เดิมตัด 1 รอบแล้วเดินกลับ จึงเห็นแต่เดินไปมา
+    if (p.rate >= 1 && (p.wl | 0) < Math.min(4, Math.floor(far / 10))) { p.wl = (p.wl | 0) + 1; p.acc = total; setJob(s, p, null); if (gather(s, p, "wood", 6, T.FOREST, 1)) return; }
+    p.carry = { kind: "wood", amt: total }; p.wl = 0; p.acc = 0;
   }
   setJob(s, p, null);
   if (p.carry) { if (!goTo(s, p, dropTile(s, p), "return")) { p.state = "idle"; p.wait = 30; } }
