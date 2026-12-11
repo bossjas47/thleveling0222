@@ -502,6 +502,61 @@ const RACE = {
 };
 const raceOf = a => RACE[idOf(a)];
 
+/* ---------- กลไกประจำเผ่า (รอบ 6): แต่ละเผ่ามีวิธีเล่นหลักคนละแบบ ไม่ใช่กดแล้วดาเมจเหมือนกันหมด ----------
+   ผู้ปลุกวิญญาณ = เก็บวิญญาณจากศพแล้วเซ่น · ชาวเงา = ตีตราเป้าให้เงารุม · ครึ่งคนครึ่งสัตว์ = ตีต่อเนื่องไม่โดนสวน
+   ชาวแมลง = พิษสะสมบนตัวศัตรูจนแตกลาม · เอลฟ์น้ำแข็ง = ความหนาวสะสมจนแข็งแล้วทุบ · เผ่ามังกร = โทสะจากการแลกหมัด
+   (อสูรเพลิงมีเกจความร้อนอยู่แล้ว) */
+export const SOUL_MAX = 10, SOUL_K = 0.01, RITE_T = 6, RITE_K = 1.3, MARK_T = 6, MARK_K = 1.15, MOMO_MAX = 10, MOMO_ATK = 0.03, MOMO_SPD = 0.012, MOMO_IDLE = 4;
+export const TOX_MAX = 8, TOX_T = 6, TOX_BOOM = 0.35, TOX_R = 2.6, CHILL_MAX = 5, CHILL_T = 5, CHILL_FZ = 1.5, WRATH_HIT = 3, WRATH_HURT = 10, WRATH_T = 6, WRATH_K = 1.3, WRATH_DR = 0.2;
+const own = a => !a.byAlly && !a.proc;
+export const SIG = {
+  necro: {
+    kill(a, K, m) { const p = a.hero; if (!p || dist(m, p) > 8 || a.soulT > a.now) return; a.souls = Math.min(SOUL_MAX, (a.souls || 0) + 1); if (a.souls === SOUL_MAX && !(a.soulSay > a.now)) { a.soulSay = a.now + 4; K.say(a, p.x, p.y - 2.8, "วิญญาณเต็ม! ร่ายสกิลเพื่อเซ่น", "#b9a8ff"); } },
+    cast(a, K) { if ((a.souls || 0) < SOUL_MAX) return; const p = a.hero; a.souls = 0; a.soulT = a.now + RITE_T; for (const u of a.allies) if (u.max) u.hp = u.max; K.say(a, p.x, p.y - 2.8, "พิธีเซ่นวิญญาณ! สกิลแรงขึ้น 30% · ลูกน้องฟื้นเต็ม", "#d8c8ff"); if (a.events.length < 60) a.events.push({ type: "soul", x: p.x, y: p.y, size: 3 }); },
+    mods(a, p, m) { m.skill *= a.soulT > a.now ? RITE_K : 1 + SOUL_K * (a.souls || 0); },
+    hud: a => (a.soulT > a.now ? ` · เซ่น ${Math.ceil(a.soulT - a.now)} วิ` : ` · วิญญาณ ${a.souls || 0}/${SOUL_MAX}`),
+  },
+  shadow: {
+    hit(a, K, m, dmg) { if (own(a)) { if (a.markM !== m && !(a.markSay > a.now)) { a.markSay = a.now + 1.5; K.say(a, m.x, m.y - 2.2, "ตราเงา: เงารุมตัวนี้แรงขึ้น 15%", "#b9a8ff"); } a.markM = m; a.markT = a.now + MARK_T; return dmg; } return a.byAlly && a.markM === m && a.markT > a.now ? dmg * MARK_K : dmg; },
+    kill(a, K, m) { if (a.markM === m) { a.markM = null; if (a.markT > a.now) mana(a, 0.03); } },
+    hud: a => (a.markM && a.markT > a.now && a.markM.hp > 0 ? ` · ตราเงา ${Math.ceil(a.markT - a.now)} วิ` : ""),
+  },
+  beast: {
+    hit(a, K, m, dmg) { if (own(a) && !(a.now - (a.momoT || -9) < 0.05)) { a.momoT = a.now; a.momo = Math.min(MOMO_MAX, (a.momo || 0) + 1); } return dmg; },
+    hurt(a, K, m, dmg) { if (dmg > 0 && a.momo) a.momo = Math.floor(a.momo / 2); return dmg; },
+    tick(a) { if (a.momo && a.now - (a.momoT || 0) > MOMO_IDLE) a.momo = 0; },
+    mods(a, p, m) { const n = a.momo || 0; if (n) { m.atk *= 1 + MOMO_ATK * n; m.speed *= 1 + MOMO_SPD * n; } },
+    hud: a => (a.momo ? ` · ไล่ล่า ${a.momo}/${MOMO_MAX}` : ""),
+  },
+  plague: {
+    hit(a, K, m, dmg) {
+      if (a.proc || m.hp <= 0) return dmg; if (a.now - (m.toxA || -9) < 0.15) return dmg; m.toxA = a.now;
+      m.tox = (m.toxT > a.now ? m.tox || 0 : 0) + 1; m.toxT = a.now + TOX_T; if (m.tox < TOX_MAX) return dmg;
+      m.tox = 0; const sv = [a.proc, a.byAlly, a.hitU], pw = K.power(a, a.hero) * TOX_BOOM; a.proc = true; a.byAlly = false; a.hitU = null;
+      for (const o of a.monsters) if (o !== m && live(o) && dist(o, m) < TOX_R) { K.hit(a, o, pw, 0, 0); if (o.hp > 0) { o.tox = Math.min(TOX_MAX - 1, (o.toxT > a.now ? o.tox || 0 : 0) + 1); o.toxT = a.now + TOX_T; } }
+      [a.proc, a.byAlly, a.hitU] = sv; K.say(a, m.x, m.y - 2.2, "พิษแตก! ลามรอบตัว", BUG); if (a.events.length < 60) a.events.push({ type: "poof", x: m.x, y: m.y, kill: 2, ang: 0 });
+      return dmg + pw;      // ตัวที่แตกโดนด้วย
+    },
+  },
+  ice: {
+    hit(a, K, m, dmg) {
+      if (!own(a) || m.hp <= 0 || m.frozen > 0) return dmg;      // ตัวที่แข็งแล้วได้โบนัสเดิมของเผ่าอยู่แล้ว (+25% และทุบผลึก)
+      if (a.now - (m.chlA || -9) < 0.15) return dmg; m.chlA = a.now; m.chl = (m.chlT > a.now ? m.chl || 0 : 0) + 1; m.chlT = a.now + CHILL_T;
+      if (m.chl >= CHILL_MAX) { m.chl = 0; K.freeze(m, CHILL_FZ); K.say(a, m.x, m.y - 2.2, "หนาวจนแข็ง! ทุบได้เลย", "#9fe0ff"); }
+      return dmg;
+    },
+  },
+  dragon: {
+    hit(a, K, m, dmg) { if (own(a) && !(a.wrathT > a.now) && !(a.now - (a.wrA || -9) < 0.05)) { a.wrA = a.now; wrath(a, K, WRATH_HIT); } return dmg; },
+    hurt(a, K, m, dmg) { if (dmg > 0 && !(a.wrathT > a.now)) wrath(a, K, WRATH_HURT); return dmg; },
+    mods(a, p, m) { if (a.wrathT > a.now) { m.atk *= WRATH_K; m.skill *= WRATH_K; m.taken *= 1 - WRATH_DR; } },
+    hud: a => (a.wrathT > a.now ? ` · โทสะมังกร ${Math.ceil(a.wrathT - a.now)} วิ` : ` · โทสะ ${Math.floor(a.wrath || 0)}`),
+  },
+};
+function wrath(a, K, n) { a.wrath = (a.wrath || 0) + n; if (a.wrath < 100) return; a.wrath = 0; a.wrathT = a.now + WRATH_T; const p = a.hero; K.say(a, p.x, p.y - 2.8, "โทสะมังกร! แรงขึ้น 30% รับดาเมจลด 20%", "#ffb84a"); if (a.events.length < 60) a.events.push({ type: "levelup", x: p.x, y: p.y }); }
+const sigOf = a => SIG[idOf(a)];
+
+
 /* ---------- จุดเชื่อมที่ action.js เรียก ---------- */
 // ทุกเฟรม: ความคลั่งลดเมื่อเลิกสู้ · ความเร็วลูกน้องจากบัฟ (u.spB) และติดตัวเผ่า · ผลต่อเนื่องของเผ่า
 export function tick(a, K, p, dt) {
@@ -509,14 +564,15 @@ export function tick(a, K, p, dt) {
   const R = raceOf(a);
   for (const u of a.allies) { const f = (u.spB && u.spB.t > a.now ? u.spB.k : 1) * (R && R.allySpd ? R.allySpd(a, u) : 1), o = u.bkF || 1; if (f !== o) { u.speed *= f / o; u.bkF = f; } }
   if (R && R.tick) R.tick(a, K, p, dt);
+  const S = sigOf(a); if (S && S.tick) S.tick(a, K, p, dt);
 }
-export function mods(a, p, m) { const R = RACE[PATHS[p.nation] ? PATHS[p.nation].id : ""]; if (R && R.mods) R.mods(a, p, m); }
+export function mods(a, p, m) { const id = PATHS[p.nation] ? PATHS[p.nation].id : "", R = RACE[id], S = SIG[id]; if (R && R.mods) R.mods(a, p, m); if (S && S.mods && a.hero === p) S.mods(a, p, m); }
 // ทุกครั้งที่ตีโดน (หลังตัวคูณอื่นครบ): บอสต้านท่าซ้ำ · ผลของเผ่า · ความคลั่ง
 export function onHit(a, K, m, dmg, cx) {
   const me = !a.byAlly && !a.proc;
   if (!m.pvp && !m.pyl) {
     if (cx && cx.sid && me && K.isBoss(m)) dmg = resist(a, K, m, dmg, cx);
-    const R = raceOf(a); if (R && R.hit) dmg = Math.max(1, Math.round(R.hit(a, K, m, dmg, cx)));
+    const R = raceOf(a), S = sigOf(a); if (R && R.hit) dmg = Math.max(1, Math.round(R.hit(a, K, m, dmg, cx))); if (S && S.hit) dmg = Math.max(1, Math.round(S.hit(a, K, m, dmg, cx)));
   }
   if (me && furyRace(a) && !(a.now - (a.fuT === undefined ? -9 : a.fuT) < 0.05)) { a.fuT = a.now; fury(a, FURY_HIT); }   // ตีโดน +4 (ท่าเดียวโดนหลายตัวนับครั้งเดียว)
   return dmg;
@@ -529,16 +585,16 @@ function resist(a, K, m, dmg, cx) {
   if (on) { m.rsI = a.now + RESIST_T; if (!(m.rsSay > a.now)) { m.rsSay = a.now + 2; K.say(a, m.x, m.y - 2.8, "ต้านท่าซ้ำ −20%", "#b9c4d8"); } }
   return on ? Math.round(dmg * RESIST_K) : dmg;
 }
-export function onKill(a, K, m) { if (m.pvp || m.pyl) return; const R = raceOf(a); if (R && R.kill) R.kill(a, K, m); }
+export function onKill(a, K, m) { if (m.pvp || m.pyl) return; const R = raceOf(a), S = sigOf(a); if (R && R.kill) R.kill(a, K, m); if (S && S.kill) S.kill(a, K, m); }
 // โดนตี (ก่อนหักเลือด): ผลของเผ่า · ความคลั่ง +6 · m = null เมื่อโดนผู้เล่นด้วยกัน
-export function onHurt(a, K, m, dmg) { const R = raceOf(a); if (R && R.hurt) dmg = R.hurt(a, K, m, dmg); if (dmg > 0 && furyRace(a)) fury(a, FURY_HURT); return dmg; }
+export function onHurt(a, K, m, dmg) { const R = raceOf(a), S = sigOf(a); if (R && R.hurt) dmg = R.hurt(a, K, m, dmg); if (S && S.hurt) dmg = S.hurt(a, K, m, dmg); if (dmg > 0 && furyRace(a)) fury(a, FURY_HURT); return dmg; }
 // ศัตรูที่ยืนในม่านราตรีตีพลาด 40%
 export function miss(a, m) { if (!m || m.x === undefined || !a.zones.length || !inVeil(a, m) || a.rand() >= 0.4) return false; if (a.texts.length < 30) a.texts.push({ x: m.x, y: m.y - 1.6, text: "พลาด!", color: "#c9b2ff", t: 0 }); return true; }
 export const noPoison = a => { const R = raceOf(a); return !!(R && R.noPoison); };
 // ร่างมังกรกินมานาต่อเนื่อง (d = มานาที่จะหักเฟรมนี้) · คืน true = เผ่าจัดการเอง (ไม่หักมานา ไม่คืนร่าง)
 export const drain = (a, K, p, d) => { const R = raceOf(a); return !!(R && R.drain && R.drain(a, K, p, d)); };
 // ร่ายท่าในตำราหรืออัลติสำเร็จ (หลังหักมานา): ผลของเผ่า เช่นความร้อนของอสูรเพลิง
-export function onCast(a, K, i, def) { const R = raceOf(a); if (R && R.cast) R.cast(a, K, i, def); }
+export function onCast(a, K, i, def) { const R = raceOf(a), S = sigOf(a); if (R && R.cast) R.cast(a, K, i, def); if (S && S.cast) S.cast(a, K, i, def); }
 // ท่าในตำราและอัลติไม่ใช้มานาตอนนี้ไหม (หลอมละลาย) · ข้อความต่อท้ายหลอดมานาบนจอ (ความร้อน)
 export const freeCast = a => { const R = raceOf(a); return !!(R && R.free && R.free(a)); };
-export const hud = a => { const R = raceOf(a); return R && R.hud ? R.hud(a) : ""; };
+export const hud = a => { const R = raceOf(a), S = sigOf(a); return (R && R.hud ? R.hud(a) : "") + (S && S.hud ? S.hud(a) : ""); };
