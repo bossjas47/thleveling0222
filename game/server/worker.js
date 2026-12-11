@@ -265,7 +265,8 @@ export class World extends DurableObject {
     for (const k of ["bd", "hp", "hi", "br"]) { const v = b[k] && typeof b[k] === "object" ? keep(b[k], 6000) : null; if (v) bag[k] = v; else if (old && old[k]) bag[k] = old[k]; }
     if (b.so && typeof b.so === "object") { const S = b.so, c = {}; let n = 0; for (const k of Object.keys(S.c && typeof S.c === "object" ? S.c : {})) if (n++ < 300 && S.c[k] && typeof S.c[k] === "object") c[int(k, 0, 1e9)] = soul(S.c[k]); bag.so = { n: int(S.n, 1, 1e9), tr: (Array.isArray(S.tr) ? S.tr : []).slice(0, 80).map(q => (q && typeof q === "object" ? soul(q) : null)), c }; } else if (old && old.so) bag.so = old.so;
     if (b.sw && typeof b.sw === "object") { bag.sw = {}; let n = 0; for (const k of Object.keys(b.sw)) { const it = n < 60 ? item(b.sw[k]) : null; if (it && it.slot === "weapon") { bag.sw[int(k, 1, 1e9)] = it; n++; } } } else if (old && old.sw) bag.sw = old.sw;
-    pl.saveAt = now; pl.credit = 0; pl.debit = 0;
+    { const cr = pl.credit || 0, left = (old ? old.gold || 0 : 200) + cr - (pl.debit || 0) - bag.gold; pl.credit = Math.max(0, Math.min(cr, left)); }   // สิทธิ์ทองที่ยังไม่ได้ใช้ (เช่น หินมานาที่ขุดแล้วยังไม่ขาย) เก็บไว้ถึงตอนขายจริง เดิมถูกล้างทุกครั้งที่เซฟ ขายทีหลังทองเลยหาย
+    pl.saveAt = now; pl.debit = 0;
     // ลูกน้องถาวร: ทหารเงา ศพคืนชีพ โกเลม แมลงสาบ (เก็บเฉพาะค่าที่ใช้ และจำกัดจำนวน)
     const SUM = ["shadow", "undead", "golem", "roach", "fire"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 400).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
       const o = { sum: SUM.includes(u.sum) ? u.sum : "shadow", kind: u.kind.slice(0, 16), name: String(u.name || "").slice(0, 40), max: int(u.max, 1, 2e5), dmg: clamp(Number(u.dmg) || 1, 1, 2e4), speed: clamp(Number(u.speed) || 2.5, 0.5, 8) };
