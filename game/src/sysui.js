@@ -231,6 +231,12 @@ body #picklist button.cancel { display:none; }
 .ui button.go span, #picklist button.go span { color:#1a1d24; }
 #pad .sk.lv { display:none; }
 #hud #ssbar { display:none; }
+#hmtabs .tl { font-size:0 !important; gap:0; letter-spacing:0; } #hmtabs .tl small { font-size:14px !important; opacity:1; }
+.sec.top { min-height:32px; margin-top:4px; }
+/* แผ่นเมือง: ลดชั้นนำทาง · หัวข้อแรกที่ซ้ำกับแถบย่อยไม่แสดงชื่อ · ปุ่ม ? ไปอยู่ท้ายแถบย่อย */
+#sheet.cg #sheettitle { display:none; } .sec.top > img, .sec.top > span:first-of-type { display:none; } .sec.top { margin-top:0; } .sec.top:not(:has(.chips)) { display:none; }
+#ctl #pills button.pq { margin-left:auto; flex:none; }
+#sheet { border-top-width:1px; } #pad .sk .up { animation:none; } #bAtk { color:#fff; text-shadow:0 1px 2px #000; }
 /* หน้าสถานะ: หัวเรียงแถวเดียว ไม่ทับกัน · แท็บ 4 ช่อง */
 #stw .wh { justify-content:space-between; padding:4px 4px 6px; } #stw .wh h3 { flex:none; border:0; padding:0 4px; letter-spacing:0; font-size:16px; } #stw .wh .pts { position:static; font-size:14px; padding:6px 12px; } #stw .wh h3 { order:-1; margin-right:auto; } #stw .wh .ib { position:static; } #stw * { letter-spacing:0; }
 #stw .tabs { grid-template-columns:repeat(4, minmax(0, 1fr)); } #stw .tabs .tab, #stw .act button { letter-spacing:0; font-size:14px; }

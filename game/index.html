@@ -18,7 +18,7 @@
   html,body { margin:0; height:100%; background:var(--bg); color:var(--text); overflow:hidden;
     font-family:"Chakra Petch","Bai Jamjuree","Kanit","IBM Plex Sans Thai","Sarabun","Noto Sans Thai","Leelawadee UI","Thonburi",system-ui,sans-serif; font-size:14px; line-height:1.45; }
   #wrap { display:flex; flex-direction:column; height:100%; }
-  .plate, header, #ctl, #card, #pickbox, #loginbox { background:linear-gradient(var(--p1),var(--p2)); box-shadow:inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--lo); border:1px solid var(--lo); }
+   header, #ctl, #card, #pickbox, #loginbox { background:linear-gradient(var(--p1),var(--p2)); box-shadow:inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--lo); border:1px solid var(--lo); }
   header { z-index:2; border-width:0 0 1px; padding:0; }
   i { width:11px; height:11px; display:inline-block; box-shadow:0 0 0 1px var(--lo), 0 0 0 2px #ffffff22; flex:none; align-self:center; }
   button { font:inherit; color:var(--text); background:linear-gradient(#444a3e,#2f332b); border:1px solid var(--lo); border-radius:0; padding:6px 11px; min-height:38px; cursor:pointer;
@@ -189,9 +189,9 @@
   .hm-go.green { background:linear-gradient(#6ade6a,#2a8a3a); color:#08200a; } .hm-go.blue { background:linear-gradient(var(--a7),var(--a4)); color:#fff; } .hm-go.dark { background:var(--a3); color:var(--ink); box-shadow:inset 0 1px 0 #ffffff1a; }
   .hm-go:disabled { background:var(--a3); color:#8a877c; opacity:1; font-weight:600; font-size:12px; }
   .hm-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:6px; }
-  .gsum { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } .gsum b { padding:6px 4px; border-radius:8px; background:var(--a2); border:1px solid #000; font-size:12px; font-weight:600; color:var(--ink2); text-align:center; } .gsum b em { display:block; font-style:normal; font-size:20px; font-weight:800; color:var(--a4); }
+    
   .gnote { font-size:12px; color:var(--a7); line-height:1.4; padding:0 2px; }
-  .eqgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  
   .eqs { position:relative; min-height:92px; padding:6px 3px 5px; border-radius:8px; background:var(--a2); border:1px solid #000; box-shadow:inset 0 1px 0 #ffffff12; display:grid; justify-items:center; align-content:start; gap:2px; text-align:center; color:var(--ink2); }
   .eqs img.gi, .eqs img.ic { width:40px; height:40px; float:none; margin:0; } .eqs.empty img.ic { opacity:.35; }
   .eqs .sn { font-size:12px; color:#9a958a; } .eqs .nm { font-size:12px; font-weight:700; line-height:1.15; color:var(--a4); max-width:100%; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
@@ -564,7 +564,7 @@
   .bgroup { margin:12px 2px 6px; font-size:14px; font-weight:800; color:var(--ud); letter-spacing:.02em; } .bcard .bstat { font-size:12px; line-height:1.35; color:var(--ud); } .bcard .bstat .warn { color:#ffb070; font-weight:800; }
   .bcard.locked { opacity:.8; } .bcard.locked .pic { filter:grayscale(1) brightness(.55); } .bcard.locked > b { color:var(--ud); }
   .more { flex:none; } .more button { width:100%; }
-  .lrow, .pcard, .ncard { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; padding:9px; background:linear-gradient(var(--a2),var(--a2)); border:1px solid var(--ul); border-radius:8px; }
+  .lrow, .ncard { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; padding:9px; background:linear-gradient(var(--a2),var(--a2)); border:1px solid var(--ul); border-radius:8px; }
   .lrow .pic, .lrow .face { flex:none; width:48px; height:48px; object-fit:contain; image-rendering:pixelated; border-radius:8px; background:radial-gradient(#5d7c42,#2b3a22); } .lrow .face { height:56px; width:42px; background:var(--a3); }
   .lrow .mid, .ncard .mid { flex:1 1 140px; min-width:0; display:flex; flex-direction:column; gap:3px; } .lrow .mid > b, .ncard .mid > b { font-size:14px; line-height:1.25; } .lrow .mid > small, .ncard .mid > small { font-size:12px; color:var(--ud); line-height:1.35; }
   .lrow .act { flex:none; display:flex; gap:6px; margin-left:auto; } .lrow .act button { min-height:44px; }

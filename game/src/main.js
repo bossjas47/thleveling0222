@@ -2927,6 +2927,8 @@ function openTab(k, s) {
   const sec = (icon, title, info, chips) => {
     const d = add(el("div", "sec", `${icon ? ic(icon, 20) : ""}<span>${title}</span>${chips ? `<span class="chips">${chips}</span>` : ""}`));
     if (info) { const key = k + sub + plain(title), open = infoOpen.has(key), p = el("p", "info" + (open ? " open" : ""), info), q = btn("?", () => { const o = p.classList.toggle("open"); q.setAttribute("aria-pressed", o); toggle(key, o); }, { cls: "q", on: open, tip: "อธิบาย" }); d.insertBefore(q, d.querySelector(".chips")); add(p); }
+    // หัวข้อแรกของแท็บที่มีแถบย่อยอยู่แล้ว = ซ้ำกับแถบย่อย: ซ่อนชื่อ ย้ายปุ่ม "?" ไปท้ายแถบย่อย เหลือแถวเดียวเฉพาะเมื่อมีชิปสรุป
+    if (body.firstChild === d && $("pills").children.length) { d.classList.add("top"); const q = d.querySelector("button.q"); if (q) { q.classList.add("pq"); $("pills").appendChild(q); } }
     return d;
   };
   const empty = t => add(el("div", "empty", t));
