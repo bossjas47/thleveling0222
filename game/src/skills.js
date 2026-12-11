@@ -26,6 +26,15 @@ export const DRAGON_MAX = 100;
 // เลเวลจักรพรรดิ = เลเวลอัปสะสมทุกร่าง + 1 (ร่างตายแล้วเลเวลร่างเริ่มใหม่ แต่ความก้าวหน้าของจักรพรรดิอยู่ครบ)
 export const empLv = h => (h.lvls || 0) + 1;
 
+// ---------- อัปสกิล 5 ขั้น (2.0): แทน 10 ระดับเล็ก · ระดับภายในของแต่ละขั้น = 1·2·3·6·10 ตรงกับจุดปลดแขนงเดิม (3/6/10) สูตรและแขนงเดิมจึงใช้ต่อได้
+// ขั้น 2 พลัง +15% (1 แต้ม) · ขั้น 3 แขนงแรก (2) · ขั้น 4 แขนงสอง พักสั้นลง (2) · ขั้น 5 แขนงสุดท้าย (4) · รวม 9 แต้มเท่าระบบเดิม
+export const STAGES = [1, 2, 3, 6, 10], STAGE_MAX = 5;
+export const stageOf = L => (L >= 10 ? 5 : L >= 6 ? 4 : L >= 3 ? 3 : L >= 2 ? 2 : L >= 1 ? 1 : 0);
+export const nextLv = L => (L >= SK_MAX ? SK_MAX : STAGES[stageOf(L)]);          // ระดับภายในของขั้นถัดไป (ยังไม่เรียน → 1)
+const ST_COST = [0, 1, 2, 4, 6, 10];                                              // แต้มสะสมถึงขั้น s (เรียน 1 แต้ม · ช่องแรกกับสกิลอาชีพได้ฟรี หักออกใน skSpent)
+export const stageCost = L => ST_COST[stageOf(nextLv(L))] - ST_COST[stageOf(L)]; // แต้มที่ใช้ขึ้นขั้นถัดไป
+const ST_POW = [0.8, 0.8, 0.92, 1.05, 1.25, 1.375], ST_CD = [1, 1, 1, 0.96, 0.88, 0.8];
+const snapLv = L => (stageOf(L) ? STAGES[stageOf(L) - 1] : 0);
 // เตรียมข้อมูล และแปลงความก้าวหน้าจากระบบเดิม (ความชำนาญ ตำรา) เป็นแต้มสกิลคืนให้
 // nation (ถ้าให้มา): ตำราใหม่ของเผ่ามาถึง (PATHS[n].book.v) คืนแต้มสกิลทั้งหมดให้จัดใหม่ฟรีครั้งเดียว จำไว้ใน h.bk
 export function skSync(bag, nation) {
@@ -44,6 +53,13 @@ export function skSync(bag, nation) {
   if (!Array.isArray(h.sl) || h.sl.length < 5) h.sl = freshSl();             // เซฟเก่ายาว 5 ช่อง: เติมช่องใหม่เป็น 0
   for (let i = 0; i < SL_N; i++) h.sl[i] = Math.max(0, Math.min(SK_MAX, Math.floor(Number(h.sl[i]) || 0))); h.sl.length = SL_N;
   if (h.sl[0] < 1) h.sl[0] = 1; if (h.sl[CLS] < 1) h.sl[CLS] = 1;
+  if (!h.s5) {                                         // แปลงเซฟระบบ 10 ระดับ ครั้งเดียว: ระดับ 9 ปัดขึ้นเป็นขั้น 5 · ที่เหลือปัดลงแล้วคืนแต้มส่วนเกิน · ไม่มีใครติดลบ
+    h.s5 = 1; for (let i = 0; i < SL_N; i++) if (h.sl[i] === 9) h.sl[i] = 10;
+    for (let i = 0; i < SL_N; i++) h.sl[i] = snapLv(h.sl[i]);
+    if (h.sl[0] < 1) h.sl[0] = 1; if (h.sl[CLS] < 1) h.sl[CLS] = 1;
+    const lack = skSpent(h) - skTotal(h); if (lack > 0) h.spb = (h.spb || 0) + lack;
+  }
+  for (let i = 0; i < SL_N; i++) h.sl[i] = snapLv(h.sl[i]);
   if (!(h.dl >= 1)) h.dl = 1; h.dl = Math.min(DRAGON_MAX, Math.floor(h.dl));
   const P = PATHS[nation], v = P && P.book ? P.book.v : 0;
   if (v && !((h.bk || 0) >= v)) {
@@ -55,7 +71,7 @@ export function skSync(bag, nation) {
 }
 export const skLv = (bag, i) => { const h = bag.h; return h && h.sv === 2 && h.sl ? h.sl[i] || 0 : i === 0 || i === CLS ? 1 : 0; };
 export const skTotal = h => 1 + (h.lvls || 0) + rankOf(h) * 2 + (h.spb || 0);
-export const skSpent = h => h.sl.reduce((a, b) => a + b, 0) - 2;
+export const skSpent = h => h.sl.reduce((a, L) => a + ST_COST[stageOf(L)], 0) - 2;
 export const skPts = bag => { const h = skSync(bag); return skTotal(h) - skSpent(h); };
 // อัปสกิลช่อง i ได้ไหม: คืนข้อความเหตุผลถ้าไม่ได้ · nation = เช็กด้วยว่าเผ่านี้มีช่องนี้
 export function skWhy(bag, i, nation) {
@@ -64,10 +80,10 @@ export function skWhy(bag, i, nation) {
   if (L >= SK_MAX) return "ระดับสูงสุดแล้ว";
   if (empLv(h) < SK_REQ[i]) return `ปลดที่เลเวลจักรพรรดิ ${SK_REQ[i]}`;
   if (i === ULT && ultOf(h) < 0) return "เลือกอัลติก่อน";
-  if (skPts(bag) < 1) return "แต้มสกิลไม่พอ";
+  if (skPts(bag) < stageCost(L)) return `แต้มสกิลไม่พอ (ต้องใช้ ${stageCost(L)})`;
   return "";
 }
-export function skUp(bag, i, nation) { if (skWhy(bag, i, nation)) return false; skSync(bag).sl[i]++; return true; }
+export function skUp(bag, i, nation) { if (skWhy(bag, i, nation)) return false; const h = skSync(bag); h.sl[i] = nextLv(h.sl[i]); return true; }
 export function skWipe(bag) { const h = skSync(bag); h.sl = freshSl(); h.br = {}; }      // ล้างแต้มสกิลโดยไม่คิดทอง (ใช้ตอนรีเซ็ตเลเวล)
 export function skReset(bag) { const h = skSync(bag); if (bag.gold < skResetCost(bag)) return false; bag.gold -= skResetCost(bag); h.sl = freshSl(); h.br = {}; return true; }
 // อัลติ: ถึงเลเวลจักรพรรดิ 25 เลือก 1 ใน 2 (เลือกครั้งแรกฟรี เปลี่ยนทีหลังใช้ทอง) · ปุ่มอัลติยังเป็นค่าเริ่มต้นอยู่ = ใส่อัลติให้เลย
@@ -160,8 +176,8 @@ export const SK_TIER = L => (L >= 10 ? 3 : L >= 6 ? 2 : L >= 3 ? 1 : 0);
 export const TIER_NAME = ["ฝึกหัด", "ชำนาญ", "เชี่ยวชาญ", "ปรมาจารย์"];
 
 // ผลของระดับ: แรงขึ้น 5% ต่อระดับ · ระดับ 3 มานาลด 10% · ระดับ 6 แรงขึ้นอีก 10% · ระดับ 10 พักสั้นลงอีก 20%
-export const skPow = L => (0.8 + 0.05 * (Math.max(1, L) - 1)) * (L >= 6 ? 1.1 : 1);
-export const skCdK = L => (1 - 0.015 * (Math.max(1, L) - 1)) * (L >= 10 ? 0.925 : 1);
+export const skPow = L => ST_POW[stageOf(L)];
+export const skCdK = L => ST_CD[stageOf(L)];
 /* ---------- ราคามานาตามขั้นของสกิล: % ของหลอดพื้นฐานตามเลเวลร่าง (140 + 3 ต่อเลเวล) ----------
    เล็ก 6% · กลาง 10% · ใหญ่ 15.5% · อัลติ 28.5% → เลเวล 60 = 19 / 32 / 49 / 90 · ระดับสกิล 3 ขึ้นไปลด 10%
    (รอบ 5B: วัดแล้วเดิมตีค้างกดทุกสกิล 60 วิไม่หมด · ค่านี้ไม่อัป INT หมดราว 15 วิ INT 60 ราว 58 วิ) */
@@ -173,7 +189,7 @@ export const wsTier = d => (d.ult ? "L" : (d.mp || 0) <= 12 ? "S" : "M");      /
 export const skMp = (def, L, lvl) => (def && def.tier ? Math.round(tierMp(def.tier, lvl) * (L >= 3 ? 0.9 : 1)) : 0);
 export const clsMp = (L, lvl) => Math.round(tierMp("S", lvl) * (L >= 3 ? 0.9 : 1));
 export const wsMp = (d, lvl) => tierMp(wsTier(d), lvl);
-export const MILESTONES = { 3: "มานาที่ใช้ลดลง 10%", 6: "แรงขึ้นอีก 10%", 10: "พักสกิลสั้นลงอีก 7.5%" };
+export const MILESTONES = { 2: "พลัง +15%", 3: "เลือกแขนงแรก · พลัง +14% · มานาที่ใช้ลดลง 10%", 6: "เลือกแขนงที่สอง · พลัง +19% · คูลดาวน์สั้นลง 8%", 10: "เลือกแขนงสุดท้าย · พลัง +10% · คูลดาวน์สั้นลงอีก 9%" };
 
 // คำอธิบายสกิลแต่ละช่องตามสายและร่าง · ul = อัลติที่เลือกไว้ (h.ul) ใช้กับช่อง ULT · ร่างแปลงไม่เปลี่ยนอัลติ
 export function skDef(nation, i, form, ul) {

@@ -313,6 +313,25 @@ body #pickhd { height:auto; }
   #sheet:not(.cg) #sheethd:has(#pills:empty) { position:absolute; right:0; top:0; z-index:2; background:none; border:0; padding:4px; } #sheet:not(.cg) #sheethd:has(#pills:empty) #sheettitle { display:none; }
   #sheet:not(.cg):has(#pills:empty) #tabbody { padding-top:8px; } #sheet:not(.cg):has(#pills:empty) #tabbody > :first-child { margin-right:52px; }
 }
+
+/* ---------- หน้าสกิล 2.0: หัวแต้ม + การ์ดสกิลแบบแถวเดียว 5 ขั้น ---------- */
+.skhd2 { display:flex; align-items:center; gap:10px; padding:8px 10px; background:var(--a2); border-radius:8px; }
+.skhd2 .pts { flex:none; min-width:56px; text-align:center; line-height:1.1; } .skhd2 .pts b { display:block; font-size:28px; color:var(--ink2); font-variant-numeric:tabular-nums; } .skhd2 .pts.live b { color:#ffcf4a; } .skhd2 .pts small { font-size:12px; color:var(--ink2); }
+.skhd2 p { flex:1; min-width:0; margin:0; font-size:12px; line-height:1.45; color:var(--ink2); } .skhd2 p em { font-style:normal; color:#ffcf4a; font-weight:700; }
+.skhd2 button { flex:none; min-height:var(--hit); padding:0 14px; font-size:14px; font-weight:800; border-radius:4px; background:var(--a5); color:var(--a0); border:0; box-shadow:none; text-align:center; } .skhd2 button:disabled { background:var(--a1); color:var(--ink2); border:1px solid var(--a4); }
+.skr .skup:not(:disabled):not(.max) { background:var(--a5); color:var(--a0); border:0; box-shadow:none; } .skr .skup:not(:disabled):not(.max) small { color:var(--a0); opacity:1; }
+.skr { background:var(--a2); border-radius:8px; padding:8px 10px; } .skr.off { opacity:.75; }
+.skr .r1 { display:flex; align-items:center; gap:10px; } .skr .ico { flex:none; width:44px; height:44px; border-radius:8px; background:var(--a0); image-rendering:pixelated; }
+.skr .nm { flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; } .skr .nm b { flex:1 1 100%; font-size:16px; line-height:1.2; color:var(--a9); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .skr .nm small { flex:1; min-width:0; font-size:12px; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.skr .pips { display:flex; gap:3px; } .skr .pips i { width:14px; height:6px; border-radius:2px; background:var(--a4); } .skr .pips i.on { background:var(--a7); }
+.skr .skup { flex:none; min-width:92px; max-width:112px; min-height:var(--hit); padding:2px 10px; border-radius:4px; line-height:1.2; text-align:center; } .skr .skup b { display:block; font-size:14px; } .skr .skup small { display:block; font-size:12px; font-weight:600; }
+.skr .skup:disabled { background:var(--a1); border:1px solid var(--a4); color:var(--ink2); } .skr .skup.max { background:none; border:0; color:#ffcf4a; }
+.skr .r2 { display:none; flex-wrap:wrap; gap:4px 14px; margin-top:8px; padding-top:8px; border-top:1px solid var(--a3); font-size:14px; color:var(--ink2); } .skr.open .r2 { display:flex; }
+.skr .r2 b { color:var(--ink); font-variant-numeric:tabular-nums; } .skr .r2 em { font-style:normal; color:#7fe08a; } .skr .r2 p { flex:1 1 100%; margin:0; font-size:12px; line-height:1.45; color:var(--a7); }
+.skr .brs { flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center; gap:6px; } .skr .brs small { font-size:12px; color:var(--ink2); }
+.skr .bn { display:inline-flex; align-items:center; gap:5px; min-height:var(--hit); padding:0 12px; border-radius:4px; font-size:14px; font-weight:700; background:var(--a1); border:1px solid var(--a4); color:var(--ink); } .skr .bn img { width:18px; height:18px; image-rendering:pixelated; }
+.skr .bn.pick { background:#ffcf4a; border-color:#ffcf4a; color:#1a1408; } .skr .bn.lock { border-style:dashed; color:var(--ink2); font-weight:600; }
+@media (max-width:520px) { #hmhd { background-position:right 56px center; } #hmttl { padding-right:40px; min-width:0; } #hmttl b, #hmttl span, #hmttl small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .skhd2 { flex-wrap:wrap; } .skhd2 button { flex:1 1 100%; } }
 `;
 export function sysInit(stage) {
   document.addEventListener("click", e => { const t = e.target.closest && e.target.closest(".hm-h small, .gnote, .hm-card > p, .skhd > div > small"); if (t) t.classList.toggle("open"); });

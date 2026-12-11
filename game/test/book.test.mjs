@@ -33,9 +33,9 @@ const TIERS = ["S", "M", "L", "U"];
   const old = () => ({ gold: 0, h: { sv: 2, sl: [3, 2, 4, 5, 6], lvls: 40, spb: 2, rs: { 4: ["nova"] }, mx: { 3: 120, 0: 30 }, br: { 1: [0, -1, -1] } } });
   // ยังไม่รู้เผ่า (เช่นตอนโหลดกระเป๋า): แค่ขยายเป็น 10 ช่อง ไม่แตะระดับเดิม
   { const bag = old(), h = SK.skSync(bag);
-    ok(h.sl.length === 10 && h.sl.slice(0, 5).join() === "3,2,4,5,6" && h.sl.slice(5).every(v => v === 0), `ขยายช่องเซฟเก่าผิด (${h.sl})`);
+    ok(h.sl.length === 10 && h.sl.slice(0, 5).join() === "3,2,3,3,6" && h.sl.slice(5).every(v => v === 0), `ขยายช่องเซฟเก่าผิด (ระดับเก่าปัดลงเป็นขั้น) (${h.sl})`);
     ok(SK.skLv(bag, SK.CLS) === 6 && h.rs[4][0] === "nova", "สกิลอาชีพและรูนต้องอยู่ช่อง 4 เหมือนเดิม");
-    ok(SK.skPts(bag) === SK.skTotal(h) - (3 + 2 + 4 + 5 + 6 - 2), "แต้มคงเหลือของเซฟเก่าผิด"); }
+    ok(SK.skPts(bag) >= 40 + 1 + 2 - (3 + 2 + 4 + 5 + 6 - 2), `แต้มคงเหลือของเซฟเก่าต้องไม่น้อยกว่าเดิม (${SK.skPts(bag)})`); }
   // ตำราใหม่ของเผ่ามาถึง: คืนแต้มทั้งหมดครั้งเดียว · ดาวชำนาญของท่าที่ย้ายไปเป็นอัลติตามไปด้วย
   for (const n of [0, 1, 3]) {
     const bag = old(), h = SK.skSync(bag, n), tot = SK.skTotal(h);
@@ -47,7 +47,7 @@ const TIERS = ["S", "M", "L", "U"];
     ok(again.sl[1] === 1 && again.sl[5] === 1 && !again.bkN && SK.skPts(bag) === tot - 2, "คืนแต้มต้องเกิดครั้งเดียว");
   }
   { const bag = old(), h = SK.skSync(bag, 2); ok(h.mx[3] === 120 && h.mx[SK.ULT] === undefined, "สัตว์ป่าไม่มีท่าย้ายไปเป็นอัลติ ดาวชำนาญต้องอยู่ที่เดิม"); }
-  { const bag = old(), h = SK.skSync(bag, 7); ok(h.sl.slice(0, 5).join() === "3,2,4,5,6" && h.bk === undefined && !h.bkN, "เผ่าที่ยังไม่ได้ตำราใหม่ต้องไม่ถูกคืนแต้ม"); }   // 7 = เผ่าที่ไม่มีตำรา
+  { const bag = old(), h = SK.skSync(bag, 7); ok(h.sl.slice(0, 5).join() === "3,2,3,3,6" && h.bk === undefined && !h.bkN, "เผ่าที่ยังไม่ได้ตำราใหม่ต้องไม่ถูกคืนแต้ม"); }   // 7 = เผ่าที่ไม่มีตำรา
   { const bag = { gold: 0, h: {} }, h = SK.skSync(bag, 0); ok(h.bk === 1 && !h.bkN && h.sl.join() === "1,0,0,0,1,0,0,0,0,0", "ตัวละครใหม่ไม่ต้องแจ้งคืนแต้ม"); }
   // ช่องที่เผ่านั้นไม่มี อัปไม่ได้
   { const bag = { gold: 0, h: { lvls: 60 } }; SK.skSync(bag, 7); ok(SK.skWhy(bag, 5, 7) === "ไม่มีสกิลนี้" && SK.skWhy(bag, SK.ULT, 7) === "ไม่มีสกิลนี้" && !SK.skUp(bag, 6, 7) && SK.skWhy(bag, 11, 0) === "ไม่มีสกิลนี้", "อัปช่องที่ไม่มีได้"); }

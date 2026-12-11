@@ -1077,7 +1077,7 @@ console.log("ผ่าน");
   { const SK = await import("../src/skills.js");
     SK.skSync(bag); ok(SK.skLv(bag, 0) === 1 && SK.skLv(bag, SK.CLS) === 1 && !SK.skLv(bag, 1), "ผู้เล่นใหม่ได้สกิลแรกกับสกิลอาชีพ ที่เหลือยังล็อก");
     ok(SK.skPts(bag) === 1 && SK.skWhy(bag, 1) === "ปลดที่เลเวลจักรพรรดิ 3", "แต้มสกิลหรือเงื่อนไขปลดผิด");
-    ok(SK.skUp(bag, 0) && SK.skLv(bag, 0) === 2 && SK.skPts(bag) === 0 && SK.skWhy(bag, 0) === "แต้มสกิลไม่พอ", "อัปสกิลผิด");
+    ok(SK.skUp(bag, 0) && SK.skLv(bag, 0) === 2 && SK.skPts(bag) === 0 && SK.skWhy(bag, 0) === "แต้มสกิลไม่พอ (ต้องใช้ 2)", "อัปสกิลผิด");
     h.lvls = 8; ok(SK.skPts(bag) === 8 && SK.skUp(bag, 1) && SK.skUp(bag, 2) && !SK.skUp(bag, 3), "ปลดช่องตามเลเวลจักรพรรดิผิด");
     h.spb = 30; for (let k = 0; k < 20; k++) SK.skUp(bag, 0); ok(SK.skLv(bag, 0) === SK.SK_MAX, "ระดับต้องไม่เกิน 10");
     ok(Math.abs(SK.skPow(1) - 0.8) < 1e-9 && SK.skPow(6) > SK.skPow(5) * 1.1 && SK.skCdK(10) < SK.skCdK(9) * 0.93 && SK.skMp({ tier: "U" }, 1, 60) === 90 && SK.skMp({ tier: "U" }, 3, 60) === 81, "ผลตามระดับสกิลผิด");
