@@ -17,7 +17,8 @@ import * as LGD from "./legend.js";
 import * as WLV from "./wlevel.js";
 import * as EX from "./extra.js";
 import { createJuice } from "./juice.js";
-import { sysInit, bossBar, sysLevel, sysLow, sysTodo } from "./sysui.js";
+import { sysInit, bossBar, sysLevel, sysLow, sysTodo, sysNation, crestUrl } from "./sysui.js";
+setInterval(() => sysNation(typeof me === "number" && me >= 0 && NATIONS[me] ? NATIONS[me].color : null, me), 400);
 import { grand, RELICS as GRELICS, WONDERS, WONDER_PARTS } from "./grand.js";
 import { civic, roadPlan, LUX, LAWS, LAW_MAX, law, RELICS, routeMax, routeIncome, seaRoute } from "./civic.js";
 import { ENGINES, eng, morale, moraleName, war2, ransomCost, SUPPLY_RANGE } from "./siege.js";
@@ -1525,7 +1526,7 @@ function rule(id) {                                // เริ่มปกค�
 function pickNation(note) {
   const owner = id => net ? net.players.find(p => p.nation === id) : null;
   choose("เจ็ดอาณาจักร", note || (net ? `ห้อง ${net.room} · เลือกประเทศที่คุณจะปกครอง แต่ละสายมีได้คนเดียว` : "เลือกประเทศที่คุณจะปกครอง"), sim.nations.map(nat => ({
-    html: `<b><i style="background:${nat.color}"></i>${nat.name}</b><span>${owner(nat.id) ? "ของ " + esc(owner(nat.id).name) : PATHS[nat.id].race}${nat.dormant ? " · ยังไม่เกิด เลือกแล้วจะสุ่มจุดเกิด" : ""}</span>`, off: !!owner(nat.id),
+    html: `<b><i class="crest" style='background-image:${crestUrl(nat.id, nat.color)}'></i>${nat.name}</b><span>${owner(nat.id) ? "ของ " + esc(owner(nat.id).name) : PATHS[nat.id].race}${nat.dormant ? "" : ""}</span>`, off: !!owner(nat.id),
     fn: () => { if (net) net.claim(nat.id); else { command(sim, { type: "join", nation: nat.id }); rule(nat.id); incarnate(); } },
   })));
 }
@@ -2122,7 +2123,7 @@ function skBtn(b, inf, pal, lockT, canUp) {
   b._pc = cd;
   setT(b, "cdf", cd > 0 && b._max > 0 ? Math.min(1, cd / b._max).toFixed(2) : "0", v => cdv.style.setProperty("--cd", v));
   setT(b, "cdt", lock ? lockT : cd > 0 ? (cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd))) : "", v => { cdt.textContent = v; });
-  setT(b, "st", (lock ? "L" : "") + (!lock && (inf.fu ? inf.fu > (act.fury || 0) : inf.mp > act.mp || inf.lack) ? "M" : "") + (inf.on || inf.chg ? "O" : "") + (inf.fu ? "F" : ""), v => { b.classList.toggle("lock", v.includes("L")); b.classList.toggle("nomp", v.includes("M")); b.classList.toggle("on", v.includes("O")); b.classList.toggle("fu", v.includes("F")); });
+  setT(b, "st", (lock ? "L" : "") + (lock && !canUp && /^(ลว|อว|ล็อก)/.test(lockT || "") ? "V" : "") + (!lock && (inf.fu ? inf.fu > (act.fury || 0) : inf.mp > act.mp || inf.lack) ? "M" : "") + (inf.on || inf.chg ? "O" : "") + (inf.fu ? "F" : ""), v => { b.classList.toggle("lock", v.includes("L")); b.classList.toggle("lv", v.includes("V")); b.classList.toggle("nomp", v.includes("M")); b.classList.toggle("on", v.includes("O")); b.classList.toggle("fu", v.includes("F")); });
   setT(b, "mpv", lock || !(inf.fu || inf.mp || (def && (def.blood || def.heat))) ? "" : String(inf.fu || inf.mp || def.blood || def.heat), v => { mp.textContent = v; mp.style.display = v ? "" : "none"; });
   setT(b, "upv", canUp ? 1 : 0, v => { up.style.display = v ? "block" : "none"; });
 }
@@ -2883,7 +2884,7 @@ function tabBadges() {
   };
   for (const b of $("tabs").children) { const v = n[b._k] || 0, e = b.querySelector(".bdg"), t = v > 99 ? "99+" : v ? String(v) : ""; if (e.textContent !== t) { e.textContent = t; e.hidden = !v; } }
 }
-function closeSheet() { sheetOpen = false; $("sheet").style.display = "none"; [...$("tabs").children].forEach(b => b.setAttribute("aria-pressed", false)); }
+function closeSheet() { sheetOpen = false; $("sheet").style.display = "none"; document.body.classList.remove("sheeton"); [...$("tabs").children].forEach(b => b.setAttribute("aria-pressed", false)); }
 function cityGroups(k) {                              // แถว 4 แท็บของหน้าเมือง
   const g = $("cgrp"); g.innerHTML = ""; g.classList.toggle("on", !!CITYG[k]); $("sheet").classList.toggle("cg", !!CITYG[k]); if (!CITYG[k]) return;
   cityLast = k; for (const [id, [label, icon]] of Object.entries(CITYG)) g.appendChild(btn(`${ic(icon, 20)}<span>${label}</span>`, () => openTab(id), { on: id === k }))._id = id;
@@ -2907,7 +2908,7 @@ function openTab(k, s) {
   if (k === "city" || k === "trade") guideMark(k);
   if (ALIAS[k]) [k, s] = ALIAS[k].split(":");
   if (k !== tab) sub = ""; if (s !== undefined) sub = s;
-  tab = k; sheetOpen = true; $("sheet").style.display = "flex";
+  tab = k; sheetOpen = true; $("sheet").style.display = "flex"; document.body.classList.add("sheeton");
   if (sel) { sel = null; renderCard(); }            // แผงล่างกับการ์ดไม่ซ้อนกัน
   if (k === "news") newsSeen = sim.t;
   [...$("tabs").children].forEach(b => b.setAttribute("aria-pressed", b._k === barOf(k)));
@@ -3451,7 +3452,7 @@ function renderUI(c) {
     if (nat.bread >= 1) h += cell("bread", num(nat.bread), "ขนมปัง");
     const nh = nat.name + rulerRank(nat);
     if ($("nname")._h !== nh) { $("nname")._h = nh; $("nname").innerHTML = `<b>${nat.name}</b><small>${RULER[rulerRank(nat)].name} · ${PATHS[me].race}</small>`; }
-    if ($("res")._h !== h) { $("res").innerHTML = h; $("res")._h = h; $("flag").firstChild.style.background = nat.color; }
+    if ($("res")._h !== h) { $("res").innerHTML = h; $("res")._h = h; }
     // ป้ายเตือนใต้แถบบน: แตะแล้วพาไปที่เรื่องนั้น
     const left = t => Math.max(1, Math.ceil((t - sim.t) / CFG.DAY)), al = [];
     const raid = sim.beasts.filter(b => b.target === me);
@@ -3896,7 +3897,7 @@ function weekTick(now) {
   const th = WK.themeNow(sim); act.wk = th ? th.mods : null; act.mxK = (th && th.mods.mx) || 1;
   if (wkFlushAt && (now > wkFlushAt || wkAcc >= 40)) wkFlush();
   if (now < wkBtnAt) return; wkBtnAt = now + 800; weekBtn();
-  const w = WK.wkOf(sim); if (w && me >= 0 && wkSeen !== w.n) { wkSeen = w.n; if (String(localStorage.getItem("wkSeen")) !== String(w.n)) { localStorage.setItem("wkSeen", w.n); setTimeout(() => weekOpen(), 2200); } }
+  const w = WK.wkOf(sim); if (w && me >= 0 && wkSeen !== w.n) { wkSeen = w.n; if (String(localStorage.getItem("wkSeen")) !== String(w.n)) { localStorage.setItem("wkSeen", w.n); setTimeout(() => toast("กิจกรรมโลกสัปดาห์ใหม่เริ่มแล้ว · ดูได้ที่ปุ่มกิจกรรมในโหมดผู้กล้า"), 2200); } }
   if (wkOpenNow && $("wkov")) weekOpen(true);
 }
 // ขั้นที่รับได้แต่ยังไม่รับ (สัปดาห์นี้ + สัปดาห์ก่อน)
