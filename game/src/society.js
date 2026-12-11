@@ -147,6 +147,8 @@ export function dailySociety(s, api) {
     nat.thirsty = dry > 0; nat.dry = dry; nat.sickCount = sick; nat.raisedDay = 0;
     // สายที่ไม่มีลูก (เงา): ประเทศที่ไม่มีผู้เล่นคุมมีเงาเร่ร่อนมาเข้าร่วมเอง ไม่อย่างนั้นจะสูญพันธุ์
     if (P.noBirth && !nat.player && !nat.dormant && nat.pop < nat.popCap && api.rand(s) < 0.5) addShadow(s, api, nat);
+    // เมืองที่เหลือคนน้อยกว่า 6: มีคนย้ายเข้ามาวันละ 2 คน (ชายหญิงอย่างละคน) ทุกเผ่ารวมเงา ไม่ดูอาหารหรือบ้าน ไม่งั้นเมืองที่เหลือคนเดียวจะไม่มีวันฟื้น
+    if (!nat.dormant && nat.pop < 6) { const year = DAY * CFG.DAYS_PER_SEASON * 4; for (const sex of ["F", "M"]) { const q = api.addPerson(s, nat.id, nat.cx + 0.5, nat.cy + 1.5, sex, s.t - (16 + api.rand(s) * 6) * year, 0, 0); nat.pop++; if (api.logEvent) api.logEvent(s, nat.id, `${q.name} ย้ายเข้ามาอยู่ด้วย`); } }
   }
   // ความสัมพันธ์: คู่สัญญาสนิทขึ้นช้า ๆ ที่เหลือค่อย ๆ ลืมเรื่องเก่า
   for (let a = 0; a < 7; a++) for (let b = a + 1; b < 7; b++) {
