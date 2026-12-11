@@ -98,6 +98,7 @@ export class World extends DurableObject {
     if (!M.lvBoss) { M.lvBoss = 1; for (const k in this.players) if (k.trim().toLowerCase() === "boss") { const pl = this.players[k]; pl.lvSet = 1; delete pl.grant; delete pl.lvOk; } }   // เจ้าของขอรีเซ็ตเลเวลบัญชี Boss ที่เด้งเป็น 40 จากบัคชดเชยซ้ำ กลับเป็นเลเวล 1
     if (M.lvPiran && !M.lvPiranX) for (const k in this.players) { const pl = this.players[k]; if (pl) delete pl.lvSet; }   // การหาเจ้าของจากชื่อตัวละครจับผิดคนได้ (ชื่อซ้ำกันข้ามประเทศ): ยกเลิกคำสั่งรีเซ็ตที่ยังค้าง
     M.lvPiran = 1; M.lvPiranX = 1;
+    if (!M.lvDrag200) { M.lvDrag200 = 1; for (const k in this.players) { const pl = this.players[k]; if (pl && pl.nation === 6) { pl.grant = Math.max(pl.grant || 0, 200); delete pl.lvSet; } } }   // เจ้าของสั่งคืนเลเวลผู้เล่นสายมังกรเป็น 200 (เลเวลตกหลังตีบอสมด) · รับตอนสิงร่าง
     if (!M.stone80) { M.stone80 = 1; for (const o of this.sim.nations) if (o.player && !o.dormant) o.stone = (o.stone || 0) + 80; }   // หินหายากเกินไป: แจกหิน 80 ให้ประเทศผู้เล่นครั้งเดียว พร้อมเร่งเหมืองหิน
     if (!M.lvDick) { M.lvDick = 1; for (const k in this.players) { const pl = this.players[k], nm = pl && pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.nm; if (pl && (k.trim().toLowerCase() === "dick" || (typeof nm === "string" && nm.trim().toLowerCase() === "dick"))) pl.grant = Math.max(pl.grant || 0, 15); } }   // คืนเลเวล 15 ให้ผู้เล่น Dick ที่เลเวลเด้งกลับเป็น 4 หลังตาย (บัคร่างใหม่รับเลเวลต่อ)
   }
