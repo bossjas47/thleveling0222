@@ -18,6 +18,7 @@ const AUTO = {
 };
 const AUTO_MELEE = { str: 0.4, agi: 0.3, vit: 0.15, per: 0.1, int: 0.05 };
 const CSS = `
+@layer win {
 #stw{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:color-mix(in srgb, var(--a0) 74%, transparent);padding:max(6px,env(safe-area-inset-top)) 6px max(6px,env(safe-area-inset-bottom));
  --ln:var(--a3);--ink:var(--a9);--mut:var(--ink2);--ice:var(--a7);--gold:#f0c35a;--good:#7fe7a5;--bad:#ff8f86;color:var(--ink);font-size:16px;line-height:1.5}
 #stw.on{display:flex}
@@ -89,21 +90,21 @@ const CSS = `
 
 /* ---------- ธีมโฮโลแกรม (design.md) · ตรงกับต้นแบบ artifact "หน้าต่างสถานะ" ---------- */
 #stw{--hc:var(--a7);--hl:var(--a7);--hb:var(--a4);--hw:var(--a9);--hm:var(--a7);--ice:var(--a7);--mut:var(--a7);--ink:var(--a9);--ln:var(--a4);background:color-mix(in srgb, var(--a0) 80%, transparent)}
-#stw,#stw *{font-family:"Chakra Petch","Bai Jamjuree","Kanit",sans-serif !important;letter-spacing:.2px}
+#stw,#stw *{font-family:"Chakra Petch","Bai Jamjuree","Kanit",sans-serif;letter-spacing:.2px}
 #stw .win{max-width:480px;border-radius:4px;border:1px solid var(--hc);box-shadow:none;background-color:var(--a1);justify-content:center;border:0;padding:12px 12px 4px}
-#stw .wh h3{flex:none;padding:3px 44px;border:1px solid var(--hl);box-shadow:none;color:var(--a9);letter-spacing:7px !important;text-shadow:none;font-size:20px;font-weight:700}
+#stw .wh h3{flex:none;padding:3px 44px;border:1px solid var(--hl);box-shadow:none;color:var(--a9);letter-spacing:7px;text-shadow:none;font-size:20px;font-weight:700}
 #stw .wh .pts{position:absolute;left:12px;top:15px;border-radius:4px;background:transparent;color:var(--hm);border:1px solid var(--hb);font-size:12px;font-weight:600;padding:2px 9px}
 #stw .wh .pts b{color:#fff;margin-left:4px;text-shadow:none} #stw .wh .pts:not(.zero){border-color:var(--hc);box-shadow:none;color:var(--hw)}
 #stw .wh .ib{position:absolute;right:10px;top:9px;width:38px;height:38px;border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hl);font-size:16px}
 #stw .who{display:flex;justify-content:center;align-items:center;gap:26px;padding:4px 16px 6px;color:var(--hm);font-size:12px}
 #stw .who .lv{display:flex;flex-direction:column;align-items:center;line-height:1}
 #stw .who .lv b{font-size:46px;font-weight:700;color:#fff;text-shadow:none;font-variant-numeric:tabular-nums}
-#stw .who .lv span{font-size:12px;letter-spacing:3px !important;color:var(--hm);margin-top:2px}
+#stw .who .lv span{font-size:12px;letter-spacing:3px;color:var(--hm);margin-top:2px}
 #stw .who .kv2{display:grid;grid-template-columns:auto auto;gap:2px 8px;align-items:baseline}
-#stw .who .kv2 span{font-size:12px;letter-spacing:1.5px !important;color:var(--hm);text-align:right} #stw .who .kv2 b{color:var(--hw);font-size:14px;font-weight:600}
+#stw .who .kv2 span{font-size:12px;letter-spacing:1.5px;color:var(--hm);text-align:right} #stw .who .kv2 b{color:var(--hw);font-size:14px;font-weight:600}
 #stw .tabs{padding:4px 12px 8px;gap:6px}
-#stw .tabs .tab{min-height:38px;border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hm);font-size:12px;font-weight:700;letter-spacing:1.5px !important;line-height:1.1}
-#stw .tabs .tab small{display:block;font-size:12px;font-weight:400;letter-spacing:0 !important;opacity:.85}
+#stw .tabs .tab{min-height:38px;border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hm);font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.1}
+#stw .tabs .tab small{display:block;font-size:12px;font-weight:400;letter-spacing:0;opacity:.85}
 #stw .tabs .tab.on{border-color:var(--hl);color:var(--a9);background:var(--a2);box-shadow:none;text-shadow:none}
 #stw .pnl{border:1px solid var(--hb);box-shadow:none;background:color-mix(in srgb, var(--a1) 70%, transparent);padding:10px 14px;margin-bottom:8px}
 #stw .vt{display:flex;gap:18px;align-items:center}
@@ -113,14 +114,14 @@ const CSS = `
 #stw .atr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 26px}
 #stw .ar{display:grid;grid-template-columns:20px 32px minmax(0,1fr) auto auto;gap:6px;align-items:center;min-height:46px;cursor:pointer;border-bottom:1px solid transparent}
 #stw .ar.sel{border-bottom-color:var(--hb)}
-#stw .ar svg{color:var(--a9)} #stw .ar .cd{font-size:14px;font-weight:700;color:var(--hw);letter-spacing:1px !important} #stw .ar.sel .cd{color:var(--hl);text-shadow:none}
+#stw .ar svg{color:var(--a9)} #stw .ar .cd{font-size:14px;font-weight:700;color:var(--hw);letter-spacing:1px} #stw .ar.sel .cd{color:var(--hl);text-shadow:none}
 #stw .ar .nm{font-size:12px;color:var(--hm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stw .ar .v{font-size:24px;font-weight:700;color:#fff;text-shadow:none;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} #stw .ar .v i{font-size:14px;color:var(--hl);margin-left:2px}
 #stw .ar button{height:36px;border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hl);font-size:20px;font-weight:700;padding:0}
 #stw .ar button.plus{height:40px;border-color:var(--hc);color:var(--a9);box-shadow:none}
 #stw .ar button{width:40px} #stw .ar button.mn{width:30px} #stw .ar button:disabled{border-color:var(--a3);color:var(--a4);box-shadow:none} #stw .ar button.mn:disabled{display:none}
 #stw .ap{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-height:46px}
-#stw .ap span{font-size:12px;letter-spacing:1.5px !important;color:var(--hm);text-align:right;line-height:1.25} #stw .ap span small{display:block;letter-spacing:0 !important;font-size:12px}
+#stw .ap span{font-size:12px;letter-spacing:1.5px;color:var(--hm);text-align:right;line-height:1.25} #stw .ap span small{display:block;letter-spacing:0;font-size:12px}
 #stw .ap b{font-size:30px;font-weight:700;color:#fff;text-shadow:none;font-variant-numeric:tabular-nums}
 #stw .det h4{margin:0 0 6px;display:flex;align-items:baseline;gap:8px;font-size:14px;color:var(--hw);font-weight:700} #stw .det h4 small{font-size:12px;color:var(--hm);font-weight:400}
 #stw .det .bar{height:9px;border-radius:8px;background:transparent;border:1px solid var(--hl);box-shadow:none;position:relative;overflow:hidden;margin-bottom:6px}
@@ -134,8 +135,8 @@ const CSS = `
 #stw .sk,#stw .trk,#stw .big div,#stw .cf>div{border-radius:4px;background:color-mix(in srgb, var(--a1) 75%, transparent);border:1px solid var(--hb)}
 #stw .sk h4,#stw .trk h4{color:var(--hw)} #stw .kv b,#stw .big b{color:#fff}
 #stw .act{background:color-mix(in srgb, var(--a0) 92%, transparent);border-top:1px solid var(--hb);gap:8px}
-#stw .act button{border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hw);font-size:12px;font-weight:700;letter-spacing:1.5px !important;line-height:1.1}
-#stw .act button small{display:block;font-size:12px;font-weight:400;letter-spacing:0 !important;color:var(--hm)}
+#stw .act button{border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hw);font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.1}
+#stw .act button small{display:block;font-size:12px;font-weight:400;letter-spacing:0;color:var(--hm)}
 #stw .act .ok{background:var(--a2);color:var(--a9);border:1px solid var(--hl);box-shadow:none;text-shadow:none} #stw .act .ok small{color:var(--hw)}
 #stw .cf .ok{background:var(--a2);color:var(--a9);border:1px solid var(--hl);border-radius:4px} #stw .cf button{border-radius:4px}
 #stw .toast{border-radius:4px}
@@ -149,6 +150,7 @@ const CSS = `
  #stw .stx .vt{grid-column:1/-1;padding:8px 14px}
  #stw .ar{min-height:38px} #stw .ar button.plus{height:36px} #stw .ar button{height:34px}
  #stw .act{padding:6px 12px} #stw .act button{min-height:38px} #stw .stx .vt{padding:5px 14px} #stw .pnl{padding:6px 12px} #stw .body{padding:0 12px 6px}
+}
 }
 `;
 let root = null, C = null, S = null;
@@ -171,11 +173,11 @@ export const statOpen = () => !!(root && root.classList.contains("on"));
 export function openStat(ctx) {
   ensure(); C = ctx; S = { add: { str: 0, vit: 0, agi: 0, int: 0, per: 0 }, tab: ctx.tab || "st", md: null, sel: "str" };
   const rd = TR_IDS.some(id => trReady(C.bag, id));
-  root.innerHTML = `<div class="win"><div class="wh"><span class="pts" id="stwPts"></span><h3>STATUS</h3><button class="ib" data-a="x" aria-label="ปิด">✕</button></div>
-    <div class="who"><div class="lv"><b>${C.lvl}</b><span>LEVEL</span></div><div class="kv2"><span>JOB</span><b>${C.clsName}</b><span>TITLE</span><b>${C.title || "—"}</b><span>RACE</span><b>${C.natName}</b></div></div>
-    <nav class="tabs"><button class="tab on" data-t="st">STATUS<small>ค่าสถานะ</small></button><button class="tab" data-t="sk">SKILLS<small>ผลต่อสกิล</small></button><button class="tab" data-t="sp">SPEED<small>ความเร็ว</small></button><button class="tab" data-t="tr">TRAINING${rd ? '<b class="trd">!</b>' : ""}<small>ทักษะฝึกฝน</small></button></nav>
+  root.innerHTML = `<div class="win"><div class="wh"><span class="pts" id="stwPts"></span><h3>สถานะ</h3><button class="ib" data-a="x" aria-label="ปิด">✕</button></div>
+    <div class="who"><div class="lv"><b>${C.lvl}</b><span>เลเวล</span></div><div class="kv2"><span>JOB</span><b>${C.clsName}</b><span>ฉายา</span><b>${C.title || "—"}</b><span>เผ่า</span><b>${C.natName}</b></div></div>
+    <nav class="tabs"><button class="tab on" data-t="st">ค่าสถานะ</button><button class="tab" data-t="sk">ผลต่อสกิล</button><button class="tab" data-t="sp">ความเร็ว</button><button class="tab" data-t="tr">TRAINING${rd ? '<b class="trd">!</b>' : ""}<small>ทักษะฝึกฝน</small></button></nav>
     <div class="body" id="stwBody"></div>
-    <div class="act"><button data-a="reset" id="stwReset"></button><button data-a="undo" id="stwUndo">UNDO<small>ยกเลิก</small></button><button data-a="auto" id="stwAuto">AUTO<small>แนะนำ</small></button><button class="ok" data-a="ok" id="stwOk">CONFIRM<small>ยืนยัน</small></button></div>
+    <div class="act"><button data-a="reset" id="stwReset"></button><button data-a="undo" id="stwUndo">ยกเลิก</button><button data-a="auto" id="stwAuto">แนะนำ</button><button class="ok" data-a="ok" id="stwOk">ยืนยัน</button></div>
     <div class="toast" id="stwToast"></div></div>`;
   root.classList.add("on"); render();
 }
@@ -226,7 +228,7 @@ function stats() {
       <div class="mk">${MS_AT.map((t, i) => `<button class="${v >= t ? "on" : ""}" data-md="${sel}:${i}">${t} ${MILES[sel][i][0]}</button>`).join("")}</div>
       ${md ? `<div class="md"><b>${md[0]}</b> · ${md[1]}${v >= MS_AT[S.md[1]] ? "" : ` · ต้องลง ${MS_AT[S.md[1]]} แต้ม`}</div>` : ""}
       <div class="eff">${tx[sel]}</div></div>`;
-  return nt + `<div class="stx">${vt}<div class="pnl"><div class="atr">${rows}<div class="ap"><span>AVAILABLE<br>POINTS<small>แต้มที่แจกได้</small></span><b>${l}</b></div></div></div>${det}</div><p class="note">${cdK} · ได้ 3 แต้มทุกเลเวลอัป 5 แต้มต่อระดับนักล่า · แตะค่าสถานะเพื่อดูผลและขีดทะลุ · เส้นในแถบคือ 60 และ 150 แต้ม (เริ่มลดทอน)</p>`;
+  return nt + `<div class="stx">${vt}<div class="pnl"><div class="atr">${rows}<div class="ap"><span>แต้มคงเหลือ<br>แต้มที่แจกได้</span><b>${l}</b></div></div></div>${det}</div><p class="note">${cdK} · ได้ 3 แต้มทุกเลเวลอัป 5 แต้มต่อระดับนักล่า · แตะค่าสถานะเพื่อดูผลและขีดทะลุ · เส้นในแถบคือ 60 และ 150 แต้ม (เริ่มลดทอน)</p>`;
 }
 function skills() {
   const s0 = { ...C.h.st }, s1 = nowSt(), m0 = modsOf(s0), m1 = modsOf(s1);

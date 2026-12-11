@@ -28,8 +28,8 @@ const CSS = `
 .rbtn { background:radial-gradient(circle at 34% 30%, var(--a4), var(--a2) 72%); border:1px solid var(--sc); box-shadow:0 3px 8px #000a; }
 .rbtn::after { color:var(--st); font-weight:700; }
 #pad .sk { --ring:color-mix(in srgb, var(--a7) 60%, transparent); border:2px solid color-mix(in srgb, var(--a0) 80%, transparent); }
-#toast, #news { border-radius:4px !important; }
-#toast > *, #news > * { border-radius:4px !important; }
+#toast, #news { border-radius:4px; }
+#toast > *, #news > * { border-radius:4px; }
 #stage.hero #toast > * { background:color-mix(in srgb, var(--a1) 92%, transparent); border:1px solid var(--sl); color:var(--st); }
 /* ตอนกำลังสู้: ปุ่มที่ไม่เกี่ยวกับการสู้จางลง จอโล่งขึ้น · หยุดสู้ 3 วินาทีกลับมาชัด */
 #stage.fight .rbtn:not(#bAwk):not(#bCmd), #stage.fight #leave, #stage.fight #hudbag, #stage.fight #minilab, #stage.fight #bFold { opacity:.3; transition:opacity .4s; }
@@ -112,7 +112,7 @@ body #hmtabs button[aria-pressed="true"] .tl { color:var(--a9); } #hmtabs button
 @media (max-height:430px) { #hud { transform:scale(.96); } #hmtabs .tl small { font-size:14px; } #hmtabs .tl { font-size:0; gap:0; } }
 
 /* ---------- หน้าต่างเลือก/ยืนยัน และโหมดปกครอง: ใช้โทนเดียวกัน ---------- */
-#pickbox, #loginbox { background:linear-gradient(180deg,var(--a2),var(--a1)) !important; border:1px solid var(--sl) !important; border-radius:4px !important; box-shadow:0 16px 50px #000 !important; }
+#pickbox, #loginbox { background:linear-gradient(180deg,var(--a2),var(--a1)); border:1px solid var(--sl); border-radius:4px; box-shadow:0 16px 50px #000; }
 .ui button, button.ui { border-radius:4px; border:1px solid var(--a3); background:linear-gradient(180deg,var(--a3),var(--a2)); box-shadow:inset 0 1px 0 color-mix(in srgb, var(--a7) 16%, transparent); color:var(--st); }
 .ui button[aria-pressed="true"], button.ui[aria-pressed="true"] { background:var(--s3); border-color:var(--sc); color:#fff; box-shadow:inset 0 -3px 0 var(--sc); }
 .hm-go:disabled { background:var(--a2); border-color:var(--a3); color:var(--ink2); box-shadow:none; }
@@ -201,14 +201,14 @@ header.ui { background:linear-gradient(180deg,var(--a3),var(--a1)); border-botto
 /* ---------- ปรับปรุง UI รอบ 4 (มือถือแนวนอน: หน้าเข้าเกม รายการเลือก ป้ายปุ่มริมจอ ป๊อปอัป) ---------- */
 @media (orientation:landscape) and (max-height:500px) {
   #pick.ui, #login.ui, #pick, #login { padding:6px; }
-  #loginbox { max-width:760px !important; grid-template-columns:repeat(3,1fr); gap:8px 10px !important; padding-bottom:10px !important; align-content:start; }
-  #loginbox > :not(h1) { margin:0 !important; } #loginbox label:first-of-type { margin-left:12px !important; } #loginbox label:nth-of-type(3) { margin-right:12px !important; }
-  #loginbox h1 { grid-column:1 / -1; padding:8px 16px 7px !important; font-size:20px !important; } #loginbox h1 small { display:inline !important; margin-left:10px; }
-  #loginbox > p { grid-column:1 / -1; margin:0 12px !important; min-height:0 !important; } #loginbox p:empty { display:none; }
-  #loginbox button { min-height:46px !important; } #loginbox > #lgo { grid-column:1 / 3; margin-left:12px !important; } #loginbox > #lsolo { margin-right:12px !important; } #loginbox > #lcont { grid-column:1 / -1; margin:0 12px !important; }
+  #loginbox { max-width:760px; grid-template-columns:repeat(3,1fr); gap:8px 10px; padding-bottom:10px; align-content:start; }
+  #loginbox > :not(h1) { margin:0; } #loginbox label:first-of-type { margin-left:12px; } #loginbox label:nth-of-type(3) { margin-right:12px; }
+  #loginbox h1 { grid-column:1 / -1; padding:8px 16px 7px; font-size:20px; } #loginbox h1 small { display:inline !important; margin-left:10px; }
+  #loginbox > p { grid-column:1 / -1; margin:0 12px; min-height:0; } #loginbox p:empty { display:none; }
+  #loginbox button { min-height:46px; } #loginbox > #lgo { grid-column:1 / 3; margin-left:12px; } #loginbox > #lsolo { margin-right:12px; } #loginbox > #lcont { grid-column:1 / -1; margin:0 12px; }
 }
 /* ป้ายใต้ปุ่มกลมริมซ้าย: ชิดขอบปุ่มแทนกึ่งกลาง ไม่ให้ตัวหนังสือล้นขอบจอ */
-.rbtn::after { left:0 !important; transform:none !important; } #stage.lefty .rbtn::after { left:auto !important; right:0; }
+.rbtn::after { left:0; transform:none; } #stage.lefty .rbtn::after { left:auto; right:0; }
 
 /* ---------- ปรับปรุง UI รอบ 5: หน้าต่างรายการเลือก ออกแบบใหม่ทั้งหมด ----------
    เดิม: กล่องแคบกลางจอ ปุ่มเม็ดยาเรียงลงมาแถวเดียว ต้องเลื่อน · ใหม่: แผงกว้าง หัวเตี้ย ตัวเลือกเป็นการ์ดเรียงหลายคอลัมน์ เห็นครบในจอเดียว
@@ -230,6 +230,15 @@ body #picklist button.cancel { display:none !important; }
 .ui button.go, button.ui.go, #picklist button.go { background:var(--a5) !important; border-color:var(--a7) !important; color:#0b0d11 !important; font-weight:700; }
 .ui button.go span, #picklist button.go span { color:#1a1d24 !important; }
 #pad .sk.lv { display:none; }
+#hud #ssbar { display:none; }
+#enter { background:var(--a5) !important; border-color:var(--a7) !important; color:#0b0d11 !important; font-weight:700; }
+.ui button.q, button.q { border:1px solid var(--a4) !important; background:var(--a2) !important; color:var(--ink) !important; }
+/* ข้อความกฎ/คำอธิบายยาว: แสดงบรรทัดเดียว แตะเพื่ออ่านทั้งหมด (ใส่คลาส .open ผ่าน sysInit) */
+.hm-h small, .gnote, .hm-card > p, .skhd > div > small { display:block !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.hm-h small.open, .gnote.open, .hm-card > p.open, .skhd > div > small.open { white-space:normal; overflow:visible; }
+.hm-go, .hm-go.green, .hm-go.blue { background:var(--a5) !important; border-color:var(--a7) !important; color:#0b0d11 !important; } .hm-go.dark, .hm-go:disabled { background:var(--a2) !important; border-color:var(--a4) !important; color:var(--ink) !important; }
+body #picklist button.go { background:var(--a5) !important; border-color:var(--a7) !important; } body #picklist button.go b, body #picklist button.go span { color:#0b0d11 !important; }
+#pickdesc.clamp { -webkit-line-clamp:1 !important; } .hm-h { min-width:0; } .hm-h small { flex:1; min-width:0; }
 /* ตราเผ่า: แถบบนของเมือง หัวเมนูผู้กล้า และการ์ดเลือกเผ่า */
 #flag > div { background:var(--crest, none) center/18px no-repeat var(--a1) !important; border:1px solid var(--a4) !important; border-radius:4px !important; box-shadow:none !important; }
 #hmhd { background:var(--crest, none) right 60px center/34px no-repeat var(--a2) !important; }
@@ -248,6 +257,7 @@ body #pickhd { height:auto !important; }
 }
 `;
 export function sysInit(stage) {
+  document.addEventListener("click", e => { const t = e.target.closest && e.target.closest(".hm-h small, .gnote, .hm-card > p, .skhd > div > small"); if (t) t.classList.toggle("open"); });
   const st = document.createElement("style"); st.id = "sysui"; st.textContent = CSS; document.head.appendChild(st);
   const bb = document.createElement("div"); bb.id = "bossbar"; bb.innerHTML = '<div class="bsn"><span></span><span></span></div><div class="bsb"><i></i><b></b></div><div class="bst"></div>'; stage.appendChild(bb);
   const f = document.createElement("button"); f.id = "bFold"; f.setAttribute("aria-label", "พับ/กางปุ่มข้างจอ"); stage.appendChild(f);

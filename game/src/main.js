@@ -1508,7 +1508,7 @@ $("modedone").onclick = () => { const b = mode && mode.type === "build"; setMode
 // คำอธิบายยาวย่อเหลือ 2 บรรทัด แตะ "?" เพื่ออ่านเต็ม · ปุ่ม × มุมขวาบนปิดได้เสมอ (ถ้ายกเลิกได้)
 function choose(title, desc, items, onCancel) {
   $("picktitle").textContent = title;
-  const D = $("pickdesc"), long = String(desc || "").length > 90; D.textContent = desc || ""; D.className = long ? "clamp" : "";
+  const D = $("pickdesc"), long = String(desc || "").length > 60; D.textContent = desc || ""; D.className = long ? "clamp" : "";
   let hd = $("pickhd"); if (!hd) { hd = document.createElement("div"); hd.id = "pickhd"; $("pickbox").appendChild(hd); } hd.innerHTML = "";
   const close = fn => () => { $("pick").style.display = "none"; fn(); };
   if (long) { const q = document.createElement("button"); q.textContent = "?"; q.title = "อ่านคำอธิบายเต็ม"; q.setAttribute("aria-label", q.title); q.onclick = D.onclick = () => q.setAttribute("aria-pressed", D.classList.toggle("open")); hd.appendChild(q); } else D.onclick = null;
@@ -1558,7 +1558,7 @@ function possess(p) {
     { const nm = HN.H(act.bag).nm; if (nm && p.name !== nm) order({ type: "rename", nation: me, person: p.id, name: nm }, () => {}); } bookNote(); if (HN.H(act.bag).stNw) setTimeout(() => toast("ค่าสถานะแบบใหม่: ทุกค่ามีผลกับทุกสกิล · ล้างแต้มฟรี 1 ครั้ง · เปิดที่เมนูฮีโร่ > ตัวละคร"), 1500); if (keepLv) { const L = keepLv; keepLv = 0; lvLift(L, `จุติร่างใหม่ เลเวล ${L} ต่อจากร่างเดิม`); } heroGuard(); heroUiInit(); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
     for (const id of ["hud", "pad", "leave", "bHunt", "bHome", "bAwk", "bRally", "hint"]) $(id).style.display = "block"; autoHome = null; rallyOpen = false; $("wrap").classList.add("hero"); resize();
-    setTimeout(() => { $("hint").style.display = "none"; }, 6000);
+    setTimeout(() => { $("hint").style.display = "none"; }, 3000);
     cam.s = viewPx * dpr;
     toast(`${SK.titleOf(me)} ${p.name} ลงสนาม · แตะรูปหน้าหรือปุ่มเมนูเพื่อดูสกิลและกองทัพ`);
    });
@@ -2763,6 +2763,8 @@ HPAGE.pad = (body, B, h, p) => {
 };
 // หน้าหลักของเมนูผู้กล้า: สิ่งที่ค้างอยู่ ของที่ใช้บ่อย และช่องค้นหา (พิมพ์ชื่อสิ่งที่หาแล้วกดไปได้เลย)
 let homeQ = "";
+// รายการที่มีแท็บของตัวเองอยู่แล้ว: ไม่แสดงซ้ำในหน้าแรก (ยังค้นหาเจอ และยังขึ้นใน "ต้องทำตอนนี้" เมื่อมีของค้าง)
+const HOME_DUP = new Set(["สกิล", "ร้านอาวุธ", "กองทัพและลูกน้อง", "ผจญภัยและภารกิจ", "ตื่นพลัง พาหนะ และคลาสขั้นสูง", "ตลาดผู้เล่น", "ตั้งค่าปุ่ม", "กระเป๋าและอุปกรณ์"]);
 function homeIndex(B, h) {
   const go = t => () => openHero(t), M = stonesOf(), ns = M.reduce((x, v) => x + v, 0), sv = M.reduce((x, v, r) => x + v * stonePrice(r), 0), hurt = BD.hurtParts(B), bd = badges || {};
   return [
@@ -2790,8 +2792,8 @@ HPAGE.home = (body, B, h) => {
     out.innerHTML = ""; const k = homeQ.trim().toLowerCase();
     if (k) { const R = L.filter(e => (e[1] + " " + e[4]).toLowerCase().includes(k)); out.appendChild(hmH(R.length ? `พบ ${R.length} รายการ` : "ไม่พบ ลองคำอื่น เช่น เฝือก หิน ยา")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of R) g.appendChild(tile(e)); return; }
     const todo = L.filter(e => e[5]);
-    if (todo.length) { out.appendChild(hmH("ต้องทำตอนนี้", "มีแต้มหรือของค้างอยู่")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of todo) g.appendChild(tile(e)); }
-    out.appendChild(hmH("ทั้งหมด", "แตะเพื่อไปหน้านั้น")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of L) if (!e[5]) g.appendChild(tile(e));
+    if (todo.length) { out.appendChild(hmH("ต้องทำตอนนี้")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of todo) g.appendChild(tile(e)); }
+    out.appendChild(hmH("ทางลัด")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of L) if (!e[5] && !HOME_DUP.has(e[1])) g.appendChild(tile(e));
   };
   q.oninput = () => { homeQ = q.value; draw(); }; draw();
 };

@@ -10,7 +10,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>เจ็ดอาณาจักร</title>
 <meta name="claude:search" content="เกมจำลองโลกแฟนตาซียุคกลางแบบ pixel มองจากด้านบน มี 7 ประเทศที่ประชากรทำไร่ ตัดไม้ สร้างบ้าน เกิดและตายเอง ผู้เล่นเลือกประเทศ สั่งสร้างบ้าน ไร่ โกดัง ตั้งนโยบาย สั่งงานประชากรรายคน สิงร่างประชากรออกไปสู้สัตว์ประหลาดเก็บเลเวลด้วย 9 อาชีพ และรับมือเหตุการณ์สุ่ม เช่น โรคระบาด ไฟไหม้ ฝูงสัตว์ประหลาดบุก A top-down pixel medieval fantasy world simulation, a god game or colony sim with seven nations; pick a nation, place buildings, set policy, give orders to villagers, and possess a villager to fight monsters in real time with nine classes.">
-<style>
+<style>@layer base, win;
+@layer base {
   /* ธีมห้องบัญชาการ: แผงเหล็กสีเขียวเทา ขอบนูน ตัวเลขชัด แถบทรัพยากรด้านบน ป้ายเตือนใต้แถบ */
   :root { --bg:var(--a0); --p1:var(--a2); --p2:var(--a2); --p3:var(--a1); --hi:var(--a4); --lo:var(--a0); --text:#dcd9e8; --dim:#8c8ca2; --gold:var(--ink2); --good:#8fba7c; --bad:#e0573f; --red:#96283a; --line:var(--a3); }
   * { box-sizing:border-box; }
@@ -395,8 +396,8 @@
   @media (max-width:520px) and (max-height:430px) {   /* แคบและเตี้ย: ปุ่มสั่งการขึ้นไปแถวปาร์ตี้ วงคำสั่งจะได้ไม่ตกขอบล่าง */
     #stage.lefty #bCmd { left:auto; right:132px; top:242px; } #stage.lefty #cmdring { left:auto; right:149px; top:259px; } #stage.lefty #rallybar { left:auto; right:122px; }
     #stage.lefty #cmdring button { transform:rotate(calc(180deg - var(--a))) translate(92px) rotate(calc(var(--a) - 180deg)); } }
-</style>
-<style>
+}</style>
+<style>@layer base {
   /* ===== หน้าจอปกครอง: แผงโทนอุ่น มุมมน ไอคอนใหญ่ ตัวเลขเห็นแวบเดียวรู้ ปุ่มหลักสีเดียวต่อการ์ด (เขียว = ทำเลย ทอง = อัปเกรด แดง = อันตราย) ===== */
   :root { --u0:var(--a1); --u1:var(--a2); --u2:var(--a2); --u3:var(--a1); --ul:var(--a3); --ul2:var(--a4); --ut:#f4ead8; --ud:var(--ink2); --ug:#f2c14e; --ugr:#6cc04f; --urd:#e0573f; }
   img.ic { image-rendering:pixelated; vertical-align:-3px; margin-right:3px; flex:none; }
@@ -593,7 +594,7 @@
   @media (min-width:721px) { .grow { grid-template-columns:minmax(120px,1fr) auto auto 330px; } .grow .btns { grid-column:auto; } }
   .chatin { flex:none; display:flex; gap:6px; } .chatin input { flex:1; min-width:0; min-height:44px; padding:4px 12px; font:inherit; font-size:16px; color:var(--ut); background:var(--u3); border:1px solid var(--ul); border-radius:8px; }
   .up2 { color:#a6e58e; } .dn2 { color:#ff9478; }
-  .ptrack { flex:1 1 100%; gap:4px; } .ptrack button { min-height:24px !important; padding:0 !important; border-radius:4px !important; font-size:12px !important; }
+  .ptrack { flex:1 1 100%; gap:4px; } .ptrack button { min-height:24px; padding:0; border-radius:4px; font-size:12px; }
   .pinfo { flex:1 1 100%; margin:2px 0; font-size:12px; color:var(--ut); }
   /* ---- รอบ 2 ทักษะฝึกฝน ---- */
   #stw nav.tabs { grid-template-columns:repeat(4,minmax(0,1fr)); }
@@ -634,7 +635,7 @@
   .swart .swg span { display:block; font-size:12px; letter-spacing:1.5px; color:var(--a7); } .swart .swg b { font-size:16px; letter-spacing:1px; color:var(--a9); } .swart .swg b.ok { color:#7fe7a5; } .swart .swg b.no { color:#f0c35a; }
   .swline { --gc:var(--a7); padding:6px 9px; border:1px solid var(--a4); border-radius:4px; background:color-mix(in srgb, var(--a1) 90%, transparent); color:var(--a9); } .swline b { letter-spacing:1.5px; color:var(--a9); font-family:"Chakra Petch",system-ui,sans-serif; } .swline i { color:var(--a7); font-style:normal; } .swline small { color:var(--a7); }
   #pad .sk.fu .mp { background:#a8461d; color:#ffe9d6; }
-</style>
+}</style>
 </head>
 <body>
 <div id="wrap">
