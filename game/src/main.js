@@ -3533,12 +3533,13 @@ function frameBody(now) {
   let ticks = Math.min(400, Math.floor(acc)); acc -= Math.floor(acc);
   if (!net) while (ticks-- > 0) step(sim);
   weekTick(now);
+  if (net) net.smooth(now);                        // ร่างผู้เล่นอื่นเลื่อนลื่นทุกเฟรม
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
     input.sprint = shiftOn || !!(stick && stick.run); actUpdate(act, stopT > 0 ? (stopT -= dt, dt * 0.08) : dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.trk = -1; input.rune = false; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
     else if (net && duel) { net.duel({ type: "duelEnd", id: duel.id }); duel = null; }      // ออกจากร่างกลางการดวล: ยอมแพ้
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
-    if (net && act.hero && now - heroAt > 200) { heroAt = now; partyAura(); net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
+    if (net && act.hero && now - heroAt > 100) { heroAt = now; partyAura(); net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
     const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร
     for (const e of act.events) sfx(e.type === "slash" ? "swing" : e.type === "hit" ? "hit" : e.type === "levelup" ? "level" : e.type === "poof" ? "kill" : "skill");
     if (act.hurt > 0.2) { sfx("hurt"); juice.hurt(); }

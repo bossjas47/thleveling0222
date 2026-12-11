@@ -206,7 +206,7 @@ export class World extends DurableObject {
   cleanHero(h, p, c) {
     const o = {}, now = Date.now();
     if (num(h.x) && num(h.y)) {                      // กระโดดไกลเกินจริงถูกทิ้ง (ยอมตามเมื่อค้างเกิน 2 วินาที กันร่างค้างหลังเน็ตสะดุด)
-      if (Math.abs(h.x - p.x) + Math.abs(h.y - p.y) < 14 || (c.miss = (c.miss || 0) + 1) > 10) { o.x = h.x; o.y = h.y; c.miss = 0; }
+      if (Math.abs(h.x - p.x) + Math.abs(h.y - p.y) < 14 || (c.miss = (c.miss || 0) + 1) > 20) { o.x = h.x; o.y = h.y; c.miss = 0; }
     }
     if (num(h.max)) o.max = clamp(Math.round(h.max), 1, 200000);
     if (num(h.hp)) o.hp = clamp(Math.round(h.hp), 0, o.max || 200000);

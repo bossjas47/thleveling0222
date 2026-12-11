@@ -52,10 +52,30 @@ export function createNet(sim, on) {
     } else if (m.type === "ping") { if (on.ping) on.ping(m);
     } else if (m.type === "hero") {
       const p = sim.people.find(q => q.id === m.id);
-      if (p) { applyHero(sim, p, m.h); p.rh = m.h; }
+      if (p) glide(p, m.h);
     }
   }
 
+  // ร่างของผู้เล่นอื่น: ข้อมูลตำแหน่งมาเป็นช่วง ๆ (ราว 10 ครั้ง/วินาที) ถ้าวางตามทันทีตัวจะกระตุก
+  // จึงเก็บจุดเดิมกับจุดใหม่ไว้ แล้วให้ net.smooth เลื่อนตัวไปทุกเฟรม (เดินเลยจุดใหม่ได้นิดหน่อยตามความเร็วเดิมถ้าข้อมูลมาช้า)
+  const remotes = new Map();
+  function glide(p, h) {
+    const now = performance.now(), old = p.rh, R = p._rs || (p._rs = {}), ox = p.x, oy = p.y;
+    applyHero(sim, p, h);
+    const gap = Math.max(60, Math.min(350, now - (R.at || now - 200))); R.at = now; R.t0 = now; R.dur = gap * 1.15;
+    if (old && Math.hypot(p.x - ox, p.y - oy) < 10) { R.x0 = ox; R.y0 = oy; R.x1 = p.x; R.y1 = p.y; p.x = ox; p.y = oy; } else R.x1 = undefined;       // ไกลเกิน = วาร์ป วางเลย
+    const c = h.cv, oc = old && old.cv;
+    if (Array.isArray(c) && Array.isArray(oc) && oc[0] === c[0] && Math.hypot(c[1] - oc[1], c[2] - oc[2]) < 10) { R.c0 = [oc[1], oc[2]]; R.c1 = [c[1], c[2]]; c[1] = oc[1]; c[2] = oc[2]; } else R.c1 = undefined;
+    p.rh = h; remotes.set(p.id, p);
+  }
+  net.smooth = now => {
+    for (const [id, p] of remotes) {
+      const R = p._rs, h = p.rh; if (!R || !h || !p.alive || now - R.at > 3000) { remotes.delete(id); continue; }
+      const k = Math.min(1.35, (now - R.t0) / R.dur);
+      if (R.x1 !== undefined) { p.x = R.x0 + (R.x1 - R.x0) * k; p.y = R.y0 + (R.y1 - R.y0) * k; }
+      if (R.c1 && h.cv) { h.cv[1] = R.c0[0] + (R.c1[0] - R.c0[0]) * k; h.cv[2] = R.c0[1] + (R.c1[1] - R.c0[1]) * k; }
+    }
+  };
   net.connect = (room, name, pin) => { net.room = room; net.name = name; net.pin = pin || ""; open(); };
   // ส่งคำสั่งไปเซิร์ฟเวอร์ cb ได้ผลลัพธ์เมื่อคำสั่งถูกใช้กับโลกจริงแล้ว
   net.order = (cmd, cb) => { const seq = net.seq++; if (cb) net.waiting.set(seq, cb); send({ type: "cmd", cmd, seq }); };
