@@ -209,8 +209,8 @@ export function asUse(bag, i) {
   const v = asx(h, i); h.asx[i] = v + 1; const g = asProg(bag, i);
   return g.have >= g.need && !g.bk && asUp(bag, i) ? L + 1 : 0;
 }
-// ล่าชนิดเดิมซ้ำในวันเดียวเกิน 30 ตัว รางวัลเหลือครึ่ง
-export const FATIGUE = 30;
+// ล่าชนิดเดิมซ้ำในวันเดียวเกิน 100 ตัว (ในเกตไม่นับ) รางวัลเหลือครึ่ง
+export const FATIGUE = 100;
 export function tire(bag, kind, day) { const h = H(bag); if (!h.fat || h.fat.d !== day) h.fat = { d: day, k: {} }; h.fat.k[kind] = (h.fat.k[kind] || 0) + 1; return h.fat.k[kind] > FATIGUE ? 0.5 : 1; }
 const sk = (h, id) => h.sk[id] || 0;
 const setCount = bag => { const c = [0, 0, 0, 0]; for (const s in bag.eq || {}) { const it = bag.eq[s]; if (it && it.set !== undefined && (s !== "off" || bag.dw)) c[it.set]++; } return c; };
