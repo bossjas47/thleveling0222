@@ -342,7 +342,9 @@ function chooseJob(s, p, season) {
   if (p.carry) { if (!goTo(s, p, dropTile(s, p), "return")) p.wait = 30; return; }
 
   if (p.sick > s.t) { if (hyp(p.x - (homeTile(s, p) % s.world.n) - 0.5, p.y - ((homeTile(s, p) / s.world.n) | 0) - 0.5) > 2 && goTo(s, p, homeTile(s, p), "stroll", 1500)) return; p.wait = 120; return; }      // ป่วย พักอยู่บ้าน
-  if (defendJob(s, p, nat)) return;
+  // ผู้บุกรุกค้างอยู่ใกล้เมือง: คนที่ผู้เล่นกำหนดงานไว้ทำงานต่อ ที่เหลือผลัดกันออกไปรับมือทีละหนึ่งในสาม (พลังป้องกันเมืองนับทุกคนอยู่แล้ว ไม่ขึ้นกับการเดินไปยืน)
+  // เดิมทุกคนที่มีอาชีพวนไปหาผู้บุกรุกไม่หยุดจนกว่ามันจะตายหรือครบ 2 วัน เลยไม่มีใครตัดไม้ ทำไร่ หรือก่อสร้าง
+  if (!p.fixed && (p.id + Math.floor(s.t / 240)) % 3 === 0 && defendJob(s, p, nat)) return;
   if (p.fixed) {                                  // งานที่ผู้เล่นกำหนดให้รายคน
     if (p.fixed === "farm") { if (!farmJob(s, p, nat, season)) forageJob(s, p); }
     else if (p.fixed === "forage") forageJob(s, p);
