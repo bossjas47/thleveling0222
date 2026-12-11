@@ -529,6 +529,10 @@ function stepPerson(s, p, c, night) {
     if (!goTo(s, p, p.order, "ordered", 60000)) p.state = "idle";
     p.order = -1;
   }
+  if (p.post >= 0 && !p.atk && p.state !== "ordered") {      // ยืนเฝ้าประจำจุด: ไม่กลับบ้าน ไม่ไปทำงาน ออกไปสู้แล้วเดินกลับมาที่เดิม
+    if (hyp(p.post % n + 0.5 - p.x, Math.floor(p.post / n) + 0.5 - p.y) <= 3) { p.state = "idle"; return; }
+    releaseWork(s, p); if (!goTo(s, p, p.post, "ordered", 60000)) { p.post = -1; p.state = "idle"; }
+  }
   if (p.state === "ordered") { if (follow(s, p, 1.8)) { p.state = "idle"; p.wait = 180; } return; }      // รีบเดินตามคำสั่ง ถึงแล้วยืนเฝ้า 3 ชั่วโมง
   if (p.state === "flee") { if (follow(s, p, 1.5)) { p.state = "idle"; p.wait = 40; } return; }
   if (!p.cls && !p.undead && s.beasts.length && (s.t + p.id) % 6 === 0 && p.state !== "sleep" && flee(s, p, nat)) return;      // ชาวบ้านธรรมดาเจอสัตว์ประหลาดเข้าใกล้ วิ่งกลับเข้าเมือง

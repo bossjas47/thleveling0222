@@ -97,6 +97,17 @@ export function corpsCommand(s, nat, cmd, api) {
       return { ok: true, n: ps.length };
     }
     case "unpatrol": { const ps = crew(cmd.people); for (const p of ps) { p.patrol = null; p.pk = 0; } return { ok: true, n: ps.length }; }
+    case "post": {                                   // คำสั่งทหารแบบง่าย: 0 ไปยืนเฝ้าประจำจุด · 1 บุกไปตรงนั้น · 2 กลับเมือง · k = จำนวนคน (0 = ทั้งหมด)
+      const mode = ci(cmd.mode, 0, 2), home = mode === 2, x = home ? nat.cx : cmd.x, y = home ? nat.cy + 3 : cmd.y;
+      if (!home && !tileOk(x, y)) return fail("เดินไปตรงนั้นไม่ได้");
+      const all = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.controlled && adult(s, p)); if (!all.length) return fail("ยังไม่มีทหาร ฝึกทหารก่อน");
+      const k = ci(cmd.k, 0, 500) || all.length, far = p => hyp(p.x - x, p.y - y), posted = p => (p.post >= 0 ? 1 : 0);
+      const ps = (home ? all.filter(p => p.post >= 0 || p.patrol || far(p) > 12).sort((a, b) => far(b) - far(a) || a.id - b.id) : all.sort((a, b) => posted(a) - posted(b) || far(a) - far(b) || a.id - b.id)).slice(0, k);
+      if (!ps.length) return fail("ทหารอยู่ในเมืองหมดแล้ว");
+      const sp = spots(s, x, y, ps.length);
+      ps.forEach((p, i) => { const t = sp[i][1] * n + sp[i][0]; p.order = t; p.post = home ? -1 : t; p.patrol = null; p.pk = 0; p.atk = null; p.stance = home ? 0 : 2; if (p.state === "sleep") p.state = "idle"; });
+      return { ok: true, n: ps.length, ids: ps.slice(0, 30).map(p => p.id) };
+    }
     case "rally": {                                  // จุดรวมพล: นักสู้ทุกคนที่ว่างเดินมารวมกัน
       if (!tileOk(cmd.x, cmd.y)) return fail("เดินไปตรงนั้นไม่ได้");
       const ps = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.controlled && !p.atk && adult(s, p)), sp = spots(s, cmd.x, cmd.y, ps.length);
