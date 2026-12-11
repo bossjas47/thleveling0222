@@ -81,6 +81,8 @@ body #hmtabs button[aria-pressed="true"] { background:var(--s3); border-color:va
   #hmtabs button { min-height:50px; font-size:12px; }
 }
 @media (max-height:430px) { #hmhd { padding:3px 5px 3px 8px; } #hmface { width:34px; height:34px; } #hmttl b { font-size:14.5px; } #hmtabs button { min-height:46px; } #hmx { width:40px; height:40px; } }
+#hmq { width:100%; min-height:44px; margin:0 0 8px; padding:8px 12px; border-radius:4px; border:1px solid var(--sl); background:#060d1c; color:var(--st); font:600 15px/1.2 system-ui,'Noto Sans Thai',sans-serif; outline:none; } #hmq:focus { border-color:var(--sc); box-shadow:0 0 10px rgba(92,200,255,.35); } #hmq::placeholder { color:#6f86aa; font-weight:500; }
+#bFold { box-shadow:0 0 0 1px var(--sc), 0 0 10px rgba(92,200,255,.35); }
 /* ---------- ปรับปรุง UI รอบ 1 (HUD และเมนูผู้กล้า): ตัวหนังสือใหญ่ขึ้น ป้ายไทยนำ ปุ่มที่ล็อกไม่รก ---------- */
 #hmtabs .tl { display:flex; flex-direction:column-reverse; gap:1px; font-size:8.5px; font-weight:600; letter-spacing:1.2px; color:#7f95b8; } #hmtabs .tl small { font-size:14px; font-weight:800; letter-spacing:0; opacity:1; color:var(--st); }
 body #hmtabs button[aria-pressed="true"] .tl { color:#bfe6ff; } #hmtabs button img { width:24px; height:24px; }
@@ -188,11 +190,11 @@ export function sysInit(stage) {
   const st = document.createElement("style"); st.id = "sysui"; st.textContent = CSS; document.head.appendChild(st);
   const bb = document.createElement("div"); bb.id = "bossbar"; bb.innerHTML = '<div class="bsn"><span></span><span></span></div><div class="bsb"><i></i><b></b></div><div class="bst"></div>'; stage.appendChild(bb);
   const f = document.createElement("button"); f.id = "bFold"; f.setAttribute("aria-label", "พับ/กางปุ่มข้างจอ"); stage.appendChild(f);
-  let fold = false; try { fold = localStorage.getItem("seven-fold") === "1"; } catch { /* ไม่มีที่เก็บ */ }
+  let fold = true; try { const v = localStorage.getItem("seven-fold2"); if (v !== null) fold = v === "1"; } catch { /* ไม่มีที่เก็บ */ }   // ค่าเริ่มต้น: พับปุ่มข้างจอ จอโล่ง กดทางลัดเมื่อต้องใช้
   const qp = document.createElement("div"); qp.id = "qpanel"; stage.appendChild(qp);
   for (const [id, cls] of [["lvup", ""], ["todo", "ui"]]) { const e = document.createElement("div"); e.id = id; if (cls) e.className = cls; stage.appendChild(e); }
   f.innerHTML = "<b>≡</b>ทางลัด";
-  const set = v => { fold = v; stage.classList.toggle("rbfold", v); try { localStorage.setItem("seven-fold", v ? "1" : "0"); } catch { /* ไม่มีที่เก็บ */ } };
+  const set = v => { fold = v; stage.classList.toggle("rbfold", v); try { localStorage.setItem("seven-fold2", v ? "1" : "0"); } catch { /* ไม่มีที่เก็บ */ } };
   const close = () => qp.classList.remove("on");
   const open = () => {                                // สร้างจากปุ่มข้างจอที่เกมเปิดให้ใช้อยู่ตอนนี้ กดแล้วเรียกปุ่มจริง
     qp.innerHTML = "";

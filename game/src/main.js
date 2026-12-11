@@ -2215,8 +2215,8 @@ function cmdBar() {
 }
 
 /* ---------- เมนูจักรพรรดิ: 4 แท็บ ตัวละคร สกิล กองทัพ ผจญภัย (จุดแดง = มีอะไรให้กด) ---------- */
-let heroTab = "skill";
-const HTABS = { char: ["<span class=\"tl\">CHARACTER<small>ตัวละคร</small></span>", "crown"], adv: ["<span class=\"tl\">QUESTS<small>ผจญภัย</small></span>", "quest"], gear: ["<span class=\"tl\">EQUIP<small>อุปกรณ์</small></span>", "arms"], skill: ["<span class=\"tl\">SKILLS<small>สกิล</small></span>", "skill"], army: ["<span class=\"tl\">ARMY<small>กองทัพ</small></span>", "troop"], shop: ["<span class=\"tl\">SHOP<small>ร้านอาวุธ</small></span>", "gold"], market: ["<span class=\"tl\">MARKET<small>ตลาด</small></span>", "trade"], pad: ["<span class=\"tl\">KEYS<small>ปุ่ม</small></span>", "tools"] };
+let heroTab = "home";
+const HTABS = { home: ["<span class=\"tl\">HOME<small>หน้าหลัก</small></span>", "home"], char: ["<span class=\"tl\">CHARACTER<small>ตัวละคร</small></span>", "crown"], adv: ["<span class=\"tl\">QUESTS<small>ผจญภัย</small></span>", "quest"], gear: ["<span class=\"tl\">EQUIP<small>อุปกรณ์</small></span>", "arms"], skill: ["<span class=\"tl\">SKILLS<small>สกิล</small></span>", "skill"], army: ["<span class=\"tl\">ARMY<small>กองทัพ</small></span>", "troop"], shop: ["<span class=\"tl\">SHOP<small>ร้านอาวุธ</small></span>", "gold"], market: ["<span class=\"tl\">MARKET<small>ตลาด</small></span>", "trade"], pad: ["<span class=\"tl\">KEYS<small>ปุ่ม</small></span>", "tools"] };
 const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a5020"], ["#14200a", "#4a6a20"], ["#0e2238", "#3a7aa8"], ["#2a0c06", "#8a3a14"], ["#2a0808", "#8a1a14"], ["#20232e", "#5a6070"]];
 const DUAL_TXT = "ใช้ตอนถือสองมือ (สายดาบ กระบี่ แอสซาซิน) · ค่าพลังนับเต็ม มือรองฟันซ้ำ";
 const CLS_DESC = { spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
@@ -2743,6 +2743,40 @@ HPAGE.pad = (body, B, h, p) => {
     for (const [id, name] of PD.KEYACT) box.appendChild(btn(`<span>${name}</span><b>${keyCap === id ? "กดคีย์…" : keyCfg[id].map(PD.keyName).join(" / ") || "—"}</b>`, () => { keyCap = id; openHero("pad"); toast(`กดคีย์ใหม่สำหรับ "${name}" (Esc = ยกเลิก)`); }, { cls: "kb-row", on: keyCap === id }));
     body.appendChild(box); }
   { const row = el("div", "hm-btns"); row.appendChild(goBtn("คืนคีย์เริ่มต้น", () => { PD.resetKeys(keyCfg); keyOf = PD.keyMap(keyCfg); keyCap = null; openHero("pad"); }, "dark")); body.appendChild(row); }
+};
+// หน้าหลักของเมนูผู้กล้า: สิ่งที่ค้างอยู่ ของที่ใช้บ่อย และช่องค้นหา (พิมพ์ชื่อสิ่งที่หาแล้วกดไปได้เลย)
+let homeQ = "";
+function homeIndex(B, h) {
+  const go = t => () => openHero(t), M = stonesOf(), ns = M.reduce((x, v) => x + v, 0), sv = M.reduce((x, v, r) => x + v * stonePrice(r), 0), hurt = BD.hurtParts(B), bd = badges || {};
+  return [
+    ["bag", "กระเป๋าและอุปกรณ์", `สวมใส่ ขาย ย่อยของ${bd.gear ? ` · อัปได้ ${bd.gear} ชิ้น` : ""}`, go("gear"), "ของ ไอเทม อาวุธ เกราะ ชุด ใส่ ขาย ย่อย กระเป๋า อุปกรณ์", bd.gear],
+    ["skill", "สกิล", `อัปสกิล เลือกแขนง${bd.skill ? ` · มีแต้มค้าง ${bd.skill}` : ""}`, go("skill"), "ท่า อัลติ แต้มสกิล อัป ตำรา แขนง สกิล", bd.skill],
+    ["auto", "ลงแต้มสถานะ", HN.statLeft(h) > 0 ? `เหลือ ${HN.statLeft(h)} แต้ม` : "พลัง ความอึด ความว่องไว สติปัญญา ประสาทสัมผัส", () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("home"); }), "สเตตัส ค่าพลัง แต้ม str vit agi int ล้างแต้ม สถานะ", Math.max(0, HN.statLeft(h))],
+    ["heal", "ร่างกายและเฝือก", hurt.length ? `${hurt.join(" ")} · มีเฝือก ${B.sp || 0} ชิ้น` : `ครบทุกส่วน · มีเฝือก ${B.sp || 0} ชิ้น`, bodyMenu, "กระดูก หัก ขาด เฝือก รักษา แขน ขา ยาคืนร่าง ร่างกาย", hurt.length ? "!" : 0],
+    ["gold", "ขายหินมานาและคราฟ", ns ? `หิน ${ns} ก้อน · ขายได้ ${sv.toLocaleString()} ทอง` : "ยังไม่มีหิน · ขุดแร่ในเกต", stoneMenu, "แร่ หิน ขาย เงิน ทอง คราฟ สร้างของ ปรุงยา ชิ้นส่วน หินมานา", ns ? "!" : 0],
+    ["gold", "ร้านอาวุธ", "ซื้ออาวุธ ยาเลือด ยามานา", go("shop"), "ซื้อ ร้าน ยา โพชั่น อาวุธ ดาบ ธนู คทา"],
+    ["arms", "ตีบวกและฝังอัญมณี", `อัญมณี ${h.gems || 0} เม็ด`, toPage("forge"), "ตีบวก อัปเกรด อัญมณี เจม ฝัง เสริม"],
+    ["troop", "กองทัพและลูกน้อง", "รวมพล คำสั่ง จัดการลูกน้อง", go("army"), "ทหาร ลูกน้อง เงา อัญเชิญ รวมพล คำสั่ง กองทัพ ทำเนียบ"],
+    ["army", "ฮันเตอร์", `ปาร์ตี้ ${hunParty().length}/${HU.HUN_PARTY} คน`, hunterMenu, "ฮันเตอร์ ปาร์ตี้ ตามเข้าเกต นักล่า"],
+    ["quest", "ผจญภัยและภารกิจ", `เกต ประตูมิติ ท้าทายประจำวัน${bd.adv ? ` · รับรางวัลได้ ${bd.adv}` : ""}`, go("adv"), "ภารกิจ เควส เกต ดันเจี้ยน ประตูมิติ หอคอย บอส เรด กิจกรรม อีเวนต์ ฤดูกาล อันดับ ประลอง ลานละเล่น", bd.adv],
+    ["glory", "ตื่นพลัง พาหนะ และคลาสขั้นสูง", "อยู่ในแท็บตัวละคร", go("char"), "ตื่นพลัง พาหนะ ขี่ คลาส อาชีพ ฉายา ตั้งชื่อ ทักษะฝึกฝน"],
+    ["path", "แผนภูมิวิญญาณ", `เหลือ ${Math.max(0, HN.skillLeft(h))} แต้ม`, () => openSoulUI(() => { if ($("hmenu").style.display === "flex") openHero("home"); }), "วิญญาณ แผนภูมิ ต้นไม้ พรสวรรค์ สายเลือด"],
+    ["trade", "ตลาดผู้เล่น", "ซื้อขายของกับเพื่อน", go("market"), "ตลาด ขายของ ซื้อของ เพื่อน ประมูล"],
+    ["tools", "ตั้งค่าปุ่ม", "ย้ายปุ่ม ขนาดปุ่ม มือซ้าย", go("pad"), "ปุ่ม ตั้งค่า ย้าย ขนาด คีย์ มือซ้าย ควบคุม"],
+  ];
+}
+HPAGE.home = (body, B, h) => {
+  const L = homeIndex(B, h), tile = e => hmTile(ic(e[0], 28), e[1], e[2], e[3], e[5] || undefined);
+  const q = el("input"); q.type = "search"; q.id = "hmq"; q.placeholder = "ค้นหา เช่น เฝือก ขายหิน ตีบวก พาหนะ"; q.value = homeQ; q.setAttribute("enterkeyhint", "search"); body.appendChild(q);
+  const out = el("div"); body.appendChild(out);
+  const draw = () => {
+    out.innerHTML = ""; const k = homeQ.trim().toLowerCase();
+    if (k) { const R = L.filter(e => (e[1] + " " + e[4]).toLowerCase().includes(k)); out.appendChild(hmH(R.length ? `พบ ${R.length} รายการ` : "ไม่พบ ลองคำอื่น เช่น เฝือก หิน ยา")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of R) g.appendChild(tile(e)); return; }
+    const todo = L.filter(e => e[5]);
+    if (todo.length) { out.appendChild(hmH("ต้องทำตอนนี้", "มีแต้มหรือของค้างอยู่")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of todo) g.appendChild(tile(e)); }
+    out.appendChild(hmH("ทั้งหมด", "แตะเพื่อไปหน้านั้น")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of L) if (!e[5]) g.appendChild(tile(e));
+  };
+  q.oninput = () => { homeQ = q.value; draw(); }; draw();
 };
 function openHero(tab) {
   if (!act.hero) return;
