@@ -86,7 +86,7 @@ body #hmtabs button[aria-pressed="true"] { background:var(--s3); border-color:va
 @media (max-height:430px) { #hmhd { padding:3px 5px 3px 8px; } #hmface { width:34px; height:34px; } #hmttl b { font-size:14px; } #hmtabs button { min-height:46px; } #hmx { width:40px; height:40px; } }
 #hmq { width:100%; min-height:44px; margin:0 0 8px; padding:8px 12px; border-radius:4px; border:1px solid var(--sl); background:var(--a1); color:var(--st); font:600 16px/1.2 system-ui,'Noto Sans Thai',sans-serif; outline:none; } #hmq:focus { border-color:var(--sc); box-shadow:none; } #hmq::placeholder { color:var(--a5); font-weight:500; }
 #bFold { box-shadow:0 0 0 1px var(--sc); }
-/* ---------- ปรับปรุง UI รอบ 3 (หน้าเมือง มือถือแนวนอน): แผงสูงเต็มจอ แถวแท็บเตี้ยลง ตัวหนังสือใหญ่ขึ้น ---------- */
+/* ---------- หน้าเมือง มือถือแนวนอน: แผงสูงเต็มจอ แถวแท็บเตี้ยลง ตัวหนังสือใหญ่ขึ้น ---------- */
 @media (orientation:landscape) and (max-height:500px) and (min-width:600px) {
   #ctl:has(#sheet[style*="flex"]) #tabs { margin-right:min(480px,56vw); }
   #ctl:has(#sheet[style*="flex"]) #sheet { bottom:0; padding-bottom:env(safe-area-inset-bottom); width:min(480px,56vw); border-radius:8px 0 0 0; }
@@ -97,7 +97,7 @@ body #hmtabs button[aria-pressed="true"] { background:var(--s3); border-color:va
 }
 .sec { font-size:16px; } .chip { height:28px; font-size:14px; } .bcard > b { font-size:16px; } .bcard p { font-size:14px; line-height:1.45; } .bcard .bstat { font-size:12px; } .bgroup { font-size:14px; }
 #day, #season { font-size:12px; } #tabbody { font-size:14px; line-height:1.45; } #tabbody small { font-size:max(12px, .88em); }
-/* ---------- ปรับปรุง UI รอบ 1 (HUD และเมนูผู้กล้า): ตัวหนังสือใหญ่ขึ้น ป้ายไทยนำ ปุ่มที่ล็อกไม่รก ---------- */
+/* ---------- HUD และเมนูผู้กล้า: ตัวหนังสือใหญ่ขึ้น ป้ายไทยนำ ปุ่มที่ล็อกไม่รก ---------- */
 #hmtabs .tl { display:flex; flex-direction:column-reverse; gap:1px; font-size:12px; font-weight:600; letter-spacing:0; color:var(--ink2); } #hmtabs .tl small { font-size:14px; font-weight:800; letter-spacing:0; opacity:1; color:var(--st); }
 body #hmtabs button[aria-pressed="true"] .tl { color:var(--a9); } #hmtabs button img { width:24px; height:24px; }
 #hmbody { font-size:14px; line-height:1.45; }
@@ -198,7 +198,7 @@ header.ui { background:linear-gradient(180deg,var(--a3),var(--a1)); border-botto
 #todo button { min-height:44px; display:flex; align-items:center; gap:8px; padding:4px 10px; border-radius:4px; background:var(--s2); border:1px solid var(--a3); box-shadow:none; text-align:left; color:#fff; font-size:14px; font-weight:700; line-height:1.2; }
 #todo button small { display:block; font-size:12px; font-weight:500; color:var(--sd); } #todo button em { margin-left:auto; font-style:normal; font-size:12px; color:var(--sg); white-space:nowrap; }
 
-/* ---------- ปรับปรุง UI รอบ 4 (มือถือแนวนอน: หน้าเข้าเกม รายการเลือก ป้ายปุ่มริมจอ ป๊อปอัป) ---------- */
+/* ---------- มือถือแนวนอน: หน้าเข้าเกม รายการเลือก ป้ายปุ่มริมจอ ป๊อปอัป) ---------- */
 @media (orientation:landscape) and (max-height:500px) {
   #pick.ui, #login.ui, #pick, #login { padding:6px; }
   #loginbox { max-width:760px; grid-template-columns:repeat(3,1fr); gap:8px 10px; padding-bottom:10px; align-content:start; }
@@ -210,7 +210,7 @@ header.ui { background:linear-gradient(180deg,var(--a3),var(--a1)); border-botto
 /* ป้ายใต้ปุ่มกลมริมซ้าย: ชิดขอบปุ่มแทนกึ่งกลาง ไม่ให้ตัวหนังสือล้นขอบจอ */
 .rbtn::after { left:0; transform:none; } #stage.lefty .rbtn::after { left:auto; right:0; }
 
-/* ---------- ปรับปรุง UI รอบ 5: หน้าต่างรายการเลือก ออกแบบใหม่ทั้งหมด ----------
+/* ---------- หน้าต่างรายการเลือก ออกแบบใหม่ทั้งหมด ----------
    เดิม: กล่องแคบกลางจอ ปุ่มเม็ดยาเรียงลงมาแถวเดียว ต้องเลื่อน · ใหม่: แผงกว้าง หัวเตี้ย ตัวเลือกเป็นการ์ดเรียงหลายคอลัมน์ เห็นครบในจอเดียว
    ตัวเลือกที่กดไม่ได้เป็นแถบข้อมูลเรียบ ๆ ไม่ใช่ปุ่ม · ปิดด้วย × หรือแตะนอกแผง (ไม่มีแถว "ยกเลิก" กินที่) */
 body #pick { padding:10px 14px !important; background:color-mix(in srgb, var(--a0) 74%, transparent) !important; }
@@ -284,7 +284,7 @@ body #pickhd { height:auto; }
   body.sheeton #toast { left:calc((100vw - min(460px,54vw)) / 2); max-width:calc(100vw - min(460px,54vw) - 16px); white-space:normal; }
 }
 
-/* ---------- รอบตรวจในเกม: เกต แผ่นเมือง การ์ดไม่ซ้อน ---------- */
+/* ---------- เกต แผ่นเมือง การ์ดไม่ซ้อน คอนทราสต์ ---------- */
 #cave { background:var(--a5); color:var(--a0); }
 #mine { background:var(--a2); color:var(--ink); border:1px solid var(--a4); border-radius:4px; box-shadow:none; font-weight:700; text-align:center; min-height:var(--hit); }
 .bcard { background:var(--a2); border:0; } .bcard .chip, .cost .chip { background:none; border:0; padding:0 4px 0 0; height:22px; }

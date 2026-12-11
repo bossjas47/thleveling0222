@@ -1570,7 +1570,7 @@ function possess(p) {
   if (p.cls && !p.recls) return go();
   const re = !!p.recls;                            // อดีตดาบคู่ (ยุบอาชีพในรอบ 6A-1): เลือกสายใหม่ฟรี · ปิดหน้านี้ = ใช้กระบี่ไปก่อน
   choose(re ? `${p.name}: เลือกสายใหม่ฟรี 1 ครั้ง` : `เลือกอาชีพให้ ${p.name}`, re ? "อาชีพดาบคู่ถูกยุบเป็นท่าถือสองมือของสายดาบ กระบี่ และแอสซาซิน (ใส่ดาบสั้นหรือดาบในช่องมือรอง) · เลเวล ของ และความชำนาญดาบคู่ย้ายไปสายใหม่ · ปิดหน้านี้ = ใช้กระบี่ไปก่อน เลือกได้ตอนสิงร่างครั้งหน้า" : "อาชีพกำหนดอาวุธ ท่าโจมตี และสกิลอาชีพ 1 ท่า ส่วนสกิลอีก 4 ท่ามาจากสายของประเทศ", Object.entries(CLASSES).map(([id, c]) => ({
-    html: `<b>${c.name}${re && DUAL_CLS.includes(id) ? " · ถือสองมือได้" : ""}</b><span>พลังชีวิต ${c.hp} · ${c.atk.kind === "shot" ? "ยิงไกล" : "ประชิด"} · ${c.atk.cd <= 0.3 ? "ตีเร็ว" : c.atk.cd >= 0.7 ? "ตีหนัก" : "สมดุล"}</span>`, fn: () => go(id),
+    html: `<b>${c.name}${re && DUAL_CLS.includes(id) ? " · ถือสองมือได้" : ""}</b><span>${c.atk.kind === "shot" ? "ยิงไกล" : "ประชิด"} · ${c.atk.cd <= 0.3 ? "ตีเร็ว" : c.atk.cd >= 0.7 ? "ตีหนัก" : "สมดุล"} · พลังชีวิต ${c.hp}</span>`, fn: () => go(id),
   })), () => { if (re) go(); });
 }
 function unpossess() {
@@ -2157,7 +2157,7 @@ function renderHud() {
       if (!inf) return skBtn(b, { def: null, open: false, cd: 0, mp: 0 }, 7, R && R.kind === "r" ? "รูน" : R && R.ult && SK.hasSk(p.nation, SK.ULT) ? (E < SK.SK_REQ[SK.ULT] ? `ลว.${SK.SK_REQ[SK.ULT]}` : "เลือก") : "ว่าง", false);
       skBtn(b, inf, R.kind === "path" ? p.nation : 7, R.kind === "t" || R.kind === "r" ? "ล็อก" : R.kind === "w" ? (inf.sp ? `อว.${SW.SP_WL}` : `ลว.${WS_REQ[R.i]}`) : E < SK.SK_REQ[R.i] ? `ลว.${SK.SK_REQ[R.i]}` : "เรียน", R.kind !== "w" && R.kind !== "t" && R.kind !== "r" && !SK.skWhy(B, R.i, p.nation)); });
     const b = $("bSet"), alt = altCls(), nx = alt ? CLASSES[act.wcls ? act.base : alt] : null;                    // ปุ่มชุด: บอกชุดที่ใช้อยู่และอาวุธที่จะสลับไป
-    setT(b, "t", `${s}|${nx ? nx.name : ""}`, () => { b.innerHTML = `<i class="cdv"></i><b>ชุด ${s + 1}</b><small>⇄ ${nx ? nx.name : `ชุด ${2 - s}`}</small>`; });
+    setT(b, "t", `${s}|${nx ? nx.name : ""}`, () => { b.innerHTML = `<i class="cdv"></i><b>ชุด ${s + 1}</b><small>สลับ: ${nx ? nx.name : `ชุด ${2 - s}`}</small>`; });
     setT(b, "cd", act.swapCd > 0 ? Math.min(1, act.swapCd / SWAP_CD).toFixed(2) : "0", v => b.style.setProperty("--cd", v)); }
   { const c = $("combo"), on = act.now < act.cmbT && act.hitN >= 2, st = act.now - act.chain.t < 3 ? act.chain.step : 0, fin = act.now < act.finT ? act.finName : "";
     setT(c, "t", on || fin || st ? `${on ? `${act.hitN} ฮิต` : ""}${st ? `<small>คอมโบขั้น ${st} · แรง ×${CHAIN_K[st].toFixed(2)}</small>` : ""}${fin ? `<em>${fin}!</em>` : ""}` : "", v => { c.innerHTML = v; c.style.display = v ? "block" : "none"; }); }
