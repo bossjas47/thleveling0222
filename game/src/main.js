@@ -1533,7 +1533,8 @@ function possess(p) {
     if (!p.alive || !p.controlled) p = sim.people.find(q => q.id === p.id) || p;     // ซิงก์ใหม่ระหว่างรอ วัตถุร่างเปลี่ยน
     const home = sim.nations[me];                  // ถ้าอยู่ในปราสาท ให้ออกมายืนหน้าประตู
     if (Math.hypot(p.x - home.cx - 0.5, p.y - home.cy - 0.5) < 1.6) { p.x = home.cx + 0.5; p.y = home.cy + 2.4; }
-    guideMark("hero"); lastHero = p.id; SK.skSync(act.bag, p.nation); { const h0 = HN.H(act.bag); if (!(h0.lvls >= p.lvl - 1)) h0.lvls = p.lvl - 1; } enter(act, p); { const nm = HN.H(act.bag).nm; if (nm && p.name !== nm) order({ type: "rename", nation: me, person: p.id, name: nm }, () => {}); } bookNote(); if (HN.H(act.bag).stNw) setTimeout(() => toast("ค่าสถานะแบบใหม่: ทุกค่ามีผลกับทุกสกิล · ล้างแต้มฟรี 1 ครั้ง · เปิดที่เมนูฮีโร่ > ตัวละคร"), 1500); if (keepLv) { const L = keepLv; keepLv = 0; lvLift(L, `จุติร่างใหม่ เลเวล ${L} ต่อจากร่างเดิม`); } heroGuard(); heroUiInit(); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
+    guideMark("hero"); lastHero = p.id; SK.skSync(act.bag, p.nation); { const h0 = HN.H(act.bag); if (!(h0.lvls >= p.lvl - 1)) h0.lvls = p.lvl - 1; } enter(act, p); if (keepLv) { const L = keepLv, X = keepXp; keepLv = keepXp = 0; if (L > p.lvl && lvLift(L, `ร่างใหม่รับเลเวล ${L} ต่อจากร่างเดิม`)) p.xp = X; }      // ตายแล้วเลเวลและประสบการณ์อยู่ครบ
+    { const nm = HN.H(act.bag).nm; if (nm && p.name !== nm) order({ type: "rename", nation: me, person: p.id, name: nm }, () => {}); } bookNote(); if (HN.H(act.bag).stNw) setTimeout(() => toast("ค่าสถานะแบบใหม่: ทุกค่ามีผลกับทุกสกิล · ล้างแต้มฟรี 1 ครั้ง · เปิดที่เมนูฮีโร่ > ตัวละคร"), 1500); if (keepLv) { const L = keepLv; keepLv = 0; lvLift(L, `จุติร่างใหม่ เลเวล ${L} ต่อจากร่างเดิม`); } heroGuard(); heroUiInit(); $("stage").classList.add("hero"); $("news").style.display = "none"; setMode(null); sel = null; renderCard();
     for (const id of ["ctl", "feed"]) $(id).style.display = "none"; closeSheet();
     for (const id of ["hud", "pad", "leave", "bHunt", "bHome", "bAwk", "bRally", "hint"]) $(id).style.display = "block"; autoHome = null; rallyOpen = false; $("wrap").classList.add("hero"); resize();
     setTimeout(() => { $("hint").style.display = "none"; }, 6000);
@@ -1911,7 +1912,7 @@ act.onInst = inst => {                               // ล้มบอสขอ
 };
 act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause });
 // ชดเชยเลเวลจากเซิร์ฟเวอร์ (ครั้งเดียว): ร่างที่สิงอยู่ขึ้นเป็นเลเวลที่ให้ แล้วแจ้งเซิร์ฟเวอร์ว่ารับแล้ว
-let lvGrant = 0, keepLv = 0, lvSet = 0;
+let lvGrant = 0, keepLv = 0, keepXp = 0, lvSet = 0;
 // รีเซ็ตเลเวลตามที่เซิร์ฟเวอร์สั่ง: เลเวล แต้มสถานะ ผังวิญญาณ และแต้มสกิลกลับไปตามเลเวลใหม่ ของติดตัวอยู่ครบ
 function applyLvSet() {
   const L = lvSet, hero = act.hero, h = HN.H(act.bag); lvSet = 0;
@@ -1927,11 +1928,11 @@ function lvLift(L, why) {
 }
 function applyGrant() { const L = lvGrant; lvGrant = 0; lvLift(L, `ชดเชยบัคเลเวล: ร่างนี้เป็นเลเวล ${L} แล้ว`); if (net) net.grantOk(); saveBag(); }
 function reincarnate() {                           // ร่างตาย: เลือกร่างใหม่ เลเวลต่อจากร่างเดิม (เสียทอง 10% และลูกน้องครึ่งหนึ่ง)
-  const f = act.fallen; act.fallen = null; unpossess(); keepLv = f.lvl || 0;
+  const f = act.fallen; act.fallen = null; { const dead = sim.people.find(q => q.id === f.id); keepXp = (dead && dead.xp) || 0; } unpossess(); keepLv = f.lvl || 0;
   act.texts.length = 0; focusNation(sim.nations[me]); sel = null; renderCard();   // กลับมาดูเมืองของตัวเอง ไม่ค้างอยู่ในหมอกตรงจุดที่ตาย
   const adults = sim.people.filter(q => q.alive && q.id !== f.id && q.nation === me && ageYears(sim, q) >= CFG.ADULT_AGE).sort((a, b) => (b.lvl || 0) - (a.lvl || 0)).slice(0, 12);
   if (!adults.length) return newHero();
-  choose(`${f.name} สิ้นชีพ`, `${f.by ? `ถูก${f.by}สังหาร` : "ร่างนี้ตายแล้ว"}ตอนเลเวล ${f.lvl} · เลือกร่างใหม่เพื่อจุติ ร่างใหม่ได้เลเวล ${f.lvl} ต่อจากร่างเดิม${f.lost ? ` เสียทองที่พก ${f.lost}` : ""} · สกิลที่ปลดแล้ว ยา อาวุธ และเกราะอยู่ครบ`,
+  choose(`${f.name} สิ้นชีพ`, `${f.by ? `ถูก${f.by}สังหาร` : "ร่างนี้ตายแล้ว"}ตอนเลเวล ${f.lvl} · เลือกร่างใหม่เพื่อจุติ ร่างใหม่ได้เลเวล ${f.lvl} ต่อจากร่างเดิม · ทอง ลูกน้อง สกิล ยา อาวุธ และเกราะอยู่ครบ`,
     adults.map(q => ({ html: `<b>${q.name}</b><span>${q.sex === "M" ? "ชาย" : "หญิง"} ${Math.floor(ageYears(sim, q))} ปี${q.cls ? ` · ${CLASSES[q.cls].name} ลว.${q.lvl}` : ""}</span>`, fn: () => possess(q) })),
     () => {});
 }

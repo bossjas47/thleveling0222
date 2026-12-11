@@ -1334,10 +1334,10 @@ function hurtHero(a, m) {
   say(a, p.x, p.y - 1.2, `-${dmg}`, "#ff6a5a");
   if (p.hp > 0 && gsp.ward && p.hp < maxHp(a, p) * 0.3 && !(a.wardT > a.now)) { a.wardT = a.now + gsp.ward; a.guard = Math.max(a.guard, 3); say(a, p.x, p.y - 2.2, "พรผู้พิทักษ์!", "#ffe27a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); }   // สร้อย: โล่ตอนใกล้ตาย
   if (p.hp > 0) return;
-  a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by: MONSTERS[m.kind].name }; a.fallen.lost = Math.floor(a.bag.gold * 0.1); a.bag.gold -= a.fallen.lost;      // ตายเสียทองที่พก 10%
+  a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by: MONSTERS[m.kind].name }; a.fallen.lost = 0;      // ตายแล้วของอยู่ครบ: ไม่เสียทอง      // ตายเสียทองที่พก 10%
   a.events.push({ type: "poof", x: p.x, y: p.y });
   BD.bodyReset(a.bag); a.onSlay(p.id, `ถูก${MONSTERS[m.kind].name}สังหาร`);
-  armyLoss(a);                                                    // ร่างตาย ลูกน้องในสนามสูญครึ่งหนึ่ง
+  // ตายแล้วของอยู่ครบ: ลูกน้องไม่หาย (เดิมสูญครึ่งหนึ่ง)                                                    // ร่างตาย ลูกน้องในสนามสูญครึ่งหนึ่ง
   leave(a);
 }
 
@@ -1359,10 +1359,10 @@ export function strike(a, raw, by) {
   say(a, p.x, p.y - 1.2, `-${dmg}`, "#ff6a5a");
   if (p.hp > 0) return;
   if (a.cave && a.cave.inst && a.cave.inst.tag === "arena") { p.hp = 1; a.events.push({ type: "poof", x: p.x, y: p.y }); if (a.onDuelLose) a.onDuelLose(); return; }   // สนามประลอง: แพ้แล้วไม่ตาย ของไม่ตก
-  a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by }; a.fallen.lost = Math.floor(a.bag.gold * 0.1); a.bag.gold -= a.fallen.lost;
+  a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by }; a.fallen.lost = 0;      // ตายแล้วของอยู่ครบ: ไม่เสียทอง
   a.events.push({ type: "poof", x: p.x, y: p.y });
   BD.bodyReset(a.bag); a.onSlay(p.id, `ถูก${by}สังหาร`);
-  armyLoss(a);
+  // ตายแล้วของอยู่ครบ: ลูกน้องไม่หาย (เดิมสูญครึ่งหนึ่ง)
   leave(a);
 }
 
