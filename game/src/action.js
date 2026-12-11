@@ -161,6 +161,7 @@ export const BOSS_XP = 0.3, EVENT_XP = 0.15, EVENT_XP_DMG = 1e7;
 function bossXp(a, p, m, xp, bossy) {
   const need = xpNeed(p.lvl), I = a.cave && a.cave.inst;
   if (m.inst && I && I.tag === "event") { const R = a.sim.realm && a.sim.realm.runs, run = R && R.find(r => r.id === I.run), mine = (run && run.by && run.by[p.nation]) || 0; return Math.max(1, Math.round(need * EVENT_XP * Math.min(1, mine / EVENT_XP_DMG))); }
+  if (m.inst && I && I.tag === "gate") return need;            // บอสเกต: ได้ XP เท่ากับ 1 เลเวลเต็มของผู้กล้า (ให้เป็นหน่วย XP)
   return bossy ? Math.min(xp, Math.round(need * BOSS_XP)) : xp;
 }
 export const gapK = (hl, ml) => { const d = hl - ml; return d >= 3 ? Math.max(0.25, 1 - 0.25 * (d - 2)) : d < 0 ? Math.min(1.5, 1 - 0.1 * d) : 1; };
