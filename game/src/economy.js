@@ -114,7 +114,7 @@ export function stepEconomy(s, api) {
     const P = PATHS[nat.id], cap = capacity(s, nat), staff = 2;      // อาคารผลิตเฉพาะชั่วโมงที่มีคนประจำ (ผลิตเร็วเป็นสองเท่าของแบบเดิมที่ผลิตทั้งวัน)
     const count = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type && b.on > s.t - 60) k += lvMul(b); return k; };   // ระดับสูงผลิตมากขึ้น
     const put = (g, n) => { nat[g] = Math.max(nat[g], Math.min(cap, nat[g] + n)); };
-    put("stone", count(s, nat, "quarry") * staff);
+    put("stone", count(s, nat, "quarry") * staff * QUARRY_K);
     put("iron", count(s, nat, "mine") * 0.75 * staff);
     if (s.t % 360 === 0) put("s" + nat.id, s.buildings.reduce((k, b) => k + (b.nation === nat.id && b.type === "camp"), 0));
     // โรงตีเหล็ก: เครื่องมือ = เหล็ก 2 + ไม้ 1 · อาวุธ = เหล็ก 3 + ของประจำสายอื่น 1
@@ -196,6 +196,7 @@ export const armsBonus = nat => 1 + 0.3 * Math.min(1, nat.arms / Math.max(1, nat
 
 /* ---------- คำสั่งของผู้เล่น ---------- */
 const okGood = (g, allowGold) => !!GOODS[g] || (allowGold && g === "gold");
+export const QUARRY_K = 2.5;   // เหมืองหินได้หิน 5 ก้อนต่อชั่วโมงที่มีคนประจำ (เดิม 2)
 export const BANK_K = 1;       // ทองกระเป๋าผู้กล้า 1 = ทองคลังเมือง 1 ทั้งฝากและถอน (เดิม 50:1)
 const qtyOf = v => (Number.isFinite(v) ? Math.floor(v) : 0);
 export function econCommand(s, nat, cmd, api) {

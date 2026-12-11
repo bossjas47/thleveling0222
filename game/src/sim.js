@@ -108,7 +108,7 @@ export function awaken(s, nat) {
   }
   const b = nat.capital, i = cand.length ? cand[Math.floor(rand(s) * cand.length)] : b.y * n + b.x, x = i % n, y = (i / n) | 0;
   s.bgrid[b.y * n + b.x] = -1; b.x = x; b.y = y; s.bgrid[i] = b.id; nat.cx = x; nat.cy = y;
-  nat.dormant = false; nat.food = 80; nat.wood = 60; nat.bornAt = s.t;
+  nat.dormant = false; nat.food = 80; nat.wood = 60; nat.stone = Math.max(nat.stone || 0, 40); nat.bornAt = s.t;
   const k = PATHS[nat.id].noBirth ? 4 : 3, year = DAY * CFG.DAYS_PER_SEASON * 4;
   for (let j = 0; j < k; j++) addPerson(s, nat.id, x + 0.5, y + 1.5, j % 2 ? "M" : "F", s.t - (18 + rand(s) * 8) * year, 0, 0);
   refreshStats(s, nat); assignHomes(s);
