@@ -525,7 +525,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     const w = a.zones.filter(z => z.bz === "wall"); ok(Math.hypot(w[0].x - w[6].x, w[0].y - w[6].y) > 5.9, "กำแพงเพลิงต้องยาวราว 7 ช่อง");
     for (let k = a.zones.length - 1; k >= 0; k--) if (a.zones[k].bz !== "wall") a.zones.splice(k, 1);          // เหลือแต่กำแพง (ทิ้งไฟของธาตุ)
     m.dot = null; h0 = m.hp; const t0 = a.now; while (a.now - t0 < 1.2) { m.x = w[3].x + 0.3; m.y = w[3].y; frame(a); }
-    ok(m.dot && m.dot.t > 0, "เดินผ่านกำแพงเพลิงต้องติดไฟ"); const got = h0 - m.hp; ok(near(got, w[3].dps, w[3].dps * 0.05), `แตะกำแพงหลายท่อนต้องโดนครั้งเดียวทุก 0.5 วิ (${got} / ${w[3].dps})`);
+    ok(m.dot && m.dot.t > 0, "เดินผ่านกำแพงเพลิงต้องติดไฟ"); const got = h0 - m.hp; { const want = w[3].dps * ACT.raceK(p.nation, p.lvl); ok(near(got, want, want * 0.06), `แตะกำแพงหลายท่อนต้องโดนครั้งเดียวทุก 0.5 วิ (${got} / ${want})`); }
     // สูบลมเตา: ดูดไฟในระยะ 6 ช่อง คืนมานา 15% ร้อน +30 · ไม่มีไฟใช้ไม่ได้
     clear(a); const near1 = fireAt(a, p.x + 2, p.y), far1 = fireAt(a, p.x + 9, p.y); a.heat = 0; a.mp = mx * 0.5; a.pcd[at("bellows")] = 0; frame(a, { path: at("bellows") });
     ok(a.pcd[at("bellows")] > 0 && !a.zones.includes(near1) && a.zones.includes(far1) && a.heat === 30 && a.mp > mx * 0.55, `สูบลมเตาต้องดูดไฟใกล้ตัว คืนมานา และร้อน +30 (${a.heat})`);

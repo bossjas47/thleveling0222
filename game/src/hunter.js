@@ -10,8 +10,8 @@ import { soulOf, soulFx, ranks, spentAll, soulLearn, rk as srk } from "./soul.js
 export const HRANKS = ["E", "D", "C", "B", "A", "S"], HRANK_REP = [0, 100, 300, 700, 1500, 3000];
 // ค่าสถานะ 5 อย่าง: ทุกค่าเสริมทุกสกิลคนละทาง · แต้ม 1–60 ได้ผลเต็ม 61–150 ได้ 70% 151 ขึ้นไปได้ 45% · ถึง 50/100/150 ปลดขีดทะลุ
 export const STATS = {
-  str: ["พลัง", "ดาเมจกายภาพของตีปกติและสกิล +1.2% · ทหารที่เรียกโจมตีแรงขึ้น · ผลักศัตรูไกลขึ้น"],
-  vit: ["ความอึด", "ชีวิต +1.6% รับดาเมจ −0.15% · ระหว่างร่ายรับดาเมจน้อยลงอีก · ฮีล โล่ บัฟ และชีวิตทหารเพิ่ม"],
+  str: ["พลัง", "ดาเมจกายภาพของตีปกติและสกิล +1.0% · ทหารที่เรียกโจมตีแรงขึ้น · ผลักศัตรูไกลขึ้น"],
+  vit: ["ความอึด", "ชีวิต +1.3% รับดาเมจ −0.15% · ระหว่างร่ายรับดาเมจน้อยลงอีก · ฮีล โล่ บัฟ และชีวิตทหารเพิ่ม"],
   agi: ["ความว่องไว", "เดินเร็ว ตีถี่ ร่ายไว พักสกิลและพักแดชสั้นลง · ศัตรูง้างนานขึ้นในสายตาคุณ · คริ +0.1%"],
   int: ["สติปัญญา", "ดาเมจเวทของตีปกติและสกิล +1.5% · มานา +6 ฟื้นมานาระหว่างสู้เร็วขึ้น · สถานะ โซน บัฟนานขึ้น ใช้มานาน้อยลง พักสกิลสั้นลง"],
   per: ["ประสาทสัมผัส", "คริ +0.3% แรงคริ +0.8% · รัศมีสกิลกว้างขึ้น · ตีปกติมีโอกาสติดสถานะประจำสาย · ทองจากการล่า +1%"],
@@ -35,8 +35,8 @@ export const NAT_PH = [[0.2, 0.2], [0.6, 0.6], [0.8, 0.8], [0.2, 0.2], [0.3, 0.3
 export function statFx(st) {
   const E = k => eff((st && st[k]) || 0), str = E("str"), vit = E("vit"), agi = E("agi"), int = E("int"), per = E("per");
   return {
-    phys: 0.012 * str, mag: 0.015 * int, kb: Math.min(0.5, 0.004 * str), sAtk: 0.004 * str + 0.006 * int,
-    hp: 0.016 * vit, taken: Math.min(0.2, 0.0015 * vit), cguard: Math.min(0.25, 0.002 * vit), sup: 0.008 * vit, sHp: 0.008 * vit,
+    phys: 0.010 * str, mag: 0.0125 * int, kb: Math.min(0.5, 0.004 * str), sAtk: 0.004 * str + 0.006 * int,
+    hp: 0.013 * vit, taken: Math.min(0.2, 0.0015 * vit), cguard: Math.min(0.25, 0.002 * vit), sup: 0.008 * vit, sHp: 0.008 * vit,
     move: Math.min(0.45, 0.0035 * agi), aspd: Math.min(0.5, 0.004 * agi), cast: Math.min(0.3, 0.0025 * agi), dashCd: Math.min(0.4, 0.0025 * agi),
     react: Math.min(0.3, 0.0015 * agi) + (((st && st.agi) || 0) >= 100 ? 0.15 : 0), sSpd: Math.min(0.3, 0.002 * agi),
     cd: Math.min(0.4, 0.0015 * agi + 0.002 * int), mp: 6 * int, mreg: 0.01 * int, dur: 0.004 * int, cost: Math.min(0.2, 0.001 * int),
@@ -239,9 +239,9 @@ export function mods(bag, cls) {
     hp: 1 + F.hp + ((a.hp || 1) - 1) + king + ach + G.hpp / 100 + P("hp"),
     speed: Math.max(0.5, 1 + F.move + ((a.speed || 1) - 1) + G.swift / 100 + P("spd")),
     crit: Math.max(0, Math.min(0.4, F.crit + (a.crit || 0) + setK(bag, 0) * SETS[0].crit + G.crit / 100 + Math.max(0, P("crit"))) + Math.min(0, P("crit"))),
-    critMul: Math.min(2.5, Math.min(2.3, 1.5 + F.cdmg + G.cdmg / 100) + P("cdmg")),
-    exec: 1 + 0.08 * R("exec"),
-    taken: Math.max(0.5, 1 - F.taken - P("dr") - (1 - (a.taken || 1)) - setK(bag, 1) * SETS[1].taken - G.tough / 100),
+    critMul: Math.min(2.2, Math.min(2.0, 1.5 + F.cdmg + G.cdmg / 100) + P("cdmg")),
+    exec: 1 + 0.06 * R("exec"),
+    taken: Math.max(0.6, 1 - F.taken - P("dr") - (1 - (a.taken || 1)) - setK(bag, 1) * SETS[1].taken - G.tough / 100),
     leech: P("leech") * (R("kBlood") ? 2 : 1) + G.leech / 100,
     cd: Math.max(0.5, 1 - F.cd - P("cd") - (1 - (a.cd || 1)) - setK(bag, 2) * SETS[2].cd - G.haste / 100 - (G.sp.focus || 0)),
     skill: 1 + P("sp") * 0.5, phys: F.phys, mag: F.mag, F, atkSpd: 1 + F.aspd,

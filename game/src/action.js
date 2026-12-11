@@ -115,7 +115,7 @@ const M = (a, p) => {
   if (a.bmods) for (const k in a.bmods) { const b = a.bmods[k]; if (!bmOn(a, b)) continue; if (b.spd) m.speed *= 1 + 0.2 * bs; if (b.dmg) m.atk *= 1 + 0.15 * bs; if (b.def) m.taken *= 0.8; }   // แขนงวิวัฒน์ของสกิลบัฟ
   if (a.wk) { if (a.wk.mp) m.cd *= 0.8; }                                       // กิจกรรมโลก: พายุเวท พักสกิลสั้นลง
   { const so = m.so, r = so.r, id = PATHS[p.nation].id;                          // แผนภูมิวิญญาณ: ผลที่ขึ้นกับสถานการณ์
-    if (a.buff.reap > 0) m.atk *= 1.25;
+    if (a.buff.reap > 0) m.atk *= 1.18;
     if (a.frontK) m.atk *= 1 + a.frontK;
     if (a.pAura) { m.atk *= 1 + a.pAura.atk; m.taken *= 1 - a.pAura.dr; }
     if (r.kCalm && a.calm > 3) m.skill += 0.2;
@@ -588,7 +588,7 @@ function reveal(a, x, y, r, t) { let n = 0; for (const m of a.monsters) if (m.hp
 export function hit(a, m, dmg, kx, ky) {
   const p = a.hero;
   if (cloaked(a, m) && !senses(a)) { if (!(a.missSay > a.now)) { a.missSay = a.now + 0.8; say(a, m.x, m.y - 1.4, "ฟันโดนแต่อากาศ", "#9aa8b8"); } return; }
-  dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2) * (p && !m.pvp ? RACE_DMG[p.nation] || 1 : 1)));
+  dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2) * (p && !m.pvp ? raceK(p.nation, p.lvl) : 1)));
   if (a.rbPow && a.rbPow.t > a.now && !a.byAlly) dmg = Math.round(dmg * a.rbPow.k); else if (a.byAlly && a.rbAlly > a.now) dmg = Math.round(dmg * 1.2);      // หินรูนบอส: สัตย์โลหิต/บัลลังก์โลหิต · คำรามบรรพกาล
   const hm = M(a, p); let crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg = Math.round(dmg * hm.critMul);
   const me0 = !a.byAlly && !a.proc && !m.pvp;
@@ -615,7 +615,7 @@ export function hit(a, m, dmg, kx, ky) {
     if (!cx.ally) { a.hitN = a.now < a.cmbT ? a.hitN + 1 : 1; a.cmbT = a.now + 2.5; }
     if (cx.w) {
       dmg = Math.round(dmg * pvpK(CHAIN_K[a.chain.step] || 1, m.pvp));
-      const st = m.st; if (st && st.t > 0 && st.id !== cx.id) { dmg = Math.round(dmg * pvpK(1 + COMBO_K, m.pvp)); if (!st.fin) dmg = Math.round(dmg * finisher(a, m, st, dmg) * (1 + 0.2 * SR(a, "finish"))); }
+      const st = m.st; if (st && st.t > 0 && st.id !== cx.id) { dmg = Math.round(dmg * pvpK(1 + COMBO_K, m.pvp)); if (!st.fin) dmg = Math.round(dmg * finisher(a, m, st, dmg) * (1 + 0.14 * SR(a, "finish"))); }
     }
     if (cx.st && !m.pyl) setSt(a, m, cx, dmg);
     if (cx.cost && !cx.mpBack && !cx.ally && MS(a, "int", 1)) { cx.mpBack = 1; a.mp = Math.min(manaMax(a.bag, p.lvl), a.mp + cx.cost * 0.1); }   // ธารมานาไหลกลับ
@@ -639,10 +639,10 @@ export function hit(a, m, dmg, kx, ky) {
   if (!m.pvp && m.hp < m.max * 0.3) dmg = Math.round(dmg * hm.exec);
   if (!m.pvp && hm.boss > 1 && (m.elite || m.inst || m.beast || BOSSY[m.kind])) dmg = Math.round(dmg * hm.boss);   // ผังวิญญาณ: ล่าหัวหน้า
   if (!m.pvp && !m.pyl) { const r = hm.so.r, me = !a.byAlly && !a.proc;          // ผังวิญญาณ: เลือดเดือด ฉวยจังหวะ ซุ่มโจมตี ฉีกเกราะ
-    if (me && r.rage && p.hp > 0) dmg = Math.round(dmg * (1 + Math.min(0.18, Math.floor((1 - p.hp / maxHp(a, p)) * 10) * 0.01 * r.rage)));
-    if (r.seize && (m.frozen > 0 || m.cc > 0 || (m.st && m.st.t > 0 && ST_CC[m.st.k]))) dmg = Math.round(dmg * (1 + 0.12 * Math.min(2, r.seize)));
-    if (me && r.ambush && a.ambush > a.now) { a.ambush = 0; dmg = Math.round(dmg * (1 + 0.25 * Math.min(2, r.ambush))); say(a, m.x, m.y - 2.4, "ซุ่มโจมตี!", "#7fe8d8"); }
-    if (m.sunder > a.now) dmg = Math.round(dmg * 1.1);
+    if (me && r.rage && p.hp > 0) dmg = Math.round(dmg * (1 + Math.min(0.12, Math.floor((1 - p.hp / maxHp(a, p)) * 10) * 0.01 * r.rage)));
+    if (r.seize && (m.frozen > 0 || m.cc > 0 || (m.st && m.st.t > 0 && ST_CC[m.st.k]))) dmg = Math.round(dmg * (1 + 0.08 * Math.min(2, r.seize)));
+    if (me && r.ambush && a.ambush > a.now) { a.ambush = 0; dmg = Math.round(dmg * (1 + 0.18 * Math.min(2, r.ambush))); say(a, m.x, m.y - 2.4, "ซุ่มโจมตี!", "#7fe8d8"); }
+    if (m.sunder > a.now) dmg = Math.round(dmg * 1.07);
     else if (crit && r.sunder && me) { m.sunder = a.now + 4; say(a, m.x, m.y - 2.6, "เกราะแตก!", "#ffb08a"); }
     if (me) a.markM = m; }
   if (a.el && !m.pvp) {                              // ธาตุ: ติดสถานะ หรือชนกับธาตุเดิมเกิดปฏิกิริยา
@@ -786,6 +786,8 @@ function addAlly(a, kind, name, x, y, hp, dmg, speed, life, tint) {
 // ลูกน้องถาวร (a.army): ทหารเงา ศพคืนชีพ โกเลมน้ำแข็ง แมลงสาบ · ออกสนามเป็นพวกพ้องที่ชี้กลับมาที่ src
 // ทหารไฟ: สูตรเดิม (เลือด ×1.8 โต 2%/เลเวลฮีโร่, ตี ×1.67 โต 1.75%/เลเวลฮีโร่, ระดับสกิลเพิ่มขั้น) แล้วคูณตี ×10 เลือด ×5
 // ปรับสมดุล: ทหารไฟ ตี ×2 เลือด ×3 (เดิม ×10/×5) · ดาเมจใส่มอนของผู้ปลุกวิญญาณ ×1.4 ชาวเงา ×1.25 (ทั้งตัวเองและลูกน้อง ไม่มีผลใน PvP)
+// ตัวคูณดาเมจตามเผ่าและเลเวล: อสูรเพลิงแรงเกินช่วงต้น (วัดได้ 3 เท่าของค่าเฉลี่ยที่เลเวล 7) จึงเริ่มต่ำแล้วไต่ขึ้น · มังกรอ่อนช่วงต้นจึงได้เสริมจนถึงเลเวล 40
+export const raceK = (n, lvl) => (n === 5 ? Math.min(0.85, 0.45 + 0.004 * (lvl || 1)) : n === 6 ? Math.max(1, 1.8 - 0.02 * (lvl || 1)) : RACE_DMG[n] || 1);
 export const FIRE_DMG_K = 2, FIRE_HP_K = 3, RACE_DMG = [1.4, 1.25, 1, 1, 1, 1, 1];
 export const fireSt = (L, lvl) => { const d = MONSTERS.troop5, gl = 3 + Math.max(1, L || 1), v = Math.max(0, lvl || 0);
   return { max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * v) * FIRE_HP_K), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * (1 + 0.0175 * v) * FIRE_DMG_K }; };
@@ -987,7 +989,7 @@ function attack(a) {
   let fin = false;                                                                                  // ตีปกติเป็นชุด: จังหวะสุดท้ายแรง กว้าง ผลักศัตรู (ถือสองมือใช้ชุด 6 ของตัวเอง)
   const dw = !a.form && dualOn(a);
   if (!a.form && !dw) { a.ac = a.now - a.acT < BL.COMBO_GAP ? a.ac + 1 : 1; a.acT = a.now; if (a.ac >= BL.comboLen(p.cls)) { a.ac = 0; fin = true; } }
-  const big = sp.combo && a.combo % 4 === 0, pw = power(a, p) * nthK * (big ? sp.combo : 1) * (fin ? BL.comboFin(wL) * (1 + 0.2 * SR(a, "combo")) : 1);                 // ถุงมือ: ครั้งที่ 4 แรงพิเศษ
+  const big = sp.combo && a.combo % 4 === 0, pw = power(a, p) * nthK * (big ? sp.combo : 1) * (fin ? BL.comboFin(wL) * (1 + 0.14 * SR(a, "combo")) : 1);                 // ถุงมือ: ครั้งที่ 4 แรงพิเศษ
   if (nthK > 1) say(a, p.x, p.y - 1.9, "ทะลวงเกราะ!", "#e0d8c0");
   if (big) { say(a, p.x, p.y - 1.9, "หมัดพายุ!", "#ffe27a"); a.events.push({ type: "blast", x: p.x + a.face.x * 1.2, y: p.y - 0.3 + a.face.y * 1.2, size: 0.9 }); }
   const W = !a.form && a.bag.eq ? a.bag.eq.weapon : null, E = BL.elOf(W), eh = E && a.rand() < BL.elChance(W);          // อาวุธธาตุ: มีโอกาสใส่สถานะของธาตุ
@@ -1790,7 +1792,7 @@ export function release(a) {
   }
   const d0 = BL.CHARGE[bladeKey(a)]; if (!d0) return 0;
   const d = lv === 2 ? { ...d0, r: d0.r ? d0.r * 1.2 : d0.r, ar: d0.ar ? d0.ar * 1.2 : d0.ar } : d0;
-  chainStep(a, "chg"); wgo(a, d, (lv === 2 ? 1.9 : 1) * (1 + 0.2 * SR(a, "pierce"))); a.chgN = (a.chgN || 0) + 1;
+  chainStep(a, "chg"); wgo(a, d, (lv === 2 ? 1.9 : 1) * (1 + 0.14 * SR(a, "pierce"))); a.chgN = (a.chgN || 0) + 1;
   say(a, p.x, p.y - 2, lv === 2 ? `${d.name} เต็มพลัง!` : d.name, lv === 2 ? "#ffd08a" : "#ffe9a0");
   if (lv === 2) a.events.push({ type: "blast", x: p.x + a.face.x, y: p.y - 0.3 + a.face.y, size: 1.2 });
   return lv;
