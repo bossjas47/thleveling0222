@@ -82,6 +82,7 @@ export class World extends DurableObject {
         try { await this.unseason(); } catch (e) { console.log(`unseason error: ${e && e.message}`); }
       } else {
         this.sim = createSim(world, { fresh: true });   // โลกใหม่ว่างเปล่า ประเทศเกิดเมื่อมีผู้เล่นเลือกสาย
+        this.mig = { unburn: 1, lv40s: 1, lv40x: 1 };   // ห้องใหม่ไม่ต้องรับการชดเชยของห้องเก่า
         this.lastReal = this.lastSeen = Date.now();
         await this.save();
       }
@@ -94,6 +95,7 @@ export class World extends DurableObject {
     if (M.lv40s && !M.lv40x) for (const k in this.players) { const pl = this.players[k]; if (pl) delete pl.grant; }   // การชดเชยเลเวล 40 ทำซ้ำหลังเริ่มโลกใหม่ (บัค): ยกเลิกที่ยังไม่ได้รับ
     M.lv40x = 1;
     if (!M.lv40s) { M.lv40s = 1; for (const k in this.players) { const pl = this.players[k]; if (pl && pl.nation === 1) pl.grant = Math.max(pl.grant || 0, 40); } }   // ชดเชยบัคเลเวลหลังตาย: สายเงาได้ร่างเลเวล 40
+    if (!M.lvBoss) { M.lvBoss = 1; for (const k in this.players) if (k.trim().toLowerCase() === "boss") { const pl = this.players[k]; pl.lvSet = 1; delete pl.grant; delete pl.lvOk; } }   // เจ้าของขอรีเซ็ตเลเวลบัญชี Boss ที่เด้งเป็น 40 จากบัคชดเชยซ้ำ กลับเป็นเลเวล 1
   }
   // ก่อนแก้บัค ไฟไหม้ (เหตุสุ่มและคำสาปสายไฟ) ลบอาคารทิ้งถาวร · หาจากบันทึกข่าวที่ยังเหลือ แล้วคืนอาคารนั้นในสภาพพังให้เจ้าของกดซ่อมฟรี
   unburn() {
@@ -201,7 +203,7 @@ export class World extends DurableObject {
   // กิจกรรมโลกรายสัปดาห์: เวลาจริงขึ้นสัปดาห์ใหม่ (จันทร์ 00:00 เวลาไทย) สั่งทุกเครื่องเริ่มธีมใหม่พร้อมกัน
   weekCheck() { const R = this.sim.realm, n = weekNow(Date.now()); if (R && (!R.wk || R.wk.n < n)) this.apply({ type: "wkStart", n, nation: 0 }, -1); const sn = seasonNow(Date.now()); if (R && (!R.ss || R.ss.n < sn)) this.apply({ type: "ssStart", n: sn, nation: 0 }, -1); }
   sendInit(ws, c) {
-    this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), chat: this.chat, save: c.name && this.players[c.name] ? this.players[c.name].save || null : null, grant: c.name && this.players[c.name] && this.players[c.name].grant || 0 });
+    this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), chat: this.chat, save: c.name && this.players[c.name] ? this.players[c.name].save || null : null, grant: c.name && this.players[c.name] && this.players[c.name].grant || 0, lvSet: c.name && this.players[c.name] && this.players[c.name].lvSet || 0 });
   }
 
   // ค่าที่เครื่องผู้เล่นรายงานเกี่ยวกับร่างที่สิง: รับเฉพาะตัวเลข อยู่ในช่วงที่เป็นไปได้ เลเวลขึ้นได้ทีละขั้น ตำแหน่งกระโดดไกลไม่ได้
@@ -354,6 +356,11 @@ export class World extends DurableObject {
   }
   onMessage2(ws, c, m) {
     switch (m.type) {
+      case "lvSetOk": {                              // เครื่องผู้เล่นตั้งเลเวลใหม่แล้ว: ลดเลเวลร่างในโลกและเลเวลสะสมที่จำไว้
+        const pl = c.name && this.players[c.name]; if (!pl || !pl.lvSet) return; const L = pl.lvSet; delete pl.lvSet; delete pl.lvOk; delete pl.grant;
+        if (pl.save && pl.save.bag && pl.save.bag.h) pl.save.bag.h.lvls = L - 1;
+        for (const q of this.sim.people) if (q.nation === c.nation && q.lvl > L) { q.lvl = L; q.xp = 0; }      // ทุกร่างของประเทศนี้ ไม่อย่างนั้นสิงร่างเก่าแล้วเลเวลเด้งกลับ
+        return; }
       case "grantOk": { const pl = c.name && this.players[c.name]; if (pl && pl.grant) { pl.lvOk = Math.max(pl.lvOk || 0, pl.grant); delete pl.grant; } return; }   // เครื่องผู้เล่นรับเลเวลชดเชยแล้ว
       case "claim": {                                // ผู้เล่นใหม่เลือกประเทศ (สาย) ห้ามซ้ำกับคนอื่น
         if (!c.name || c.nation >= 0) return;

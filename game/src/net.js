@@ -86,6 +86,7 @@ export function createNet(sim, on) {
   net.save = data => send({ type: "save", data });
   net.duel = o => send(o);
   net.grantOk = () => send({ type: "grantOk" });
+  net.lvSetOk = () => send({ type: "lvSetOk" });
   net.chat = text => send({ type: "chat", text });
   net.ping = (x, y) => send({ type: "ping", x, y });
   return net;

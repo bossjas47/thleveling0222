@@ -1911,7 +1911,15 @@ act.onInst = inst => {                               // ล้มบอสขอ
 };
 act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause });
 // ชดเชยเลเวลจากเซิร์ฟเวอร์ (ครั้งเดียว): ร่างที่สิงอยู่ขึ้นเป็นเลเวลที่ให้ แล้วแจ้งเซิร์ฟเวอร์ว่ารับแล้ว
-let lvGrant = 0, keepLv = 0;
+let lvGrant = 0, keepLv = 0, lvSet = 0;
+// รีเซ็ตเลเวลตามที่เซิร์ฟเวอร์สั่ง: เลเวล แต้มสถานะ ผังวิญญาณ และแต้มสกิลกลับไปตามเลเวลใหม่ ของติดตัวอยู่ครบ
+function applyLvSet() {
+  const L = lvSet, hero = act.hero, h = HN.H(act.bag); lvSet = 0;
+  h.lvls = L - 1; h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; { const T = SOUL.soulOf(h); T.s = T.s.map(() => ({})); T.rev = (T.rev || 0) + 1; } SK.skWipe(act.bag);
+  for (const q of sim.people) if (q.nation === me && q.lvl > L) { q.lvl = L; q.xp = 0; }
+  hero.lvl = L; hero.xp = 0; hero.hp = maxHp(act, hero); act.mp = SK.manaMax(act.bag, L);
+  toast(`รีเซ็ตเลเวลแล้ว: ร่างนี้เป็นเลเวล ${L}`, "good"); if (net) net.lvSetOk(); saveBag();
+}
 function lvLift(L, why) {
   const hero = act.hero, h = HN.H(act.bag); if (!hero || hero.lvl >= L) return false;
   hero.lvl = L; hero.xp = 0; h.lvls = Math.max(h.lvls || 0, L - 1); HN.asSync(act.bag, L, sim.nations[me]); hero.hp = maxHp(act, hero); act.mp = SK.manaMax(act.bag, L);
@@ -3588,6 +3596,7 @@ function frameBody(now) {
   }
   caveUi();
   if (act.fallen) reincarnate();
+  if (lvSet && act.hero) applyLvSet();
   if (lvGrant && act.hero) applyGrant();
   if (!net && me >= 0 && !act.cave && sim.t % 120 === 0 && sim.t !== soloSaved) { soloSaved = sim.t; const sw = act.hero && act.wcls ? act.hero : null; if (sw) sw.cls = act.base; try { localStorage.setItem("seven-solo", JSON.stringify({ n, snap: serializeSim(sim, origTiles), me, bag: act.bag, army: armySave() })); } catch { /* หน้านี้ไม่มีที่เก็บ เล่นได้แต่ไม่บันทึก */ } if (sw) sw.cls = act.wcls; }
   const c = clock(sim.t);
@@ -3732,6 +3741,7 @@ function startNet(room, name, pin) {
     init(m, first) {
       if (m.save && m.save.fog) fog.srv = m.save.fog;
       if (m.grant) lvGrant = m.grant;
+      if (m.lvSet) { lvSet = m.lvSet; lvGrant = 0; }
       if (m.save && first) { if (m.save.bag) Object.assign(act.bag, m.save.bag); if (Array.isArray(m.save.army)) { act.army = m.save.army; fireUp(act.army); } }
       for (const mo of act.monsters) if (mo.beast) { const nb = sim.beasts.find(b => b.id === mo.beast.id); if (nb) { mo.beast = nb; nb.wrapped = true; } else mo.beast = { id: -1, gone: true, hp: 0 }; }
       if (act.hero) {                                // ซิงก์ใหม่ระหว่างสิงร่าง: ย้ายไปใช้วัตถุร่างตัวใหม่ คงสถานะที่เล่นอยู่

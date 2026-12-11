@@ -68,6 +68,7 @@ export function skWhy(bag, i, nation) {
   return "";
 }
 export function skUp(bag, i, nation) { if (skWhy(bag, i, nation)) return false; skSync(bag).sl[i]++; return true; }
+export function skWipe(bag) { const h = skSync(bag); h.sl = freshSl(); h.br = {}; }      // ล้างแต้มสกิลโดยไม่คิดทอง (ใช้ตอนรีเซ็ตเลเวล)
 export function skReset(bag) { const h = skSync(bag); if (bag.gold < skResetCost(bag)) return false; bag.gold -= skResetCost(bag); h.sl = freshSl(); h.br = {}; return true; }
 // อัลติ: ถึงเลเวลจักรพรรดิ 25 เลือก 1 ใน 2 (เลือกครั้งแรกฟรี เปลี่ยนทีหลังใช้ทอง) · ปุ่มอัลติยังเป็นค่าเริ่มต้นอยู่ = ใส่อัลติให้เลย
 export function ultPick(bag, nation, k) {
