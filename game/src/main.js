@@ -2276,7 +2276,7 @@ function heroBadges() {
 function upSkill(i) {
   const B = act.bag, p = act.hero; if (!p) return; const why = SK.skWhy(B, i, p.nation);
   if (why) return toast(why, "bad");
-  SK.skUp(B, i, p.nation); const def = skDefOf(p, i), L = SK.skLv(B, i);
+  SK.skUp(B, i, p.nation); guideMark("skup"); const def = skDefOf(p, i), L = SK.skLv(B, i);
   toast(`${def.name} ระดับ ${L}${SK.MILESTONES[L] ? ` · ${SK.MILESTONES[L]}` : ""}`, "good"); sfx("level"); saveBag(); badgeAt = 0;
   if ($("hmenu").style.display === "flex") { openHero(); skBurst(i, L === 1 ? "learn" : SK.BR_LV.includes(L) ? "mile" : "up"); }
   const k = SK.BR_LV.indexOf(L); if (k >= 0 && SK.brOf(B, i)[k] < 0) setTimeout(() => brPicker(i, k), 650);
@@ -3523,6 +3523,7 @@ const GUIDE = [
   ["ล่าสัตว์ประหลาด 3 ตัว", () => (act.hero ? `ออกนอกเมือง กดโจมตีค้างไว้ ${Math.min(3, HN.H(act.bag).kills)}/3` : "กด “โหมดผู้กล้า” เพื่อออกล่า"), () => HN.H(act.bag).kills >= 3, heroBtn("bAtk")],
   ["ใส่ของที่เก็บได้", () => (act.hero ? "กด “เมนู” เปิดแท็บ “อุปกรณ์” แล้วแตะของที่จะใส่" : "เข้าร่างแล้วเปิดเมนู"), () => Object.values(act.bag.eq || {}).some(Boolean), heroBtn("bHunt")],
   ["ดูภารกิจประจำวัน", () => (act.hero ? "กด “เมนู” แล้วเปิดแท็บ “ผจญภัย”" : "เข้าร่างแล้วเปิดเมนู"), () => guide.f.hunt, heroBtn("bHunt")],
+  ["อัปสกิลครั้งแรก", () => (act.hero ? "กด “เมนู” เปิดแท็บ “สกิล” แล้วกด “อัประดับ” (ได้แต้มทุกเลเวล)" : "เข้าร่างแล้วเปิดเมนู"), () => guide.f.skup || (act.hero && SK.skPts(act.bag) <= 0 && (act.hero.lvl || 1) > 1), heroBtn("bHunt")],
   ["กลับเมืองเอง", () => (act.hero ? "กด “ทางลัด” มุมซ้ายล่าง แล้วกด “กลับเมือง”" : "เข้าร่างแล้วลองกดกลับเมือง"), () => guide.f.home, () => (!act.hero ? $("enter") : $("bHome").offsetWidth ? $("bHome") : [...document.querySelectorAll("#qpanel.on button")].find(b => b.textContent.includes("กลับเมือง")) || $("bFold"))],
   ["ลองเข้าเกต", "เดินไปที่เกตบนแผนที่ แล้วกดเข้าเกต", () => guide.f.tower || guide.f.gate || HN.H(act.bag).tower > 1 || HN.H(act.bag).gates > 0, () => (act.hero && $("cave").style.display !== "none" ? $("cave") : null)],
   ["ดูตลาดกลาง", () => (act.hero ? "กลับโหมดปกครอง แล้วเปิดการค้า" : "เปิดแท็บ “เมือง” แล้วแตะ “คลัง” ดูตลาดกลาง"), () => guide.f.trade, () => (act.hero ? $("leave") : !sheetOpen || !CITYG[tab] ? tabBtn("city") : [...$("cgrp").children].find(b => b._id === "trade"))],
