@@ -199,9 +199,11 @@ export const atkMp = (lvl, atkCd) => 0.005 * mpBase(lvl) * Math.max(0.4, Math.mi
 // ขีดจำกัดลูกน้องถาวรตามระดับสกิลช่องแรกของสาย
 export const SUMS = { undead: 0, shadow: 1, roach: 3, golem: 4, fire: 5 };
 export const sumSlot = sum => (sum === "fire" ? 2 : 0);          // ช่องสกิลที่ใช้เรียกลูกน้องชนิดนี้ (ทหารไฟอยู่ช่อง 3)
+// สติปัญญาเพิ่มจำนวนลูกน้อง: ทุก per แต้ม (หลังหักผลตอบแทนลดลง) +1 ตน ไม่เกิน max
+export const intSum = (bag, per, max) => Math.min(max, Math.floor(eff(H(bag).st.int || 0) / per));
 export function sumCap(bag, sum) {
   const L = skLv(bag, sumSlot(sum));
-  const more = brSum(bag, SUMS[sum]).s_cap ? 2 : 0;
+  const more = (brSum(bag, SUMS[sum]).s_cap ? 2 : 0) + intSum(bag, 25, 4);      // สติปัญญา: ทุก 25 แต้ม +1 ตน (สูงสุด +4)
   return sum === "shadow" ? Infinity : sum === "undead" ? 2 + L + more : sum === "golem" ? 1 + Math.floor(L / 2) + more : sum === "roach" ? 2 + L + more : sum === "fire" ? 2 + Math.floor(L / 2) + more : 0;
 }
 

@@ -23,7 +23,7 @@ import { WSK, WS_REQ, SWAP_CD, wskDef, STATUS, PATH_ST, ST_CC, ST_TIME, COMBO_K,
 import * as BL from "./blade.js";
 import { soulFx } from "./soul.js";
 import * as TRN from "./train.js";
-import { skSync, skLv, skPow, skCdK, skMp, clsMp, tierMp, wsMp, calmRegen, atkMp, MP_CALM, MPOT_K, MPOT_CD, skDef, clsDef, CLS, formOpen, manaMax, manaRegen, sumCap, dragonLv, dragonMul, crushR, SK_REQ, empLv, brMods, brSum, catOf, mxPow, mxAdd, SUMS, ULT, SL_N, BOOK, hasSk } from "./skills.js";
+import { skSync, skLv, intSum, skPow, skCdK, skMp, clsMp, tierMp, wsMp, calmRegen, atkMp, MP_CALM, MPOT_K, MPOT_CD, skDef, clsDef, CLS, formOpen, manaMax, manaRegen, sumCap, dragonLv, dragonMul, crushR, SK_REQ, empLv, brMods, brSum, catOf, mxPow, mxAdd, SUMS, ULT, SL_N, BOOK, hasSk } from "./skills.js";
 import * as BK from "./book.js";
 import * as SW from "./sword.js";
 import * as PTS from "./parts.js";
@@ -850,8 +850,8 @@ function smod(al, o) {
 export const sumLeft = (a, sum) => sumCap(a.bag, sum) - a.army.filter(u => u.sum === sum && u.pid === undefined).length;   // ไม่นับเงาที่เป็นประชาชน
 // สายเงา: ประชาชนที่เป็นเงาทุกตนเป็นทหารในกองทัพเงาด้วย (เป็นทั้งประชาชนและทหาร) ผูกกับคนในเมืองด้วย pid
 // ไม่จำกัดจำนวน · เริ่มต้นอยู่ในร่าง · ล้มในสนามแค่ล้ม (คนในเมืองไม่ตาย) ฟื้นด้วยสกิลคืนเงา · ออกสนามพร้อมกันได้ไม่เกิน SHADE_FIELD
-export const SHADE_FIELD = 12, SHADE_FIELD_MAX = 20;  // เงาออกสนามพร้อมกัน: 10 + ระดับสกิลผูกเงา (อย่างน้อย 12 สูงสุด 20) · เก็บในร่างได้ไม่จำกัด
-export const shadeField = a => Math.min(SHADE_FIELD_MAX, Math.max(SHADE_FIELD, 10 + (a && a.bag ? skLv(a.bag, 0) : 0)));
+export const SHADE_FIELD = 12, SHADE_FIELD_MAX = 30;  // เงาออกสนามพร้อมกัน: 10 + ระดับสกิลผูกเงา (ถึง 20) + สติปัญญาทุก 10 แต้ม +1 (ถึง +10) · อย่างน้อย 12 สูงสุด 30 · เก็บในร่างได้ไม่จำกัด
+export const shadeField = a => Math.min(SHADE_FIELD_MAX, Math.max(SHADE_FIELD, 10 + (a && a.bag ? skLv(a.bag, 0) + intSum(a.bag, 10, 10) : 0)));
 export const shadesOut = a => a.allies.filter(u => u.src && u.src.sum === "shadow").length;
 // เพดานความแรงต่อเงาหนึ่งตน เทียบกับตัวจักรพรรดิ (ปรับลดเพราะเงาไม่จำกัดจำนวน) · ค่ามานาฟื้นเงาอัตโนมัติ
 export const SHADE_HP = 1.5, SHADE_DMG = 1.2, SHADE_REVIVE_T = 6, SHADE_KEEP = 0.2;
@@ -1280,7 +1280,7 @@ export function special(a) {
     const all = a.army.filter(u => u.sum === "shadow" && u.in && !u.dead), inn = all;
     if (a.genIn) { a.genIn = 0; genSync(a, p); if (!inn.length) { say(a, p.x, p.y - 2.4, "ปล่อยขุนพลเงา", "#b9a8ff"); return true; } }
     if (!inn.length) { const fell = a.army.filter(u => u.sum === "shadow" && u.dead).length; say(a, p.x, p.y - 2, fell ? `เงาล้มอยู่ ${fell} ตน · จะฟื้นเองเมื่อมีมานาพอ` : "ยังไม่มีเงาในร่าง", "#b9b4d8"); return false; }
-    { const room = Math.max(0, shadeField(a) - shadesOut(a)); if (!room) { say(a, p.x, p.y - 2, `เงาออกสนามเต็ม ${shadeField(a)} ตนแล้ว · อัปสกิลผูกเงาเพิ่มได้ถึง ${SHADE_FIELD_MAX}`, "#b9b4d8"); return false; } inn.sort((x, y) => y.dmg - x.dmg); if (inn.length > room) { say(a, p.x, p.y - 2.8, `ปล่อยเงาที่แรงสุด ${room} ตน (สนามรับได้ ${SHADE_FIELD})`, "#b9a8ff"); inn.length = room; } }
+    { const room = Math.max(0, shadeField(a) - shadesOut(a)); if (!room) { say(a, p.x, p.y - 2, `เงาออกสนามเต็ม ${shadeField(a)} ตนแล้ว · อัปสกิลผูกเงาและสติปัญญาเพิ่มได้ถึง ${SHADE_FIELD_MAX}`, "#b9b4d8"); return false; } inn.sort((x, y) => y.dmg - x.dmg); if (inn.length > room) { say(a, p.x, p.y - 2.8, `ปล่อยเงาที่แรงสุด ${room} ตน (สนามรับได้ ${SHADE_FIELD})`, "#b9a8ff"); inn.length = room; } }
     inn.forEach((u, k) => { u.in = false; const r = 1.6 + Math.sqrt(k) * 0.45, an = k * 2.399; let x = p.x + Math.cos(an) * r, y = p.y + Math.sin(an) * r; if (!walkable(a, x, y)) { x = p.x; y = p.y; } const al = fieldUnit(a, u, x, y); if (k < 24) a.events.push({ type: "soul", x: al.x, y: al.y, size: 1 }); });   // วางเป็นวงก้นหอย ไม่ซ้อนกัน
     say(a, p.x, p.y - 2.4, `ปล่อยเงา ${inn.length} ตน`, "#b9a8ff"); return true;
   }

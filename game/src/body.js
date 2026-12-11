@@ -4,7 +4,8 @@ export const BODY = { breakHit: 0.50, cutHit: 0.75, splint: 10, potP: 0.15 };   
 export const PARTS = { ra: "แขนขวา", la: "แขนซ้าย", rl: "ขาขวา", ll: "ขาซ้าย" }, PART_IDS = Object.keys(PARTS), ST_TH = ["ปกติ", "หัก", "ขาด"];
 export const bodyOf = bag => { let b = bag.bd; if (!b || typeof b !== "object") b = bag.bd = {}; for (const k of PART_IDS) if (!(b[k] >= 0 && b[k] <= 2)) b[k] = 0; if (b.hand !== "la") b.hand = "ra"; return b; };
 const strOf = bag => (bag.h && bag.h.st && bag.h.st.str) || 0;
-export const fatCost = (bag, k) => FAT[k] * (1 - Math.min(FAT.strMax, FAT.strK * strOf(bag)));
+FAT.on = false;      // ระบบความเหนื่อยปิดแล้ว (ตี แดช วิ่ง ปัด ท่าอาวุธ ไม่ใช้แรง) · ระบบร่างกายบาดเจ็บยังอยู่
+export const fatCost = (bag, k) => (FAT.on ? FAT[k] * (1 - Math.min(FAT.strMax, FAT.strK * strOf(bag))) : 0);
 export const armOK = bag => { const b = bodyOf(bag); return b[b.hand] === 0; };            // แขนที่ถืออาวุธใช้ได้ไหม
 export const anyArm = bag => { const b = bodyOf(bag); return b.ra === 0 || b.la === 0; };
 export const canDash = bag => { const b = bodyOf(bag); return b.rl === 0 && b.ll === 0; };  // ขาหักข้างใดข้างหนึ่ง: แดชและวิ่งไม่ได้

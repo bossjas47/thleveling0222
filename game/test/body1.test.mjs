@@ -1,6 +1,7 @@
 // ความเหนื่อยและร่างกาย
 import * as ACT from "../src/action.js";
 import * as BD from "../src/body.js";
+BD.FAT.on = true;      // เกมจริงปิดระบบความเหนื่อยแล้ว ชุดนี้ยังตรวจสูตรเดิมไว้เผื่อเปิดกลับ
 import { createSim } from "../src/sim.js";
 import { generateWorld } from "../src/world.js";
 let fails = 0; const ok = (c, t) => { if (!c) { fails++; console.log("FAIL", t); } };
