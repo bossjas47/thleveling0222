@@ -96,6 +96,7 @@ export class World extends DurableObject {
     M.lv40x = 1;
     if (!M.lv40s) { M.lv40s = 1; for (const k in this.players) { const pl = this.players[k]; if (pl && pl.nation === 1) pl.grant = Math.max(pl.grant || 0, 40); } }   // ชดเชยบัคเลเวลหลังตาย: สายเงาได้ร่างเลเวล 40
     if (!M.lvBoss) { M.lvBoss = 1; for (const k in this.players) if (k.trim().toLowerCase() === "boss") { const pl = this.players[k]; pl.lvSet = 1; delete pl.grant; delete pl.lvOk; } }   // เจ้าของขอรีเซ็ตเลเวลบัญชี Boss ที่เด้งเป็น 40 จากบัคชดเชยซ้ำ กลับเป็นเลเวล 1
+    if (!M.lvPiran) { M.lvPiran = 1; for (const k in this.players) { const pl = this.players[k], nm = pl && pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.nm; if (pl && (nm === "พิรัน" || (pl.nation >= 0 && this.sim.people.some(q => q.nation === pl.nation && q.name === "พิรัน")))) { pl.lvSet = 1; delete pl.grant; delete pl.lvOk; } } }   // ชื่อล็อกอินไม่ใช่ Boss: หาเจ้าของจากชื่อตัวละคร พิรัน แล้วรีเซ็ตเป็นเลเวล 1
   }
   // ก่อนแก้บัค ไฟไหม้ (เหตุสุ่มและคำสาปสายไฟ) ลบอาคารทิ้งถาวร · หาจากบันทึกข่าวที่ยังเหลือ แล้วคืนอาคารนั้นในสภาพพังให้เจ้าของกดซ่อมฟรี
   unburn() {
