@@ -320,6 +320,9 @@ body #pickhd { height:auto; }
 .skhd2 p { flex:1; min-width:0; margin:0; font-size:12px; line-height:1.45; color:var(--ink2); } .skhd2 p em { font-style:normal; color:#ffcf4a; font-weight:700; }
 .skhd2 button { flex:none; min-height:var(--hit); padding:0 14px; font-size:14px; font-weight:800; border-radius:4px; background:var(--a5); color:var(--a0); border:0; box-shadow:none; text-align:center; } .skhd2 button:disabled { background:var(--a1); color:var(--ink2); border:1px solid var(--a4); }
 .skr .skup:not(:disabled):not(.max) { background:var(--a5); color:var(--a0); border:0; box-shadow:none; } .skr .skup:not(:disabled):not(.max) small { color:var(--a0); opacity:1; }
+/* ร้านอาวุธ: ตัวหนังสือเล็กบนปุ่มซื้อเคยใช้สีเดียวกับพื้นปุ่ม เหตุผลที่ซื้อไม่ได้จึงมองไม่เห็น */
+#hmbody .shc .hm-go small { color:#3a2a06; opacity:1; } #hmbody .shc .hm-go:disabled { background:var(--a1); border-color:var(--a4); color:var(--ink2); min-width:104px; } #hmbody .shc .hm-go:disabled small { color:var(--ink2); } #hmbody .shc .hm-go:disabled small.why { color:#ff9a8a; font-weight:800; }
+.shgold { position:sticky; top:0; z-index:2; margin:0 0 6px; padding:6px 10px; font-size:14px; color:var(--ink); background:var(--a1); border-radius:4px; } .shgold b { color:#ffd24a; }
 .skr { background:var(--a2); border-radius:8px; padding:8px 10px; } .skr.off { opacity:.75; }
 .skr .r1 { display:flex; align-items:center; gap:10px; } .skr .ico { flex:none; width:44px; height:44px; border-radius:8px; background:var(--a0); image-rendering:pixelated; }
 .skr .nm { flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; } .skr .nm b { flex:1 1 100%; font-size:16px; line-height:1.2; color:var(--a9); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .skr .nm small { flex:1; min-width:0; font-size:12px; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

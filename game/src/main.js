@@ -1134,6 +1134,7 @@ function oreBar() {                                  // ปุ่มขุดห
   if (!O) { if (b.style.display !== "none") b.style.display = "none"; return; }
   const now = performance.now(); if (O.pend >= 1 && now - oreAt > 1000) { oreAt = now; const n = O.pend; O.pend = 0; act.onOre(act.cave.inst, n); }
   const left = O.nodes.reduce((x, q) => x + q.n, 0), cit = minersOut(act), carry = cit.reduce((x, u) => x + (u.carry || 0), 0);
+  if (left <= 0 && !carry && !(O.pend >= 1)) { if (b.style.display !== "none") b.style.display = "none"; return; }      // หินหมดแล้ว: ซ่อน (เดิมค้างเป็นกล่องถูกตัดครึ่งใต้ปุ่มออก)
   const t = `${act.mining ? "กำลังขุด… " : ""}ขุดหิน${GATE_RANKS[O.rank]} · ได้ ${O.got + O.pend}${carry ? ` (+${carry} ประชาชนถือ)` : ""} · เหลือ ${left}${act.mineOrd ? ` · ทหาร: ${act.mineOrd === "mine" ? "ขุด" : "คุ้มกัน"}` : ""}${cit.length ? ` · ประชาชน ${cit.length}` : ""}`;
   if (b._t !== t) { b._t = t; b.textContent = t; }
   const top = c.offsetTop + c.offsetHeight + 4 + "px", k = `${top}|${c.offsetLeft}|${c.offsetWidth}`; if (b._k !== k || b.style.display !== "block") { b._k = k; b.style.display = "block"; b.style.top = top; b.style.left = c.offsetLeft + "px"; b.style.width = Math.max(150, c.offsetWidth) + "px"; }
@@ -1226,7 +1227,13 @@ function partyTick(now) {                           // ทุกเฟรมใ�
     if (wb) { const rk = raidRank(wb); text = `เรดบอสโลก ${Math.ceil(wb.hp / wb.max * 100)}%` + (rk.length ? " · " + rk.slice(0, 4).map((e, i) => `${i + 1}.${sim.nations[e[0]].name} ${Math.round(e[1])}`).join(" · ") : " · ยังไม่มีใครตี"); }
   }
   if (!text && !C) text = cwText();
+  if (run && run.members.length < 2 && run.tag !== "event" && run.tag !== "raid") text = "";      // ลงคนเดียว: ไม่ต้องมีแถบปาร์ตี้ (เดิมทับแถวทองของการ์ดสถานะ)
   box.style.display = text ? "block" : "none"; if (text && box.textContent !== text) box.textContent = text;
+  if (text && (box._n = (box._n || 0) + 1) % 20 === 1) {      // วางข้างขวาของการ์ดสถานะ ระหว่างการ์ดกับปุ่มออกจากถ้ำ · จอแคบ: ใต้การ์ด
+    const st = $("stage").getBoundingClientRect(), H = $("hud").getBoundingClientRect(), cv = $("cave").getBoundingClientRect(), l = Math.round(H.right - st.left + 6), w = Math.round((cv.width ? cv.left : st.right - 150) - st.left - 6 - l);
+    if (w >= 130) { box.style.left = l + "px"; box.style.top = "8px"; box.style.right = "auto"; box.style.width = w + "px"; }
+    else { box.style.left = "58px"; box.style.top = Math.round(H.bottom - st.top + 4) + "px"; box.style.right = "8px"; box.style.width = "auto"; }
+  }
 }
 let claiming = false; const e_cave_text = () => document.getElementById("cave").textContent || "";
 function caveUi() {
@@ -2562,12 +2569,13 @@ function shopPage(body, B, h, p) {
   for (const ty of GR.SHOP_TYPES) chips.appendChild(btn(GR.TYPES[ty].name, () => { shopTy = ty; openHero("shop"); }, { on: shopTy === ty }));
   const rq = el("div", "gchips"); body.appendChild(rq);
   for (const q of GR.SHOP_RANKS) rq.appendChild(btn(`แรงค์ ${GR.RANKS[q].id} · ${nf(GR.shopPrice(0, lvl, q))}+`, () => { shopQ = q; openHero("shop"); }, { on: shopQ === q }));
+  body.appendChild(el("div", "shgold", `ทองของคุณ <b>${nf(B.gold)}</b>${shopQ === 3 ? ` · แรงค์ B วันนี้ซื้อได้อีก <b>${Math.max(0, bLeft)}</b> ชิ้น` : ""}`));
   const grid = el("div", "shopg"); body.appendChild(grid);
   for (let v = 0; v < GR.V_N; v++) {
     const q = shopQ, it = GR.shopGear(0, shopTy, v, lvl, q), price = GR.shopPrice(v, lvl, q), V = GR.VARIANT[v], card = el("div", "shc");
     card.innerHTML = `${gearIc(it, 36)}<div><b style="color:${RARITY[it.q].color}">${gName(it)}</b><small>แบบ${V.name} · ${gStats(it)}${GR.fxLines(it).length ? `<br>${GR.fxLines(it).join(" · ")}` : ""}</small></div>`;
     grid.appendChild(card);
-    const off = B.gold < price ? `ขาด ${nf(price - B.gold)}` : B.items.length >= 30 ? "กระเป๋าเต็ม" : q === 3 && bLeft <= 0 ? "วันนี้ครบแล้ว" : false;
+    const off = B.gold < price ? `ทองขาด ${nf(price - B.gold)}` : B.items.length >= 30 ? "กระเป๋าเต็ม" : q === 3 && bLeft <= 0 ? "วันนี้ซื้อครบแล้ว" : false;
     card.appendChild(goBtn(`${nf(price)}<small>ทอง</small>`, () => choose(`ซื้อ ${it.name}?`, `จ่าย ${nf(price)} ทอง · เหลือ ${nf(B.gold - price)}`, [{ html: `<b>ยืนยันซื้อ</b><span>เข้ากระเป๋าทันที</span>`, fn: () => {
       const H2 = HN.H(B), d2 = Math.floor(sim.t / CFG.DAY), used = H2.shopB && H2.shopB.d === d2 ? H2.shopB.n : 0;
       if (B.gold < price || B.items.length >= 30 || (q === 3 && used >= GR.SHOP_B_DAY)) return toast("ซื้อไม่ได้", "bad");
@@ -2986,7 +2994,7 @@ function openTab(k, s) {
       const mine = sim.buildings.filter(b => b.nation === me && UPGRADABLE[b.type]).sort((x, y) => x.type.localeCompare(y.type) || lv(y) - lv(x));
       if (!mine.length) { empty("ยังไม่มีสิ่งก่อสร้างที่อัปเกรดได้ · สร้างก่อนแล้วกลับมาที่นี่"); add(btn("ไปหน้าสร้าง", () => openTab(k, "new"), { cls: "go" })); }
       for (const b of mine.slice(0, 60)) {
-        const c = upCost(b), L = lv(b), why = rk < 1 ? `ต้องยศ${RULER[1].name}` : L === 2 && !knows(nat, "architecture") ? `ต้องวิจัย${TECH.architecture.name}` : lack(c);
+        const c = upCost(b), L = lv(b), why = L === 2 && !knows(nat, "architecture") ? `ต้องวิจัย${TECH.architecture.name}` : lack(c);
         const a = row(`<img class="pic" src="${thumb(b.kind)}" alt="">`, `${bname(b.kind)} ${stars(L)}`, L >= 3 ? "ระดับสูงสุดแล้ว" : `${UPTEXT[b.type]}${b.hp !== undefined ? " · เสียหาย" : ""}`, L < 3 ? `<div class="cost">${costChips(c)}</div>` : "");
         a.appendChild(btn(ic("ping", 20), () => { sel = { kind: "building", id: b.id }; lookAt(b.x, b.y); closeSheet(); renderCard(true); }, { cls: "icon", tip: "ดูบนแผนที่" }));
         if (L < 3) a.appendChild(btn(`${ic("up")}อัปเกรด`, () => order({ type: "upgrade", nation: me, building: b.id }, say(r => `อัปเกรดเป็นระดับ ${r.lv} แล้ว`)), { cls: "up", off: why }));
@@ -3396,7 +3404,7 @@ function renderCard(force) {
       ${upg ? st("ระดับถัดไป", UPTEXT[b.type], null, true) + `<div class="wide" title="ค่าอัปเกรด"><dt>ค่าอัปเกรด</dt><dd class="cost">${costChips(c)}</dd></div>` : ""}</dl>`;
     let why = "";
     if (upg) {
-      const mn = sim.nations[me], L = lv(b); why = rulerRank(mn) < 1 ? `ต้องยศ${RULER[1].name}` : L === 2 && !knows(mn, "architecture") ? `ต้องวิจัย${TECH.architecture.name}` : lack(c);
+      const mn = sim.nations[me], L = lv(b); why = L === 2 && !knows(mn, "architecture") ? `ต้องวิจัย${TECH.architecture.name}` : lack(c);
       acts.push({ label: `อัปเกรดเป็นระดับ ${L + 1}`, icon: "up", cls: "up main", off: why, fn: () => order({ type: "upgrade", nation: me, building: b.id }, r => { toast(r.ok ? `อัปเกรดเป็นระดับ ${r.lv} แล้ว` : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); renderCard(true); }) });
     }
     if (mineB && b.type === "workshop") acts.push({ lab: "โรงช่างผลิต" }, { seg: Object.keys(MAKES).map(k => ({ label: MAKES[k], icon: "build", pressed: (b.make || "cloth") === k, fn: () => order({ type: "make", nation: me, building: b.id, make: k }, r => { toast(r.ok ? `เปลี่ยนเป็นผลิต${r.name}แล้ว` : r.error, r.ok ? "good" : "bad"); renderCard(true); }) })) });
