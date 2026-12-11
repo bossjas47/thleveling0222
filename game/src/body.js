@@ -1,6 +1,6 @@
 // ความเหนื่อย (หลอดที่สาม) และระบบร่างกาย (แขนขาหัก/ขาด) ของจักรพรรดิ · มีผลตั้งแต่เลเวล 1 · แก้ตัวเลขที่นี่
 export const FAT = { max: 100, atk: 4, dash: 15, run: 5, parry: 10, ws: 12, regen: 25, wait: 1, strK: 0.002, strMax: 0.5 };      // run = ต่อวินาที · regen = ต่อวินาทีหลังยืนนิ่ง wait วินาที
-export const BODY = { breakHit: 0.25, cutHit: 0.40, splint: 500, potP: 0.15 };      // โดนตีครั้งเดียวเกิน 25% ของเลือดสูงสุด = หัก · ส่วนที่หักอยู่โดนซ้ำเกิน 40% = ขาด · potP = โอกาสบอสเกตดรอปยาคืนร่าง
+export const BODY = { breakHit: 0.25, cutHit: 0.40, splint: 10, potP: 0.15 };      // โดนตีครั้งเดียวเกิน 25% ของเลือดสูงสุด = หัก · ส่วนที่หักอยู่โดนซ้ำเกิน 40% = ขาด · potP = โอกาสบอสเกตดรอปยาคืนร่าง
 export const PARTS = { ra: "แขนขวา", la: "แขนซ้าย", rl: "ขาขวา", ll: "ขาซ้าย" }, PART_IDS = Object.keys(PARTS), ST_TH = ["ปกติ", "หัก", "ขาด"];
 export const bodyOf = bag => { let b = bag.bd; if (!b || typeof b !== "object") b = bag.bd = {}; for (const k of PART_IDS) if (!(b[k] >= 0 && b[k] <= 2)) b[k] = 0; if (b.hand !== "la") b.hand = "ra"; return b; };
 const strOf = bag => (bag.h && bag.h.st && bag.h.st.str) || 0;
