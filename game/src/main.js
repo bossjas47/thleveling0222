@@ -3,7 +3,7 @@ import * as BD from "./body.js";
 import * as HU from "./hunters.js";
 import { initAdmin } from "./admin.js";
 import * as PR from "./price.js";
-import { CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
+import { VERSION, WHATS_NEW, CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
 import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
@@ -3879,8 +3879,12 @@ function settings() {
       if (guide.off && (guide.f.done || GUIDE.every(g => g[2]()))) { toast("ทำคู่มือครบทุกขั้นแล้ว"); return settings(); }
       guide.off = !guide.off; guide.shown = -1; guide.at = 0; guideSave(); toast(guide.off ? "ปิดคู่มือแล้ว" : "เปิดคู่มือแล้ว"); } }];
   if (me >= 0 && !act.hero) items.push({ html: `<b>${ic("crown", 20)} เมนูประเทศ</b><span>มหาวิหาร ของวิเศษ และเรื่องใหญ่ของประเทศ</span>`, fn: () => grandMenu() });
-  choose("ตั้งค่า", "", items, () => {});
+  items.push({ html: `<b>${ic("info", 20)} มีอะไรใหม่</b><span>เวอร์ชัน ${VERSION}</span>`, fn: () => whatsNew() });
+  choose("ตั้งค่า", `เวอร์ชัน ${VERSION}`, items, () => {});
 }
+function whatsNew() { choose(`มีอะไรใหม่ · เวอร์ชัน ${VERSION}`, "", WHATS_NEW.flatMap(([v, L]) => L.map(t => ({ html: `<b>${t}</b><span>${v}</span>`, fn: () => whatsNew() }))), () => {}); }
+// เข้าเกมครั้งแรกหลังอัปเดต: บอกเลขเวอร์ชันครั้งเดียว ไม่เด้งหน้าต่าง
+try { const lv = $("lver"); if (lv) lv.textContent = `เวอร์ชัน ${VERSION}`; if (localStorage.getItem("seven-ver") !== VERSION) { const old = localStorage.getItem("seven-ver"); localStorage.setItem("seven-ver", VERSION); if (old) setTimeout(() => toast(`อัปเดตเป็นเวอร์ชัน ${VERSION} แล้ว · ดูมีอะไรใหม่ได้ที่ปุ่มตั้งค่า`, "good"), 4000); } } catch (e) {}
 $("snd").innerHTML = ic("gear", 22); $("snd").title = "ตั้งค่า"; $("snd").setAttribute("aria-label", "ตั้งค่า"); $("snd").onclick = settings;
 $("leave").innerHTML = ic("leave") + "กลับโหมดปกครอง"; $("enter").innerHTML = ic("possess") + "โหมดผู้กล้า (เข้าร่าง)"; $("bSel").innerHTML = ic("move") + "สั่งทหาร"; $("bBag").innerHTML = ic("bag") + "กระเป๋า"; $("bHome").innerHTML = ic("home") + "กลับเมือง";
 window.addEventListener("resize", resize);
