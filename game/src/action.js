@@ -595,9 +595,11 @@ function reveal(a, x, y, r, t) { let n = 0; for (const m of a.monsters) if (m.hp
 // ปรับสมดุลรายเผ่า: ตัวคูณดาเมจของผู้กล้าเอง (ไม่รวมลูกน้อง) ตามเลเวล [เลเวล, ตัวคูณ] · NAT_AOE = เป้าที่ 3 ขึ้นไปในจังหวะเดียวกัน (0.3 วิ)
 // เอลฟ์น้ำแข็ง (4): ต้นเกมแรงเกิน 60% และตีหมู่แรงเกิน 25–30% ทุกช่วง · ชาวแมลง (3): เป้าเดียวช่วงเลเวล 20 แรงเกิน 30% · เผ่ามังกร (6): ไม่มีลูกน้องอัญเชิญ สู้เผ่าสายอัญเชิญไม่ได้ จึงบวกดาเมจตัวเอง
 export const NAT_K = { 4: [[7, 0.6], [22, 0.8], [39, 0.95], [64, 1]], 3: [[12, 1], [22, 0.78], [34, 1]], 6: [[64, 1.25], [94, 1.15], [130, 1.1]] }, NAT_AOE = { 4: [[22, 1], [39, 0.8]] };
+export const NAT_HERO = { 2: 1.2, 3: 1.2, 4: 1.2, 5: 1.2, 6: 1.2 }, NAT_ALLY = { 0: 0.85, 1: 0.75 };      // วัดรวมลูกน้องแล้วเงาแรงกว่าเฉลี่ย 2 เท่า ผู้ปลุกวิญญาณ 1.2–1.8 เท่า
 const curveK = (T, L) => { if (!T) return 1; if (L <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (L <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (L - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
 export function hit(a, m, dmg, kx, ky) {
   const p = a.hero;
+  if (p) dmg *= a.byAlly ? NAT_ALLY[p.nation] || 1 : NAT_HERO[p.nation] || 1;      // สมดุลรวมลูกน้อง: สายอัญเชิญลูกน้องเบาลง เผ่าที่สู้ด้วยตัวเองแรงขึ้น
   if (p && !a.byAlly && (NAT_K[p.nation] || NAT_AOE[p.nation])) {
     dmg *= curveK(NAT_K[p.nation], p.lvl);
     if (NAT_AOE[p.nation]) { if (!(a.aoeT > a.now)) { a.aoeT = a.now + 0.3; a.aoeIds = []; } if (!a.aoeIds.includes(m.id)) a.aoeIds.push(m.id); if (a.aoeIds.indexOf(m.id) >= 2) dmg *= curveK(NAT_AOE[p.nation], p.lvl); }
