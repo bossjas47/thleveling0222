@@ -231,6 +231,19 @@ body #picklist button.cancel { display:none; }
 .ui button.go span, #picklist button.go span { color:#1a1d24; }
 #pad .sk.lv { display:none; }
 #hud #ssbar { display:none; }
+input::placeholder { color:var(--ink2); opacity:.9; }
+/* แผ่นเมืองบนมือถือแนวนอน: หมวด (ไอคอน) + แถบย่อย + ปุ่มปิด อยู่แถวเดียว จาก 2 แถวเหลือ 1 */
+@media (orientation:landscape) and (max-height:500px) and (min-width:600px) {
+  #sheet.cg[style*="flex"] { display:grid !important; grid-template-columns:repeat(4, auto) minmax(0, 1fr) auto; grid-template-rows:auto minmax(0, 1fr); column-gap:4px; align-items:center; padding-top:4px; }
+  #sheet.cg #cgrp.on { display:contents; }
+  #sheet.cg #cgrp button { flex:none; min-width:var(--hit); padding:0 8px; grid-row:1; } #sheet.cg #cgrp button:first-child { margin-left:4px; }
+  #sheet.cg #cgrp button:not([aria-pressed="true"]):not(.x) span { display:none; }
+  #sheet.cg #cgrp button.x { grid-column:6; margin-right:4px; }
+  #sheet.cg #sheethd { grid-column:5; grid-row:1; padding:0; min-width:0; } #sheet.cg #sheethd:has(#pills:empty) { display:block; visibility:hidden; }
+  #sheet.cg #tabbody { grid-column:1 / -1; grid-row:2; min-height:0; align-self:stretch; }
+  #sheet.cg #pills { padding-right:0; }
+  #sheet.cg #ctl #pills button, #sheet.cg #pills button { padding:0 9px; } #sheet.cg #cgrp button { padding:0 6px; }
+}
 #hmtabs .tl { font-size:0 !important; gap:0; letter-spacing:0; } #hmtabs .tl small { font-size:14px !important; opacity:1; }
 .sec.top { min-height:32px; margin-top:4px; }
 /* แผ่นเมือง: ลดชั้นนำทาง · หัวข้อแรกที่ซ้ำกับแถบย่อยไม่แสดงชื่อ · ปุ่ม ? ไปอยู่ท้ายแถบย่อย */
@@ -317,7 +330,8 @@ const CREST = [
   '<path d="M3 3l9 6.500L21 3l-3.2 10L12 22 6.2 13z"/>',
 ];
 export function crestUrl(i, col) { return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${col}">${CREST[i] || ""}</svg>`)}")`; }
-export function sysNation(col, i) { col = col || ""; if (col === natCol) return; natCol = col; const r = document.documentElement; if (col) { r.style.setProperty("--acc", col); r.style.setProperty("--crest", crestUrl(i, col)); } else { r.style.removeProperty("--acc"); r.style.removeProperty("--crest"); } }
+const UI_ACC = { 3: "#a9b85a", 6: "#e0566a" };
+export function sysNation(col, i) { col = col ? UI_ACC[i] || col : ""; if (col === natCol) return; natCol = col; const r = document.documentElement; if (col) { r.style.setProperty("--acc", col); r.style.setProperty("--crest", crestUrl(i, col)); } else { r.style.removeProperty("--acc"); r.style.removeProperty("--crest"); } }
 export function sysLow(on) { const e = document.getElementById("hud"); if (e && e._low !== on) { e._low = on; e.classList.toggle("low", on); } }
 // การ์ด "ต้องทำตอนนี้" ในโหมดปกครอง: items = [{ t, s, go, fn }] สูงสุด 3 เรื่อง · ว่าง = ซ่อน
 export function sysTodo(items) {
