@@ -261,7 +261,7 @@ export class World extends DurableObject {
     // ของที่เพิ่มมาในรอบหลัง: หินมานา ร่างกาย ยาคืนร่าง ปาร์ตี้ฮันเตอร์ หินรูนบอส ทำเนียบทหารและอาวุธของทหาร (จำกัดขนาด)
     const soul = q => ({ id: int(q.id, 1, 1e9), nm: String(q.nm || "").slice(0, 18), tr: String(q.tr || "").slice(0, 8), mo: int(q.mo, 0, 100), k: int(q.k, 0, 1e7), rk: String(q.rk || "none").slice(0, 8) });
     if (Array.isArray(b.ms)) bag.ms = [0, 1, 2, 3, 4, 5].map(k => int(b.ms[k], 0, 1e6)); else if (old && old.ms) bag.ms = old.ms;
-    bag.rg = int(b.rg, 0, 99);
+    bag.rg = int(b.rg, 0, 99); bag.sp = int(b.sp, 0, 99);
     for (const k of ["bd", "hp", "hi", "br"]) { const v = b[k] && typeof b[k] === "object" ? keep(b[k], 6000) : null; if (v) bag[k] = v; else if (old && old[k]) bag[k] = old[k]; }
     if (b.so && typeof b.so === "object") { const S = b.so, c = {}; let n = 0; for (const k of Object.keys(S.c && typeof S.c === "object" ? S.c : {})) if (n++ < 300 && S.c[k] && typeof S.c[k] === "object") c[int(k, 0, 1e9)] = soul(S.c[k]); bag.so = { n: int(S.n, 1, 1e9), tr: (Array.isArray(S.tr) ? S.tr : []).slice(0, 80).map(q => (q && typeof q === "object" ? soul(q) : null)), c }; } else if (old && old.so) bag.so = old.so;
     if (b.sw && typeof b.sw === "object") { bag.sw = {}; let n = 0; for (const k of Object.keys(b.sw)) { const it = n < 60 ? item(b.sw[k]) : null; if (it && it.slot === "weapon") { bag.sw[int(k, 1, 1e9)] = it; n++; } } } else if (old && old.sw) bag.sw = old.sw;

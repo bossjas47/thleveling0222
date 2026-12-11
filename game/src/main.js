@@ -1088,12 +1088,18 @@ function runeMenu() {
 /* ---------- ร่างกาย: แขนขาหัก/ขาด ---------- */
 act.fat = true;
 act.onBody = r => { saveBag(); toast(r.lv === 2 ? `${BD.PARTS[r.part]}ขาด! ต้องใช้ยาคืนร่าง (ดรอปจากบอสเกต) หรือตายแล้วเกิดใหม่` : `${BD.PARTS[r.part]}หัก! รักษาด้วยเฝือกหรือฮีลเลอร์ในเมนูร่างกาย`, "bad"); };
+function useSplint() {                             // ใช้เฝือกจากสต๊อก 1 ชิ้น รักษาส่วนที่หักทั้งหมด ใช้ได้ทุกที่รวมถึงกลางการต่อสู้
+  const B = act.bag, b = BD.bodyOf(B); if (!BD.PART_IDS.some(k => b[k] === 1)) return toast("ไม่มีกระดูกหัก", "bad");
+  if (!(B.sp > 0)) return toast("ไม่มีเฝือก ซื้อเก็บไว้ได้ที่ เมนู > ร่างกาย", "bad");
+  B.sp--; BD.splint(B); saveBag(); toast(`ใส่เฝือกแล้ว กระดูกกลับมาใช้ได้ (เหลือ ${B.sp})`, "good");
+}
 function bodyMenu() {
   const B = act.bag, b = BD.bodyOf(B), cost = BD.BODY.splint * PR.feeK(B), broke = BD.PART_IDS.filter(k => b[k] === 1).length, cut = BD.PART_IDS.filter(k => b[k] === 2).length;
   const doc = me >= 0 && sim.people.some(q => q.nation === me && !q.controlled && HU.isHunter(sim, q) && HU.hLine(q) === "healer");
   choose("ร่างกาย", `${BD.PART_IDS.map(k => `${BD.PARTS[k]}: ${BD.ST_TH[b[k]]}`).join(" · ")} · มือที่ถืออาวุธ: ${BD.PARTS[b.hand]} · โดนตีครั้งเดียวเกิน ${BD.BODY.breakHit * 100}% ของเลือด = หัก · ส่วนที่หักโดนซ้ำเกิน ${BD.BODY.cutHit * 100}% = ขาด · แขนที่ถืออาวุธเสีย = ตีไม่ได้ · ขาหัก = แดชและวิ่งไม่ได้ · ขาขาด = เดินไม่ได้ · ตายแล้วเกิดใหม่ร่างกายครบ`, [
     { html: `<b>สลับมือถืออาวุธ</b><span>ตอนนี้ ${BD.PARTS[b.hand]} (${BD.ST_TH[b[b.hand]]})</span>`, fn: () => { BD.swapHand(B); saveBag(); toast(`ถืออาวุธด้วย${BD.PARTS[b.hand]}`, BD.armOK(B) ? "good" : "bad"); bodyMenu(); } },
-    { html: `<b>ใส่เฝือก · ${nf(cost)} ทอง</b><span>รักษาส่วนที่หักทั้งหมด (${broke} ส่วน)</span>`, off: !broke || B.gold < cost, fn: () => { B.gold -= cost; BD.splint(B); saveBag(); toast("ใส่เฝือกแล้ว กระดูกกลับมาใช้ได้", "good"); bodyMenu(); } },
+    { html: `<b>ใส่เฝือก</b><span>มี ${B.sp || 0} ชิ้น · ใช้ 1 ชิ้นรักษาส่วนที่หักทั้งหมด (${broke} ส่วน) · ตอนสู้กดปุ่มเฝือกบนจอได้เลย</span>`, off: !broke || !(B.sp > 0), fn: () => { useSplint(); bodyMenu(); } },
+    ...[1, 5].map(n => ({ html: `<b>ซื้อเฝือก ${n} ชิ้น · ${nf(cost * n)} ทอง</b><span>เก็บไว้ใช้ได้ สูงสุด 99 ชิ้น</span>`, off: B.gold < cost * n || (B.sp || 0) + n > 99, fn: () => { B.gold -= cost * n; B.sp = (B.sp || 0) + n; saveBag(); sfx("coin"); toast(`ซื้อเฝือก ${n} ชิ้น (มี ${B.sp})`, "good"); bodyMenu(); } })),
     { html: `<b>ให้ฮีลเลอร์ของเมืองรักษา · ฟรี</b><span>${doc ? "ต้องอยู่นอกเกตและถ้ำ" : "เมืองยังไม่มีฮันเตอร์สายฮีลเลอร์"}</span>`, off: !broke || !doc || !!act.cave, fn: () => { BD.splint(B); saveBag(); toast("ฮีลเลอร์รักษากระดูกให้แล้ว", "good"); bodyMenu(); } },
     { html: `<b>ใช้ยาคืนร่าง</b><span>มี ${B.rg || 0} ขวด · ต่อส่วนที่ขาด 1 ส่วน (${cut} ส่วน) · ดรอปจากบอสเกต ${Math.round(BD.BODY.potP * 100)}%</span>`, off: !cut || !(B.rg > 0), fn: () => { const k = BD.regrow(B); saveBag(); toast(k ? `${BD.PARTS[k]}งอกคืนแล้ว` : "ใช้ไม่ได้", k ? "good" : "bad"); bodyMenu(); } },
   ], () => {});
@@ -2023,6 +2029,7 @@ $("bSp").addEventListener("pointerdown", e => { e.preventDefault(); useSp(); });
 tapBtn("bPot", () => { input.potion = true; });
 $("bDash").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) input.dash = true; });          // แดช
 tapBtn("bMp", () => { input.mana = true; });
+tapBtn("bSplint", () => useSplint());
 $("bArt").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) { input.art = true; input.aim = mouseAim(); } });
 tapBtn("bRally", () => rallyNow());
 tapBtn("bCmd", () => { cmdOpen = !cmdOpen; cmdAuto = 0; });                   // วงคำสั่งลูกน้อง 7 แบบ
@@ -2142,6 +2149,7 @@ function renderHud() {
     if (inf) skBtn(b, inf, p.nation, lockT, false); }
   setT($("bAtk"), "ic", act.form || "h", v => { $("bAtk").querySelector(".ico").style.backgroundImage = `url(${skillIcon(v === "h" ? "sword" : "claw", v === "h" ? 7 : p.nation)})`; });
   setT($("bPot"), "n", act.bag.potions, v => { $("potn").textContent = v; $("bPot").classList.toggle("lock", !v); });
+  { const bb = act.hero ? BD.bodyOf(act.bag) : null, brk = bb ? BD.PART_IDS.filter(k => bb[k] === 1).length : 0; setT($("bSplint"), "s", brk ? `${brk}|${act.bag.sp || 0}` : "", v => { const el = $("bSplint"); el.style.display = v ? "" : "none"; if (v) { el.textContent = `ใส่เฝือก (มี ${act.bag.sp || 0})`; el.classList.toggle("lock", !(act.bag.sp > 0)); } }); }
   setT($("bMp"), "n", act.bag.mpots || 0, v => { $("mpn").textContent = v; $("bMp").classList.toggle("lock", !v); });
   setT($("bMp"), "cd", act.mpotCd > 0 ? Math.min(1, act.mpotCd / SK.MPOT_CD).toFixed(2) : "0", v => $("bMp").style.setProperty("--cd", v));      // ยามานาพัก 20 วิ
   { const b = $("bAtk"), C = !act.form && BL.CHARGE[p.cls], wL = C ? BL.wmLv(h, p.cls) : 0, lv = C ? BL.chargeLv(act.chg, wL) : 0, sec = lv === 2 && wL >= BL.WM_SECRET && !(act.secCd > 0) && act.mp >= secMp(act);      // ปุ่มโจมตี: ลากลง = ชาร์จ แสดงระดับและวงพลัง

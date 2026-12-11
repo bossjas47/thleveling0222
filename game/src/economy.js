@@ -196,7 +196,7 @@ export const armsBonus = nat => 1 + 0.3 * Math.min(1, nat.arms / Math.max(1, nat
 
 /* ---------- คำสั่งของผู้เล่น ---------- */
 const okGood = (g, allowGold) => !!GOODS[g] || (allowGold && g === "gold");
-export const BANK_K = 50;      // ทองกระเป๋าผู้กล้า 50 = ทองคลังเมือง 1 (ทั้งฝากและถอน) เท่ากับขึ้นราคาฝั่งเมือง ×50 โดยชาติ AI ไม่กระทบ
+export const BANK_K = 1;       // ทองกระเป๋าผู้กล้า 1 = ทองคลังเมือง 1 ทั้งฝากและถอน (เดิม 50:1)
 const qtyOf = v => (Number.isFinite(v) ? Math.floor(v) : 0);
 export function econCommand(s, nat, cmd, api) {
   const fail = error => ({ ok: false, error });
