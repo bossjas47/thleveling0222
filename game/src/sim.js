@@ -628,7 +628,7 @@ function daily(s) {
   for (const nat of s.nations) {
     refreshStats(s, nat);
     const mine = s.people.filter(p => p.alive && p.nation === nat.id && !p.undead);
-    const adult = p => ageYears(s, p) >= 16;
+    const adult = p => ageYears(s, p) >= CFG.MARRY_AGE;
     const singlesM = mine.filter(p => p.sex === "M" && !p.spouse && adult(p));
     let pop = nat.pop;
     for (const w of mine) {
@@ -645,7 +645,7 @@ function daily(s) {
         const k = singlesM.findIndex(m => m.id !== w.father && m.father !== w.father || !w.father);
         if (k >= 0) { const m = singlesM.splice(k, 1)[0]; w.spouse = m.id; m.spouse = w.id; }
       }
-      if (w.spouse && !w.pregnantUntil && ageYears(s, w) < 40 && pop < nat.popCap && nat.foodDays > 3 && !(nat.plague > s.t) && !(nat.fear > s.t) && rand(s) < (nat.festival > s.t - DAY ? CFG.BIRTH_FEST : CFG.BIRTH_P) * PATHS[nat.id].birth * econBirth(nat) * happyBirth(nat)) {
+      if (w.spouse && !w.pregnantUntil && ageYears(s, w) < 40 && pop < nat.popCap && nat.foodDays > 1 && !(nat.plague > s.t) && !(nat.fear > s.t) && rand(s) < (nat.festival > s.t - DAY ? CFG.BIRTH_FEST : CFG.BIRTH_P) * PATHS[nat.id].birth * econBirth(nat) * happyBirth(nat)) {
         w.pregnantUntil = s.t + CFG.PREGNANCY_DAYS * DAY; pop++;
       }
     }
