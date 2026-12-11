@@ -153,6 +153,7 @@ function give(a, it) {
 export const itemScore = it => itemStat(it, "atk") * 3 + itemStat(it, "def") * 4 + itemStat(it, "hp") * 0.5 + extraScore(it);
 export const itemText = it => { const sp = spOf(it); return [RARITY[it.q] ? `แรงค์ ${RARITY[it.q].short}` : "", it.up ? `ตีบวก +${it.up}` : "", itemStat(it, "atk") ? `โจมตี +${itemStat(it, "atk")}` : "", itemStat(it, "def") ? `กันภัย +${itemStat(it, "def")}` : "", itemStat(it, "hp") ? `ชีวิต +${itemStat(it, "hp")}` : "", ...fxLines(it), sp ? `★${sp.name}` : "", BL.elOf(it) ? `ธาตุ${BL.elOf(it).name} (ท่า ${BL.elOf(it).art.name})` : "", it.gem ? `ฝัง${GEMS[it.gem][0]}` : "", it.set !== undefined ? `ชุด${SETS[it.set].name}` : ""].filter(Boolean).join(" · "); };
 export const maxHp = (a, p) => Math.round((CLASSES[p.cls].hp + 150 + (p.lvl - 1) * 30 + a.bag.armor * 12 + eqStat(a, "hp")) * 1.3 * PATHS[p.nation].hp * heroMul(a.sim.nations[p.nation]) * (perk(a.sim.nations[p.nation], 90) ? 1.15 : 1) * M(a, p).hp);
+export const WILD_UP = [0, 0.6, 0.8, 1];      // มอนในแผนที่เทียบเลเวลผู้กล้า ตามวงห่างจากเมือง (วงละ 22 ช่อง)
 export const xpNeed = lvl => Math.round(lvl <= 20 ? 60 * Math.pow(lvl, 1.9) : 60 * Math.pow(20, 1.9) * Math.pow(lvl / 20, 1.4));      // เลเวล 20 ขึ้นไปโตช้าลง (เดิมยกกำลัง 1.9 ตลอด ฟาร์มช่วงหลังช้าเกิน)
 // ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
 // XP จากบอส: บอสทั่วไปไม่เกิน 30% ของหลอดเลเวล · บอสโลกได้ตามดาเมจที่ลง (ครบ 10 ล้านได้เต็ม) สูงสุด 15% ของหลอด
@@ -577,7 +578,8 @@ function spawn(a) {
   const kinds = HABITAT[a.sim.world.tile[(y | 0) * a.sim.world.n + (x | 0)]];
   if (!kinds) return;
   let kind = a.wk && a.wk.spawn && a.rand() < 0.45 ? a.wk.spawn[Math.floor(a.rand() * a.wk.spawn.length)] : kinds[Math.floor(a.rand() * kinds.length)]; const ring0 = Math.floor((cd - WILD) / 22); if (kind === "golem" && ring0 < 2) kind = "wolf";      // วงในสุดรอบเมืองไม่มีโกเลม ให้ผู้กล้าเลเวลต้นในแดนหนาวพอล่าได้
-  const def = MONSTERS[kind], ring = Math.floor((cd - WILD) / 22), lvl = 1 + ring + Math.floor((threat(a.sim) - 1) * Math.min(1, 0.25 + ring * 0.25) / 2);   // ยิ่งไกลเมืองและยิ่งนานยิ่งโหด
+  const def = MONSTERS[kind], ring = Math.floor((cd - WILD) / 22), lvl0 = 1 + ring + Math.floor((threat(a.sim) - 1) * Math.min(1, 0.25 + ring * 0.25) / 2),   // ยิ่งไกลเมืองและยิ่งนานยิ่งโหด
+    lvl = h.lvl >= 20 && ring >= 1 ? Math.max(lvl0, Math.round(h.lvl * WILD_UP[Math.min(3, ring)])) : lvl0;      // ผู้กล้าเลเวล 20 ขึ้นไป: มอนนอกเมืองไล่ตามเลเวลเรา (วงนอกสุดเท่าเรา) ไม่งั้นทั้งแผนที่อ่อนเกิน ฟาร์มไม่ขึ้น
   const cz = cursed(a.sim, x | 0, y | 0);
   const elite = a.rand() < (cz ? 0.35 : 0.18) * (lvl <= 1 ? 0.3 : lvl === 2 ? 0.6 : 1) * (ring0 >= 2 && weatherOf(a.sim) !== "clear" ? 1.6 : 1);                    // จ่าฝูง: ถึกและแรงกว่า ให้ของมากกว่า
   const ease = lvl <= 1 ? 0.45 : lvl === 2 ? 0.65 : lvl === 3 ? 0.85 : 1;      // มอนเลเวล 1 ถึง 2 หน้าเมืองเบากว่า ให้ผู้กล้าเลเวลต้นพอล่าได้
