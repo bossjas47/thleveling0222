@@ -36,8 +36,8 @@ export function generateWorld(seed = CFG.SEED, n = CFG.N) {
     elev[i] = e; moist[i] = m; temp[i] = t;
     let k;
     if (e <= SEA) k = e < 0.33 ? T.DEEP : T.WATER;
-    else if (e > 0.78) k = T.PEAK;
-    else if (e > 0.68) k = T.MOUNT;
+    else if (e > 0.83) k = T.PEAK;
+    else if (e > 0.73) k = T.MOUNT;
     else if (t < 0.2) k = T.SNOW;
     else if (e < SEA + 0.015) k = T.BEACH;
     else if (t < 0.3) k = T.TUNDRA;

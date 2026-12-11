@@ -3,7 +3,7 @@ import { CRAFT_RANK, craftAffixes } from "./gear.js";
 import { elSync } from "./blade.js";
 export const CFG = {
   SEED: 20261208,
-  N: 960,
+  N: 1176,
   SEA: 0.45,
   DAY: 1440,              // นาทีในเกมต่อวัน (1 นาทีในเกม = 1 วินาทีจริงที่ความเร็ว 1×)
   DAYS_PER_SEASON: 2,     // 1 ปี = 8 วันในเกม

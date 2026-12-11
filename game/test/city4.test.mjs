@@ -25,7 +25,8 @@ for (let i = 0; i < 1440 * 4; i++) step(s);
     s.buildings.push(b); if (b.type !== "gone") s.bgrid[y * n + x] = b.id; return b;
   };
   const used = new Set(), A = s.nations[0];
-  const B = s.nations.find(q => q.id !== 0 && !s.buildings.some(b => b.nation === q.id && b.kind === "market" && b.type !== "gone"));
+  let B = s.nations.find(q => q.id !== 0 && !s.buildings.some(b => b.nation === q.id && b.kind === "market" && b.type !== "gone"));
+  if (!B) { B = s.nations[1]; for (const b of s.buildings) if (b.nation === B.id && b.kind === "market" && b.type !== "gone") { b.type = "gone"; if (s.bgrid[b.y * n + b.x] === b.id) s.bgrid[b.y * n + b.x] = -1; } }   // แผนที่ใหม่ทุกประเทศมีตลาดเร็ว: รื้อของประเทศหนึ่งไว้ทดสอบ
   ok(B, "ต้องมีประเทศที่ยังไม่มีตลาดไว้ทดสอบ");
   const mkt = s.buildings.find(b => b.nation === 0 && b.type === "market") || add(A, "market");
   const bankA = add(A, "bank"), bankB = add(B, "bank", { lv: 1 }), gran = add(A, "granary", { lv: 2 }), watch = add(A, "watch"), arm = add(A, "armory"), hosp = add(A, "hospital");

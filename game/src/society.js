@@ -183,7 +183,7 @@ export function stepSociety(s, api) {
   for (let i = s.envoys.length - 1; i >= 0; i--) {
     const e = s.envoys[i], to = s.nations[e.to], dx = to.cx + 0.5 - e.x, dy = to.cy + 2.5 - e.y, d = hyp(dx, dy);
     if (d < 2) { s.envoys.splice(i, 1); deliver(s, api, e); continue; }
-    const sp = Math.min(d, knows(s.nations[e.from], "logistics") ? 18 : 12); e.x += dx / d * sp; e.y += dy / d * sp;
+    const sp = Math.min(d, knows(s.nations[e.from], "logistics") ? 24 : 16); e.x += dx / d * sp; e.y += dy / d * sp;
   }
 }
 

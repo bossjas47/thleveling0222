@@ -98,7 +98,7 @@ export function awaken(s, nat) {
   const ok = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const i = (y + dy) * n + x + dx; if (!passable(w.tile[i]) || (s.bgrid[i] >= 0 && s.buildings[s.bgrid[i]].nation !== nat.id)) return false; } return buildable(w.tile[y * n + x]); };
   let cand = [];
   const woods = (cx, cy) => { let c = 0; for (let y = cy - 15; y <= cy + 15; y += 3) for (let x = cx - 15; x <= cx + 15; x += 3) if (w.tile[y * n + x] === T.FOREST) c++; return c; };
-  for (const gap of [210, 170, 130, 90, 60, 0]) {          // เมืองผู้เล่นเกิดห่างกันให้มากที่สุดเท่าที่แผ่นดินเอื้อ และต้องมีป่าใกล้พอให้ตัดไม้
+  for (const gap of [330, 280, 230, 180, 130, 90, 60, 0]) {          // เมืองผู้เล่นเกิดห่างกันให้มากที่สุดเท่าที่แผ่นดินเอื้อ และต้องมีป่าใกล้พอให้ตัดไม้
     for (let y = 40; y < n - 40; y += 5) for (let x = 40; x < n - 40; x += 5) {
       const i = y * n + x; if (!(w.elev[i] > SEA + 0.02 && w.elev[i] < 0.62 && w.temp[i] > 0.24) || !ok(x, y) || (gap > 0 && woods(x, y) < 8)) continue;
       if (awake.some(o => hyp(o.cx - x, o.cy - y) < gap) || marks.some(m => hyp(m.x - x, m.y - y) < 14)) continue;

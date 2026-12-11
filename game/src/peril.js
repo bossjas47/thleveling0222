@@ -78,6 +78,19 @@ export function cursed(s, x, y, ps) {
   return true;
 }
 
+// เกตต้องเกิดบนที่โล่งที่เดินถึงได้จริง: รอบจุด 2 ช่องเดินได้หมด และเป็นแผ่นดินผืนเดียวกับเมืองหลวง (ไม่ใช่แอ่งที่ภูเขาล้อม)
+const LANDS = new WeakMap();
+function lands(w) {
+  let c = LANDS.get(w); if (c) return c;
+  const n = w.n, t = w.tile; c = new Int32Array(n * n); let id = 0; const q = new Int32Array(n * n);
+  for (let s0 = 0; s0 < n * n; s0++) { if (c[s0] || !passable(t[s0])) continue; id++; let h = 0, e = 0; q[e++] = s0; c[s0] = id;
+    while (h < e) { const i = q[h++], x = i % n; if (x > 0 && !c[i - 1] && passable(t[i - 1])) { c[i - 1] = id; q[e++] = i - 1; } if (x < n - 1 && !c[i + 1] && passable(t[i + 1])) { c[i + 1] = id; q[e++] = i + 1; } if (i >= n && !c[i - n] && passable(t[i - n])) { c[i - n] = id; q[e++] = i - n; } if (i < n * n - n && !c[i + n] && passable(t[i + n])) { c[i + n] = id; q[e++] = i + n; } } }
+  LANDS.set(w, c); return c;
+}
+export function gateSpot(s, x, y, nat) {
+  const w = s.world, n = w.n; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (!passable(w.tile[(y + dy) * n + x + dx])) return false;
+  const c = lands(w), home = nat ? c[nat.cy * n + nat.cx] || c[(nat.cy + 1) * n + nat.cx] : 0; return !home || c[y * n + x] === home;
+}
 /* ---------- ทุกชั่วโมง: เกตเปิดใหม่ · เกตหมดเวลาแตกเป็นฝูงบุก ---------- */
 export function stepPeril(s, api) {
   const P = peril(s), A = awake(s), n = s.world.n, PL = A.filter(q => q.player); if (!A.length) return;       // เกตเปิดเฉพาะใกล้ประเทศที่มีผู้เล่น
@@ -87,13 +100,14 @@ export function stepPeril(s, api) {
     api.spawnBeasts(s, api, q, "orc", 4, lv); if (api.rand(s) < 0.6) api.spawnBeasts(s, api, q, "highorc", 1 + Math.floor(api.rand(s) * 2), lv + 2);
     api.news(s, q, "raid", `ทัพออร์กบุก${q.name}! (กิจกรรมออร์กบุกทั้งทวีป)`, q.cx, q.cy, "ออร์กบุก", "bad");
   }
+  if (!P.gfix2) { P.gfix2 = 1; P.gates = P.gates.filter(g => g.x > 2 && g.y > 2 && g.x < n - 3 && g.y < n - 3 && gateSpot(s, g.x, g.y, null) && A.some(q => lands(s.world)[q.cy * n + q.cx] === lands(s.world)[g.y * n + g.x])); }      // เกตเก่าที่เกิดในภูเขา เข้าไม่ถึง: ลบทิ้ง
   if (s.t >= P.nextGate) {
     P.nextGate = s.t + (0.6 + api.rand(s) * 0.4) * DAY * (blood ? 0.55 : 1);      // เกตเปิดถี่ขึ้นสองเท่า
     if (PL.length && P.gates.length < 4 + PL.length * 2 + (blood ? 3 : 0)) {
       const nat = PL[Math.floor(api.rand(s) * PL.length)], th = Math.max(1, Math.floor((s.t - s.realm.t0) / (CFG.DAYS_PER_SEASON * 4 * DAY)) + 1);
       for (let tries = 0; tries < 60; tries++) {
         const an = api.rand(s) * 6.283, d = CFG.TERRITORY + 14 + api.rand(s) * 40, x = Math.floor(nat.cx + Math.cos(an) * d), y = Math.floor(nat.cy + Math.sin(an) * d);
-        if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || !passable(s.world.tile[y * n + x]) || s.bgrid[y * n + x] >= 0) continue;
+        if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || s.bgrid[y * n + x] >= 0 || !gateSpot(s, x, y, nat)) continue;
         if (A.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 8) || P.gates.some(g => hyp(g.x - x, g.y - y) < 12)) continue;
         const r0 = api.rand(s), rank = Math.min(5, Math.floor(r0 ** (blood ? 1.05 : 1.5) * (4.5 + th * 0.8 + (blood ? 1.5 : 0))));
         const g = { id: P.nextId++, x, y, rank, until: s.t + GATE_DAYS * DAY }; if ((r0 * 997) % 1 < GATE_RED_P) g.red = 1; { const [la, lb] = GATE_T[rank].lv; g.lv = la + Math.floor(((r0 * 7877) % 1) * (lb - la + 1)); }      // เกตแดง ~13%: โหดกว่าแรงค์ ออกกลางทางไม่ได้ รางวัลสองเท่า (ไม่สุ่มเพิ่ม ใช้เศษของ r0)
