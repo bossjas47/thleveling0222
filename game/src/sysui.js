@@ -229,7 +229,7 @@ body #picklist button.cancel { display:none; }
 /* ---------- ชิ้นส่วนกลาง (ชุดเดียวทั้งเกม): ปุ่มหลัก ปุ่มปิด ขนาดแตะ ---------- */
 .ui button.go, button.ui.go, #picklist button.go { background:var(--a5) !important; border-color:var(--a7) !important; color:#0b0d11 !important; font-weight:700; }
 .ui button.go span, #picklist button.go span { color:#1a1d24; }
-#pad .sk.lv { display:none; }
+#pad .sk.lv { display:none !important; }
 #hud #ssbar { display:none; }
 input::placeholder { color:var(--ink2); opacity:.9; }
 /* แผ่นเมืองบนมือถือแนวนอน: หมวด (ไอคอน) + แถบย่อย + ปุ่มปิด อยู่แถวเดียว จาก 2 แถวเหลือ 1 */
