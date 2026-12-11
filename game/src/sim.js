@@ -727,9 +727,9 @@ export function command(s, cmd) {
         if (d < 30 || d > 90) return fail("เมืองรองต้องห่างเมืองหลวง 30 ถึง 90 ช่อง");
         if (s.nations.some(o => o.id !== nat.id && inTerritory(s, o, x, y))) return fail("อยู่ในเขตแดนของประเทศอื่น");
       } else if (!inTerritory(s, nat, x, y)) return fail("อยู่นอกเขตแดน");
-      if (nat.wood < def.wood) return fail(`ไม้ไม่พอ ต้องใช้ ${def.wood}`);
-      if (def.stone && nat.stone < def.stone) return fail(`หินไม่พอ ต้องใช้ ${def.stone}`);
-      if (def.gold && nat.gold < def.gold) return fail(`ทองไม่พอ ต้องใช้ ${def.gold}`);
+      if (nat.wood < def.wood) return fail(`ไม้ไม่พอ ต้องใช้ ${def.wood} (มี ${Math.floor(nat.wood)}) · ตั้งคนไปตัดไม้เพิ่มในหน้าเมือง`);
+      if (def.stone && nat.stone < def.stone) return fail(`หินไม่พอ ต้องใช้ ${def.stone} (มี ${Math.floor(nat.stone || 0)}) · สร้างเหมืองหินแล้วตั้งคนประจำ`);
+      if (def.gold && nat.gold < def.gold) return fail(`ทองไม่พอ ต้องใช้ ${def.gold} (มี ${Math.floor(nat.gold || 0)})`);
       if (def.rank && rulerRank(nat) < def.rank) return fail(rankNeed(def.rank));
       if (def.tech && !knows(nat, def.tech)) return fail(`ต้องค้นคว้า "${TECH[def.tech].name}" ก่อน`);
       if (cmd.kind !== "farm" && !def.fence) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {      // อาคารใหญ่ต้องเว้นระยะ ไม่อย่างนั้นภาพซ้อนกัน

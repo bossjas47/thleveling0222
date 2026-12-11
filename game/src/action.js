@@ -153,6 +153,7 @@ function give(a, it) {
 export const itemScore = it => itemStat(it, "atk") * 3 + itemStat(it, "def") * 4 + itemStat(it, "hp") * 0.5 + extraScore(it);
 export const itemText = it => { const sp = spOf(it); return [RARITY[it.q] ? `แรงค์ ${RARITY[it.q].short}` : "", it.up ? `ตีบวก +${it.up}` : "", itemStat(it, "atk") ? `โจมตี +${itemStat(it, "atk")}` : "", itemStat(it, "def") ? `กันภัย +${itemStat(it, "def")}` : "", itemStat(it, "hp") ? `ชีวิต +${itemStat(it, "hp")}` : "", ...fxLines(it), sp ? `★${sp.name}` : "", BL.elOf(it) ? `ธาตุ${BL.elOf(it).name} (ท่า ${BL.elOf(it).art.name})` : "", it.gem ? `ฝัง${GEMS[it.gem][0]}` : "", it.set !== undefined ? `ชุด${SETS[it.set].name}` : ""].filter(Boolean).join(" · "); };
 export const maxHp = (a, p) => Math.round((CLASSES[p.cls].hp + 150 + (p.lvl - 1) * 30 + a.bag.armor * 12 + eqStat(a, "hp")) * 1.3 * PATHS[p.nation].hp * heroMul(a.sim.nations[p.nation]) * (perk(a.sim.nations[p.nation], 90) ? 1.15 : 1) * M(a, p).hp);
+export const GATE_EZ_HP = [1, 1, 0.8, 0.8, 0.8, 0.8], GATE_EZ_DMG = 0.85;      // ผ่อนมอนธรรมดาในเกต: เลือด C–S −20% ดาเมจทุกระดับ −15% (บอสไม่ลด)
 export const WILD_UP = [0, 0.6, 0.8, 1];      // มอนในแผนที่เทียบเลเวลผู้กล้า ตามวงห่างจากเมือง (วงละ 22 ช่อง)
 export const xpNeed = lvl => Math.round(lvl <= 20 ? 60 * Math.pow(lvl, 1.9) : 60 * Math.pow(20, 1.9) * Math.pow(lvl / 20, 1.4));      // เลเวล 20 ขึ้นไปโตช้าลง (เดิมยกกำลัง 1.9 ตลอด ฟาร์มช่วงหลังช้าเกิน)
 // ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
@@ -320,11 +321,11 @@ export function enterCave(a, idx, floor, name, inst) {   // inst = ถ้ำเ�
     a.cave.wild = kd; if (a.onWild) a.onWild(kd); }
   let ckN = 0;                                       // เลขประจำตัวมอนในถ้ำ ตรงกันทุกเครื่อง (ปาร์ตี้ใช้ซิงก์เลือดและการตาย)
   if (GT) {                                          // เกต: เตรียมมอนทั้งหมดไว้เป็นคิวต่อโซน (ลำดับสุ่มตรงกันทุกเครื่อง) แล้วปล่อยเมื่อผู้กล้าเดินถึง · บอสเลือด = สัดส่วนของเลือดรวมมอนทั้งเกต
-    const ord = packs.slice().sort((p1, p2) => p2.y - p1.y || p1.x - p2.x), Z = Math.max(1, Math.min(ord.length, GT.zones)), zs = [], X = GT.mobX * (GT.red ? GT.redX : 1), HK = GATE_HP_K[GT.rank | 0] || 1; let tot = 0, ref = 0;
+    const ord = packs.slice().sort((p1, p2) => p2.y - p1.y || p1.x - p2.x), Z = Math.max(1, Math.min(ord.length, GT.zones)), zs = [], X = GT.mobX * (GT.red ? GT.redX : 1), HK = GATE_HP_K[GT.rank | 0] || 1, EZH = GATE_EZ_HP[GT.rank | 0] || 1; let tot = 0, ref = 0;
     for (let k = 0; k < Z; k++) { const q = ord[Z > 1 ? Math.round(k * (ord.length - 1) / (Z - 1)) : 0]; zs.push({ x: q.x, y: q.y, on: 0, q: [] }); }
     const R = 4 + Math.sqrt(GT.mobs / Z) * 1.1;
-    for (let j = 0; j < GT.mobs; j++) { const z = zs[j % Z], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < GT.elite, hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * X * HK * (elite ? 2.2 : 1)), dmg = def.dmg * HARD_DMG * soft * mDmgL(lvl) * X * (elite ? 1.5 : 1);
-      z.q.push({ kind, lvl, ...spot(z.x + (rnd() - 0.5) * R, z.y + (rnd() - 0.5) * R), hp, max: hp, elite, dmg, ck: ckN++ }); if (ckN === 399) ckN++; tot += hp; if (!elite && dmg > ref) ref = dmg; }
+    for (let j = 0; j < GT.mobs; j++) { const z = zs[j % Z], kind = kinds[Math.floor(rnd() * kinds.length)], def = MONSTERS[kind], elite = rnd() < GT.elite, hp = Math.round(def.hp * HARD_HP * soft * (1 + 0.35 * (lvl - 1)) * lvHp(lvl) * X * HK * EZH * (elite ? 2.2 : 1)), dmg = def.dmg * HARD_DMG * soft * mDmgL(lvl) * X * GATE_EZ_DMG * (elite ? 1.5 : 1);
+      z.q.push({ kind, lvl, ...spot(z.x + (rnd() - 0.5) * R, z.y + (rnd() - 0.5) * R), hp, max: hp, elite, dmg, ck: ckN++ }); if (ckN === 399) ckN++; tot += hp / EZH; if (!elite && dmg / GATE_EZ_DMG > ref) ref = dmg / GATE_EZ_DMG; }      // บอสคิดจากค่าก่อนผ่อน (บอสไม่เบาลง)
     if (Array.isArray(GT.dead) && GT.dead.length) { const D = new Set(GT.dead); for (const z of zs) z.q = z.q.filter(q => !D.has(q.ck)); }   // ตัวที่ล้มไปแล้วในรอบก่อน ไม่เกิดซ้ำ
     a.cave.gate = { zs, live: GT.live, r: GT.zoneR, total: GT.mobs, left: zs.reduce((n, z) => n + z.q.length, 0) };
     if (GT.stones > 0) {                               // หินมานา: แร่ nodes ก้อนต่อโซน แบ่งหินเท่ากัน · gone = หินที่ถูกขุดไปแล้วก่อนเข้ามา (หักจากแร่ก้อนแรกๆ)
@@ -727,7 +728,7 @@ export function hit(a, m, dmg, kx, ky) {
   if (m.inst && a.cave && a.cave.inst && a.cave.inst.tag === "gate") legDrop(a, p, a.cave.inst);
   if (m.inst && a.cave) { a.cave.won = true; a.bag.potions += 1; a.bag.mpots = (a.bag.mpots || 0) + 1; a.events.push({ type: "levelup", x: p.x, y: p.y }); if (a.onInst) a.onInst(a.cave.inst); }
   else if (guardian) { a.cave.won = true; a.bag.potions += 2; give(a, relic(a, a.cave.floor)); a.events.push({ type: "levelup", x: p.x, y: p.y }); }   // ผู้เฝ้าล้ม: ของถ้ำหนึ่งชิ้น
-  const bossy = !!(m.inst || BOSSY[m.kind]), day = Math.floor(a.sim.t / CFG.DAY), inG = !!(a.cave && a.cave.inst && a.cave.inst.tag === "gate"), xl = inG && !bossy ? Math.max(m.lvl, Math.min(p.lvl, a.cave.inst.xhi || m.lvl)) : m.lvl, rk = bossy ? 1 : inG ? Math.max(1, gapK(p.lvl, m.lvl)) : gapK(p.lvl, m.lvl) * tire(a.bag, m.kind, day);      // ในเกตไม่นับล่าซ้ำ
+  const bossy = !!(m.inst || BOSSY[m.kind]), day = Math.floor(a.sim.t / CFG.DAY), inG = !!(a.cave && a.cave.inst && a.cave.inst.tag === "gate"), xl = inG && !bossy ? Math.max(m.lvl, Math.min(p.lvl, a.cave.inst.xhi || m.lvl)) : m.lvl, rk = bossy ? 1 : inG ? Math.max(1, gapK(p.lvl, m.lvl)) : (a.cave ? Math.max(1, gapK(p.lvl, m.lvl)) : gapK(p.lvl, m.lvl)) * tire(a.bag, m.kind, day);      // ในถ้ำ หอคอย ซาก เรด: ไม่หักมอนอ่อน (มีเลเวลด่านกำกับอยู่แล้ว)      // ในเกตไม่นับล่าซ้ำ
   const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, bk = m.kind === bountyKind(a.sim.world.seed, day) ? 1.5 : 1, gk = !bossy && a.cave && a.cave.inst && a.cave.inst.tag === "gate" ? GATE_XP : 1, xp0 = Math.max(1, Math.round(def.xp * xl * ek * hm.xp * rk * gk * (bossy ? 1 : MOB_XP) * (a.wk && a.wk.xp || 1)));
   const gold = m.pvp || m.pyl ? 0 : Math.max(1, Math.round((def.gold || 2) * (1 + 0.5 * m.lvl) * ek * bk * rk * gk * (hm.gold || 1)));      // มอนดรอปทอง: ทองพื้นฐานของชนิด × (1 + เลเวล/2) · อีลีท ×3 · ค่าหัว ×1.5 · มอนในเกต 40%
   const xp = bossXp(a, p, m, xp0, bossy);
