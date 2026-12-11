@@ -2240,6 +2240,7 @@ export function update(a, dt, input) {
   if (ord === "focus" && !(a.ordM && a.ordM.hp > 0 && a.ordM.fr === F)) { a.order = ord = "follow"; a.ordM = null; say(a, p.x, p.y - 2.4, "เป้าล้มแล้ว ลูกน้องกลับมาตาม", "#ffe08a"); }
   const rng = ord === "attack" ? 12 : ord === "hunt" ? 16 : 7, far = ord === "attack" ? 20 : ord === "hunt" ? 28 : ord === "hold" ? HOLD_R + 3 : 12;
   const bl = ord === "attack" && !a.cave ? a.sim.buildings.filter(b => b.nation !== p.nation && b.type !== "gone" && !b.broken && b.type !== "capital" && Math.abs(b.x - p.x) < 16 && Math.abs(b.y - p.y) < 16) : [];
+  const hv = a._hp && dt > 0 ? Math.min(12, Math.hypot(p.x - a._hp[0], p.y - a._hp[1]) / dt) : 0; a._hp = [p.x, p.y];      // ความเร็วจริงของผู้กล้าเฟรมนี้ ให้ลูกน้องเดินตามทัน
   const aSp = SK(a, "aspd") + SF(a).sSpd, aAk = SK(a, "aatk") + SF(a).sAtk, shB = (BLD(a, "shadow", 1) ? 1.08 : 1) * Math.min(1, SHADE_DMG_N / (a.allies.filter(u => u.tint === "shadow" && !u.decoy).length || 1)), mk = SR(a, "mark") && a.markM && a.markM.hp > 0 && a.markM.fr === F ? a.markM : null, mend = SR(a, "mend"), front = SR(a, "front"); let near = 0;
   const RC = a.rcnt || (a.rcnt = [0, 0, 0]); RC[0] = RC[1] = RC[2] = 0;           // นับตามแถว (นักล่าอยู่แถวหน้า) · sk = ลำดับในแถว
   for (const u of a.allies) { u.fr = F; u.pkN = 0; if (u.ro === undefined) u.ro = allyRole(u); u.sk = RC[u.ro === 3 ? 0 : u.ro]++; if (u.tm && u.tm.fr === F && u.tm.hp > 0) u.tm.aN++; }
@@ -2284,7 +2285,7 @@ export function update(a, dt, input) {
     }
     else if (d > 30) { u.x = p.x; u.y = p.y; }
     else if (d > stop) {
-      const ox = u.x, oy = u.y, st = Math.min(u.speed * aSp * dt, d); moveBy(a, u, dx / d * st, dy / d * st); u.dirX = dx < 0 ? -1 : 1;
+      const ox = u.x, oy = u.y, st = Math.min(Math.max(u.speed * aSp * 1.25, !tm && d > 2 ? hv * 1.2 : 0) * dt, d); moveBy(a, u, dx / d * st, dy / d * st); u.dirX = dx < 0 ? -1 : 1;      // ลูกน้องเดินไวขึ้น 25% และเร่งตามเมื่อผู้กล้าทิ้งห่าง
       if (Math.hypot(u.x - ox, u.y - oy) < st * 0.35) {            // ติดซอกหรือติดน้ำ: เลี่ยงออกข้าง ถ้ายังติดอยู่ก็กลับมาข้างตัวผู้กล้า
         u.stuck = (u.stuck || 0) + dt; const sd = (u.id || i) % 2 ? 1 : -1; moveBy(a, u, -dy / d * st * sd, dx / d * st * sd);
         if (u.stuck > 1.2) { const bx = p.x - a.face.x * 0.9, by = p.y - a.face.y * 0.9; if (walkable(a, bx, by)) { u.x = bx; u.y = by; } else { u.x = p.x; u.y = p.y; } u.stuck = 0; a.events.push({ type: "dark", x: u.x, y: u.y }); }
