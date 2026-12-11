@@ -306,7 +306,7 @@ function draw(c) {
   if (!detail) drawPeopleDots(vis);
   else {
     const gdHide = new Set(); for (const m of act.monsters) if (m.gd) gdHide.add(m.gd);      // ทหารเงาศัตรูที่ออกมาสู้: วาดเป็นตัวต่อสู้แทน
-    for (const p of sim.people) if (p.alive && !p.aboard && (p.state !== "sleep" || p === act.hero) && !gdHide.has(p.id) && vis(p.x, p.y, 1) && (p.nation === me || watched(p.x | 0, p.y | 0))) ents.push({ y: p.y, p });
+    for (const p of sim.people) if (p.alive && !p.aboard && (p.state !== "sleep" || p === act.hero || p.controlled) && !gdHide.has(p.id) && vis(p.x, p.y, 1) && (p.nation === me || watched(p.x | 0, p.y | 0))) ents.push({ y: p.y, p });
     for (const e of sim.envoys) if (vis(e.x, e.y, 2) && (e.from === me || watched(e.x | 0, e.y | 0))) ents.push({ y: e.y, cv: e, envoy: true });
     for (const m of act.monsters) if (!m.pvp && !cloaked(act, m) && vis(m.x, m.y, 2)) ents.push({ y: m.y, m });
     shadeLod = act.allies.length <= 60; for (const m of act.allies) if (vis(m.x, m.y, 2)) ents.push({ y: m.y, m, ally: true });
@@ -484,7 +484,7 @@ function fogUpdate(now) {
   fog.lit.fill(0);
   const nat = sim.nations[me]; reveal(nat.cx, nat.cy, 16);
   for (const b of sim.buildings) if (b.nation === me && b.type !== "gone") reveal(b.x, b.y, b.type === "tower" ? 24 : 7);
-  for (const p of sim.people) if (p.nation === me && p.alive && !(p === act.hero && act.cave)) reveal(p.x, p.y, p === act.hero ? 11 : p.cls ? 9 : 5);
+  for (const p of sim.people) if (p.nation === me && p.alive && !(p === act.hero && act.cave)) reveal(p.x, p.y, p === act.hero ? 22 : p.cls ? 9 : 5);      // ผู้กล้าเห็นไกลพอครอบทั้งจอมือถือ (เดิม 11 ช่อง ศัตรูที่อยู่ขอบจอจึงล่องหน)
   for (const b of sim.beasts) if (b.from === me) reveal(b.x, b.y, 9);
   if (act.hero && !act.cave) for (const m of act.allies) reveal(m.x, m.y, 7);
   for (const g of peril(sim).gates) reveal(g.x, g.y, 5);      // เกตส่องแสงทะลุหมอก: เปิดแล้วทุกคนเห็นตำแหน่งบนแผนที่ทันที
