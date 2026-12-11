@@ -794,7 +794,7 @@ function addAlly(a, kind, name, x, y, hp, dmg, speed, life, tint) {
 export const raceK = (n, lvl) => (n === 5 ? Math.min(0.85, 0.45 + 0.004 * (lvl || 1)) : n === 6 ? Math.max(1, 1.8 - 0.02 * (lvl || 1)) : RACE_DMG[n] || 1);
 export const FIRE_DMG_K = 2, FIRE_HP_K = 3, RACE_DMG = [1.4, 1.25, 1, 1, 1, 1, 1];
 export const fireSt = (L, lvl) => { const d = MONSTERS.troop5, gl = 3 + Math.max(1, L || 1), v = Math.max(0, lvl || 0);
-  return { max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * 0.5 * (1 + 0.0525 * v) * FIRE_HP_K), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * 0.5 * (1 + 0.0475 * v) * FIRE_DMG_K }; };      // ฐานครึ่งหนึ่ง โตเร็วขึ้น: เลเวล 80 แรงเท่าสูตรก่อน
+  return { max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * 0.25 * (1 + 0.1175 * v) * FIRE_HP_K), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * 0.5 * (1 + 0.0475 * v) * FIRE_DMG_K }; };      // ฐานครึ่งหนึ่ง โตเร็วขึ้น: เลเวล 80 แรงเท่าสูตรก่อน
 // สูตรก่อนหน้า (fv 3): ใช้หาเลเวลตอนอัญเชิญของทหารไฟเก่า แล้วแปลงเป็นสูตรใหม่
 const fireOld = (L, v) => { const d = MONSTERS.troop5, gl = 3 + Math.max(1, L || 1); return { max: Math.round(d.hp * HARD_HP * 1.8 * (1 + 0.4 * (gl - 1)) * (1 + 0.02 * v) * FIRE_HP_K), dmg: d.dmg * HARD_DMG * 1.67 * (1 + 0.3 * (gl - 1)) * (1 + 0.0175 * v) * FIRE_DMG_K }; };
 // ทหารไฟที่อัญเชิญไว้ก่อน (สูตรเก่า: ×1.6/×1.3 โต 1.5% หรือ ×1.8/×1.67 โต 1.75%): อัปเป็นสูตรใหม่ครั้งเดียวตอนโหลดเซฟ
