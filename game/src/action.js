@@ -156,6 +156,7 @@ export const maxHp = (a, p) => Math.round((CLASSES[p.cls].hp + 150 + (p.lvl - 1)
 export const xpNeed = lvl => Math.round(60 * Math.pow(lvl, 1.9));
 // ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
 // XP จากบอส: บอสทั่วไปไม่เกิน 30% ของหลอดเลเวล · บอสโลกได้ตามดาเมจที่ลง (ครบ 10 ล้านได้เต็ม) สูงสุด 15% ของหลอด
+export const GATE_XP = 0.4;        // มอนธรรมดาในเกตให้ XP 40% (เกตมีมอนเป็นร้อยตัว ไม่งั้นเคลียร์รอบเดียวขึ้น 2–4 เลเวล) · บอสเกตไม่ลด
 export const BOSS_XP = 0.3, EVENT_XP = 0.15, EVENT_XP_DMG = 1e7;
 function bossXp(a, p, m, xp, bossy) {
   const need = xpNeed(p.lvl), I = a.cave && a.cave.inst;
@@ -710,7 +711,7 @@ export function hit(a, m, dmg, kx, ky) {
   if (m.inst && a.cave) { a.cave.won = true; a.bag.potions += 1; a.bag.mpots = (a.bag.mpots || 0) + 1; a.events.push({ type: "levelup", x: p.x, y: p.y }); if (a.onInst) a.onInst(a.cave.inst); }
   else if (guardian) { a.cave.won = true; a.bag.potions += 2; give(a, relic(a, a.cave.floor)); a.events.push({ type: "levelup", x: p.x, y: p.y }); }   // ผู้เฝ้าล้ม: ของถ้ำหนึ่งชิ้น
   const bossy = !!(m.inst || BOSSY[m.kind]), day = Math.floor(a.sim.t / CFG.DAY), rk = bossy ? 1 : gapK(p.lvl, m.lvl) * tire(a.bag, m.kind, day);
-  const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, bk = m.kind === bountyKind(a.sim.world.seed, day) ? 1.5 : 1, gold = 0 * bk, xp0 = Math.max(1, Math.round(def.xp * m.lvl * ek * hm.xp * rk * (a.wk && a.wk.xp || 1)));
+  const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, bk = m.kind === bountyKind(a.sim.world.seed, day) ? 1.5 : 1, gold = 0 * bk, gk = !bossy && a.cave && a.cave.inst && a.cave.inst.tag === "gate" ? GATE_XP : 1, xp0 = Math.max(1, Math.round(def.xp * m.lvl * ek * hm.xp * rk * gk * (a.wk && a.wk.xp || 1)));
   const xp = bossXp(a, p, m, xp0, bossy);
   if (!m.beast || guardian) { const k = onKill(a.bag, a.sim.world.seed, a.sim.t, m, gold, guardian, a.cave ? a.cave.floor : 0); if ((m.elite || guardian) && a.rand() < (guardian ? 1 : 0.25)) { H(a.bag).gems++; say(a, p.x, p.y - 2.3, "ได้อัญมณี 1 เม็ด", "#7fd8ff"); } }
   a.events.push({ type: "poof", x: m.x, y: m.y, kill: m.elite || m.inst || BOSSY[m.kind] || m.beast ? 2 : 1, ang: Math.atan2(ky, kx), el: a.el, own: !a.byAlly });
