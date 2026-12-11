@@ -1110,13 +1110,15 @@ function useSplint() {                             // ใช้เฝือก�
 function bodyMenu() {
   const B = act.bag, b = BD.bodyOf(B), cost = BD.BODY.splint * PR.feeK(B), broke = BD.PART_IDS.filter(k => b[k] === 1).length, cut = BD.PART_IDS.filter(k => b[k] === 2).length;
   const doc = me >= 0 && sim.people.some(q => q.nation === me && !q.controlled && HU.isHunter(sim, q) && HU.hLine(q) === "healer");
-  choose("ร่างกาย", `${BD.PART_IDS.map(k => `${BD.PARTS[k]}: ${BD.ST_TH[b[k]]}`).join(" · ")} · มือที่ถืออาวุธ: ${BD.PARTS[b.hand]} · โดนตีครั้งเดียวเกิน ${BD.BODY.breakHit * 100}% ของเลือด = หัก · ส่วนที่หักโดนซ้ำเกิน ${BD.BODY.cutHit * 100}% = ขาด · แขนที่ถืออาวุธเสีย = ตีไม่ได้ · ขาหัก = แดชและวิ่งไม่ได้ · ขาขาด = เดินไม่ได้ · ตายแล้วเกิดใหม่ร่างกายครบ`, [
-    { html: `<b>สลับมือถืออาวุธ</b><span>ตอนนี้ ${BD.PARTS[b.hand]} (${BD.ST_TH[b[b.hand]]})</span>`, fn: () => { BD.swapHand(B); saveBag(); toast(`ถืออาวุธด้วย${BD.PARTS[b.hand]}`, BD.armOK(B) ? "good" : "bad"); bodyMenu(); } },
-    { html: `<b>${broke ? (B.sp > 0 ? "รักษากระดูกหัก (ใช้เฝือก 1 ชิ้น)" : `รักษากระดูกหัก · ซื้อและใส่เฝือกทันที ${nf(cost)} ทอง`) : "ไม่มีกระดูกหัก"}</b><span>หัก ${broke} ส่วน · มีเฝือก ${B.sp || 0} ชิ้น · 1 ชิ้นรักษาทุกส่วนที่หัก · ตอนสู้แตะแถบ "กระดูกหัก" บนจอได้เลย</span>`, off: !broke || (!(B.sp > 0) && B.gold < cost), cls: broke ? "go" : "", fn: () => { useSplint(); bodyMenu(); } },
-    ...[5].map(n => ({ html: `<b>ซื้อเฝือกเก็บไว้ ${n} ชิ้น · ${nf(cost * n)} ทอง</b><span>ไม่บังคับ · ไม่มีเก็บไว้ก็กดรักษาได้ เกมซื้อให้เอง</span>`, off: B.gold < cost * n || (B.sp || 0) + n > 99, fn: () => { B.gold -= cost * n; B.sp = (B.sp || 0) + n; saveBag(); sfx("coin"); toast(`ซื้อเฝือก ${n} ชิ้น (มี ${B.sp})`, "good"); bodyMenu(); } })),
-    { html: `<b>ให้ฮีลเลอร์ของเมืองรักษา · ฟรี</b><span>${doc ? "ต้องอยู่นอกเกตและถ้ำ" : "เมืองยังไม่มีฮันเตอร์สายฮีลเลอร์"}</span>`, off: !broke || !doc || !!act.cave, fn: () => { BD.splint(B); saveBag(); toast("ฮีลเลอร์รักษากระดูกให้แล้ว", "good"); bodyMenu(); } },
-    { html: `<b>ใช้ยาคืนร่าง</b><span>มี ${B.rg || 0} ขวด · ต่อส่วนที่ขาด 1 ส่วน (${cut} ส่วน) · ดรอปจากบอสเกต ${Math.round(BD.BODY.potP * 100)}%</span>`, off: !cut || !(B.rg > 0), fn: () => { const k = BD.regrow(B); saveBag(); toast(k ? `${BD.PARTS[k]}งอกคืนแล้ว` : "ใช้ไม่ได้", k ? "good" : "bad"); bodyMenu(); } },
-  ], () => {});
+  const limb = k => `<div class="limb s${b[k]}${b.hand === k ? " hand" : ""}"><small>${BD.PARTS[k]}${b.hand === k ? " · ถืออาวุธ" : ""}</small><b>${BD.ST_TH[b[k]]}</b></div>`;
+  const fig = `<div class="limbs">${["la", "ra", "ll", "rl"].map(limb).join("")}</div><p>เฝือก ${B.sp || 0} ชิ้น · ยาคืนร่าง ${B.rg || 0} ขวด${doc ? " · เมืองมีฮีลเลอร์" : ""}</p>`;
+  const L = [];
+  if (broke) L.push({ html: `<b>รักษากระดูกหัก${B.sp > 0 ? "" : ` · ${nf(cost)} ทอง`}</b><span>${B.sp > 0 ? "ใช้เฝือก 1 ชิ้น" : "ซื้อเฝือกแล้วใส่ทันที"} · หายทุกส่วนที่หัก</span>`, off: !(B.sp > 0) && B.gold < cost, cls: "go", fn: () => { useSplint(); bodyMenu(); } });
+  if (broke && doc && !act.cave) L.push({ html: "<b>ให้ฮีลเลอร์ของเมืองรักษา · ฟรี</b><span>หายทุกส่วนที่หัก</span>", fn: () => { BD.splint(B); saveBag(); toast("ฮีลเลอร์รักษากระดูกให้แล้ว", "good"); bodyMenu(); } });
+  if (cut) L.push({ html: `<b>ใช้ยาคืนร่าง</b><span>มี ${B.rg || 0} ขวด · ต่อส่วนที่ขาด 1 ส่วน</span>`, off: !(B.rg > 0), cls: B.rg > 0 ? "go" : "", fn: () => { const k = BD.regrow(B); saveBag(); toast(k ? `${BD.PARTS[k]}งอกคืนแล้ว` : "ใช้ไม่ได้", k ? "good" : "bad"); bodyMenu(); } });
+  L.push({ html: `<b>สลับมือถืออาวุธ</b><span>ตอนนี้ ${BD.PARTS[b.hand]}</span>`, fn: () => { BD.swapHand(B); saveBag(); toast(`ถืออาวุธด้วย${BD.PARTS[b.hand]}`, BD.armOK(B) ? "good" : "bad"); bodyMenu(); } });
+  L.push({ html: `<b>ซื้อเฝือกเก็บไว้ 5 ชิ้น</b><span>${nf(cost * 5)} ทอง</span>`, off: B.gold < cost * 5 || (B.sp || 0) + 5 > 99, fn: () => { B.gold -= cost * 5; B.sp = (B.sp || 0) + 5; saveBag(); sfx("coin"); toast(`ซื้อเฝือก 5 ชิ้น (มี ${B.sp})`, "good"); bodyMenu(); } });
+  choose("ร่างกาย", `โดนตีครั้งเดียวเกิน ${BD.BODY.breakHit * 100}% ของเลือด = หัก · ส่วนที่หักโดนซ้ำเกิน ${BD.BODY.cutHit * 100}% = ขาด · แขนที่ถืออาวุธเสีย = ตีไม่ได้ · ขาหัก = แดชและวิ่งไม่ได้ · ขาขาด = เดินไม่ได้ · ตายแล้วเกิดใหม่ร่างกายครบ · ยาคืนร่างดรอปจากบอสเกต ${Math.round(BD.BODY.potP * 100)}%`, L, () => {}, fig);
 }
 act.onHunter = u => { hunHurt()[u.pid] = sim.t + HU.HUN_REST * CFG.DAY; saveBag(); toast(`${u.name} บาดเจ็บถอนตัวจากเกต ต้องพัก ${HU.HUN_REST} วัน`, "bad"); };
 act.onMiner = u => { toast(`${u.name} ถูกสัตว์ประหลาดฆ่าในเกต${u.carry ? ` · หินที่ถืออยู่ ${u.carry} ก้อนหายไป` : ""}`, "bad"); if (me >= 0) order({ type: "minerLoss", nation: me, pid: u.pid }, () => {}); };
@@ -1506,8 +1508,9 @@ $("modedone").onclick = () => { const b = mode && mode.type === "build"; setMode
 // เลือกประเทศตอนเริ่ม
 // หน้าต่างให้เลือก ใช้ทั้งเลือกประเทศ เลือกอาชีพ และเลือกร่างใหม่
 // คำอธิบายยาวย่อเหลือ 2 บรรทัด แตะ "?" เพื่ออ่านเต็ม · ปุ่ม × มุมขวาบนปิดได้เสมอ (ถ้ายกเลิกได้)
-function choose(title, desc, items, onCancel) {
+function choose(title, desc, items, onCancel, fig) {
   $("picktitle").textContent = title;
+  { let F = $("pickfig"); if (!F) { F = document.createElement("div"); F.id = "pickfig"; $("pickbox").insertBefore(F, $("picklist")); } F.innerHTML = fig || ""; F.style.display = fig ? "" : "none"; }
   const D = $("pickdesc"), long = String(desc || "").length > 60; D.textContent = desc || ""; D.className = long ? "clamp" : "";
   let hd = $("pickhd"); if (!hd) { hd = document.createElement("div"); hd.id = "pickhd"; $("pickbox").appendChild(hd); } hd.innerHTML = "";
   const close = fn => () => { $("pick").style.display = "none"; fn(); };
@@ -2764,7 +2767,7 @@ HPAGE.pad = (body, B, h, p) => {
 // หน้าหลักของเมนูผู้กล้า: สิ่งที่ค้างอยู่ ของที่ใช้บ่อย และช่องค้นหา (พิมพ์ชื่อสิ่งที่หาแล้วกดไปได้เลย)
 let homeQ = "";
 // รายการที่มีแท็บของตัวเองอยู่แล้ว: ไม่แสดงซ้ำในหน้าแรก (ยังค้นหาเจอ และยังขึ้นใน "ต้องทำตอนนี้" เมื่อมีของค้าง)
-const HOME_DUP = new Set(["สกิล", "ร้านอาวุธ", "กองทัพและลูกน้อง", "ผจญภัยและภารกิจ", "ตื่นพลัง พาหนะ และคลาสขั้นสูง", "ตลาดผู้เล่น", "ตั้งค่าปุ่ม", "กระเป๋าและอุปกรณ์"]);
+const HOME_DUP = new Set(["สกิล", "ร้านอาวุธ", "กองทัพและลูกน้อง", "ผจญภัยและภารกิจ", "ตื่นพลัง พาหนะ และคลาสขั้นสูง", "กระเป๋าและอุปกรณ์"]);
 function homeIndex(B, h) {
   const go = t => () => openHero(t), M = stonesOf(), ns = M.reduce((x, v) => x + v, 0), sv = M.reduce((x, v, r) => x + v * stonePrice(r), 0), hurt = BD.hurtParts(B), bd = badges || {};
   return [
@@ -2807,7 +2810,7 @@ function openHero(tab) {
   $("hmenu").style.display = "flex"; faceInto($("hmface"), p);
   $("hmttl").innerHTML = `<b>${SK.titleOf(p.nation)} ${p.name}</b><span>เลเวลจักรพรรดิ ${SK.empLv(h)} · นักล่าระดับ ${HN.HRANKS[HN.rankOf(h)]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}</span>`;
   const tabs = $("hmtabs"); tabs.innerHTML = "";
-  for (const [k, [name, icn]] of Object.entries(HTABS)) tabs.appendChild(btn(`${ic(icn, 22)}${name}${badges[k] ? `<b class="bd">${badges[k] > 99 ? "99+" : badges[k]}</b>` : ""}`, () => openHero(k), { on: k === heroTab }));
+  for (const [k, [name, icn]] of Object.entries(HTABS)) if (k !== "market" && k !== "pad") tabs.appendChild(btn(`${ic(icn, 22)}${name}${badges[k] ? `<b class="bd">${badges[k] > 99 ? "99+" : badges[k]}</b>` : ""}`, () => openHero(k), { on: k === heroTab }));
   body.innerHTML = ""; body._tab = heroTab; HPAGE[heroTab](body, B, h, p);
   if (net) { const live = [...duelLive].some(([, d]) => d.a !== me && d.b !== me), db = btn(`${ic("army", 20)}<b>สนามประลอง · ท้าดวล${live ? " / เข้าดู" : ""}</b> <small>ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</small>`, () => { closeHero(); duelPick(); }); db.className = "hm-duel"; body.prepend(db); }
   body.scrollTop = same ? top : 0;

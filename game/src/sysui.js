@@ -38,7 +38,7 @@ const CSS = `
 #bFold { position:absolute; left:8px; bottom:8px; z-index:3; display:none; width:44px; height:44px; min-height:0; padding:0; border-radius:4px; text-align:center; font:800 20px/1 system-ui,sans-serif; color:var(--sc); background:var(--s1); border:1px solid var(--sl); box-shadow:none; }
 #stage.hero #bFold { display:block; } #stage.lefty #bFold { left:auto; right:8px; }
 #stage.rbfold .rbtn:not(#bAwk) { display:none !important; } #stage.rbfold #rallybar, #stage.rbfold #cmdring { display:none !important; }
-#stage.padedit.rbfold .rbtn { display:block !important; }
+#stage.padedit.rbfold .rbtn { display:block; }
 /* แถบเลือดบอส */
 #bossbar { position:absolute; left:50%; top:84px; transform:translateX(-50%); width:min(44%,380px); z-index:2; display:none; pointer-events:none; }
 #bossbar .bsn { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-weight:800; font-size:14px; color:#ffdede; text-shadow:0 1px 3px #000, 0 0 4px #000; white-space:nowrap; }
@@ -203,7 +203,7 @@ header.ui { background:linear-gradient(180deg,var(--a3),var(--a1)); border-botto
   #pick.ui, #login.ui, #pick, #login { padding:6px; }
   #loginbox { max-width:760px; grid-template-columns:repeat(3,1fr); gap:8px 10px; padding-bottom:10px; align-content:start; }
   #loginbox > :not(h1) { margin:0; } #loginbox label:first-of-type { margin-left:12px; } #loginbox label:nth-of-type(3) { margin-right:12px; }
-  #loginbox h1 { grid-column:1 / -1; padding:8px 16px 7px; font-size:20px; } #loginbox h1 small { display:inline !important; margin-left:10px; }
+  #loginbox h1 { grid-column:1 / -1; padding:8px 16px 7px; font-size:20px; } #loginbox h1 small { display:inline; margin-left:10px; }
   #loginbox > p { grid-column:1 / -1; margin:0 12px; min-height:0; } #loginbox p:empty { display:none; }
   #loginbox button { min-height:46px; } #loginbox > #lgo { grid-column:1 / 3; margin-left:12px; } #loginbox > #lsolo { margin-right:12px; } #loginbox > #lcont { grid-column:1 / -1; margin:0 12px; }
 }
@@ -214,43 +214,52 @@ header.ui { background:linear-gradient(180deg,var(--a3),var(--a1)); border-botto
    เดิม: กล่องแคบกลางจอ ปุ่มเม็ดยาเรียงลงมาแถวเดียว ต้องเลื่อน · ใหม่: แผงกว้าง หัวเตี้ย ตัวเลือกเป็นการ์ดเรียงหลายคอลัมน์ เห็นครบในจอเดียว
    ตัวเลือกที่กดไม่ได้เป็นแถบข้อมูลเรียบ ๆ ไม่ใช่ปุ่ม · ปิดด้วย × หรือแตะนอกแผง (ไม่มีแถว "ยกเลิก" กินที่) */
 body #pick { padding:10px 14px !important; background:color-mix(in srgb, var(--a0) 74%, transparent) !important; }
-body #pickbox { max-width:900px !important; width:100%; border-radius:8px !important; background:linear-gradient(180deg,var(--a2),var(--a1)) !important; border:1px solid var(--a4) !important; box-shadow:0 0 0 1px #000, 0 18px 50px #000 !important; outline:0 !important; }
+body #pickbox { max-width:900px; width:100%; border-radius:8px; background:linear-gradient(180deg,var(--a2),var(--a1)); border:1px solid var(--a4); box-shadow:0 0 0 1px #000, 0 18px 50px #000; outline:0; }
 body #pick h1 { padding:9px 100px 8px 16px !important; font-size:16px !important; line-height:1.25 !important; color:var(--a9) !important; background:linear-gradient(90deg,var(--a3),var(--a2) 70%) !important; border-bottom:1px solid var(--a4) !important; letter-spacing:0 !important; }
-body #pickhd { top:5px !important; right:8px !important; gap:6px !important; } body #pickhd button { width:34px !important; height:34px !important; min-height:0 !important; border-radius:8px !important; font-size:16px !important; padding:0 !important; }
-body #pickdesc { padding:8px 16px 0 !important; font-size:12px !important; line-height:1.45 !important; color:var(--ink2) !important; }
-body #picklist { grid-template-columns:repeat(auto-fill,minmax(232px,1fr)) !important; gap:8px !important; padding:10px 12px 12px !important; }
-body #picklist button { display:block; min-height:56px !important; padding:8px 12px 9px 13px !important; text-align:left; border-radius:8px !important; background:var(--a2) !important; border:1px solid var(--a3) !important; box-shadow:none !important; color:var(--a9) !important; line-height:1.3 !important; font-size:14px !important; font-weight:600; }
-body #picklist button b { display:block; font-size:14px !important; font-weight:800; color:#fff; } body #picklist button span { display:block; margin-top:3px !important; font-size:12px !important; font-weight:400; line-height:1.4; color:var(--ink2) !important; }
-body #picklist button:active { background:var(--a3) !important; transform:translateY(1px); }
-body #picklist button.go, body #picklist button.up { border-left-color:#5fd38a !important; background:#0f2f24 !important; }
+body #pickhd { top:5px; right:8px; gap:6px; } body #pickhd button { border-radius:8px; font-size:16px; padding:0; }
+body #pickdesc { padding:8px 16px 0; font-size:12px; line-height:1.45; color:var(--ink2); }
+body #picklist { grid-template-columns:repeat(auto-fill,minmax(232px,1fr)); gap:8px; padding:10px 12px 12px; }
+body #picklist button { display:block; min-height:56px; padding:8px 12px 9px 13px; text-align:left; border-radius:8px; background:var(--a2); border:1px solid var(--a3); box-shadow:none; color:var(--a9); line-height:1.3; font-size:14px; font-weight:600; }
+body #picklist button b { display:block; font-size:14px; font-weight:800; color:#fff; } body #picklist button span { display:block; margin-top:3px; font-size:12px; font-weight:400; line-height:1.4; color:var(--ink2); }
+body #picklist button:active { background:var(--a3); transform:translateY(1px); }
+body #picklist button.go, body #picklist button.up { border-left-color:#5fd38a; background:#0f2f24; }
 body #picklist button:disabled { background:transparent !important; border-color:var(--a3) !important; border-left-color:var(--a3) !important; color:var(--ink2) !important; } body #picklist button:disabled b { color:var(--ink2); font-weight:700; } body #picklist button:disabled span { color:var(--ink2) !important; }
-body #picklist button.cancel { display:none !important; }
-@media (max-width:520px) { body #picklist { grid-template-columns:1fr !important; } }
+body #picklist button.cancel { display:none; }
+@media (max-width:520px) { body #picklist { grid-template-columns:1fr; } }
 /* ---------- ชิ้นส่วนกลาง (ชุดเดียวทั้งเกม): ปุ่มหลัก ปุ่มปิด ขนาดแตะ ---------- */
 .ui button.go, button.ui.go, #picklist button.go { background:var(--a5) !important; border-color:var(--a7) !important; color:#0b0d11 !important; font-weight:700; }
-.ui button.go span, #picklist button.go span { color:#1a1d24 !important; }
+.ui button.go span, #picklist button.go span { color:#1a1d24; }
 #pad .sk.lv { display:none; }
 #hud #ssbar { display:none; }
-#enter { background:var(--a5) !important; border-color:var(--a7) !important; color:#0b0d11 !important; font-weight:700; }
-.ui button.q, button.q { border:1px solid var(--a4) !important; background:var(--a2) !important; color:var(--ink) !important; }
+/* หน้าสถานะ: หัวเรียงแถวเดียว ไม่ทับกัน · แท็บ 4 ช่อง */
+#stw .wh { justify-content:space-between; padding:4px 4px 6px; } #stw .wh h3 { flex:none; border:0; padding:0 4px; letter-spacing:0; font-size:16px; } #stw .wh .pts { position:static; font-size:14px; padding:6px 12px; } #stw .wh h3 { order:-1; margin-right:auto; } #stw .wh .ib { position:static; } #stw * { letter-spacing:0; }
+#stw .tabs { grid-template-columns:repeat(4, minmax(0, 1fr)); } #stw .tabs .tab, #stw .act button { letter-spacing:0; font-size:14px; }
+#hud #xpbar { height:4px; } #hud #stbar { height:9px; }
+/* รูปร่างกาย 4 ส่วนในหน้าต่างรายการ */
+#pickfig { flex:none; padding:10px 16px 0; } #pickfig p { margin:8px 0 0; font-size:12px; color:var(--ink2); }
+.limbs { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+.limb { padding:8px 10px; border-radius:8px; border:1px solid var(--a3); background:var(--a1); } .limb small { display:block; font-size:12px; color:var(--ink2); } .limb b { font-size:16px; color:#a6e58e; }
+.limb.s1 { border-color:#c9972c; } .limb.s1 b { color:#ffd24a; } .limb.s2 { border-color:#b8402e; } .limb.s2 b { color:#ff9478; } .limb.hand { border-style:double; border-width:3px; }
+#enter { background:var(--a5); border-color:var(--a7); color:#0b0d11; font-weight:700; }
+.ui button.q, button.q { border:1px solid var(--a4); background:var(--a2); color:var(--ink); }
 /* ข้อความกฎ/คำอธิบายยาว: แสดงบรรทัดเดียว แตะเพื่ออ่านทั้งหมด (ใส่คลาส .open ผ่าน sysInit) */
-.hm-h small, .gnote, .hm-card > p, .skhd > div > small { display:block !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.hm-h small, .gnote, .hm-card > p, .skhd > div > small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
 .hm-h small.open, .gnote.open, .hm-card > p.open, .skhd > div > small.open { white-space:normal; overflow:visible; }
-.hm-go, .hm-go.green, .hm-go.blue { background:var(--a5) !important; border-color:var(--a7) !important; color:#0b0d11 !important; } .hm-go.dark, .hm-go:disabled { background:var(--a2) !important; border-color:var(--a4) !important; color:var(--ink) !important; }
-body #picklist button.go { background:var(--a5) !important; border-color:var(--a7) !important; } body #picklist button.go b, body #picklist button.go span { color:#0b0d11 !important; }
-#pickdesc.clamp { -webkit-line-clamp:1 !important; } .hm-h { min-width:0; } .hm-h small { flex:1; min-width:0; }
+.hm-go, .hm-go.green, .hm-go.blue { background:var(--a5); border-color:var(--a7); color:#0b0d11; } .hm-go.dark, .hm-go:disabled { background:var(--a2); border-color:var(--a4); color:var(--ink); }
+body #picklist button.go { background:var(--a5); border-color:var(--a7); } body #picklist button.go b, body #picklist button.go span { color:#0b0d11; }
+#pickdesc.clamp { -webkit-line-clamp:1; } .hm-h { min-width:0; } .hm-h small { flex:1; min-width:0; }
 /* ตราเผ่า: แถบบนของเมือง หัวเมนูผู้กล้า และการ์ดเลือกเผ่า */
-#flag > div { background:var(--crest, none) center/18px no-repeat var(--a1) !important; border:1px solid var(--a4) !important; border-radius:4px !important; box-shadow:none !important; }
-#hmhd { background:var(--crest, none) right 60px center/34px no-repeat var(--a2) !important; }
-#picklist b i.crest { width:22px !important; height:22px !important; border-radius:0 !important; background-color:transparent !important; background-position:center !important; background-size:contain !important; background-repeat:no-repeat !important; box-shadow:none !important; border:0 !important; }
-.ui button.q, button.q { width:var(--hit) !important; border-radius:8px !important; }
+#flag > div { background:var(--crest, none) center/18px no-repeat var(--a1); border:1px solid var(--a4); border-radius:4px; box-shadow:none; }
+#hmhd { background:var(--crest, none) right 60px center/34px no-repeat var(--a2); }
+#picklist b i.crest { width:22px; height:22px; border-radius:0; background-color:transparent; background-position:center; background-size:contain; background-repeat:no-repeat; box-shadow:none; border:0; }
+.ui button.q, button.q { width:var(--hit); border-radius:8px; }
 #ctl #pills { padding-right:52px; }
 #lsolo { background:var(--a2) !important; border-color:var(--a4) !important; color:var(--ink) !important; }
-body #pickhd { height:auto !important; }
-#hmx, #sheetx, #pickhd button, .skx, #stw .ib, #ctl #cgrp button.x, #card .x, .wkov button.x, #bAwk, #snd { min-width:var(--hit) !important; min-height:var(--hit) !important; }
-#hmx, #sheetx, #pickhd button, .skx, #stw .ib { width:var(--hit) !important; height:var(--hit) !important; }
-.hm-go, .gchips button, .gchips .best, #ctl #pills button, #ctl #cgrp button, #stw .tab, #stw .ft button, #stw .plus, #stw .ms, .ui button.q, button.q { min-height:var(--hit) !important; }
-.gchips { gap:8px !important; } .gchips button, .gchips .best { padding-left:14px !important; padding-right:14px !important; border-radius:8px !important; }
+body #pickhd { height:auto; }
+#hmx, #sheetx, #pickhd button, .skx, #stw .ib, #ctl #cgrp button.x, #card .x, .wkov button.x, #bAwk, #snd { min-width:var(--hit); min-height:var(--hit); }
+#hmx, #sheetx, #pickhd button, .skx, #stw .ib { width:var(--hit); height:var(--hit); }
+.hm-go, .gchips button, .gchips .best, #ctl #pills button, #ctl #cgrp button, #stw .tab, #stw .ft button, #stw .plus, #stw .ms, .ui button.q, button.q { min-height:var(--hit); }
+.gchips { gap:8px; } .gchips button, .gchips .best { padding-left:14px; padding-right:14px; border-radius:8px; }
 @media (orientation:landscape) and (max-height:500px) and (min-width:600px) {
   body.sheeton #guide { right:calc(min(460px,54vw) + 8px); }
   body.sheeton #toast { left:calc((100vw - min(460px,54vw)) / 2); max-width:calc(100vw - min(460px,54vw) - 16px); white-space:normal; }

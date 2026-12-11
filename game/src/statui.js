@@ -174,8 +174,8 @@ export function openStat(ctx) {
   ensure(); C = ctx; S = { add: { str: 0, vit: 0, agi: 0, int: 0, per: 0 }, tab: ctx.tab || "st", md: null, sel: "str" };
   const rd = TR_IDS.some(id => trReady(C.bag, id));
   root.innerHTML = `<div class="win"><div class="wh"><span class="pts" id="stwPts"></span><h3>สถานะ</h3><button class="ib" data-a="x" aria-label="ปิด">✕</button></div>
-    <div class="who"><div class="lv"><b>${C.lvl}</b><span>เลเวล</span></div><div class="kv2"><span>JOB</span><b>${C.clsName}</b><span>ฉายา</span><b>${C.title || "—"}</b><span>เผ่า</span><b>${C.natName}</b></div></div>
-    <nav class="tabs"><button class="tab on" data-t="st">ค่าสถานะ</button><button class="tab" data-t="sk">ผลต่อสกิล</button><button class="tab" data-t="sp">ความเร็ว</button><button class="tab" data-t="tr">TRAINING${rd ? '<b class="trd">!</b>' : ""}<small>ทักษะฝึกฝน</small></button></nav>
+    <div class="who"><div class="lv"><b>${C.lvl}</b><span>เลเวล</span></div><div class="kv2"><span>อาชีพ</span><b>${C.clsName}</b><span>ฉายา</span><b>${C.title || "—"}</b><span>เผ่า</span><b>${C.natName}</b></div></div>
+    <nav class="tabs"><button class="tab on" data-t="st">ค่าสถานะ</button><button class="tab" data-t="sk">ผลต่อสกิล</button><button class="tab" data-t="sp">ความเร็ว</button><button class="tab" data-t="tr">ฝึกฝน${rd ? '<b class="trd">!</b>' : ""}</button></nav>
     <div class="body" id="stwBody"></div>
     <div class="act"><button data-a="reset" id="stwReset"></button><button data-a="undo" id="stwUndo">ยกเลิก</button><button data-a="auto" id="stwAuto">แนะนำ</button><button class="ok" data-a="ok" id="stwOk">ยืนยัน</button></div>
     <div class="toast" id="stwToast"></div></div>`;
@@ -185,10 +185,10 @@ function close() { if (!root) return; root.classList.remove("on"); root.innerHTM
 let tt = 0;
 function toast(t) { const e = $("#stwToast"); if (!e) return; e.textContent = t; e.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("on"), 1800); }
 function render() {
-  const l = left(), pe = $("#stwPts"); pe.innerHTML = `POINTS<b>${l}</b>`; pe.classList.toggle("zero", !l);
+  const l = left(), pe = $("#stwPts"); pe.innerHTML = `แต้ม<b>${l}</b>`; pe.classList.toggle("zero", !l);
   for (const b of root.querySelectorAll(".tab")) b.classList.toggle("on", b.dataset.t === S.tab);
   const any = used() > 0; $("#stwOk").disabled = $("#stwUndo").disabled = !any; $("#stwAuto").disabled = l < 1;
-  const rs = $("#stwReset"); rs.innerHTML = `RESET<small>${C.h.frR ? "ล้างฟรี" : `ล้าง ${resetCost(C.bag)} ทอง`}</small>`; rs.disabled = any || (!C.h.frR && C.bag.gold < resetCost(C.bag)) || !K.some(k => C.h.st[k] > 0);
+  const rs = $("#stwReset"); rs.innerHTML = `ล้างแต้ม<small>${C.h.frR ? "ล้างฟรี" : `ล้าง ${resetCost(C.bag)} ทอง`}</small>`; rs.disabled = any || (!C.h.frR && C.bag.gold < resetCost(C.bag)) || !K.some(k => C.h.st[k] > 0);
   const body = $("#stwBody"), y = body.scrollTop;
   body.innerHTML = S.tab === "st" ? stats() : S.tab === "sk" ? skills() : S.tab === "tr" ? train() : speed(); $(".win").classList.toggle("trt", S.tab === "tr");
   body.scrollTop = y;
