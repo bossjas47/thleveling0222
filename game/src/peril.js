@@ -83,20 +83,19 @@ export function emNext(now) {                    // เวลาเปิดร�
 }
 export function emOpen(s, k, api) {
   const P = peril(s); if (!(k > (P.emK || 0))) return { ok: false, error: "เปิดรอบนี้ไปแล้ว" };
-  P.emK = k;
   const PL = awake(s).filter(q => q.player), n = s.world.n, A = awake(s); if (!PL.length) return { ok: false, error: "ไม่มีผู้เล่น" };
   const nat = PL[Math.floor(api.rand(s) * PL.length)];
-  for (let tries = 0; tries < 80; tries++) {
-    const an = api.rand(s) * 6.283, d = CFG.TERRITORY + 10 + api.rand(s) * 25, x = Math.floor(nat.cx + Math.cos(an) * d), y = Math.floor(nat.cy + Math.sin(an) * d);
+  for (let tries = 0; tries < 200; tries++) {        // หาที่ว่างไกลขึ้นเรื่อยๆ (เกตธรรมดาเปิดได้ไกลถึง 54 ช่อง)
+    const an = api.rand(s) * 6.283, d = CFG.TERRITORY + 10 + api.rand(s) * (25 + tries * 0.3), x = Math.floor(nat.cx + Math.cos(an) * d), y = Math.floor(nat.cy + Math.sin(an) * d);
     if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || s.bgrid[y * n + x] >= 0 || !gateSpot(s, x, y, nat)) continue;
     if (A.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 6) || P.gates.some(g => hyp(g.x - x, g.y - y) < 10)) continue;
     const rank = api.rand(s) < 0.65 ? 4 : 5, [la, lb] = GATE_T[rank].lv;
     const g = { id: P.nextId++, x, y, rank, em: 1, until: s.t + EM.live, lv: la + Math.floor(api.rand(s) * (lb - la + 1)) };
-    P.gates.push(g);
+    P.gates.push(g); P.emK = k;
     for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${gateName(g)} เปิดใกล้${nat.name}! ต้องปิดภายใน 30 นาที ไม่อย่างนั้นมอน ${EM.raid} ตัวจะบุกเมืองที่ใกล้ที่สุด · บอสเลือด ×${EM.boss} · ทอง ${EM.gold[0]}–${EM.gold[1]} ตามดาเมจ อัญมณี ${EM.gems} คนดาเมจสูงสุดได้อุปกรณ์แรงค์ A`, x, y, "เกตฉุกเฉิน", "bad");
     return { ok: true, id: g.id };
   }
-  return { ok: false, error: "หาที่เปิดเกตไม่ได้" };
+  return { ok: false, error: "หาที่เปิดเกตไม่ได้" };      // ไม่นับรอบนี้: เซิร์ฟเวอร์ลองใหม่ทุก 30 วินาทีจนหมดช่วง 10 นาที
 }
 // รางวัลเกตฉุกเฉิน: by = ดาเมจต่อประเทศ (ปาร์ตี้) · คนเดียวได้เต็ม
 export function emReward(s, g, by, fallback, api) {
