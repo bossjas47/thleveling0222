@@ -10,6 +10,7 @@ import { legOf } from "../src/legend.js";
 import { MAT_DAY, LOOT_IRON, LOOT_ESS, salvageAll } from "../src/blade.js";
 import { allied } from "../src/society.js";
 import { weekNow } from "../src/weekly.js";
+import { emDue } from "../src/peril.js";
 import { seasonNow } from "../src/season.js";
 import { CW_R, cwTowers } from "../src/cwar.js";
 import { createSim, step, command, serializeSim, restoreSim, simHash, applyHero, hashTiles } from "../src/sim.js";
@@ -208,6 +209,7 @@ export class World extends DurableObject {
   }
   // กิจกรรมโลกรายสัปดาห์: เวลาจริงขึ้นสัปดาห์ใหม่ (จันทร์ 00:00 เวลาไทย) สั่งทุกเครื่องเริ่มธีมใหม่พร้อมกัน
   weekCheck() { const R = this.sim.realm, n = weekNow(Date.now()); if (R && (!R.wk || R.wk.n < n)) this.apply({ type: "wkStart", n, nation: 0 }, -1); const sn = seasonNow(Date.now()); if (R && (!R.ss || R.ss.n < sn)) this.apply({ type: "ssStart", n: sn, nation: 0 }, -1);
+    { const ek = emDue(Date.now()); if (R && ek > 0 && ek > ((R.peril && R.peril.emK) || 0)) this.apply({ type: "emGate", k: ek, nation: 0 }, -1); }   // เกตฉุกเฉินวันละ 2 รอบ
     if (R && !R.ant && Date.now() >= ANT_AT) this.apply({ type: "antStart", nation: 0 }, -1); }      // เกตจักรพรรดิมด: เปิดตามนาฬิกาเซิร์ฟเวอร์เท่านั้น (antStart ไม่อยู่ในรายการคำสั่งที่ผู้เล่นส่งได้)
   sendInit(ws, c) {
     this.send(ws, { type: "init", snap: serializeSim(this.sim, this.orig), nation: c.nation, players: this.taken(), chat: this.chat, save: c.name && this.players[c.name] ? this.players[c.name].save || null : null, grant: c.name && this.players[c.name] && this.players[c.name].grant || 0, lvSet: c.name && this.players[c.name] && this.players[c.name].lvSet || 0, top: c.name && this.players[c.name] && this.players[c.name].top || 0 });

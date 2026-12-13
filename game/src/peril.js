@@ -1,7 +1,8 @@
 // ภัยของโลก: เกตจัดระดับ E–S (มีเวลาจำกัด ไม่เคลียร์แล้วแตก) · หอคอยนิรันดร์ 200 ชั้น · แผ่นดินต้องสาปลามจากขอบแผนที่ · ภัยธรรมชาติ · โรคระบาดและการกักโรค
 import { CFG, MONSTERS, BUILD, DEEP_BOSSES } from "./config.js";
-import { passable } from "./world.js";
+import { passable, hash } from "./world.js";
 import { weekAdd, is } from "./weekly.js";
+import { makeGear } from "./gear.js";
 
 const DAY = CFG.DAY, hyp = Math.hypot;
 export const GATE_RANKS = ["E", "D", "C", "B", "A", "S"], GATE_COLORS = ["#9fb4c8", "#6fd08a", "#5aa8ff", "#c79bff", "#ff9a4a", "#ff4a4a"];
@@ -60,8 +61,54 @@ const gmRec = (s, P, id) => { const M = P.gm || (P.gm = {}); for (const k in M) 
   if (M[id]) return M[id]; const g = P.gates.find(q => q.id === id); return g ? (M[id] = { rank: g.rank, total: gateStones(g), mined: 0, t: s.t }) : null; };
 export const gateLeft = (s, g) => { const M = peril(s).gm, r = M && M[g.id]; return r ? r.total - r.mined : gateStones(g); };
 export const gateGold = g => Math.round(100 * (g.rank + 1) ** 1.5 / 10) * 10 * (g.red ? 2 : 1), gateEss = g => (3 + g.rank * 2) * (g.red ? 2 : 1);
-export const gateRep = g => (30 + g.rank * 40) * (g.red ? 2 : 1), gateGems = g => Math.max(0, g.rank - 1) * (g.red ? 2 : 1);
-export const gateName = g => `เกต${g.red ? "แดง" : ""}ระดับ ${GATE_RANKS[g.rank]}`;
+export const gateRep = g => (30 + g.rank * 40) * (g.red ? 2 : 1), gateGems = g => Math.max(0, g.rank - 1) * (g.red ? 2 : 1) + (g.em ? EM.gems : 0);
+export const gateName = g => `เกต${g.em ? "ฉุกเฉิน" : g.red ? "แดง" : ""}ระดับ ${GATE_RANKS[g.rank]}`;
+/* ---------- เกตฉุกเฉิน: เซิร์ฟเวอร์เปิดวันละ 2 ครั้ง (สุ่มเวลา 18:00–23:00 น. เวลาไทย) อยู่ 30 นาทีจริง ----------
+   ปิดไม่ทัน = ฝูงมอน 20 ตัวบุกเมืองที่ใกล้ที่สุด · เคลียร์ได้: ทองเข้าคลังตามสัดส่วนดาเมจ คนดาเมจสูงสุดได้อุปกรณ์แรงค์ A */
+export const EM = { live: 1800, boss: 1.5, raid: 20, gold: [800, 2000], gems: 3, from: 18 * 60, to: 23 * 60 - 30, win: 10 };
+const TH_OFF = 7 * 3600e3, h32 = (a, b) => { let x = (a * 374761393 + b * 668265263) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
+export function emSlots(d) {                     // d = เลขวันตามเวลาไทย · คืนเวลาเปิด 2 รอบ (นาทีนับจากเที่ยงคืน) ห่างกันอย่างน้อย 60 นาที
+  const span = EM.to - EM.from, a = Math.floor(h32(d, 1) * (span - 60)), b = a + 60 + Math.floor(h32(d, 2) * (span - 60 - a));
+  return [EM.from + a, EM.from + b];
+}
+export function emDue(now) {                     // รอบที่ถึงเวลาเปิดตอนนี้ (เลขรอบ) หรือ -1 · เลยเวลาเปิดไปเกิน 10 นาทีไม่เปิดย้อนหลัง
+  const T = now + TH_OFF, d = Math.floor(T / 864e5), m = Math.floor((T % 864e5) / 6e4), S = emSlots(d);
+  for (let i = 0; i < 2; i++) if (m >= S[i] && m < S[i] + EM.win) return d * 2 + i;
+  return -1;
+}
+export function emNext(now) {                    // เวลาเปิดรอบถัดไป (ms) ไว้โชว์
+  const T = now + TH_OFF, d = Math.floor(T / 864e5);
+  for (let k = 0; k < 3; k++) for (const m of emSlots(d + k)) { const at = (d + k) * 864e5 + m * 6e4 - TH_OFF; if (at > now) return at; }
+  return 0;
+}
+export function emOpen(s, k, api) {
+  const P = peril(s); if (!(k > (P.emK || 0))) return { ok: false, error: "เปิดรอบนี้ไปแล้ว" };
+  P.emK = k;
+  const PL = awake(s).filter(q => q.player), n = s.world.n, A = awake(s); if (!PL.length) return { ok: false, error: "ไม่มีผู้เล่น" };
+  const nat = PL[Math.floor(api.rand(s) * PL.length)];
+  for (let tries = 0; tries < 80; tries++) {
+    const an = api.rand(s) * 6.283, d = CFG.TERRITORY + 10 + api.rand(s) * 25, x = Math.floor(nat.cx + Math.cos(an) * d), y = Math.floor(nat.cy + Math.sin(an) * d);
+    if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || s.bgrid[y * n + x] >= 0 || !gateSpot(s, x, y, nat)) continue;
+    if (A.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 6) || P.gates.some(g => hyp(g.x - x, g.y - y) < 10)) continue;
+    const rank = api.rand(s) < 0.65 ? 4 : 5, [la, lb] = GATE_T[rank].lv;
+    const g = { id: P.nextId++, x, y, rank, em: 1, until: s.t + EM.live, lv: la + Math.floor(api.rand(s) * (lb - la + 1)) };
+    P.gates.push(g);
+    for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${gateName(g)} เปิดใกล้${nat.name}! ต้องปิดภายใน 30 นาที ไม่อย่างนั้นมอน ${EM.raid} ตัวจะบุกเมืองที่ใกล้ที่สุด · บอสเลือด ×${EM.boss} · ทอง ${EM.gold[0]}–${EM.gold[1]} ตามดาเมจ อัญมณี ${EM.gems} คนดาเมจสูงสุดได้อุปกรณ์แรงค์ A`, x, y, "เกตฉุกเฉิน", "bad");
+    return { ok: true, id: g.id };
+  }
+  return { ok: false, error: "หาที่เปิดเกตไม่ได้" };
+}
+// รางวัลเกตฉุกเฉิน: by = ดาเมจต่อประเทศ (ปาร์ตี้) · คนเดียวได้เต็ม
+export function emReward(s, g, by, fallback, api) {
+  let who = Object.keys(by || {}).map(Number).filter(m => by[m] > 0 && s.nations[m]);
+  if (!who.length) { who = [fallback]; by = { [fallback]: 1 }; }
+  who.sort((a, b) => by[b] - by[a]); const top = by[who[0]];
+  who.forEach((m, i) => {
+    const o = s.nations[m], gold = Math.round(EM.gold[0] + (EM.gold[1] - EM.gold[0]) * by[m] / top); o.gold += gold; let got = "";
+    if (i === 0) { let k = 0; const rnd = () => hash(g.id * 977 + m, s.t + 13, ++k), it = makeGear(rnd, s.nextId++, [0, 1, 2, 3, 4, 12][Math.floor(rnd() * 6)], 4, gateLvl(g), 4); if (!o.inbox) o.inbox = []; o.inbox.push(it); got = ` · ดาเมจสูงสุด! ได้ ${it.name} (แรงค์ A) เข้ากล่องของ`; }
+    if (o.player) api.news(s, o, "boss", `ปิด${gateName(g)} สำเร็จ! คลังได้ทอง ${gold.toLocaleString()} · อัญมณี +${EM.gems}${got}`, g.x, g.y, "เกตฉุกเฉินปิดแล้ว", "good");
+  });
+}
 export function peril(s) {
   const R = s.realm; if (!R.peril) R.peril = { gates: [], nextGate: s.t + 0.25 * DAY, nextId: 1, curse: 0 };
   return R.peril;
@@ -123,6 +170,11 @@ export function stepPeril(s, api) {
     const g = P.gates[i]; if (s.t < g.until) continue;
     P.gates.splice(i, 1);
     let near = null, bd = 1e9; for (const q of A) { const d = hyp(q.cx - g.x, q.cy - g.y); if (d < bd) { bd = d; near = q; } }
+    if (g.em && near) {                            // เกตฉุกเฉินแตก: ฝูงใหญ่ 20 ตัวบุกเมืองที่ใกล้ที่สุด (ไม่สนว่าเมืองโดนบุกอยู่)
+      const blv = Math.round((2 + g.rank * 4) * 2.5); api.spawnBeasts(s, api, near, "highorc", Math.round(EM.raid * 0.4), blv); api.spawnBeasts(s, api, near, "orc", EM.raid - Math.round(EM.raid * 0.4), blv);
+      for (const o of s.nations) if (o.player) api.news(s, o, "raid", `${gateName(g)} แตกแล้ว! มอน ${EM.raid} ตัว (เลเวล ${blv}) กำลังบุก${near.name}`, g.x, g.y, "เกตฉุกเฉินแตก", "bad");
+      continue;
+    }
     if (!near || s.beasts.filter(b => b.target === near.id && !b.gone).length >= 8) continue;      // เมืองที่โดนบุกหนักอยู่แล้วไม่ซ้ำเติม
     const kind = ["goblin", "ant", "orc", "golem", "highorc", "highorc"][g.rank];
     const gmN = gateMobs(g), cnt = Math.max(1, Math.ceil((5 + g.rank * 3) * (g.red ? 1.5 : 1) * Math.max(0, gmN - (g.kd ? g.kd.length : 0)) / gmN));      // ฝูงที่ออกมา: ตามสัดส่วนมอนที่ยังเหลือในเกต (เหลือน้อยก็ออกน้อย อย่างน้อย 1 ตัว)
@@ -188,6 +240,7 @@ export function perilCommand(s, nat, cmd, api) {
   if (cmd.type === "gateClear") {
     const i = P.gates.findIndex(g => g.id === cmd.id); if (i < 0) return fail("เกตนี้ปิดไปแล้ว"); gmRec(s, P, cmd.id);
     const g = P.gates[i], gold = gateGold(g), ess = gateEss(g); P.gates.splice(i, 1);
+    if (g.em && !cmd.party) emReward(s, g, null, nat.id, api);
     nat.gold += gold; nat.ess = (nat.ess || 0) + ess; nat.renown = (nat.renown || 0) + (g.rank + 1) * (g.red ? 2 : 1); nat.gatesWon = (nat.gatesWon || 0) + 1;
     weekAdd(s, nat, "gate", g.rank + 1, api.news);   // จันทร์เลือด: แต้มเกตตามแรงค์
     for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${nat.name}เคลียร์${gateName(g)} สำเร็จ`, g.x, g.y, "เกตปิดแล้ว", o === nat ? "good" : "");

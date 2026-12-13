@@ -27,6 +27,7 @@ import { skSync, skLv, intSum, skPow, skCdK, skMp, clsMp, tierMp, wsMp, calmRege
 import * as BK from "./book.js";
 import * as SW from "./sword.js";
 import * as PTS from "./parts.js";
+import { BM } from "./nightev.js";
 
 const SIGHT = 9, WILD = CFG.TERRITORY + 3;         // ระยะที่สัตว์ประหลาดเห็นเรา / ห่างเมืองเท่าไรจึงเริ่มมีสัตว์ประหลาด
 const HABITAT = {
@@ -741,6 +742,7 @@ export function hit(a, m, dmg, kx, ky) {
   }
   if (a.smart && !m.still) { if (!a.byAlly) m.gH = (m.gH || 0) + dmg; else if (a.hitU) grudge(m, a.hitU, dmg * (a.hitU.ro === 0 ? TAUNT_K : 1)); }   // ความแค้น (เขตลึก): จำว่าใครตี แนวหน้าล่อได้ ×2
   if (m.beast && m.beast.world) m.mine = (m.mine || 0) + dmg;
+  if (a.bm && !m.pvp && !m.beast && !m.pyl && !(a.cave && a.cave.inst && a.cave.inst.tag === "event")) dmg = Math.max(1, Math.round(dmg / BM.hp));   // คืนจันทร์เลือด: มอนถึกขึ้น ×1.5
   m.hp -= dmg; if (m.lock && m.hp < 1 && dmg < 1e8) m.hp = 1; m.flash = 0.14;
   if (!a.byAlly && !a.proc && !m.pvp && p) {                                  // หินรูนบอส: ดูดเลือด · ระเบิดเลือดเป็นวง
     if (a.rbLeech > a.now) { const mh = maxHp(a, p); p.hp = Math.min(mh, p.hp + Math.min(dmg * 0.08, mh * 0.03)); }
@@ -778,7 +780,7 @@ export function hit(a, m, dmg, kx, ky) {
   if (m.inst && a.cave) { a.cave.won = true; a.bag.potions += 1; a.bag.mpots = (a.bag.mpots || 0) + 1; a.events.push({ type: "levelup", x: p.x, y: p.y }); if (a.onInst) a.onInst(a.cave.inst); }
   else if (guardian) { a.cave.won = true; a.bag.potions += 2; give(a, relic(a, a.cave.floor)); a.events.push({ type: "levelup", x: p.x, y: p.y }); }   // ผู้เฝ้าล้ม: ของถ้ำหนึ่งชิ้น
   const bossy = !!(m.inst || BOSSY[m.kind]), day = Math.floor(a.sim.t / CFG.DAY), inG = !!(a.cave && a.cave.inst && a.cave.inst.tag === "gate"), xl = inG && !bossy ? Math.max(m.lvl, Math.min(p.lvl, a.cave.inst.xhi || m.lvl)) : m.lvl, rk = bossy ? 1 : inG ? Math.max(1, gapK(p.lvl, m.lvl)) : (a.cave ? Math.max(1, gapK(p.lvl, m.lvl)) : gapK(p.lvl, m.lvl)) * tire(a.bag, m.kind, day);      // ในถ้ำ หอคอย ซาก เรด: ไม่หักมอนอ่อน (มีเลเวลด่านกำกับอยู่แล้ว)      // ในเกตไม่นับล่าซ้ำ
-  const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, bk = m.kind === bountyKind(a.sim.world.seed, day) ? 1.5 : 1, gk = !bossy && a.cave && a.cave.inst && a.cave.inst.tag === "gate" ? GATE_XP : 1, xp0 = Math.max(1, Math.round(def.xp * xl * ek * hm.xp * rk * gk * (bossy ? 1 : MOB_XP) * (a.wk && a.wk.xp || 1)));
+  const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, bk = m.kind === bountyKind(a.sim.world.seed, day) ? 1.5 : 1, gk = !bossy && a.cave && a.cave.inst && a.cave.inst.tag === "gate" ? GATE_XP : 1, xp0 = Math.max(1, Math.round(def.xp * xl * ek * hm.xp * rk * gk * (bossy ? 1 : MOB_XP) * (a.wk && a.wk.xp || 1) * (a.bm && !m.pvp ? BM.xp : 1)));
   const gold = m.pvp || m.pyl ? 0 : Math.max(1, Math.round((def.gold || 2) * (1 + 0.5 * m.lvl) * ek * bk * rk * gk * (hm.gold || 1)));      // มอนดรอปทอง: ทองพื้นฐานของชนิด × (1 + เลเวล/2) · อีลีท ×3 · ค่าหัว ×1.5 · มอนในเกต 40%
   const xp = bossXp(a, p, m, xp0, bossy);
   if (!m.beast || guardian) { const k = onKill(a.bag, a.sim.world.seed, a.sim.t, m, gold, guardian, a.cave ? a.cave.floor : 0); if ((m.elite || guardian) && a.rand() < (guardian ? 1 : 0.25)) { H(a.bag).gems++; say(a, p.x, p.y - 2.3, "ได้อัญมณี 1 เม็ด", "#7fd8ff"); } }
@@ -795,6 +797,7 @@ export function hit(a, m, dmg, kx, ky) {
     if (!a.form && !a.byAlly) { const n = BL.wmGain(m, bossy || guardian), W = a.bag.eq.weapon, O = a.bag.dw ? a.bag.eq.off : null;      // เลเวลอาวุธ: มือรองได้ครึ่ง
       for (const [it, k] of [[W, 1], [O, 0.5]]) { const L = wlAdd(it, n * k); if (L) { say(a, p.x, p.y - 3.2, `${it.name} เลเวล ${L}${perkPending(it) >= 0 ? " · เลือกความสามารถได้" : ""}`, "#ffe27a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); } } }
     const md = BL.matDrop(a.rand, m, bossy || guardian, m.lvl), lk = SK(a, "loot"); if (lk > 1 && md.iron && a.rand() < lk - 1) md.iron++; if (lk > 1 && !md.iron && a.rand() < (lk - 1) * 0.12) md.iron = 1;
+    if (a.bm) { md.iron *= BM.mat; md.ess *= BM.mat; }   // คืนจันทร์เลือด: วัตถุดิบ ×2
     if (md.iron || md.ess) { a.loot.iron += md.iron; a.loot.ess += md.ess; say(a, m.x, m.y - 2.1, [md.iron ? `เหล็ก +${md.iron}` : "", md.ess ? `แก่นดันเจี้ยน +${md.ess}` : ""].filter(Boolean).join(" · "), md.ess ? "#c79bff" : "#c8d4e8"); }
   }
   const r = a.rand() / (m.elite ? 2.5 : 1);
@@ -806,6 +809,7 @@ export function hit(a, m, dmg, kx, ky) {
     give(a, rollItem(a, m.lvl, m.elite ? "elite" : "common"));
   }
   else if (r < 0.175 && a.cave) { a.bag.mpots = (a.bag.mpots || 0) + 1; say(a, p.x, p.y - 1.6, "ได้ยารีมานา", "#7fb8ff"); }   // ยารีมานา 3.5% (ในด่าน)
+  if (a.bm && !m.pvp && !m.pyl && a.rand() < BM.relic) { say(a, p.x, p.y - 2.2, "จันทร์เลือดประทาน!", "#ff5a5a"); give(a, rollItem(a, m.lvl, "relic")); }   // คืนจันทร์เลือด: 3% ได้อุปกรณ์ล้ำค่า (A–S)
   if (p.lvl >= LV_CAP) p.xp = Math.min(p.xp, xpNeed(p.lvl) - 1);
   while (p.lvl < LV_CAP && p.xp >= xpNeed(p.lvl)) {
     p.xp -= xpNeed(p.lvl); p.lvl++; p.hp = maxHp(a, p); H(a.bag).lvls++; a.mp = manaMax(a.bag, p.lvl);
@@ -1397,6 +1401,7 @@ function hurtHero(a, m) {
   if (a.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.2));
   if (a.rbRed && a.rbRed.t > a.now) dmg = Math.max(1, Math.ceil(dmg * (1 - a.rbRed.k)));      // หินรูนบอส: ประตูผนึก · ผิวหินผา
   if (a.buff.icearmor > 0) { dmg = Math.ceil(dmg * 0.65); freeze(m, 1.2); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); }
+  if (a.bm && !m.pvp) dmg = Math.round(dmg * BM.dmg);   // คืนจันทร์เลือด: มอนตีแรงขึ้น ×1.5
   { const hm = M(a, p); dmg = Math.max(1, Math.round(dmg * hm.taken * (a.castG > a.now ? 1 - hm.F.cguard : 1)));        // ความอึด: ระหว่างร่ายทนขึ้น
     if (MS(a, "vit", 2)) { const cap = maxHp(a, p) * 0.2; if (dmg > cap) dmg = Math.round(cap + (dmg - cap) * 0.5); }        // ปราการเนื้อ
     if (dmg >= p.hp && hm.second && !(a.second > 0)) { a.second = hm.second; p.hp = Math.round(maxHp(a, p) * 0.3) + dmg; say(a, p.x, p.y - 2, "ลมหายใจสุดท้าย!", "#ffe27a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); } }

@@ -10,7 +10,7 @@ import { stepParty, partyCommand, antStart } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand } from "./region.js";
 import { grand, stepGrand, dailyGrand, grandCommand } from "./grand.js";
-import { peril, stepPeril, dailyPeril, perilCommand } from "./peril.js";
+import { peril, stepPeril, dailyPeril, perilCommand, emOpen } from "./peril.js";
 import { dailySiege, siegeCommand } from "./siege.js";
 import { stepCivic, dailyCivic, civicCommand, civicWalk } from "./civic.js";
 import { wound as woundP } from "./war.js";
@@ -715,6 +715,7 @@ export function step(s) {
    ทุกคำสั่งระบุประเทศของผู้สั่งและถูกตรวจสิทธิ์ที่นี่ เพื่อให้เซิร์ฟเวอร์ใช้ฟังก์ชันเดียวกันได้ภายหลัง */
 export function command(s, cmd) {
   if (cmd.type === "wkStart") return weekStart(s, cmd.n, news);
+  if (cmd.type === "emGate") return emOpen(s, Math.floor(Number(cmd.k) || 0), API);   // เกตฉุกเฉิน: เซิร์ฟเวอร์สั่งเท่านั้น
   if (cmd.type === "antStart") return antStart(s, news);                  // เปิดเกตจักรพรรดิมด: เซิร์ฟเวอร์สั่งเท่านั้น (worker ทิ้งคำสั่งนี้ถ้ามาจากผู้เล่น)
   if (cmd.type === "ssStart") return seasonStart(s, cmd.n, news);         // เริ่มฤดูกาลใหม่: เซิร์ฟเวอร์สั่งเท่านั้น           // เริ่มกิจกรรมโลกสัปดาห์ใหม่: เซิร์ฟเวอร์สั่งเท่านั้น
   const nat = s.nations[cmd.nation], n = s.world.n;

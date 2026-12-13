@@ -1,5 +1,5 @@
 // ปาร์ตี้: ลงหอคอยหรือเกตด้วยกัน บอสใช้พลังชีวิตก้อนเดียวกัน (ถึกขึ้นตามจำนวนคน) ทุกคนที่อยู่ในปาร์ตี้ได้รางวัล
-import { peril, GATE_RANKS, TOWER_TOP, GATE_MOBS } from "./peril.js";
+import { peril, GATE_RANKS, TOWER_TOP, GATE_MOBS, emReward } from "./peril.js";
 import { makeGear } from "./gear.js";
 import { hash } from "./world.js";
 import { makeLegend } from "./legend.js";
@@ -116,7 +116,7 @@ export function partyCommand(s, nat, cmd, api) {
       }
       run.done = true; run.doneAt = s.t;
       const n = run.members.length;
-      if (run.tag === "gate") command(s, { type: "gateClear", nation: run.leader, id: run.key });
+      if (run.tag === "gate") { const g = peril(s).gates.find(q => q.id === run.key); if (g && g.em) emReward(s, g, run.by, run.leader, api); command(s, { type: "gateClear", nation: run.leader, id: run.key, party: 1 }); }
       for (const m of run.members) {
         const o = s.nations[m]; o.gold += 20 * n;
         if (run.tag === "tower") command(s, { type: "towerTop", nation: m, floor: run.key });

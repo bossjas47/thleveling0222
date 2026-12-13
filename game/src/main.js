@@ -56,6 +56,8 @@ import { buildEmperorArt, EMP } from "./emperorart.js";
 import { skillIcon, skillImg } from "./skillicons.js";
 import { createLife, persona, moodWhy, family, lifeLog, lineOf, cobble, cityDeco } from "./townlife.js";
 import * as WK from "./weekly.js";
+import * as NE from "./nightev.js";
+import { EM, emDue, emNext } from "./peril.js";
 import * as SS from "./season.js";
 import * as MK from "./market.js";
 import * as CW from "./cwar.js";
@@ -438,7 +440,7 @@ function draw(c) {
     if (detail) for (const b of sim.buildings) if (b.type === "port" && vis(b.x, b.y, 4)) { let w = fishSpot.get(b.id); if (w === undefined) { w = null; for (let r = 2; r < 6 && !w; r++) for (let a = 0; a < 16 && !w; a++) { const x = Math.round(b.x + Math.cos(a * 0.39) * r), y = Math.round(b.y + Math.sin(a * 0.39) * r); if (x >= 0 && y >= 0 && x < n && y < n && world.tile[y * n + x] <= T.WATER) w = [x, y]; } fishSpot.set(b.id, w); }
       if (w) { const k = cam.s / 16, x = SX(w[0] + 0.5 + Math.sin(nowF / 2600 + b.id) * 0.8), y = SY(w[1] + 0.6) + Math.round(Math.sin(nowF / 500 + b.id) * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x - 5 * k, y - 2 * k, 10 * k, 3 * k); ctx.fillStyle = "#8a5a34"; ctx.fillRect(x - 4 * k, y - 1 * k, 8 * k, 1 * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x, y - 8 * k, 1 * k, 6 * k); ctx.fillStyle = "#f4f0e0"; ctx.fillRect(x + 1 * k, y - 8 * k, 3 * k, 4 * k); } }
     if (!act.cave) civic(sim).ruins.forEach(r => { if (vis(r.x, r.y, 4) && explored(r.x, r.y)) put(frontierArt("ruin", r.ready > sim.t ? "#6a6a72" : "#ffe27a"), r.x, r.y, `${r.name}${r.ready > sim.t ? " (ถูกสำรวจแล้ว)" : ""}`, "#e8dcae"); });
-    if (!act.cave) for (const g of peril(sim).gates) if (vis(g.x, g.y, 4) && watched(g.x, g.y)) put(frontierArt("rift", g.red ? "#ff2a2a" : GATE_COLORS[g.rank]), g.x, g.y, `เกต${g.red ? "แดง" : ""} ${GATE_RANKS[g.rank]} Lv.${gateLvl(g)} · ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม.`, g.red ? "#ff2a2a" : GATE_COLORS[g.rank]);
+    if (!act.cave) for (const g of peril(sim).gates) if (vis(g.x, g.y, 4) && watched(g.x, g.y)) put(frontierArt("rift", g.em ? "#ff3a8a" : g.red ? "#ff2a2a" : GATE_COLORS[g.rank]), g.x, g.y, `เกต${g.em ? "ฉุกเฉิน" : g.red ? "แดง" : ""} ${GATE_RANKS[g.rank]} Lv.${gateLvl(g)} · ${gLeft(g)}`, g.em ? "#ff3a8a" : g.red ? "#ff2a2a" : GATE_COLORS[g.rank]);
     F.dungeons.forEach((d, i) => { if (vis(d.x, d.y, 4) && explored(d.x, d.y)) put(frontierArt("cave", "#c79bff"), d.x, d.y - 1.2, `${d.name} ชั้น ${d.floor}`, "#d8c0ff"); });
   }
   if (squad.length && !act.hero) {                 // วงใต้เท้าหน่วยที่เลือก และกรอบที่กำลังลาก
@@ -927,6 +929,7 @@ Object.assign(BOSS_TIP, { antemp: "เร็วและแรงที่สุ
   eldertreant: "พฤกษาโบราณ: รากแทงเป็นแนวยาวหาเรา หลบข้าง สปอร์โปรยรอบตัวมัน ถอยออกแล้วค่อยกลับเข้าไปตี" });
 act.onWild = kd => setTimeout(() => toast(`${MONSTERS[kd].name} ปรากฏกลางลาน! · ${BOSS_TIP[kd]}`, "bad"), 1200);
 act.onMount = mk => { toast(`ได้พาหนะเงา: ${EX.MOUNTS[mk].name} · กดปุ่ม "ขี่พาหนะ" นอกดันได้เลย`, "good"); sfx("build"); saveBag(); };
+const gLeft = g => g.em ? `${Math.max(1, Math.ceil((g.until - sim.t) / 60))} นาที` : `${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม.`;   // เกตฉุกเฉิน: นับเป็นนาทีจริง (1 วินาทีจริง = 1 นาทีเกม)
 const gateBoss = g => { const th = WK.themeNow(sim); if (g.rank >= 5) return "demonemp"; if (th && th.boss && g.rank >= 4) return th.boss; return g.rank === 4 ? ["iceemp", "orcmage", "bloodknight", ...DEEP_BOSSES, ...NEW_BOSSES][g.id % 12] : g.rank === 3 && g.id % 2 ? NEW_BOSSES[(g.id >> 1) % 5] : g.rank >= 1 && g.rank <= 2 && g.id % 3 === 0 ? "boss" : "dgboss"; };   // กิจกรรมโลก: บอสประจำธีม
 // เข้าถ้ำเฉพาะตัว: run = รหัสปาร์ตี้ (0 = เข้าคนเดียว)
 function gateLock(g) { const need = gateNeed(g), lv = act.hero ? act.hero.lvl || 1 : 0; if (lv >= need) return false; toast(`${gateName(g)}: ต้องเลเวล ${need} ขึ้นไป (ตอนนี้เลเวล ${lv})`, "bad"); return true; }
@@ -934,11 +937,12 @@ function enterGate(g, run) {
   if (gateLock(g)) return;
   guideMark("gate");
   const bk = gateBoss(g), GT = GATE_T[g.rank];
-  enterCave(act, 100 + g.id, g.rank + 1, gateName(g), { tag: "gate", id: g.id, rank: g.rank, red: g.red, run, lvl: gateLvl(g), mobs: gateMobs(g), zones: GT.zones, elite: GT.elite, live: GATE_LIVE, zoneR: GATE_ZONE_R, mobX: GATE_MOB_X * (g.rank === 0 ? 0.88 : 0.9), dead: gateDeadOf(g.id), xhi: GT.lv[1], redX: GATE_RED_X, bossK: GATE_BOSS_HP, stones: gateStones(g), left: gateLeft(sim, g), nodes: GATE_NODES, mineT: GATE_MINE_T, mineS: GATE_MINE_SOL, mineC: GATE_MINE_CIT, kinds: GATE_MOBS[bk] || GATE_SETS[g.id % GATE_SETS.length], boss: { kind: bk, name: bk === "dgboss" ? `จ้าวเกตระดับ ${GATE_RANKS[g.rank]}` : `${MONSTERS[bk].name} (เกต ${GATE_RANKS[g.rank]}${bk === "orcmage" ? "+" : ""})`, hp: (bk === "demonemp" ? MONSTERS.bloodknight.hp * 1.25 : DEEP_K[bk] ? MONSTERS.bloodknight.hp * DEEP_K[bk][0] : MONSTERS[bk].hp) * (1 + g.rank * 0.3) * (g.red ? 1.3 : 1), dmg: (bk === "demonemp" ? MONSTERS.bloodknight.dmg * 0.6 : DEEP_K[bk] ? MONSTERS.bloodknight.dmg * DEEP_K[bk][1] : MONSTERS[bk].dmg) * (1 + g.rank * 0.1) * (g.red ? 1.15 : 1) * GATE_BOSS_DMG } });
+  enterCave(act, 100 + g.id, g.rank + 1, gateName(g), { tag: "gate", id: g.id, rank: g.rank, red: g.red, em: g.em, run, lvl: gateLvl(g), mobs: gateMobs(g), zones: GT.zones, elite: GT.elite, live: GATE_LIVE, zoneR: GATE_ZONE_R, mobX: GATE_MOB_X * (g.rank === 0 ? 0.88 : 0.9), dead: gateDeadOf(g.id), xhi: GT.lv[1], redX: GATE_RED_X, bossK: GATE_BOSS_HP * (g.em ? EM.boss : 1), stones: gateStones(g), left: gateLeft(sim, g), nodes: GATE_NODES, mineT: GATE_MINE_T, mineS: GATE_MINE_SOL, mineC: GATE_MINE_CIT, kinds: GATE_MOBS[bk] || GATE_SETS[g.id % GATE_SETS.length], boss: { kind: bk, name: bk === "dgboss" ? `จ้าวเกตระดับ ${GATE_RANKS[g.rank]}` : `${MONSTERS[bk].name} (เกต ${GATE_RANKS[g.rank]}${bk === "orcmage" ? "+" : ""})`, hp: (bk === "demonemp" ? MONSTERS.bloodknight.hp * 1.25 : DEEP_K[bk] ? MONSTERS.bloodknight.hp * DEEP_K[bk][0] : MONSTERS[bk].hp) * (1 + g.rank * 0.3) * (g.red ? 1.3 : 1), dmg: (bk === "demonemp" ? MONSTERS.bloodknight.dmg * 0.6 : DEEP_K[bk] ? MONSTERS.bloodknight.dmg * DEEP_K[bk][1] : MONSTERS[bk].dmg) * (1 + g.rank * 0.1) * (g.red ? 1.15 : 1) * GATE_BOSS_DMG } });
   toast(bk === "dgboss" ? `เกตระดับ ${GATE_RANKS[g.rank]}: จ้าวเกตอยู่ห้องในสุด ระวังวงแดงบนพื้น ออกจากวงก่อนระเบิด` : `เกตระดับ ${GATE_RANKS[g.rank]}: ${MONSTERS[bk].name} รออยู่ห้องในสุด · ${BOSS_TIP[bk]}`);
   toast(`หินมานา${GATE_RANKS[g.rank]} เหลือ ${gateLeft(sim, g)}/${gateStones(g)} ก้อน · ยืนนิ่งข้างแร่เพื่อขุด หรือกดปุ่ม "ขุดหิน" สั่งทหารและประชาชน`);
   toast(`มอนเลเวล ${gateLvl(g)} · ${gateMobs(g)} ตัว · ${GT.zones} โซน · เดินถึงโซนไหนมอนโซนนั้นจึงออกมา`);
   { const n = hunJoin(); if (n) toast(`ปาร์ตี้ฮันเตอร์ ${n} คนตามเข้ามา`, "good"); }
+  if (g.em) toast(`เกตฉุกเฉิน: บอสเลือด ×${EM.boss} · ปิดภายใน ${gLeft(g)} ไม่อย่างนั้นมอน ${EM.raid} ตัวบุกเมือง · ทอง ${EM.gold[0]}–${EM.gold[1]} ตามดาเมจ อัญมณี +${EM.gems} คนดาเมจสูงสุดได้อุปกรณ์แรงค์ A`, "bad");
   if (g.red) toast(`เกตแดง: มอน ×${GATE_RED_X} ทั้งจำนวน เลือด และดาเมจ · ออกไม่ได้จนกว่าจะล้มบอส · รางวัลสองเท่า`, "bad");
 }
 // เกต: มอนที่ล้มแล้วของแต่ละเกต (ดัชนีตัว) จำไว้ในเครื่อง ตายหรือออกแล้วกลับเข้ามาใหม่ไม่เกิดซ้ำ · เกตที่หายไปแล้วถูกลบทิ้ง
@@ -1247,7 +1251,7 @@ function caveUi() {
   const gz = h && !act.cave ? peril(sim).gates.find(g => Math.hypot(g.x + 0.5 - h.x, g.y + 0.5 - h.y) < 4) : null;
   const rz = h && !act.cave ? civic(sim).ruins.find(r => r.ready <= sim.t && Math.hypot(r.x + 0.5 - h.x, r.y + 0.5 - h.y) < 4) : null;
   if (rz) t = `บุก${rz.name}`;
-  else if (gz) t = `เข้าเกต${gz.red ? "แดง" : ""}ระดับ ${GATE_RANKS[gz.rank]} · มอน Lv.${gateLvl(gz)} ${gateMobs(gz)} ตัว (เหลือ ${Math.max(1, Math.ceil((gz.until - sim.t) / 60))} ชม.)`;
+  else if (gz) t = `เข้า${gateName(gz)} · มอน Lv.${gateLvl(gz)} ${gateMobs(gz)} ตัว (เหลือ ${gLeft(gz)})`;
   else if (h) { if (act.cave) t = act.cave.won ? "ออกจากถ้ำ (ชนะแล้ว)" : act.cave.gate ? `ออกจากเกต · มอนเหลือ ${act.cave.gate.left}/${act.cave.gate.total}` : "ออกจากถ้ำ"; else { const d = frontier(sim).dungeons.find(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4); if (d) t = `เข้า${d.name} ชั้น ${d.floor}`; else if (PATHS[me].noBirth && !act.swim && (sim.nations[me].callAt || 0) <= sim.t && sim.people.some(p => p.alive && p.nation === me && p.shade && Math.hypot(p.x - h.x, p.y - h.y) > 10)) t = "เรียกกองทัพเงามาที่นี่"; } }
   if (e._t !== t) { e._t = t; e.textContent = t; e.style.display = t ? "block" : "none"; }
 }
@@ -2564,7 +2568,29 @@ function gearPage(body, B, h, p) {
 // ร้านอาวุธ (รอบ 6B): แรงค์ E–B ทุกประเภท ทุกแบบ จ่ายด้วยทองส่วนตัว · B วันละ 1 ชิ้น · A–S ได้จากบอสเกตเท่านั้น
 let shopTy = 0, shopQ = 2;
 const nf = n => Math.floor(n).toLocaleString("en-US");
+function mmSection(body, B, h, p) {      // พ่อค้าลึกลับ: ศุกร์ 18:00 ถึงอาทิตย์ 24:00 · ของ A–S 4 ชิ้น ซื้อได้ช่องละครั้งต่อสัปดาห์
+  const now = Date.now();
+  if (!NE.mmOn(now)) { body.appendChild(el("div", "gnote", `<b style="color:#c79bff">พ่อค้าลึกลับ</b> · มาทุกวันศุกร์ 18:00 ถึงวันอาทิตย์เที่ยงคืน ขายของแรงค์ A–S · มาอีกใน ${NE.fmtLeft(NE.mmNext(now) - now)}`)); return; }
+  const w = NE.mmWeek(now), got = NE.mmBought(h, w), lvl = p.lvl, rr = () => { $("hmbody")._tab = null; openHero("shop"); };
+  body.appendChild(el("div", "gnote", `<b style="color:#c79bff">พ่อค้าลึกลับ</b> · ไปในอีก ${NE.fmtLeft(NE.mmEnd(now) - now)} · ซื้อได้ชิ้นละครั้งต่อสัปดาห์ · จ่ายทอง หรืออัญมณี ${NE.MM.gems} เม็ด (มี ${h.gems || 0}) · เลเวลของ = เลเวลร่าง (${lvl})`));
+  const grid = el("div", "shopg"); body.appendChild(grid);
+  NE.mmStock(w).forEach((S, i) => {
+    const it = NE.mmGear(0, w, i, lvl), price = NE.MM.price[S.q], card = el("div", "shc"), sold = got & (1 << i);
+    card.innerHTML = `${gearIc(it, 36)}<div><b style="color:${RARITY[it.q].color}">${gName(it)}</b><small>แรงค์ ${GR.RANKS[it.q].id} · ${gStats(it)}${GR.fxLines(it).length ? `<br>${GR.fxLines(it).join(" · ")}` : ""}</small></div>`;
+    grid.appendChild(card);
+    const full = B.items.length >= 30 ? "กระเป๋าเต็ม" : false;
+    const buy = gems => () => {
+      const H2 = HN.H(B), w2 = NE.mmWeek(Date.now());
+      if (!NE.mmOn(Date.now()) || w2 !== w || NE.mmBought(H2, w) & (1 << i) || B.items.length >= 30 || (gems ? (H2.gems || 0) < NE.MM.gems : B.gold < price)) return toast("ซื้อไม่ได้", "bad");
+      if (gems) H2.gems -= NE.MM.gems; else B.gold -= price;
+      NE.mmMark(H2, w, i); const it2 = NE.mmGear(act.nextId++, w, i, lvl); B.items.push(it2); saveBag(); sfx("level"); toast(`ได้ ${it2.name} (แรงค์ ${GR.RANKS[it2.q].id}) แล้ว อยู่ในกระเป๋า`, "good"); rr();
+    };
+    card.appendChild(goBtn(`${nf(price)}<small>ทอง</small>`, () => choose(`ซื้อ ${it.name}?`, `จ่าย ${nf(price)} ทอง`, [{ html: "<b>ยืนยันซื้อ</b>", fn: buy(false) }], () => {}), "", sold ? "ซื้อแล้ว" : full || (B.gold < price ? `ทองขาด ${nf(price - B.gold)}` : false)));
+    card.appendChild(goBtn(`${NE.MM.gems}<small>อัญมณี</small>`, () => choose(`ซื้อ ${it.name}?`, `จ่ายอัญมณี ${NE.MM.gems} เม็ด`, [{ html: "<b>ยืนยันซื้อ</b>", fn: buy(true) }], () => {}), "dark", sold ? "ซื้อแล้ว" : full || ((h.gems || 0) < NE.MM.gems ? "อัญมณีไม่พอ" : false)));
+  });
+}
 function shopPage(body, B, h, p) {
+  mmSection(body, B, h, p);
   const lvl = p.lvl, day = Math.floor(sim.t / CFG.DAY), bLeft = GR.SHOP_B_DAY - (h.shopB && h.shopB.d === day ? h.shopB.n : 0);
   body.appendChild(el("div", "gnote", `<b style="color:#ffd24a">ร้านอาวุธ</b> · ทองของคุณ <b>${nf(B.gold)}</b><br>แรงค์ E–B ทุกประเภท ค่าเสริมตายตัวตามแบบ · เลเวลของ = เลเวลร่างตอนซื้อ (${lvl}) · แรงค์ B ซื้อได้วันละ ${GR.SHOP_B_DAY} ชิ้น (วันนี้เหลือ ${Math.max(0, bLeft)}) · แรงค์ A–S ไม่มีขาย ได้จากบอสเกตหรือตีจากเศษบอส`));
   const chips = el("div", "gchips"); body.appendChild(chips);
@@ -3512,6 +3538,8 @@ function renderUI(c) {
     if (nat.food > capacity(sim, nat) && !PATHS[me].keep) al.push(["info:food", "อาหารเกินความจุ กำลังเน่า", "trade"]);
     { const nb = sim.buildings.reduce((k, b) => k + (b.nation === me && b.broken ? 1 : 0), 0); if (nb) al.push(["demolish", `อาคารพัง ${nb} หลัง · แตะเพื่อซ่อมฟรี`, "repair"]); }
     { const th = WK.themeNow(sim), w = WK.wkOf(sim); if (th) { const cl = wkClaimable(); al.push([cl ? "glory" : "info:glory", `${th.name} ${Math.min(100, Math.floor(w.prog / w.need * 100))}%${cl ? ` · รับรางวัลได้ ${cl}` : ""}`, "week"]); } }
+    { const now = Date.now(); if (act.bm) al.push(["raid", `คืนจันทร์เลือด เหลือ ${NE.fmtLeft(NE.bmEnd(now) - now)}`, "bmoon"]); if (NE.mmOn(now)) al.push(["info:trade", "พ่อค้าลึกลับมาแล้ว", "mmshop"]);
+      const eg = peril(sim).gates.find(g => g.em); if (eg) al.push(["raid", `เกตฉุกเฉิน ${GATE_RANKS[eg.rank]} เหลือ ${gLeft(eg)}`, "emgate"]); }
     { const wid = EX.weatherOf(sim); if (wid !== "clear") al.push(["info", EX.WEATHER[wid].name, "weather"]); if (grand(sim).auc) al.push(["info:trade", "ประมูลสมบัติเอก", "grand"]); }
     const inc = sim.offers.filter(o => o.from !== me && (o.to === -1 || o.to === me)).length;
     if (inc) al.push(["info:trade", `ข้อเสนอแลกเปลี่ยน ${inc}`, "trade"]);
@@ -3533,7 +3561,10 @@ let seenAt = 0;
 
 $("res").onclick = e => { const t = e.target.closest(".cell")?.dataset.tip; if (t) toast(t); };
 $("date").onclick = () => toast(`${$("season").textContent} · ${$("day").textContent}`);
-$("alerts").onclick = e => { const go = e.target.closest(".alert")?.dataset.go; if (go === "week") return weekOpen(); if (go === "repair") return order({ type: "repair", nation: me, building: -1 }, r => { toast(r.ok ? `ซ่อมเสร็จ ${r.n} หลัง กลับมาใช้งานได้แล้ว` : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); }); if (!go || act.hero) return; if (go === "weather") { const W = EX.WEATHER[EX.weatherOf(sim)]; return toast(`${W.name}: ${W.desc}`); } if (go === "grand") return grandMenu("relic"); if (go === "raid" || go === "boss") { const b = sim.beasts.find(q => (go === "boss" ? q.world && q.dg === undefined : q.target === me)); if (b) lookAt(Math.floor(b.x), Math.floor(b.y)); } else openTab(...go.split(":")); };
+$("alerts").onclick = e => { const go = e.target.closest(".alert")?.dataset.go; if (go === "week") return weekOpen();
+  if (go === "bmoon") return toast(`คืนจันทร์เลือด (ทุกวันเสาร์ 21:00–22:00 น.): มอนเลือดและดาเมจ ×${NE.BM.hp} · ประสบการณ์และวัตถุดิบ ×${NE.BM.xp} · ${Math.round(NE.BM.relic * 100)}% ได้อุปกรณ์ล้ำค่า`);
+  if (go === "mmshop") return act.hero ? openHero("shop") : toast("พ่อค้าลึกลับอยู่ในร้านอาวุธ · เข้าร่างผู้กล้าแล้วเปิดเมนู > ร้านอาวุธ");
+  if (go === "emgate") { const eg = peril(sim).gates.find(g => g.em); if (eg) lookAt(eg.x, eg.y); return; } if (go === "repair") return order({ type: "repair", nation: me, building: -1 }, r => { toast(r.ok ? `ซ่อมเสร็จ ${r.n} หลัง กลับมาใช้งานได้แล้ว` : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); }); if (!go || act.hero) return; if (go === "weather") { const W = EX.WEATHER[EX.weatherOf(sim)]; return toast(`${W.name}: ${W.desc}`); } if (go === "grand") return grandMenu("relic"); if (go === "raid" || go === "boss") { const b = sim.beasts.find(q => (go === "boss" ? q.world && q.dg === undefined : q.target === me)); if (b) lookAt(Math.floor(b.x), Math.floor(b.y)); } else openTab(...go.split(":")); };
 /* ---------- คู่มือเริ่มต้น: บอกทีละขั้นว่าต้องทำอะไรต่อ จบแล้วได้ยา 3 ขวด ---------- */
 const guide = { f: {}, off: false, at: 0, shown: -1 };
 try { const g = JSON.parse(localStorage.getItem("seven-guide") || "null"); if (g) { guide.f = g.f || {}; guide.off = !!g.off; } } catch { /* ไม่มีที่เก็บ */ }
@@ -3938,6 +3969,8 @@ addEventListener("pagehide", wkFlush);
 function weekTick(now) {
   if (!net && sim.realm) { const n = WK.weekNow(Date.now()); if (!sim.realm.wk || sim.realm.wk.n < n) command(sim, { type: "wkStart", n, nation: 0 }); const sn = SS.seasonNow(Date.now()); if (!sim.realm.ss || sim.realm.ss.n < sn) command(sim, { type: "ssStart", n: sn, nation: 0 }); }   // เล่นคนเดียว: เครื่องนี้เริ่มสัปดาห์เอง
   const th = WK.themeNow(sim); act.wk = th ? th.mods : null; act.mxK = (th && th.mods.mx) || 1;
+  if (!net && sim.realm) { const ek = emDue(Date.now()); if (ek > 0 && ek > (peril(sim).emK || 0)) command(sim, { type: "emGate", k: ek, nation: 0 }); }   // เล่นคนเดียว: เครื่องนี้เปิดเกตฉุกเฉินเอง
+  { const bm = NE.bmOn(Date.now()); if (bm !== !!act.bm) { act.bm = bm; if (me >= 0) { toast(bm ? `คืนจันทร์เลือดเริ่มแล้ว! ถึง 22:00 น. · มอนเลือดและดาเมจ ×${NE.BM.hp} · ประสบการณ์และวัตถุดิบ ×${NE.BM.xp} · มีโอกาส ${Math.round(NE.BM.relic * 100)}% ได้อุปกรณ์ล้ำค่า` : "คืนจันทร์เลือดจบแล้ว", bm ? "bad" : ""); if (bm) sfx("horn"); } } }
   if (wkFlushAt && (now > wkFlushAt || wkAcc >= 40)) wkFlush();
   if (now < wkBtnAt) return; wkBtnAt = now + 800; weekBtn();
   const w = WK.wkOf(sim); if (w && me >= 0 && wkSeen !== w.n) { wkSeen = w.n; if (String(localStorage.getItem("wkSeen")) !== String(w.n)) { localStorage.setItem("wkSeen", w.n); setTimeout(() => toast("กิจกรรมโลกสัปดาห์ใหม่เริ่มแล้ว · ดูได้ที่ปุ่มกิจกรรมในโหมดผู้กล้า"), 2200); } }
