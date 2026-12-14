@@ -8,6 +8,7 @@ import { T, passable, buildable } from "./world.js";
 import { steward, nextBuild, dailyBrain } from "./brain.js";
 import { dailyClimate, skyWalk } from "./climate.js";
 import { tread, dailyPaths } from "./paths.js";
+import { stepFires, stepFirefighter, dailyFire, hourlyFire } from "./fire.js";
 import { stepParty, partyCommand, antStart } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand } from "./region.js";
@@ -29,7 +30,7 @@ import { weekStart, weekCommand, wkFarm } from "./weekly.js";
 import { seasonStart, seasonCommand } from "./season.js";
 import { marketCommand } from "./market.js";
 import { cwarCommand, stepCwar, cwOpen } from "./cwar.js";
-import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, campsOn, HIRE_K, farmMul, knows, rulerRank, rankNeed, bound, win, mendB } from "./realm.js";
+import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, campsOn, HIRE_K, farmMul, knows, rulerRank, rankNeed, bound, win, mendB, wreck } from "./realm.js";
 import { stepRequests, dailyRequests, requestCommand } from "./requests.js";
 import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
 
@@ -549,6 +550,7 @@ function stepPerson(s, p, c, night) {
     releaseWork(s, p); if (!goTo(s, p, p.post, "ordered", 60000)) { p.post = -1; p.state = "idle"; }
   }
   if (p.state === "ordered") { if (follow(s, p, 1.8)) { p.state = "idle"; p.wait = 180; } return; }      // รีบเดินตามคำสั่ง ถึงแล้วยืนเฝ้า 3 ชั่วโมง
+  if (p.state === "fire") return stepFirefighter(s, API, p);      // ช่วยดับไฟ (fire.js) มาก่อนหนีและเข้านอน
   if (p.state === "flee") { if (follow(s, p, 1.5)) { p.state = "idle"; p.wait = 40; } return; }
   if (!p.cls && !p.undead && s.beasts.length && (s.t + p.id) % 6 === 0 && p.state !== "sleep" && flee(s, p, nat)) return;      // ชาวบ้านธรรมดาเจอสัตว์ประหลาดเข้าใกล้ วิ่งกลับเข้าเมือง
   const routine = !p.undead && !PATHS[p.nation].sleepless, hr = c.hour;
@@ -665,7 +667,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
+  dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
@@ -694,7 +696,7 @@ function stepCamps(s) {
     if (b.progress >= u.every) { b.progress = 0; nat.troops++; nat.gold -= hire; logEvent(s, nat.id, `${u.building}ผลิต${u.name}เพิ่ม 1 (รวม ${nat.troops})`); }
   }
 }
-const API = { command: (s, cmd) => command(s, cmd), inTerritory, wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
+const API = { command: (s, cmd) => command(s, cmd), inTerritory, wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, wreck: (s, nat, b) => wreck(s, API, nat, b), attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
 // เริ่มฤดูกาลใหม่: ทุกประเทศกลับไปเริ่มต้นพร้อมกัน เวลาเดินต่อ ผู้เล่นยังครองประเทศเดิม ทำเนียบผู้ชนะยังอยู่
 function resetSeason(s) {
   const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), gens = s.nations.map(q => q.gen), dirty = s.dirty, events = s.events;
@@ -717,6 +719,7 @@ export function step(s) {
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
   stepCwar(s, API);
+  stepFires(s, API); if (s.t % 60 === 30) hourlyFire(s, API);
   if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepHunters(s, API); stepGrand(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }

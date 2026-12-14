@@ -1875,7 +1875,7 @@ console.log("ผ่าน");
   console.log("ค่าสถานะใหม่ในการต่อสู้ ✔");
 }
 
-// ---------- ไฟไหม้จากคำสาปสายไฟ: อาคารแค่พัง ไม่หายจากแผนที่ เจ้าของกดซ่อมฟรี ----------
+// ---------- ไฟไหม้จากคำสาปสายไฟ: ไฟลุก ดับไม่ทันเป็นซาก (อาคารพัง ไม่หายจากแผนที่) เจ้าของกดซ่อมฟรี ----------
 {
   const w = generateWorld(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); };
   for (let i = 0; i < 1440 * 2; i++) step(s);
@@ -1885,12 +1885,15 @@ console.log("ผ่าน");
     const g0 = s.buildings.filter(b => b.nation === o.id && b.type === "gone").length;
     F.curseAt = 0; const r = command(s, { type: "curse", nation: 5, target: o.id }); tried++; if (!r.ok) continue;
     ok(s.buildings.filter(b => b.nation === o.id && b.type === "gone").length === g0, "ไฟไหม้ต้องไม่ทำให้อาคารหาย");
-    hit = s.buildings.find(b => b.nation === o.id && b.broken); ok(hit, "คำสาปไฟต้องทำให้อาคารพัง"); break;
+    hit = s.buildings.find(b => b.nation === o.id && b.fire); ok(hit, "คำสาปไฟต้องจุดไฟที่อาคาร");
+    hit.fire.hp = 1e6;                                   // ไฟแรงจนดับไม่ได้: ต้องไหม้วอดเป็นซาก (fire.js)
+    for (let i = 0; i <= 240 && !hit.broken; i++) { s.beasts.length = 0; step(s); }      // กันสัตว์ประหลาดมาตีอาคารพังก่อนไหม้วอด
+    ok(hit.broken && hit.ruin === "fire" && !hit.fire, "ดับไม่ทันต้องไหม้วอดเป็นซาก"); break;
   }
   ok(hit, `ทดสอบคำสาปไฟไม่ได้ (ลอง ${tried} ประเทศ)`);
   ok(s.bgrid[hit.y * w.n + hit.x] === hit.id, "อาคารที่ไฟไหม้ต้องยังอยู่บนแผนที่");
-  const r2 = command(s, { type: "repair", nation: hit.nation, building: hit.id }); ok(r2.ok && !hit.broken, "ซ่อมอาคารที่ไฟไหม้ฟรีไม่ได้ " + r2.error);
-  console.log("ไฟไหม้: อาคารแค่พัง ซ่อมฟรีได้ ✔");
+  const r2 = command(s, { type: "repair", nation: hit.nation, building: hit.id }); ok(r2.ok && !hit.broken && !hit.ruin, "ซ่อมอาคารที่ไฟไหม้ฟรีไม่ได้ " + r2.error);
+  console.log("ไฟไหม้: ดับไม่ทันเป็นซาก ซ่อมฟรีได้ ✔");
 }
 
 // ---------- คำสั่งที่หน้าจอส่งต้องอยู่ใน ALLOWED ของเซิร์ฟเวอร์ (ไม่งั้นเล่นออนไลน์แล้วเซิร์ฟเวอร์ทิ้งคำสั่งเงียบ ๆ เช่น loot/salvage เคยหลุด) ----------

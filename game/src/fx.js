@@ -214,6 +214,7 @@ export function createFxLayer() {
       if (!shade.beds) { shade.beds = SHADE_BED.map(d => new Live(d.mod, d.opts)); shade.wisp = new Live(SHADE_WISP.mod, SHADE_WISP.opts); }
       shade.used = true; return shade;
     },
+    blaze() { return fire; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
     burst(x, y) { if (bursts.length < (this.cap < 40 ? 5 : 12)) bursts.push({ x, y, live: new Live(poof) }); },
     bursts, actions, cap: 40, slow: 1,             // cap/slow: ตัวคุมความลื่นปรับตอนเครื่องตามไม่ทัน
     // เอฟเฟกต์ต่อสู้: scale = พิกเซลจอต่อพิกเซลเอฟเฟกต์ (คูณกับขนาดช่อง), ang = หมุนตามทิศที่ฟัน

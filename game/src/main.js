@@ -17,6 +17,8 @@ import * as LGD from "./legend.js";
 import * as WLV from "./wlevel.js";
 import * as EX from "./extra.js";
 import { skyOf, SKY } from "./climate.js";
+import { g5, g5Key, g5Hall, g5Site } from "./g5art.js";
+import { FIRE } from "./fire.js";
 import { createJuice } from "./juice.js";
 import { sysInit, bossBar, sysLevel, sysLow, sysTodo, sysNation, crestUrl } from "./sysui.js";
 setInterval(() => sysNation(typeof me === "number" && me >= 0 && NATIONS[me] ? NATIONS[me].color : null, me), 400);
@@ -275,10 +277,19 @@ function draw(c) {
     for (const p of sim.people) { if (!p.alive) continue; byId.set(p.id, p); if (p.home < 0) continue; if (p.state === "sleep") sleepers.set(p.home, (sleepers.get(p.home) || 0) + 1); else { awake.add(p.home); if (p.state === "eat") eating.add(p.home); } }
     town = { sim, cam, dpr, now: performance.now(), hour: c.hour, season, night, roads, hero: act.hero || null, sel, awake, eating, sleepers, byId, raided: new Set(sim.beasts.map(b => b.target)) }; life.clear(); life.setFest(sim); }
   // วางภาพโดยยึดกึ่งกลางขอบล่างไว้ที่จุด (wx, wy) ของโลก
-  const stamp = (im, sx, sw, wx, wy) => {
-    const w = Math.round(sw * k), h = Math.round(im.height * k), px = Math.round(cam.x + wx * s - w / 2), py = Math.round(cam.y + wy * s - h);
+  const stamp = (im0, sx, sw, wx, wy) => {
+    const im = ruinNow ? ruinOf(im0) : im0, w = Math.round(sw * k), h = Math.round(im.height * k), px = Math.round(cam.x + wx * s - w / 2), py = Math.round(cam.y + wy * s - h);
     ctx.drawImage(im, sx, 0, sw, im.height, px, py, w, h);
     if (season === 3) ctx.drawImage(snowCap(im, sx, sw), 0, 0, sw, im.height, px, py, w, h);      // หน้าหนาว: หิมะเกาะหลังคา
+    return [px, py, w, h];
+  };
+  // อาคารจาก gonna5: ยึดกลางฐาน (ox, oy) ไว้ที่จุด (wx, wy) ของโลก · ไฟหน้าต่างตอนกลางคืนจาก lights ของภาพ
+  const g5put = (a, wx, wy, lightsOn) => {
+    const w = Math.round(a.w * k), h = Math.round(a.h * k), px = Math.round(cam.x + wx * s - a.ox * k), py = Math.round(cam.y + wy * s - a.oy * k);
+    const cv = ruinNow ? ruinOf(a.cv) : a.cv; ctx.drawImage(cv, px, py, w, h);
+    if (season === 3) ctx.drawImage(snowCap(cv, 0, a.w), 0, 0, a.w, a.h, px, py, w, h);
+    if (ruinNow) return [px, py, w, h];
+    if (lightsOn && night > 0.2) for (const L of a.lights) { const r = Math.max(1, Math.sqrt(L.n)); lights.push([px + (a.ox + L.x - r / 2) * k, py + (a.oy + L.y - r / 2) * k, r * k, r * k]); }
     return [px, py, w, h];
   };
   for (const b of sim.buildings) {
@@ -319,10 +330,12 @@ function draw(c) {
       if (e.p) { if (e.p === act.hero) { if (act.dashT > 0 || act.sprint) heroTrail(e.p); if (act.buff.stealth > 0 || act.buff.vanish > 0) ctx.globalAlpha = 0.35; drawHero(e.p, act); ctx.globalAlpha = 1; } else if (e.p.controlled && e.p.cls) drawHero(e.p, remoteHero(e.p)); else { drawPerson(e.p, walk); if (e.p.life !== undefined || e.p.atk) lifeBar(e.p); if (e.p.champ) { const px = SX(e.p.x), py = SY(e.p.y - 1.25), r = Math.max(3, cam.s / 6); ctx.fillStyle = "#000"; ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = "#ffd24a"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); ctx.fillStyle = sim.nations[e.p.nation].color; ctx.fillRect(px - r / 2, py - r / 2, r, r); } } }
       else if (e.m) drawMonster(e.m, e.ally);
       else if (e.cv) drawCaravan(e.cv, e.envoy);
-      else if (e.nat) lit(stamp(art.nations[e.nat.id].castle, 0, CASTLE.w, e.nat.cx + 0.5, e.nat.cy + 1.6), CASTLE.win);
+      else if (e.nat) { const a = g5(g5Hall(e.nat.clv), e.nat.color); if (a) g5put(a, e.nat.cx + 0.5, e.nat.cy + 1.1, true); else lit(stamp(art.nations[e.nat.id].castle, 0, CASTLE.w, e.nat.cx + 0.5, e.nat.cy + 1.6), CASTLE.win); }
       else {
-        const b = e.b, A = art.nations[b.nation];
-        if (b.type === "site") stamp(art.site, Math.min(2, Math.floor(b.progress / BUILD[b.kind].work * 3)) * 30, 30, b.x + 0.5, b.y + 1.05);
+        const b = e.b, A = art.nations[b.nation]; ruinNow = !!b.broken;
+        const gk = b.type === "site" ? g5Site(b.progress / BUILD[b.kind].work) : b.town ? "hall2" : g5Key(b, lv(b)), ga = gk && g5(gk, sim.nations[b.nation].color);
+        if (ga) g5put(ga, b.x + 0.5, b.y + 0.75, b.type === "house" ? !town || town.awake.has(b.id) : b.type !== "site");
+        else if (b.type === "site") stamp(art.site, Math.min(2, Math.floor(b.progress / BUILD[b.kind].work * 3)) * 30, 30, b.x + 0.5, b.y + 1.05);
         else if (b.town) stamp(frontierArt("town", sim.nations[b.nation].color), 0, 48, b.x + 0.5, b.y + 1.05);
         else { let at; const col = sim.nations[b.nation].color, T = (im, kind, v) => tierArt(im, kind, lv(b), col, v), put = im => stamp(im, 0, im.width, b.x + 0.5, b.y + 1.05);   // อัปเกรดแล้วรูปร่างอาคารโตขึ้นตามขั้น (tierart.js)
           if (FRONT.has(b.type)) put(fineArt(artKind(b), col, lv(b)) || T(frontierArt(artKind(b), col), artKind(b)));
@@ -331,7 +344,7 @@ function draw(c) {
           else if (b.type === "wonder") at = stamp(A.wonder, 0, WONDER.w, b.x + 0.5, b.y + 1.05);
           else if (A.eco[b.type]) put(T(A.eco[b.type], b.type));
           else { const v = b.id % HOUSE.n, im = T(A.house[v], "house", v); at = put(im); if (!town || town.awake.has(b.id)) lit(at, im.win || HOUSE.win); } }   // บ้านที่ทุกคนหลับแล้วปิดไฟ
-        if (b.type !== "site") badge(b);
+        ruinNow = false; if (b.type !== "site") badge(b);
       }
     }
   }
@@ -362,6 +375,11 @@ function draw(c) {
       if (a) { used.add(a.live); put(a.live, nat.cx + 3.6, nat.cy + 2.0, a.scale); }
     }
     for (const b of fxl.bursts) put(b.live, b.x + 0.5, b.y + 0.9, 0.45);
+    for (const id of sim.realm.fires || []) {       // อาคารที่กำลังไหม้ (fire.js): เปลวไฟโตตามความแรง ไฟแรงมีเปลวที่สองบนหลังคา
+      const b = sim.buildings[id]; if (!b || !b.fire || !vis(b.x, b.y, 3) || (b.nation !== me && !watched(b.x, b.y))) continue;
+      const L = fxl.blaze().live, q = b.fire.hp / FIRE.max; used.add(L);
+      put(L, b.x + 0.7, b.y + 0.35, 0.26 + q * 0.22); if (q > 0.5) put(L, b.x + 0.2, b.y + 0.05, 0.2 + q * 0.15);
+    }
     for (const f of fxl.actions) {                // เอฟเฟกต์ต่อสู้ หมุนตามทิศที่ฟัน
       const q = f.scale * s / 16, L = f.live;
       ctx.save(); ctx.translate(Math.round(cam.x + f.x * s), Math.round(cam.y + f.y * s)); ctx.rotate(f.ang);
@@ -505,6 +523,28 @@ const pings = [];                          // หมุดบนแผนที�
 // ป้ายบนอาคาร: ระดับ (จุดทอง) และความเสียหายจากการถูกล้อม (หลอดเลือดกับควัน)
 // หิมะเกาะ: ทุกพิกเซลทึบที่ข้างบนโปร่งใส (ขอบบนหลังคา ชายคา ยอดเสา) ทาขาว คำนวณครั้งเดียวต่อรูป
 const snowCache = new Map();
+// ซากอาคาร: ส่วนบนพังหายเป็นแนวขรุขระ ที่เหลือไหม้ดำ มีถ่านแดงตามรอยหัก (ใช้กับอาคาร b.broken ทุกชนิด)
+let ruinNow = false;
+const ruinCache = new WeakMap();
+function ruinOf(im) {
+  let c = ruinCache.get(im); if (c) return c;
+  const w = im.width, h = im.height; c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); g.drawImage(im, 0, 0); const img = g.getImageData(0, 0, w, h), d = img.data;
+  let top = h, bot = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 200) { if (y < top) top = y; if (y > bot) bot = y; }
+  const cut = top + (bot - top) * 0.5;
+  for (let x = 0; x < w; x++) {
+    const jag = cut + ((x * 7919 + 13) % 7) - 3 + Math.round(Math.sin(x * 0.7) * 2);
+    for (let y = 0; y < h; y++) {
+      const i = (y * w + x) * 4; if (d[i + 3] < 200) continue;              // เงาโปร่งแสงเก็บไว้
+      if (y < jag) { d[i + 3] = 0; continue; }
+      const r = (x * 31 + y * 17) % 23, ember = y < jag + 2 && r < 4;
+      if (ember) { d[i] = 255; d[i + 1] = 110 + r * 20; d[i + 2] = 30; continue; }
+      const soot = r < 6 ? 0.6 : 1;
+      d[i] = (d[i] * 0.34 + 16) * soot; d[i + 1] = (d[i + 1] * 0.3 + 13) * soot; d[i + 2] = (d[i + 2] * 0.28 + 12) * soot;
+    }
+  }
+  g.putImageData(img, 0, 0); ruinCache.set(im, c); return c;
+}
 function snowCap(im, sx, sw) {
   let m = snowCache.get(im); if (!m) snowCache.set(im, m = new Map()); let c = m.get(sx); if (c) return c;
   c = document.createElement("canvas"); c.width = sw; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, sx, 0, sw, im.height, 0, 0, sw, im.height);
@@ -524,9 +564,10 @@ function badge(b) {
   }
   if (b.broken) {                                    // พัง: ทับเงามืด ไม้คานไขว้ และป้าย "พัง" (เจ้าของซ่อมฟรี)
     const x0 = cam.x + (b.x - 0.1) * s, y0 = cam.y + (b.y - 0.9) * s, w = s * 1.2, h = s * 1.95;
-    ctx.fillStyle = "rgba(20,14,10,.5)"; ctx.fillRect(x0, y0, w, h);
-    ctx.strokeStyle = "#6a4a2a"; ctx.lineWidth = Math.max(2, s * 0.12); ctx.beginPath(); ctx.moveTo(x0 + w * 0.1, y0 + h * 0.35); ctx.lineTo(x0 + w * 0.9, y0 + h * 0.85); ctx.moveTo(x0 + w * 0.9, y0 + h * 0.35); ctx.lineTo(x0 + w * 0.1, y0 + h * 0.85); ctx.stroke();
-    if (s >= 10 * dpr) { ctx.font = `bold ${Math.max(9 * dpr, Math.round(s * 0.34))}px system-ui`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.strokeText("พัง", px, y0 + h * 0.3); ctx.fillStyle = b.nation === me ? "#ffd27a" : "#ff8a7a"; ctx.fillText("พัง", px, y0 + h * 0.3); }
+    if (b.type === "farm") { ctx.fillStyle = "rgba(20,14,10,.5)"; ctx.fillRect(x0, y0, w, h); }   // อาคารอื่นวาดเป็นซาก (ruinOf) แล้ว
+    if (b.type === "farm") ctx.strokeStyle = "#6a4a2a"; ctx.lineWidth = Math.max(2, s * 0.12); ctx.beginPath(); ctx.moveTo(x0 + w * 0.1, y0 + h * 0.35); ctx.lineTo(x0 + w * 0.9, y0 + h * 0.85); ctx.moveTo(x0 + w * 0.9, y0 + h * 0.35); ctx.lineTo(x0 + w * 0.1, y0 + h * 0.85); if (b.type === "farm") ctx.stroke();
+    const lb = b.ruin === "fire" ? "ซาก" : "พัง";
+    if (s >= 10 * dpr) { ctx.font = `bold ${Math.max(9 * dpr, Math.round(s * 0.34))}px system-ui`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.strokeText(lb, px, y0 + h * 0.3); ctx.fillStyle = b.nation === me ? "#ffd27a" : "#ff8a7a"; ctx.fillText(lb, px, y0 + h * 0.3); }
   }
   if (b.hp !== undefined) {
     const bw = s * 1.6, k = Math.max(0, b.hp / bldMaxHp(sim.nations[b.nation], b)), y = cam.y + (b.y + 1.15) * s;
@@ -3461,7 +3502,7 @@ function renderCard(force) {
       : b.type === "farm" ? `พืชโต ${Math.floor(b.growth)}%${b.worker ? " · มีคนดูแล" : " · ว่าง"}` : b.type === "camp" ? `${PATHS[b.nation].unit.building} · มี${PATHS[b.nation].unit.name} ${nat.troops} หน่วย · หน่วยถัดไป ${Math.floor(b.progress / PATHS[b.nation].unit.every * 100)}%` : BUILD[b.kind].desc + (["quarry", "mine", "smith", "healer", "market"].includes(b.type) ? (b.on > sim.t - 60 ? " · มีคนประจำ กำลังผลิต" : " · ไม่มีคนประจำ หยุดผลิต (กลางคืนและช่วงพัก)") : b.type === "house" ? ` · อยู่ ${sim.people.filter(q => q.home === b.id).length}/${houseCap(b)} คน` : "");
     const mineB = b.nation === me, upg = mineB && UPGRADABLE[b.type] && lv(b) < 3, c = upg ? upCost(b) : null;
     html = head(nat.color, name, `ของ${nat.name}`) + `<dl>${st("สถานะ", detail, null, true)}
-      ${b.broken ? st("สภาพ", "พัง · หยุดทำงานจนกว่าจะซ่อม (ซ่อมฟรี)", "hold", true) : ""}
+      ${b.broken ? st("สภาพ", `${b.ruin === "fire" ? "ซากไฟไหม้" : "พัง"} · หยุดทำงานจนกว่าจะซ่อม (ซ่อมฟรี)`, "hold", true) : ""}${b.fire ? st("สภาพ", `ไฟไหม้! ความแรง ${b.fire.hp} · ชาวบ้านกำลังดับ · อีก ${Math.ceil(b.fire.burn / 60)} ชั่วโมงจะไหม้วอด`, "hold", true) : ""}
       ${UPGRADABLE[b.type] ? st("ระดับ", `${stars(lv(b))} ${lv(b)}/3`, "up") + st("ความทนทาน", b.broken ? "พัง" : b.hp === undefined ? "สมบูรณ์" : `${Math.round(b.hp)}/${bldMaxHp(nat, b)}`, "hold") : ""}
       ${upg ? st("ระดับถัดไป", UPTEXT[b.type], null, true) + `<div class="wide" title="ค่าอัปเกรด"><dt>ค่าอัปเกรด</dt><dd class="cost">${costChips(c)}</dd></div>` : ""}</dl>`;
     let why = "";

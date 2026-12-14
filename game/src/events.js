@@ -7,7 +7,8 @@ import { loot, armsBonus } from "./economy.js";
 import { vetBonus, gainVet, returnUnit, unitBonus, guardPower, guardXp, aidPower, moodAll, leagued } from "./society.js";
 import { passable } from "./world.js";
 import { threat, raidLvl, hasSiege } from "./frontier.js";
-import { siegeHit, stepWorldBoss, recountCap, warMul, troopCap, wreck } from "./realm.js";
+import { siegeHit, stepWorldBoss, recountCap, warMul, troopCap } from "./realm.js";
+import { startFire, isFlammable } from "./fire.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
 const DAY = CFG.DAY;
@@ -89,11 +90,11 @@ const HANDLERS = {
   },
   fire(s, api, nat) {
     if (nat.id === 5) return false;                 // สายไฟ: สิ่งก่อสร้างไม่ไหม้
-    const c = s.buildings.filter(b => b.nation === nat.id && !b.broken && (b.type === "house" || b.type === "farm" || b.type === "store"));
+    const c = s.buildings.filter(b => b.nation === nat.id && isFlammable(b) && !b.fire && (b.type === "house" || b.type === "farm" || b.type === "store"));
     if (c.length < 3) return false;
     const b = c[Math.floor(api.rand(s) * c.length)], name = { house: "บ้าน", farm: "ไร่", store: "โกดัง" }[b.type];
-    wreck(s, api, nat, b);                          // ไฟไหม้แค่ทำให้พัง ไม่หายจากแผนที่ เจ้าของกดซ่อมฟรี
-    news(s, nat, "fire", `${name}หลังหนึ่งถูกไฟไหม้จนพัง (กดซ่อมฟรีได้)`, b.x, b.y);
+    startFire(s, b);                                // ไฟลุก (fire.js): ชาวบ้านมาช่วยดับ ดับไม่ทันจะลามและไหม้วอดเป็นซาก
+    news(s, nat, "fire", `ไฟลุกที่${name}หลังหนึ่ง! ชาวบ้านกำลังช่วยกันดับ ถ้าไม่ทันไฟจะลามไปหลังข้าง ๆ`, b.x, b.y);
   },
   plague(s, api, nat) { if (nat.id === 3 || nat.pop < 10 || nat.plague > s.t) return false; nat.plague = s.t + 3 * DAY; news(s, nat, "plague", "โรคร้ายแพร่ในเมือง 3 วัน ผู้คนล้มป่วยและอาจเสียชีวิต"); },
   raid(s, api, nat, year) {
@@ -226,14 +227,14 @@ export function castCurse(s, api, from, to) {
     case "ice": { const d = Math.max(1, Math.round(2 * k)); to.frost = s.t + d * DAY; return tell(`อากาศหนาวจัดผิดฤดู ไร่หยุดโต ${d} วัน`); }
     case "fire": {
       if (to.id === 5) return "สิ่งก่อสร้างของสายไฟไม่ไหม้";
-      const c2 = s.buildings.filter(b => b.nation === to.id && !b.broken && (b.type === "house" || b.type === "farm" || b.type === "store")); if (!c2.length) return "ไม่มีอะไรให้เผา";
+      const c2 = s.buildings.filter(b => b.nation === to.id && isFlammable(b) && !b.fire && (b.type === "house" || b.type === "farm" || b.type === "store")); if (!c2.length) return "ไม่มีอะไรให้เผา";
       let at = null;
       const burn = Math.max(1, Math.round(2 * k)); let burned = 0;
       for (let q = 0; q < burn && c2.length; q++) {
         const b = c2.splice(Math.floor(api.rand(s) * c2.length), 1)[0];
-        wreck(s, api, to, b); at = b; burned++;       // พังแต่ไม่หาย เจ้าของซ่อมฟรี
+        startFire(s, b); at = b; burned++;            // จุดไฟ (fire.js): ดับไม่ทันจะลามและไหม้วอดเป็นซาก
       }
-      return tell(`ไฟลุกไหม้สิ่งก่อสร้างพังไป ${burned} หลัง (เจ้าของกดซ่อมฟรีได้)`, at.x, at.y);
+      return tell(`ไฟลุกขึ้นพร้อมกัน ${burned} จุด ถ้าดับไม่ทันจะลามและไหม้วอดเป็นซาก`, at.x, at.y);
     }
     case "dragon": { const d = Math.max(1, Math.round(2 * k)); to.fear = s.t + d * DAY; for (const p of s.people) if (p.nation === to.id && !p.controlled) p.wait = Math.max(p.wait, Math.round(720 * k)); return tell(`เงามังกรบินวนเหนือเมือง ผู้คนหวาดกลัว หยุดงาน ${Math.round(12 * k)} ชั่วโมง และไม่มีเด็กเกิด ${d} วัน`); }
   }

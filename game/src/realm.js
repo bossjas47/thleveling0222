@@ -288,7 +288,7 @@ export function wreck(s, api, nat, b) {
 }
 export function mendB(s, nat, b) {              // ซ่อมฟรี เต็มหลอดทันที
   if (!b || b.nation !== nat.id || b.type === "gone" || (!b.broken && b.hp === undefined)) return false;
-  delete b.broken; delete b.hp; recountCap(s, nat); s.events.push({ type: "build", x: b.x, y: b.y }); return true;
+  delete b.broken; delete b.hp; delete b.ruin; delete b.fire; recountCap(s, nat); s.events.push({ type: "build", x: b.x, y: b.y }); return true;
 }
 export function raze(s, api, nat, b) {
   for (const p of s.people) if (p.bld === b.id) { api.release(s, p); p.state = "idle"; }
