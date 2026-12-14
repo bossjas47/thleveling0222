@@ -9,6 +9,7 @@ import { steward, nextBuild, dailyBrain } from "./brain.js";
 import { dailyClimate, skyWalk } from "./climate.js";
 import { tread, dailyPaths } from "./paths.js";
 import { stepFires, stepFirefighter, dailyFire, hourlyFire } from "./fire.js";
+import { goAway, comeBack, awayCount } from "./away.js";
 import { stepParty, partyCommand, antStart } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand } from "./region.js";
@@ -505,7 +506,7 @@ export function slay(s, id, cause) { const p = s.people.find(q => q.id === id); 
 function kill(s, p, cause) {
   if (!p.alive) return;
   releaseWork(s, p);
-  p.alive = false; p.cause = cause;
+  p.alive = false; p.cause = cause; if (!p.undead) awayCount(s.nations[p.nation], "died");
   const nat = s.nations[p.nation];
   if (p.spouse) { const sp = s.people.find(q => q.id === p.spouse); if (sp) sp.spouse = 0; }
   if (p.undead) return;
@@ -607,7 +608,7 @@ function stepPerson(s, p, c, night) {
         if (!b || b.type !== "site") { releaseWork(s, p); p.state = "idle"; break; }
         b.progress += TRAITS[p.trait].work * workRate(s, p, c.season) * (PATHS[p.nation].build || 1);
         if (b.progress >= BUILD[b.kind].work) {
-          b.type = b.kind; b.progress = 0;
+          b.type = b.kind; b.progress = 0; awayCount(nat, "built");
           if (b.kind === "town") { b.type = "store"; b.town = true; }      // เมืองรองทำหน้าที่โกดังด้วย และขยายเขตแดนกว้างกว่า
           if (b.kind === "house") recountCap(s, nat);
           if (b.kind === "wonder") win(s, API, nat, "สร้างมหาวิหารสำเร็จ");
@@ -652,7 +653,7 @@ function daily(s) {
       if (w.sex !== "F" || !adult(w)) continue;
       if (w.pregnantUntil && w.pregnantUntil <= s.t) {
         w.pregnantUntil = 0;
-        const baby = addPerson(s, nat.id, w.x, w.y, rand(s) < 0.5 ? "M" : "F", s.t, w.id, w.spouse);
+        const baby = addPerson(s, nat.id, w.x, w.y, rand(s) < 0.5 ? "M" : "F", s.t, w.id, w.spouse); awayCount(nat, "born");
         { const fa = w.spouse ? s.people.find(q => q.id === w.spouse) : null; baby.hr = inheritRank(baby.id, hRank(w), fa ? hRank(fa) : undefined, rand(s)); }      // สืบทอดแรงค์ฮันเตอร์จากพ่อแม่
         nat.births++; pop++;
         logEvent(s, nat.id, `${w.name} ให้กำเนิด ${baby.name}`);
@@ -805,10 +806,11 @@ export function command(s, cmd) {
     }
     case "join":                                     // ผู้เล่นเข้าปกครองประเทศ / ออนไลน์-ออฟไลน์
       nat.player = true; nat.online = cmd.online !== false;
+      if (nat.online) comeBack(s, nat); else goAway(s, nat);      // รายงานตอนกลับมา (away.js)
       if (nat.dormant) awaken(s, nat);
       return { ok: true };
     case "leave":                                    // ผู้เล่นสละประเทศ (ไปเลือกสายอื่น): ประเทศกลับไปปกครองตัวเอง
-      nat.player = false; nat.online = false;
+      nat.player = false; nat.online = false; delete nat.away; delete nat.awayRep;
       for (const q of s.people) if (q.nation === nat.id && q.controlled) q.controlled = false;
       return { ok: true };
     case "comeback": {                               // ของชดเชยผู้เล่นเก่าหลังโลกถูกรีเซ็ต: หน่วยพิเศษ 3 และเสบียงตั้งตัว

@@ -4,7 +4,8 @@ import * as HU from "./hunters.js";
 import { initAdmin } from "./admin.js";
 import * as PR from "./price.js";
 import { ANT_AT, VERSION, WHATS_NEW, CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
-import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
+import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank, CITY } from "./realm.js";
+import { awayLen } from "./away.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
 import { buildSprites, TOOL, DECOR, villagerFrame, VIL } from "./sprites.js";
@@ -3631,6 +3632,7 @@ function renderUI(c) {
   { const e = $("enter"), d = me >= 0 && !act.hero && $("pick").style.display === "none" ? "block" : "none"; if (e.style.display !== d) e.style.display = d; if ($("bSel").style.display !== d) { $("bSel").style.display = d; squadBar(); } }
   layoutStage();
   if (me >= 0 && sim.t - seenAt >= 60) { seenAt = sim.t; seenSave(); }
+  repCheck();
 }
 let seenAt = 0;
 
@@ -3842,19 +3844,38 @@ function seasonReset() {
 // สรุป "ตอนคุณไม่อยู่": จำสถานะล่าสุดไว้ในเครื่อง กลับมาแล้วเทียบให้ดู
 const seenKey = () => `seven-seen:${net ? net.room : "solo"}:${me}`;
 function seenSave() { if (me < 0) return; const nat = sim.nations[me]; try { localStorage.setItem(seenKey(), JSON.stringify({ t: sim.t, season: sim.realm.season, pop: nat.pop, gold: Math.floor(nat.gold), food: Math.round(nat.food), troops: nat.troops, bld: sim.buildings.reduce((a, b) => a + (b.nation === me && b.type !== "gone" && b.type !== "site"), 0), renown: nat.renown })); } catch { /* ไม่มีที่เก็บ */ } }
+// ฤดูกาลใหม่เริ่มระหว่างที่ไม่อยู่ (โลกเริ่มใหม่ รายงานของ away.js หายไปด้วย): บอกจากค่าที่จำไว้ในเครื่อง
 function awayReport() {
   let o = null; try { o = JSON.parse(localStorage.getItem(seenKey()) || "null"); } catch { /* ไม่มีที่เก็บ */ }
   seenSave();
-  if (!o || sim.t - o.t < 6 * 60) return;
-  const nat = sim.nations[me], d = (a, b) => `${a} → <b>${b}</b>`, days = ((sim.t - o.t) / CFG.DAY).toFixed(1);
-  const bld = sim.buildings.reduce((a, b) => a + (b.nation === me && b.type !== "gone" && b.type !== "site"), 0);
+  if (o && o.season !== sim.realm.season) choose("ตอนคุณไม่อยู่", `ฤดูกาลที่ ${sim.realm.season} เริ่มไปแล้ว`, [{ html: `<b>ฤดูกาลใหม่</b><span>ทุกประเทศเริ่มต้นใหม่พร้อมกัน</span>`, off: true, fn: () => {} }, { html: "<b>เข้าเมือง</b>", fn: () => {} }]);
+}
+// รายงานตอนกลับมาจากออฟไลน์ (away.js): โลกสรุปไว้ใน nat.awayRep ตอนกลับมาออนไลน์ แสดงครั้งเดียวต่อรายงาน
+const repKey = () => `seven-rep:${net ? net.room : "solo"}:${me}`;
+function repCheck() {
+  if (me < 0 || !started || act.hero || act.cave) return;
+  const R = sim.nations[me].awayRep; if (!R) return;
+  let last = -1; try { last = +(localStorage.getItem(repKey()) || -1); } catch { /* ไม่มีที่เก็บ */ }
+  if (last === R.to || $("pick").style.display !== "none") return;
+  try { localStorage.setItem(repKey(), String(R.to)); } catch { /* ไม่มีที่เก็บ */ }
+  showAwayRep(R);
+}
+function showAwayRep(R) {
+  const B = R.before, N = R.now, sg = v => (v > 0 ? `+${v}` : `${v}`);
+  const ch = k => `${B[k]}\u00a0→\u00a0${N[k]}${N[k] !== B[k] ? `\u00a0(${sg(N[k] - B[k])})` : ""}`;
+  const row = (html, span) => ({ html: `<b>${html}</b><span>${span}</span>`, off: true, fn: () => {} });
   const items = [];
-  if (o.season !== sim.realm.season) items.push({ html: `<b>ฤดูกาลใหม่</b><span>ฤดูกาลที่ ${sim.realm.season} เริ่มไปแล้ว ทุกประเทศเริ่มต้นใหม่</span>`, off: true, fn: () => {} });
-  else items.push({ html: `<b>${ic("pop")}ประชากร ${d(o.pop, nat.pop)}</b><span>${ic("gold")}ทอง ${d(o.gold, Math.floor(nat.gold))} · ${ic("food")}อาหาร ${d(o.food, Math.round(nat.food))}</span>`, off: true, fn: () => {} },
-    { html: `<b>${ic("city")}สิ่งก่อสร้าง ${d(o.bld, bld)}</b><span>${ic("troop")}หน่วยพิเศษ ${d(o.troops, nat.troops)} · ${ic("crown")}บารมี ${d(o.renown || 0, nat.renown)}</span>`, off: true, fn: () => {} });
-  for (const x of sim.news.filter(x => x.nation === me && x.t > o.t).slice(-5).reverse()) items.push({ html: `<b style="color:${x.tone === "bad" ? "#ff9a8a" : "#b9e6a8"}">${x.title}</b><span>${x.text}</span>`, off: true, fn: () => {} });
+  if (N.clv > B.clv) items.push(row(`${ic("crown")}เลื่อนขั้นเป็น${CITY[N.clv - 1].name}`, `จาก${CITY[B.clv - 1].name}`));
+  items.push(row(`${ic("pop")}ประชากร ${ch("pop")}`, `เกิด ${R.born} · ตาย ${R.died}`));
+  items.push(row(`${ic("build")}อาคาร ${ch("bld")}`, `สร้างเสร็จ ${R.built}${N.ruin ? ` · พัง ${N.ruin} (ซ่อมฟรี)` : ""}`));
+  items.push(row(`${ic("food")}อาหาร ${ch("food")}`, `${ic("wood")}ไม้ ${ch("wood")}`));
+  items.push(row(`${ic("gold")}ทอง ${ch("gold")}`, `${ic("stone")}หิน ${ch("stone")} · เหล็ก ${ch("iron")}`));
+  items.push(row(`${ic("troop")}หน่วยพิเศษ ${ch("troops")}`, `${ic("crown")}บารมี ${ch("renown")}`));
+  const log = R.log.slice(-8).reverse();
+  for (const x of log) items.push({ html: `<b style="color:${x.tone === "bad" ? "#ff9a8a" : x.tone === "good" ? "#b9e6a8" : "inherit"}">${esc(x.title)}</b><span>วันที่ ${Math.floor(x.t / CFG.DAY) + 1} · ${esc(x.text)}</span>`, off: true, fn: () => {} });
   items.push({ html: "<b>เข้าเมือง</b>", fn: () => {} });
-  choose("ตอนคุณไม่อยู่", `ผ่านไป ${days} วันในเกม`, items);
+  const bad = R.log.filter(x => x.tone === "bad").length;
+  choose("ตอนคุณไม่อยู่", `ไม่อยู่ ${awayLen(R)} · ประชากร ${sg(N.pop - B.pop)} คน · ${R.log.length ? `ข่าวสำคัญ ${R.log.length} เรื่อง (ร้าย ${bad})` : "ไม่มีเรื่องสำคัญ"}`, items);
 }
 let started = false;
 function begin() { if (started) return; started = true; sim.events.length = 0; requestAnimationFrame(frame); }

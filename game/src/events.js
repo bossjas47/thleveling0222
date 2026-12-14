@@ -9,6 +9,7 @@ import { passable } from "./world.js";
 import { threat, raidLvl, hasSiege } from "./frontier.js";
 import { siegeHit, stepWorldBoss, recountCap, warMul, troopCap } from "./realm.js";
 import { startFire, isFlammable } from "./fire.js";
+import { awayNews } from "./away.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
 const DAY = CFG.DAY;
@@ -36,7 +37,7 @@ const KEYS = Object.keys(EVENTS);
 
 export function news(s, nat, key, text, x = nat.cx, y = nat.cy, title = EVENTS[key].title, tone = EVENTS[key].tone) {
   const item = { t: s.t, nation: nat.id, key, title, text, tone, x, y };
-  s.news.push(item); if (s.news.length > 80) s.news.shift();
+  s.news.push(item); if (s.news.length > 80) s.news.shift(); awayNews(nat, item);
   s.events.push({ type: "news", item });
 }
 
