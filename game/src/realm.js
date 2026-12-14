@@ -60,34 +60,36 @@ export const UPTEXT = { house: "อยู่ได้เพิ่ม 2 คน", 
    goal.test คืน [ตอนนี้, เป้า] · eat: true = เฉพาะเผ่าที่กินอาหาร (ต้องการน้ำและไร่) · eat: false = เป้าแทนของเผ่าที่ไม่กิน */
 export const CITY = [
   { name: "หมู่บ้าน", goals: [
-    { desc: "ประชากร 15 คน", test: (s, n) => [n.pop, 15] },
-    { desc: "บ่อน้ำ 1 บ่อ", eat: true, test: (s, n, c) => [c.well, 1] },
-    { desc: "ไร่ 4 แปลง", eat: true, test: (s, n, c) => [c.farm, 4] },
-    { desc: "เหมืองหิน 1 แห่ง", eat: false, test: (s, n, c) => [c.quarry, 1] },
-    { desc: "ค่ายประจำสาย 1 แห่ง", eat: false, test: (s, n, c) => [c.camp, 1] },
-    { desc: "บ้าน 4 หลัง", test: (s, n, c) => [c.house, 4] },
+    { desc: "ประชากร 15 คน", hint: "มีบ้านว่าง อาหารและน้ำพอ คนจะมีลูกและย้ายเข้ามาเอง", go: "city:new", test: (s, n) => [n.pop, 15] },
+    { desc: "บ่อน้ำ 1 บ่อ", hint: "สร้างบ่อน้ำใกล้บ้าน", go: "city:new", eat: true, test: (s, n, c) => [c.well, 1] },
+    { desc: "ไร่ 4 แปลง", hint: "สร้างไร่ หรือเปิด \"สร้างบ้านและไร่เอง\"", go: "city:new", eat: true, test: (s, n, c) => [c.farm, 4] },
+    { desc: "เหมืองหิน 1 แห่ง", hint: "สร้างเหมืองหินบนพื้นที่มีหิน", go: "city:new", eat: false, test: (s, n, c) => [c.quarry, 1] },
+    { desc: "ค่ายประจำสาย 1 แห่ง", hint: "สร้างค่ายประจำสาย", go: "city:new", eat: false, test: (s, n, c) => [c.camp, 1] },
+    { desc: "บ้าน 4 หลัง", hint: "สร้างบ้าน", go: "city:new", test: (s, n, c) => [c.house, 4] },
   ] },
   { name: "ตำบล", renown: 30, gift: { wood: 60, stone: 40, gold: 80 }, goals: [
-    { desc: "ประชากร 30 คน", test: (s, n) => [n.pop, 30] },
-    { desc: "ความสุขเฉลี่ย 60", test: (s, n) => [n.happy, 60] },
-    { desc: "มีตลาด", test: (s, n, c) => [c.market, 1] },
-    { desc: "ทำคำขอชาวเมืองสำเร็จ 3 ข้อ", test: (s, n) => [n.reqDone || 0, 3] },
+    { desc: "ประชากร 30 คน", hint: "สร้างบ้านเพิ่ม ให้อาหารพอ และอย่าให้ใครป่วยหรืออดตาย", go: "city:new", test: (s, n) => [n.pop, 30] },
+    { desc: "ความสุขเฉลี่ย 60", hint: "จัดงานฉลอง สร้างวิหารหรือโรงเตี๊ยม ให้อาหารพอ และทำคำขอชาวเมือง", go: "policy:rule", test: (s, n) => [n.happy, 60] },
+    { desc: "มีตลาด", hint: "สร้างตลาด", go: "city:new", test: (s, n, c) => [c.market, 1] },
+    { desc: "ทำคำขอชาวเมืองสำเร็จ 3 ข้อ", hint: "ดูคำขอที่แท็บชาวเมือง ทุกเช้ามีคำขอใหม่", go: "people:all", test: (s, n) => [n.reqDone || 0, 3] },
   ] },
   { name: "เมือง", renown: 50, gift: { gold: 150, stone: 60, iron: 20 }, goals: [
-    { desc: "ประชากร 50 คน", test: (s, n) => [n.pop, 50] },
-    { desc: "ทำคำขอชาวเมืองสำเร็จ 10 ข้อ", test: (s, n) => [n.reqDone || 0, 10] },
-    { desc: "ค้นคว้าวิทยาการ 3 อย่าง", test: (s, n, c) => [c.techs, 3] },
-    { desc: "จัดงานฉลอง 1 ครั้ง", test: (s, n) => [n.feasts || 0, 1] },
+    { desc: "ประชากร 50 คน", hint: "สร้างบ้านเพิ่ม ให้อาหารพอ และดูแลคนป่วย", go: "city:new", test: (s, n) => [n.pop, 50] },
+    { desc: "ทำคำขอชาวเมืองสำเร็จ 10 ข้อ", hint: "ดูคำขอที่แท็บชาวเมือง ทุกเช้ามีคำขอใหม่", go: "people:all", test: (s, n) => [n.reqDone || 0, 10] },
+    { desc: "ค้นคว้าวิทยาการ 3 อย่าง", hint: "สร้างสำนักปราชญ์ แล้วเลือกวิทยาการที่หน้าวิจัย", go: "policy:tech", test: (s, n, c) => [c.techs, 3] },
+    { desc: "จัดงานฉลอง 1 ครั้ง", hint: "กดจัดงานฉลองที่หน้าบริหาร (ใช้ทอง)", go: "policy:rule", test: (s, n) => [n.feasts || 0, 1] },
   ] },
   { name: "นคร", renown: 80, gift: { gold: 250, stone: 100, tools: 10 }, goals: [
-    { desc: "ประชากร 80 คน", test: (s, n) => [n.pop, 80] },
-    { desc: "ความสุขเฉลี่ย 70", test: (s, n) => [n.happy, 70] },
-    { desc: "อาคารขั้น 3 จำนวน 4 หลัง", test: (s, n, c) => [c.lv3, 4] },
-    { desc: "เส้นทางการค้า 2 เส้น", test: (s, n, c) => [c.routes, 2] },
+    { desc: "ประชากร 80 คน", hint: "สร้างบ้านเพิ่ม อัปเกรดบ้านให้จุคนมากขึ้น", go: "city:new", test: (s, n) => [n.pop, 80] },
+    { desc: "ความสุขเฉลี่ย 70", hint: "ตั้งกฎหมาย แจกของฟุ่มเฟือย จัดงานฉลอง และสร้างอนุสาวรีย์", go: "policy:civic", test: (s, n) => [n.happy, 70] },
+    { desc: "อาคารขั้น 3 จำนวน 4 หลัง", hint: "อัปเกรดอาคาร (ขั้น 3 ต้องค้นคว้าสถาปัตยกรรมก่อน) อาคารที่พังไม่นับ", go: "city:up", test: (s, n, c) => [c.lv3, 4] },
+    { desc: "เส้นทางการค้า 2 เส้น", hint: "เปิดเส้นทางการค้ากับประเทศอื่นที่แท็บคลัง", go: "trade", test: (s, n, c) => [c.routes, 2] },
   ] },
   { name: "มหานคร", renown: 120, gift: { gold: 400, med: 10, arms: 5 }, goals: [] },
 ];
 export const clv = nat => Math.max(1, Math.min(CITY.length, nat.clv || 1));
+import { terr, terrOf } from "./terr.js";
+export { TERR_STEP, terrOf, terr } from "./terr.js";
 export const cityName = nat => CITY[clv(nat) - 1].name;
 // ข้อความเมื่อติดด่านระดับเมือง (r = ยศที่ต้องมี = ระดับเมือง − 1)
 export const rankNeed = r => `ต้องเป็น${CITY[r] ? CITY[r].name : "เมืองขั้นสูงกว่านี้"}ก่อน (ยศ${RULER[r] ? RULER[r].name : ""}) ทำเป้าหมายระดับเมืองให้ครบแล้วเลื่อนขั้น`;
@@ -112,7 +114,7 @@ function contexts(s) {
 // เป้าหมายของขั้นปัจจุบัน [{ desc, cur, goal, done }] (ขั้นสูงสุดคืนรายการว่าง)
 export function cityGoals(s, nat, c = contexts(s)[nat.id]) {
   const T = CITY[clv(nat) - 1], eats = PATHS[nat.id].eat > 0;
-  return T.goals.filter(g => g.eat === undefined || g.eat === eats).map(g => { const [cur, goal] = g.test(s, nat, c); return { desc: g.desc, cur: Math.max(0, Math.min(Math.floor(cur), goal)), goal, done: cur >= goal }; });
+  return T.goals.filter(g => g.eat === undefined || g.eat === eats).map(g => { const [cur, goal] = g.test(s, nat, c); return { desc: g.desc, hint: g.hint || "", go: g.go || "", cur: Math.max(0, Math.min(Math.floor(cur), goal)), goal, done: cur >= goal }; });
 }
 export const cityReady = (s, nat, c) => clv(nat) < CITY.length && cityGoals(s, nat, c).every(g => g.done);
 function cityUp(s, api, nat) {
@@ -270,7 +272,7 @@ export function siegeHit(s, api, nat, from, b) {
   nat.hold = Math.max(0, nat.hold - dmg); nat.siegeAt = s.t;
   if (api.rand(s) < 0.35) {                           // ทุบอาคาร: กำแพงรับแทนก่อน
     let t = wall;
-    if (!t) { const c = s.buildings.filter(q => q.nation === nat.id && q.type !== "gone" && q.type !== "capital" && q.type !== "site" && !q.broken && hyp(q.x - nat.cx, q.y - nat.cy) < CFG.TERRITORY); t = c.length ? c[Math.floor(api.rand(s) * c.length)] : null; }
+    if (!t) { const c = s.buildings.filter(q => q.nation === nat.id && q.type !== "gone" && q.type !== "capital" && q.type !== "site" && !q.broken && hyp(q.x - nat.cx, q.y - nat.cy) < terr(nat)); t = c.length ? c[Math.floor(api.rand(s) * c.length)] : null; }
     if (t) {
       t.hp = (t.hp === undefined ? maxHp(nat, t) : t.hp) - 34 * (PATHS[from.id].id === "fire" ? 2 : 1);
       s.events.push({ type: "siege", x: t.x, y: t.y });
@@ -315,7 +317,7 @@ function bossSpot(s, api) {
   const n = s.world.n;
   for (let k = 0; k < 60; k++) {
     const x = 40 + Math.floor(api.rand(s) * (n - 80)), y = 40 + Math.floor(api.rand(s) * (n - 80));
-    if (passable(s.world.tile[y * n + x]) && !s.nations.some(q => !q.dormant && hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 14)) return { x, y };
+    if (passable(s.world.tile[y * n + x]) && !s.nations.some(q => !q.dormant && hyp(q.cx - x, q.cy - y) < terr(q) + 14)) return { x, y };
   }
   return null;
 }

@@ -3,12 +3,13 @@
 // ออฟไลน์ = จด nat.away (ค่าก่อนออก + ตัวนับระหว่างไม่อยู่ + ข่าวสำคัญ) · กลับมา = สรุปเป็น nat.awayRep ให้หน้าจอแสดง
 // รายงานผูกกับประเทศในโลก เปลี่ยนเครื่องหรือเปลี่ยนเบราว์เซอร์ก็ยังเห็น
 import { CFG } from "./config.js";
+import { terr } from "./terr.js";
 
 const RES = ["food", "wood", "stone", "gold", "iron"];
 const LOG_MAX = 12;
 // ข่าวที่ไม่ต้องใส่ในรายงาน (เรื่องเล็กที่เกิดบ่อย)
 const SKIP = { harvest: 1, merchant: 1, boss: 1 };   // boss = ประกาศทั้งโลก (เกตเปิด/ปิด บอสโลก ปาร์ตี้ ของวิเศษ) กลับมาก็ทำอะไรไม่ได้แล้ว
-const NEAR = CFG.TERRITORY + 10;                     // ข่าวของประเทศเรา = เกิดในเขตแดน (ข่าวที่ส่งถึงทุกคนจะมีพิกัดของประเทศ/เกตต้นเรื่อง)
+// ข่าวของประเทศเรา = เกิดในเขตแดน (ข่าวที่ส่งถึงทุกคนจะมีพิกัดของประเทศ/เกตต้นเรื่อง)
 
 function snap(s, nat) {
   let bld = 0, ruin = 0;
@@ -37,7 +38,7 @@ export function comeBack(s, nat) {
 export function awayCount(nat, k) { if (nat && nat.away) nat.away[k]++; }
 export function awayNews(nat, item) {
   const A = nat && nat.away; if (!A || SKIP[item.key]) return;
-  const dx = item.x - nat.cx, dy = item.y - nat.cy; if (dx * dx + dy * dy > NEAR * NEAR) return;
+  const dx = item.x - nat.cx, dy = item.y - nat.cy; const near = terr(nat) + 10; if (dx * dx + dy * dy > near * near) return;
   A.log.push({ t: item.t, title: item.title, text: item.text, tone: item.tone });
   if (A.log.length > LOG_MAX) A.log.shift();
 }

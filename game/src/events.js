@@ -1,6 +1,7 @@
 import { fenceAt, batter } from "./fence.js";
 // เหตุการณ์สุ่ม: ภัยพิบัติ โรคระบาด สัตว์ประหลาดบุก การเมืองภายใน และเรื่องดี ความรุนแรงระดับกลาง
 // ไม่แตะ DOM เรียกจาก sim.js ผ่าน api = { rand, kill, addPerson, logEvent, ageYears }
+import { terr } from "./terr.js";
 import { weekAdd, counts } from "./weekly.js";
 import { CFG, MONSTERS, CLASSES, NPC_CLASSES, PATHS, counter } from "./config.js";
 import { loot, armsBonus } from "./economy.js";
@@ -44,7 +45,7 @@ export function news(s, nat, key, text, x = nat.cx, y = nat.cy, title = EVENTS[k
 export function spawnBeasts(s, api, nat, kind, count, lvl) {
   const n = s.world.n;
   for (let tries = 0; tries < 120; tries++) {
-    const ux = api.rand(s) * 2 - 1, uy = api.rand(s) * 2 - 1, ul = hyp(ux, uy) || 1, d = CFG.TERRITORY + 8 - (tries > 40 ? (tries - 40) * 0.25 : 0), x = nat.cx + ux / ul * d, y = nat.cy + uy / ul * d;
+    const ux = api.rand(s) * 2 - 1, uy = api.rand(s) * 2 - 1, ul = hyp(ux, uy) || 1, d = terr(nat) + 8 - (tries > 40 ? (tries - 40) * 0.25 : 0), x = nat.cx + ux / ul * d, y = nat.cy + uy / ul * d;
     if (!(x > 1 && y > 1 && x < n - 1 && y < n - 1) || !passable(s.world.tile[(y | 0) * n + (x | 0)])) continue;
     if (tries < 90) { let clear = true; for (let k = 1; k < 16 && clear; k++) { const lx = x + (nat.cx + 0.5 - x) * k / 16, ly = y + (nat.cy + 0.5 - y) * k / 16; clear = passable(s.world.tile[(ly | 0) * n + (lx | 0)]); } if (!clear) continue; }     // เลือกจุดที่เดินตรงเข้าเมืองได้ก่อน ฝูงจะได้ไม่ติดน้ำหรือภูเขา
     const def = MONSTERS[kind];

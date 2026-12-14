@@ -1,5 +1,6 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
+import { terr } from "./terr.js";
 import { runeCommand } from "./bossrune.js";
 import { hunterCommand, stepHunters, inheritRank, hRank } from "./hunters.js";
 import { frontier, stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
@@ -282,7 +283,7 @@ function dropTile(s, p) {
   return by * n + bx;
 }
 export function inTerritory(s, nat, x, y) {
-  if (hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY) return true;
+  if (hyp(x - nat.cx, y - nat.cy) <= terr(nat)) return true;
   return s.buildings.some(b => b.nation === nat.id && b.type === "store" && hyp(x - b.x, y - b.y) <= (b.town ? TOWN_RADIUS : CFG.STORE_RADIUS));
 }
 

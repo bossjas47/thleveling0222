@@ -1,4 +1,5 @@
 // ภัยของโลก: เกตจัดระดับ E–S (มีเวลาจำกัด ไม่เคลียร์แล้วแตก) · หอคอยนิรันดร์ 200 ชั้น · แผ่นดินต้องสาปลามจากขอบแผนที่ · ภัยธรรมชาติ · โรคระบาดและการกักโรค
+import { terr } from "./terr.js";
 import { hyp, dsin, dcos, dpow } from "./dmath.js";
 import { CFG, MONSTERS, BUILD, DEEP_BOSSES } from "./config.js";
 import { passable, hash } from "./world.js";
@@ -87,9 +88,9 @@ export function emOpen(s, k, api) {
   const PL = awake(s).filter(q => q.player && q.online), n = s.world.n, A = awake(s); if (!PL.length) return { ok: false, error: "ไม่มีผู้เล่นออนไลน์" };   // เปิดใกล้คนที่ออนไลน์อยู่เท่านั้น (ไม่ให้มอน 20 ตัวไปบุกเมืองคนที่ไม่อยู่)
   const nat = PL[Math.floor(api.rand(s) * PL.length)];
   for (let tries = 0; tries < 200; tries++) {        // หาที่ว่างไกลขึ้นเรื่อยๆ (เกตธรรมดาเปิดได้ไกลถึง 54 ช่อง)
-    const an = api.rand(s) * 6.283, d = CFG.TERRITORY + 10 + api.rand(s) * (25 + tries * 0.3), x = Math.floor(nat.cx + dcos(an) * d), y = Math.floor(nat.cy + dsin(an) * d);
+    const an = api.rand(s) * 6.283, d = terr(nat) + 10 + api.rand(s) * (25 + tries * 0.3), x = Math.floor(nat.cx + dcos(an) * d), y = Math.floor(nat.cy + dsin(an) * d);
     if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || s.bgrid[y * n + x] >= 0 || !gateSpot(s, x, y, nat)) continue;
-    if (A.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 6) || P.gates.some(g => hyp(g.x - x, g.y - y) < 10)) continue;
+    if (A.some(q => hyp(q.cx - x, q.cy - y) < terr(q) + 6) || P.gates.some(g => hyp(g.x - x, g.y - y) < 10)) continue;
     const rank = api.rand(s) < 0.65 ? 4 : 5, [la, lb] = GATE_T[rank].lv;
     const g = { id: P.nextId++, x, y, rank, em: 1, until: s.t + EM.live, lv: la + Math.floor(api.rand(s) * (lb - la + 1)) };
     P.gates.push(g); P.emK = k;
@@ -155,9 +156,9 @@ export function stepPeril(s, api) {
     if (PL.length && P.gates.length < 4 + PL.length * 2 + (blood ? 3 : 0)) {
       const nat = PL[Math.floor(api.rand(s) * PL.length)], th = Math.max(1, Math.floor((s.t - s.realm.t0) / (CFG.DAYS_PER_SEASON * 4 * DAY)) + 1);
       for (let tries = 0; tries < 60; tries++) {
-        const an = api.rand(s) * 6.283, d = CFG.TERRITORY + 14 + api.rand(s) * 40, x = Math.floor(nat.cx + dcos(an) * d), y = Math.floor(nat.cy + dsin(an) * d);
+        const an = api.rand(s) * 6.283, d = terr(nat) + 14 + api.rand(s) * 40, x = Math.floor(nat.cx + dcos(an) * d), y = Math.floor(nat.cy + dsin(an) * d);
         if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || s.bgrid[y * n + x] >= 0 || !gateSpot(s, x, y, nat)) continue;
-        if (A.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 8) || P.gates.some(g => hyp(g.x - x, g.y - y) < 12)) continue;
+        if (A.some(q => hyp(q.cx - x, q.cy - y) < terr(q) + 8) || P.gates.some(g => hyp(g.x - x, g.y - y) < 12)) continue;
         const r0 = api.rand(s), rank = Math.min(5, Math.floor(dpow(r0, blood ? 1.05 : 1.5) * (4.5 + th * 0.8 + (blood ? 1.5 : 0))));
         const g = { id: P.nextId++, x, y, rank, until: s.t + GATE_DAYS * DAY }; if ((r0 * 997) % 1 < GATE_RED_P) g.red = 1; { const [la, lb] = GATE_T[rank].lv; g.lv = la + Math.floor(((r0 * 7877) % 1) * (lb - la + 1)); }      // เกตแดง ~13%: โหดกว่าแรงค์ ออกกลางทางไม่ได้ รางวัลสองเท่า (ไม่สุ่มเพิ่ม ใช้เศษของ r0)
         P.gates.push(g);

@@ -1,5 +1,6 @@
 // สงครามตรง: สั่งคนของเราเข้าตีคน อาคาร หรือสัตว์ประหลาดของฝ่ายอื่น · พลังชีวิตของคนในตัวจำลอง · เมืองรองผลิตเฉพาะทางและส่งคาราวาน
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
+import { terr } from "./terr.js";
 import { CFG, BUILD, WEAPONS } from "./config.js";
 import { passable } from "./world.js";
 import { armsBonus } from "./economy.js";
@@ -24,7 +25,7 @@ export const lifeOf = p => (p.life === undefined ? lifeMax(p) : p.life);
 // แม่ทัพตีแรง 2 เท่า และนักสู้ที่อยู่ใกล้แม่ทัพของตัวเอง (6 ช่อง) ตีแรงขึ้น 25%
 const dmgOf = (s, p) => ((p.cls ? 6 + (p.lvl || 1) * 2 : 2) + gearSum(p, "atk") * 0.5) * (p.stance === 2 ? 1.2 : 1) * (p.mount ? 1.25 : 1) * (p.elite ? 1.5 : 1) * (1 + 0.15 * (s.nations[p.nation].armory || 0)) * moraleMul(s.nations[p.nation]) * civicDmg(s.nations[p.nation]) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 * (p.champ === 2 && lifeOf(p) < lifeMax(p) / 2 ? 1.6 : 1) : aura(s, p));
 function aura(s, p) { let k = 1; for (const q of s.people) if (q.champ && q.alive && q.nation === p.nation && hyp(q.x - p.x, q.y - p.y) <= 6) k = Math.max(k, q.champ === 3 ? 1.45 : 1.25); return k; }
-const inLand = (s, nat, x, y) => hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY || s.buildings.some(b => b.nation === nat.id && b.town && b.type !== "gone" && hyp(x - b.x, y - b.y) <= 18);
+const inLand = (s, nat, x, y) => hyp(x - nat.cx, y - nat.cy) <= terr(nat) || s.buildings.some(b => b.nation === nat.id && b.town && b.type !== "gone" && hyp(x - b.x, y - b.y) <= 18);
 
 function targetOf(s, a) {
   if (a.k === "p") { const t = s.people.find(q => q.id === a.id); return t && t.alive && !t.controlled ? t : null; }

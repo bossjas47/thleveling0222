@@ -1,8 +1,8 @@
 // หน้าจอระดับเมืองและคำขอชาวเมือง: ฟังก์ชันคืนสตริง HTML ล้วน ๆ กับตัวรับการแตะปุ่ม (แยกจาก main.js ให้รวมโค้ดง่าย)
 // H = ตัวช่วยวาดจาก main.js { ic, chip, tchip, meter } ไม่ส่งมาก็ใช้แบบไม่มีไอคอน (ใช้ในเทสบน Node ได้)
-// ปุ่มในแผงมี data-cui: "up" = เลื่อนระดับเมือง · "give" = ให้ของตามคำขอ (data-req, data-id) · "look" = ดูบนแผนที่ (data-x, data-y)
+// ปุ่มในแผงมี data-cui: "go" = ไปหน้าที่ทำเป้าหมายนั้น (data-to = "แท็บ:หน้าย่อย") · "up" = เลื่อนระดับเมือง · "give" = ให้ของตามคำขอ (data-req, data-id) · "look" = ดูบนแผนที่ (data-x, data-y)
 import { BUILD, RULER, WEAPONS } from "./config.js";
-import { CITY, clv, cityName, cityGoals, giftText, rulerRank } from "./realm.js";
+import { CITY, clv, cityName, cityGoals, giftText, rulerRank, terrOf } from "./realm.js";
 import { townLimit } from "./frontier.js";
 import { REQ_GOODS, REQ_RENOWN, REQ_GLAD, REQ_GLAD_DAYS, REQ_PER_DAY, REQ_DAYS, reqText, reqHint } from "./requests.js";
 
@@ -23,6 +23,7 @@ export function unlocksOf(r) {
   const out = [`ผู้ปกครองได้ยศ${RULER[r] ? RULER[r].name : ""}`];
   const bs = Object.keys(BUILD).filter(k => BUILD[k].rank === r).map(k => BUILD[k].name);
   if (bs.length) out.push(`สร้าง${bs.join(" ")}ได้`);
+  if (r >= 1) out.push(`เขตแดนกว้างขึ้นเป็น ${terrOf(r + 1)} ช่อง`);
   if (r === 1) out.push("อัปเกรดสิ่งก่อสร้างได้");
   if (townLimit(r) > townLimit(r - 1)) out.push(`มีเมืองรองได้ ${townLimit(r)} แห่ง`);
   const w = WEAPONS.filter(x => x.rank === r).length; if (w && r > 0) out.push(`ตีอาวุธและของสวมใส่ขั้นใหม่ได้อีก ${w} แบบ`);
@@ -35,7 +36,8 @@ export function cityLevelPanel(sim, nat, H) {
   out += `<div class="cost">${CITY.map((c, i) => h.tchip(`${i + 1 < L ? "✓ " : i + 1 === L ? "▶ " : ""}${c.name}`, i + 1 <= L ? "ok" : "")).join("")}</div>`;
   if (!N) return out + card("good", `${h.ic("crown")}เป็น${T.name}แล้ว ขั้นสูงสุด`, "บ้านเมืองยิ่งใหญ่ที่สุดในแผ่นดิน ทำคำขอชาวเมืองต่อไปเพื่อบารมีและความสุขของผู้คน");
   out += sec(h, "quest", `เป้าหมายสู่${N.name}`, h.tchip(`ครบ ${goals.length - left}/${goals.length}`, left ? "" : "ok"));
-  for (const g of goals) out += card(g.done ? "good" : "", `${h.ic(g.done ? "ok" : "quest")}${g.desc}`, "", `${h.meter(g.cur, g.goal, g.done ? "green" : "")}<div class="cost">${h.tchip(`${g.cur}/${g.goal}`, g.done ? "ok" : "")}</div>`);
+  for (const g of goals) out += card(g.done ? "good" : "", `${h.ic(g.done ? "ok" : "quest")}${g.desc}`, g.done ? "" : g.hint,
+    `${h.meter(g.cur, g.goal, g.done ? "green" : "")}<div class="cost">${h.tchip(`${g.cur}/${g.goal}`, g.done ? "ok" : "")}</div>${!g.done && g.go ? button("", "ไปทำ", { cui: "go", to: g.go }, "") : ""}`);
   const gift = `${giftText(N.gift)} · บารมี +${N.renown}`;
   out += card(left ? "" : "good", `${h.ic("up")}เลื่อนเป็น${N.name}`, `ของขวัญ: ${gift}<br>ปลดล็อก: ${unlocksOf(L).join(" · ")}`,
     button("go", `เลื่อนขั้นเป็น${N.name}`, { cui: "up" }, left ? `ขาดอีก ${left} ข้อ` : ""));
@@ -85,6 +87,7 @@ export function cityClick(e, me, act) {
   if (k === "up") act.order({ type: "cityUp", nation: me }, r => done(r, r.ok ? `บ้านเมืองเติบโตเป็น${r.name}แล้ว` : ""));
   else if (k === "give") act.order({ type: "reqGive", nation: me, req: Number(b.dataset.req), id: Number(b.dataset.id) }, r => done(r, r.ok ? `${r.name}ดีใจมาก ได้ทอง ${r.gold}` : ""));
   else if (k === "look" && act.look) act.look(Number(b.dataset.x), Number(b.dataset.y));
+  else if (k === "go" && act.go) act.go(b.dataset.to);
   else return false;
   return true;
 }

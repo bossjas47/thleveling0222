@@ -1,10 +1,11 @@
 // หน้าจอเกม: วาดโลก รับการเลื่อน/ซูม/แตะ และเดินเวลา
+import { terr } from "./terr.js";
 import * as BD from "./body.js";
 import * as HU from "./hunters.js";
 import { initAdmin } from "./admin.js";
 import * as PR from "./price.js";
 import { ANT_AT, VERSION, WHATS_NEW, CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
-import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank, CITY } from "./realm.js";
+import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank, CITY, clv, cityGoals } from "./realm.js";
 import { awayLen } from "./away.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
@@ -405,7 +406,7 @@ function draw(c) {
     const nat = sim.nations[me];
     ctx.strokeStyle = mode && mode.type === "build" ? "rgba(255,226,120,.95)" : "rgba(255,226,120,.45)";
     ctx.lineWidth = 2 * dpr; ctx.setLineDash([8 * dpr, 6 * dpr]);
-    ctx.beginPath(); ctx.arc(cam.x + (nat.cx + 0.5) * s, cam.y + (nat.cy + 0.5) * s, CFG.TERRITORY * s, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cam.x + (nat.cx + 0.5) * s, cam.y + (nat.cy + 0.5) * s, terr(nat) * s, 0, Math.PI * 2); ctx.stroke();
     for (const b of sim.buildings) if (b.nation === me && b.type === "store") {
       ctx.beginPath(); ctx.arc(cam.x + (b.x + 0.5) * s, cam.y + (b.y + 0.5) * s, CFG.STORE_RADIUS * s, 0, Math.PI * 2); ctx.stroke();
     }
@@ -3329,7 +3330,7 @@ function openTab(k, s) {
       sec("glory", `ของวิเศษโบราณ ${(nat.relics || []).length}/${Object.keys(RELICS).length}`, "ทั้งโลกมีอย่างละชิ้นเดียว ได้จากซากโบราณ (แท็บกองทัพ หน้าแนวหน้า)");
       for (const k2 of nat.relics || []) note("good", RELICS[k2].name, RELICS[k2].desc);
     } else if (sub === "quest") {                     // ระดับเมือง 5 ขั้น (cityui.js)
-      CU.cityMount(body, CU.cityLevelPanel(sim, nat, { ic, chip, tchip, meter }), me, { order, done: (r, t) => say(t)(r), look: (x, y) => { lookAt(x, y); closeSheet(); } });
+      CU.cityMount(body, CU.cityLevelPanel(sim, nat, { ic, chip, tchip, meter }), me, { order, done: (r, t) => say(t)(r), look: (x, y) => { lookAt(x, y); closeSheet(); }, go: to => openTab(...to.split(":")) });
     } else if (sub === "tech") {
       const labs = sim.buildings.reduce((a, b) => a + (b.nation === me && b.type === "academy"), 0);
       sec("tech", "วิทยาการ", labs ? `สำนักปราชญ์ ${labs} หลัง ได้แต้มเฉพาะชั่วโมงที่มีคนประจำ (2 แต้มต่อชั่วโมง)` : `ยังไม่มีสำนักปราชญ์ สร้างที่แท็บ "เมือง" ก่อนจึงเริ่มค้นคว้าได้`, chip("tech", Math.floor(nat.rp), "แต้มวิจัย"));
@@ -3617,6 +3618,12 @@ function renderUI(c) {
     { const now = Date.now(); if (act.bm) al.push(["raid", `คืนจันทร์เลือด เหลือ ${NE.fmtLeft(NE.bmEnd(now) - now)}`, "bmoon"]); if (NE.mmOn(now)) al.push(["info:trade", "พ่อค้าลึกลับมาแล้ว", "mmshop"]);
       const eg = peril(sim).gates.find(g => g.em); if (eg) al.push(["raid", `เกตฉุกเฉิน ${GATE_RANKS[eg.rank]} เหลือ ${gLeft(eg)}`, "emgate"]); }
     { const wid = EX.weatherOf(sim); if (wid !== "clear") al.push(["info", EX.WEATHER[wid].name, "weather"]); if (grand(sim).auc) al.push(["info:trade", "ประมูลสมบัติเอก", "grand"]); }
+    { const L = clv(nat); if (L < CITY.length) {       // ระดับเมือง: เลื่อนขั้นได้ / ขาดอะไรอีก (แตะแล้วไปหน้าระดับเมือง)
+      if (goalMemo.t !== sim.t >> 4) goalMemo = { t: sim.t >> 4, gl: cityGoals(sim, nat) };     // นับอาคารทั้งโลก: คิดใหม่ทุก 16 นาทีในเกม
+      const gl = goalMemo.gl, miss = gl.filter(g => !g.done), N = CITY[L].name;
+      if (!miss.length) al.push(["crown", `เลื่อนเป็น${N}ได้แล้ว`, "policy:quest"]);
+      else if (miss.length <= 2) al.push(["info:crown", `สู่${N} ขาด ${miss.map(g => `${g.desc.replace(/ \d+( \S+)?$/, "")} ${g.cur}/${g.goal}`).join(" · ")}`, "policy:quest"]);
+    } }
     const inc = sim.offers.filter(o => o.from !== me && (o.to === -1 || o.to === me)).length;
     if (inc) al.push(["info:trade", `ข้อเสนอแลกเปลี่ยน ${inc}`, "trade"]);
     const ah = al.map(a => { const info = a[0].startsWith("info"), icn = info ? a[0].split(":")[1] || "info" : a[0]; return `<span class="alert ${info ? "info" : ""}" data-go="${a[2]}">${ic(icn)}${a[1]}</span>`; }).join("");
@@ -3634,7 +3641,7 @@ function renderUI(c) {
   if (me >= 0 && sim.t - seenAt >= 60) { seenAt = sim.t; seenSave(); }
   repCheck();
 }
-let seenAt = 0;
+let seenAt = 0, goalMemo = { t: -1, gl: [] };
 
 $("res").onclick = e => { const t = e.target.closest(".cell")?.dataset.tip; if (t) toast(t); };
 $("date").onclick = () => toast(`${$("season").textContent} · ${$("day").textContent}`);

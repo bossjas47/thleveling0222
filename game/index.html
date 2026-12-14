@@ -437,7 +437,7 @@
   #alerts { display:flex; gap:6px; padding:5px 6px; overflow-x:auto; scrollbar-width:none; background:var(--a0); border-top:1px solid #000; }
   #alerts:empty { display:none; }
   .alert { flex:none; display:flex; align-items:center; gap:5px; height:30px; padding:0 12px 0 7px; border-radius:8px; font-size:12px; font-weight:600; color:#ffe3d8; background:linear-gradient(#7d2b1c,#561a0f); border:1px solid #c0503a; cursor:pointer; white-space:nowrap; }
-  .alert.info { color:#f1e6c8; background:linear-gradient(var(--a3),var(--a2)); border-color:var(--a4); } .alert img.ic { margin:0; }
+  .alert.info { display:flex; color:#f1e6c8; background:linear-gradient(var(--a3),var(--a2)); border-color:var(--a4); } .alert img.ic { margin:0; }
   /* ---- กล่องข้อความลอยบนแผนที่ ไม่ทับกัน (ตำแหน่งบนลงล่างคำนวณใน layoutStage) ---- */
   #toast { top:8px; bottom:auto; border-radius:8px; border:1px solid var(--ug); background:color-mix(in srgb, var(--a1) 96%, transparent); color:#ffe9a8; font-weight:600; padding:7px 16px; box-shadow:0 4px 14px #000a; z-index:5; }
   #toast.good { border-color:var(--ugr); color:#d9f7c8; } #toast.bad { border-color:var(--urd); color:#ffd2c4; }

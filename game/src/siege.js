@@ -1,4 +1,5 @@
 // การศึกขั้นสูง: เครื่องล้อมเมือง · น้ำมันเดือด · ปิดล้อมให้อด · เชลยและค่าไถ่ · ขวัญกำลังใจและเสบียงกองทัพ
+import { terr } from "./terr.js";
 import { hyp } from "./dmath.js";
 import { CFG, PATHS, CLASSES } from "./config.js";
 import { relate } from "./society.js";
@@ -52,7 +53,7 @@ export function dailySiege(s, api) {
     if (morale(nat) < 15) { let k = 0; for (const p of far) { p.atk = null; p.patrol = null; k++; } if (k) api.news(s, nat, "war", `ขวัญทหารแตกพ่าย ${k} คนถอนตัวจากแนวหน้า`, nat.cx, nat.cy, "ทหารถอนตัว", "bad"); }
     // ปิดล้อม: ทหารศัตรู 5 คนขึ้นไปตั้งอยู่ในเขตเมืองหลวง = เมืองถูกปิดล้อม เสบียงร่อยหรอ
     const c = [0, 0, 0, 0, 0, 0, 0];
-    for (const p of s.people) if (p.alive && p.nation !== nat.id && p.cls && p.atk && p.atk.n === nat.id && hyp(p.x - nat.cx, p.y - nat.cy) <= CFG.TERRITORY) c[p.nation]++;
+    for (const p of s.people) if (p.alive && p.nation !== nat.id && p.cls && p.atk && p.atk.n === nat.id && hyp(p.x - nat.cx, p.y - nat.cy) <= terr(nat)) c[p.nation]++;
     let by = -1, top = 4; for (let i = 0; i < 7; i++) if (c[i] > top) { top = c[i]; by = i; }
     if (by >= 0) {
       const lost = Math.round(nat.food * 0.12); nat.food -= lost; nat.happy = Math.max(0, nat.happy - 3); nat.hold = Math.max(0, (nat.hold === undefined ? 100 : nat.hold) - 4); addMorale(nat, -3);

@@ -1,4 +1,5 @@
 // บ้านเมืองขั้นสูง: ถนน สะพาน เส้นทางการค้า (ทางบกและทางเรือ) · ห่วงโซ่การผลิตและของฟุ่มเฟือย · กฎหมาย · ซากโบราณและของวิเศษ
+import { terr } from "./terr.js";
 import { hyp } from "./dmath.js";
 import { CFG, MAKES } from "./config.js";
 import { T, hash, passable } from "./world.js";
@@ -151,7 +152,7 @@ export function civicCommand(s, nat, cmd, api) {
     case "road": {
       const v = [cmd.x, cmd.y, cmd.x2, cmd.y2]; if (!v.every(Number.isInteger)) return fail("เลือกจุดเริ่มและจุดปลาย");
       const P = roadPlan(s, ...v); if (P.err) return fail(P.err); if (!P.land && !P.water) return fail("ตรงนั้นมีถนนอยู่แล้ว");
-      if (!P.pts.some(([x, y]) => hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY + 60 || C.roads[y * n + x])) return fail("ถนนต้องเริ่มใกล้เมืองของเราหรือต่อจากถนนเดิม");
+      if (!P.pts.some(([x, y]) => hyp(x - nat.cx, y - nat.cy) <= terr(nat) + 60 || C.roads[y * n + x])) return fail("ถนนต้องเริ่มใกล้เมืองของเราหรือต่อจากถนนเดิม");
       if (nat.wood < P.wood || nat.stone < P.stone) return fail(`ต้องใช้ไม้ ${P.wood} หิน ${P.stone}`);
       nat.wood -= P.wood; nat.stone -= P.stone;
       for (const [x, y] of P.pts) { const i = y * n + x; C.roads[i] = 1; if (s.world.tile[i] <= T.WATER) { C.bridges.push(i); s.world.tile[i] = T.BEACH; } s.dirty.push(i); }

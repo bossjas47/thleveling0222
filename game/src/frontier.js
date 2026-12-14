@@ -1,4 +1,5 @@
 // แนวหน้า: จุดยุทธศาสตร์กลางแผนที่ ดันเจี้ยนหลายชั้น หอคอยป้องกัน และเมืองรอง (ไม่แตะหน้าจอ ผลซ้ำได้เสมอ)
+import { terr } from "./terr.js";
 import { CFG, MONSTERS, PATHS } from "./config.js";
 import { passable } from "./world.js";
 import { wound } from "./war.js";
@@ -21,7 +22,7 @@ function spot(s, fx, fy) {
   for (let r = 0; r < 60; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
     const x = cx + dx, y = cy + dy; if (x < 4 || y < 4 || x >= n - 4 || y >= n - 4) continue;
-    if (passable(s.world.tile[y * n + x]) && s.bgrid[y * n + x] < 0 && !s.nations.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 8)) return [x, y];
+    if (passable(s.world.tile[y * n + x]) && s.bgrid[y * n + x] < 0 && !s.nations.some(q => hyp(q.cx - x, q.cy - y) < terr(q) + 8)) return [x, y];
   }
   return [cx, cy];
 }

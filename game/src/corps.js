@@ -1,5 +1,6 @@
 // กองทัพขั้นสูง: ท่าที ลาดตระเวน จุดรวมพล ม้า · กองทัพเงา · ตลาดประมูลและทหารรับจ้าง · คอกสัตว์
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
+import { terr } from "./terr.js";
 import { dsin, dcos } from "./dmath.js";
 import { CFG, MONSTERS, PATHS, CLASSES, NPC_CLASSES, WEAPONS, craftItem } from "./config.js";
 import { gearUp, cleanFx, RANK_MAX } from "./gear.js";
@@ -139,7 +140,7 @@ export function corpsCommand(s, nat, cmd, api) {
       if (!PATHS[nat.id].noBirth) return fail("เฉพาะสายเงา");
       if (!tileOk(cmd.x, cmd.y)) return fail("เรียกไปตรงนั้นไม่ได้");
       if ((nat.callAt || 0) > s.t) return fail(`เงายังเหนื่อย เรียกได้อีกครั้งใน ${Math.ceil((nat.callAt - s.t) / 60)} ชั่วโมง`);
-      if (hyp(cmd.x - nat.cx, cmd.y - nat.cy) > CFG.TERRITORY && !s.people.some(p => p.alive && p.nation === nat.id && p.controlled && hyp(p.x - cmd.x, p.y - cmd.y) <= 10)) return fail("เรียกได้ในเขตแดน หรือใกล้ร่างที่คุณสิงอยู่");
+      if (hyp(cmd.x - nat.cx, cmd.y - nat.cy) > terr(nat) && !s.people.some(p => p.alive && p.nation === nat.id && p.controlled && hyp(p.x - cmd.x, p.y - cmd.y) <= 10)) return fail("เรียกได้ในเขตแดน หรือใกล้ร่างที่คุณสิงอยู่");
       const ps = s.people.filter(p => p.alive && p.nation === nat.id && p.shade && !p.controlled); if (!ps.length) return fail("ยังไม่มีเงาในเมือง");
       const sp = spots(s, cmd.x, cmd.y, ps.length);
       ps.forEach((p, i) => { api.release(s, p); place(p, sp[i][0], sp[i][1]); p.atk = null; let best = null, bd = 12; for (const b of s.beasts) { if (b.gone || b.hp <= 0 || b.from === nat.id || (b.target !== nat.id && !b.world)) continue; const d = hyp(b.x - p.x, b.y - p.y); if (d < bd) { bd = d; best = b; } } if (best) p.atk = { k: "m", id: best.id, n: -1 }; });
