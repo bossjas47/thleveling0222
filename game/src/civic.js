@@ -1,10 +1,11 @@
 // บ้านเมืองขั้นสูง: ถนน สะพาน เส้นทางการค้า (ทางบกและทางเรือ) · ห่วงโซ่การผลิตและของฟุ่มเฟือย · กฎหมาย · ซากโบราณและของวิเศษ
+import { hyp } from "./dmath.js";
 import { CFG, MAKES } from "./config.js";
 import { T, hash, passable } from "./world.js";
 import { relOf, relate, moodAll } from "./society.js";
 import { regionAt } from "./region.js";
 
-const DAY = CFG.DAY, hyp = Math.hypot;
+const DAY = CFG.DAY;
 export function civic(s) {
   const R = s.realm;
   if (!R.civic) {

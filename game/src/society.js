@@ -1,5 +1,6 @@
 // สังคมและการทูต: บ้าน ความสุขและน้ำรายคน การป่วย อาชีพของชาวบ้าน ยศรายหน่วย สนธิสัญญา พันธมิตร ทูต และการปลุกเงาเป็นประชากร
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง
+import { dpow } from "./dmath.js";
 import { CFG, PATHS, CLASSES, NPC_CLASSES, MONSTERS, counter } from "./config.js";
 import { houseCap, wellCap, knows } from "./realm.js";
 import { REQ_GLAD } from "./requests.js";
@@ -89,7 +90,7 @@ export function guardXp(s, api, nat, xp) {
   for (let k = 0; k < 3 && c.length; k++) {
     const p = c[Math.floor(api.rand(s) * c.length)];
     p.xp = (p.xp || 0) + xp;
-    while ((p.lvl || 1) < 20 && p.xp >= Math.round(20 * Math.pow(p.lvl || 1, 1.5))) { p.xp -= Math.round(20 * Math.pow(p.lvl || 1, 1.5)); p.lvl = (p.lvl || 1) + 1; }
+    while ((p.lvl || 1) < 20 && p.xp >= Math.round(20 * dpow(p.lvl || 1, 1.5))) { p.xp -= Math.round(20 * dpow(p.lvl || 1, 1.5)); p.lvl = (p.lvl || 1) + 1; }
   }
 }
 

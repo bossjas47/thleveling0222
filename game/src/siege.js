@@ -1,8 +1,9 @@
 // การศึกขั้นสูง: เครื่องล้อมเมือง · น้ำมันเดือด · ปิดล้อมให้อด · เชลยและค่าไถ่ · ขวัญกำลังใจและเสบียงกองทัพ
+import { hyp } from "./dmath.js";
 import { CFG, PATHS, CLASSES } from "./config.js";
 import { relate } from "./society.js";
 
-const DAY = CFG.DAY, hyp = Math.hypot, clamp = v => Math.max(0, Math.min(100, v));
+const DAY = CFG.DAY, clamp = v => Math.max(0, Math.min(100, v));
 export const ENGINES = {
   ram:    { name: "เครื่องกระทุ้ง", gold: 60, wood: 40, uses: 40, need: "siege", desc: "ตีกำแพงและประตูแรงขึ้น 2.5 เท่า ใช้ได้ 40 ครั้ง" },
   tower:  { name: "หอรบ", gold: 90, wood: 70, uses: 60, need: "siege", desc: "ทหารข้ามกำแพงเมืองได้ กำแพงไม่ช่วยลดความเสียหายของอาคารอื่น ใช้ได้ 60 ครั้ง" },

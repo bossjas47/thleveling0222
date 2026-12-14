@@ -1,5 +1,6 @@
 // กองทัพขั้นสูง: ท่าที ลาดตระเวน จุดรวมพล ม้า · กองทัพเงา · ตลาดประมูลและทหารรับจ้าง · คอกสัตว์
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
+import { dsin, dcos } from "./dmath.js";
 import { CFG, MONSTERS, PATHS, CLASSES, NPC_CLASSES, WEAPONS, craftItem } from "./config.js";
 import { gearUp, cleanFx, RANK_MAX } from "./gear.js";
 import { passable } from "./world.js";
@@ -18,7 +19,7 @@ const own = (s, nat, id) => { const p = s.people.find(q => q.id === id); return 
 // หาช่องว่างเดินได้รอบจุด (เรียงเป็นก้นหอย) สำหรับวางคนหลายคน
 function spots(s, x, y, k) {
   const n = s.world.n, out = [];
-  for (let i = 0; i < 400 && out.length < k; i++) { const r = Math.ceil((Math.sqrt(i + 1) - 1) / 2), a = i * 2.4, X = x + Math.round(Math.cos(a) * r), Y = y + Math.round(Math.sin(a) * r); if (X > 0 && Y > 0 && X < n - 1 && Y < n - 1 && passable(s.world.tile[Y * n + X]) && s.bgrid[Y * n + X] < 0 && !out.some(o => o[0] === X && o[1] === Y)) out.push([X, Y]); }
+  for (let i = 0; i < 400 && out.length < k; i++) { const r = Math.ceil((Math.sqrt(i + 1) - 1) / 2), a = i * 2.4, X = x + Math.round(dcos(a) * r), Y = y + Math.round(dsin(a) * r); if (X > 0 && Y > 0 && X < n - 1 && Y < n - 1 && passable(s.world.tile[Y * n + X]) && s.bgrid[Y * n + X] < 0 && !out.some(o => o[0] === X && o[1] === Y)) out.push([X, Y]); }
   while (out.length < k) out.push([x, y]);
   return out;
 }

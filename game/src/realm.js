@@ -1,5 +1,6 @@
 // อาณาจักร: ฤดูกาลและเงื่อนไขชนะ ระดับเมืองกับยศผู้ปกครอง วิทยาการ การอัปเกรดสิ่งก่อสร้าง ขุนนาง การล้อมเมืองและเมืองขึ้น บอสโลก
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง (ให้ผลซ้ำเดิมได้)
+import { dsin, dcos } from "./dmath.js";
 import { steward } from "./brain.js";
 import { dungeonCleared, hasSiege } from "./frontier.js";
 import { stepGate } from "./saga.js";
@@ -361,7 +362,7 @@ function raidPhase(s, api, b) {
   b.ph = ph + 1; const w = s.world, hp = Math.max(60, Math.round(b.max * 0.025)), py = [];
   for (let k = 0; k < 3; k++) {
     let x = b.x, y = b.y;
-    for (let r = 6; r >= 2; r--) { const X = b.x + Math.cos(k * 2.094 + ph * 1.05 + b.id) * r, Y = b.y + Math.sin(k * 2.094 + ph * 1.05 + b.id) * r; if (X > 1 && Y > 1 && X < w.n - 1 && Y < w.n - 1 && passable(w.tile[(Y | 0) * w.n + (X | 0)])) { x = X; y = Y; break; } }
+    for (let r = 6; r >= 2; r--) { const X = b.x + dcos(k * 2.094 + ph * 1.05 + b.id) * r, Y = b.y + dsin(k * 2.094 + ph * 1.05 + b.id) * r; if (X > 1 && Y > 1 && X < w.n - 1 && Y < w.n - 1 && passable(w.tile[(Y | 0) * w.n + (X | 0)])) { x = X; y = Y; break; } }
     py.push({ x, y, hp, max: hp, el: PYLON_EL[(b.id + k + ph * 2) % 5] });
   }
   b.sh = { until: s.t + RAID_TIME, py };

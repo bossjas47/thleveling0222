@@ -879,11 +879,11 @@ export function command(s, cmd) {
     case "crush": {
       const h = s.people.find(q => q.nation === nat.id && q.controlled && q.alive);
       if (!h || !num(cmd.x) || !num(cmd.y)) return fail("ต้องอยู่ในร่างจักรพรรดิ");
-      if (Math.hypot(cmd.x - h.x, cmd.y - h.y) > 16) return fail("อยู่ไกลเกินไป");
+      if (hyp(cmd.x - h.x, cmd.y - h.y) > 16) return fail("อยู่ไกลเกินไป");
       const burn = cmd.type === "burn", r = Math.max(0.5, Math.min(burn ? 7 : 9.5, num(cmd.r) ? cmd.r : 0)), n = s.world.n, tile = s.world.tile;
       let k = 0;
       for (let y = Math.max(1, Math.floor(cmd.y - r)); y <= Math.min(n - 2, Math.ceil(cmd.y + r)); y++) for (let x = Math.max(1, Math.floor(cmd.x - r)); x <= Math.min(n - 2, Math.ceil(cmd.x + r)); x++) {
-        const i = y * n + x; if (Math.hypot(x + 0.5 - cmd.x, y + 0.5 - cmd.y) > r || s.bgrid[i] >= 0) continue;
+        const i = y * n + x; if (hyp(x + 0.5 - cmd.x, y + 0.5 - cmd.y) > r || s.bgrid[i] >= 0) continue;
         if (burn ? tile[i] !== T.FOREST : tile[i] < T.MOUNT) continue;
         tile[i] = T.GRASS; s.forestHp[i] = CFG.FOREST_HP; s.dirty.push(i); k++;
         if (k % 5 === 1) s.events.push({ type: burn ? "fire" : "crush", x, y });
