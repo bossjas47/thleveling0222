@@ -367,6 +367,7 @@ function draw(c) {
     }
   }
 
+  if (detail) canopy(ents, season, k);              // ร่มไม้: ต้นไม้ที่อยู่หน้าตัวละครคลุมทับแบบจาง ๆ ตัวละครเห็นลาง ๆ ใต้ร่มไม้
   if (detail) for (const b of sim.buildings) if (b.type === "farm" && (lv(b) > 1 || b.hp !== undefined) && vis(b.x, b.y, 2)) badge(b);
   if (town) { life.smoke(ctx, town, vis); cityDeco(ctx, town, vis, lights); }
   if (sky0.r < 0.995 || sky0.desat > 0.01) {      // แสงของวันแบบ gonna5: ลดสีแล้วคูณสีทั้งฉาก (กลางคืนฟ้าเย็นอมน้ำเงิน เย็นแดดอุ่น)
@@ -608,6 +609,29 @@ function badge(b) {
 }
 const jitter = (id, k) => (((id * k) % 7) - 3) * 0.07;
 
+// ร่มไม้ (แนวคิด seeThroughTrees ของ gonna5): ต้นไม้ที่โคนอยู่หน้าเท้าตัวละครและกล่องภาพทับตัว วาดซ้ำทับตัวละครแบบโปร่ง
+const CANOPY_A = 0.45;
+function canopy(ents, season, k) {
+  const hit = new Map();
+  for (const e of ents) {
+    const o = e.p || e.m || null; if (!o || o.x === undefined) continue;
+    const fx = SX(o.x), fy = SY(o.y), bw = (o === act.hero ? 7 : 5) * k, bh = (o === act.hero ? 22 : 16) * k, ix = Math.floor(o.x), iy = Math.floor(o.y);
+    for (let ty = iy - 1; ty <= iy + 2; ty++) for (let tx = ix - 1; tx <= ix + 1; tx++) {
+      if (tx < 0 || ty < 0 || tx >= n || ty >= n) continue;
+      const t = world.tile[ty * n + tx]; if (t !== T.FOREST && t !== T.GRASS && t !== T.TUNDRA && t !== T.SNOW && t !== T.SWAMP) continue;
+      for (const q of terrain.propsAt(tx, ty, season)) {
+        if (!q.tree || q.y <= o.y || q.y - o.y > 2.2) continue;
+        const left = SX(q.x) - q.p.ox * k, top = SY(q.y) - q.p.oy * k, w = q.p.cv.width * k, h = q.p.cv.height * k;
+        if (fx + bw > left + 2 * k && fx - bw < left + w - 2 * k && fy > top + 2 * k && fy - bh < top + h - 4 * k) hit.set(tx + ":" + ty + ":" + q.x, q);
+      }
+    }
+  }
+  if (!hit.size) return;
+  const list = [...hit.values()].sort((a, b) => a.y - b.y);
+  ctx.globalAlpha = CANOPY_A;
+  for (const q of list) ctx.drawImage(q.p.cv, Math.round(SX(q.x) - q.p.ox * k), Math.round(SY(q.y) - q.p.oy * k), Math.round(q.p.cv.width * k), Math.round(q.p.cv.height * k));
+  ctx.globalAlpha = 1;
+}
 function drawPeopleDots(vis) {
   const s = cam.s, r = Math.max(1.5 * dpr, s * 0.45);
   for (const p of sim.people) {
