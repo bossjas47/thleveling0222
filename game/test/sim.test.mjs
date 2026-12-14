@@ -87,7 +87,7 @@ for (const n of sim.nations) {
   assert(Number.isFinite(n.wood) && n.wood >= 0, `${n.name}: ไม้เพี้ยน ${n.wood}`);
   assert(n.pop >= CFG.START_POP, `${n.name}: ประชากรลดเหลือ ${n.pop}`);
   const jobs = sim.people.filter(p => p.nation === n.id && p.job).length;
-  assert.equal(n.jc.farm + n.jc.forage + n.jc.wood + n.jc.build + n.jc.post, jobs, `${n.name}: นับงานไม่ตรง`);
+  assert.equal(Object.values(n.jc).reduce((a, v) => a + v, 0), jobs, `${n.name}: นับงานไม่ตรง`);
 }
 for (const p of sim.people) assert(Number.isFinite(p.x) && Number.isFinite(p.y), "ตำแหน่งเพี้ยน");
 
