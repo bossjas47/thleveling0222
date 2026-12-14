@@ -2997,6 +2997,11 @@ function thumb(kind) {                              // รูปสิ่งก�
   if (!thumbs[key]) {
     const A = art.nations[me]; let im = kind === "house" ? A.house[0] : kind === "store" ? A.store : kind === "camp" ? A.camp : kind === "wonder" ? A.wonder : kind === "town" || FRONT.has(kind) ? fineArt(kind, sim.nations[me].color, 1) || frontierArt(kind, sim.nations[me].color) : A.eco[kind];
     if (kind === "farm") { im = document.createElement("canvas"); im.width = im.height = 16; im.getContext("2d").drawImage(art.farms, 48, 0, 16, 16, 0, 0, 16, 16); }
+    const gk = kind === "capital" ? g5Hall(sim.nations[me].clv) : g5Key({ type: kind, id: 0 }, 1), ga = gk && g5(gk, sim.nations[me].color);
+    if (ga) {                                         // ภาพอาคารชุดเดียวกับบนแผนที่ (gonna5) ทำให้สว่างขึ้นเท่าแสงกลางวันในเกม
+      im = document.createElement("canvas"); im.width = ga.w; im.height = ga.h;
+      const g = im.getContext("2d"); g.filter = "brightness(1.5) saturate(1.1)"; g.drawImage(ga.cv, 0, 0);
+    }
     thumbs[key] = im.toDataURL();
   }
   return thumbs[key];
