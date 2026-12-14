@@ -11,6 +11,7 @@ import { dailyClimate, skyWalk } from "./climate.js";
 import { tread, dailyPaths } from "./paths.js";
 import { stepFires, stepFirefighter, dailyFire, hourlyFire } from "./fire.js";
 import { goAway, comeBack, awayCount } from "./away.js";
+import { dailyForest, plantSpot, plant, FOREST } from "./forest.js";
 import { stepParty, partyCommand, antStart } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand } from "./region.js";
@@ -79,7 +80,7 @@ export function createSim(world, opt = {}) {
     const nat = {
       id, name: def.name, color: def.color, cx, cy,
       food: CFG.START_FOOD, wood: CFG.START_WOOD, popCap: CFG.CAPITAL_CAP,
-      jc: { farm: 0, forage: 0, wood: 0, build: 0, post: 0 }, pop: 0, adults: 0, foodDays: 9,
+      jc: { farm: 0, forage: 0, wood: 0, build: 0, post: 0, plant: 0 }, pop: 0, adults: 0, foodDays: 9,
       births: 0, deaths: 0, capital: null, policy: "balanced", autoBuild: true,
       plague: 0, drought: 0, festival: 0, frost: 0, fear: 0, curseAt: 0, troops: 0, player: false, online: false,
     };
@@ -155,9 +156,9 @@ function logEvent(s, nation, text) {
 
 function setJob(s, p, job) {
   const jc = s.nations[p.nation].jc;
-  if (p.job) jc[p.job]--;
+  if (p.job) jc[p.job] = (jc[p.job] || 0) - 1;
   p.job = job;
-  if (job) jc[job]++;
+  if (job) jc[job] = (jc[job] || 0) + 1;      // เซฟเก่าไม่มีช่องงานใหม่ (เช่น plant) ก็นับต่อได้
 }
 function releaseWork(s, p) {
   if (p.bld >= 0) { const b = s.buildings[p.bld]; if (b.worker === p.id) b.worker = 0; p.bld = -1; }
@@ -367,6 +368,7 @@ function chooseJob(s, p, season) {
     if (p.fixed === "farm") { if (!farmJob(s, p, nat, season)) forageJob(s, p); }
     else if (p.fixed === "forage") forageJob(s, p);
     else if (p.fixed === "wood") woodJob(s, p);
+    else if (p.fixed === "plant") { if (!plantJob(s, p, nat)) p.wait = 60; }
     else if (p.fixed === "post") { if (!postJob(s, p, nat)) stroll(s, p, nat); }
     else if (!buildJob(s, p, nat, true)) p.wait = 30;
     return;
@@ -376,6 +378,7 @@ function chooseJob(s, p, season) {
     if (prioOf(nat, "post") === 2 && postJob(s, p, nat)) return;
     if (buildJob(s, p, nat, false)) return;
     if (prioOf(nat, "post") === 1 && postJob(s, p, nat)) return;
+    if (wantPlant(nat, Math.max(1, nat.adults)) && plantJob(s, p, nat)) return;
     if (nat.policy === "food") return forageJob(s, p);      // สั่งหาอาหารได้ แม้ไม่ต้องกินเอง (เก็บไว้ขาย)
     if (nat.wood < Math.max(220, (60 + nat.pop * 4) * (nat.policy === "wood" ? 4 : 1)) * pm(nat, "wood")) return woodJob(s, p);
     if (prioOf(nat, "post") === 0 && postJob(s, p, nat)) return;
@@ -395,6 +398,7 @@ function chooseJob(s, p, season) {
   if (post === 2 && postJob(s, p, nat)) return;
   if (buildJob(s, p, nat, false)) return;
   if (post === 1 && postJob(s, p, nat)) return;
+  if (wantPlant(nat, adults) && nat.foodDays >= 3 && plantJob(s, p, nat)) return;     // ป่ารอบเมืองเหลือน้อย: ส่งคนไปปลูกต้นกล้า
   if (nat.wood < (30 + nat.pop * 2) * (nat.policy === "wood" ? 4 : 1) * wp) return woodJob(s, p);
   if (nat.policy !== "food" && nat.foodDays >= 4 && nat.wood < 400 * wp && nat.jc.wood / adults < Math.min(0.6, 0.3 * wp)) return woodJob(s, p);
   if (post === 0 && postJob(s, p, nat)) return;   // อาหารพอประทังแล้ว ต้องมีคนตัดไม้ประจำราว 3 ใน 10 ไม่อย่างนั้นไม้ค้างอยู่ที่ขั้นต่ำตลอด
@@ -508,6 +512,17 @@ function forageJob(s, p) {
   p.wait = 60;
 }
 
+// ป่าเหลือน้อย: ให้คนปลูกป่าได้ถึง plantShare ของผู้ใหญ่ (อย่างน้อย 1 คน)
+const wantPlant = (nat, adults) => nat.woodsLow && (nat.jc.plant || 0) < Math.max(1, Math.floor(adults * FOREST.plantShare));
+// คนปลูกป่า: ไปปลูกต้นกล้าแถวนอกเขตแดน (forest.js) · หาที่ไม่เจอพัก 2 ชั่วโมงเกม
+function plantJob(s, p, nat) {
+  if (nat.plantNo > s.t) return false;
+  const i = plantSpot(s, nat, ringSearch);
+  if (i < 0) { nat.plantNo = s.t + 120; return false; }
+  if (!goTo(s, p, i, "go")) return false;
+  setJob(s, p, "plant"); p.target = i;
+  return true;
+}
 function woodJob(s, p) {
   // ตัดไม้ในป่า ถ้าไม่มีป่าให้เก็บกิ่งไม้และไม้พุ่มตามทุ่งหรือทะเลทราย ได้น้อยกว่า
   if (gather(s, p, "wood", 40, T.FOREST, 1) || gather(s, p, "wood", 90, T.FOREST, 1, 40, 30000) || gather(s, p, "wood", 8, T.GRASS, 0.4)
@@ -540,6 +555,8 @@ function finishWork(s, p, season) {
     p.carry = { kind: "food", amt: Math.max(1, Math.round(CFG.FORAGE_YIELD * p.rate * sf * PATHS[p.nation].forage)) };
   } else if (p.job === "post") {
     const b = s.buildings[p.bld]; if (b && b.worker === p.id) b.worker = 0; p.bld = -1;
+  } else if (p.job === "plant") {
+    plant(s, p.target);
   } else if (p.job === "wood") {
     const i = p.target, n = s.world.n, dt = dropTile(s, p), far = hyp(p.x - dt % n - 0.5, p.y - ((dt / n) | 0) - 0.5);
     const total = (p.acc | 0) + Math.max(1, Math.round(CFG.WOOD_YIELD * p.rate));
@@ -683,7 +700,7 @@ function stepPerson(s, p, c, night) {
   }
 }
 function workTime(job) {
-  return job === "farm" ? CFG.FARM_SESSION : job === "forage" ? CFG.FORAGE_WORK : job === "wood" ? CFG.WOOD_WORK : job === "post" ? 240 : 0;
+  return job === "farm" ? CFG.FARM_SESSION : job === "forage" ? CFG.FORAGE_WORK : job === "wood" ? CFG.WOOD_WORK : job === "post" ? 240 : job === "plant" ? FOREST.plantWork : 0;
 }
 
 /* ---------- งานรายวัน ---------- */
@@ -720,7 +737,7 @@ function daily(s) {
       }
     }
   }
-  dailySites(s); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
+  dailySites(s); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyForest(s, API); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);

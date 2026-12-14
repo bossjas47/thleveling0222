@@ -305,6 +305,16 @@ function draw(c) {
       if (lv(b) > 1) ctx.drawImage(farmTier(lv(b)), SX(b.x), SY(b.y - 0.5), SX(b.x + 1) - SX(b.x), SY(b.y + 1) - SY(b.y - 0.5));       // ไร่ขั้น 2–3: รั้ว ขอบหิน ร่องน้ำ หุ่นไล่กา
     } else ents.push({ y: b.y + 1, b });
   }
+  if (detail && sim.realm.forest) {                 // ต้นกล้า (forest.js): ยิ่งใกล้วันโตยิ่งสูง
+    const n = sim.world.n, day = Math.floor(sim.t / CFG.DAY), px = (x, y, dx, dy, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(SX(x) + dx * k, SY(y) + dy * k, w * k, h * k); };
+    for (const key in sim.realm.forest.sap) {
+      const i = +key, x = i % n, y = (i / n) | 0; if (!vis(x, y, 1) || !watched(x, y)) continue;
+      const g = Math.min(3, Math.max(0, day - sim.realm.forest.sap[key])), h = 3 + g * 2;
+      px(x, y, 7, 15, 3, 1, "rgba(0,0,0,.25)");
+      px(x, y, 8, 15 - h, 1, h, "#5b3d22");
+      px(x, y, 6, 15 - h, 2, 2, "#3f7a2c"); px(x, y, 9, 14 - h, 2, 2, "#4f9436"); if (g >= 2) { px(x, y, 5, 17 - h, 2, 2, "#356a26"); px(x, y, 9, 17 - h, 3, 2, "#3f7a2c"); px(x, y, 7, 12 - h, 3, 2, "#5aa63c"); }
+    }
+  }
   for (const nat of sim.nations) { if (nat.dormant) continue;
     if (!vis(nat.cx, nat.cy, 6)) continue;
     if (detail) ents.push({ y: nat.cy + 1.5, nat });
