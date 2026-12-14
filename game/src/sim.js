@@ -390,34 +390,53 @@ function chooseJob(s, p, season) {
   stroll(s, p, nat, true);                       // ของเหลือเฟือแล้ว เดินเล่นพักผ่อน
 }
 
+// ธงของผู้เล่นต่อชนิดอาคาร (แนวคิดจาก gonna5 wish/skip): 1 = สั่งสร้าง 1 หลังก่อนอย่างอื่น · -1 = ห้ามระบบสร้างเอง
+export const bflag = (nat, k) => (nat.bflag && nat.bflag[k]) || 0;
+export const wishable = k => !!BUILD[k] && !BUILD[k].fence && k !== "farm" && k !== "town" && k !== "wonder";
+const lacks = (nat, d) => nat.wood < d.wood || nat.stone < (d.stone || 0) || nat.gold < (d.gold || 0);
+const pay = (nat, d) => { nat.wood -= d.wood; nat.stone -= d.stone || 0; nat.gold -= d.gold || 0; };
+// หาที่วางไซต์ให้ระบบสร้างเอง: ในเขตที่ทาไว้ก่อน ไม่มีเขตหรือเขตเต็มค่อยวางรอบเมือง · -1 = ไม่มีที่
+function autoSpot(s, nat, want) {
+  const terrain = want === "mine" || want === "port", zone = want === "well" || want === "house" ? 1 : 3;      // เหมืองกับท่าเรือต้องตามภูมิประเทศ วางนอกเขตได้
+  const i = hasZone(nat, zone) && !terrain ? zoneSpot(s, nat, zone, (i, x, y) => spaced(s, x, y) && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y)) : -1;
+  if (i >= 0) return i;
+  return ringSearch(s, nat.cx, nat.cy, want === "house" ? 4 : 5, terrain ? 26 : 16, (i, x, y) => x % 3 === 0 && y % 3 === 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]) && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
+}
 function buildJob(s, p, nat, forced) {
   const n = s.world.n;
-  let sites = liveSites(s, nat);
-  if (!sites.length && nat.autoBuild && !(nat.hsNo > s.t) && nat.pop >= nat.popCap - (PATHS[nat.id].noBirth ? 6 : 2) && nat.wood >= BUILD.house.wood && nat.gold >= BUILD.house.gold) {      // เงาต้องมีบ้านว่างไว้รับเงาที่สกัดมา
+  let sites = liveSites(s, nat), wishWait = false;
+  // ผู้เล่นสั่งสร้าง: ทำก่อนทุกอย่าง (แม้ผู้เล่นออนไลน์อยู่ ขอแค่เปิดสร้างเอง) · ของยังไม่พอ = เก็บของไว้ให้ ไม่ใช้สร้างของไม่จำเป็นก่อน
+  if (!sites.length && nat.autoBuild && nat.bflag && !(nat.wishNo > s.t)) for (const k in nat.bflag) {
+    const d = BUILD[k]; if (nat.bflag[k] !== 1 || !wishable(k)) continue;
+    if ((d.rank && rulerRank(nat) < d.rank) || (d.tech && !knows(nat, d.tech))) continue;
+    if (lacks(nat, d)) { wishWait = true; break; }
+    const i = autoSpot(s, nat, k);
+    if (i < 0) { nat.wishNo = s.t + 20; if (k === "port") { delete nat.bflag[k]; news(s, nat, "quest", "ไม่มีชายฝั่งในเขตแดน สร้างท่าเรือไม่ได้", nat.cx, nat.cy, "สั่งสร้างไม่สำเร็จ", "bad"); } continue; }
+    pay(nat, d); delete nat.bflag[k]; sites = [startSite(s, nat, k, i % n, (i / n) | 0)];
+    break;
+  }
+  if (!sites.length && nat.autoBuild && bflag(nat, "house") >= 0 && !(nat.hsNo > s.t) && nat.pop >= nat.popCap - (PATHS[nat.id].noBirth ? 6 : 2) && nat.wood >= BUILD.house.wood && nat.gold >= BUILD.house.gold) {      // เงาต้องมีบ้านว่างไว้รับเงาที่สกัดมา
     const i = hasZone(nat, 1) ? zoneSpot(s, nat, 1, (i, x, y) => spaced(s, x, y) && inTerritory(s, nat, x, y))      // มีเขตบ้าน: สร้างในเขตเท่านั้น
       : ringSearch(s, nat.cx, nat.cy, 4, 16, (i, x, y) => x % 3 === 0 && y % 3 === 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]));
     if (i >= 0) { nat.wood -= BUILD.house.wood; nat.gold -= BUILD.house.gold; sites = [startSite(s, nat, "house", i % n, (i / n) | 0)]; }
     else { nat.hsNo = s.t + 20; if (hasZone(nat, 1)) nat.zoneFull = s.t; }        // เขตบ้านเต็ม: บอกผู้เล่นในหน้าเมือง · หาที่ไม่เจอ พัก 20 นาทีเกมก่อนหาใหม่ (เดิมทุกคนที่ว่างไล่หาซ้ำทุกนาที)
   }
   // ขาดน้ำและมีเขตบ้าน: ช่างขุดบ่อน้ำในเขตบ้านเอง (ระบบดูแลเมืองก็สร้างตาม nextBuild อยู่แล้ว)
-  if (!sites.length && nat.autoBuild && hasZone(nat, 1) && PATHS[nat.id].eat > 0 && nat.thirsty && nat.wood >= BUILD.well.wood && nat.stone >= BUILD.well.stone && nat.gold >= BUILD.well.gold
+  if (!sites.length && nat.autoBuild && bflag(nat, "well") >= 0 && hasZone(nat, 1) && PATHS[nat.id].eat > 0 && nat.thirsty && nat.wood >= BUILD.well.wood && nat.stone >= BUILD.well.stone && nat.gold >= BUILD.well.gold
     && s.buildings.filter(b => b.nation === nat.id && b.kind === "well" && !b.gone && b.type !== "gone").length < Math.ceil(nat.pop / 20)) {
     const i = zoneSpot(s, nat, 1, (i, x, y) => spaced(s, x, y) && inTerritory(s, nat, x, y));
     if (i >= 0) { nat.wood -= BUILD.well.wood; nat.stone -= BUILD.well.stone; nat.gold -= BUILD.well.gold; sites = [startSite(s, nat, "well", i % n, (i / n) | 0)]; }
   }
   // ประเทศที่ไม่มีผู้เล่นคุม สร้างค่ายประจำสายเองเมื่อพร้อม
-  if (!sites.length && nat.autoBuild && steward(nat) && nat.pop >= 10 && nat.wood >= BUILD.camp.wood + 20 && nat.gold >= BUILD.camp.gold && !s.buildings.some(b => b.nation === nat.id && (b.type === "camp" || b.kind === "camp") && !b.gone)) {
+  if (!sites.length && !wishWait && nat.autoBuild && bflag(nat, "camp") >= 0 && steward(nat) && nat.pop >= 10 && nat.wood >= BUILD.camp.wood + 20 && nat.gold >= BUILD.camp.gold && !s.buildings.some(b => b.nation === nat.id && (b.type === "camp" || b.kind === "camp") && !b.gone)) {
     const i = ringSearch(s, nat.cx, nat.cy, 5, 16, (i, x, y) => x % 3 === 0 && y % 3 === 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]));
     if (i >= 0) { nat.wood -= BUILD.camp.wood; nat.gold -= BUILD.camp.gold; sites = [startSite(s, nat, "camp", i % n, (i / n) | 0)]; }
   }
-  if (!sites.length && nat.autoBuild && !(nat.bjNo > s.t) && steward(nat) && nat.pop >= 9) {            // AI ดูแลเมือง: สร้างสิ่งที่จำเป็นถัดไปเอง
-    const want = nextBuild(s, nat), def = want && BUILD[want], keep = nat.player ? 30 : 20;
+  if (!sites.length && !wishWait && nat.autoBuild && !(nat.bjNo > s.t) && steward(nat) && nat.pop >= 9) {            // AI ดูแลเมือง: สร้างสิ่งที่จำเป็นถัดไปเอง (ข้ามชนิดที่ผู้เล่นห้าม)
+    const want = nextBuild(s, nat, k => bflag(nat, k) < 0), def = want && BUILD[want], keep = nat.player ? 30 : 20;
     if (def && nat.wood >= def.wood + keep && nat.stone >= (def.stone || 0) && nat.gold >= (def.gold || 0) + (nat.player && def.gold ? 40 : 0)) {
-      const terrain = want === "mine" || want === "port", zone = want === "well" ? 1 : 3;      // เหมืองกับท่าเรือต้องตามภูมิประเทศ วางนอกเขตได้
-      let i = hasZone(nat, zone) && !terrain ? zoneSpot(s, nat, zone, (i, x, y) => spaced(s, x, y) && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y)) : -1;
-      if (i < 0) i = ringSearch(                     // ไม่มีเขตหรือเขตเต็ม: วางแบบเดิม ระบบดูแลเมืองจะได้ไม่ค้าง
-        s, nat.cx, nat.cy, 5, terrain ? 26 : 16, (i, x, y) => x % 3 === 0 && y % 3 === 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]) && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
-      if (i >= 0) { nat.wood -= def.wood; nat.stone -= def.stone || 0; nat.gold -= def.gold || 0; sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; }
+      const i = autoSpot(s, nat, want);
+      if (i >= 0) { pay(nat, def); sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; }
       else if (want === "port") nat.noPort = true;   // ไม่มีชายฝั่งในเขตแดน เลิกหา
       else nat.bjNo = s.t + 20;                      // หาที่วางไม่เจอ: พัก 20 นาทีเกมก่อนหาใหม่
     }
@@ -430,17 +449,36 @@ function buildJob(s, p, nat, forced) {
 }
 function startSite(s, nat, kind, x, y) {
   const b = addBuilding(s, "site", nat.id, x, y);
-  b.kind = kind;
+  b.kind = kind; b.pAt = s.t;
   return b;
+}
+// ไซต์ก่อสร้างที่ไม่คืบเลย STALL_DAYS วัน (เดินไปไม่ถึง ติดน้ำ ติดภูเขา): ยกเลิกแล้วคืนของเต็มจำนวน (แนวคิดจาก gonna5)
+export const STALL_DAYS = 3;
+function dailySites(s) {
+  const n = s.world.n;
+  for (const b of s.buildings) {
+    if (b.type !== "site" || b.kind === "town" || b.kind === "wonder") continue;
+    if (b.pAt === undefined) { b.pAt = s.t; continue; }          // เซฟเก่า: เริ่มนับจากวันนี้
+    if (s.t - b.pAt < STALL_DAYS * CFG.DAY) continue;
+    const nat = s.nations[b.nation], d = BUILD[b.kind]; if (!nat || !d) continue;
+    nat.wood += d.wood; nat.stone = (nat.stone || 0) + (d.stone || 0); nat.gold += d.gold || 0;
+    b.type = "gone"; b.gone = true; s.bgrid[b.y * n + b.x] = -1;
+    if (nat.player) news(s, nat, "quest", `ไซต์${d.name}ไม่มีใครสร้างได้ ${STALL_DAYS} วัน (อาจเดินไปไม่ถึง) ยกเลิกแล้วคืนของ: ไม้ ${d.wood}${d.stone ? ` หิน ${d.stone}` : ""}${d.gold ? ` ทอง ${d.gold}` : ""}`, b.x, b.y, "ยกเลิกไซต์ค้าง", "bad");
+  }
 }
 
 function farmJob(s, p, nat, season) {
   const n = s.world.n;
   if (SEASONS[season].farm <= 0) return false;
   let farm = s.buildings.find(b => b.nation === nat.id && b.type === "farm" && !b.worker && !b.broken);
-  if (!farm && nat.autoBuild && nat.wood >= BUILD.farm.wood && nat.gold >= BUILD.farm.gold) {
-    const i = hasZone(nat, 2) ? zoneSpot(s, nat, 2, (i, x, y) => inTerritory(s, nat, x, y))                    // มีเขตไร่: ปลูกในเขตเท่านั้น
-      : ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) => x % 3 !== 0 && y % 3 !== 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]));
+  if (!farm && nat.autoBuild && bflag(nat, "farm") >= 0 && nat.wood >= BUILD.farm.wood && nat.gold >= BUILD.farm.gold) {
+    const free = (i, x, y) => x % 3 !== 0 && y % 3 !== 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]);
+    const nextTo = i => { for (const d of [1, -1, n, -n, 2, -2, 2 * n, -2 * n]) { const q = s.bgrid[i + d]; if (q >= 0 && s.buildings[q].type === "farm" && s.buildings[q].nation === nat.id) return true; } return false; };
+    let i = hasZone(nat, 2) ? zoneSpot(s, nat, 2, (i, x, y) => inTerritory(s, nat, x, y)) : -1;                // มีเขตไร่: ปลูกในเขตเท่านั้น
+    if (!hasZone(nat, 2)) {                          // ไม่มีเขตไร่: ต่อแปลงเดิมให้เป็นแถว (ข้ามถนนได้ 1 ช่อง) ไม่มีแปลงติดกันค่อยเปิดแปลงใหม่ใกล้เมือง
+      i = ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) => free(i, x, y) && nextTo(i));
+      if (i < 0) i = ringSearch(s, nat.cx, nat.cy, 5, 18, free);
+    }
     if (i >= 0) { nat.wood -= BUILD.farm.wood; nat.gold -= BUILD.farm.gold; farm = addBuilding(s, "farm", nat.id, i % n, (i / n) | 0); }
     else if (hasZone(nat, 2)) nat.farmFull = s.t;                                  // เขตไร่เต็ม: บอกผู้เล่นในหน้าเมือง
   }
@@ -607,7 +645,7 @@ function stepPerson(s, p, c, night) {
       if (p.job === "build") {
         const b = s.buildings[p.bld];
         if (!b || b.type !== "site") { releaseWork(s, p); p.state = "idle"; break; }
-        b.progress += TRAITS[p.trait].work * workRate(s, p, c.season) * (PATHS[p.nation].build || 1);
+        b.progress += TRAITS[p.trait].work * workRate(s, p, c.season) * (PATHS[p.nation].build || 1); b.pAt = s.t;
         if (b.progress >= BUILD[b.kind].work) {
           b.type = b.kind; b.progress = 0; awayCount(nat, "built");
           if (b.kind === "town") { b.type = "store"; b.town = true; }      // เมืองรองทำหน้าที่โกดังด้วย และขยายเขตแดนกว้างกว่า
@@ -669,7 +707,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
+  dailySites(s); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
@@ -785,6 +823,11 @@ export function command(s, cmd) {
     case "policy":
       if (cmd.policy !== undefined) { if (!POLICIES[cmd.policy]) return fail("ไม่รู้จักนโยบายนี้"); nat.policy = cmd.policy; }
       if (cmd.autoBuild !== undefined) nat.autoBuild = !!cmd.autoBuild;
+      if (cmd.bkind !== undefined) {                   // ธงสั่งสร้าง/ห้ามสร้างต่อชนิดอาคาร
+        const f = Number(cmd.bflag); if (!BUILD[cmd.bkind] || ![-1, 0, 1].includes(f)) return fail("เลือกอาคารหรือธงไม่ถูกต้อง");
+        if (f === 1 && !wishable(cmd.bkind)) return fail("อาคารนี้สั่งให้ระบบสร้างเองไม่ได้ ต้องวางเอง");
+        nat.bflag ||= {}; if (f) nat.bflag[cmd.bkind] = f; else delete nat.bflag[cmd.bkind];
+      }
       if (cmd.ai !== undefined) nat.ai = Math.max(0, Math.min(2, Math.floor(Number(cmd.ai) || 0)));
       return { ok: true };
     case "job": {

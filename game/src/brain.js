@@ -11,7 +11,7 @@ export const aiMode = nat => (nat.ai === undefined ? 1 : nat.ai);
 export const steward = nat => !nat.player || aiMode(nat) === 2 || (aiMode(nat) === 1 && !nat.online);
 
 // สิ่งก่อสร้างถัดไปที่ควรสร้าง: ไล่ตามความจำเป็นจริงของเมือง ข้ามอันที่ยศหรือวิทยาการยังไม่ถึง (ผู้เล่นต้องทำตามกติกา ประเทศ AI ล้วนได้ข้าม)
-export function nextBuild(s, nat) {
+export function nextBuild(s, nat, skip = () => false) {
   const C = {}; for (const b of s.buildings) if (b.nation === nat.id && b.type !== "gone") C[b.kind] = (C[b.kind] || 0) + 1;   // นับทุกชนิดในรอบเดียว (เดิมไล่อาคารทั้งโลกใหม่ทุกครั้งที่ถาม)
   const count = (s, nat, k) => C[k] || 0, has = k => C[k] > 0, eats = PATHS[nat.id].eat > 0, raided = s.beasts.some(b => b.target === nat.id && !b.gone) || (nat.raidedAt || 0) > s.t - 6 * CFG.DAY;
   const list = [
@@ -29,7 +29,7 @@ export function nextBuild(s, nat) {
     [nat.gold >= 250 && nat.pop >= 24 && !has("dojo"), "dojo"],
     [nat.gold >= 300 && !nat.noPort && !has("port"), "port"],
   ];
-  for (const [need, k] of list) { const d = BUILD[k]; if (!need || !d) continue; if (nat.player && ((d.rank && rulerRank(nat) < d.rank) || (d.tech && !knows(nat, d.tech)))) continue; return k; }
+  for (const [need, k] of list) { const d = BUILD[k]; if (!need || !d || skip(k)) continue; if (nat.player && ((d.rank && rulerRank(nat) < d.rank) || (d.tech && !knows(nat, d.tech)))) continue; return k; }
   return null;
 }
 

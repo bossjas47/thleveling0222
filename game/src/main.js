@@ -8,7 +8,7 @@ import { ANT_AT, VERSION, WHATS_NEW, CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKE
 import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank, CITY, clv, cityGoals } from "./realm.js";
 import { awayLen } from "./away.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
-import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
+import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto, bflag, wishable } from "./sim.js";
 import { buildSprites, TOOL, DECOR, villagerFrame, VIL } from "./sprites.js";
 import { gearIc, heldSprite, frontierArt, catapultArt } from "./gearart.js";
 import { frontier, POINT_KINDS, DUNGEON_FLOORS, townLimit, threat } from "./frontier.js";
@@ -3121,6 +3121,9 @@ function openTab(k, s) {
         c.dataset.kind = kind;
         c.appendChild(btn("?", () => toggle(ok, c.classList.toggle("open")), { cls: "q", tip: "รายละเอียด" }));
         c.appendChild(btn(`${why ? "" : ic("build")}สร้าง`, () => setMode({ type: "build", kind }), { cls: "go", off: why }));
+        { const f = bflag(nat, kind), can = wishable(kind), next = f === 0 ? (can ? 1 : -1) : f === 1 ? -1 : 0;     // ธงระบบสร้างเอง: ปกติ → สั่งสร้าง → ห้ามสร้างเอง → ปกติ
+          const lab = f === 1 ? `${ic("auto")}สั่งสร้างแล้ว (รอคิว)` : f === -1 ? `${ic("lock")}ห้ามระบบสร้างเอง` : `${ic("auto")}ระบบสร้างเอง: ปกติ`;
+          c.appendChild(btn(lab, () => order({ type: "policy", nation: me, bkind: kind, bflag: next }, r => { if (!r.ok) return say("")(r); toast(next === 1 ? `สั่งสร้าง${bname(kind)}แล้ว ชาวบ้านจะวางไซต์ให้ทันทีที่ของพอ${nat.autoBuild ? "" : " (ต้องเปิด \"สร้างบ้าน·ไร่เอง\" ที่หน้างานด้วย)"}` : next === -1 ? `ระบบจะไม่สร้าง${bname(kind)}เอง (ยังกดสร้างเองได้)` : `${bname(kind)}: ระบบสร้างเองตามปกติ`); again(); }), { cls: "bf" + (f ? " on" : ""), tip: "แตะเพื่อเปลี่ยน: ปกติ → สั่งสร้าง 1 หลัง → ห้ามระบบสร้างเอง" })); }
         return c;
       };
       const seen = new Set(), groups = [...BGROUPS, ["อื่น ๆ", Object.keys(BUILD)]];
