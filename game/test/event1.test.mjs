@@ -19,6 +19,8 @@ ok(NE.mmOn(at(2026, 12, 18, 18, 0)) && !NE.mmOn(at(2026, 12, 18, 17, 59)) && NE.
 const s = createSim(generateWorld()); for (const q of s.nations.slice(0, 3)) { q.player = true; q.dormant = false; }
 for (let i = 0; i < 200; i++) step(s);
 const P = peril(s), n0 = P.gates.length;
+ok(!command(s, { type: "emGate", k: 4, nation: 0 }).ok && !P.gates.some(q => q.em), "ไม่มีผู้เล่นออนไลน์: ไม่เปิด (และไม่นับรอบ)");
+for (const q of s.nations.slice(0, 3)) q.online = true;
 let r = command(s, { type: "emGate", k: 5, nation: 0 }); ok(r.ok, "เปิดเกตฉุกเฉิน " + (r.error || ""));
 ok(!command(s, { type: "emGate", k: 5, nation: 0 }).ok, "รอบเดิมเปิดซ้ำไม่ได้");
 const g = P.gates.find(q => q.em); ok(g && g.rank >= 4 && g.until - s.t === EM.live, "เกตแรงค์ A–S อยู่ 30 นาที");
@@ -33,8 +35,13 @@ command(s, { type: "emGate", k: 6, nation: 0 }); const g2 = P.gates.find(q => q.
   ok(command(s, { type: "runClear", nation: 0, id }).ok, "ปาร์ตี้ปิดเกต");
   ok(!P.gates.some(q => q.id === g2.id), "เกตหายหลังปิด");
   const da = a.gold - ga - gateGold(g2) - 40, db = b.gold - gb - 40; ok(da === 2000 && db === 1400, `แบ่งทองตามดาเมจ ${da} ${db}`); }
+// ปาร์ตี้เข้าไปแล้วเกตแตกก่อนปิด: ไม่มีรางวัล ทั้งคนแรกและคนที่กดตาม
+command(s, { type: "emGate", k: 8, nation: 0 }); const g4 = P.gates.find(q => q.em);
+{ const id = command(s, { type: "runOpen", nation: 0, tag: "gate", key: g4.id }).id; command(s, { type: "runJoin", nation: 2, id });
+  P.gates.splice(P.gates.indexOf(g4), 1); const a = s.nations[0], g0 = a.gold;
+  ok(!command(s, { type: "runClear", nation: 0, id }).ok && !command(s, { type: "runClear", nation: 2, id }).ok && a.gold === g0, "เกตหายแล้วปิดไม่ได้ ไม่ได้ทอง"); }
 // แตก: มอน 20 ตัว
-command(s, { type: "emGate", k: 7, nation: 0 }); const g3 = P.gates.find(q => q.em), b0 = s.beasts.length;
+command(s, { type: "emGate", k: 9, nation: 0 }); const g3 = P.gates.find(q => q.em), b0 = s.beasts.length;
 for (let i = 0; i < EM.live + 61; i++) step(s);
 ok(!P.gates.some(q => q.id === g3.id), "เกตหมดเวลาแล้วหาย"); ok(s.beasts.length - b0 >= 15, `มอนบุก ${s.beasts.length - b0}`);
 console.log(fails ? `${fails} FAIL` : "event1 ok"); process.exit(fails ? 1 : 0);

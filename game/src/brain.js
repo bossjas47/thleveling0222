@@ -10,10 +10,10 @@ export const aiMode = nat => (nat.ai === undefined ? 1 : nat.ai);
 // ประเทศนี้ให้ AI ตัดสินใจแทนอยู่หรือไม่
 export const steward = nat => !nat.player || aiMode(nat) === 2 || (aiMode(nat) === 1 && !nat.online);
 
-const count = (s, nat, k) => s.buildings.reduce((c, b) => c + (b.nation === nat.id && b.kind === k && b.type !== "gone" ? 1 : 0), 0);
 // สิ่งก่อสร้างถัดไปที่ควรสร้าง: ไล่ตามความจำเป็นจริงของเมือง ข้ามอันที่ยศหรือวิทยาการยังไม่ถึง (ผู้เล่นต้องทำตามกติกา ประเทศ AI ล้วนได้ข้าม)
 export function nextBuild(s, nat) {
-  const has = k => count(s, nat, k) > 0, eats = PATHS[nat.id].eat > 0, raided = s.beasts.some(b => b.target === nat.id && !b.gone) || (nat.raidedAt || 0) > s.t - 6 * CFG.DAY;
+  const C = {}; for (const b of s.buildings) if (b.nation === nat.id && b.type !== "gone") C[b.kind] = (C[b.kind] || 0) + 1;   // นับทุกชนิดในรอบเดียว (เดิมไล่อาคารทั้งโลกใหม่ทุกครั้งที่ถาม)
+  const count = (s, nat, k) => C[k] || 0, has = k => C[k] > 0, eats = PATHS[nat.id].eat > 0, raided = s.beasts.some(b => b.target === nat.id && !b.gone) || (nat.raidedAt || 0) > s.t - 6 * CFG.DAY;
   const list = [
     [nat.thirsty && has("quarry") && count(s, nat, "well") < Math.ceil((nat.pop - 15) / 20), "well"],
     [!has("quarry"), "quarry"], [!has("market"), "market"], [!has("mine"), "mine"],

@@ -28,8 +28,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
 
 // ตาราง 18 ชิ้น · สร้าง · ดรอป
 {
-  ok(LG.LEG_IDS.length === 18, "ต้องมีอาวุธตำนาน 18 ชิ้น");
-  for (const ty of [0, 1, 2, 3, 4, GR.SHORT]) { const L = LG.LEG_IDS.map(k => LG.LEGENDS[k]).filter(x => x.ty === ty); ok(L.length === 3 && L.filter(x => x.q === 5).length === 1, `ประเภท ${ty}: ต้องมี 3 ชิ้น (S 1 A 2)`); }
+  ok(LG.LEG_IDS.filter(k => !LG.LEGENDS[k].ev).length === 18, "ต้องมีอาวุธตำนานจากเกต 18 ชิ้น");
+  ok(LG.LEG_IDS.filter(k => LG.LEGENDS[k].ev).join() === "L19", "ของอีเวนต์: เคียวจักรพรรดิมด L19 เท่านั้น");
+  for (const ty of [0, 1, 2, 3, 4, GR.SHORT]) { const L = LG.LEG_IDS.map(k => LG.LEGENDS[k]).filter(x => x.ty === ty && !x.ev); ok(L.length === 3 && L.filter(x => x.q === 5).length === 1, `ประเภท ${ty}: ต้องมี 3 ชิ้น (S 1 A 2)`); }
   for (const id of LG.LEG_IDS) {
     const L = LG.LEGENDS[id], its = LG.makeLegend(id, 500, 30);
     ok(its.length === (L.pair ? 2 : 1) && its.every(it => it.lg === id && it.name === L.name && it.q === L.q && it.ty === L.ty && it.atk > 0 && it.set === undefined), `สร้าง ${id} ผิด`);

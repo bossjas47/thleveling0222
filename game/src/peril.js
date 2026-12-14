@@ -83,7 +83,7 @@ export function emNext(now) {                    // เวลาเปิดร�
 }
 export function emOpen(s, k, api) {
   const P = peril(s); if (!(k > (P.emK || 0))) return { ok: false, error: "เปิดรอบนี้ไปแล้ว" };
-  const PL = awake(s).filter(q => q.player), n = s.world.n, A = awake(s); if (!PL.length) return { ok: false, error: "ไม่มีผู้เล่น" };
+  const PL = awake(s).filter(q => q.player && q.online), n = s.world.n, A = awake(s); if (!PL.length) return { ok: false, error: "ไม่มีผู้เล่นออนไลน์" };   // เปิดใกล้คนที่ออนไลน์อยู่เท่านั้น (ไม่ให้มอน 20 ตัวไปบุกเมืองคนที่ไม่อยู่)
   const nat = PL[Math.floor(api.rand(s) * PL.length)];
   for (let tries = 0; tries < 200; tries++) {        // หาที่ว่างไกลขึ้นเรื่อยๆ (เกตธรรมดาเปิดได้ไกลถึง 54 ช่อง)
     const an = api.rand(s) * 6.283, d = CFG.TERRITORY + 10 + api.rand(s) * (25 + tries * 0.3), x = Math.floor(nat.cx + Math.cos(an) * d), y = Math.floor(nat.cy + Math.sin(an) * d);

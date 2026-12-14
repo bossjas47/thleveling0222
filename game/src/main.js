@@ -1947,11 +1947,15 @@ act.onBld = (b, dmg) => {
 act.onInst = inst => {                               // ล้มบอสของเกตหรือหอคอย
   if (!inst) return; const h = HN.H(act.bag);
   if (instExtra(inst, h)) { saveBag(); sfx("level"); return; }
-  { const bk = inst.tag === "gate" ? (inst.rank >= 2 ? 2 : 1) : 0; if (inst.tag === "gate") h.gates = (h.gates || 0) + 1; if (bk) { h.spb = (h.spb || 0) + bk; toast(`ได้ตำราสกิล: แต้มสกิล +${bk}`, "good"); } }
-  if (inst.run) { order({ type: "runClear", nation: me, id: inst.run }, () => {}); if (inst.tag !== "gate") { h.rep += 120; toast("ปาร์ตี้ล้มบอสสำเร็จ · แต้มสมาคม +120", "good"); } else { h.rep += gateRep(inst); h.gems += gateGems(inst); toast(`ปาร์ตี้เคลียร์เกตระดับ ${GATE_RANKS[inst.rank]} สำเร็จ · แต้มสมาคม +${gateRep(inst)}${gateGems(inst) ? ` · เพชร +${gateGems(inst)}` : ""}`, "good"); } saveBag(); sfx("level"); return; }
+  // รางวัลเกต (แต้มสมาคม อัญมณี ตำราสกิล) ให้หลังโลกยืนยันว่าปิดเกตได้จริงเท่านั้น: เกตแตกระหว่างอยู่ข้างใน หรือคนอื่นปิดไปก่อน = ไม่ได้
+  const gateWon = () => { const H2 = HN.H(act.bag), bk = inst.rank >= 2 ? 2 : 1; H2.gates = (H2.gates || 0) + 1; H2.spb = (H2.spb || 0) + bk; H2.rep += gateRep(inst); H2.gems += gateGems(inst); saveBag(); sfx("level");
+    return `แต้มสมาคม +${gateRep(inst)}${gateGems(inst) ? ` · อัญมณี +${gateGems(inst)}` : ""} · ตำราสกิล: แต้มสกิล +${bk}`; };
+  if (inst.run) {
+    if (inst.tag === "gate") { order({ type: "runClear", nation: me, id: inst.run }, r => toast(r.ok ? `ปาร์ตี้เคลียร์เกตระดับ ${GATE_RANKS[inst.rank]} สำเร็จ · ${gateWon()}` : r.error, r.ok ? "good" : "bad")); return; }
+    order({ type: "runClear", nation: me, id: inst.run }, () => {}); h.rep += 120; toast("ปาร์ตี้ล้มบอสสำเร็จ · แต้มสมาคม +120", "good"); saveBag(); sfx("level"); return; }
   if (inst.tag === "raid") { h.rep += 120; const bit = 1 << Math.max(0, Math.min(7, inst.raid | 0)), first = !((h.rd || 0) & bit); h.rd = (h.rd || 0) | bit; toast(`เรดสำเร็จ! แต้มสมาคม +120 · อุปกรณ์แรงค์ S กำลังเข้ากล่องของ${first ? " · ปราบครั้งแรก: แต้มแผนภูมิวิญญาณ +2" : ""}`, "good"); }
   else if (inst.tag === "ruin") { h.rep += 30; order({ type: "ruinLoot", nation: me, ruin: inst.ruin }, r => toast(r.ok ? `${r.text} · แต้มสมาคม +30` : r.error, r.ok ? "good" : "bad")); }
-  else if (inst.tag === "gate") { h.rep += gateRep(inst); h.gems += gateGems(inst); { const hs = huntersOut(act).map(u => u.pid); if (hs.length) order({ type: "hunterXp", nation: me, ids: hs, xp: HU.hXpGate(inst.rank, inst.red) }, r => { if (r.ok) toast(`ฮันเตอร์ ${hs.length} คนได้ประสบการณ์ ${r.xp}${r.ups && r.ups.length ? ` · ${r.ups.join(", ")} เลื่อนแรงค์!` : ""}`, "good"); }); } order({ type: "gateClear", nation: me, id: inst.id }, r => toast(r.ok ? `เคลียร์เกต${r.red ? "แดง" : ""}ระดับ ${GATE_RANKS[r.rank]} คลังได้ทอง ${r.gold} แก่นดันเจี้ยน ${r.ess} · แต้มสมาคม +${gateRep(inst)}${gateGems(inst) ? ` · เพชร +${gateGems(inst)}` : ""}` : r.error, r.ok ? "good" : "bad")); }
+  else if (inst.tag === "gate") { { const hs = huntersOut(act).map(u => u.pid); if (hs.length) order({ type: "hunterXp", nation: me, ids: hs, xp: HU.hXpGate(inst.rank, inst.red) }, r => { if (r.ok) toast(`ฮันเตอร์ ${hs.length} คนได้ประสบการณ์ ${r.xp}${r.ups && r.ups.length ? ` · ${r.ups.join(", ")} เลื่อนแรงค์!` : ""}`, "good"); }); } order({ type: "gateClear", nation: me, id: inst.id }, r => toast(r.ok ? `เคลียร์เกต${r.red ? "แดง" : ""}ระดับ ${GATE_RANKS[r.rank]} คลังได้ทอง ${r.gold} แก่นดันเจี้ยน ${r.ess} · ${gateWon()}` : r.error, r.ok ? "good" : "bad")); return; }
   saveBag(); sfx("level");
 };
 act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause });
@@ -3966,10 +3970,11 @@ act.onKillMob = m => {                               // มอนที่ผู
 };
 function wkFlush() { if (wkAcc > 0 && me >= 0 && wkK) order({ type: "wkAdd", nation: me, k: wkK, n: Math.min(300, wkAcc) }); wkAcc = 0; wkFlushAt = 0; }
 addEventListener("pagehide", wkFlush);
+let emTryAt = 0;      // เล่นคนเดียว: ลองเปิดเกตฉุกเฉินทุก 30 วินาที (หาที่ไม่เจอจะได้ไม่วนหาทุกเฟรม)
 function weekTick(now) {
   if (!net && sim.realm) { const n = WK.weekNow(Date.now()); if (!sim.realm.wk || sim.realm.wk.n < n) command(sim, { type: "wkStart", n, nation: 0 }); const sn = SS.seasonNow(Date.now()); if (!sim.realm.ss || sim.realm.ss.n < sn) command(sim, { type: "ssStart", n: sn, nation: 0 }); }   // เล่นคนเดียว: เครื่องนี้เริ่มสัปดาห์เอง
   const th = WK.themeNow(sim); act.wk = th ? th.mods : null; act.mxK = (th && th.mods.mx) || 1;
-  if (!net && sim.realm) { const ek = emDue(Date.now()); if (ek > 0 && ek > (peril(sim).emK || 0)) command(sim, { type: "emGate", k: ek, nation: 0 }); }   // เล่นคนเดียว: เครื่องนี้เปิดเกตฉุกเฉินเอง
+  if (!net && sim.realm && now >= emTryAt) { emTryAt = now + 30000; const ek = emDue(Date.now()); if (ek > 0 && ek > (peril(sim).emK || 0)) command(sim, { type: "emGate", k: ek, nation: 0 }); }   // เล่นคนเดียว: เครื่องนี้เปิดเกตฉุกเฉินเอง
   { const bm = NE.bmOn(Date.now()); if (bm !== !!act.bm) { act.bm = bm; if (me >= 0) { toast(bm ? `คืนจันทร์เลือดเริ่มแล้ว! ถึง 22:00 น. · มอนเลือดและดาเมจ ×${NE.BM.hp} · ประสบการณ์และวัตถุดิบ ×${NE.BM.xp} · มีโอกาส ${Math.round(NE.BM.relic * 100)}% ได้อุปกรณ์ล้ำค่า` : "คืนจันทร์เลือดจบแล้ว", bm ? "bad" : ""); if (bm) sfx("horn"); } } }
   if (wkFlushAt && (now > wkFlushAt || wkAcc >= 40)) wkFlush();
   if (now < wkBtnAt) return; wkBtnAt = now + 800; weekBtn();

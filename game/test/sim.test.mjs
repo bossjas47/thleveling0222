@@ -287,12 +287,10 @@ console.log("ผ่าน");
   for (let i = 0; i < 6; i++) if (command(s, { type: "raise", nation: 1 }).ok) n++;
   if (n !== 3 || sh.pop !== p0 + 3) throw new Error(`ปลุกเงาได้ ${n} ควรได้ 3 (ติดเพดานบ้าน)`);
   if (command(s, { type: "raise", nation: 0 }).ok) throw new Error("สายอื่นปลุกเงาได้");
-  { sh.popCap = sh.pop + 100; sh.raisedDay = 0; let k = 0; for (let i = 0; i < 40; i++) if (command(s, { type: "raise", nation: 1 }).ok) k++;
-    if (k !== 8) throw new Error(`ไม่มีเลเวลสกิลต้องปลุกได้วันละ 8 ได้ ${k}`);
-    sh.raisedDay = 0; k = 0; for (let i = 0; i < 40; i++) if (command(s, { type: "raise", nation: 1, sk: 10 }).ok) k++;
-    if (k !== 28) throw new Error(`สกัดเงาเลเวล 10 ต้องปลุกได้วันละ 28 ได้ ${k}`);
-    sh.raisedDay = 0; k = 0; for (let i = 0; i < 40; i++) if (command(s, { type: "raise", nation: 1, sk: 999 }).ok) k++;
-    if (k !== 28) throw new Error("เลเวลสกิลเกิน 10 ต้องถูกตัดเหลือ 28"); }
+  { sh.popCap = sh.pop + 100; sh.raisedDay = 0; let k = 0; for (let i = 0; i < 40; i++) if (command(s, { type: "raise", nation: 1 }).ok) k++;     // ปลดโควตาต่อวันแล้ว (3da222c): ติดแค่เพดานบ้าน
+    if (k !== 40) throw new Error(`ปลุกเงาต้องไม่จำกัดต่อวัน (บ้านพอ) ได้ ${k}`);
+    sh.popCap = sh.pop + 5; k = 0; for (let i = 0; i < 40; i++) if (command(s, { type: "raise", nation: 1, sk: 10 }).ok) k++;
+    if (k !== 5) throw new Error(`ปลุกเงาต้องติดเพดานบ้าน 5 ได้ ${k}`); }
   // สนธิสัญญา: ผู้เล่นสองคนเสนอและรับ แล้วโจมตีกันไม่ได้จนกว่าจะฉีก
   command(s, { type: "join", nation: 5 });
   command(s, { type: "pact", nation: 1, target: 5 });
@@ -785,7 +783,7 @@ console.log("ผ่าน");
   run(1440 * 2); if (!(A.pop > 3)) throw new Error("ผู้อพยพต้องมาสมทบ " + A.pop);
   const sh = s.nations.findIndex((q, i) => PATHS[i].noBirth); command(s, { type: "join", nation: sh }); const B = s.nations[sh];
   if (Math.hypot(B.cx - A.cx, B.cy - A.cy) < 40) throw new Error("จุดเกิดต้องห่างกัน");
-  const p0 = B.pop; run(1440 * 2); if (B.pop > p0) throw new Error("สายเงาต้องไม่มีผู้อพยพ");
+  const p0 = B.pop; run(1440 * 2); if (B.pop > Math.max(p0, 7)) throw new Error("สายเงาต้องไม่มีผู้อพยพ (ยกเว้นเมืองต่ำกว่า 6 คนมีคนย้ายเข้าวันละ 2 ตั้งแต่ 6dc13dd) " + p0 + "→" + B.pop);
   console.log(`โลกใหม่: ${A.name}เกิดที่ ${A.cx},${A.cy} ประชากร ${A.pop} · ${B.name}เกิดที่ ${B.cx},${B.cy} ประชากร ${B.pop}`);
   // ทรัพยากรประจำพื้นที่และแร่ใต้ดิน
   const RG = await import("../src/region.js"), rs = RG.regions(w), R0 = RG.regionAt(w, A.cx, A.cy);
@@ -1087,7 +1085,7 @@ console.log("ผ่าน");
     ok(old.h.spb === 8 && old.h.books === 0 && old.h.rs[4][0] === "nova" && !old.h.rs[3].length && SK.skPts(old) === 1 + 9 + 8, "แปลงความก้าวหน้าเดิมเป็นแต้มสกิลผิด");
     ok(SK.sumCap(old, "shadow") === Infinity && SK.sumCap(old, "undead") === 3 && SK.crushR(49) === 0 && SK.crushR(100) === 9 && SK.dragonMul(1) === 1.25, "เพดานอัญเชิญหรือร่างมังกรผิด"); }
   { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk === 1 && 1 + m.phys > 2.1 && 1 + m.phys < 2.5, `ทุ่มพลัง 180 แต้มต้องได้กายภาพราว 2.3 เท่า (${m.phys})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
-  let k = 1; for (let i = 0; i < 31; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
+  let k = 1; for (let i = 0; i <= HN.FATIGUE; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
   { // รีเวิร์กค่าสถานะ: ลดทอน 3 ช่วง · ลงหลายค่าพร้อมกัน · ล้างฟรีครั้งเดียว · ขีดทะลุ · ความเร็วไม่ตัน
     ok(HN.eff(60) === 60 && Math.abs(HN.eff(150) - 123) < 1e-9 && Math.abs(HN.eff(250) - 148) < 1e-9, "ลดทอนผิด");
     const b4 = { gold: 0, items: [], eq: {} }, h4 = HN.H(b4); h4.lvls = 100;
@@ -1099,7 +1097,7 @@ console.log("ผ่าน");
     ok(h5.frR === 1 && h5.stNw === 1 && HN.reset(b5) && b5.gold === 0 && !h5.frR && HN.statLeft(h5) === 60 && !HN.reset(b5), "ผู้เล่นเดิมต้องได้ล้างฟรีครั้งเดียว");
     { const rc = HN.resetCost(b5); b5.gold = rc - 1; HN.addStat(b5, "str"); ok(rc >= HN.RESET_G && !HN.reset(b5), "ทองไม่พอต้องล้างไม่ได้"); b5.gold = rc + 50; }   // ค่าล้างคูณตามแรงค์แล้ว
     ok(HN.reset(b5) && b5.gold === 50 && HN.H(b5).stv === 3 && !HN.H(b5).frR, "ล้างครั้งต่อไปต้องใช้ทอง");
-    const mg = HN.mods({ gold: 0, items: [], eq: {}, h: { lvls: 40, st: { str: 0, vit: 0, agi: 0, int: 100, per: 0 } } }, "mage"); ok(mg.mag > 1.2 && mg.phys === 0 && mg.skill === 1, "สติปัญญาต้องเข้าดาเมจเวท");
+    const mg = HN.mods({ gold: 0, items: [], eq: {}, h: { lvls: 40, st: { str: 0, vit: 0, agi: 0, int: 100, per: 0 } } }, "mage"); ok(Math.abs(mg.mag - 0.0125 * HN.eff(100)) < 1e-9 && mg.mag > 1 && mg.phys === 0 && mg.skill === 1, "สติปัญญาต้องเข้าดาเมจเวท (หักเพดานอ่อน STAT_SOFT แล้ว)");
   }
   console.log("ความยากของการเติบโต: ผ่าน");
 }
@@ -1278,7 +1276,7 @@ console.log("ผ่าน");
   sh.raisedDay = 0; for (let i = 0; i < 40 && sh.raisedDay < 28; i++) command(s, { type: "raise", nation: 1, kind: "goblin", lvl: 3, sk: 10 });
   ACT.shadeSync(a); const total = cit().length; ACT.special(a);
   const out = a.allies.filter(u => u.src && u.src.sum === "shadow").length;
-  ok(total > 30 && out === total, `ปล่อยออกสนามต้องออกได้ทั้งหมด ไม่จำกัด (มี ${total} ออก ${out})`);
+  ok(total > 30 && out === Math.min(total, ACT.shadeField(a)), `ปล่อยออกสนามได้เท่าเลเวลผู้กล้า (3da222c) มี ${total} ออก ${out} เพดาน ${ACT.shadeField(a)}`);
   ACT.special(a);
   // สกัดเงาจากศพ: ทหารตัวใหม่ผูกกับประชาชนที่เพิ่งเกิด ไม่ซ้ำ
   sh.raisedDay = 0; const n0 = a.army.length;
@@ -1321,9 +1319,10 @@ console.log("ผ่าน");
   for (let i = 0; i < 120; i++) a.army.push({ sum: "shadow", kind: "goblin", name: "เงา", max: 50, dmg: 5, speed: 3, tint: "shadow", in: true, lvl0: 3 });
   ACT.shadeSync(a); const lv10 = a.army[0].lv, hp10 = a.army[0].max; p.lvl = 40; ACT.shadeSync(a);
   ok(lv10 === 5 && a.army[0].lv === 35 && a.army[0].max > hp10, `เงาต้องเลเวลขึ้นตามร่าง (${lv10} → ${a.army[0].lv})`);
-  ok(ACT.special(a) && a.allies.length >= 120, `ปล่อยเงา 120 ตนต้องออกได้หมด (ออก ${a.allies.length})`);
+  p.lvl = 120; ACT.shadeSync(a);      // ออกสนามได้เท่าเลเวลผู้กล้า เพดาน 100 ตน (3da222c)
+  ok(ACT.special(a) && a.allies.length === ACT.SHADE_FIELD_MAX, `ปล่อยเงาออกได้เต็มเพดาน ${ACT.SHADE_FIELD_MAX} ตน (ออก ${a.allies.length})`);
   const t0 = performance.now(); for (let f = 0; f < 60; f++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); const ms = (performance.now() - t0) / 60;
-  ok(ms < 8, `ทหารเงา 120 ตนต้องไม่หน่วง (${ms.toFixed(2)} ms/เฟรม)`);
+  ok(ms < 8, `ทหารเงา ${ACT.SHADE_FIELD_MAX} ตนต้องไม่หน่วง (${ms.toFixed(2)} ms/เฟรม)`);
   // เกต: ระยะเกิดและโอกาสแรงค์สูง
   let hi = 0; const N = 4000; for (let i = 0; i < N; i++) { const r0 = (i + 0.5) / N; if (Math.min(5, Math.floor(r0 ** 1.5 * (4.5 + 0.8))) >= 3) hi++; }
   ok(hi / N > 0.3, `เกตแรงค์ B ขึ้นไปต้องออกบ่อยขึ้น (${(hi / N * 100).toFixed(0)}%)`);
@@ -1869,7 +1868,7 @@ console.log("ผ่าน");
   const lock = st => { const { a } = setup(st); a.lockT = 1; for (let k = 0; k < 15; k++) ACT.update(a, 1 / 30, I()); const r = a.lockT; ACT.leave(a); return r; };
   ok(lock({ agi: 150 }) < lock({}) - 0.05, "ร่ายไวต้องลดเวลายืนนิ่ง");
   const weak = st => { const { a, p } = setup(st, "bow"); const m = mob(a, p, 3, { wind: 9 }); a.dealt = 0; for (let k = 0; k < 40; k++) ACT.hit(a, m, 100, 0, 0); ACT.leave(a); return a.dealt / 40; };
-  ok(weak({ per: 50 }) > 140 && weak({ per: 49 }) < 130, `ตาเห็นจุดอ่อนต้องคริตอนศัตรูง้าง (${weak({ per: 50 }).toFixed(0)} / ${weak({ per: 49 }).toFixed(0)})`);
+  { const w50 = weak({ per: 50 }), w49 = weak({ per: 49 }); ok(w50 > w49 * 1.3, `ตาเห็นจุดอ่อนต้องคริตอนศัตรูง้าง (${w50.toFixed(0)} / ${w49.toFixed(0)})`); }
   { const { a, p } = setup({ int: 150 }, "mage"); mob(a, p, 2); let free = 0; for (let k = 0; k < 10; k++) { a.skillCd = 0; a.mp = 500; ACT.update(a, 1 / 30, I({ skill: true })); if (a.texts.some(t => t.text.startsWith("ร่ายซ้อน"))) { free++; a.texts.length = 0; } } ok(free === 2 && a.castC === 10, `ร่ายซ้อนต้องเกิดทุกสกิลที่ 5 (${free} ครั้ง ${a.castC})`); ACT.leave(a); }
   const hurt = st => { const { a, p } = setup(st, "bow"), mh = ACT.maxHp(a, p); a.bag.armor = 0; const m = mob(a, p, 1, { dmg: mh * 0.7, wind: 0.001 }); const h0 = p.hp; ACT.update(a, 1 / 60, I()); const r = (h0 - p.hp) / mh; m.hp = 0; ACT.leave(a); return r; };
   const hv = hurt({ vit: 150 }), hv0 = hurt({ vit: 149 }); ok(hv < hv0 * 0.8 && hv > 0.2, `ปราการเนื้อต้องลดดาเมจก้อนใหญ่ (${hv.toFixed(2)} / ${hv0.toFixed(2)})`);

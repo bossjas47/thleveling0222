@@ -98,7 +98,7 @@ export function partyCommand(s, nat, cmd, api) {
     }
     case "runClear": {
       if (!run || !run.members.includes(nat.id)) return fail("ไม่ได้อยู่ในปาร์ตี้นี้");
-      if (run.done) return { ok: true, again: true };
+      if (run.done) return run.lost ? fail("เกตนี้ปิดไปแล้ว") : { ok: true, again: true };
       if (run.tag === "raid" && run.members.length < RAID_MIN) return fail(`เรดต้องมีอย่างน้อย ${RAID_MIN} คน`);
       if (run.tag === "event") {                     // จักรพรรดิมดล้มจริงเมื่อดาเมจรวมครบ 20 ล้าน · ทุกคนที่ลงดาเมจ: อุปกรณ์ S + หินรูนก้าวสังหาร + ทองตามอันดับ · อันดับ 1–3 ได้เคียวจักรพรรดิมด
         if (run.dmg < EVENT_HP * 0.999) return fail("จักรพรรดิมดยังไม่ล้ม");
@@ -115,6 +115,7 @@ export function partyCommand(s, nat, cmd, api) {
         return { ok: true };
       }
       run.done = true; run.doneAt = s.t;
+      if (run.tag === "gate" && !peril(s).gates.some(q => q.id === run.key)) { run.lost = 1; return fail("เกตนี้ปิดไปแล้ว"); }   // เกตแตกหรือมีคนปิดไปก่อน: ไม่มีรางวัล
       const n = run.members.length;
       if (run.tag === "gate") { const g = peril(s).gates.find(q => q.id === run.key); if (g && g.em) emReward(s, g, run.by, run.leader, api); command(s, { type: "gateClear", nation: run.leader, id: run.key, party: 1 }); }
       for (const m of run.members) {

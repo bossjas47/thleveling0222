@@ -257,7 +257,14 @@ function follow(s, p, mul = 1) {
 }
 
 /* ---------- การเลือกงาน ---------- */
-const liveSites = (s, nat) => s.buildings.filter(b => b.nation === nat.id && b.type === "site" && !b.broken);
+// ไซต์ก่อสร้างที่ยังทำต่อได้ · ไซต์ใหม่เกิดจาก addBuilding เท่านั้นและไม่มีการลบอาคารออกจากรายการ
+// จึงจำรายการ "เคยเป็นไซต์" ไว้ตามความยาวของรายการอาคาร แล้วกรองสถานะจริงทุกครั้ง (ลำดับเหมือนเดิม ผลเหมือนเดิม แต่ไม่ต้องไล่อาคารทั้งเมือง)
+const SITES = new WeakMap();
+function liveSites(s, nat) {
+  let c = SITES.get(s.buildings);
+  if (!c || c.n !== s.buildings.length) { const from = c ? c.n : 0, list = c ? c.list.filter(b => b.type === "site") : []; for (let i = from; i < s.buildings.length; i++) if (s.buildings[i].type === "site") list.push(s.buildings[i]); c = { n: s.buildings.length, list }; SITES.set(s.buildings, c); }
+  return c.list.filter(b => b.nation === nat.id && b.type === "site" && !b.broken);
+}
 
 // จุดส่งของที่ใกล้ที่สุด: เมืองหลวงหรือโกดัง
 function dropTile(s, p) {
@@ -381,11 +388,11 @@ function chooseJob(s, p, season) {
 function buildJob(s, p, nat, forced) {
   const n = s.world.n;
   let sites = liveSites(s, nat);
-  if (!sites.length && nat.autoBuild && nat.pop >= nat.popCap - (PATHS[nat.id].noBirth ? 6 : 2) && nat.wood >= BUILD.house.wood && nat.gold >= BUILD.house.gold) {      // เงาต้องมีบ้านว่างไว้รับเงาที่สกัดมา
+  if (!sites.length && nat.autoBuild && !(nat.hsNo > s.t) && nat.pop >= nat.popCap - (PATHS[nat.id].noBirth ? 6 : 2) && nat.wood >= BUILD.house.wood && nat.gold >= BUILD.house.gold) {      // เงาต้องมีบ้านว่างไว้รับเงาที่สกัดมา
     const i = hasZone(nat, 1) ? zoneSpot(s, nat, 1, (i, x, y) => spaced(s, x, y) && inTerritory(s, nat, x, y))      // มีเขตบ้าน: สร้างในเขตเท่านั้น
-      : ringSearch(s, nat.cx, nat.cy, 4, 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0);
+      : ringSearch(s, nat.cx, nat.cy, 4, 16, (i, x, y) => x % 3 === 0 && y % 3 === 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]));
     if (i >= 0) { nat.wood -= BUILD.house.wood; nat.gold -= BUILD.house.gold; sites = [startSite(s, nat, "house", i % n, (i / n) | 0)]; }
-    else if (hasZone(nat, 1)) nat.zoneFull = s.t;                                  // เขตบ้านเต็ม: บอกผู้เล่นในหน้าเมือง
+    else { nat.hsNo = s.t + 20; if (hasZone(nat, 1)) nat.zoneFull = s.t; }        // เขตบ้านเต็ม: บอกผู้เล่นในหน้าเมือง · หาที่ไม่เจอ พัก 20 นาทีเกมก่อนหาใหม่ (เดิมทุกคนที่ว่างไล่หาซ้ำทุกนาที)
   }
   // ขาดน้ำและมีเขตบ้าน: ช่างขุดบ่อน้ำในเขตบ้านเอง (ระบบดูแลเมืองก็สร้างตาม nextBuild อยู่แล้ว)
   if (!sites.length && nat.autoBuild && hasZone(nat, 1) && PATHS[nat.id].eat > 0 && nat.thirsty && nat.wood >= BUILD.well.wood && nat.stone >= BUILD.well.stone && nat.gold >= BUILD.well.gold
@@ -395,18 +402,19 @@ function buildJob(s, p, nat, forced) {
   }
   // ประเทศที่ไม่มีผู้เล่นคุม สร้างค่ายประจำสายเองเมื่อพร้อม
   if (!sites.length && nat.autoBuild && steward(nat) && nat.pop >= 10 && nat.wood >= BUILD.camp.wood + 20 && nat.gold >= BUILD.camp.gold && !s.buildings.some(b => b.nation === nat.id && (b.type === "camp" || b.kind === "camp") && !b.gone)) {
-    const i = ringSearch(s, nat.cx, nat.cy, 5, 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0);
+    const i = ringSearch(s, nat.cx, nat.cy, 5, 16, (i, x, y) => x % 3 === 0 && y % 3 === 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]));
     if (i >= 0) { nat.wood -= BUILD.camp.wood; nat.gold -= BUILD.camp.gold; sites = [startSite(s, nat, "camp", i % n, (i / n) | 0)]; }
   }
-  if (!sites.length && nat.autoBuild && steward(nat) && nat.pop >= 9) {            // AI ดูแลเมือง: สร้างสิ่งที่จำเป็นถัดไปเอง
+  if (!sites.length && nat.autoBuild && !(nat.bjNo > s.t) && steward(nat) && nat.pop >= 9) {            // AI ดูแลเมือง: สร้างสิ่งที่จำเป็นถัดไปเอง
     const want = nextBuild(s, nat), def = want && BUILD[want], keep = nat.player ? 30 : 20;
     if (def && nat.wood >= def.wood + keep && nat.stone >= (def.stone || 0) && nat.gold >= (def.gold || 0) + (nat.player && def.gold ? 40 : 0)) {
       const terrain = want === "mine" || want === "port", zone = want === "well" ? 1 : 3;      // เหมืองกับท่าเรือต้องตามภูมิประเทศ วางนอกเขตได้
       let i = hasZone(nat, zone) && !terrain ? zoneSpot(s, nat, zone, (i, x, y) => spaced(s, x, y) && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y)) : -1;
       if (i < 0) i = ringSearch(                     // ไม่มีเขตหรือเขตเต็ม: วางแบบเดิม ระบบดูแลเมืองจะได้ไม่ค้าง
-        s, nat.cx, nat.cy, 5, terrain ? 26 : 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0 && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
+        s, nat.cx, nat.cy, 5, terrain ? 26 : 16, (i, x, y) => x % 3 === 0 && y % 3 === 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]) && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
       if (i >= 0) { nat.wood -= def.wood; nat.stone -= def.stone || 0; nat.gold -= def.gold || 0; sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; }
       else if (want === "port") nat.noPort = true;   // ไม่มีชายฝั่งในเขตแดน เลิกหา
+      else nat.bjNo = s.t + 20;                      // หาที่วางไม่เจอ: พัก 20 นาทีเกมก่อนหาใหม่
     }
   }
   if (!sites.length || (!forced && nat.jc.build >= sites.length * 2)) return false;
@@ -427,7 +435,7 @@ function farmJob(s, p, nat, season) {
   let farm = s.buildings.find(b => b.nation === nat.id && b.type === "farm" && !b.worker && !b.broken);
   if (!farm && nat.autoBuild && nat.wood >= BUILD.farm.wood && nat.gold >= BUILD.farm.gold) {
     const i = hasZone(nat, 2) ? zoneSpot(s, nat, 2, (i, x, y) => inTerritory(s, nat, x, y))                    // มีเขตไร่: ปลูกในเขตเท่านั้น
-      : ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 !== 0 && y % 3 !== 0);
+      : ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) => x % 3 !== 0 && y % 3 !== 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]));
     if (i >= 0) { nat.wood -= BUILD.farm.wood; nat.gold -= BUILD.farm.gold; farm = addBuilding(s, "farm", nat.id, i % n, (i / n) | 0); }
     else if (hasZone(nat, 2)) nat.farmFull = s.t;                                  // เขตไร่เต็ม: บอกผู้เล่นในหน้าเมือง
   }

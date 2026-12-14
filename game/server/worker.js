@@ -22,6 +22,7 @@ import { recountCap } from "../src/realm.js";
 
 const TICK_MS = 1000;            // 1 วินาทีจริง = 1 นาทีเกม
 const OFFLINE_SPEED = 2;         // ไม่มีใครออนไลน์ โลกเดินเร็ว 2 เท่า
+const CATCH_CHUNK = CFG.DAY * 2;   // เดินย้อนหลังได้ครั้งละไม่เกิน 2 วันเกม (ที่เหลือ alarm ทำต่อทันที)
 const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหลังได้มากสุด 60 วันเกมต่อครั้ง
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
@@ -169,10 +170,14 @@ export class World extends DurableObject {
   }
   // เดินโลกตามเวลาจริงที่ผ่านไปตอนไม่มีใครออนไลน์
   catchUp() {
-    const now = Date.now(), ticks = Math.min(MAX_CATCHUP, Math.floor((now - this.lastReal) / TICK_MS * OFFLINE_SPEED));
+    // ทำทีละก้อนไม่เกิน CATCH_CHUNK: โลกใหญ่แล้ว (คนหลายพัน) การเดินย้อนหลังหลายสิบวันในครั้งเดียวกิน CPU เกินเพดานของ Durable Object
+    // ส่วนที่เหลือเก็บไว้ (lastReal ขยับเท่าที่เดินไปจริง) ให้ alarm รอบถัดไปทำต่อ · ค้างเกิน MAX_CATCHUP ทิ้งส่วนเกินเหมือนเดิม
+    // เกตฉุกเฉินเปิดอยู่: เดินความเร็วจริง 1 เท่า (เกตอยู่ 30 นาทีจริง ไม่ใช่ 15 นาทีตอนทุกคนออกจากเกม)
+    const R = this.sim.realm, sp = R && R.peril && R.peril.gates.some(g => g.em) ? 1 : OFFLINE_SPEED;
+    const now = Date.now(), want = Math.min(MAX_CATCHUP, Math.floor((now - this.lastReal) / TICK_MS * sp)), ticks = Math.min(CATCH_CHUNK, want);
     for (let i = 0; i < ticks; i++) this.step1();
-    this.lastReal = now;
-    return ticks;
+    this.lastReal = want > ticks ? now - (want - ticks) * TICK_MS / sp : now;
+    return want - ticks;
   }
 
   async fetch(req) {
@@ -498,9 +503,10 @@ export class World extends DurableObject {
   async alarm() {
     await this.load();
     if (this.conns.size > 0) return;
-    this.catchUp();
+    const left = this.catchUp();
     await this.save();
-    if (Object.keys(this.players).length && Date.now() - this.lastSeen < IDLE_STOP_MS) await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
+    if (left > 0) await this.ctx.storage.setAlarm(Date.now() + 1000);      // ยังค้าง: ทำก้อนถัดไปเลย
+    else if (Object.keys(this.players).length && Date.now() - this.lastSeen < IDLE_STOP_MS) await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
   }
 }
 
