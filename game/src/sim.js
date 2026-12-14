@@ -6,6 +6,7 @@ import { frontier, stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from ".
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 import { steward, nextBuild, dailyBrain } from "./brain.js";
+import { dailyClimate, skyWalk } from "./climate.js";
 import { stepParty, partyCommand, antStart } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand } from "./region.js";
@@ -245,7 +246,7 @@ function goTo(s, p, ti, state, cap) {
 function follow(s, p, mul = 1) {
   if (!p.path) return true;
   const n = s.world.n;
-  let sp = CFG.WALK * PATHS[p.nation].walk * mul * (p.mount ? 1.5 : 1) * civicWalk(s, p);
+  let sp = CFG.WALK * PATHS[p.nation].walk * mul * (p.mount ? 1.5 : 1) * civicWalk(s, p) * skyWalk(s, p.nation);
   while (sp > 0 && p.pi < p.path.length) {
     const i = p.path[p.pi], tx = i % n + 0.5, ty = ((i / n) | 0) + 0.5;
     if (s.bgrid[i] >= 0) { const f = fenceAt(s, i, p.nation); if (f) { if (s.t % 10 === 0) batter(s, f, p.cls ? 14 : 2); return false; } }
@@ -663,7 +664,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
+  dailyEconomy(s, API); dailyClimate(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);

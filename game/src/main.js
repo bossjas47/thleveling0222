@@ -16,6 +16,7 @@ import * as HN from "./hunter.js";
 import * as LGD from "./legend.js";
 import * as WLV from "./wlevel.js";
 import * as EX from "./extra.js";
+import { skyOf, SKY } from "./climate.js";
 import { createJuice } from "./juice.js";
 import { sysInit, bossBar, sysLevel, sysLow, sysTodo, sysNation, crestUrl } from "./sysui.js";
 setInterval(() => sysNation(typeof me === "number" && me >= 0 && NATIONS[me] ? NATIONS[me].color : null, me), 400);
@@ -346,6 +347,7 @@ function draw(c) {
   if (detail) for (const b of sim.buildings) if (b.type === "farm" && (lv(b) > 1 || b.hp !== undefined) && vis(b.x, b.y, 2)) badge(b);
   if (town) { life.smoke(ctx, town, vis); cityDeco(ctx, town, vis, lights); }
   if (night > 0) { ctx.fillStyle = `rgba(8,12,44,${night})`; ctx.fillRect(0, 0, W, H); }
+  const sky = skyOf(sim, skyNation()); skyLayer(sky, W, H);
   { const wt = EX.WEATHER[EX.weatherOf(sim)].tint; if (wt) { ctx.fillStyle = wt; ctx.fillRect(0, 0, W, H); } }
   { const th = WK.themeNow(sim), tc = th && WK_TINT[th.id]; if (tc) { ctx.fillStyle = night > 0.15 && tc[1] ? tc[1] : tc[0]; ctx.fillRect(0, 0, W, H); } }   // กิจกรรมโลก: โทนสีทั้งฉาก
   { if (!gloom || gloom.w !== W || gloom.h !== H) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.hypot(W, H) * 0.62); g.addColorStop(0, "rgba(10,8,28,0)"); g.addColorStop(1, "rgba(6,4,20,.62)"); gloom = { w: W, h: H, g }; } ctx.fillStyle = gloom.g; ctx.fillRect(0, 0, W, H); }   // ขอบจอมืด บรรยากาศยุคมืด
@@ -377,7 +379,8 @@ function draw(c) {
   }
   // หิมะตกเฉพาะเมื่อกลางจออยู่ในเขตหนาว ทะเลทรายหน้าหนาวไม่มีหิมะ
   const ci = Math.max(0, Math.min(n - 1, Math.floor((H / 2 - cam.y) / s))) * n + Math.max(0, Math.min(n - 1, Math.floor((W / 2 - cam.x) / s)));
-  let wth = fxl.weatherFor(season, night > 0.2);
+  // หิมะตกเฉพาะวันที่อากาศเมืองนั้นหิมะตก ใบไม้ร่วงและหิ่งห้อยเฉพาะวันที่ฝนไม่ตก
+  let wth = sky === "snow" || sky === "blizzard" ? fxl.weatherFor(3, false) : sky === "rain" || sky === "storm" || season === 3 ? null : fxl.weatherFor(season, night > 0.2);
   if (season === 3 && world.temp[ci] + SEASONS[3].dt > 0.3) wth = null;
   if (wth) {
     const wk = Math.max(1, Math.round(s / 20)), tw = wth.w * wk, th = 150 * wk;   // ปูซ้ำให้เต็มจอ ขนาดเม็ดคงที่เทียบกับโลก
@@ -572,6 +575,27 @@ function villagerOf(p, moving, child, now) {
   vView.set(p.id, { y: p.y, v: view });
   const col = moving ? (p.carry ? VIL.COLS.carry : VIL.COLS.walk) + (Math.floor(ph) & 3) : p.state === "work" && job !== "idle" ? VIL.COLS.work + (Math.floor(ph / 2.4) & 1) : VIL.COLS.idle;
   return villagerFrame(p.nation, job, p.id % 3, p.sex === "F" ? 1 : 0, age, view, col, p.carry ? (p.carry.kind === "wood" ? "wood" : "food") : null);
+}
+
+// อากาศประจำเมือง (climate.js): ดูจากเมืองหลวงที่ใกล้กลางจอที่สุด
+function skyNation() {
+  const cx = (cv.width / 2 - cam.x) / cam.s, cy = (cv.height / 2 - cam.y) / cam.s; let best = me >= 0 ? me : 0, bd = Infinity;
+  for (const nat of sim.nations) { if (nat.dormant) continue; const d = (nat.cx - cx) ** 2 + (nat.cy - cy) ** 2; if (d < bd) { bd = d; best = nat.id; } }
+  return best;
+}
+const SKY_TINT = { cloudy: "rgba(30,36,52,.12)", rain: "rgba(24,32,54,.22)", storm: "rgba(14,18,40,.32)", snow: "rgba(210,222,245,.08)", blizzard: "rgba(225,232,250,.22)" };
+function skyLayer(k, W, H) {
+  if (SKY_TINT[k]) { ctx.fillStyle = SKY_TINT[k]; ctx.fillRect(0, 0, W, H); }
+  if (k !== "rain" && k !== "storm") return;
+  const now = performance.now(), heavy = k === "storm", n = Math.round(W * H / (heavy ? 7000 : 13000)), len = 13 * dpr, sp = 0.85 * dpr;
+  ctx.strokeStyle = heavy ? "rgba(196,210,238,.42)" : "rgba(180,198,230,.32)"; ctx.lineWidth = Math.max(1, Math.round(dpr)); ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const hx = (i * 7919 % 1009) / 1009, hy = (i * 104729 % 997) / 997, y = (hy * (H + len) + now * sp * (0.85 + hx * 0.3)) % (H + len) - len, x = ((hx * W - y * 0.3) % W + W) % W;
+    ctx.moveTo(x, y); ctx.lineTo(x - len * 0.3, y + len);
+  }
+  ctx.stroke();
+  if (heavy) { const cyc = Math.floor(now / 5200), ph = now - cyc * 5200, r = (cyc * 2654435761 >>> 0) % 100;   // ฟ้าแลบเป็นจังหวะสุ่ม
+    if (r < 55 && (ph < 90 || (ph > 170 && ph < 230))) { ctx.fillStyle = "rgba(235,240,255,.28)"; ctx.fillRect(0, 0, W, H); } }
 }
 
 function drawPerson(p, walk) {
@@ -3517,7 +3541,7 @@ const ruler = nat => { const o = net && net.players.find(p => p.nation === nat.i
 let uiAt = 0, layoutKey = "";
 function renderUI(c) {
   const night = isNight(c.hour);
-  $("season").textContent = `ฤดู${SEASONS[c.season].name} · ${night ? "กลางคืน" : "กลางวัน"}`; $("day").textContent = `ปี ${c.year} วัน ${c.dayOfYear}`;
+  { const k = skyOf(sim, skyNation()); $("season").textContent = `ฤดู${SEASONS[c.season].name} · ${k === "clear" ? "" : SKY.names[k] + " · "}${night ? "กลางคืน" : "กลางวัน"}`; } $("day").textContent = `ปี ${c.year} วัน ${c.dayOfYear}`;
   $("time").textContent = `${pad(c.hour)}:${pad(c.minute)}`;
   if (me >= 0) {
     const nat = sim.nations[me], L = nat.ledger, net1 = Math.round(L.tax + L.upkeep);

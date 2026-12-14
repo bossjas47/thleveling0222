@@ -4,6 +4,7 @@ import { dpow } from "./dmath.js";
 import { CFG, PATHS, CLASSES, NPC_CLASSES, MONSTERS, counter } from "./config.js";
 import { houseCap, wellCap, knows } from "./realm.js";
 import { REQ_GLAD } from "./requests.js";
+import { skyMood } from "./climate.js";
 // สายเงา: ปลุกเงาเป็นประชากรได้ไม่จำกัดต่อวัน (ยังต้องมีบ้านพอ) · raiseCap เก็บไว้ให้โค้ดเก่าเรียกได้
 export const raiseCap = sk => 8 + 2 * Math.max(0, Math.min(10, Math.floor(Number(sk) || 0)));
 
@@ -116,6 +117,7 @@ export function dailySociety(s, api) {
     add(nat.bread >= 1 ? 5 : 0, "มีขนมปังกิน");
     add(knows(nat, "philosophy") ? 5 : 0, "ปรัชญา");
     add(s.realm.lord[nat.id] >= 0 ? -10 : 0, "เป็นเมืองขึ้น");
+    { const v = skyMood(s, nat); add(v, v < 0 ? "หนาว ฟืนไม่พอ" : "ฤดูใบไม้ผลิ"); }
     const base = 60 + m.reduce((a, x) => a + x[0], 0);
     // รายคน: น้ำ บ้าน ความหิว การป่วย แล้วขยับความสุขเข้าหาค่าเป้าหมายวันละหนึ่งในสาม
     let sick = 0, sum = 0, cnt = 0, dry = 0, roof = 0, hungry = 0;
