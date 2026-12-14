@@ -24,7 +24,9 @@ export const G5 = {
   ice: ["#26343d", "#2f3f48", "#3a4b53", "#46575e"],
   cliff: ["#0e0a08", "#16100c", "#1f1610", "#281d14", "#322419"],
 };
-const lift = h => { const v = parseInt(h.slice(1), 16); return [(v >> 16) * NOON[0], ((v >> 8) & 255) * NOON[1], (v & 255) * NOON[2]].map(x => Math.min(255, Math.round(x))); };
+// หมอกเย็นจาง ๆ ทับพื้นทั้งหมด 10% แบบ gonna5 (mix(c, FOG #1a1e24, 0.1)) แล้วคูณแสงเที่ยง
+const HAZE = [0x1a, 0x1e, 0x24];
+export const lift = h => { const v = parseInt(h.slice(1), 16), c = [v >> 16, (v >> 8) & 255, v & 255]; return c.map((x, k) => Math.min(255, Math.round((x * 0.9 + HAZE[k] * 0.1) * NOON[k]))); };
 /** ชุดไล่สี (ABGR สำหรับ ImageData) ที่คูณแสงเที่ยงแล้ว */
 export const g5ramp = name => G5[name].map(h => { const c = lift(h); return rgb(c[0], c[1], c[2]); });
 const mid = name => lift(G5[name][Math.floor(G5[name].length * 0.55)]);

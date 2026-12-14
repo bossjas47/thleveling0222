@@ -9,6 +9,7 @@ import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lor
 import { awayLen } from "./away.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { groundRGB } from "./g5ground.js";
+import { groundTile } from "./townground.js";
 import { skyAt, haloCanvas, flameFrame, torchPost, torchSpots } from "./nightfx.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto, bflag, wishable, PRIO_GROUPS, PRIO_NAMES, prioOf, inTerritory } from "./sim.js";
 import { wallOn, wallState } from "./wall.js";
@@ -184,6 +185,20 @@ function buildRoads() {
   roads = [...set].filter(i => i >= 0 && i < n * n && world.tile[i] > T.WATER && world.tile[i] !== T.MOUNT && world.tile[i] !== T.PEAK && !(sim.bgrid[i] >= 0));
 }
 
+// พื้นในเมือง (townground.js): ช่อง → 0 ดินโคลนรอบอาคาร · 1 ทางดินจากรอยเดิน · 2 ถนนหิน (ถนนที่ผู้เล่นสร้าง และทางในเมืองขั้นตำบลขึ้นไป)
+let townGround = new Map(), townKey = "";
+const SOILT = new Set([T.GRASS, T.BEACH, T.DESERT, T.TUNDRA, T.SNOW, T.SWAMP]);
+function buildTownGround() {
+  const m = new Map(), soil = i => i >= 0 && i < n * n && SOILT.has(world.tile[i]);
+  const mud = (cx, cy, r) => { for (let dy = -r - 1; dy <= r + 1; dy++) for (let dx = -r - 1; dx <= r + 1; dx++) { const i = (cy + dy) * n + cx + dx; if (soil(i) && !m.has(i) && dx * dx + dy * dy <= (r + 0.5) * (r + 0.5) * (0.6 + 0.8 * hash(cx + dx, cy + dy, 91))) m.set(i, 0); } };      // วงไม่เรียบ ขอบสุ่ม
+  for (const nat of sim.nations) if (!nat.dormant) mud(nat.cx, nat.cy, 3);
+  for (const b of sim.buildings) if (b.type !== "gone" && b.type !== "farm" && b.kind !== "farm" && b.type !== "palisade" && b.type !== "gate" && b.kind !== "palisade" && b.kind !== "gate") mud(b.x, b.y, 1);
+  const stone = sim.nations.filter(o => !o.dormant && (o.clv || 1) >= 2);
+  for (const i of roads) if (soil(i) || world.tile[i] === T.FOREST) { const x = i % n, y = (i / n) | 0; m.set(i, stone.some(o => Math.abs(o.cx - x) < 16 && Math.abs(o.cy - y) < 16) ? 2 : 1); }
+  for (const key in civic(sim).roads) m.set(+key, 2);
+  townGround = m;
+}
+
 /* ---------- วาด ---------- */
 // ตัวคุมความลื่น: เฟรมช้าต่อเนื่อง ลดความละเอียดจอและจำนวนเอฟเฟกต์ลงทีละขั้น · ลื่นแล้วค่อยคืน
 let perfQ = 0, perfMs = 16, perfT = 0;
@@ -268,13 +283,18 @@ function draw(c) {
   if (detail) {
     const rk = sim.buildings.length + ":" + Math.floor(sim.t / 30) + ":" + sim.buildings.reduce((a, b) => a + (b.type === "gone" || b.type === "site" ? 1 : 0), 0);
     if (rk !== roadKey) { roadKey = rk; buildRoads(); }
-    const rs = Math.ceil(s * 1.5);
-    const stoneNats = sim.nations.filter(o => !o.dormant && (o.clv || 1) >= 2), stoneAt = (x, y) => stoneNats.some(o => Math.abs(o.cx - x) < 16 && Math.abs(o.cy - y) < 16);    // ขั้นตำบลขึ้นไป: ถนนในเมืองเป็นหิน
-    for (const i of roads) { const x = i % n, y = (i / n) | 0; if (vis(x, y, 1)) { ctx.drawImage(art.road, ((x * 7 + y * 13) & 3) * 24, 0, 24, 24, SX(x + 0.5) - (rs >> 1), SY(y + 0.5) - (rs >> 1), rs, rs); if (stoneNats.length && stoneAt(x, y)) ctx.drawImage(cobble(), SX(x + 0.5) - (rs >> 1), SY(y + 0.5) - (rs >> 1), rs, rs); } }
+    if (rk !== townKey) { townKey = rk; buildTownGround(); }
+    const n2 = n, snowAt = i => season === 3 || world.temp[i] + SEASONS[season].dt < 0.2 ? 0.8 : 0;
+    for (let kind = 0; kind < 3; kind++) for (const [i, kd] of townGround) {      // พื้นในเมืองแบบ gonna5 (townground.js): โคลน → ทางดิน → ถนนหิน
+      if (kd !== kind) continue; const x = i % n2, y = (i / n2) | 0; if (!vis(x, y, 1)) continue;
+      const same = j => { const q = townGround.get(j); return q !== undefined && (kind === 0 || q >= kind); };
+      const mask = (same(i - n2) ? 1 : 0) | (same(i + 1) ? 2 : 0) | (same(i + n2) ? 4 : 0) | (same(i - 1) ? 8 : 0);
+      ctx.drawImage(groundTile(kind, mask, (x * 7 + y * 13) & 3, snowAt(i)), SX(x), SY(y), SX(x + 1) - SX(x), SY(y + 1) - SY(y));
+    }
   }
 
-  if (!act.cave) { const CV = civic(sim), rs = Math.ceil(s * 1.5), r1 = Math.ceil(s);        // ถนนและสะพานที่ผู้เล่นสร้าง อยู่ใต้สิ่งก่อสร้างและคน
-    for (const key in CV.roads) { const i = +key, x = i % n, y = (i / n) | 0; if (!vis(x, y, 1)) continue; if (detail) ctx.drawImage(art.road, ((x * 7 + y * 13) & 3) * 24, 0, 24, 24, SX(x + 0.5) - (rs >> 1), SY(y + 0.5) - (rs >> 1), rs, rs); else { ctx.fillStyle = "#8a7a5a"; ctx.fillRect(SX(x), SY(y), r1, r1); } }
+  if (!act.cave) { const CV = civic(sim), rs = Math.ceil(s * 1.5), r1 = Math.ceil(s);        // ถนนและสะพานที่ผู้เล่นสร้าง อยู่ใต้สิ่งก่อสร้างและคน (ซูมใกล้: ถนนวาดเป็นถนนหินในพื้นเมืองแล้ว)
+    for (const key in CV.roads) { const i = +key, x = i % n, y = (i / n) | 0; if (!vis(x, y, 1)) continue; if (detail) continue; else { ctx.fillStyle = "#8a7a5a"; ctx.fillRect(SX(x), SY(y), r1, r1); } }
     for (const i of CV.bridges) { const x = i % n, y = (i / n) | 0; if (!vis(x, y, 1)) continue; ctx.fillStyle = "#3a2412"; ctx.fillRect(SX(x), SY(y), r1, r1); ctx.fillStyle = "#8a5a34"; ctx.fillRect(SX(x), SY(y + 0.12), r1, Math.ceil(r1 * 0.3)); ctx.fillRect(SX(x), SY(y + 0.58), r1, Math.ceil(r1 * 0.3)); } }
   const ents = [], k = s / 16;                     // k = พิกเซลจอต่อพิกเซลภาพ
   let town = null;                                 // บ้านไหนยังมีคนตื่น (เปิดไฟ) มีคนนอน (z ลอย) หรือกำลังกินข้าว (ควันจากปล่อง)
@@ -540,7 +560,14 @@ function fogUpdate(now) {
   if (act.hero && !act.cave) for (const m of act.allies) reveal(m.x, m.y, 7);
   for (const g of peril(sim).gates) reveal(g.x, g.y, 5);      // เกตส่องแสงทะลุหมอก: เปิดแล้วทุกคนเห็นตำแหน่งบนแผนที่ทันที
   const g = fog.cv.getContext("2d"), im = g.createImageData(FOGN, FOGN), d = im.data;
-  for (let i = 0; i < FOGN * FOGN; i++) { d[i * 4] = 6; d[i * 4 + 1] = 7; d[i * 4 + 2] = 12; d[i * 4 + 3] = fog.lit[i] ? 0 : fog.seen[i] ? 150 : 255; }
+  // หมอกแบบ gonna5 (FogLayer.js): ไม่เคยเห็นทึบสีเย็นเข้ม · เคยเห็นแล้วมืดครึ่ง ๆ · ขอบนุ่มด้วยการเกลี่ยค่า 2 รอบ
+  const A = fog.a || (fog.a = new Float32Array(FOGN * FOGN)), B = fog.b || (fog.b = new Float32Array(FOGN * FOGN));
+  for (let i = 0; i < FOGN * FOGN; i++) A[i] = fog.lit[i] ? 0 : fog.seen[i] ? 165 : 255;
+  const blur = (src, dst) => { for (let y = 0; y < FOGN; y++) for (let x = 0; x < FOGN; x++) {
+    let t = 0, c = 0; for (let dy = -1; dy <= 1; dy++) { const yy = y + dy; if (yy < 0 || yy >= FOGN) continue; for (let dx = -1; dx <= 1; dx++) { const xx = x + dx; if (xx < 0 || xx >= FOGN) continue; t += src[yy * FOGN + xx]; c++; } }
+    dst[y * FOGN + x] = t / c; } };
+  blur(A, B); blur(B, A); A.forEach((v, i) => { B[i] = v; });
+  for (let i = 0; i < FOGN * FOGN; i++) { const a = B[i], u = a > 165 ? (a - 165) / 90 : 0; d[i * 4] = 4 + 3 * u; d[i * 4 + 1] = 7 + 6 * u; d[i * 4 + 2] = 9 + 7 * u; d[i * 4 + 3] = a; }
   g.putImageData(im, 0, 0);
   if (fog.dirty && now - fog.savedAt > 5000) { fog.dirty = false; fog.savedAt = now; let s = ""; for (let i = 0; i < FOGN * FOGN; i += 8) { let c = 0; for (let b = 0; b < 8; b++) if (fog.seen[i + b]) c |= 1 << b; s += String.fromCharCode(c); } try { localStorage.setItem(key, btoa(s)); } catch { /* ไม่มีที่เก็บ */ } }
 }
