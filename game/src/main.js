@@ -8,7 +8,7 @@ import { ANT_AT, VERSION, WHATS_NEW, CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKE
 import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank, CITY, clv, cityGoals } from "./realm.js";
 import { awayLen } from "./away.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
-import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto, bflag, wishable } from "./sim.js";
+import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto, bflag, wishable, PRIO_GROUPS, PRIO_NAMES, prioOf } from "./sim.js";
 import { buildSprites, TOOL, DECOR, villagerFrame, VIL } from "./sprites.js";
 import { gearIc, heldSprite, frontierArt, catapultArt } from "./gearart.js";
 import { frontier, POINT_KINDS, DUNGEON_FLOORS, townLimit, threat } from "./frontier.js";
@@ -51,7 +51,7 @@ import { createFxLayer } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
 import * as SW from "./sword.js";
 import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, shadeField, escort, special, slotInfo, brInfo, cloaked, soRefresh, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
-import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded } from "./society.js";
+import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded, MOOD_BASE } from "./society.js";
 import { ic, iconURL } from "./icons.js";
 import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
 import { buildHeroArt, HERO } from "./heroart.js";
@@ -3108,6 +3108,13 @@ function openTab(k, s) {
       sec("people", "งานชาวบ้าน", `เลือกว่าชาวบ้านเน้นงานอะไร · ชิปด้านขวาคือจำนวนคนที่ทำไร่ หาอาหาร ตัดไม้ และก่อสร้างอยู่ตอนนี้ · ชาวบ้านทุกประเทศหนีสัตว์ประหลาดเองอยู่แล้ว${PATHS[nat.id].eat === 0 ? " · ชาวเงาไม่กินอาหาร จึงไม่ทำไร่ งานหลักคือตัดไม้และก่อสร้าง ประชากรเพิ่มจากการเข้าร่างผู้กล้าไปผูกเงาศัตรู (ต้องมีบ้านว่าง)" : ""}`,
         `${chip("farm", nat.jc.farm, "ทำไร่")}${chip("forage", nat.jc.forage, "หาอาหาร")}${chip("axe", nat.jc.wood, "ตัดไม้")}${chip("build", nat.jc.build, "ก่อสร้าง")}`);
       seg(Object.entries(POLICIES).map(([id, name]) => [name, () => order({ type: "policy", nation: me, policy: id }, again), nat.policy === id])).dataset.g = "jobs";
+      sec("auto", "ความสำคัญของงาน", "ปรับละเอียดทีละกลุ่ม: สูง = คนไปทำมากขึ้นและอยากสะสมของมากขึ้น · ต่ำ = ทำน้อยลง · อาหาร: ถ้าเหลือไม่ถึง 2 วัน ชาวบ้านจะหาอาหารเต็มที่เสมอ · ก่อสร้างสูง: ไซต์ละ 4 คนและสร้างก่อนหาอาหาร (ถ้าอาหารพอ 3 วัน) · ประจำอาคาร: ตลาด โรงช่าง โรงหมอ ฯลฯ");
+      for (const [g, gname] of Object.entries(PRIO_GROUPS)) {
+        if (g === "food" && P.eat === 0) continue;
+        const row = el("div", "prow", `<span>${gname}</span>`), sg = el("div", "seg");
+        PRIO_NAMES.forEach((nm, v) => sg.appendChild(btn(nm, () => order({ type: "policy", nation: me, pk: g, pv: v }, again), { on: prioOf(nat, g) === v })));
+        row.appendChild(sg); add(row);
+      }
       sec("auto", "ให้ช่วยดูแล", "สร้างบ้านและไร่เอง: สร้างเพิ่มเมื่อบ้านหรืออาหารไม่พอ · ผู้ช่วยปกครอง AI ดูแลเมืองแทนคุณ: สร้างสิ่งจำเป็นตามลำดับ (เหมือง ตลาด หอคอยเมื่อถูกบุก โรงหมอเมื่อมีคนป่วย) ปรับแรงงานและภาษี ฝึกนักสู้ ขายของล้นคลัง และตุนเสบียงก่อนหน้าหนาว · แตะซ้ำเพื่อวนโหมด");
       grp([[`${ic("auto")}สร้างบ้าน·ไร่เอง: ${nat.autoBuild ? "เปิด" : "ปิด"}`, () => order({ type: "policy", nation: me, autoBuild: !nat.autoBuild }, again), nat.autoBuild],
         [`${ic("auto")}ผู้ช่วย AI: ${AI_MODES[aiMode(nat)]}`, () => order({ type: "policy", nation: me, ai: (aiMode(nat) + 1) % 3 }, again), aiMode(nat) > 0]]);
@@ -3306,7 +3313,10 @@ function openTab(k, s) {
       sec("gold", "คลัง", `เมื่อวาน: ภาษี +${Math.round(L.tax)} · รายจ่าย ${Math.round(L.upkeep)} · การค้า ${L.trade >= 0 ? "+" : ""}${Math.round(L.trade)} · ปล้น ${L.loot >= 0 ? "+" : ""}${Math.round(L.loot)}`, `${chip("gold", num(nat.gold), "ทองในคลัง")}${tchip(`${net1 >= 0 ? "+" : ""}${net1} ต่อวัน`, net1 < 0 ? "no" : "ok")}`);
       sec(nat.happy >= 45 ? "happy" : "sad", `ความสุข ${nat.happy}`, `ความสุขสูง: งานเร็ว เด็กเกิดมาก · ต่ำกว่า 30: เสี่ยงกบฏ${nat.mood.length ? "" : " · ตอนนี้ไม่มีเรื่องเด่น"}`);
       add(el("div", "", meter(nat.happy, 100, nat.happy < 35 ? "red" : nat.happy >= 60 ? "green" : "")));
-      if (nat.mood.length) add(el("div", "cost", nat.mood.map(m => tchip(`${m[1]} ${m[0] > 0 ? "+" : ""}${m[0]}`, m[0] > 0 ? "ok" : "no")).join("")));
+      { const goal = nat.moodGoal ?? nat.happy, d = goal - nat.happy;          // สูตรแยกองค์ประกอบ: ฐาน + ทุกเรื่อง = เป้าหมาย แล้วความสุขขยับเข้าหาวันละหนึ่งในสาม
+        add(el("p", "pinfo", `เป้าหมาย <b>${goal}</b> = ฐาน ${MOOD_BASE} + เรื่องด้านล่าง (เรื่องรายคนคิดเฉลี่ยทั้งเมือง) · ความสุขขยับเข้าหาเป้าหมายวันละหนึ่งในสาม${Math.abs(d) >= 2 ? ` ตอนนี้กำลัง${d > 0 ? "เพิ่มขึ้น" : "ลดลง"}` : " ตอนนี้ใกล้เป้าแล้ว"}`));
+        const ms = nat.mood.slice().sort((a, b) => b[0] - a[0]);
+        if (ms.length) add(el("div", "cost", ms.map(m => tchip(`${m[1]} ${m[0] > 0 ? "+" : ""}${m[0]}`, m[0] > 0 ? "ok" : "no")).join(""))); }
       sec("tax", "ภาษี", "ภาษีสูง: ได้ทองมาก แต่งานช้าลงและเด็กเกิดน้อย · ภาษีต่ำ: เด็กเกิดเร็วขึ้น");
       seg(Object.entries(TAXES).map(([id, t]) => [`${t.name}<small>${t.rate} ทอง/คน/วัน</small>`, () => order({ type: "tax", nation: me, tax: id }, again), nat.tax === id]));
       sec("people", "แรงงานเน้น");

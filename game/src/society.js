@@ -9,6 +9,7 @@ import { skyMood } from "./climate.js";
 export const raiseCap = sk => 8 + 2 * Math.max(0, Math.min(10, Math.floor(Number(sk) || 0)));
 
 const DAY = CFG.DAY;
+export const MOOD_BASE = 60;           // ความสุขตั้งต้นก่อนบวกลบองค์ประกอบ
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
 export const RANKS = ["พลทหาร", "ชำนาญศึก", "ยอดฝีมือ", "ตำนาน"];
 const rankX = x => (x >= 80 ? 3 : x >= 30 ? 2 : x >= 10 ? 1 : 0);
@@ -118,9 +119,15 @@ export function dailySociety(s, api) {
     add(knows(nat, "philosophy") ? 5 : 0, "ปรัชญา");
     add(s.realm.lord[nat.id] >= 0 ? -10 : 0, "เป็นเมืองขึ้น");
     { const v = skyMood(s, nat); add(v, v < 0 ? "หนาว ฟืนไม่พอ" : "ฤดูใบไม้ผลิ"); }
-    const base = 60 + m.reduce((a, x) => a + x[0], 0);
+    // อาคารให้ความสุข (เดิมบวกความสุขตรง ๆ ทุกวัน d แต้ม = เป้าหมายสูงขึ้นราว 3d เพราะความสุขขยับเข้าหาเป้าวันละหนึ่งในสาม จึงคิดเป็นองค์ประกอบ 3d ให้ผลเท่าเดิมแต่อธิบายได้)
+    { let tl = 0; const tv = []; let ml = 0;
+      for (const b of s.buildings) { if (b.nation !== nat.id || b.broken) continue; const L = b.lv || 1;
+        if (b.type === "temple") tl = Math.max(tl, L); else if (b.type === "tavern") tv.push(1 + L); else if (b.type === "monument") ml = Math.max(ml, L); }
+      tv.sort((a, b) => b - a);
+      add(3 * tl, "วิหาร"); add(3 * ((tv[0] || 0) + (tv[1] || 0)), "โรงเตี๊ยม"); add(3 * ml, "อนุสาวรีย์"); }
+    const base = MOOD_BASE + m.reduce((a, x) => a + x[0], 0);
     // รายคน: น้ำ บ้าน ความหิว การป่วย แล้วขยับความสุขเข้าหาค่าเป้าหมายวันละหนึ่งในสาม
-    let sick = 0, sum = 0, cnt = 0, dry = 0, roof = 0, hungry = 0;
+    let sick = 0, sum = 0, cnt = 0, dry = 0, roof = 0, hungry = 0, glad = 0, goal = 0;
     const healer = count(s, nat, "healer") > 0;
     for (const p of s.people) {
       if (!p.alive || p.nation !== nat.id || p.undead) continue;
@@ -133,7 +140,7 @@ export function dailySociety(s, api) {
         if (p.hunger > 40) { hungry++; want -= 20; }
       }
       if (p.home < 0) { roof++; want -= 15; }
-      if (p.glad > s.t) want += REQ_GLAD;                               // คำขอที่ได้รับการตอบสนอง: อารมณ์ดีไปอีกหลายวัน
+      if (p.glad > s.t) { want += REQ_GLAD; glad++; }                               // คำขอที่ได้รับการตอบสนอง: อารมณ์ดีไปอีกหลายวัน
       if (living && !p.controlled) {
         if (p.sick) {
           if (nat.med >= 1) { nat.med -= 1; p.sick = 0; }                // มียาก็หาย
@@ -142,11 +149,12 @@ export function dailySociety(s, api) {
           else { sick++; want -= 10; }
         } else if (api.rand(s) < 0.008 * (knows(nat, "medicine") ? 0.5 : 1) * (p.thirst ? 3 : 1) * (healer ? 0.5 : 1) * (nat.plague > s.t ? 4 : 1)) { p.sick = s.t + 3 * DAY; sick++; }
       }
-      p.mood = Math.round(p.mood + (Math.max(0, Math.min(100, want)) - p.mood) / 3);
+      const tw = Math.max(0, Math.min(100, want)); goal += tw;
+      p.mood = Math.round(p.mood + (tw - p.mood) / 3);
       sum += p.mood; cnt++;
     }
-    if (cnt) { add(-Math.round(15 * dry / cnt), `ขาดน้ำ ${dry} คน`); add(-Math.round(15 * roof / cnt), `ไม่มีบ้าน ${roof} คน`); add(-Math.round(20 * hungry / cnt), `หิว ${hungry} คน`); add(-Math.round(10 * sick / cnt), `ป่วย ${sick} คน`); }
-    nat.mood = m; nat.happy = cnt ? Math.round(sum / cnt) : 60;
+    if (cnt) { add(-Math.round(15 * dry / cnt), `ขาดน้ำ ${dry} คน`); add(-Math.round(15 * roof / cnt), `ไม่มีบ้าน ${roof} คน`); add(-Math.round(20 * hungry / cnt), `หิว ${hungry} คน`); add(-Math.round(10 * sick / cnt), `ป่วย ${sick} คน`); add(Math.round(REQ_GLAD * glad / cnt), `ทำตามคำขอ ${glad} คน`); }
+    nat.mood = m; nat.happy = cnt ? Math.round(sum / cnt) : 60; nat.moodGoal = cnt ? Math.round(goal / cnt) : 60;
     nat.thirsty = dry > 0; nat.dry = dry; nat.sickCount = sick; nat.raisedDay = 0;
     // สายที่ไม่มีลูก (เงา): ประเทศที่ไม่มีผู้เล่นคุมมีเงาเร่ร่อนมาเข้าร่วมเอง ไม่อย่างนั้นจะสูญพันธุ์
     if (P.noBirth && !nat.player && !nat.dormant && nat.pop < nat.popCap && api.rand(s) < 0.5) addShadow(s, api, nat);

@@ -3,7 +3,7 @@ import { terr } from "./terr.js";
 import { hyp } from "./dmath.js";
 import { CFG, MAKES } from "./config.js";
 import { T, hash, passable } from "./world.js";
-import { relOf, relate, moodAll } from "./society.js";
+import { relOf, relate } from "./society.js";
 import { regionAt } from "./region.js";
 import { onPath, PATHS_CFG } from "./paths.js";
 
@@ -121,7 +121,7 @@ export function dailyCivic(s, api) {
     if (L("privilege")) { if (nat.ledger) nat.gold = Math.max(0, nat.gold - Math.round((nat.ledger.tax || 0) * 0.1)); if (Math.floor(s.t / DAY) % 3 === 0) nat.renown = (nat.renown || 0) + 1; nat.morale = Math.min(100, (nat.morale === undefined ? 60 : nat.morale) + 1); }
     if (L("granary")) { if (nat.gold >= 6) { nat.gold -= 6; nat.food += 8; } else delete nat.laws.granary; }
     // วิหาร: ราษฎรมีความสุขขึ้น (เดิมให้มานาเมือง)
-    { let tl = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "temple" && !b.broken) tl = Math.max(tl, b.lv || 1); if (tl) moodAll(s, nat, tl); }      // วิหาร: ขั้นละ +1 (นับแห่งที่ขั้นสูงสุด)
+    // (ความสุขจากวิหารคิดในสูตรความสุขที่ society.js แล้ว)      // วิหาร: ขั้นละ +1 (นับแห่งที่ขั้นสูงสุด)
     // สมุนไพรหลวง (เดิมคือเวทเยียวยามหาชน): คนป่วยหายเร็ว โรคระบาดสั้นลง
     if (tech(nat, "herbal")) {
       if (nat.plague > s.t) nat.plague = Math.max(s.t, nat.plague - DAY / 2);

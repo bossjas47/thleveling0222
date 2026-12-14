@@ -349,6 +349,12 @@ function defendJob(s, p, nat) {
   return true;
 }
 
+// ความสำคัญของกลุ่มงาน (แนวคิดจาก gonna5 GOVERN): ผู้เล่นตั้งแต่ละกลุ่มเป็น ต่ำ/ปกติ/สูง · คูณสัดส่วนคนและเกณฑ์ของที่อยากมี
+export const PRIO_GROUPS = { food: "อาหาร", wood: "ไม้", build: "ก่อสร้าง", post: "ประจำอาคาร" };
+export const PRIO_NAMES = ["ต่ำ", "ปกติ", "สูง"];
+const PRIO_MUL = [0.5, 1, 2];
+export const prioOf = (nat, k) => (nat.prio && nat.prio[k] !== undefined ? nat.prio[k] : 1);
+const pm = (nat, k) => PRIO_MUL[prioOf(nat, k)];
 function chooseJob(s, p, season) {
   const nat = s.nations[p.nation];
   if (p.carry) { if (!goTo(s, p, dropTile(s, p), "return")) p.wait = 30; return; }
@@ -367,10 +373,12 @@ function chooseJob(s, p, season) {
   }
 
   if (PATHS[nat.id].eat === 0) {                  // เผ่าที่ไม่กินอาหาร ไม่ต้องทำไร่หรือหาอาหาร
+    if (prioOf(nat, "post") === 2 && postJob(s, p, nat)) return;
     if (buildJob(s, p, nat, false)) return;
-    if (postJob(s, p, nat)) return;
+    if (prioOf(nat, "post") === 1 && postJob(s, p, nat)) return;
     if (nat.policy === "food") return forageJob(s, p);      // สั่งหาอาหารได้ แม้ไม่ต้องกินเอง (เก็บไว้ขาย)
-    if (nat.wood < Math.max(220, (60 + nat.pop * 4) * (nat.policy === "wood" ? 4 : 1))) return woodJob(s, p);
+    if (nat.wood < Math.max(220, (60 + nat.pop * 4) * (nat.policy === "wood" ? 4 : 1)) * pm(nat, "wood")) return woodJob(s, p);
+    if (prioOf(nat, "post") === 0 && postJob(s, p, nat)) return;
     if (nat.food < 200) return forageJob(s, p);            // ว่างแล้วเก็บของป่าไว้ขายหรือเลี้ยงเมืองขึ้น
     if (nat.wood < 500) return woodJob(s, p);
     return stroll(s, p, nat, true);
@@ -380,13 +388,18 @@ function chooseJob(s, p, season) {
   if (nat.policy === "food") want += 0.35;
   const autumn = season === 2 && nat.foodDays < 20;           // ใบไม้ร่วง: เร่งตุนเสบียงก่อนไร่หยุดหน้าหนาว
   if (autumn) want = Math.max(want, 0.6);
+  const fp = pm(nat, "food"), wp = pm(nat, "wood"), post = prioOf(nat, "post");
+  if (nat.foodDays >= 2) want = Math.min(0.85, want * fp);     // อดอยากจริง (เหลือไม่ถึง 2 วัน) ไม่ลดคนหาอาหารแม้ตั้งต่ำ
+  if (prioOf(nat, "build") === 2 && nat.foodDays >= 3 && buildJob(s, p, nat, false)) return;      // ก่อสร้างสำคัญสูง: สร้างก่อนหาอาหาร (ถ้าอาหารยังพอ)
   if ((nat.jc.farm + nat.jc.forage) / adults < want) return foodJob(s, p, nat, season);
+  if (post === 2 && postJob(s, p, nat)) return;
   if (buildJob(s, p, nat, false)) return;
-  if (postJob(s, p, nat)) return;
-  if (nat.wood < (30 + nat.pop * 2) * (nat.policy === "wood" ? 4 : 1)) return woodJob(s, p);
-  if (nat.policy !== "food" && nat.foodDays >= 4 && nat.wood < 400 && nat.jc.wood / adults < 0.3) return woodJob(s, p);   // อาหารพอประทังแล้ว ต้องมีคนตัดไม้ประจำราว 3 ใน 10 ไม่อย่างนั้นไม้ค้างอยู่ที่ขั้นต่ำตลอด
-  if (nat.foodDays < (nat.policy === "food" || autumn ? 25 : 12)) return foodJob(s, p, nat, season);
-  if (nat.wood < 400) return woodJob(s, p);      // ของจำเป็นพอแล้วก็ยังสะสมไม้ต่อ ไม่ยืนว่าง
+  if (post === 1 && postJob(s, p, nat)) return;
+  if (nat.wood < (30 + nat.pop * 2) * (nat.policy === "wood" ? 4 : 1) * wp) return woodJob(s, p);
+  if (nat.policy !== "food" && nat.foodDays >= 4 && nat.wood < 400 * wp && nat.jc.wood / adults < Math.min(0.6, 0.3 * wp)) return woodJob(s, p);
+  if (post === 0 && postJob(s, p, nat)) return;   // อาหารพอประทังแล้ว ต้องมีคนตัดไม้ประจำราว 3 ใน 10 ไม่อย่างนั้นไม้ค้างอยู่ที่ขั้นต่ำตลอด
+  if (nat.foodDays < (nat.policy === "food" || autumn ? 25 : 12) * fp) return foodJob(s, p, nat, season);
+  if (nat.wood < 400 * wp) return woodJob(s, p);      // ของจำเป็นพอแล้วก็ยังสะสมไม้ต่อ ไม่ยืนว่าง
   stroll(s, p, nat, true);                       // ของเหลือเฟือแล้ว เดินเล่นพักผ่อน
 }
 
@@ -441,7 +454,7 @@ function buildJob(s, p, nat, forced) {
       else nat.bjNo = s.t + 20;                      // หาที่วางไม่เจอ: พัก 20 นาทีเกมก่อนหาใหม่
     }
   }
-  if (!sites.length || (!forced && nat.jc.build >= sites.length * 2)) return false;
+  if (!sites.length || (!forced && nat.jc.build >= sites.length * [1, 2, 4][prioOf(nat, "build")])) return false;      // คนต่อไซต์ตามความสำคัญงานก่อสร้าง
   const site = sites[nat.jc.build % sites.length];
   if (!goTo(s, p, site.y * n + site.x, "go", site.kind === "town" ? 60000 : undefined)) return false;
   setJob(s, p, "build"); p.bld = site.id;
@@ -823,6 +836,10 @@ export function command(s, cmd) {
     case "policy":
       if (cmd.policy !== undefined) { if (!POLICIES[cmd.policy]) return fail("ไม่รู้จักนโยบายนี้"); nat.policy = cmd.policy; }
       if (cmd.autoBuild !== undefined) nat.autoBuild = !!cmd.autoBuild;
+      if (cmd.pk !== undefined) {                      // ความสำคัญกลุ่มงาน
+        const v = Number(cmd.pv); if (!Object.hasOwn(PRIO_GROUPS, cmd.pk) || ![0, 1, 2].includes(v)) return fail("เลือกกลุ่มงานหรือระดับไม่ถูกต้อง");
+        nat.prio ||= {}; if (v === 1) delete nat.prio[cmd.pk]; else nat.prio[cmd.pk] = v;
+      }
       if (cmd.bkind !== undefined) {                   // ธงสั่งสร้าง/ห้ามสร้างต่อชนิดอาคาร
         const f = Number(cmd.bflag); if (!BUILD[cmd.bkind] || ![-1, 0, 1].includes(f)) return fail("เลือกอาคารหรือธงไม่ถูกต้อง");
         if (f === 1 && !wishable(cmd.bkind)) return fail("อาคารนี้สั่งให้ระบบสร้างเองไม่ได้ ต้องวางเอง");
