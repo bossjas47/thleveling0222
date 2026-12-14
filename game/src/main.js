@@ -8,6 +8,8 @@ import { ANT_AT, VERSION, WHATS_NEW, CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKE
 import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank, CITY, clv, cityGoals } from "./realm.js";
 import { awayLen } from "./away.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
+import { groundRGB } from "./g5ground.js";
+import { skyAt, haloCanvas, flameFrame, torchPost, torchSpots } from "./nightfx.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto, bflag, wishable, PRIO_GROUPS, PRIO_NAMES, prioOf, inTerritory } from "./sim.js";
 import { wallOn, wallState } from "./wall.js";
 import { buildSprites, TOOL, DECOR, villagerFrame, VIL } from "./sprites.js";
@@ -146,7 +148,7 @@ let sel = null;                          // { kind: "person" | "nation", id }
 function paintOverview(season) {
   const img = mapG.createImageData(n, n), d = img.data;
   for (let i = 0; i < n * n; i++) {
-    const c0 = tileRGB(world, i, season), c = gradeRGB(c0[0], c0[1], c0[2], true), j = (hash(i % n, (i / n) | 0, 7) - 0.5) * 16, m = 1 + shade[i] * 1.4;
+    const c = groundRGB(world, i, season), j = (hash(i % n, (i / n) | 0, 7) - 0.5) * 6, m = 1 + shade[i] * 1.4;
     d[i * 4] = c[0] * m + j; d[i * 4 + 1] = c[1] * m + j; d[i * 4 + 2] = c[2] * m + j; d[i * 4 + 3] = 255;
   }
   mapG.putImageData(img, 0, 0);
@@ -155,7 +157,7 @@ function paintOverview(season) {
 function repaintDirty(season) {
   for (const i of sim.dirty) {
     terrain.invalidate(i);
-    const c0 = tileRGB(world, i, season), c = gradeRGB(c0[0], c0[1], c0[2], true);
+    const c = groundRGB(world, i, season);
     mapG.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
     mapG.fillRect(i % n, (i / n) | 0, 1, 1);
   }
@@ -241,7 +243,7 @@ const SX = x => Math.round(cam.x + x * cam.s), SY = y => Math.round(cam.y + y * 
 function draw(c) {
   if (act.cave && act.hero) return drawCave(c);
   const W = cv.width, H = cv.height, s = cam.s, season = c.season, detail = s >= DETAIL;
-  const nightNow = nightAlpha(c), glows = [];
+  const sky0 = skyAt(c.hour + c.minute / 60), nightNow = sky0.night, glows = [];
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = "#0b0d12"; ctx.fillRect(0, 0, W, H);
   const x0 = Math.max(0, Math.floor(-cam.x / s)), x1 = Math.min(n, Math.ceil((W - cam.x) / s));
@@ -262,7 +264,7 @@ function draw(c) {
   }
 
   const vis = (x, y, m) => x >= x0 - m && x <= x1 + m && y >= y0 - m && y <= y1 + m;
-  const night = nightAlpha(c), lights = [];
+  const night = nightNow, lights = [], torches = [];      // ไฟหน้าต่าง · คบเพลิง [x, y จอ ที่โคนเสา, เฟส]
   if (detail) {
     const rk = sim.buildings.length + ":" + Math.floor(sim.t / 30) + ":" + sim.buildings.reduce((a, b) => a + (b.type === "gone" || b.type === "site" ? 1 : 0), 0);
     if (rk !== roadKey) { roadKey = rk; buildRoads(); }
@@ -325,6 +327,8 @@ function draw(c) {
       ctx.fillStyle = nat.color; ctx.fillRect(px - r, py - r, 2 * r, 2 * r);
     }
   }
+  const post = torchPost(), torch = (type, x, y, id) => { if (night < 0.05) return;      // คบเพลิงหน้าอาคาร (nightfx.js): เสาเป็นของในฉาก เปลวไฟวาดทีหลังให้สว่างเหนือความมืด
+    for (const [tx, ty] of torchSpots(type, x, y)) { const fx = SX(tx), fy = SY(ty); ctx.drawImage(post, Math.round(fx - 2 * k), Math.round(fy - 12 * k), Math.round(5 * k), Math.round(13 * k)); torches.push([fx, fy - 11 * k, (id * 7 + tx * 3) | 0]); } };
   const lit = (o, wins) => { if (night > 0.2) for (const w of wins) lights.push([o[0] + w[0] * k, o[1] + w[1] * k, w[2] * k, w[3] * k]); };
   if (!detail) drawPeopleDots(vis);
   else {
@@ -343,7 +347,7 @@ function draw(c) {
       if (e.p) { if (e.p === act.hero) { if (act.dashT > 0 || act.sprint) heroTrail(e.p); if (act.buff.stealth > 0 || act.buff.vanish > 0) ctx.globalAlpha = 0.35; drawHero(e.p, act); ctx.globalAlpha = 1; } else if (e.p.controlled && e.p.cls) drawHero(e.p, remoteHero(e.p)); else { drawPerson(e.p, walk); if (e.p.life !== undefined || e.p.atk) lifeBar(e.p); if (e.p.champ) { const px = SX(e.p.x), py = SY(e.p.y - 1.25), r = Math.max(3, cam.s / 6); ctx.fillStyle = "#000"; ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = "#ffd24a"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); ctx.fillStyle = sim.nations[e.p.nation].color; ctx.fillRect(px - r / 2, py - r / 2, r, r); } } }
       else if (e.m) drawMonster(e.m, e.ally);
       else if (e.cv) drawCaravan(e.cv, e.envoy);
-      else if (e.nat) { const a = g5(g5Hall(e.nat.clv), e.nat.color); if (a) g5put(a, e.nat.cx + 0.5, e.nat.cy + 1.1, true); else lit(stamp(art.nations[e.nat.id].castle, 0, CASTLE.w, e.nat.cx + 0.5, e.nat.cy + 1.6), CASTLE.win); }
+      else if (e.nat) { const a = g5(g5Hall(e.nat.clv), e.nat.color); if (a) g5put(a, e.nat.cx + 0.5, e.nat.cy + 1.1, true); else lit(stamp(art.nations[e.nat.id].castle, 0, CASTLE.w, e.nat.cx + 0.5, e.nat.cy + 1.6), CASTLE.win);  torch("capital", e.nat.cx, e.nat.cy, e.nat.id); }
       else {
         const b = e.b, A = art.nations[b.nation]; ruinNow = !!b.broken;
         const gk = b.type === "site" ? g5Site(b.progress / BUILD[b.kind].work) : b.town ? "hall2" : g5Key(b, lv(b)), ga = gk && g5(gk, sim.nations[b.nation].color);
@@ -358,21 +362,35 @@ function draw(c) {
           else if (A.eco[b.type]) put(T(A.eco[b.type], b.type));
           else { const v = b.id % HOUSE.n, im = T(A.house[v], "house", v); at = put(im); if (!town || town.awake.has(b.id)) lit(at, im.win || HOUSE.win); } }   // บ้านที่ทุกคนหลับแล้วปิดไฟ
         ruinNow = false; if (b.type !== "site") badge(b);
+        if (!b.broken && (b.type !== "house" || !town || town.awake.has(b.id))) torch(b.type, b.x, b.y, b.id);
       }
     }
   }
 
   if (detail) for (const b of sim.buildings) if (b.type === "farm" && (lv(b) > 1 || b.hp !== undefined) && vis(b.x, b.y, 2)) badge(b);
   if (town) { life.smoke(ctx, town, vis); cityDeco(ctx, town, vis, lights); }
-  if (night > 0) { ctx.fillStyle = `rgba(8,12,44,${night})`; ctx.fillRect(0, 0, W, H); }
+  if (sky0.r < 0.995 || sky0.desat > 0.01) {      // แสงของวันแบบ gonna5: ลดสีแล้วคูณสีทั้งฉาก (กลางคืนฟ้าเย็นอมน้ำเงิน เย็นแดดอุ่น)
+    ctx.save();
+    if (sky0.desat > 0.01) { ctx.globalCompositeOperation = "saturation"; ctx.globalAlpha = sky0.desat; ctx.fillStyle = "#808080"; ctx.fillRect(0, 0, W, H); }
+    ctx.globalCompositeOperation = "multiply"; ctx.globalAlpha = 1; ctx.fillStyle = `rgb(${Math.round(sky0.r * 255)},${Math.round(sky0.g * 255)},${Math.round(sky0.b * 255)})`; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
   const sky = skyOf(sim, skyNation()); skyLayer(sky, W, H);
   { const wt = EX.WEATHER[EX.weatherOf(sim)].tint; if (wt) { ctx.fillStyle = wt; ctx.fillRect(0, 0, W, H); } }
   { const th = WK.themeNow(sim), tc = th && WK_TINT[th.id]; if (tc) { ctx.fillStyle = night > 0.15 && tc[1] ? tc[1] : tc[0]; ctx.fillRect(0, 0, W, H); } }   // กิจกรรมโลก: โทนสีทั้งฉาก
   { if (!gloom || gloom.w !== W || gloom.h !== H) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.hypot(W, H) * 0.62); g.addColorStop(0, "rgba(10,8,28,0)"); g.addColorStop(1, "rgba(6,4,20,.62)"); gloom = { w: W, h: H, g }; } ctx.fillStyle = gloom.g; ctx.fillRect(0, 0, W, H); }   // ขอบจอมืด บรรยากาศยุคมืด
   if (town) life.overlay(ctx, town, vis);             // z ตอนนอน อีโมต บับเบิลคำพูด อยู่เหนือความมืดแต่ใต้หมอก
   if (me >= 0) { fogUpdate(performance.now()); const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(fog.cv, cam.x, cam.y, n * cam.s, n * cam.s); ctx.imageSmoothingEnabled = sm; }
-  ctx.fillStyle = "#ffd76a";
-  for (const l of lights) ctx.fillRect(Math.round(l[0]), Math.round(l[1]), Math.ceil(l[2]), Math.ceil(l[3]));
+  if (night > 0.02 && (lights.length || torches.length)) {      // ไฟกลางคืน: วงแสงอุ่นบนพื้น (บวกสี) แล้วหน้าต่างกับเปลวไฟสว่างทับ
+    const lt = Math.max(0, Math.min(1, (night - 0.1) * 4)), hl = haloCanvas(), fr = Math.floor(performance.now() / 100);
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    for (const l of lights) { const w = 46 * k, h = 34 * k; ctx.globalAlpha = Math.min(0.22, 0.05 * Math.max(1, l[2] * l[3] / (k * k))) * night; ctx.drawImage(hl, l[0] + l[2] / 2 - w / 2, l[1] + l[3] / 2 + 6 * k - h / 2, w, h); }
+    for (const t of torches) { const w = 64 * k, h = 48 * k; ctx.globalAlpha = 0.34 * night; ctx.drawImage(hl, t[0] - w / 2, t[1] + 8 * k - h / 2, w, h); }
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = Math.min(1, night * 1.6); ctx.fillStyle = "#ffd76a";
+    for (const l of lights) ctx.fillRect(Math.round(l[0]), Math.round(l[1]), Math.ceil(l[2]), Math.ceil(l[3]));
+    ctx.globalAlpha = lt; for (const t of torches) ctx.drawImage(flameFrame(fr + t[2]), Math.round(t[0] - 3 * k), Math.round(t[1] - 10 * k), Math.round(7 * k), Math.round(11 * k));
+    ctx.restore();
+  }
   for (const gl of glows) ctx.drawImage(spr.decor, gl[0] * 16, 16, 16, 16, gl[1], gl[2], gl[3], gl[4]);
 
   // เอฟเฟกต์ pixelfx: ของประจำเมืองหลวง ควันตอนสร้างเสร็จ และอากาศตามฤดู
@@ -587,13 +605,6 @@ function badge(b) {
     ctx.fillStyle = "#000"; ctx.fillRect(px - bw / 2 - 1, y - 1, bw + 2, s * 0.16 + 2); ctx.fillStyle = "#e0432e"; ctx.fillRect(px - bw / 2, y, bw * k, s * 0.16);
     for (let i = 0; i < 4; i++) { const t = (performance.now() / 1100 + i * 0.27 + b.id * 0.13) % 1, q = s * (0.2 + t * 0.25); ctx.fillStyle = `rgba(40,36,34,${0.7 * (1 - t)})`; ctx.fillRect(px + Math.sin(i * 2.4 + b.id) * s * 0.5 - q / 2, cam.y + (b.y + 0.2 - t * 1.8) * s, q, q); }
   }
-}
-function nightAlpha(c) {
-  const h = c.hour + c.minute / 60;
-  if (h >= 21 || h < 4) return 0.5;
-  if (h >= 19) return (h - 19) / 2 * 0.5;
-  if (h < 6) return (6 - h) / 2 * 0.5;
-  return 0;
 }
 const jitter = (id, k) => (((id * k) % 7) - 3) * 0.07;
 
@@ -3758,7 +3769,7 @@ function drawMini(now) {
   const w = sim.world, N = w.n, nat = sim.nations[me], span = MSPAN[miniZoom], full = span >= N, g = el.getContext("2d"), img = g.createImageData(MINI, MINI), d = img.data, season = clock(sim.t).season;
   const x0 = full ? 0 : h.x - span / 2, y0 = full ? 0 : h.y - span / 2, k = span / MINI;
   for (let py = 0; py < MINI; py++) for (let px = 0; px < MINI; px++) { const tx = Math.floor(x0 + px * k), ty = Math.floor(y0 + py * k), o = (py * MINI + px) * 4; let c = [10, 11, 16];
-    if (tx >= 0 && ty >= 0 && tx < N && ty < N && explored(tx, ty)) { c = tileRGB(w, ty * N + tx, season); if (!watched(tx, ty)) c = [c[0] * 0.45 + 4, c[1] * 0.45 + 4, c[2] * 0.45 + 7]; }
+    if (tx >= 0 && ty >= 0 && tx < N && ty < N && explored(tx, ty)) { c = groundRGB(w, ty * N + tx, season); if (!watched(tx, ty)) c = [c[0] * 0.45 + 4, c[1] * 0.45 + 4, c[2] * 0.45 + 7]; }
     d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; }
   g.putImageData(img, 0, 0);
   const P = (x, y) => [(x - x0) / k, (y - y0) / k], dot = (x, y, r, col) => { g.fillStyle = "#000"; g.fillRect(Math.round(x - r - 1), Math.round(y - r - 1), r * 2 + 2, r * 2 + 2); g.fillStyle = col; g.fillRect(Math.round(x - r), Math.round(y - r), r * 2, r * 2); };

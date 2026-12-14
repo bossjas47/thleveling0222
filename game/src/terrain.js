@@ -1,34 +1,21 @@
 // วาดพื้นโลกทีละก้อน (16×16 ช่อง = 256×256 พิกเซล) แบบคิดสีทีละพิกเซล แล้วเก็บไว้ใช้ซ้ำ
 // ขอบชีวภูมิโค้งตามธรรมชาติ ไล่สีแบบ dither มีแสงเงาตามความสูง หน้าผาริมน้ำ ฟองคลื่น และต้นไม้ซ้อนทับกัน
-import { groundRamp as ramp, RAMP } from "./grade.js";
+import { g5ramp } from "./g5ground.js";
 import { CFG, SEASONS } from "./config.js";
 import { T, hash, vnoise } from "./world.js";
 
 export const PPT = 16, CH = 16, CPX = PPT * CH;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 
-const GRASS = [
-  ramp(["#2f6b2e", "#3f8a36", "#57a53f", "#74bd4b", "#98d45e"]),
-  ramp(["#27602a", "#35802f", "#4a9a37", "#62b041", "#84c650"]),
-  ramp(["#5e6a26", "#7f8530", "#a39a3c", "#c2ad4a", "#dcc45e"]),
-  ramp(["#56705a", "#6b8668", "#839b78", "#9aae8a", "#b2c2a0"]),
-];
-const FLOOR = [
-  ramp(["#1c4422", "#255a2a", "#327232", "#43893c", "#5a9f48"]),
-  ramp(["#183c20", "#204f26", "#2b662d", "#3a7c36", "#4e9140"]),
-  ramp(["#4a4a1c", "#635f24", "#7f752c", "#9a8a38", "#b39f48"]),
-  ramp(["#3c5444", "#4b6652", "#5c7a62", "#708e74", "#86a288"]),
-];
-const SAND = ramp(["#b89a5e", "#cfb172", "#e0c688", "#eed9a0", "#f8e9bc"]);
-const DESERT = ramp(["#a8793c", "#c4944a", "#d9ad5c", "#e8c474", "#f4d990"]);
-const SWAMP = ramp(["#263a2c", "#32503a", "#40664a", "#527c58", "#68926a"]);
-const BOG = ramp(["#16282c", "#1e3a3e", "#2a4f52"]);
-const TUNDRA = ramp(["#6b7460", "#808a72", "#96a086", "#abb49c", "#c2cab6"]);
-const SNOW = ramp(["#9fb4d4", "#c2d2ea", "#dde8f6", "#f0f5fc", "#ffffff"]);
-const ROCK = ramp(["#2e2a34", "#45404c", "#615b66", "#827c84", "#a39ea4", "#c6c2c6"]);
-const WATER = ramp(["#0c2850", "#11407a", "#175fa6", "#2582cc", "#46a6e6", "#7cc8f4"]);
-const ICE = ramp(["#7fb0d8", "#a4cdea", "#c4e2f4", "#e0f2fb"]);
-const EARTH = RAMP.earth, FOAM = 0xfffff8e8 | 0, GLINT = 0xfffff0c4 | 0;   // ABGR
+// สีพื้นแบบ gonna5 (g5ground.js): ใบไม้ผลิ ร้อน ใบไม้ร่วง หนาว
+const GRASS = [g5ramp("grassSpring"), g5ramp("grass"), g5ramp("grassAutumn"), g5ramp("deadGrass")];
+const FLOOR = [g5ramp("forest"), g5ramp("forest"), g5ramp("litter"), g5ramp("forest")];
+const SAND = g5ramp("sand"), DESERT = g5ramp("sand").slice(1).concat(g5ramp("sand").slice(-1));
+const SWAMP = g5ramp("mud"), BOG = g5ramp("water").slice(2, 5);
+const TUNDRA = g5ramp("deadGrass"), SNOW = g5ramp("snow"), ROCK = g5ramp("slate");
+const WATER = g5ramp("water"), ICE = g5ramp("ice");
+const CLIFF = g5ramp("cliff"), FOAMR = g5ramp("foam");
+const EARTH = CLIFF.concat(CLIFF), FOAM = FOAMR[2], GLINT = FOAMR[1];   // หน้าผาดิน ฟองคลื่น ประกายน้ำ (ABGR)
 
 // เลือกขั้นสีจากชุดไล่ระดับ โดย dither ระหว่างสองขั้นที่ติดกัน
 function pick(r, t, px, py) {
