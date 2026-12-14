@@ -7,7 +7,8 @@ import { CFG } from "./config.js";
 const RES = ["food", "wood", "stone", "gold", "iron"];
 const LOG_MAX = 12;
 // ข่าวที่ไม่ต้องใส่ในรายงาน (เรื่องเล็กที่เกิดบ่อย)
-const SKIP = { harvest: 1, merchant: 1 };
+const SKIP = { harvest: 1, merchant: 1, boss: 1 };   // boss = ประกาศทั้งโลก (เกตเปิด/ปิด บอสโลก ปาร์ตี้ ของวิเศษ) กลับมาก็ทำอะไรไม่ได้แล้ว
+const NEAR = CFG.TERRITORY + 10;                     // ข่าวของประเทศเรา = เกิดในเขตแดน (ข่าวที่ส่งถึงทุกคนจะมีพิกัดของประเทศ/เกตต้นเรื่อง)
 
 function snap(s, nat) {
   let bld = 0, ruin = 0;
@@ -36,6 +37,7 @@ export function comeBack(s, nat) {
 export function awayCount(nat, k) { if (nat && nat.away) nat.away[k]++; }
 export function awayNews(nat, item) {
   const A = nat && nat.away; if (!A || SKIP[item.key]) return;
+  const dx = item.x - nat.cx, dy = item.y - nat.cy; if (dx * dx + dy * dy > NEAR * NEAR) return;
   A.log.push({ t: item.t, title: item.title, text: item.text, tone: item.tone });
   if (A.log.length > LOG_MAX) A.log.shift();
 }

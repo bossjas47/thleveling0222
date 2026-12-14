@@ -2,7 +2,7 @@
 import { createSim, step, command } from "../src/sim.js";
 import { generateWorld } from "../src/world.js";
 import { CFG } from "../src/config.js";
-import { awayLen } from "../src/away.js";
+import { awayLen, goAway, awayNews } from "../src/away.js";
 let fails = 0; const ok = (c, t) => { if (!c) { fails++; console.log("FAIL", t); } };
 const run = (s, n) => { for (let i = 0; i < n; i++) step(s); };
 const s = createSim(generateWorld()), nid = 2, nat = s.nations[nid];
@@ -29,5 +29,10 @@ ok(JSON.parse(JSON.stringify(R)).now.bld === R.now.bld, "รายงานเ�
 // ออกอีกรอบ: รายงานเก่าหาย · สละประเทศ: ล้างทั้งหมด
 command(s, { type: "join", nation: nid, online: false }); ok(!nat.awayRep && nat.away, "ออกรอบใหม่ล้างรายงานเก่า");
 command(s, { type: "leave", nation: nid }); ok(!nat.away && !nat.awayRep, "สละประเทศล้างรายงาน");
+// กรองข่าว: เฉพาะเรื่องในเขตแดนตัวเอง ไม่เอาประกาศทั้งโลก
+{ const s2 = createSim(generateWorld()), me = s2.nations[3], far = s2.nations.find(o => (o.cx - me.cx) ** 2 + (o.cy - me.cy) ** 2 > 60 * 60);
+  goAway(s2, me); const it = (key, x, y) => ({ t: 1, key, title: key, text: "", tone: "bad", x, y });
+  awayNews(me, it("raid", me.cx + 5, me.cy)); awayNews(me, it("war", far.cx, far.cy)); awayNews(me, it("boss", me.cx, me.cy)); awayNews(me, it("harvest", me.cx, me.cy));
+  ok(me.away.log.length === 1 && me.away.log[0].key === undefined && me.away.log[0].title === "raid", "เก็บเฉพาะข่าวในเขตแดน ไม่เอาประกาศโลก/เก็บเกี่ยว " + me.away.log.map(x => x.title)); }
 console.log(fails ? `away1: ${fails} FAIL` : "away1: รายงานตอนกลับมาจากออฟไลน์ ✔");
 process.exit(fails ? 1 : 0);
