@@ -17,10 +17,10 @@ ok(HU.exChance(3, { rank: 0 }) === 0.5 && HU.exChance(6, { rank: 0 }) === 0.95 &
   ok(!P.gates.includes(g), "ทีมเคลียร์เกตได้"); ok((nat.ms || [])[0] === n, `หินทั้งเกตเข้าคลังหิน (${(nat.ms || [])[0]}/${n})`); ok(team.some(p => (p.hx || 0) > 0 || p.hl > 1), "ทีมได้ประสบการณ์");
   const t = command(s, { type: "stoneTake", nation: N }); ok(t.ok && t.ms[0] === n && nat.ms[0] === 0 && !command(s, { type: "stoneTake", nation: N }).ok, "รับหินจากคลังได้ครั้งเดียว"); }
 // แพ้: ทีมแรงค์ E 1 คนไปเกต S หลายรอบ ต้องมีทั้งบาดเจ็บหรือตาย และเกตไม่ถูกปิด
-{ const weak = hs.slice(4).concat(s.people.filter(q => q.nation === N && q.alive && !hs.includes(q))).filter(q => HU.isHunter(s, q)); P.gates.length = 0; const g = gate(9002, 5); let bad = 0, sent = 0;
+{ const weak = hs.slice(4).concat(s.people.filter(q => q.nation === N && q.alive && !hs.includes(q))).filter(q => HU.isHunter(s, q)); P.gates.length = 0; const g = gate(9002, 5); let bad = 0, sent = 0, won = 0;
   for (const p of hs) { p.hr = 0; p.hl = 1; p.exU = 0; }
-  for (const p of hs.slice(0, 4)) { if (!p.alive) continue; const r = command(s, { type: "expedition", nation: N, gate: g.id, ids: [p.id] }); if (!r.ok) continue; sent++; run(13); if (!p.alive || HU.hBusy(s, p)) bad++; }
-  ok(sent >= 3 && P.gates.includes(g), `ทีมอ่อนส่งไป ${sent} รอบ เกต S ยังอยู่`); ok(bad >= 1, `มีคนบาดเจ็บหรือตาย ${bad}/${sent}`); }
+  for (const p of hs.slice(0, 4)) { if (!p.alive) continue; const r = command(s, { type: "expedition", nation: N, gate: g.id, ids: [p.id] }); if (!r.ok) continue; sent++; run(13); if (!p.alive || HU.hBusy(s, p)) bad++; if (!P.gates.includes(g)) { won++; P.gates.push(g); } }
+  ok(sent >= 3 && won <= 1, `ทีมอ่อนส่งไป ${sent} รอบ เคลียร์เกต S ได้ ${won} รอบ (โอกาส 5% ต่อรอบ)`); ok(bad >= 1, `มีคนบาดเจ็บหรือตาย ${bad}/${sent}`); }
 // อัตโนมัติ: เปิดแล้วทีมออกไปเองเมื่อโอกาสถึง
 { P.gates.length = 0; (P.ex || []).length = 0; const live = s.people.filter(q => q.nation === N && HU.isHunter(s, q)); for (const p of live) { p.hr = 4; p.hl = 1; p.exU = 0; }
   const g = gate(9003, 1), hard = gate(9004, 5); ok(command(s, { type: "huntAuto", nation: N, on: true }).ok && nat.hauto === 1, "เปิดส่งอัตโนมัติ"); run(2);

@@ -7,6 +7,7 @@ import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, C
 import { T, passable, buildable } from "./world.js";
 import { steward, nextBuild, dailyBrain } from "./brain.js";
 import { dailyClimate, skyWalk } from "./climate.js";
+import { tread, dailyPaths } from "./paths.js";
 import { stepParty, partyCommand, antStart } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand } from "./region.js";
@@ -251,7 +252,7 @@ function follow(s, p, mul = 1) {
     const i = p.path[p.pi], tx = i % n + 0.5, ty = ((i / n) | 0) + 0.5;
     if (s.bgrid[i] >= 0) { const f = fenceAt(s, i, p.nation); if (f) { if (s.t % 10 === 0) batter(s, f, p.cls ? 14 : 2); return false; } }
     const dx = tx - p.x, dy = ty - p.y, d = hyp(dx, dy);
-    if (d <= sp) { p.x = tx; p.y = ty; sp -= d; p.pi++; }
+    if (d <= sp) { p.x = tx; p.y = ty; sp -= d; p.pi++; tread(s, p, i); }
     else { p.x += dx / d * sp; p.y += dy / d * sp; sp = 0; }
   }
   return p.pi >= p.path.length;
@@ -664,7 +665,7 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailyClimate(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
+  dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);

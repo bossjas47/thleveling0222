@@ -169,20 +169,12 @@ function smooth(key, x, y, dur) {
 }
 /* ---------- ทางดิน: เชื่อมสิ่งก่อสร้างแต่ละหลังกับหลังที่ใกล้สุดที่ต่อถึงเมืองหลวงแล้ว ---------- */
 let roads = [], roadKey = "";
+// ทางในเมือง = ลานหน้าเมืองหลวง + ทางดินที่ชาวบ้านเดินจนสึกจริงใน sim (paths.js)
 function buildRoads() {
-  const set = new Set();
-  for (const nat of sim.nations) { if (nat.dormant) continue;
-    const done = [[nat.cx, nat.cy + 2]], rest = sim.buildings.filter(b => b.nation === nat.id && b.type !== "gone" && b.type !== "capital" && b.type !== "farm").map(b => [b.x, b.y + 1]);
-    for (let dx = -1; dx <= 1; dx++) for (let dy = 2; dy <= 3; dy++) set.add((nat.cy + dy) * n + nat.cx + dx);
-    while (rest.length) {
-      let bi = 0, bj = 0, bd = 1e9;
-      for (let i = 0; i < rest.length; i++) for (let j = 0; j < done.length; j++) { const d = Math.abs(rest[i][0] - done[j][0]) + Math.abs(rest[i][1] - done[j][1]); if (d < bd) { bd = d; bi = i; bj = j; } }
-      let [x, y] = rest[bi]; const [tx, ty] = done[bj];
-      for (let g = 0; g < 200 && (x !== tx || y !== ty); g++) { set.add(y * n + x); if (Math.abs(tx - x) >= Math.abs(ty - y)) x += Math.sign(tx - x); else y += Math.sign(ty - y); }
-      set.add(ty * n + tx); done.push(rest.splice(bi, 1)[0]);
-    }
-  }
-  roads = [...set].filter(i => i >= 0 && i < n * n && world.tile[i] > T.WATER && world.tile[i] !== T.MOUNT && world.tile[i] !== T.PEAK && !(sim.bgrid[i] >= 0 && sim.buildings[sim.bgrid[i]].type === "farm"));
+  const set = new Set(), P = sim.realm && sim.realm.paths;
+  for (const nat of sim.nations) { if (nat.dormant) continue; for (let dx = -1; dx <= 1; dx++) for (let dy = 2; dy <= 3; dy++) set.add((nat.cy + dy) * n + nat.cx + dx); }
+  if (P) for (const k in P.on) set.add(+k);
+  roads = [...set].filter(i => i >= 0 && i < n * n && world.tile[i] > T.WATER && world.tile[i] !== T.MOUNT && world.tile[i] !== T.PEAK && !(sim.bgrid[i] >= 0));
 }
 
 /* ---------- วาด ---------- */
@@ -267,7 +259,7 @@ function draw(c) {
   const vis = (x, y, m) => x >= x0 - m && x <= x1 + m && y >= y0 - m && y <= y1 + m;
   const night = nightAlpha(c), lights = [];
   if (detail) {
-    const rk = sim.buildings.length + ":" + sim.t % 1 + sim.buildings.reduce((a, b) => a + (b.type === "gone" || b.type === "site" ? 1 : 0), 0);
+    const rk = sim.buildings.length + ":" + Math.floor(sim.t / 30) + ":" + sim.buildings.reduce((a, b) => a + (b.type === "gone" || b.type === "site" ? 1 : 0), 0);
     if (rk !== roadKey) { roadKey = rk; buildRoads(); }
     const rs = Math.ceil(s * 1.5);
     const stoneNats = sim.nations.filter(o => !o.dormant && (o.clv || 1) >= 2), stoneAt = (x, y) => stoneNats.some(o => Math.abs(o.cx - x) < 16 && Math.abs(o.cy - y) < 16);    // ขั้นตำบลขึ้นไป: ถนนในเมืองเป็นหิน
@@ -3102,7 +3094,7 @@ function openTab(k, s) {
       }
       add(el("div", "bgroup", "วางผังเมือง"));
       const grid = add(el("div", "grid"));
-      { const c = el("div", "bcard" + (infoOpen.has("broad") ? " open" : ""), `<img class="pic" src="${iconURL("road")}" alt=""><b>ถนนและสะพาน</b><p>คนเดินบนถนนเร็วขึ้น 50% และเส้นทางการค้าที่มีถนนเชื่อมได้ทองมากขึ้น · แตะจุดเริ่มแล้วแตะจุดปลาย ช่วงละไม่เกิน 40 ช่อง · ถนน 2 ช่องใช้ไม้ 1 หิน 1 · สะพานข้ามน้ำช่องละไม้ 4 หิน 2 (ช่วงละไม่เกิน 8 ช่อง)</p><div class="cost">${costChips({ wood: 1, stone: 1 })}${tchip("ต่อ 2 ช่อง")}</div>`);
+      { const c = el("div", "bcard" + (infoOpen.has("broad") ? " open" : ""), `<img class="pic" src="${iconURL("road")}" alt=""><b>ถนนและสะพาน</b><p>คนเดินบนถนนเร็วขึ้น 50% และเส้นทางการค้าที่มีถนนเชื่อมได้ทองมากขึ้น · แตะจุดเริ่มแล้วแตะจุดปลาย ช่วงละไม่เกิน 40 ช่อง · ถนน 2 ช่องใช้ไม้ 1 หิน 1 · สะพานข้ามน้ำช่องละไม้ 4 หิน 2 (ช่วงละไม่เกิน 8 ช่อง) · ทางที่ชาวบ้านเดินผ่านทุกวันจะสึกเป็นทางดินเอง (เร็วขึ้น 20%) ทางที่ไม่มีใครเดิน 6 วันหญ้าจะขึ้นกลบ</p><div class="cost">${costChips({ wood: 1, stone: 1 })}${tchip("ต่อ 2 ช่อง")}</div>`);
         c.appendChild(btn("?", () => toggle("broad", c.classList.toggle("open")), { cls: "q", tip: "รายละเอียด" })); c.appendChild(btn(`${ic("road")}วางถนน`, () => setMode({ type: "road" }), { cls: "go" })); grid.appendChild(c); }
       { const full = nat.zoneFull && sim.t - nat.zoneFull < 1440 * 2, ffull = nat.farmFull && sim.t - nat.farmFull < 1440 * 2, cnt = [1, 2, 3].map(z => `${ZONES[z].name} ${zoneCount(nat, z)} ช่อง`).join(" · ");
         const c = el("div", "bcard" + (infoOpen.has("bzone") ? " open" : ""), `<img class="pic" src="${iconURL("build")}" alt=""><b>ผังเขต</b><p>ทาสีเขตบนแผนที่ แล้วช่างจะสร้างเองเฉพาะในเขต: ${[1, 2, 3].map(z => `<span style="color:${ZONES[z].color}">■</span> ${ZONES[z].name} (${ZONES[z].desc})`).join(" · ")} · ยังไม่ทาเขตชนิดไหน ช่างก็สร้างแบบเดิมรอบเมืองหลวง · แตะมุมหนึ่งแล้วแตะมุมตรงข้าม ครั้งละไม่เกิน ${ZONE_SIDE}×${ZONE_SIDE} ช่อง ทาได้เฉพาะในเขตแดน</p><div class="cost">${tchip(cnt)}${full ? tchip("⚠ เขตบ้านเต็ม ทาเพิ่มให้เมืองโตต่อ") : ""}${ffull ? tchip("⚠ เขตไร่เต็ม ทาเพิ่มให้ปลูกต่อ") : ""}</div>`);

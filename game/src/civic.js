@@ -4,6 +4,7 @@ import { CFG, MAKES } from "./config.js";
 import { T, hash, passable } from "./world.js";
 import { relOf, relate, moodAll } from "./society.js";
 import { regionAt } from "./region.js";
+import { onPath, PATHS_CFG } from "./paths.js";
 
 const DAY = CFG.DAY;
 export function civic(s) {
@@ -62,7 +63,7 @@ export const hasRelic = (nat, k) => !!(nat.relics && nat.relics.includes(k));
 const tech = (nat, k) => !!(nat.tech && nat.tech[k]);           // วิทยาการ (เวทเมืองเดิมย้ายมาเป็นวิทยาการแล้ว)
 export const civicDmg = nat => (law(nat, "conscript") ? 1.1 : 1) * (hasRelic(nat, "blade") ? 1.1 : 1);
 export const civicGuard = (s, nat) => (tech(nat, "warding") ? 0.8 : 1) * (hasRelic(nat, "aegis") ? 0.8 : 1);
-export const civicWalk = (s, p) => (onRoad(s, Math.floor(p.y) * s.world.n + Math.floor(p.x)) ? 1.5 : 1) * (tech(s.nations[p.nation], "swift") ? 1.1 : 1);
+export const civicWalk = (s, p) => { const i = Math.floor(p.y) * s.world.n + Math.floor(p.x); return (onRoad(s, i) ? 1.5 : onPath(s, i) ? PATHS_CFG.speed : 1) * (tech(s.nations[p.nation], "swift") ? 1.1 : 1); };
 // เส้นทางการค้า: ตลาดเปิดได้ 1–3 เส้น ท่าเรือเพิ่มอีก 1 เส้น · สองเมืองที่มีท่าเรือค้าทางเรือได้ ไม่ต้องมีตลาดหรือถนน และได้รายได้เต็มเหมือนมีถนนเชื่อม
 // ตลาดขั้นละ 1 เส้น (มีได้แห่งเดียว รวมได้ไม่เกิน 3) · ท่าเรือ +1
 export const routeMax = (s, nat) => 1 + Math.min(3, s.buildings.reduce((a, b) => a + (b.nation === nat.id && b.type === "market" ? b.lv || 1 : 0), 0)) + (count(s, nat, "port") ? 1 : 0);
