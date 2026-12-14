@@ -12,6 +12,7 @@ import { tread, dailyPaths } from "./paths.js";
 import { stepFires, stepFirefighter, dailyFire, hourlyFire } from "./fire.js";
 import { goAway, comeBack, awayCount } from "./away.js";
 import { dailyForest, plantSpot, plant, FOREST } from "./forest.js";
+import { dailyWall } from "./wall.js";
 import { stepParty, partyCommand, antStart } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand } from "./region.js";
@@ -737,7 +738,7 @@ function daily(s) {
       }
     }
   }
-  dailySites(s); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyForest(s, API); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
+  dailySites(s); dailyWall(s, API, startSite, mendB); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyForest(s, API); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
@@ -853,6 +854,7 @@ export function command(s, cmd) {
     case "policy":
       if (cmd.policy !== undefined) { if (!POLICIES[cmd.policy]) return fail("ไม่รู้จักนโยบายนี้"); nat.policy = cmd.policy; }
       if (cmd.autoBuild !== undefined) nat.autoBuild = !!cmd.autoBuild;
+      if (cmd.wallAuto !== undefined) nat.wallAuto = !!cmd.wallAuto;       // กำแพงเมืองอัตโนมัติ (wall.js)
       if (cmd.pk !== undefined) {                      // ความสำคัญกลุ่มงาน
         const v = Number(cmd.pv); if (!Object.hasOwn(PRIO_GROUPS, cmd.pk) || ![0, 1, 2].includes(v)) return fail("เลือกกลุ่มงานหรือระดับไม่ถูกต้อง");
         nat.prio ||= {}; if (v === 1) delete nat.prio[cmd.pk]; else nat.prio[cmd.pk] = v;
