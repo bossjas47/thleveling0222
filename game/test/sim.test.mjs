@@ -1,4 +1,5 @@
 // รันโลกแบบไม่มีหน้าจอ ตรวจว่าทุกประเทศอยู่รอดและตัวเลขไม่เพี้ยน
+import { terr } from "../src/terr.js";
 import assert from "node:assert";
 import { generateWorld } from "../src/world.js";
 import { createSim, step, clock, command } from "../src/sim.js";
@@ -584,7 +585,7 @@ console.log("ผ่าน");
   if (command(s, { type: "craft", nation: 5, item: 7 }).ok) throw new Error("ขั้นเพชรต้องใช้แก่นดันเจี้ยน"); nat.ess = 2; if (!command(s, { type: "craft", nation: 5, item: 7 }).ok || nat.ess !== 0) throw new Error("มีแก่นแล้วต้องคราฟได้");
   // เมืองรอง: ยศ ระยะ และเขตแดนใหม่
   if (townLimit(1) !== 3 || townLimit(4) !== 3) throw new Error("ขีดเมืองรองผิด");
-  let tx = -1, ty = -1, err = ""; outer: for (let d = 34; d < 88; d += 3) for (let a = 0; a < 16; a++) { const x = Math.round(nat.cx + Math.cos(a * 0.39) * d), y = Math.round(nat.cy + Math.sin(a * 0.39) * d); const q = command(s, { type: "build", nation: 5, kind: "town", x, y }); if (q.ok) { tx = x; ty = y; break outer; } err = q.error; }
+  let tx = -1, ty = -1, err = ""; outer: for (let d = terr(nat) + 6; d < 100; d += 3) for (let a = 0; a < 16; a++) { const x = Math.round(nat.cx + Math.cos(a * 0.39) * d), y = Math.round(nat.cy + Math.sin(a * 0.39) * d); const q = command(s, { type: "build", nation: 5, kind: "town", x, y }); if (q.ok) { tx = x; ty = y; break outer; } err = q.error; }
   if (tx < 0) throw new Error("ต้องตั้งเมืองรองได้: " + err);
   if (command(s, { type: "build", nation: 5, kind: "house", x: tx + 3, y: ty }).ok) throw new Error("เมืองรองยังไม่เสร็จ เขตแดนต้องยังไม่ขยาย");
   const tb = s.buildings[s.bgrid[ty * n + tx]]; tb.progress = 1e9; tb.type = "store"; tb.town = true;      // ข้ามเวลาก่อสร้าง
