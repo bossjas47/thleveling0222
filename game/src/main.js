@@ -7,7 +7,7 @@ import { ANT_AT, VERSION, WHATS_NEW, CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKE
 import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank } from "./realm.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto } from "./sim.js";
-import { buildSprites, TOOL, DECOR } from "./sprites.js";
+import { buildSprites, TOOL, DECOR, villagerFrame, VIL } from "./sprites.js";
 import { gearIc, heldSprite, frontierArt, catapultArt } from "./gearart.js";
 import { frontier, POINT_KINDS, DUNGEON_FLOORS, townLimit, threat } from "./frontier.js";
 import { TOWN_SPECS, lifeMax, gearIt, NPC_SLOTS } from "./war.js";
@@ -562,6 +562,18 @@ function drawPeopleDots(vis) {
 }
 const life = createLife();                            // ชาวเมืองมีชีวิต: ท่าทาง บับเบิล อีโมต ควัน (วาดอย่างเดียว ไม่แตะระบบเกม)
 const shadeFace = new Map();                          // ทิศที่ประชาชนเงาแต่ละตนหันอยู่ (ตามทางที่เดินล่าสุด)
+// ชาวบ้านชุดใหม่: เลือกชุดตามงาน เฟรมตามท่า (ยืน เดิน 4 จังหวะ ทำงาน 2 จังหวะ แบกของ) และหันหน้า/หลังตามทางเดินขึ้นลง
+const VJOB = { farm: "plant", forage: "food", wood: "wood", build: "build" }, VPOST = { quarry: "stone", mine: "stone", smith: "smith", bakery: "food" }, vView = new Map();
+function villagerOf(p, moving, child, now) {
+  const job = p.job === "post" ? VPOST[(sim.buildings[p.bld] || {}).type] || "idle" : VJOB[p.job] || "idle";
+  const age = child ? 1 : ageYears(sim, p) >= CFG.OLD_AGE ? 2 : 0, ph = now / 140 + p.id * 1.37;
+  const lv = vView.get(p.id); let view = lv ? lv.v : 0;
+  if (moving && lv && Math.abs(p.y - lv.y) > 0.003) view = p.y < lv.y ? 1 : 0; else if (!moving) view = 0;
+  vView.set(p.id, { y: p.y, v: view });
+  const col = moving ? (p.carry ? VIL.COLS.carry : VIL.COLS.walk) + (Math.floor(ph) & 3) : p.state === "work" && job !== "idle" ? VIL.COLS.work + (Math.floor(ph / 2.4) & 1) : VIL.COLS.idle;
+  return villagerFrame(p.nation, job, p.id % 3, p.sex === "F" ? 1 : 0, age, view, col, p.carry ? (p.carry.kind === "wood" ? "wood" : "food") : null);
+}
+
 function drawPerson(p, walk) {
   if (p.shade && MONSTERS[p.shade]) {                // เงาที่ปลุกขึ้นมา: ร่างเดิมของสัตว์ประหลาดตัวนั้น ในรูปเงา
     const def = MONSTERS[p.shade], A = def.art === "dragon" ? null : hart.monsters[def.art || p.shade] || hart.monsters.golem;
@@ -582,18 +594,19 @@ function drawPerson(p, walk) {
   const moving = p.path && p.pi < p.path.length && speed > 0;
   const img = spr.nations[p.nation].people[p.undead ? `U${moving ? walk : 0}` : `${p.sex}${moving ? walk : 0}${p.id % 3}${child}`];
   const q = smooth(p.id, p.x, p.y, 1050), now = performance.now(), dir = life.facing(p, q.x, moving), eat = p.state === "eat", kb = s / 16;
-  const px = Math.round(cam.x + (q.x + jitter(p.id, 5)) * s - w / 2), py = Math.round(cam.y + (q.y + jitter(p.id, 11)) * s - h + s * 0.2) - (p.mount ? Math.round(s * 0.3) : 0) - Math.round(life.bob(p, moving, walk, child, now, sim.nations[p.nation]) * kb);
+  const px = Math.round(cam.x + (q.x + jitter(p.id, 5)) * s - w / 2), py = Math.round(cam.y + (q.y + jitter(p.id, 11)) * s - h + s * 0.2) - (p.mount ? Math.round(s * 0.3) : 0) - Math.round((p.undead || !moving ? life.bob(p, moving, walk, child, now, sim.nations[p.nation]) : 0) * kb);
+  const vf = p.undead ? null : villagerOf(p, moving, child, now), ox = px + w / 2 - VIL.FOOT[0] * kb, oy = py + h - (VIL.FOOT[1] + 1) * kb, fw = VIL.FW * kb, fh = VIL.FH * kb;
   if (p.mount) {                                     // ม้า: ลำตัว หัว ขา (ขยับขาตอนเดิน)
     const m = s / 16, hx = px + w / 2 - 8 * m, hy = py + h - 4 * m, R = (a, b, c, d, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(hx + a * m), Math.round(hy + b * m), Math.ceil(c * m), Math.ceil(d * m)); }, lg = moving && walk ? 1 : 0, col = ["#8a5a34", "#d8d0c0", "#4a3424"][p.id % 3];
     R(0, 0, 16, 7, "#14120c"); R(1, 1, 14, 5, col); R(13, -5, 5, 6, "#14120c"); R(14, -4, 3, 5, col); R(16, -3, 3, 3, "#14120c"); R(16, -2, 2, 1, col); R(14, -6, 1, 2, "#14120c"); R(-1, 1, 2, 5, "#14120c");
     R(2 - lg, 7, 2, 5, "#14120c"); R(5 + lg, 7, 2, 5, "#14120c"); R(10 - lg, 7, 2, 5, "#14120c"); R(13 + lg, 7, 2, 5, "#14120c"); R(5, 1, 6, 2, sim.nations[p.nation].color);
   }
-  ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fillRect(px, py + h - Math.ceil(s * 0.06), w, Math.ceil(s * 0.08));
+  if (!vf) { ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fillRect(px, py + h - Math.ceil(s * 0.06), w, Math.ceil(s * 0.08)); }
   const u = w / 10;
   if (eat) {                                         // กินข้าว: นั่งบนเสื่อหน้าบ้าน มีชามข้าวควันกรุ่น
     ctx.fillStyle = "#8a5a34"; ctx.fillRect(px - u * 2, py + h - u * 2, w + u * 4, u * 2); ctx.fillStyle = "#c08a50"; ctx.fillRect(px - u * 2, py + h - u * 2, w + u * 4, u * 0.7);
     const sy = py + Math.round(h * 3 / 14) - u; ctx.save(); if (dir < 0) { ctx.translate(px + w / 2, 0); ctx.scale(-1, 1); ctx.translate(-(px + w / 2), 0); }
-    ctx.drawImage(img, 0, 0, img.width, img.height * 11 / 14, px, sy, w, h * 11 / 14); ctx.restore();
+    if (vf) ctx.drawImage(vf, 0, 0, VIL.FW, 15, ox, oy + 4 * kb, fw, 15 * kb); else ctx.drawImage(img, 0, 0, img.width, img.height * 11 / 14, px, sy, w, h * 11 / 14); ctx.restore();
     const bx = px + w / 2 + dir * u * 4, by = py + h - u * 3; ctx.fillStyle = "#f4f0e8"; ctx.fillRect(bx - u * 1.5, by, u * 3, u * 1.2); ctx.fillStyle = "#a05a30"; ctx.fillRect(bx - u, by + u * 1.2, u * 2, u * 0.8);
     const ph = (now / 900 + p.id * 0.3) % 1; ctx.globalAlpha = 0.6 * (1 - ph); ctx.fillStyle = "#fff"; ctx.fillRect(Math.round(bx + Math.sin(ph * 6) * u), Math.round(by - ph * u * 5), Math.max(1, u), Math.max(1, u)); ctx.globalAlpha = 1;
     life.note(p, px + w / 2, sy);
@@ -601,8 +614,9 @@ function drawPerson(p, walk) {
     return;
   }
   ctx.save(); if (dir < 0) { ctx.translate(px + w / 2, 0); ctx.scale(-1, 1); ctx.translate(-(px + w / 2), 0); }    // หันซ้าย: กลับด้านทั้งตัวและของในมือ
-  ctx.drawImage(img, px, py, w, h);
-  if (p.carry) ctx.drawImage(spr.tools, (p.carry.kind === "wood" ? TOOL.log : TOOL.food) * 5, 0, 5, 8, px - u * 3, py + u * 3, u * 5, u * 8);
+  if (vf) ctx.drawImage(vf, ox, oy, fw, fh); else ctx.drawImage(img, px, py, w, h);
+  if (vf) { /* เครื่องมือและของที่แบกวาดอยู่ในเฟรมแล้ว */ }
+  else if (p.carry) ctx.drawImage(spr.tools, (p.carry.kind === "wood" ? TOOL.log : TOOL.food) * 5, 0, 5, 8, px - u * 3, py + u * 3, u * 5, u * 8);
   else if (p.job && (p.state === "work" || p.state === "go")) {
     const ti = (TOOL[p.job] === undefined ? TOOL.build : TOOL[p.job]) * 5;
     if (p.state === "work") {                      // เหวี่ยงเครื่องมือเป็นจังหวะ
@@ -611,8 +625,8 @@ function drawPerson(p, walk) {
     } else ctx.drawImage(spr.tools, ti, 0, 5, 8, px + u * 6, py + u * 2, u * 5, u * 8);
   }
   if (p.gear && !p.carry) {                          // นักสู้ถืออาวุธที่ตีให้ และมีแถบสีตามเกราะ
-    const ga = gearIt(p.gear.armor), gw = gearIt(p.gear.weapon); if (ga) { ctx.fillStyle = RARITY[ga.q].color; ctx.fillRect(px + u * 3, py + u * 7, u * 4, u * 1.2); }
-    if (gw) { const im = heldSprite(gw); if (im) { const ww = im.width * u * 0.62, wh = im.height * u * 0.62, sw = p.atk ? Math.sin(performance.now() / 120 + p.id) * 0.5 : 0; ctx.save(); ctx.translate(px + u * 8.5, py + u * 9.5); ctx.rotate(0.35 + sw); ctx.drawImage(im, -ww / 2, -wh, ww, wh); ctx.restore(); } }
+    const ga = gearIt(p.gear.armor), gw = gearIt(p.gear.weapon); if (ga) { ctx.fillStyle = RARITY[ga.q].color; if (vf) ctx.fillRect(ox + 6 * kb, oy + 11 * kb, 4 * kb, kb); else ctx.fillRect(px + u * 3, py + u * 7, u * 4, u * 1.2); }
+    if (gw) { const im = heldSprite(gw); if (im) { const ww = im.width * u * 0.62, wh = im.height * u * 0.62, sw = p.atk ? Math.sin(performance.now() / 120 + p.id) * 0.5 : 0; ctx.save(); if (vf) ctx.translate(ox + 10.5 * kb, oy + 12 * kb); else ctx.translate(px + u * 8.5, py + u * 9.5); ctx.rotate(0.35 + sw); ctx.drawImage(im, -ww / 2, -wh, ww, wh); ctx.restore(); } }
   }
   ctx.restore();
   life.workFx(ctx, sim, p, px, py, w, h, dir, now); life.note(p, px + w / 2, py);
