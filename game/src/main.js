@@ -25,6 +25,7 @@ import * as WLV from "./wlevel.js";
 import * as EX from "./extra.js";
 import { skyOf, SKY } from "./climate.js";
 import { g5, g5Key, g5Hall, g5Site } from "./g5art.js";
+import { wallArt } from "./wallart.js";
 import { FIRE } from "./fire.js";
 import { createJuice } from "./juice.js";
 import { sysInit, bossBar, sysLevel, sysLow, sysTodo, sysNation, crestUrl } from "./sysui.js";
@@ -320,6 +321,8 @@ function draw(c) {
     if (lightsOn && night > 0.2) for (const L of a.lights) { const r = Math.max(1, Math.sqrt(L.n)); lights.push([px + (a.ox + L.x - r / 2) * k, py + (a.oy + L.y - r / 2) * k, r * k, r * k]); }
     return [px, py, w, h];
   };
+  const fenceAt = new Map();                       // กำแพงต่อกันเป็นแนว: ช่องไหนมีกำแพง/ประตูของประเทศไหน
+  if (detail) for (const b of sim.buildings) if (b.type === "palisade" || b.type === "gate") fenceAt.set(b.y * n + b.x, b.nation);
   for (const b of sim.buildings) {
     if (b.type === "capital" || b.type === "gone" || !vis(b.x, b.y, 3) || (b.nation !== me && !watched(b.x, b.y))) continue;
     if (!detail) {
@@ -378,7 +381,8 @@ function draw(c) {
         else if (b.type === "site") stamp(art.site, Math.min(2, Math.floor(b.progress / BUILD[b.kind].work * 3)) * 30, 30, b.x + 0.5, b.y + 1.05);
         else if (b.town) stamp(frontierArt("town", sim.nations[b.nation].color), 0, 48, b.x + 0.5, b.y + 1.05);
         else { let at; const col = sim.nations[b.nation].color, T = (im, kind, v) => tierArt(im, kind, lv(b), col, v), put = im => stamp(im, 0, im.width, b.x + 0.5, b.y + 1.05);   // อัปเกรดแล้วรูปร่างอาคารโตขึ้นตามขั้น (tierart.js)
-          if (FRONT.has(b.type)) put(fineArt(artKind(b), col, lv(b)) || T(frontierArt(artKind(b), col), artKind(b)));
+          if (b.type === "palisade" || b.type === "gate") { const f = (dx, dy) => fenceAt.get((b.y + dy) * n + b.x + dx) === b.nation; stamp(wallArt((f(0, -1) ? 1 : 0) | (f(1, 0) ? 2 : 0) | (f(0, 1) ? 4 : 0) | (f(-1, 0) ? 8 : 0), b.type === "gate", col, b.x * 7 + b.y), 0, 16, b.x + 0.5, b.y + 1); }
+          else if (FRONT.has(b.type)) put(fineArt(artKind(b), col, lv(b)) || T(frontierArt(artKind(b), col), artKind(b)));
           else if (b.type === "store") put(T(A.store, "store"));
           else if (b.type === "camp") put(T(A.camp, "camp"));
           else if (b.type === "wonder") at = stamp(A.wonder, 0, WONDER.w, b.x + 0.5, b.y + 1.05);
