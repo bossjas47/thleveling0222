@@ -27,6 +27,7 @@ import { stepSaga, dailySaga, sagaCommand, band, unfaith } from "./saga.js";
 import { retire } from "./retire.js";
 import { mergeBuildings } from "./merge.js";
 import { hasZone, zoneSpot, spaced, paintZone } from "./zone.js";
+import { stepPlague, PLAGUE } from "./plague.js";
 import { rollEvents, stepBeasts, castCurse, sendTroops, news, spawnBeasts } from "./events.js";
 import { maxHp as bldMax, raidPylon } from "./realm.js";
 import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBirth, allied, takeUnits, relate, assignHomes } from "./society.js";
@@ -795,6 +796,7 @@ export function step(s) {
   if (s.beasts.length) stepBeasts(s, API);
   stepCwar(s, API);
   stepFires(s, API); if (s.t % 60 === 30) hourlyFire(s, API);
+  if (s.t % PLAGUE.every === 15) stepPlague(s, API);      // โรคระบาดรายคน (plague.js)
   if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepHunters(s, API); stepGrand(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }

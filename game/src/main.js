@@ -762,6 +762,11 @@ function drawPerson(p, walk) {
     if (gw) { const im = heldSprite(gw); if (im) { const ww = im.width * u * 0.62, wh = im.height * u * 0.62, sw = p.atk ? Math.sin(performance.now() / 120 + p.id) * 0.5 : 0; ctx.save(); if (vf) ctx.translate(ox + 10.5 * kb, oy + 12 * kb); else ctx.translate(px + u * 8.5, py + u * 9.5); ctx.rotate(0.35 + sw); ctx.drawImage(im, -ww / 2, -wh, ww, wh); ctx.restore(); } }
   }
   ctx.restore();
+  if (p.plg && p.sick > sim.t) {                     // ป่วยโรคระบาด: ไอพิษสีเขียวลอยรอบตัวและเงาเขียวใต้เท้า
+    ctx.fillStyle = "rgba(110,200,70,.28)"; ctx.beginPath(); ctx.ellipse(px + w / 2, py + h - u, w * 0.55, u * 1.6, 0, 0, 6.283); ctx.fill();
+    for (let j = 0; j < 3; j++) { const ph = (now / 1400 + j / 3 + p.id * 0.13) % 1; ctx.globalAlpha = 0.75 * (1 - ph); ctx.fillStyle = j ? "#7ad04a" : "#b4f07a"; ctx.fillRect(Math.round(px + w / 2 + (j - 1) * u * 2.5 + Math.sin(ph * 6 + j) * u), Math.round(py + h * 0.3 - ph * u * 6), Math.max(1, Math.round(u * 1.2)), Math.max(1, Math.round(u * 1.2))); }
+    ctx.globalAlpha = 1;
+  }
   life.workFx(ctx, sim, p, px, py, w, h, dir, now); life.note(p, px + w / 2, py);
   if (sel && sel.kind === "person" && sel.id === p.id) {
     ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(px - 3 * dpr, py - 3 * dpr, w + 6 * dpr, h + 6 * dpr);
@@ -3305,7 +3310,7 @@ function openTab(k, s) {
         sec("boss", "ภัยของโลก", `เกตแตกแล้วฝูงบุกประเทศที่ใกล้สุด · เกตแรงค์ E–S: เลเวลมอนสุ่มต่อเกต เข้าได้เมื่อผู้กล้าเลเวลถึง`, chip("boss", P.gates.length, "เกตเปิดอยู่"));
         for (const g of P.gates) { const d = note("bad", `${gateName(g)} · มอนเลเวล ${gateLvl(g)} · ${gateMobs(g)} ตัว · ผู้กล้าเลเวล ${gateNeed(g)}+${gateBoss(g) !== "dgboss" ? ` · บอส ${MONSTERS[gateBoss(g)].name}` : ""}`, `แตกในอีก ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม. · ห่าง ${dist(g.x, g.y)} ช่อง · เคลียร์ได้ทอง ${gateGold(g)} แก่นดันเจี้ยน ${gateEss(g)} แต้มสมาคม ${gateRep(g)}${g.red ? " · เกตแดง: ออกไม่ได้จนกว่าจะล้มบอส" : ""}`); d.appendChild(see(g.x, g.y)); }
         note(P.curse > 0 ? "bad" : "", `แผ่นดินต้องสาป: ${P.curse > 0 ? `ลึก ${Math.round(P.curse)} ช่องจากขอบ` : `เริ่มวันที่ ${CURSE_START} (ตอนนี้วันที่ ${day})`}`, `ลามวันละ 0.6 ช่อง เสาชำระทุกต้นในโลกชะลอ 0.1 (ตอนนี้ ${ps} ต้น ครบ 6 หยุด มากกว่านั้นถอย) · สิ่งก่อสร้างในเขตสาปทำให้ราษฎรทุกข์และอาหารเน่า${nat.cursedB ? ` · ของเราโดนอยู่ ${nat.cursedB} แห่ง` : ""} · สัตว์ประหลาดในเขตสาปแกร่งกว่าปกติ`);
-        if (nat.plague > sim.t || nat.quar) { const d = note("bad", `โรคระบาด${nat.plague > sim.t ? `อีก ${Math.ceil((nat.plague - sim.t) / CFG.DAY)} วัน` : "สงบแล้ว"}${nat.quar ? " · กำลังกักโรค" : ""}`, "กักโรค: คนตายลดครึ่งและโรคไม่แพร่ไปประเทศอื่น แต่เสียทองวันละ 0.3 ต่อคนและความสุขลดวันละ 2 · กระท่อมหมอขั้น 2 ขึ้นไปลดคนตายเพิ่มอีก"); d.appendChild(btn(nat.quar ? "เลิกกักโรค" : "สั่งกักโรค", () => order({ type: "quarantine", nation: me }, say(r => (r.on ? "เริ่มกักโรคแล้ว" : "เลิกกักโรคแล้ว"))), { on: !!nat.quar })); } }
+        if (nat.plague > sim.t || nat.quar) { const d = note("bad", `โรคระบาด${nat.plague > sim.t ? ` · ติดเชื้อ ${nat.plgN || 0} คน (ป่วย ${nat.sickCount || 0}) · คาดว่าอีก ${Math.ceil((nat.plague - sim.t) / CFG.DAY)} วัน` : "สงบแล้ว"}${nat.quar ? " · กำลังกักโรค" : ""}`, "ติดต่อจากคนใกล้ตัว (บ้านเดียวกัน ที่ทำงาน ยืนใกล้กัน) ฟักเชื้อ 1–2 วัน ป่วย 3–5 วัน หายแล้วมีภูมิ 12 วัน · กักโรค: แพร่ในเมืองเหลือราว 1 ใน 3 คนตายลดครึ่งและไม่ติดข้ามแดน แต่เสียทองวันละ 0.3 ต่อคนและความสุขลดวันละ 2 · กระท่อมหมอขั้น 2 ขึ้นไปลดคนตายเพิ่มอีก"); d.appendChild(btn(nat.quar ? "เลิกกักโรค" : "สั่งกักโรค", () => order({ type: "quarantine", nation: me }, say(r => (r.on ? "เริ่มกักโรคแล้ว" : "เลิกกักโรคแล้ว"))), { on: !!nat.quar })); } }
       { const CV = civic(sim), trip = CV.trips.find(t => t.nation === me);
         sec("quest", "ซากโบราณ", "6 แห่ง · ส่งคณะสำรวจ (นักสู้ 3 คน ทอง 40 อาหาร 20) หรือเข้าร่างผู้กล้าไปบุกเองเพื่อของที่ดีกว่า · อาจพบของวิเศษ ตำราเวท หรือทรัพย์สิน · ซากฟื้นทุก 6 วัน", trip ? tchip(`คณะสำรวจกลับใน ${Math.max(1, Math.ceil((trip.back - sim.t) / 60))} ชม.`) : "");
         CV.ruins.forEach((r, i) => { const d = note(r.ready > sim.t ? "" : "good", `${r.name}${r.ready > sim.t ? ` · ฟื้นในอีก ${Math.ceil((r.ready - sim.t) / CFG.DAY)} วัน` : " · พร้อมสำรวจ"}`, explored(r.x, r.y) ? `ห่าง ${dist(r.x, r.y)} ช่อง` : "ยังไม่ได้สำรวจแผนที่ตรงนั้น"); d.appendChild(see(r.x, r.y)); d.appendChild(btn("ส่งคณะสำรวจ", () => order({ type: "expedition", nation: me, ruin: i }, say(x => `${x.names.join(" ")} ออกเดินทางแล้ว กลับใน ${x.hours} ชม. โอกาสสำเร็จ ${x.chance}%`)), { cls: "go", off: r.ready > sim.t ? "ยังไม่ฟื้น" : trip ? "คณะยังไม่กลับ" : lack({ gold: 40, food: 20 }) })); }); }
@@ -3577,7 +3582,7 @@ function renderCard(force) {
     const nat = sim.nations[p.nation], adult = ageYears(sim, p) >= CFG.ADULT_AGE;
     const ck = clock(sim.t), ps = persona(p), say = lineOf({ sim, hour: ck.hour, season: ck.season, hero: act.hero || null, raided: new Set(sim.beasts.map(m => m.target)) }, p, Math.floor(performance.now() / 5000));
     html = head(nat.color, p.name, `${nat.name} · ${p.sex === "M" ? "ชาย" : "หญิง"} ${Math.floor(ageYears(sim, p))} ปี · ${p.cls ? `${CLASSES[p.cls].name} ลว.${p.lvl}` : "ยังไม่มีอาชีพ"}`, true) + `<dl>
-      ${say ? st("พูดว่า", `“${say}”`, null, true) : ""}${st("กำลังทำ", activity(p), null, true)}${st("ความสุข", `${p.mood}${p.thirst ? " · ขาดน้ำ" : ""}`, p.mood >= 45 ? "happy" : "sad")}${st("สุขภาพ", p.sick > sim.t ? "ป่วย" : "ปกติ", "sick")}${st("ความหิว", `${Math.round(p.hunger)}%`, "food")}
+      ${say ? st("พูดว่า", `“${say}”`, null, true) : ""}${st("กำลังทำ", activity(p), null, true)}${st("ความสุข", `${p.mood}${p.thirst ? " · ขาดน้ำ" : ""}`, p.mood >= 45 ? "happy" : "sad")}${st("สุขภาพ", p.sick > sim.t ? (p.plg ? "ป่วยโรคระบาด" : "ป่วย") : p.imm > sim.t ? "หายจากโรคระบาด มีภูมิ" : "ปกติ", "sick")}${st("ความหิว", `${Math.round(p.hunger)}%`, "food")}
       ${st("บ้าน", p.home < 0 ? "ไม่มีบ้าน" : sim.buildings[p.home].type === "capital" ? "เมืองหลวง" : "มีบ้าน", "home")}${st("คู่ครอง", `${p.spouse ? nameOf(p.spouse) : "โสด"}${p.pregnantUntil ? " · ตั้งครรภ์" : ""}`, "rel")}${st("นิสัย", `${TRAITS[p.trait].name} · ${ps.quirk}`)}
       ${cardMore ? (() => { const f = family(sim, p), why = moodWhy(sim, p), log = lifeLog(sim, p), nm = q => q ? esc(q.name) + (q.alive ? "" : " (จากไปแล้ว)") : "";
         return `${st("ชอบ · ความฝัน", `${ps.like} · ${ps.dream}`, null, true)}
@@ -3707,7 +3712,7 @@ function renderUI(c) {
     const wb = sim.beasts.find(b => b.world && b.dg === undefined && !b.gone); if (wb) al.push(["info:boss", `บอสโลก ${Math.ceil(wb.hp / wb.max * 100)}%`, "boss"]);
     const rivalW = sim.buildings.find(b => b.kind === "wonder" && b.type === "site" && b.nation !== me); if (rivalW) al.push(["info:glory", `${sim.nations[rivalW.nation].name}สร้างมหาวิหาร ${Math.floor(rivalW.progress / BUILD.wonder.work * 100)}%`, "policy:season"]);
     const openQ = nat.study === null && Object.keys(nat.tech).length < Object.keys(TECH).length;
-    if (nat.plague > sim.t) al.push(["plague", `โรคระบาด อีก ${left(nat.plague)} วัน`, "news"]);
+    if (nat.plague > sim.t) al.push(["plague", `โรคระบาด ติดเชื้อ ${nat.plgN || 0} คน`, "news"]);
     if (nat.drought > sim.t) al.push(["drought", `ภัยแล้ง อีก ${left(nat.drought)} วัน`, "news"]);
     if (PATHS[me].eat > 0 && nat.foodDays < 3) al.push(["food", "อาหารใกล้หมด", "trade"]);
     if (nat.broke) al.push(["gold", `คลังถังแตก ${nat.broke} วัน`, "policy"]); else if (nat.gold < 5 && net1 < 0) al.push(["gold", "คลังว่าง กองทัพจะหนี", "policy"]);

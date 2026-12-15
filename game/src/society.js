@@ -43,7 +43,7 @@ export function aidPower(s, nat) {
   return a;
 }
 
-export const personWork = p => 0.85 + 0.25 * (p.mood === undefined ? 60 : p.mood) / 100;   // 0.85–1.10
+export const personWork = p => (0.85 + 0.25 * (p.mood === undefined ? 60 : p.mood) / 100) * (p.sick ? 0.6 : 1);   // 0.85–1.10 · ป่วยทำงานได้ 60%
 export const happyBirth = nat => 0.6 + 0.8 * nat.happy / 100;          // 0.6–1.4
 export const wellsNeeded = nat => Math.max(0, Math.ceil((nat.pop - 15) / 20));
 const count = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type) k++; return k; };
@@ -144,12 +144,13 @@ export function dailySociety(s, api) {
       if (p.home < 0) { roof++; want -= 15; }
       if (p.glad > s.t) { want += REQ_GLAD; glad++; }                               // คำขอที่ได้รับการตอบสนอง: อารมณ์ดีไปอีกหลายวัน
       if (living && !p.controlled) {
-        if (p.sick) {
+        if (p.plg) { if (p.sick > s.t) { sick++; want -= 10; } }     // โรคระบาด: ตาย หาย และยา คิดที่ plague.js
+        else if (p.sick) {
           if (nat.med >= 1) { nat.med -= 1; p.sick = 0; }                // มียาก็หาย
           else if (p.sick <= s.t) p.sick = 0;                            // หายเอง
           else if (api.rand(s) < (healer ? 0.03 : 0.07)) { api.kill(s, p, "ป่วยตาย"); continue; }
           else { sick++; want -= 10; }
-        } else if (api.rand(s) < 0.008 * (knows(nat, "medicine") ? 0.5 : 1) * (p.thirst ? 3 : 1) * (healer ? 0.5 : 1) * (nat.plague > s.t ? 4 : 1)) { p.sick = s.t + 3 * DAY; sick++; }
+        } else if (api.rand(s) < 0.008 * (knows(nat, "medicine") ? 0.5 : 1) * (p.thirst ? 3 : 1) * (healer ? 0.5 : 1)) { p.sick = s.t + 3 * DAY; sick++; }
       }
       const tw = Math.max(0, Math.min(100, want)); goal += tw;
       p.mood = Math.round(p.mood + (tw - p.mood) / 3);
