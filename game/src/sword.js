@@ -10,13 +10,13 @@ const SW_CLS = { sword: 1, saber: 1, assassin: 1 }, LEG_SET = { L01: 1, L02: 1, 
 const S = (name, kind, o) => ({ name, kind, ...o, type: o.icon });
 
 export const SETS = {
-  v0: { name: "ดาบพื้นฐาน", en: "BASIC FORM", mech: "TEMPO", mth: "จังหวะ", color: "#7fd8ff", max: 5,
-    text: "ฟันปกติต่อเนื่องสะสมจังหวะ 1–5 · ใช้ท่าตอนจังหวะ 3 ขึ้นไป ท่าแรงขึ้น 8% ต่อจังหวะ แล้วจังหวะรีเซ็ต",
+  v0: { name: "ดาบเหล็กเก่า", en: "CHIPPED STEEL", mech: "CHIP", mth: "รอยบิ่น", color: "#c9d3dc", max: 5,
+    text: "ปะทะของแข็งแล้วดาบบิ่น 1 รอย (สูงสุด 5): รับดาบสำเร็จ ฟาดสันดาบ หรือตีโดนบอส อีลิท และศัตรูเกราะหนา · รอยละเลือดไหลแรงขึ้น 10% · ครบ 5 รอยใช้ท่าพิเศษได้",
     sk: [
-      S("ฟันตามจังหวะ", "arc", { n: 3, gap: 0.14, r: 2.1, arc: 1.0, pw: 0.8, step: 0.45, cd: 5, mp: 10, icon: "sword", desc: "ฟันหน้า 3 ครั้ง ก้าวตามทุกครั้ง · จังหวะ 5 ได้ครั้งที่ 4 ฟรี" }),
-      S("ก้าวตัดสวน", "hop", { r: 1.2, then: "arc", tr: 2.8, tarc: 1.0, pw: 1.4, tag: "intr", cd: 7, mp: 12, icon: "dash", desc: "ถอยครึ่งก้าวแล้วฟันสวน · ศัตรูที่กำลังง้างท่าถูกขัดและมึน 1 วินาที" }),
-      S("ฟันกากบาท", "x", { x: "cross", r: 2.5, pw: 1.2, tag: "cross", cd: 9, mp: 16, icon: "cross", desc: "ฟันไขว้สองแนว · ตัวที่โดนทั้งสองแนวรับดาเมจเพิ่ม 20% นาน 5 วินาที" }),
-      S("พื้นฐานขั้นสุด", "x", { x: "form", t: 8, sp: 1, cd: 60, mp: 40, icon: "burst", ult: 1, desc: "8 วินาที จังหวะเต็ม 5 ตลอด ฟันปกติทุกครั้งปล่อยคลื่นดาบทะลุ 4 ช่อง" }),
+      S("ฟันเฉียงสองจังหวะ", "arc", { n: 2, gap: 0.14, r: 2.1, arc: 1.0, pw: 0.9, step: 0.45, tag: "chip1", cd: 4, mp: 8, icon: "sword", desc: "ก้าวฟันเฉียงไปข้างหน้า 2 ครั้ง · ติดเลือดไหล 3 วินาที แรงขึ้นตามรอยบิ่น" }),
+      S("รับดาบ", "x", { x: "guard", t: 0.6, pw: 1.8, cd: 7, mp: 10, icon: "shield", desc: "ยกดาบตั้งรับ 0.6 วินาที · ถ้าโดนตีในช่วงนั้น ไม่เสียเลือด ได้รอยบิ่น 1 รอย แล้วสวนทันที" }),
+      S("ฟาดสันดาบ", "arc", { n: 1, r: 2.2, arc: 0.9, pw: 1.2, st: "stun", cc: 0.5, tag: "bash", fx: "bash", cd: 10, mp: 14, icon: "fist", desc: "ฟาดสันดาบตรงหน้า มึน 0.5 วินาที · ทำลายเกราะ เป้ารับดาเมจเพิ่ม 15% นาน 4 วินาที · ได้รอยบิ่น 1 รอย" }),
+      S("ฟันสุดท้ายของดาบหัก", "x", { x: "lastcut", r: 4, pw: 5, sp: 1, cd: 45, mp: 30, icon: "burst", ult: 1, desc: "ต้องมีรอยบิ่นครบ 5 · ฟันกวาดเต็มแรงเป็นแนวกว้างข้างหน้า · จากนั้นดาบหัก 6 วินาที ฟันปกติแรงเหลือ 60% แล้วซ่อมกลับ รอยบิ่นเป็น 0" }),
     ] },
   v1: { name: "ดาบผ่าภูผา", en: "MOUNTAIN CLEAVER", mech: "CHARGE", mth: "ชาร์จ", color: "#ffb86b", max: 3,
     text: "กดท่าครั้งแรกเริ่มชาร์จ (ยืนนิ่ง รับดาเมจลดลง 30%) กดซ้ำเพื่อปล่อย · ชาร์จ 0.5 / 1.0 / 1.5 วินาที ได้ขั้น 1 / 2 / 3 ยิ่งสูงยิ่งแรงและกว้าง",
@@ -154,7 +154,7 @@ export const ssKey = a => (a.hero ? setKeyOf(a.bag, a.hero.cls, a.form) : null);
 export const ssSet = a => SETS[ssKey(a)] || null;
 export const ssDef = (bag, cls, j, form) => { const s = SETS[setKeyOf(bag, cls, form)]; return s && j >= 1 && j <= 4 ? s.sk[j - 1] : null; };
 export const spOpen = bag => wlOf(bag && bag.eq && bag.eq.weapon) >= SP_WL;
-const st = a => a.ss || (a.ss = { tempo: 0, tT: -9, flow: 0, lastJ: 0, fT: -9, blood: 0, heat: 0, q: 0, mo: 0, moT: -9, kn: 4, knT: 0, fz: 0 });
+const st = a => a.ss || (a.ss = { chip: 0, brkT: 0, flow: 0, lastJ: 0, fT: -9, blood: 0, heat: 0, q: 0, mo: 0, moT: -9, kn: 4, knT: 0, fz: 0 });
 const behind = (a, m, s) => s.backT > a.now || (s.smoke && Math.hypot(m.x - s.smoke.x, m.y - s.smoke.y) < s.smoke.r) || (a.hero.x - m.x) * (m.dirX || 1) < 0;
 const formOn = (a, k) => { const s = a.ss; return !!s && s.fm === k && s.fT > a.now; };
 const mine = a => !a.byAlly && !a.proc;
@@ -164,7 +164,7 @@ const bossy = (T, m) => !!(m.pvp || T.boss(m));
 // เกจของกลไกสำหรับ HUD: { name, en, v, max, color, on }
 export function ssGauge(a, mh) {
   const k = ssKey(a), S0 = SETS[k]; if (!S0) return null; const s = st(a); let v = 0;
-  if (k === "v0") v = formOn(a, k) ? 5 : s.tempo; else if (k === "v1") v = s.chg ? Math.min(3, s.chg.hold ? (s.chg.t / s.chg.hold) * 3 : s.chg.t * 2) : 0;
+  if (k === "v0") v = s.brkT > a.now ? 0 : s.chip; else if (k === "v1") v = s.chg ? Math.min(3, s.chg.hold ? (s.chg.t / s.chg.hold) * 3 : s.chg.t * 2) : 0;
   else if (k === "v2") v = formOn(a, k) ? 3 : s.flow; else if (k === "v3") { for (const m of a.monsters) if (m.hp > 0 && m.dpT > a.now) v = Math.max(v, m.dp || 0); }
   else if (k === "v4") v = s.blood; else if (k === "L01") v = s.heat; else if (k === "L02") { const p = a.hero; v = p && mh ? Math.max(0, Math.min(100, 100 - Math.round(100 * Math.max(0, p.hp) / Math.max(1, mh(a, p))))) : 0; }
   else if (k === "L03") v = s.oath ? Math.max(0, s.oath.t - a.now) : 0; else if (k === "L04") { for (const m of a.monsters) if (m.hp > 0 && m.vnT > a.now) v = Math.max(v, m.vn || 0); }
@@ -193,7 +193,7 @@ export function ssPre(a, j, d, T) {
     out.d = d.kind === "wave" ? { ...d, r: c[1] } : d.kind === "arc" ? { ...d, cc: c[1] } : { ...d, n: c[1] };
     if (lv) T.say(a, p.x, p.y - 2.6, `ชาร์จขั้น ${lv}`, "#ffb86b");
   }
-  if (key === "v0") { const t = formOn(a, key) ? 5 : s.tempo; if (t >= 3) { out.k *= 1 + 0.08 * t; if (t >= 5 && d.kind === "arc" && d.n === 3) out.d = { ...d, n: 4 }; if (!formOn(a, key)) s.tempo = 0; } }
+  if (d.x === "lastcut" && s.chip < 5) return { err: `รอยบิ่นไม่พอ (${s.chip}/5)` };
   if (key === "L02") { const mh = T.maxHp(a, p), r = Math.max(0, p.hp) / mh; out.k *= 1 + 0.5 * (1 - r); if (d.tag === "pay" && r < 0.3) out.d = { ...d, n: 2 }; }
   if (key === "L01" && d.x === "cone" && s.heat >= 30) { s.heat -= 30; out.k *= 1.5; }
   return out;
@@ -229,7 +229,10 @@ export function ssCast(a, d, base, T) {
         for (let i = 0; i < d.r * 4; i++) { const ox = P.x, oy = P.y; T.moveBy(a, P, fx * 0.25, fy * 0.25); if (ox === P.x && oy === P.y) break; for (const m of a.monsters) if (m.hp > 0 && !got.has(m) && Math.hypot(m.x - P.x, m.y - P.y) < 1.3) { got.add(m); T.hit(a, m, base, fx, fy); } }
         ev("slash", P.x - fx, P.y - 0.4 - fy, 2.2, an); });
       return true; }
-    case "veil": s.veil = a.now + d.t; s.veilD = base; a.lockT = Math.max(a.lockT, d.t); ev("frost", p.x, p.y, 0.9); return true;
+    case "guard": case "veil": s.veil = a.now + d.t; s.veilD = base; a.lockT = Math.max(a.lockT, d.t); ev("frost", p.x, p.y, 0.9); return true;
+    case "lastcut": { aimAt(d.r + 2); const d0 = dir(); s.chip = 0; s.brkT = a.now + 6; a.lockT = Math.max(a.lockT, 0.35);
+      later(0.12, () => { const P = a.hero; if (!P) return; T.sweep(a, P.x, P.y, d.r, base, d0, 1.2); ev("slash", P.x + Math.cos(d0) * 1.2, P.y - 0.4 + Math.sin(d0) * 1.2, d.r * 1.3, d0); ev("quake", P.x + Math.cos(d0) * 2, P.y + Math.sin(d0) * 2, d.r * 0.8); T.say(a, P.x, P.y - 2.6, "ดาบหัก!", "#c9d3dc"); });
+      return true; }
     case "petal": s.petal = { n: d.n, t: a.now + d.t, d: base, tk: 0 }; ev("blast", p.x, p.y, 1.2); return true;
     case "ramp": { const t = aimAt(d.r + 2); a.lockT = d.n * d.gap + 0.1;
       for (let k = 0; k < d.n; k++) later(0.01 + k * d.gap, () => { const P = a.hero; if (!P) return; const m = t && t.hp > 0 ? t : T.nearest(a, d.r + 1); if (!m || Math.hypot(m.x - P.x, m.y - P.y) > d.r + 1.5) return; const q = Math.hypot(m.x - P.x, m.y - P.y) || 1; T.hit(a, m, base * Math.pow(1.35, k), (m.x - P.x) / q, (m.y - P.y) / q); ev("slash", m.x, m.y - 0.4, 1.6 + k * 0.3, dir() + (k % 2 ? 0.5 : -0.5)); });
@@ -310,10 +313,13 @@ export function ssHit(a, m, dmg, cx, crit, T) {
         if (tag === "rip") { const n = m.bleed > 0 ? m.bl || 1 : 0; if (n) { dmg *= n; m.bl = 0; m.bleed = 0; a.events.push({ type: "blast", x: m.x, y: m.y - 0.3, size: 0.6 + n * 0.3 }); T.say(a, m.x, m.y - 2.4, `ฉีก ×${n}`, "#ff5a6a"); } s.fz = Math.min(100, s.fz + 15); }
       }
       break;
-    case "v0":
-      if (tag === "intr" && m.wind > 0 && !m.pvp) { m.wind = 0; m.cc = Math.max(m.cc || 0, bossy(T, m) ? 0.4 : 1); T.say(a, m.x, m.y - 2.2, "ขัดท่า!", "#7fd8ff"); }
-      if (tag === "cross" && cx.seen) { if (cx.seen.has(m)) { m.shT = now + 5; m.shK = 0.2; } else cx.seen.add(m); }
-      break;
+    case "v0": {
+      const brk = s.brkT > now, gain = () => { if (brk || s.chip >= 5) return; s.chip++; T.say(a, p.x, p.y - 2.2, `บิ่น ${s.chip}`, "#c9d3dc"); };
+      if (brk && !(cx && cx.w)) dmg *= 0.6;
+      if ((tag === "chip1" || tag === "bleed") && !m.pvp && !m.pyl) { m.bleed = 3; m.bleedD = Math.max(1, Math.round(dmg * 0.1 * (1 + 0.1 * s.chip))); }
+      if (tag === "bash") { if (!m.pvp) { m.shT = now + 4; m.shK = 0.15; } if (!cx.chip) { cx.chip = 1; gain(); } }
+      else if ((bossy(T, m) || m.elite || m.mech) && !(s.chH > now)) { s.chH = now + 1.5; gain(); }
+      break; }
     case "v1": if (tag === "gate" && T.boss(m)) { m.shT = now + 10; m.shK = 0.3; } break;
     case "v3":
       if (m.dpT > now) { if (cx && cx.w) { if (!crit) dmg *= T.M(a, p).critMul; } else dmg *= 1.2; dmg *= 1 + 0.1 * ((m.dp || 1) - 1); if (tag === "hair") s.refund = 1; }
@@ -351,8 +357,7 @@ export function ssHit(a, m, dmg, cx, crit, T) {
 // ฟันปกติหนึ่งครั้ง (pw = แรงฟัน, dir = ทิศ) · shot(ang, dmg, range) ยิงคลื่นทะลุ
 export function ssBasic(a, pw, dir, T, shot) {
   const key = ssKey(a); if (!key) return; const s = st(a), p = a.hero;
-  if (key === "v0") { s.tempo = a.now - s.tT < 1.6 ? Math.min(5, s.tempo + 1) : 1; s.tT = a.now; if (formOn(a, key)) shot(dir, pw * 0.5, 4); }
-  else if (key === "L01" && formOn(a, key)) shot(dir, pw * 0.6, 6, "burn");
+  if (key === "L01" && formOn(a, key)) shot(dir, pw * 0.6, 6, "burn");
   else if (key === "v4" && formOn(a, key)) { const x = p.x + Math.cos(dir) * 1.4, y = p.y + Math.sin(dir) * 1.4; a.seq.push({ t: 0.5, cx: null, f: () => { if (!a.hero) return; T.sweep(a, x, y, 1.6, pw * 0.6); a.events.push({ type: "blast", x, y: y - 0.3, size: 1.2 }); } }); }
   else if (key === "L03") s.swAt = a.now;
 }
@@ -368,6 +373,7 @@ export function ssHurt(a, m, dmg, T) {
   const key = ssKey(a); if (!key) return dmg; const s = st(a), p = a.hero, now = a.now, live = m && m.id !== undefined && m.hp > 0;
   const counter = (pw, crit) => { if (!live) return; const q = Math.hypot(m.x - p.x, m.y - p.y) || 1; if (q > 4) return; const c0 = a.ctx; a.ctx = { id: ++a.castN, w: 1, crit }; T.hit(a, m, pw, (m.x - p.x) / q, (m.y - p.y) / q); a.ctx = c0; a.events.push({ type: "slash", x: m.x, y: m.y - 0.4, size: 1.8, ang: Math.atan2(m.y - p.y, m.x - p.x) }); };
   if (key === "v1" && s.chg) dmg = Math.round(dmg * 0.7);
+  if (key === "v0" && s.veil > now) { s.veil = 0; T.say(a, p.x, p.y - 1.8, "รับดาบ!", "#c9d3dc"); if (!(s.brkT > now) && s.chip < 5) s.chip++; counter(s.veilD || T.power(a, p), 0); return 0; }
   if (key === "v2") {
     if (s.veil > now) { s.veil = 0; T.say(a, p.x, p.y - 1.8, "ม่านดาบ!", "#c9b8ff"); counter(s.veilD || T.power(a, p), 1); return 0; }
     if (formOn(a, key) && !(s.dgT > now)) { s.dgT = now + 1; T.say(a, p.x, p.y - 1.8, "พริ้ว!", "#c9b8ff"); counter(T.power(a, p), 0); return 0; }
@@ -394,7 +400,7 @@ export function ssTick(a, dt, cds, T) {
   const key = ssKey(a), s = a.ss; if (!s) return 0; const p = a.hero, now = a.now; let auto = 0;
   if (!key) { s.chg = null; return 0; }
   if (s.chg) { s.chg.t += dt; a.lockT = Math.max(a.lockT, 0.12); a.calm = 0; const lim = s.chg.hold || 1.6; if (s.chg.t >= lim) auto = s.chg.j; if (key !== "v1" || s.chg.t > lim + 0.3) s.chg = null; }
-  if (key === "v0" && now - s.tT > 2.5 && s.tempo) s.tempo = 0;
+  if (key === "v0" && s.brkT && now >= s.brkT) { s.brkT = 0; T.say(a, p.x, p.y - 2.2, "ซ่อมดาบแล้ว", "#c9d3dc"); }
   if (key === "s0" && s.mo && now - s.moT > 1.8) s.mo = 0;
   if (key === "s2" && s.kn < 4) { s.knT += dt; if (s.knT >= 3) { s.knT = 0; s.kn = Math.min(4, s.kn + 1); } }
   if (s.smoke) { for (const m of a.monsters) if (m.hp > 0 && !m.pvp && !T.boss(m) && Math.hypot(m.x - s.smoke.x, m.y - s.smoke.y) < s.smoke.r) m.alert = 0; if (now > s.smoke.t) s.smoke = null; }

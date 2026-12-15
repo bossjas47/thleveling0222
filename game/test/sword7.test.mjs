@@ -16,7 +16,7 @@ const setup = (key, cls = "sword") => {
 };
 const mob = (a, p, dx, extra = {}) => { const m = { id: a.nextId++, kind: "golem", lvl: 1, x: p.x + dx, y: p.y, hp: 1e7, max: 1e7, dmg: 0, cd: 9, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ...extra }; a.monsters.push(m); return m; };
 const run = (a, t, inp) => { for (let k = 0; k < t / 0.05; k++) { ACT.update(a, 0.05, k === 0 ? I(inp) : I()); if (!a.hero) break; } };
-const prime = (a, key, m) => { const S = a.ss || (ACT.swGauge(a), a.ss); S.blood = 100; S.heat = 100; if (key === "s2") m.kn = 2; if (key === "s4") { m.bleed = 4; m.bl = 2; m.bleedD = 1; } if (key === "v3") { m.dp = 2; m.dpT = a.now + 20; } if (key === "L04") { m.vn = 6; m.vnT = a.now + 20; } };
+const prime = (a, key, m) => { const S = a.ss || (ACT.swGauge(a), a.ss); S.blood = 100; S.heat = 100; if (key === "s2") m.kn = 2; if (key === "s4") { m.bleed = 4; m.bl = 2; m.bleedD = 1; } if (key === "v0") S.chip = 5; if (key === "v3") { m.dp = 2; m.dpT = a.now + 20; } if (key === "L04") { m.vn = 6; m.vnT = a.now + 20; } };
 
 // 1) ทุกชุด ทุกท่า: ใช้ได้ ไม่พัง ทำดาเมจ (หรือมีผลของท่า)
 for (const key of SW.SET_IDS) {
@@ -27,7 +27,7 @@ for (const key of SW.SET_IDS) {
     if (d.pas) { ok(!ACT.update(a, 0.05, I({ wsk: j })) && a.hero, `${key} ท่า ${j} ติดตัว`); ACT.leave(a); continue; }
     run(a, d.ch ? 2.6 : 0.4, { wsk: j }); if (d.x === "form" || d.x === "petal" || d.kind === "stealth") run(a, 0.6, { attack: true });
     run(a, 2.6, {});
-    const dealt = 1e7 - m.hp, fx = d.x === "form" || d.x === "veil" || d.x === "bshield" || d.x === "dark" || d.x === "statue" || d.x === "smoke" || d.kind === "stealth";
+    const dealt = 1e7 - m.hp, fx = d.x === "form" || d.x === "veil" || d.x === "guard" || d.x === "bshield" || d.x === "dark" || d.x === "statue" || d.x === "smoke" || d.kind === "stealth";
     ok(a.hero && Number.isFinite(p.x) && Number.isFinite(p.hp) && Number.isFinite(m.hp), `${key} ท่า ${j} ${d.name}: ค่าพัง`);
     ok(a.wcd[key][j - 1] > 0 || d.re || d.cd < 3, `${key} ท่า ${j} ${d.name}: ต้องติดคูลดาวน์ (${a.wcd[key][j - 1]})`);
     ok(dealt > 0 || fx, `${key} ท่า ${j} ${d.name}: ต้องทำดาเมจ`);
@@ -41,7 +41,11 @@ for (const key of SW.SET_IDS) {
 // 3) สกิลพิเศษต้องอาวุธเลเวล 10
 { const { a } = setup("v0"); a.bag.eq.weapon.wl = 9; ok(!ACT.wslot(a, 4).open && ACT.wslot(a, 4).req === SW.SP_WL && ACT.wslot(a, 3).open, "สกิลพิเศษปิดเมื่ออาวุธเลเวล 9"); ACT.leave(a); }
 // 4) กลไก
-{ const { a, p } = setup("v0"), m = mob(a, p, 1.2); for (let i = 0; i < 6; i++) run(a, 0.5, { attack: true }); ok(a.ss.tempo >= 3, `จังหวะต้องสะสมจากฟันปกติ (${a.ss.tempo})`); run(a, 0.3, { wsk: 1 }); ok(a.ss.tempo === 0, "ใช้ท่าแล้วจังหวะรีเซ็ต"); ACT.leave(a); }
+{ const { a, p } = setup("v0"), m = mob(a, p, 1.2); run(a, 0.05, {}); a.ss || ACT.swGauge(a); run(a, 0.5, { wsk: 3 }); ok(a.ss.chip === 1 && m.shT > a.now, `ฟาดสันดาบได้รอยบิ่นและทำลายเกราะ (${a.ss.chip})`);
+  run(a, 0.3, { wsk: 4 }); ok(a.ss.chip === 1 && !(a.ss.brkT > a.now), "รอยบิ่นไม่ครบ ใช้ท่าพิเศษไม่ได้"); a.ss.chip = 5; run(a, 0.6, { wsk: 4 }); ok(a.ss.chip === 0 && a.ss.brkT > a.now, "ท่าพิเศษ: ดาบหัก รอยบิ่นเป็น 0");
+  run(a, 6.5, {}); ok(!a.ss.brkT, "ครบ 6 วินาทีดาบซ่อมกลับ"); ACT.leave(a); }
+{ const { a, p } = setup("v0"), m = mob(a, p, 1.2); run(a, 0.5, { wsk: 1 }); ok(m.bleed > 0, "ฟันเฉียงติดเลือดไหล"); run(a, 0.05, { wsk: 2 }); const c0 = a.ss.chip, T = { say() {}, power: () => 10, hit: (a, x, d) => { x.hp -= d; } };
+  ok(SW.ssHurt(a, m, 50, T) === 0 && a.ss.chip === c0 + 1 && m.hp < 1e7 - 9, `รับดาบสำเร็จ: ไม่เสียเลือด ได้รอยบิ่น และสวน (${c0}->${a.ss.chip})`); ok(SW.ssHurt(a, m, 50, T) === 50, "หมดช่วงรับดาบแล้วโดนตามปกติ"); ACT.leave(a); }
 { const dmg = hold => { const { a, p } = setup("v1"), m = mob(a, p, 1.5); a.rand = () => 0.5; run(a, hold, { wsk: 1 }); run(a, 1.5, { wsk: 1 }); const r = 1e7 - m.hp; ACT.leave(a); return r; };
   const lo = dmg(0.1), hi = dmg(1.2); ok(lo > 0 && hi > lo * 1.5, `ชาร์จนานต้องแรงกว่า (${lo} -> ${hi})`); }
 { const { a, p } = setup("v1"); a.mp = 0; run(a, 3, { wsk: 1 }); ok(!a.ss.chg, "มานาไม่พอ: การชาร์จต้องไม่ค้าง"); ACT.leave(a); }
