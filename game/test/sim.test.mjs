@@ -942,11 +942,13 @@ console.log("ผ่าน");
   // เส้นทางการค้า
   ok(!cmd({ type: "route", target: 0 }).ok, "ไม่มีตลาดต้องเปิดเส้นทางไม่ได้"); s.buildings.push({ id: s.buildings.length, nation: 5, kind: "market", type: "market", x: A.cx + 3, y: A.cy + 3 });
   const rt = cmd({ type: "route", target: 0 }); ok(rt.ok && rt.income >= 8 && !cmd({ type: "route", target: 0 }).ok && C.routes.length === 1, "เปิดเส้นทางการค้าผิด");
-  // ค้าทางเรือ (แทนกองเรือ): ท่าเรือทั้งสองเมือง เปิดได้โดยไม่ต้องมีตลาดหรือถนน รายได้เต็ม 2 เท่าแบบมีถนน และท่าเรือเพิ่มได้อีก 1 เส้น
+  // ค้าทางเรือ (แทนกองเรือ): ท่าเรือทั้งสองเมือง เปิดได้โดยไม่ต้องมีตลาดหรือถนน รายได้ 1.5 เท่า (เต็ม 2 เท่าเมื่อมีเรือสินค้า) และท่าเรือเพิ่มได้อีก 1 เส้น
   { const D = s.nations[3], E = s.nations[1], port = N => s.buildings.push({ id: s.buildings.length, nation: N.id, kind: "port", type: "port", x: N.cx + 2, y: N.cy + 2 }), rc = c => command(s, { type: "route", nation: 3, ...c });
     D.gold = 500; const m0 = CV.routeMax(s, D), land = CV.routeIncome(s, D, E);
     ok(!rc({ target: 1 }).ok, "ไม่มีตลาดหรือท่าเรือต้องเปิดเส้นทางไม่ได้"); port(D); ok(CV.routeMax(s, D) === m0 + 1 && !CV.seaRoute(s, D, E) && !rc({ target: 1 }).ok, "ท่าเรือฝั่งเดียวต้องเปิดเส้นทางทางเรือไม่ได้");
-    port(E); const sr = rc({ target: 1 }); ok(sr.ok && sr.sea && CV.seaRoute(s, D, E) && sr.income === CV.routeIncome(s, D, E) && sr.income >= land * 2 - 1 && D.gold === 460, "เปิดเส้นทางการค้าทางเรือผิด " + JSON.stringify([sr, land]));
+    port(E); const sr = rc({ target: 1 }); ok(sr.ok && sr.sea && CV.seaRoute(s, D, E) && sr.income === CV.routeIncome(s, D, E) && sr.income >= land * 1.5 - 1 && D.gold === 460, "เปิดเส้นทางการค้าทางเรือผิด " + JSON.stringify([sr, land]));
+    // ยังไม่มีเรือสินค้า ได้ 1.5 เท่า · มีเรือสินค้าแล้วได้เต็ม 2 เท่า (naval.js)
+    (s.realm.navy ||= { ships: [], fish: {}, next: 1 }).ships.push({ id: 999, nat: 3, kind: "merchant", st: "moor" }); ok(CV.routeIncome(s, D, E) >= land * 2 - 1 && CV.routeIncome(s, D, E) > sr.income, "มีเรือสินค้าแล้วเส้นทางทางเรือต้องได้เต็ม"); s.realm.navy.ships.pop();
     ok(C.routes.some(r => r.a === 3 && r.b === 1), "ต้องมีเส้นทางทางเรือในรายการเส้นทางการค้า"); }
   // ห่วงโซ่การผลิตและของฟุ่มเฟือย
   for (const t of ["ranch", "workshop", "workshop", "workshop", "academy"]) s.buildings.push({ id: s.buildings.length, nation: 5, kind: t, type: t, x: A.cx + 4, y: A.cy + 4 });

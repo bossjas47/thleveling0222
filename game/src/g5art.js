@@ -62,7 +62,7 @@ const KEY = {
   camp: b => `tent${b.id % 2}`,
   mine: () => "smelter", smith: () => "smithy", healer: () => "hut1", bakery: () => "hut0",
   academy: () => "keep1", workshop: () => "keep0", tavern: () => "house2-1",
-  tower: () => "tower", wall: () => "wallx", port: () => "harbor", dojo: () => "yard",
+  tower: () => "tower", wall: () => "wallx", port: () => "harbor", dojo: () => "yard", shipyard: () => "shipyard",
   // ชนิดที่ gonna5 ไม่มีตรงตัว: ใช้ภาพที่ใกล้เคียงที่สุด
   quarry: () => "wallsitey", well: () => "shipyard", sawmill: () => "smithy", ranch: () => "pen", stable: () => "smithy",
   monument: () => "drill", pillar: () => "tower", siege: () => "shipyard", wonder: () => "hall4", town: () => "hall2",

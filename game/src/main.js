@@ -40,6 +40,8 @@ import * as RUNE_FX from "../vendor/pixelfx/fx/pickups/rune-stone.js";
 import * as BR from "./bossrune.js";
 import * as SOLD from "./soldier.js";
 import { paint } from "./art.js";
+import { NAVAL, SHIP_ST, shipsOf, berth as shipBerth, shipPrice, canTrade, hasMerchant } from "./naval.js";
+import { shipArt, SHIP_COLS } from "./g5/ships.js";
 import { peril, cursed, pillars, GATE_RANKS, GATE_COLORS, gateLvl, gateMobs, gateNeed, GATE_T, GATE_LIVE, GATE_ZONE_R, GATE_MOB_X, GATE_BOSS_DMG, GATE_RED_X, GATE_BOSS_HP, GATE_NODES, GATE_MINE_T, GATE_MINE_SOL, GATE_MINE_CIT, GATE_CIT_MAX, GATE_CIT_HP, gateStones, gateLeft, stonePrice, gateGold, gateEss, gateRep, gateGems, gateName, GATE_SETS, GATE_DAYS, PILLAR_R, CURSE_START, GATE_MOBS, DEEP_K } from "./peril.js";
 import { runs, partyHp, runName, RAIDS, RAID_MIN, RAID_HP, EVENT, EVENT_HP, EVENT_HIT } from "./party.js";
 import { AI_MODES, aiMode } from "./brain.js";
@@ -357,10 +359,10 @@ function draw(c) {
   const post = torchPost(), torch = (type, x, y, id) => { if (night < 0.05) return;      // คบเพลิงหน้าอาคาร (nightfx.js): เสาเป็นของในฉาก เปลวไฟวาดทีหลังให้สว่างเหนือความมืด
     for (const [tx, ty] of torchSpots(type, x, y)) { const fx = SX(tx), fy = SY(ty); ctx.drawImage(post, Math.round(fx - 2 * k), Math.round(fy - 12 * k), Math.round(5 * k), Math.round(13 * k)); torches.push([fx, fy - 11 * k, (id * 7 + tx * 3) | 0]); } };
   const lit = (o, wins) => { if (night > 0.2) for (const w of wins) lights.push([o[0] + w[0] * k, o[1] + w[1] * k, w[2] * k, w[3] * k]); };
-  if (!detail) drawPeopleDots(vis);
+  if (!detail) { drawPeopleDots(vis); for (const sh of navyShips()) { const q = shipPos(sh); if (!vis(q.x, q.y, 2) || (sh.nat !== me && !watched(q.x | 0, q.y | 0))) continue; const r = Math.max(2 * dpr, s * 0.8); ctx.fillStyle = "#f2ead6"; ctx.fillRect(SX(q.x) - r / 2 - dpr, SY(q.y) - r / 2 - dpr, r + 2 * dpr, r + 2 * dpr); ctx.fillStyle = sim.nations[sh.nat].color; ctx.fillRect(SX(q.x) - r / 2, SY(q.y) - r / 2, r, r); } }
   else {
     const gdHide = new Set(); for (const m of act.monsters) if (m.gd) gdHide.add(m.gd);      // ทหารเงาศัตรูที่ออกมาสู้: วาดเป็นตัวต่อสู้แทน
-    for (const p of sim.people) if (p.alive && !p.aboard && (p.state !== "sleep" || p === act.hero || p.controlled) && !gdHide.has(p.id) && vis(p.x, p.y, 1) && (p.nation === me || watched(p.x | 0, p.y | 0))) ents.push({ y: p.y, p });
+    for (const p of sim.people) if (p.alive && !p.sea && (p.state !== "sleep" || p === act.hero || p.controlled) && !gdHide.has(p.id) && vis(p.x, p.y, 1) && (p.nation === me || watched(p.x | 0, p.y | 0))) ents.push({ y: p.y, p });
     for (const e of sim.envoys) if (vis(e.x, e.y, 2) && (e.from === me || watched(e.x | 0, e.y | 0))) ents.push({ y: e.y, cv: e, envoy: true });
     for (const m of act.monsters) if (!m.pvp && !cloaked(act, m) && vis(m.x, m.y, 2)) ents.push({ y: m.y, m });
     shadeLod = act.allies.length <= 60; for (const m of act.allies) if (vis(m.x, m.y, 2)) ents.push({ y: m.y, m, ally: true });
@@ -368,12 +370,14 @@ function draw(c) {
     drawZones();
     if (!act.hero) for (const m of sim.beasts) if (m.dg === undefined && vis(m.x, m.y, 2) && watched(m.x | 0, m.y | 0)) ents.push({ y: m.y, m });
     for (const cv of sim.caravans) if (vis(cv.x, cv.y, 2) && watched(cv.x | 0, cv.y | 0)) ents.push({ y: cv.y, cv });
+    for (const sh of navyShips()) { const q = shipPos(sh); if (vis(q.x, q.y, 3) && (sh.nat === me || watched(q.x | 0, q.y | 0))) ents.push({ y: q.y, ship: sh, q }); }
     ents.sort((a, b) => a.y - b.y);
     const walk = Math.floor(performance.now() / 220) % 2;
     for (const e of ents) {
       if (e.p) { if (e.p === act.hero) { if (act.dashT > 0 || act.sprint) heroTrail(e.p); if (act.buff.stealth > 0 || act.buff.vanish > 0) ctx.globalAlpha = 0.35; drawHero(e.p, act); ctx.globalAlpha = 1; } else if (e.p.controlled && e.p.cls) drawHero(e.p, remoteHero(e.p)); else { drawPerson(e.p, walk); if (e.p.life !== undefined || e.p.atk) lifeBar(e.p); if (e.p.champ) { const px = SX(e.p.x), py = SY(e.p.y - 1.25), r = Math.max(3, cam.s / 6); ctx.fillStyle = "#000"; ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = "#ffd24a"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); ctx.fillStyle = sim.nations[e.p.nation].color; ctx.fillRect(px - r / 2, py - r / 2, r, r); } } }
       else if (e.m) drawMonster(e.m, e.ally);
       else if (e.cv) drawCaravan(e.cv, e.envoy);
+      else if (e.ship) drawShip(e.ship, e.q);
       else if (e.nat) { const a = g5(g5Hall(e.nat.clv), e.nat.color); if (a) g5put(a, e.nat.cx + 0.5, e.nat.cy + 1.1, true); else lit(stamp(art.nations[e.nat.id].castle, 0, CASTLE.w, e.nat.cx + 0.5, e.nat.cy + 1.6), CASTLE.win);  torch("capital", e.nat.cx, e.nat.cy, e.nat.id); }
       else {
         const b = e.b, A = art.nations[b.nation]; ruinNow = !!b.broken;
@@ -510,7 +514,7 @@ function draw(c) {
       if (on) { const bw = 60 * dpr, bx = px - bw / 2, by = py + 10 * dpr; ctx.fillStyle = "#000"; ctx.fillRect(bx - dpr, by - dpr, bw + 2 * dpr, 6 * dpr); ctx.fillStyle = A.color; ctx.fillRect(bx, by, bw * w.v / 100, 4 * dpr);
         if (!(act.hero && w.a === act.hero.nation)) CW.cwTowers(D).forEach((T, i) => { if (w.tw[i] > 0 && vis(T.x, T.y, 3)) drawStill({ x: T.x, y: T.y, hp: w.tw[i], max: w.twMax, flash: 0, cwT: i }); }); }
     } }
-    if (detail) for (const b of sim.buildings) if (b.type === "port" && vis(b.x, b.y, 4)) { let w = fishSpot.get(b.id); if (w === undefined) { w = null; for (let r = 2; r < 6 && !w; r++) for (let a = 0; a < 16 && !w; a++) { const x = Math.round(b.x + Math.cos(a * 0.39) * r), y = Math.round(b.y + Math.sin(a * 0.39) * r); if (x >= 0 && y >= 0 && x < n && y < n && world.tile[y * n + x] <= T.WATER) w = [x, y]; } fishSpot.set(b.id, w); }
+    if (detail) for (const b of sim.buildings) if (b.type === "port" && vis(b.x, b.y, 4) && !shipsOf(sim, b.nation).some(q => q.st !== "build")) { let w = fishSpot.get(b.id); if (w === undefined) { w = null; for (let r = 2; r < 6 && !w; r++) for (let a = 0; a < 16 && !w; a++) { const x = Math.round(b.x + Math.cos(a * 0.39) * r), y = Math.round(b.y + Math.sin(a * 0.39) * r); if (x >= 0 && y >= 0 && x < n && y < n && world.tile[y * n + x] <= T.WATER) w = [x, y]; } fishSpot.set(b.id, w); }
       if (w) { const k = cam.s / 16, x = SX(w[0] + 0.5 + Math.sin(nowF / 2600 + b.id) * 0.8), y = SY(w[1] + 0.6) + Math.round(Math.sin(nowF / 500 + b.id) * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x - 5 * k, y - 2 * k, 10 * k, 3 * k); ctx.fillStyle = "#8a5a34"; ctx.fillRect(x - 4 * k, y - 1 * k, 8 * k, 1 * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x, y - 8 * k, 1 * k, 6 * k); ctx.fillStyle = "#f4f0e0"; ctx.fillRect(x + 1 * k, y - 8 * k, 3 * k, 4 * k); } }
     if (!act.cave) civic(sim).ruins.forEach(r => { if (vis(r.x, r.y, 4) && explored(r.x, r.y)) put(frontierArt("ruin", r.ready > sim.t ? "#6a6a72" : "#ffe27a"), r.x, r.y, `${r.name}${r.ready > sim.t ? " (ถูกสำรวจแล้ว)" : ""}`, "#e8dcae"); });
     if (!act.cave) for (const g of peril(sim).gates) if (vis(g.x, g.y, 4) && watched(g.x, g.y)) put(frontierArt("rift", g.em ? "#ff3a8a" : g.red ? "#ff2a2a" : GATE_COLORS[g.rank]), g.x, g.y, `เกต${g.em ? "ฉุกเฉิน" : g.red ? "แดง" : ""} ${GATE_RANKS[g.rank]} Lv.${gateLvl(g)} · ${gLeft(g)}`, g.em ? "#ff3a8a" : g.red ? "#ff2a2a" : GATE_COLORS[g.rank]);
@@ -670,7 +674,7 @@ function canopy(ents, season, k) {
 function drawPeopleDots(vis) {
   const s = cam.s, r = Math.max(1.5 * dpr, s * 0.45);
   for (const p of sim.people) {
-    if (!p.alive || p.state === "sleep" || p.state === "eat" || !vis(p.x, p.y, 1) || (p.nation !== me && !watched(p.x | 0, p.y | 0))) continue;
+    if (!p.alive || p.sea || p.state === "sleep" || p.state === "eat" || !vis(p.x, p.y, 1) || (p.nation !== me && !watched(p.x | 0, p.y | 0))) continue;
     ctx.fillStyle = sim.nations[p.nation].color;
     ctx.fillRect(cam.x + p.x * s - r / 2, cam.y + p.y * s - r / 2, r, r);
   }
@@ -803,6 +807,60 @@ function drawCaravan(c, envoy) {                  // เกวียนสิน
   if (envoy) { const col = sim.nations[c.from].color; R(-4, -2, 8, 2, "#0005"); R(-3, -8, 6, 6, "#6a4a2a"); R(2, -10, 3, 3, "#8a6a40"); R(-3, -2, 1, 2, "#2a1c10"); R(2, -2, 1, 2, "#2a1c10"); R(-1, -13, 3, 5, col); R(-1, -16, 2, 2, "#e8c8a0"); R(-4, -22, 1, 12, "#3a2a1a"); R(-3, -22, 6, 4, "#f2ead6"); R(-3, -22, 6, 1, col); return; }
   R(-7, -3, 14, 2, "#0005"); R(-6, -9, 12, 6, "#6a4a2a"); R(-6, -9, 12, 1, "#8a6a40"); R(-5, -13, 10, 4, sim.nations[c.from].color); R(-5, -13, 10, 1, "#fff6");
   R(-5, -4, 3, 3, "#2a1c10"); R(2, -4, 3, 3, "#2a1c10"); R(-4, -3, 1, 1, "#8a6a40"); R(3, -3, 1, 1, "#8a6a40");
+}
+// กองเรือ (naval.js): เรือที่ต่อเสร็จแล้ว ตำแหน่งระหว่างช่องคิดจากระยะที่สะสม (acc) แล้วทำให้ลื่นตามความเร็วเกม
+const navyShips = () => (sim.realm && sim.realm.navy ? sim.realm.navy.ships.filter(q => q.st !== "build" && q.i >= 0) : []);
+function shipPos(sh) {
+  let x = sh.i % n + 0.5, y = ((sh.i / n) | 0) + 0.5;
+  if ((sh.st === "out" || sh.st === "back") && sh.pi < sh.path.length) { const j = sh.path[sh.pi], jx = j % n + 0.5, jy = ((j / n) | 0) + 0.5, f = Math.min(1, sh.acc / (jx !== x && jy !== y ? 1.41 : 1)); x += (jx - x) * f; y += (jy - y) * f; }
+  else if (sh.st === "moor") { const k = shipsOf(sim, sh.nat).filter(q => q.st === "moor" && q.i === sh.i).indexOf(sh); x += (k % 3) * 0.9 - 0.9 * (k > 0 ? 1 : 0); y += Math.floor(k / 3) * 0.6; }   // จอดหลายลำที่เดียวกัน: เรียงกัน
+  return smooth("ship" + sh.id, x, y, Math.max(80, NAVAL.every * 1000 / Math.max(0.05, speed)));
+}
+function shipNear(wx, wy, reach) { let best = null, bd = Math.max(1.2, reach); for (const sh of navyShips()) { const q = shipPos(sh), d = Math.hypot(q.x - wx, q.y - 0.4 - wy); if (d < bd && (sh.nat === me || watched(q.x | 0, q.y | 0))) { bd = d; best = sh; } } return best ? (best.port >= 0 && sim.buildings[best.port] && sim.buildings[best.port].type !== "gone" ? best.port : best.yard) : null; }
+function drawShip(sh, q) {                           // ภาพเรือแบบ gonna5 ใบเรือสีชาติ หันตามทิศที่แล่น โคลงตามคลื่น มีฟองท้ายเรือตอนแล่น
+  const a = shipArt(sh.kind, sim.nations[sh.nat].color), now = performance.now(), k = cam.s / 16, moving = sh.st === "out" || sh.st === "back";
+  const bob = Math.sin(now / 650 + sh.id * 1.7) * (moving ? 0.9 : 0.5) * k, col = Math.floor(now / 520 + sh.id) % SHIP_COLS;
+  const x = Math.round(cam.x + q.x * cam.s), y = Math.round(cam.y + (q.y + 0.25) * cam.s + bob), w = a.fw * k, h = a.fh * k, flip = sh.dir < 0;
+  if (moving) {                                      // ร่องคลื่นท้ายเรือ
+    ctx.fillStyle = "rgba(225,240,245,.55)";
+    for (let i = 1; i <= 4; i++) { const tx = x + (flip ? 1 : -1) * (a.fw * 0.42 + i * 3.2) * k, sp = i * 0.9 * k, wv = Math.sin(now / 300 + i) * k; ctx.globalAlpha = 0.55 - i * 0.11; ctx.fillRect(tx - k, y - sp - k + wv, 2 * k, k); ctx.fillRect(tx - k, y + sp - wv, 2 * k, k); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(a.cv, col * a.fw, 0, a.fw, a.fh, Math.round(-a.ox * k), Math.round(-a.oy * k), Math.round(w), Math.round(h)); ctx.restore();
+  if (sel && sel.kind === "building" && (sel.id === sh.port || sel.id === sh.yard) && sh.nat === me) { ctx.font = `600 ${11 * dpr}px 'Sarabun',system-ui,sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)"; const t = `${sh.name} · ${shipState(sh)}`; ctx.strokeText(t, x, y - a.oy * k - 3 * dpr); ctx.fillStyle = "#f2ead6"; ctx.fillText(t, x, y - a.oy * k - 3 * dpr); }
+}
+const shipState = sh => sh.st === "build" ? `กำลังต่อ ${Math.floor(sh.prog / NAVAL.kinds[sh.kind].work * 100)}%` : sh.st === "out" && sh.to >= 0 ? `กำลังแล่นไปขายของที่${sim.nations[sh.to].name}` : sh.st === "out" ? "กำลังแล่นไปจุดจับปลา" : sh.st === "quay" ? `เทียบท่า${sim.nations[sh.to] ? sim.nations[sh.to].name : ""} ขายของ` : SHIP_ST[sh.st];
+// แผงเรือในการ์ดท่าเรือ/อู่ต่อเรือ: รายการเรือ สถานะ ของบนเรือ เสบียง และปุ่มคำสั่ง
+function shipRows(nat, st) {
+  const list = shipsOf(sim, nat.id); if (!list.length) return st("กองเรือ", "ยังไม่มีเรือ · สร้างอู่ต่อเรือแล้วสั่งต่อเรือที่การ์ดอู่", null, true);
+  return list.map(sh => { const D = NAVAL.kinds[sh.kind], crew = sim.people.filter(p => p.sea === sh.id).length, cargo = Object.entries(sh.cargo || {}).map(([g, v]) => `${GOODS[g].name} ${v}`).join(" ");
+    const bits = [shipState(sh), sh.st !== "build" && sh.st !== "moor" ? `ลูกเรือ ${crew}/${D.crew} · เสบียง ${Math.floor(sh.sup)}` : "", sh.load ? `ปลา ${sh.load}/${D.hold}` : "", cargo ? `บรรทุก ${cargo}` : "", sh.gold ? `ทองขาย ${sh.gold}` : "",
+      sh.st !== "build" ? (sh.auto ? "อัตโนมัติ" : "รอคำสั่ง") : "", sh.kind === "fishing" && sh.caught ? `จับได้รวม ${sh.caught}` : "", sh.kind === "merchant" && sh.earned ? `ค้าได้รวม ${sh.earned} ทอง` : "", sh.kind === "merchant" && sh.last && sh.last.to >= 0 && sim.nations[sh.last.to] ? `ล่าสุด ${sim.nations[sh.last.to].name} +${sh.last.gold}` : ""].filter(Boolean);
+    return st(`${D.name} "${sh.name}"`, bits.join(" · "), null, true); }).join("");
+}
+function shipActs(b, acts) {
+  const nat = sim.nations[me], list = shipsOf(sim, me), done = r => { toast(r.ok ? r.msg : r.error, r.ok ? "good" : "bad"); renderCard(true); };
+  if (b.type === "shipyard" && b.type !== "site") { acts.push({ lab: "สั่งต่อเรือ" });
+    for (const [k, D] of Object.entries(NAVAL.kinds)) acts.push({ label: `ต่อ${D.name} · ไม้ ${D.wood} ทอง ${D.gold}`, icon: k === "fishing" ? "boat" : "ship", cls: "go", off: list.length >= NAVAL.max ? `เรือครบ ${NAVAL.max} ลำ` : b.broken ? "อู่พัง" : lack({ wood: D.wood, gold: D.gold }),
+      fn: () => order({ type: "shipBuild", nation: me, kind: k }, r => done({ ...r, msg: `สั่งต่อ${D.name} "${r.name}" แล้ว ช่างต่อเรือจะมาช่วยกันต่อที่อู่ (ลูกเรือ ${D.crew} คน ความจุ ${D.hold})` })) }); }
+  if (list.length) acts.push({ lab: "คำสั่งเรือ" });
+  for (const sh of list) {
+    const D = NAVAL.kinds[sh.kind], opts = [];
+    if (sh.st === "build") opts.push({ html: `<b>ยกเลิกการต่อ</b><span>${sh.prog > 0 ? "เริ่มต่อแล้ว คืนของครึ่งหนึ่ง" : "ยังไม่เริ่ม คืนของเต็ม"}</span>`, cls: "bad", fn: () => order({ type: "shipRecall", nation: me, ship: sh.id }, r => done({ ...r, msg: "ยกเลิกการต่อเรือแล้ว" })) });
+    else {
+      opts.push({ html: `<b>อัตโนมัติ: ${sh.auto ? "เปิด" : "ปิด"}</b><span>${sh.kind === "fishing" ? "เปิดไว้ ออกจับปลาเองทุกเช้า 05:00–15:00 กลับก่อนค่ำ" : "เปิดไว้ ขนของส่วนเกิน (เกินครึ่งคลัง) ไปขายเมืองที่ให้ราคาดีเอง"}</span>`, fn: () => order({ type: "shipAuto", nation: me, ship: sh.id, on: !sh.auto }, r => done({ ...r, msg: r.on ? `"${sh.name}" ทำงานเองแล้ว` : `"${sh.name}" รอคำสั่ง` })) });
+      if (sh.st === "moor" && sh.kind === "fishing") opts.push({ html: `<b>ออกจับปลาเดี๋ยวนี้</b><span>ลูกเรือ ${D.crew} คน กลับมาเมื่อเต็มลำ (${D.hold}) หรือก่อนค่ำ</span>`, fn: () => order({ type: "shipSend", nation: me, ship: sh.id, task: "fish" }, r => done({ ...r, msg: r.sailed ? `"${sh.name}" ออกจับปลาแล้ว` : r.msg })) });
+      if (sh.st === "moor" && sh.kind === "merchant") {
+        opts.push({ html: "<b>ไปขายของ: เลือกเมืองเอง</b><span>เมืองที่ให้ราคาของที่เรามีเหลือดีที่สุด</span>", fn: () => order({ type: "shipSend", nation: me, ship: sh.id, task: "trade", target: -1 }, r => done({ ...r, msg: r.sailed ? `"${sh.name}" ออกเรือไปขายของแล้ว` : r.msg })) });
+        for (const o of sim.nations) if (canTrade(sim, nat, o)) { const best = NAVAL.trade.goods.map(g => [g, shipPrice(sim, o, g, nat)]).sort((x, y) => y[1] - x[1])[0];
+          opts.push({ html: `<b>ไปขายที่${o.name}</b><span>ให้ราคาดีสุด: ${GOODS[best[0]].name} ${best[1].toFixed(1)} ทอง/หน่วย</span>`, fn: () => order({ type: "shipSend", nation: me, ship: sh.id, task: "trade", target: o.id }, r => done({ ...r, msg: r.sailed ? `"${sh.name}" ออกเรือไป${o.name}แล้ว` : r.msg })) }); }
+      }
+      if (sh.st !== "moor") opts.push({ html: "<b>เรียกกลับท่า</b><span>หยุดงานแล้วแล่นกลับ (ปิดอัตโนมัติ)</span>", cls: "bad", fn: () => order({ type: "shipRecall", nation: me, ship: sh.id }, r => done({ ...r, msg: `"${sh.name}" กำลังแล่นกลับท่า` })) });
+      opts.push({ html: "<b>ดูเรือ</b><span>เลื่อนจอไปที่เรือ</span>", fn: () => { const q = shipPos(sh); lookAt(Math.floor(q.x), Math.floor(q.y)); } });
+    }
+    acts.push({ label: `${D.name} "${sh.name}" · ${shipState(sh)}`, icon: sh.kind === "fishing" ? "boat" : "ship", fn: () => choose(`${D.name} "${sh.name}"`, shipState(sh), opts, () => {}) });
+  }
 }
 let gloom = null;
 // ภาพของอาคาร: โรงช่างใช้ภาพโรงเดิมตามของที่ผลิต
@@ -1625,12 +1683,14 @@ function tap(px, py) {
   const reach = Math.max(0.8, 14 * dpr / cam.s);
   let best = null, bd = reach;
   for (const p of sim.people) {
-    if (p.state === "sleep") continue;
+    if (p.state === "sleep" || p.sea) continue;
     const d = Math.hypot(p.x - wx, p.y - 0.3 - wy);
     if (d < bd) { bd = d; best = p; }
   }
   const bi = wx >= 0 && wy >= 0 && wx < n && wy < n ? sim.bgrid[Math.floor(wy) * n + Math.floor(wx)] : -1;
+  const sb = best ? null : shipNear(wx, wy, reach);     // แตะเรือ: เปิดการ์ดท่าเรือ/อู่ของเรือลำนั้น (รายการเรืออยู่ที่นั่น)
   if (best) sel = { kind: "person", id: best.id };
+  else if (sb) sel = { kind: "building", id: sb };
   else if (bi >= 0 && sim.buildings[bi].type !== "capital") sel = { kind: "building", id: bi };
   else {
     const nat = sim.nations.find(q => Math.hypot(q.cx + 0.5 - wx, q.cy + 0.5 - wy) < Math.max(2, reach));
@@ -3070,7 +3130,7 @@ const costChips = (c, nat = sim.nations[me]) => Object.entries(c).filter(([, v])
 // ของไม่พอ: เหตุผลสั้น ๆ ไว้แสดงใต้ปุ่มที่กดไม่ได้
 const lack = (c, nat = sim.nations[me]) => { for (const [k, v] of Object.entries(c)) if (v > 0 && (nat[k] || 0) < v) return `${RES[k] ? RES[k][1] : k}ไม่พอ`; return ""; };
 // หน้าสร้าง: จัดอาคารเป็นหมวด · แถบสถานะใต้ชื่อบอกจำนวน ขั้นสูงสุด และอาคารที่ยังไม่มีคนประจำ (ไม่มีคนประจำ = ไม่ผลิต)
-const BGROUPS = [["บ้านและอาหาร", ["house", "well", "farm", "bakery", "store", "ranch"]], ["ผลิตและการค้า", ["quarry", "mine", "sawmill", "smith", "workshop", "healer", "market", "port"]],
+const BGROUPS = [["บ้านและอาหาร", ["house", "well", "farm", "bakery", "store", "ranch"]], ["ผลิตและการค้า", ["quarry", "mine", "sawmill", "smith", "workshop", "healer", "market", "port", "shipyard"]],
   ["ทหารและป้องกัน", ["camp", "dojo", "stable", "siege", "tower", "wall", "palisade", "gate", "pillar"]], ["ศรัทธา ปัญญา และความสุข", ["temple", "tavern", "monument", "academy", "town", "wonder"]]];
 const POSTED = new Set(["quarry", "mine", "smith", "healer", "market", "bakery", "academy"]);
 function bstat(kind, mine) {
@@ -3523,7 +3583,7 @@ function openTab(k, s) {
     }
     { const CV = civic(sim), mine = CV.routes.filter(r => r.a === me), inb = CV.routes.filter(r => r.b === me);
       sec("caravan", `เส้นทางการค้า ${mine.length}/${routeMax(sim, nat)}`, `เปิดเส้นละ 40 ทอง ได้ทองทุกวันตามระยะทาง ถนนเชื่อมถึงกันยิ่งได้มาก (สูงสุด 2 เท่า) · ทั้งสองเมืองมีท่าเรือ = ค้าทางเรือ ได้เต็ม 2 เท่าไม่ต้องมีถนนหรือตลาด และท่าเรือเพิ่มได้อีก 1 เส้น · ปลายทางได้ครึ่งหนึ่ง และขายของฟุ่มเฟือยส่วนเกินให้วันละ 3 ชิ้น${inb.length ? ` · ประเทศอื่นเปิดเส้นทางมาหาเรา ${inb.length} เส้น` : ""}`);
-      for (const r of mine) { const o = sim.nations[r.b], d = note("good", `เส้นทาง${seaRoute(sim, nat, o) ? "ทางเรือ" : ""}ไป${o.name}`, `รายได้วันละ ${routeIncome(sim, nat, o)} ทอง`); d.appendChild(btn("ปิดเส้นทาง", () => order({ type: "routeEnd", nation: me, target: o.id }, say("ปิดเส้นทางแล้ว")), { cls: "bad" })); }
+      for (const r of mine) { const o = sim.nations[r.b], d = note("good", `เส้นทาง${seaRoute(sim, nat, o) ? "ทางเรือ" : ""}ไป${o.name}`, `รายได้วันละ ${routeIncome(sim, nat, o)} ทอง${seaRoute(sim, nat, o) && !hasMerchant(sim, me) ? " · มีเรือสินค้าสักลำจะได้เต็ม (ต่อที่อู่ต่อเรือ)" : ""}`); d.appendChild(btn("ปิดเส้นทาง", () => order({ type: "routeEnd", nation: me, target: o.id }, say("ปิดเส้นทางแล้ว")), { cls: "bad" })); }
       if (mine.length < routeMax(sim, nat)) for (const o of sim.nations) if (!o.dormant && o.id !== me && !mine.some(r => r.b === o.id)) { const d = note("", `<i style="background:${o.color}"></i> ${seaRoute(sim, nat, o) ? "ทางเรือ" : ""}ไป${o.name} · ได้วันละ ${routeIncome(sim, nat, o)} ทอง`, ""); d.appendChild(btn(`เปิด ${ic("gold")}40`, () => order({ type: "route", nation: me, target: o.id }, say(r => `เปิดเส้นทาง${r.sea ? "ทางเรือ" : ""}แล้ว รายได้วันละ ${r.income} ทอง`)), { cls: "go", off: !mk && !seaRoute(sim, nat, o) ? "ต้องมีตลาด หรือท่าเรือทั้งสองเมือง" : lack({ gold: 40 }) })); } }
     { const C = corps(sim), mercs = sim.people.filter(p => p.alive && p.nation === me && p.merc);
       sec("bag", "ตลาดกลาง", `ตั้งขายของจากกระเป๋าให้ผู้เล่นทุกประเทศ เลือกได้ทั้งขายทันทีและเปิดประมูล จ่ายด้วยทองในคลัง ของที่ซื้อเข้ากระเป๋าผู้ปกครอง${mk ? "" : " · ต้องมีตลาดจึงตั้งขายได้ (ซื้อได้เลย)"}`, tchip(`${C.lots.length} ชิ้น`));
@@ -3582,6 +3642,8 @@ function showNews(x) {
 $("newsgo").onclick = () => { if (newsItem) lookAt(newsItem.x, newsItem.y); $("news").style.display = "none"; };
 
 function activity(p) {
+  if (p.sea) { const sh = sim.realm.navy && sim.realm.navy.ships.find(q => q.id === p.sea); return sh ? `ลูกเรือ "${sh.name}" · ${shipState(sh)}` : "อยู่กลางทะเล"; }
+  if (p.job === "ship") return p.state === "work" ? "กำลังต่อเรือที่อู่" : "เดินไปอู่ต่อเรือ";
   if (p.state === "sleep") return "นอนหลับ";
   if (p.state === "ordered") return "เดินตามคำสั่ง";
   if (ageYears(sim, p) < CFG.ADULT_AGE) return p.state === "gohome" ? "กลับบ้าน" : "เล่นแถวบ้าน";
@@ -3646,7 +3708,7 @@ function renderCard(force) {
     html = head(nat.color, name, `ของ${nat.name}`) + `<dl>${st("สถานะ", detail, null, true)}
       ${b.broken ? st("สภาพ", `${b.ruin === "fire" ? "ซากไฟไหม้" : "พัง"} · หยุดทำงานจนกว่าจะซ่อม (ซ่อมฟรี)`, "hold", true) : ""}${b.fire ? st("สภาพ", `ไฟไหม้! ความแรง ${b.fire.hp} · ชาวบ้านกำลังดับ · อีก ${Math.ceil(b.fire.burn / 60)} ชั่วโมงจะไหม้วอด`, "hold", true) : ""}
       ${UPGRADABLE[b.type] ? st("ระดับ", `${stars(lv(b))} ${lv(b)}/3`, "up") + st("ความทนทาน", b.broken ? "พัง" : b.hp === undefined ? "สมบูรณ์" : `${Math.round(b.hp)}/${bldMaxHp(nat, b)}`, "hold") : ""}
-      ${upg ? st("ระดับถัดไป", UPTEXT[b.type], null, true) + `<div class="wide" title="ค่าอัปเกรด"><dt>ค่าอัปเกรด</dt><dd class="cost">${costChips(c)}</dd></div>` : ""}</dl>`;
+      ${upg ? st("ระดับถัดไป", UPTEXT[b.type], null, true) + `<div class="wide" title="ค่าอัปเกรด"><dt>ค่าอัปเกรด</dt><dd class="cost">${costChips(c)}</dd></div>` : ""}${mineB && (b.type === "port" || b.type === "shipyard") ? shipRows(nat, st) : ""}</dl>`;
     let why = "";
     if (upg) {
       const mn = sim.nations[me], L = lv(b); why = L === 2 && !knows(mn, "architecture") ? `ต้องวิจัย${TECH.architecture.name}` : lack(c);
@@ -3655,9 +3717,10 @@ function renderCard(force) {
     }
     if (mineB && b.type === "workshop") acts.push({ lab: "โรงช่างผลิต" }, { seg: Object.keys(MAKES).map(k => ({ label: MAKES[k], icon: "build", pressed: (b.make || "cloth") === k, fn: () => order({ type: "make", nation: me, building: b.id, make: k }, r => { toast(r.ok ? `เปลี่ยนเป็นผลิต${r.name}แล้ว` : r.error, r.ok ? "good" : "bad"); renderCard(true); }) })) });
     if (mineB && b.town) acts.push({ lab: "เมืองรองผลิต" }, { seg: Object.keys(TOWN_SPECS).map(k => ({ label: `${TOWN_SPECS[k].name} ${TOWN_SPECS[k].amt * lv(b)}/วัน`, icon: k, pressed: b.spec === k, fn: () => order({ type: "townSpec", nation: me, building: b.id, spec: k }, r => { toast(r.ok ? `เมืองรองเน้น${TOWN_SPECS[k].name} คาราวานจะขนของกลับเมืองหลวงทุกวัน` : r.error, r.ok ? "good" : "bad"); renderCard(true); }) })) });
+    if (mineB && (b.type === "port" || b.type === "shipyard")) shipActs(b, acts);
     if (mineB && (b.broken || b.hp !== undefined)) acts.push({ label: b.broken ? "ซ่อม (ฟรี)" : "ซ่อมให้เต็ม (ฟรี)", icon: "build", cls: "go main", fn: () => order({ type: "repair", nation: me, building: b.id }, r => { toast(r.ok ? "ซ่อมเสร็จ กลับมาใช้งานได้แล้ว" : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); renderCard(); }) });
     if (mineB) acts.push({ label: "รื้อ", icon: "demolish", cls: "bad sm", fn: () => choose(`รื้อ${name}?`, "ได้ของคืนครึ่งราคา", [{ html: "<b>รื้อเลย</b>", cls: "bad", fn: () => order({ type: "demolish", nation: me, building: b.id }, r => { toast(r.ok ? "รื้อแล้ว" : r.error, r.ok ? "good" : "bad"); sel = null; renderCard(); }) }], () => {}) });
-    html += `<div class="acts" data-key="b${b.id}:${lv(b)}:${b.spec || ""}${b.make || ""}:${why}:${b.broken ? 1 : 0}${b.hp !== undefined ? 1 : 0}"></div>`;
+    html += `<div class="acts" data-key="b${b.id}:${lv(b)}:${mineB && (b.type === "port" || b.type === "shipyard") ? shipsOf(sim, me).map(q => q.id + q.st + q.auto).join(",") + (sim.nations[me].wood >= 50) + (sim.nations[me].wood >= 120) : ""}:${b.spec || ""}${b.make || ""}:${why}:${b.broken ? 1 : 0}${b.hp !== undefined ? 1 : 0}"></div>`;
   } else {
     const nat = sim.nations[sel.id];
     const count = t => sim.buildings.filter(b => b.nation === nat.id && b.type === t).length;

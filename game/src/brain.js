@@ -4,6 +4,7 @@ import { rulerRank, knows } from "./realm.js";
 import { civic, routeIncome, seaRoute } from "./civic.js";
 import { relOf } from "./society.js";
 import { aiZones } from "./zone.js";
+import { NAVAL, shipsOf } from "./naval.js";
 
 export const AI_MODES = ["ปิด", "เฉพาะตอนออฟไลน์", "ตลอดเวลา"];
 export const aiMode = nat => (nat.ai === undefined ? 1 : nat.ai);
@@ -28,6 +29,7 @@ export function nextBuild(s, nat, skip = () => false) {
     [nat.pop >= 20 && !has("healer"), "healer"],
     [nat.gold >= 250 && nat.pop >= 24 && !has("dojo"), "dojo"],
     [nat.gold >= 300 && !nat.noPort && !has("port"), "port"],
+    [nat.gold >= 200 && nat.pop >= 14 && !nat.noYard && !has("shipyard") && s.buildings.some(b => b.nation === nat.id && b.type === "port"), "shipyard"],
   ];
   for (const [need, k] of list) { const d = BUILD[k]; if (!need || !d || skip(k)) continue; if (nat.player && ((d.rank && rulerRank(nat) < d.rank) || (d.tech && !knows(nat, d.tech)))) continue; return k; }
   return null;
@@ -54,6 +56,14 @@ export function dailyBrain(s, api) {
     if (nat.plague > s.t && !nat.quar && nat.gold >= 80) command(s, { type: "quarantine", nation: nat.id });
     // ผังเขต: ประเทศ AI ล้วนทาเขตเอง · ผู้เล่นต้องเปิดผู้ช่วยแบบ "ตลอดเวลา" เท่านั้น (แบบเฉพาะตอนออฟไลน์เป็นค่าเริ่มต้น ไม่ทาเขตให้ใครโดยไม่ได้ขอ) · ทาเพิ่มอย่างเดียว ไม่ลบเขตที่ผู้เล่นทาไว้
     if (nat.autoBuild && (!nat.player || aiMode(nat) === 2)) aiZones(s, nat, cmd => command(s, cmd), api.inTerritory);
+    // กองเรือ (naval.js): มีอู่ต่อเรือแล้ว ต่อเรือประมง 1–2 ลำ แล้วเรือสินค้า 1 ลำ วันละไม่เกิน 1 ลำ (ระบบสร้างเองต้องเปิดอยู่)
+    if (nat.autoBuild && s.buildings.some(b => b.nation === nat.id && b.type === "shipyard" && !b.broken)) {
+      const S = shipsOf(s, nat.id), F = NAVAL.kinds.fishing, M = NAVAL.kinds.merchant, nf = S.filter(q => q.kind === "fishing").length, nm = S.filter(q => q.kind === "merchant").length;
+      if (!S.some(q => q.st === "build")) {
+        if (eats && nf < (nat.pop >= 24 ? 2 : 1) && nat.wood >= F.wood + 40 && nat.gold >= F.gold + 60) command(s, { type: "shipBuild", nation: nat.id, kind: "fishing" });
+        else if (nm < 1 && nat.pop >= 16 && nat.wood >= M.wood + 60 && nat.gold >= M.gold + 120 && s.nations.some(o => o.id !== nat.id && !o.dormant && s.buildings.some(b => b.nation === o.id && b.type === "port"))) command(s, { type: "shipBuild", nation: nat.id, kind: "merchant" });
+      }
+    }
     // ค้าทางเรือ (แทนกองเรือค้าเดิม): ประเทศที่ระบบคุมและมีท่าเรือ เปิดเส้นทางการค้าทางเรือ 1 เส้นไปเมืองที่มีท่าเรือใกล้สุด (รายได้ใกล้เคียงเรือค้าเดิม)
     if (!nat.player && nat.gold >= 200 && s.buildings.some(b => b.nation === nat.id && b.type === "port")) {
       const C = civic(s), mine = C.routes.filter(r => r.a === nat.id);

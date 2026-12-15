@@ -6,6 +6,7 @@ import { T, hash, passable } from "./world.js";
 import { relOf, relate } from "./society.js";
 import { regionAt } from "./region.js";
 import { onPath, PATHS_CFG } from "./paths.js";
+import { hasMerchant } from "./naval.js";
 
 const DAY = CFG.DAY;
 export function civic(s) {
@@ -70,7 +71,9 @@ export const civicWalk = (s, p) => { const i = Math.floor(p.y) * s.world.n + Mat
 export const routeMax = (s, nat) => 1 + Math.min(3, s.buildings.reduce((a, b) => a + (b.nation === nat.id && b.type === "market" ? b.lv || 1 : 0), 0)) + (count(s, nat, "port") ? 1 : 0);
 export const seaRoute = (s, a, b) => count(s, a, "port") > 0 && count(s, b, "port") > 0;
 const roadShare = (s, a, b) => { const C = civic(s), n = s.world.n; let k = 0; for (let i = 1; i < 16; i++) { const x = Math.round(a.cx + (b.cx - a.cx) * i / 16), y = Math.round(a.cy + (b.cy - a.cy) * i / 16); let near = false; for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) if (C.roads[(y + dy) * n + x + dx]) { near = true; break; } if (near) k++; } return k / 15; };
-export const routeIncome = (s, a, b) => Math.round((8 + hyp(a.cx - b.cx, a.cy - b.cy) * 38.4 / s.world.n) * (1 + (seaRoute(s, a, b) ? 1 : roadShare(s, a, b))) * (hasRelic(a, "compass") ? 1.5 : 1));
+// ทางเรือ: ได้เต็ม (2 เท่า) เมื่อมีเรือสินค้าวิ่งจริงอย่างน้อย 1 ลำ ไม่มีเรือได้ 1.5 เท่า (naval.js)
+export const SEA_NOSHIP = 0.5;
+export const routeIncome = (s, a, b) => Math.round((8 + hyp(a.cx - b.cx, a.cy - b.cy) * 38.4 / s.world.n) * (1 + (seaRoute(s, a, b) ? (hasMerchant(s, a.id) ? 1 : SEA_NOSHIP) : roadShare(s, a, b))) * (hasRelic(a, "compass") ? 1.5 : 1));
 function giveRelic(s, api, nat, why) {
   const C = civic(s), left = Object.keys(RELICS).filter(k => !C.taken.includes(k)); if (!left.length) return null;
   const k = left[Math.floor(api.rand(s) * left.length)]; C.taken.push(k); (nat.relics || (nat.relics = [])).push(k);
