@@ -6,6 +6,7 @@ import { houseCap, wellCap, knows } from "./realm.js";
 import { REQ_GLAD } from "./requests.js";
 import { skyMood } from "./climate.js";
 import { taxOf, BROKE_MOOD } from "./treasury.js";
+import { traitMood } from "./traits.js";
 // สายเงา: ปลุกเงาเป็นประชากรได้ไม่จำกัดต่อวัน (ยังต้องมีบ้านพอ) · raiseCap เก็บไว้ให้โค้ดเก่าเรียกได้
 export const raiseCap = sk => 8 + 2 * Math.max(0, Math.min(10, Math.floor(Number(sk) || 0)));
 
@@ -129,7 +130,7 @@ export function dailySociety(s, api) {
       add(3 * tl, "วิหาร"); add(3 * ((tv[0] || 0) + (tv[1] || 0)), "โรงเตี๊ยม"); add(3 * ml, "อนุสาวรีย์"); }
     const base = MOOD_BASE + m.reduce((a, x) => a + x[0], 0);
     // รายคน: น้ำ บ้าน ความหิว การป่วย แล้วขยับความสุขเข้าหาค่าเป้าหมายวันละหนึ่งในสาม
-    let sick = 0, sum = 0, cnt = 0, dry = 0, roof = 0, hungry = 0, glad = 0, goal = 0;
+    let sick = 0, sum = 0, cnt = 0, dry = 0, roof = 0, hungry = 0, glad = 0, goal = 0, tm = 0;
     const healer = count(s, nat, "healer") > 0;
     for (const p of s.people) {
       if (!p.alive || p.nation !== nat.id || p.undead) continue;
@@ -143,6 +144,7 @@ export function dailySociety(s, api) {
       }
       if (p.home < 0) { roof++; want -= 15; }
       if (p.glad > s.t) { want += REQ_GLAD; glad++; }                               // คำขอที่ได้รับการตอบสนอง: อารมณ์ดีไปอีกหลายวัน
+      { const v = traitMood(nat, p); want += v; tm += v; }                          // นิสัย: ร่าเริง เครียดง่าย คนโลภกับภาษี (traits.js)
       if (living && !p.controlled) {
         if (p.plg) { if (p.sick > s.t) { sick++; want -= 10; } }     // โรคระบาด: ตาย หาย และยา คิดที่ plague.js
         else if (p.sick) {
@@ -156,7 +158,7 @@ export function dailySociety(s, api) {
       p.mood = Math.round(p.mood + (tw - p.mood) / 3);
       sum += p.mood; cnt++;
     }
-    if (cnt) { add(-Math.round(15 * dry / cnt), `ขาดน้ำ ${dry} คน`); add(-Math.round(15 * roof / cnt), `ไม่มีบ้าน ${roof} คน`); add(-Math.round(20 * hungry / cnt), `หิว ${hungry} คน`); add(-Math.round(10 * sick / cnt), `ป่วย ${sick} คน`); add(Math.round(REQ_GLAD * glad / cnt), `ทำตามคำขอ ${glad} คน`); }
+    if (cnt) { add(-Math.round(15 * dry / cnt), `ขาดน้ำ ${dry} คน`); add(-Math.round(15 * roof / cnt), `ไม่มีบ้าน ${roof} คน`); add(-Math.round(20 * hungry / cnt), `หิว ${hungry} คน`); add(-Math.round(10 * sick / cnt), `ป่วย ${sick} คน`); add(Math.round(REQ_GLAD * glad / cnt), `ทำตามคำขอ ${glad} คน`); add(Math.round(tm / cnt), "นิสัยชาวเมือง"); }
     nat.mood = m; nat.happy = cnt ? Math.round(sum / cnt) : 60; nat.moodGoal = cnt ? Math.round(goal / cnt) : 60;
     nat.thirsty = dry > 0; nat.dry = dry; nat.sickCount = sick; nat.raisedDay = 0;
     // สายที่ไม่มีลูก (เงา): ประเทศที่ไม่มีผู้เล่นคุมมีเงาเร่ร่อนมาเข้าร่วมเอง ไม่อย่างนั้นจะสูญพันธุ์

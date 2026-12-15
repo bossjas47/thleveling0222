@@ -37,7 +37,8 @@ const woodAfter = v => { const s = fresh(); command(s, { type: "join", nation: n
   run(s, CFG.DAY);
   const t = nat.mood.find(m => m[1] === "วิหาร"); ok(t && t[0] === 6, "วิหารขั้น 2 อยู่ในสูตร +6 " + JSON.stringify(t));
   const nation = nat.mood.filter(m => !/ \d+ คน$/.test(m[1])).reduce((a, m) => a + m[0], 0);   // องค์ประกอบระดับเมือง (ไม่รวมเรื่องรายคนที่แสดงแบบเฉลี่ย)
-  ok(MOOD_BASE + nation >= nat.moodGoal - 1 || nat.mood.some(m => / \d+ คน$/.test(m[1]) && m[0] < 0), `เป้าหมาย ${nat.moodGoal} สอดคล้องกับฐาน ${MOOD_BASE} + ${nation}`);
+  const glad = nat.mood.filter(m => / \d+ คน$/.test(m[1]) && m[0] > 0).reduce((a, m) => a + m[0], 0);   // เรื่องรายคนด้านบวก (ทำตามคำขอ) ก็ดันเป้าหมายขึ้นได้ ปัดเศษรวมกันคลาดได้ 1
+  ok(MOOD_BASE + nation + glad >= nat.moodGoal - 2 || nat.mood.some(m => / \d+ คน$/.test(m[1]) && m[0] < 0), `เป้าหมาย ${nat.moodGoal} สอดคล้องกับฐาน ${MOOD_BASE} + ${nation}`);
   // สองโลกเหมือนกัน ต่างแค่มีวิหาร: ความสุขสูงกว่า
   const s2 = fresh(); run(s2, CFG.DAY); run(s, 3 * CFG.DAY); run(s2, 3 * CFG.DAY);
   ok(s.nations[nid].happy > s2.nations[nid].happy, `มีวิหารมีความสุขกว่า (${s.nations[nid].happy} > ${s2.nations[nid].happy})`); }
