@@ -26,6 +26,8 @@ import * as WLV from "./wlevel.js";
 import * as EX from "./extra.js";
 import { skyOf, SKY } from "./climate.js";
 import { g5, g5Key, g5Hall, g5Site } from "./g5art.js";
+import { animalSheet, AW, AH, AFOOT, ACOLS } from "./faunaart.js";
+import { faunaStats, SPECIES, penCap } from "./fauna.js";
 import { wallArt } from "./wallart.js";
 import { FIRE } from "./fire.js";
 import { createJuice } from "./juice.js";
@@ -324,7 +326,7 @@ function draw(c) {
   };
   // อาคารจาก gonna5: ยึดกลางฐาน (ox, oy) ไว้ที่จุด (wx, wy) ของโลก · ไฟหน้าต่างตอนกลางคืนจาก lights ของภาพ
   const g5put = (a, wx, wy, lightsOn) => {
-    const w = Math.round(a.w * k), h = Math.round(a.h * k), px = Math.round(cam.x + wx * s - a.ox * k), py = Math.round(cam.y + wy * s - a.oy * k);
+    const z = k * (a.sc || 1), w = Math.round(a.w * z), h = Math.round(a.h * z), px = Math.round(cam.x + wx * s - a.ox * z), py = Math.round(cam.y + wy * s - a.oy * z);
     const cv = ruinNow ? ruinOf(a.cv) : a.cv; ctx.drawImage(cv, px, py, w, h);
     if (season === 3) ctx.drawImage(snowCap(cv, 0, a.w), 0, 0, a.w, a.h, px, py, w, h);
     if (ruinNow) return [px, py, w, h];
@@ -379,6 +381,15 @@ function draw(c) {
     for (const cv of sim.caravans) if (vis(cv.x, cv.y, 2) && watched(cv.x | 0, cv.y | 0)) ents.push({ y: cv.y, cv });
     for (const sh of navyShips()) { const q = shipPos(sh); if (vis(q.x, q.y, 3) && (sh.nat === me || watched(q.x | 0, q.y | 0))) ents.push({ y: q.y, ship: sh, q }); }
     for (const w of wrecks) if (vis(w.x, w.y, 3)) ents.push({ y: w.y, wreck: w });
+    { const F = sim.realm && sim.realm.fauna, tm = performance.now();      // สัตว์ (fauna.js): ในคอกเดินวนช้า ๆ รอบคอก · นอกคอกเลื่อนตามตำแหน่งจริง
+      if (F) for (const an of F.list) {
+        let x = an.x, y = an.y, mv = 0, dir = 1;
+        if (an.st === "pen") { const b = sim.buildings[an.pen]; if (!b) continue; const L = lv(b), ph = an.id * 2.399, u = tm * 0.00012 + ph, rr = 0.55 + 0.2 * L;
+          x = b.x + 0.5 + Math.cos(u) * rr * (0.6 + 0.4 * Math.sin(ph * 3)); y = b.y + 0.55 + Math.sin(u * 1.3 + ph) * 0.32 * (0.6 + 0.4 * Math.cos(ph * 5)); dir = Math.sin(u) < 0 ? 1 : -1; mv = Math.sin(tm * 0.0005 + ph) > 0.2 ? 1 : 0;
+          if (!vis(x, y, 2) || (b.nation !== me && !watched(b.x, b.y))) continue; ents.push({ y: b.y + 1.02 + (y - b.y) * 0.01, an, ax: x, ay: y, mv, dir }); continue; }
+        if (!vis(x, y, 2) || !watched(x | 0, y | 0)) continue;
+        const q = smooth("an" + an.id, x, y, an.st === "led" ? 300 : 2200); mv = Math.abs(q.bx - q.x) + Math.abs(q.by - q.y) > 0.03 ? 1 : 0; dir = q.bx < q.ax ? -1 : 1;
+        ents.push({ y: q.y, an, ax: q.x, ay: q.y, mv, dir }); } }
     ents.sort((a, b) => a.y - b.y);
     const walk = Math.floor(performance.now() / 220) % 2;
     for (const e of ents) {
@@ -387,6 +398,10 @@ function draw(c) {
       else if (e.cv) drawCaravan(e.cv, e.envoy);
       else if (e.ship) drawShip(e.ship, e.q);
       else if (e.wreck) drawWreck(e.wreck);
+      else if (e.an) { const A = e.an, young = A.age < 3, sh = animalSheet(A.sp, young); if (sh) { const z = k * 0.72, col = e.mv ? ACOLS.walk + Math.floor(performance.now() / 160 + A.id) % 4 : (Math.floor(performance.now() / 2600 + A.id * 0.37) % 3 === 0 ? ACOLS.eat : ACOLS.idle);
+        const px = Math.round(cam.x + e.ax * s), py = Math.round(cam.y + e.ay * s), w = Math.round(AW * z), h = Math.round(AH * z);
+        if (e.dir < 0) { ctx.save(); ctx.translate(px, 0); ctx.scale(-1, 1); ctx.drawImage(sh, col * AW, 0, AW, AH, -Math.round(AFOOT[0] * z), py - Math.round(AFOOT[1] * z), w, h); ctx.restore(); }
+        else ctx.drawImage(sh, col * AW, 0, AW, AH, px - Math.round(AFOOT[0] * z), py - Math.round(AFOOT[1] * z), w, h); } }
       else if (e.nat) { const a = g5(g5Hall(e.nat.clv), e.nat.color); if (a) g5put(a, e.nat.cx + 0.5, e.nat.cy + 1.1, true); else lit(stamp(art.nations[e.nat.id].castle, 0, CASTLE.w, e.nat.cx + 0.5, e.nat.cy + 1.6), CASTLE.win);  torch("capital", e.nat.cx, e.nat.cy, e.nat.id); }
       else {
         const b = e.b, A = art.nations[b.nation]; ruinNow = !!b.broken;
@@ -3789,6 +3804,7 @@ function renderCard(force) {
     if (!b || b.type === "gone") { sel = null; return renderCard(); }
     const nat = sim.nations[b.nation], name = b.town ? "เมืองรอง" : BNAME[b.type] || BUILD[b.kind].name;
     const detail = b.type === "site" ? `${BUILD[b.kind].name} · คืบหน้า ${Math.floor(b.progress / BUILD[b.kind].work * 100)}%`
+      : b.type === "ranch" ? (() => { const q = faunaStats(sim, nat).pens.find(x => x.id === b.id), S = q && SPECIES[q.sp]; return !q || !q.n ? `คอกว่าง จุ ${penCap(b)} ตัว · รอชาวเมืองออกไปต้อนสัตว์ป่ามา` : `${S.name} ${q.n}/${q.cap} ตัว${q.young ? ` (ลูก ${q.young})` : ""} · ${S.food ? `ได้อาหารวันละ ${S.food * (q.n - q.young)}` : S.gold ? `ได้ทองวันละ ${q.n - q.young} (ต้องมีตลาด)` : S.ride ? "ม้าโตแล้วให้นักสู้ขี่ได้" : "เลี้ยงไว้เอาเนื้อเมื่อคอกเต็ม"}`; })()
       : b.type === "farm" ? `พืชโต ${Math.floor(b.growth)}%${b.worker ? " · มีคนดูแล" : " · ว่าง"}` : b.type === "camp" ? `${PATHS[b.nation].unit.building} · มี${PATHS[b.nation].unit.name} ${nat.troops} หน่วย · หน่วยถัดไป ${Math.floor(b.progress / PATHS[b.nation].unit.every * 100)}%` : BUILD[b.kind].desc + (["quarry", "mine", "smith", "healer", "market"].includes(b.type) ? (b.on > sim.t - 60 ? " · มีคนประจำ กำลังผลิต" : " · ไม่มีคนประจำ หยุดผลิต (กลางคืนและช่วงพัก)") : b.type === "house" ? ` · อยู่ ${sim.people.filter(q => q.home === b.id).length}/${houseCap(b)} คน` : "");
     const mineB = b.nation === me, upg = mineB && UPGRADABLE[b.type] && lv(b) < 3, c = upg ? upCost(b) : null;
     html = head(nat.color, name, `ของ${nat.name}`) + `<dl>${st("สถานะ", detail, null, true)}

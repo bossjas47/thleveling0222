@@ -18,6 +18,7 @@ export function nextBuild(s, nat, skip = () => false) {
   const list = [
     [nat.thirsty && has("quarry") && count(s, nat, "well") < Math.ceil((nat.pop - 15) / 20), "well"],
     [!has("quarry"), "quarry"], [!has("market"), "market"], [!has("mine"), "mine"],
+    [eats && nat.pop >= 8 && count(s, nat, "ranch") < (nat.pop >= 60 ? 3 : nat.pop >= 30 ? 2 : 1), "ranch"],      // คอกสัตว์: ชาวเมืองต้อนสัตว์ป่ามาเลี้ยง (fauna.js)
     [nat.sickCount > 2 && !has("healer"), "healer"],
     [nat.iron >= 4 && !has("smith"), "smith"],
     [raided && count(s, nat, "tower") < 2, "tower"],

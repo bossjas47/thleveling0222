@@ -43,6 +43,7 @@ import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirt
 import { payBlock, buyShort, aiCanBuy, refundOf, blockSite, siteBlocked, clearBlocks, BLOCK_DAYS } from "./treasury.js";
 import { NAVAL, stepNavy, dailyNavy, navalCommand, shipJob, shipWork, hasPort, seaAttack } from "./naval.js";
 import { dailyRoads } from "./airoads.js";
+import { FAUNA, stepFauna, dailyFauna, wantHerd, wantHunt, herdJob, huntJob, faunaDone, penArrive, leadStep } from "./fauna.js";
 
 const DAY = CFG.DAY;
 const NAME_A = ["กา", "ธี", "มา", "ศิ", "อร", "นา", "วี", "ภู", "ชา", "ริน", "เท", "สุ", "พิ", "ลา", "เม", "ไอ", "โซ", "เค"];
@@ -152,7 +153,7 @@ function addPerson(s, nation, x, y, sex, born, mother, father) {
     carry: null, rate: 1, fixed: null, order: -1, hunger: 0, home: -1, mood: 60, trait: Math.floor(rand(s) * TRAITS.length),
     mother, father, spouse: 0, pregnantUntil: 0, alive: true, cause: "",
     // ช่องเสริมประกาศไว้ครบทุกคนตามลำดับเดียวกัน: ทุกคนมีรูปแบบข้อมูลเดียวกัน ตัวจำลองจึงอ่านค่าได้เร็ว (undefined ไม่ถูกบันทึกลงเซฟ)
-    thirst: undefined, hr: undefined, rsv: undefined, wl: undefined, acc: undefined, glad: undefined, eve: undefined, plaza: undefined, fireB: undefined, sick: undefined, inc: undefined, plg: undefined, imm: undefined, sea: undefined,
+    thirst: undefined, hr: undefined, rsv: undefined, wl: undefined, acc: undefined, glad: undefined, eve: undefined, plaza: undefined, fireB: undefined, sick: undefined, inc: undefined, plg: undefined, imm: undefined, sea: undefined, ani: undefined,
   };
   s.people.push(p);
   return p;
@@ -391,6 +392,7 @@ function chooseJob(s, p, season) {
     if (prioOf(nat, "post") === 2 && postJob(s, p, nat)) return;
     if (shipJob(s, p, nat, API)) return;            // ช่างต่อเรือที่อู่ (naval.js)
     if (buildJob(s, p, nat, false)) return;
+    if (wantHerd(s, nat) && herdJob(s, API, p, nat)) return;      // ต้อนสัตว์ป่าเข้าคอก (fauna.js)
     if (prioOf(nat, "post") === 1 && postJob(s, p, nat)) return;
     if (wantPlant(nat, Math.max(1, nat.adults)) && plantJob(s, p, nat)) return;
     if (nat.policy === "food" && pm(nat, "food")) return forageJob(s, p);      // สั่งหาอาหารได้ แม้ไม่ต้องกินเอง (เก็บไว้ขาย)
@@ -409,10 +411,12 @@ function chooseJob(s, p, season) {
   const fp = pm(nat, "food"), wp = pm(nat, "wood"), post = prioOf(nat, "post");
   if (nat.foodDays >= 2) want = Math.min(0.85, want * fp);     // หยุด (fp = 0): ไม่มีใครหาอาหาร จนกว่าจะเหลือไม่ถึง 2 วัน     // อดอยากจริง (เหลือไม่ถึง 2 วัน) ไม่ลดคนหาอาหารแม้ตั้งต่ำ
   if (prioOf(nat, "build") === 2 && nat.foodDays >= 3 && buildJob(s, p, nat, false)) return;      // ก่อสร้างสำคัญสูง: สร้างก่อนหาอาหาร (ถ้าอาหารยังพอ)
+  if (fp > 0 && wantHunt(s, nat) && huntJob(s, API, p, nat)) return;      // นายพรานล่าสัตว์ป่าเอาเนื้อ (fauna.js)
   if ((nat.jc.farm + nat.jc.forage) / adults < want) return foodJob(s, p, nat, season);
   if (post === 2 && postJob(s, p, nat)) return;
   if (shipJob(s, p, nat, API)) return;              // ช่างต่อเรือที่อู่ (naval.js)
   if (buildJob(s, p, nat, false)) return;
+  if (fp > 0 && wantHerd(s, nat) && herdJob(s, API, p, nat)) return;      // ต้อนสัตว์ป่าเข้าคอก (fauna.js)
   if (post === 1 && postJob(s, p, nat)) return;
   if (wantPlant(nat, adults) && nat.foodDays >= 3 && plantJob(s, p, nat)) return;     // ป่ารอบเมืองเหลือน้อย: ส่งคนไปปลูกต้นกล้า
   if (nat.wood < (30 + nat.pop * 2) * (nat.policy === "wood" ? 4 : 1) * wp) return woodJob(s, p);
@@ -568,6 +572,7 @@ function gather(s, p, job, radius, kind, rate, minR = 1, cap) {
 // สายน้ำแข็งปลูกพืชหน้าหนาวได้ครึ่งหนึ่ง
 const farmFactor = (nat, season) => (nat.id === 4 ? Math.max(0.5, SEASONS[season].farm) : SEASONS[season].farm);
 function finishWork(s, p, season) {
+  if ((p.job === "herd" || p.job === "hunt") && faunaDone(s, API, p)) return;      // คล้องสัตว์ได้แล้ว กำลังจูงกลับคอก (ยังนับเป็นคนต้อน)
   if (p.job === "farm") {
     const b = s.buildings[p.bld];
     const nat = s.nations[p.nation], ice = nat.id === 4;
@@ -723,7 +728,9 @@ function stepPerson(s, p, c, night) {
       }
       break;
     case "return":
+      if (p.ani) leadStep(s, p);
       if (follow(s, p)) {
+        if (p.ani) { penArrive(s, API, p); setJob(s, p, null); }
         if (p.carry) { nat[p.carry.kind] += p.carry.amt; p.carry = null; }
         p.state = "idle";
       }
@@ -731,7 +738,7 @@ function stepPerson(s, p, c, night) {
   }
 }
 function workTime(job) {
-  return job === "farm" ? CFG.FARM_SESSION : job === "forage" ? CFG.FORAGE_WORK : job === "wood" ? CFG.WOOD_WORK : job === "post" ? 240 : job === "plant" ? FOREST.plantWork : job === "rock" ? ROCK.work : 0;
+  return job === "farm" ? CFG.FARM_SESSION : job === "forage" ? CFG.FORAGE_WORK : job === "wood" ? CFG.WOOD_WORK : job === "post" ? 240 : job === "plant" ? FOREST.plantWork : job === "rock" ? ROCK.work : job === "herd" ? FAUNA.catchWork : job === "hunt" ? FAUNA.huntWork : 0;
 }
 
 /* ---------- งานรายวัน ---------- */
@@ -768,7 +775,7 @@ function daily(s) {
       }
     }
   }
-  dailySites(s); dailyWall(s, API, startSite, mendB); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyForest(s, API); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); dailyRoads(s, API); dailyNavy(s); assignHomes(s);
+  dailySites(s); dailyWall(s, API, startSite, mendB); dailyFauna(s, API); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyForest(s, API); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); dailyRoads(s, API); dailyNavy(s); assignHomes(s);
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
@@ -823,6 +830,7 @@ export function step(s) {
   stepFires(s, API); if (s.t % 60 === 30) hourlyFire(s, API);
   if (s.t % PLAGUE.every === 15) stepPlague(s, API);
   if (s.t % NAVAL.every === 0) stepNavy(s, API);     // เรือ (naval.js)      // โรคระบาดรายคน (plague.js)
+  if (s.t % 20 === 0) stepFauna(s);
   if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepHunters(s, API); stepGrand(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }

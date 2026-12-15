@@ -67,10 +67,7 @@ export function stepCorps(s, api) {
 /* ---------- ทุกวัน ---------- */
 export function dailyCorps(s, api) {
   const C = corps(s), day = Math.floor(s.t / DAY);
-  for (const nat of s.nations) {
-    let ranch = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "ranch" && !b.broken) ranch += 1 + 0.5 * ((b.lv || 1) - 1);      // ขั้นละ +50%
-    if (ranch) nat.food += Math.round(18 * ranch);
-  }
+  // คอกสัตว์: ผลผลิตมาจากสัตว์ที่อยู่ในคอกจริง (fauna.js dailyFauna) แทนอาหารคงที่วันละ 18 เดิม
   for (const p of s.people) if (p.alive && p.merc && p.merc <= s.t && !p.controlled) {      // ทหารรับจ้างหมดสัญญา
     api.release(s, p); p.alive = false; p.cause = "หมดสัญญาจ้าง";
   }

@@ -15,13 +15,18 @@ function bake() {
   try { base = makeBuildings(); } finally { C.cloth = cloth; }
 }
 // คอกสัตว์ของ gonna5 มีสองชั้น (หลัง/หน้า) รวมเป็นภาพเดียว · สร้างเมื่อมีคนขอครั้งแรก
+// คอกขั้น 1–3 = คอก 2×2, 3×3, 4×4 ของ gonna5 (ขั้นสูงย่อภาพลงเล็กน้อยไม่ให้ทับอาคารข้าง ๆ: sc)
+const PENS = { pen: [2, 1], pen2: [3, 0.8], pen3: [4, 0.7] };
 function pen() {
   if (base.pen !== undefined) return;
-  const P = makePens(), a = P[penKey(2, 2, false, "back")], b = P[penKey(2, 2, false, "front")];
-  if (!a || !b) { base.pen = null; return; }
-  const rgba = new Uint8ClampedArray(a.rgba);
-  for (let i = 0; i < rgba.length; i += 4) if (b.rgba[i + 3]) { rgba[i] = b.rgba[i]; rgba[i + 1] = b.rgba[i + 1]; rgba[i + 2] = b.rgba[i + 2]; rgba[i + 3] = b.rgba[i + 3]; }
-  base.pen = { ...a, rgba };
+  const P = makePens();
+  for (const [key, [n, sc]] of Object.entries(PENS)) {
+    const a = P[penKey(n, n, false, "back")], b = P[penKey(n, n, false, "front")];
+    if (!a || !b) { base[key] = null; continue; }
+    const rgba = new Uint8ClampedArray(a.rgba);
+    for (let i = 0; i < rgba.length; i += 4) if (b.rgba[i + 3]) { rgba[i] = b.rgba[i]; rgba[i + 1] = b.rgba[i + 1]; rgba[i + 2] = b.rgba[i + 2]; rgba[i + 3] = b.rgba[i + 3]; }
+    base[key] = { ...a, rgba, sc };
+  }
 }
 const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
@@ -30,7 +35,7 @@ export function g5(key, color) {
   const ck = key + color;
   let a = cache.get(ck);
   if (a !== undefined) return a;
-  bake(); if (key === "pen") pen();
+  bake(); if (PENS[key]) pen();
   const src = base[key];
   if (!src) { cache.set(ck, null); return null; }
   const c = rgbOf(color), map = new Map();
@@ -47,7 +52,7 @@ export function g5(key, color) {
   }
   const cv = document.createElement("canvas"); cv.width = src.w; cv.height = src.h;
   cv.getContext("2d").putImageData(new ImageData(rgba, src.w, src.h), 0, 0);
-  a = { cv, w: src.w, h: src.h, ox: src.ox, oy: src.oy, lights: src.lights || [] };
+  a = { cv, w: src.w, h: src.h, ox: src.ox, oy: src.oy, lights: src.lights || [], sc: src.sc || 1 };
   cache.set(ck, a);
   return a;
 }
@@ -64,7 +69,7 @@ const KEY = {
   academy: () => "keep1", workshop: () => "keep0", tavern: () => "house2-1",
   tower: () => "tower", wall: () => "wallx", port: () => "harbor", dojo: () => "yard", shipyard: () => "shipyard",
   // ชนิดที่ gonna5 ไม่มีตรงตัว: ใช้ภาพที่ใกล้เคียงที่สุด
-  quarry: () => "wallsitey", well: () => "shipyard", sawmill: () => "smithy", ranch: () => "pen", stable: () => "smithy",
+  quarry: () => "wallsitey", well: () => "shipyard", sawmill: () => "smithy", ranch: (b, L) => (L >= 3 ? "pen3" : L === 2 ? "pen2" : "pen"), stable: () => "smithy",
   monument: () => "drill", pillar: () => "tower", siege: () => "shipyard", wonder: () => "hall4", town: () => "hall2",
 };
 /** key ของภาพ gonna5 สำหรับอาคาร b ระดับ L (ไม่มีคู่ = null) */
