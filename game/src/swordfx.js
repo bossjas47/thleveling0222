@@ -666,3 +666,129 @@ export const dtwin = {
     };
   },
 };
+
+// ---------- ดาบยาวราชาปีศาจ (อัสนี) ----------
+//   lslash = ฟันสายฟ้าเสี้ยวกว้าง (หันตามทิศ) · lbeam = หอกสายฟ้าแนวตรง (หันตามทิศ, o.len) · lbolt = ฟ้าผ่าลงเป้า
+//   lchain = สายฟ้ากระโดดระหว่างสองตัว (หันตามทิศ, o.len) · lcharged = ประจุเต็ม ประกายไฟฟ้ารอบตัว (ลูป)
+const ELEC = ["#0a0820", "#1c1450", "#3a2a9a", "#6a5ae0", "#9a9aff", "#c8d8ff", "#f0f4ff", "#ffffff"].map(hex);
+const ZAP = hex("#b8c4ff"), ZAPY = hex("#fff6a0");
+
+// สายฟ้าหนึ่งเส้นแบบมีชั้น: เงาม่วงหนา แกนฟ้า ไส้ขาว + แสง
+function zapLine(p, pts, al, glow = 0.3) {
+  p.polyline(pts.map(([x, y]) => [x + 1, y + 1]), ELEC[2], al); p.polyline(pts, ELEC[4], al);
+  for (let i = 1; i < pts.length; i++) p.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], i % 2 ? WHITE : ELEC[6], al);
+  if (glow) p.glowLine(pts[0][0], pts[0][1], pts[pts.length - 1][0], pts[pts.length - 1][1], 5, ELEC[4], glow * al);
+}
+
+export const lslash = {
+  meta: { name: "Lightning slash", size: [90, 80], origin: [24, 40], duration: 0.55, loop: false, fps: 30, options: { seed: 101 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, sparks: [WHITE, ELEC[6], ELEC[5], ZAPY] }), lights = new Lights();
+    lights.add(16, 0, 40, ELEC[4], 0.7, 0.35);
+    for (let k = 0; k < 16; k++) { const a = R.range(-1.4, 1.4), sp = R.range(80, 220); ps.spawn(P.SPARK, 16 + Math.cos(a) * 20, Math.sin(a) * 20, Math.cos(a) * sp, Math.sin(a) * sp, R.range(0.15, 0.35)); }
+    let t = 0, k0 = -1, arcs = [];
+    return {
+      update(dt) { t += dt; ps.update(dt); lights.update(dt); },
+      draw(p) {
+        const u = ease.outExpo(clamp(t / 0.07, 0, 1)), fa = clamp(1 - (t - 0.1) / 0.3, 0, 1), a0 = -1.25, a1 = a0 + 2.5 * u;
+        if (fa > 0) {
+          crescent(p, -6, 0, 26, a0, a1, 8 * fa + 1, [WHITE, ELEC[6], ELEC[5], ELEC[3]], fa);
+          const k = Math.floor(t / 0.05); if (k !== k0) { k0 = k; arcs = []; for (let i = 0; i < 4; i++) { const a = a0 + (a1 - a0) * R.next(), x = -6 + Math.cos(a) * 26, y = Math.sin(a) * 26, b = a + R.range(-0.6, 0.6); arcs.push(bolt(R, x, y, x + Math.cos(b) * 12, y + Math.sin(b) * 12, { jag: 0.5, depth: 2 })); } }
+          for (const c of arcs) zapLine(p, c, fa, 0.15);
+          p.glowLine(-6 + Math.cos(a0) * 26, Math.sin(a0) * 26, -6 + Math.cos(a1) * 26, Math.sin(a1) * 26, 7, ELEC[4], 0.3 * fa);
+        }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// หอกสายฟ้า: เส้นตรงยาว o.len พุ่งออกเร็ว เกลียวสายฟ้าพันรอบ ปลายแตกเป็นแฉก
+export const lbeam = {
+  meta: { name: "Lightning lance", size: [130, 60], origin: [10, 30], duration: 0.6, loop: false, fps: 30, options: { seed: 103, len: 80 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 80, 16, 115), ps = new Particles({ rng: R, sparks: [WHITE, ELEC[6], ELEC[5]] }), lights = new Lights();
+    lights.add(L * 0.6, 0, 50, ELEC[4], 0.7, 0.35);
+    let t = 0, k0 = -1, sp = [], tip = false;
+    return {
+      update(dt) {
+        t += dt; ps.update(dt); lights.update(dt);
+        if (!tip && t >= 0.06) { tip = true; for (let k = 0; k < 14; k++) { const a = R.range(-1, 1), v = R.range(80, 200); ps.spawn(P.SPARK, L, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.15, 0.35)); } }
+      },
+      draw(p) {
+        const x = L * ease.outExpo(clamp(t / 0.06, 0, 1)), fa = clamp(1 - (t - 0.12) / 0.35, 0, 1);
+        if (fa > 0) {
+          p.glowLine(0, 0, x, 0, 8, ELEC[4], 0.35 * fa); p.beam(0, 0, x, 0, 3 * fa + 1, ELEC[5], fa); p.line(0, 0, x, 0, WHITE, fa);
+          const k = Math.floor(t / 0.045); if (k !== k0) { k0 = k; sp = [0, 1].map(() => bolt(R, 0, 0, 1, 0, { jag: 0.06, depth: 5 })); }
+          for (const c of sp) zapLine(p, c.map(([u, y]) => [u * x, y * x]), fa, 0);
+          if (tip) for (let i = 0; i < 3; i++) { const a = (i - 1) * 0.7; zapLine(p, bolt(R, x, 0, x + Math.cos(a) * 12, Math.sin(a) * 12, { jag: 0.5, depth: 2 }), fa * 0.9, 0); }
+        }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// ฟ้าผ่า: สายฟ้าหนาจากฟ้าลงเป้า วาบขาวทั้งจอ วงไฟฟ้าที่พื้น ประกายกระเด็น รอยไหม้
+export const lbolt = {
+  meta: { name: "Lightning strike", size: [80, 150], origin: [40, 128], duration: 0.7, loop: false, fps: 30, options: { seed: 107 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, ground: () => 8, sparks: [WHITE, ELEC[6], ZAPY] }), lights = new Lights();
+    lights.add(0, -8, 50, ELEC[4], 0.9, 0.4); lights.add(0, -8, 16, WHITE, 1, 0.12);
+    for (let k = 0; k < 20; k++) { const a = -Math.PI / 2 + R.range(-1.5, 1.5), v = R.range(80, 220); ps.spawn(P.SPARK, 0, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.2, 0.5)); }
+    let t = 0, k0 = -1, main = [], fork = [];
+    return {
+      update(dt) { t += dt; ps.update(dt); lights.update(dt); },
+      draw(p) {
+        const fa = clamp(1 - (t - 0.12) / 0.25, 0, 1);
+        if (fa > 0) {
+          const k = Math.floor(t / 0.04); if (k !== k0) { k0 = k; main = bolt(R, R.range(-6, 6), -125, 0, 0, { jag: 0.18, depth: 5 }); fork = [0, 1].map(() => { const q = main[1 + Math.floor(R.next() * (main.length - 3))]; return bolt(R, q[0], q[1], q[0] + R.range(-18, 18), q[1] + R.range(12, 26), { jag: 0.5, depth: 3 }); }); }
+          p.glowLine(main[0][0], main[0][1], 0, 0, 10, ELEC[4], 0.35 * fa);
+          p.polyline(main.map(([x, y]) => [x + 1.5, y]), ELEC[3], fa); p.polyline(main.map(([x, y]) => [x - 1, y]), ELEC[5], fa); p.polyline(main, WHITE, fa);
+          for (const f of fork) zapLine(p, f, fa * 0.9, 0.1);
+        }
+        const f = clamp(1 - t / 0.1, 0, 1); if (f > 0) p.glow(0, -6, 26, WHITE, 0.8 * f);
+        const r = 4 + 18 * ease.outQuart(clamp(t / 0.3, 0, 1)), ra = clamp(1 - t / 0.5, 0, 1);
+        if (ra > 0) for (let i = 0; i < 30; i++) { const a = i * TAU / 30; p.dot(Math.cos(a) * r, Math.sin(a) * r * 0.4, i % 3 ? ELEC[5] : WHITE, ra); }
+        const sc = clamp(1 - (t - 0.3) / 0.4, 0, 1); if (sc > 0) for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.3; p.line(Math.cos(a) * 2, Math.sin(a) * 1, Math.cos(a) * 8, Math.sin(a) * 3, ELEC[1], sc); }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// สายฟ้ากระโดด: สายฟ้าเส้นเดียวยาว o.len จากตัวแรกไปตัวถัดไป สั่นเปลี่ยนรูปเร็ว วาบที่ปลายทาง
+export const lchain = {
+  meta: { name: "Chain lightning", size: [120, 50], origin: [10, 25], duration: 0.35, loop: false, fps: 30, options: { seed: 109, len: 60 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 60, 8, 105);
+    let t = 0, k0 = -1, pts = [];
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const fa = clamp(1 - (t - 0.12) / 0.2, 0, 1); if (fa <= 0) return;
+        const k = Math.floor(t / 0.035); if (k !== k0) { k0 = k; pts = bolt(R, 0, 0, L, 0, { jag: 0.35, depth: 4 }); }
+        zapLine(p, pts, fa, 0.3); p.glow(L, 0, 8, WHITE, 0.6 * fa); p.poly(star(L, 0, 0.8, 5 * fa + 2, 4, 0), WHITE, fa);
+      },
+    };
+  },
+};
+
+// ประจุเต็ม (ลูป): สายฟ้าเล็กกระตุกรอบตัวเปลี่ยนรูปทุก 0.06 วินาที วงไฟฟ้าจาง ๆ ที่เท้า
+export const lcharged = {
+  meta: { name: "Storm charge aura", size: [60, 70], origin: [30, 52], duration: 1.2, loop: true, fps: 20, options: { seed: 113 } },
+  create() {
+    const R = new Rng(113);
+    let t = 0, k0 = -1, arcs = [];
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const k = Math.floor(t / 0.06);
+        if (k !== k0) { k0 = k; arcs = []; for (let i = 0; i < 4; i++) { const a = R.range(0, TAU), b = a + R.range(0.8, 1.6), x0 = Math.cos(a) * 13, y0 = -14 + Math.sin(a) * 16; arcs.push(bolt(R, x0, y0, Math.cos(b) * 13, -14 + Math.sin(b) * 16, { jag: 0.4, depth: 3 })); } }
+        p.glow(0, -14, 20, ELEC[4], 0.14 + 0.06 * Math.sin(t * 25));
+        for (const c of arcs) zapLine(p, c, 1, 0.1);
+        for (let i = 0; i < 24; i++) { const a = i * TAU / 24 + t * 3; if ((i + k) % 3) p.dot(Math.cos(a) * 11, Math.sin(a) * 4, ELEC[5], 0.7); }
+      },
+    };
+  },
+};

@@ -1019,7 +1019,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -1202,6 +1202,7 @@ function drawSwordFx() {
   const s = cam.s, q = s / 16, put = (L, x, y) => ctx.drawImage(L.canvas, Math.round(cam.x + x * s - L.ox * q), Math.round(cam.y + y * s - L.oy * q), Math.round(L.w * q), Math.round(L.h * q));
   const pl = act.ss && act.ss.pl; if (pl && act.hero) put(fxl.loop("planted"), pl.x, pl.y + 0.15);
   let pz = null; for (const m of act.monsters) if (m.hp > 0 && m.pzT > act.now) { pz = pz || fxl.loop("para"); put(pz, m.x, m.y); }
+  if (act.ss && (act.ss.lc >= 100 || (act.ss.fm === "v2" && act.ss.fT > act.now))) put(fxl.loop("lcharged"), act.hero.x, act.hero.y);   // ประจุอัสนีเต็ม
   for (const m of act.monsters) if (m.hp > 0 && m.dbT > act.now && m.bleed > 0) put(fxl.loop("dburn"), m.x, m.y);   // เพลิงทมิฬ (มีดคู่ราชาปีศาจ)
   if (act.ss && ((act.ss.rs >= 6 && act.ss.rsT > act.now) || (act.ss.fm === "s3" && act.ss.fT > act.now))) put(fxl.loop("dtwin"), act.hero.x, act.hero.y);   // แรงสอดประสานเต็ม
   for (const m of act.monsters) if (m.hp > 0 && m.icT > act.now) put(fxl.loop("rime"), m.x, m.y);   // หนาวสั่น (มีดบารูกา)

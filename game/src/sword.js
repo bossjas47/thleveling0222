@@ -26,13 +26,13 @@ export const SETS = {
       S("ขว้างดาบ", "x", { x: "toss", r: 8, pw: 1.8, cd: 8, mp: 12, icon: "dart", desc: "ขว้างดาบพุ่งไปข้างหน้า 8 ช่อง ทะลุทุกตัวในแนว แรง 1.8 เท่า แล้วปักลงที่ตัวสุดท้ายที่โดน (บอสหยุดดาบไว้ · ไม่โดนใครปักสุดระยะ) · ปักค้าง 6 วินาที" }),
       S("ปักแผ่นดิน", "x", { x: "skyfall", r: 5, pw: 4, sp: 1, cd: 50, mp: 35, icon: "mountain", ult: 1, desc: "ขว้างดาบขึ้นฟ้า ตกปักใส่เป้า (ไกล 10 ช่อง) วงกว้าง 5 ช่อง แรง 4 เท่า ศัตรูมึน 1.5 วินาที (บอส 0.5) · ถอนดาบคืนได้แรงระเบิดอีกรอบ" }),
     ] },
-  v2: { name: "ดาบร่ายรำ", en: "BLADE DANCE", mech: "FLOW", mth: "ท่วงท่า", color: "#c9b8ff", max: 3,
-    text: "ใช้ท่าต่อกันโดยไม่ซ้ำท่าเดิมได้ท่วงท่า สูงสุด 3 ชั้น · ชั้นละเร็วขึ้น 8% และคูลดาวน์ท่าอื่นลด 0.5 วินาที · ใช้ท่าซ้ำติดกันชั้นหาย",
+  v2: { name: "ดาบยาวราชาปีศาจ", en: "DEMON KING'S LONGSWORD", mech: "STORM CHARGE", mth: "ประจุอัสนี", color: "#a8b4ff", max: 100,
+    text: "ตีโดนสะสมประจุอัสนี 0–100 (ฟันปกติ 6 · ท่า 4 · ฟันสายฟ้า 10) ไม่สู้ 3 วินาทีค่อย ๆ จาง · ประจุ 50 ขึ้นไปฟันปกติมีสายฟ้ากระโดดไปอีก 1 ตัว แรง 30% · เต็ม 100 ท่าถัดไปอัสนีเต็มพิกัด แรง +50% และสายฟ้ากระโดด 3 ตัว แล้วประจุหมด",
     sk: [
-      S("ก้าวรำซิกแซก", "x", { x: "zig", r: 3, pw: 0.7, cd: 6, mp: 12, icon: "dash", desc: "พุ่งซิกแซก 3 ครั้ง ฟันตัวที่ผ่าน · ไม่โดนตีระหว่างพุ่ง" }),
-      S("ม่านดาบ", "x", { x: "veil", t: 0.6, pw: 2.2, cd: 7, mp: 10, icon: "shield", desc: "ตั้งดาบ 0.6 วินาที · ถ้ามีอะไรตีเข้ามา ปัดแล้วสวนกลับแรง ติดคริแน่นอน" }),
-      S("กลีบดาบโปรย", "x", { x: "petal", n: 6, t: 4, pw: 0.6, cd: 10, mp: 16, icon: "flake", desc: "ใบดาบ 6 ใบหมุนรอบตัว 4 วินาที โดนศัตรูแล้วแตก" }),
-      S("ระบำหมื่นกลีบ", "x", { x: "form", t: 6, sp: 1, cd: 60, mp: 40, icon: "swoosh", ult: 1, desc: "6 วินาที หลบการโจมตีเองทุก 1 วินาทีและสวนทุกครั้งที่หลบ · ท่วงท่าเต็ม 3 ชั้นตลอด" }),
+      S("ฟันสายฟ้า", "arc", { n: 1, r: 2.4, arc: 1.2, pw: 1.5, tag: "bolt", fx: "lslash", cd: 5, mp: 10, icon: "sword", desc: "ฟันกว้างสายฟ้า ทุกตัวที่โดนปล่อยสายฟ้ากระโดดไปอีก 2 ตัว แรง 40%" }),
+      S("แทงทะลวงฟ้า", "x", { x: "lthrust", r: 5, pw: 1.8, cd: 8, mp: 12, icon: "dash", desc: "แทงหอกสายฟ้าเป็นแนวตรงยาว 5 ช่อง ทะลุทุกตัวในแนว" }),
+      S("เรียกอัสนี", "x", { x: "lstrike", n: 3, r: 6, pw: 1.6, cd: 12, mp: 16, icon: "burst", desc: "ฟ้าผ่าศัตรู 3 ตัวที่ใกล้ที่สุดในระยะ 6 ช่อง มึน 0.5 วินาที (บอส 0.2)" }),
+      S("ราชาแห่งพายุ", "x", { x: "lstorm", t: 6, r: 6, pw: 1.2, sp: 1, cd: 50, mp: 40, icon: "burst", ult: 1, desc: "6 วินาที ฟ้าผ่าศัตรูรอบตัวทุก 0.6 วินาที · ทุกท่าเป็นอัสนีเต็มพิกัดตลอด" }),
     ] },
   v3: { name: "ดาบจุดตาย", en: "VITAL EDGE", mech: "WEAK POINT", mth: "จุดตาย", color: "#ff8f86", max: 3,
     text: "ท่าแรกแปะจุดตายบนเป้า 6 วินาที · ท่าที่โดนจุดตายติดคริแน่นอน ฟันปกติแรงขึ้น 20% และทั้งหมดแรงขึ้นตามขั้นของจุดตาย (สูงสุด 3 ขั้น ขั้นละ 10%)",
@@ -166,7 +166,7 @@ const armored = (T, m) => !!(bossy(T, m) || m.elite || m.mech || ARMOR[m.kind]);
 export function ssGauge(a, mh) {
   const k = ssKey(a), S0 = SETS[k]; if (!S0) return null; const s = st(a); let v = 0;
   if (k === "v0") v = s.brkT > a.now ? 0 : s.chip; else if (k === "v1") v = s.pl ? Math.max(0, s.pl.t - a.now) : 0;
-  else if (k === "v2") v = formOn(a, k) ? 3 : s.flow; else if (k === "v3") { for (const m of a.monsters) if (m.hp > 0 && m.dpT > a.now) v = Math.max(v, m.dp || 0); }
+  else if (k === "v2") v = formOn(a, k) ? 100 : Math.floor(s.lc || 0); else if (k === "v3") { for (const m of a.monsters) if (m.hp > 0 && m.dpT > a.now) v = Math.max(v, m.dp || 0); }
   else if (k === "v4") v = s.blood; else if (k === "L01") v = s.heat; else if (k === "L02") { const p = a.hero; v = p && mh ? Math.max(0, Math.min(100, 100 - Math.round(100 * Math.max(0, p.hp) / Math.max(1, mh(a, p))))) : 0; }
   else if (k === "L03") v = s.oath ? Math.max(0, s.oath.t - a.now) : 0; else if (k === "L04") { for (const m of a.monsters) if (m.hp > 0 && m.vnT > a.now) v = Math.max(v, m.vn || 0); }
   else if (k === "L05") { for (const m of a.monsters) if (m.hp > 0) v = Math.max(v, m.frozen > 0 ? 5 : m.cold || 0); } else if (k === "L06") v = s.silent ? 2 : Math.min(2, s.q);
@@ -203,10 +203,6 @@ export function ssPost(a, j, d, cds, T) {
   if (d.blood) s.blood = Math.max(0, s.blood - d.blood);
   if (d.heat && d.x !== "form") s.heat = Math.max(0, s.heat - d.heat);
   if (d.hp && !(s.rage > a.now)) p.hp = Math.max(1, p.hp - Math.round(T.maxHp(a, p) * d.hp));
-  if (key === "v2") {
-    if (s.lastJ && s.lastJ !== j) { s.flow = Math.min(3, s.flow + 1); for (let i = 0; i < 4; i++) if (i !== j - 1) cds[i] = Math.max(0, cds[i] - 0.5 * s.flow); } else if (s.lastJ === j) s.flow = 0;
-    s.lastJ = j; s.flT = a.now + 8;
-  }
   if (d.tag === "hair" && s.refund) { cds[j - 1] *= 0.5; s.refund = 0; }
   if (d.re) { if (s.reT > a.now) s.reT = 0; else { s.reT = a.now + d.re; cds[j - 1] = 0.3; } }
   if (s.pkill) { s.pkill = 0; cds[j - 1] = 0; }
@@ -266,6 +262,13 @@ export function ssCast(a, d, base, T) {
       if (t) { const q = Math.hypot(t.x - p.x, t.y - p.y) || 1, fx = (t.x - p.x) / q, fy = (t.y - p.y) / q, bx = t.x + fx * 0.9, by = t.y + fy * 0.9; if (T.walkable(a, bx, by)) { p.x = bx; p.y = by; a.face.x = -fx; a.face.y = -fy; } else { a.face.x = fx; a.face.y = fy; } T.hit(a, t, base, a.face.x, a.face.y); ev("slash", t.x, t.y - 0.4, 2, dir()); }
       else { let u = null, bd = 2; for (const o of a.allies) { if (o.decoy || !(o.hp > 0)) continue; const q = Math.hypot(o.x - p.x, o.y - p.y); if (q > bd) { bd = q; u = o; } } if (u) { const x = p.x, y = p.y; p.x = u.x; p.y = u.y; u.x = x; u.y = y; } else T.say(a, p.x, p.y - 2.2, "ไม่มีเป้าในระยะ", "#b9b4d8"); }
       ev("dark", p.x, p.y, 1); return true; }
+    case "lthrust": { aimAt(d.r + 1); const fx = a.face.x, fy = a.face.y;
+      for (const m of a.monsters) { if (!(m.hp > 0)) continue; const dx = m.x - p.x, dy = m.y - p.y, pr = dx * fx + dy * fy, pp = Math.abs(dx * fy - dy * fx); if (pr > -0.3 && pr < d.r + 0.5 && pp < 0.9) T.hit(a, m, base, fx, fy); }
+      a.events.push({ type: "lbeam", x: p.x + fx * 0.4, y: p.y - 0.4 + fy * 0.4, size: 1, ang: dir(), o: { len: d.r * 16 } }); return true; }
+    case "lstrike": { const L = a.monsters.filter(m => m.hp > 0 && Math.hypot(m.x - p.x, m.y - p.y) < d.r).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y)).slice(0, d.n);
+      if (!L.length) { T.say(a, p.x, p.y - 2.2, "ไม่มีเป้าในระยะ", "#b9b4d8"); return true; }
+      L.forEach((m, i) => later(0.02 + i * 0.1, () => { if (!a.hero || !(m.hp > 0)) return; T.hit(a, m, base, 0, 0); if (!m.pvp) m.cc = Math.max(m.cc || 0, bossy(T, m) ? 0.2 : 0.5); ev("lbolt", m.x, m.y, 1); })); return true; }
+    case "lstorm": { s.fm = key; s.fT = a.now + d.t; s.lst = { t: a.now + d.t, tk: 0.2, d: base, r: d.r }; s.lc = 100; ev("lbolt", p.x, p.y, 1.4); T.say(a, p.x, p.y - 2.6, "ราชาแห่งพายุ!", "#a8b4ff"); return true; }
     case "snowstep": { const t = T.nearest(a, d.r); ev("frostblink", p.x, p.y, 1); if (!t) return true;
       const q = Math.hypot(t.x - p.x, t.y - p.y) || 1, fx = (t.x - p.x) / q, fy = (t.y - p.y) / q, bx = t.x + fx * 0.9, by = t.y + fy * 0.9;
       if (T.walkable(a, bx, by)) { p.x = bx; p.y = by; a.face.x = -fx; a.face.y = -fy; } else { a.face.x = fx; a.face.y = fy; }
@@ -288,6 +291,18 @@ export function ssHit(a, m, dmg, cx, crit, T) {
   if (tag === "bleed" && key !== "v4" && !m.pvp && !m.pyl) { m.bleed = 3; m.bleedD = Math.max(1, Math.round(dmg * 0.1)); }
   if (key[0] === "s" && cx && cx.w && T.dual(a) && !m.pyl) { const e = dmg * 0.4, x = m; a.seq.push({ t: 0.07, cx: null, f: () => { if (!a.hero || !(x.hp > 0)) return; a.proc = true; T.hit(a, x, e, 0, 0); a.proc = false; a.events.push({ type: "dslash", x: x.x - 0.5, y: x.y - 0.4, size: 1.4, ang: now * 9 % 6.28 }); } }); }   // ดาบสั้นสองมือ: มืออีกข้างฟันซ้ำ
   switch (key) {
+    case "v2":
+      if (!a.proc && !m.pyl) {
+        const sk = cx && cx.w, fm = formOn(a, key);
+        const zap = (m0, e, n, r) => { const got = new Set([m0]); let from = m0; for (let i = 0; i < n; i++) { let b = null, bd = r; for (const o of a.monsters) if (o.hp > 0 && !got.has(o) && !o.pyl) { const q = Math.hypot(o.x - from.x, o.y - from.y); if (q < bd) { bd = q; b = o; } } if (!b) break; got.add(b); const f = from, t = b;
+          a.events.push({ type: "lchain", x: f.x, y: f.y - 0.6, size: 1, ang: Math.atan2(t.y - f.y, t.x - f.x), o: { len: bd * 16 } }); a.seq.push({ t: 0.05 * (i + 1), cx: null, f: () => { if (!a.hero || !(t.hp > 0)) return; a.proc = true; T.hit(a, t, e, 0, 0); a.proc = false; } }); from = b; } };
+        if (!(s.lcH > now)) { s.lcH = now + 0.1; s.lc = Math.min(100, (s.lc || 0) + (sk ? (tag === "bolt" ? 10 : 4) : 6)); } s.lcT = now + 3;
+        if (sk && !cx.oc) { cx.oc = 1; if (fm || s.lc >= 100) { cx.ocOn = 1; if (!fm) { s.lc = 0; T.say(a, p.x, p.y - 2.4, "อัสนีเต็มพิกัด!", "#a8b4ff"); } a.events.push({ type: "lbolt", x: m.x, y: m.y, size: 1.2 }); } }
+        if (sk && cx.ocOn) { dmg *= 1.5; zap(m, dmg * 0.5, 3, 5); }
+        else if (sk && tag === "bolt") zap(m, dmg * 0.4, 2, 4);
+        else if (!sk && s.lc >= 50) zap(m, dmg * 0.3, 1, 4);
+      }
+      break;
     case "s0":
       if (!m.pvp && !m.pyl) {
         const boss = bossy(T, m), fm = formOn(a, key), para = t => { if (boss && m.pzI > now) return; m.cc = Math.max(m.cc || 0, boss ? Math.min(t, 0.3) : t); m.pzT = now + (boss ? Math.min(t, 0.3) : t); if (boss) m.pzI = now + 3; if (!(m.biteT > now)) { m.biteT = now + 0.25; a.events.push({ type: t >= 1 ? "bite" : "toxic", x: m.x, y: m.y, size: t >= 1 ? 1 : 0.6 }); } };
@@ -398,10 +413,6 @@ export function ssHurt(a, m, dmg, T) {
   const key = ssKey(a); if (!key) return dmg; const s = st(a), p = a.hero, now = a.now, live = m && m.id !== undefined && m.hp > 0;
   const counter = (pw, crit) => { if (!live) return; const q = Math.hypot(m.x - p.x, m.y - p.y) || 1; if (q > 4) return; const c0 = a.ctx; a.ctx = { id: ++a.castN, w: 1, crit }; T.hit(a, m, pw, (m.x - p.x) / q, (m.y - p.y) / q); a.ctx = c0; a.events.push({ type: "slash", x: m.x, y: m.y - 0.4, size: 1.8, ang: Math.atan2(m.y - p.y, m.x - p.x) }); };
   if (key === "v0" && s.veil > now) { s.veil = 0; T.say(a, p.x, p.y - 1.8, "รับดาบ!", "#c9d3dc"); if (!(s.brkT > now) && s.chip < 5) s.chip++; a.events.push({ type: "clang", x: p.x + a.face.x * 0.6, y: p.y + a.face.y * 0.6, size: 1.1 }); counter(s.veilD || T.power(a, p), 0); return 0; }
-  if (key === "v2") {
-    if (s.veil > now) { s.veil = 0; T.say(a, p.x, p.y - 1.8, "ม่านดาบ!", "#c9b8ff"); counter(s.veilD || T.power(a, p), 1); return 0; }
-    if (formOn(a, key) && !(s.dgT > now)) { s.dgT = now + 1; T.say(a, p.x, p.y - 1.8, "พริ้ว!", "#c9b8ff"); counter(T.power(a, p), 0); return 0; }
-  }
   if (key === "v4" && formOn(a, key)) dmg = Math.round(dmg * 0.8);
   if (key === "L02") {
     if (s.immT > now) return 0;
@@ -414,7 +425,6 @@ export function ssHurt(a, m, dmg, T) {
 export function ssMods(a, m) {
   const key = a.hero && a.ss ? ssKey(a) : null; if (!key) return; const s = a.ss;
   if (key === "v1" && s.pl) m.atkSpd *= 1.4;
-  if (key === "v2") { const f = formOn(a, key) ? 3 : s.flow; if (f) { m.speed *= 1 + 0.08 * f; m.atkSpd *= 1 + 0.08 * f; } }
   if (key === "L03" && s.oathAtk > a.now) m.atk *= 1.25;
   if (key === "L05" && formOn(a, key)) m.speed *= 1.4;
   if (key === "s2") { const f = formOn(a, key) ? 5 : s.esT > a.now ? s.es || 0 : 0; if (f) { m.speed *= 1 + 0.05 * f; m.atkSpd *= 1 + 0.05 * f; } }
@@ -433,7 +443,8 @@ export function ssTick(a, dt, cds, T) {
   if (key === "s0" && s.vd < 3) { s.vdT += dt; if (s.vdT >= 4) { s.vdT = 0; s.vd++; } }
   if (key === "s2" && s.es && now > s.esT && !formOn(a, key)) s.es = 0;
   if (key === "s4") { if (!formOn(a, key)) { if (s.fExt) s.fExt = 0; if (a.calm > 3 && s.fz > 0) s.fz = Math.max(0, s.fz - 5 * dt); } }
-  if (key === "v2" && s.flow && now > s.flT) s.flow = 0;
+  if (key === "v2" && s.lc > 0 && now > s.lcT && !formOn(a, key)) s.lc = Math.max(0, s.lc - 8 * dt);
+  if (s.lst) { const q = s.lst; if (key !== "v2" || now > q.t) s.lst = null; else { q.tk -= dt; if (q.tk <= 0) { q.tk = 0.6; const L = a.monsters.filter(m => m.hp > 0 && !m.pyl && Math.hypot(m.x - p.x, m.y - p.y) < q.r); if (L.length) { const m = L[Math.floor(a.rand() * L.length)], c0 = a.ctx; a.ctx = { id: ++a.castN, w: 1 }; T.hit(a, m, q.d, 0, 0); a.ctx = c0; a.events.push({ type: "lbolt", x: m.x, y: m.y, size: 1 }); } } } }
   if (s.petal) { const q = s.petal; q.tk -= dt; if (q.tk <= 0) { q.tk = 0.22; const m = T.nearest(a, 2.3); if (m) { q.n--; const c0 = a.ctx; a.ctx = null; T.hit(a, m, q.d, 0, 0); a.ctx = c0; a.events.push({ type: "slash", x: m.x, y: m.y - 0.4, size: 1.2, ang: now * 7 }); } } if (q.n <= 0 || now > q.t) s.petal = null; }
   if (s.bs) { if (!(a.shield > 0)) { if (now < s.bs.t) { T.sweep(a, p.x, p.y, 3, s.bs.d); a.events.push({ type: "blast", x: p.x, y: p.y, size: 3 }); T.say(a, p.x, p.y - 2.2, "ระเบิดโลหิต!", "#ff5a6a"); } s.bs = null; } else if (now >= s.bs.t) s.bs = null; }
   if (key === "L01") { if (!formOn(a, key) && a.calm > 4 && s.heat > 0) s.heat = Math.max(0, s.heat - 3 * dt); if (s.fm === key && s.fT > 0 && s.fT <= now && s.fEnd) { const d = s.fEnd; s.fEnd = 0; s.heat = 0; T.sweep(a, p.x, p.y, 4, d); a.events.push({ type: "firestorm", x: p.x, y: p.y, size: 4 }); T.say(a, p.x, p.y - 2.4, "ดาวตกเพลิง!", "#ff8a3c"); } }
