@@ -62,7 +62,7 @@ export function dailyBrain(s, api) {
       if (!S.some(q => q.st === "build")) {
         if (eats && nf < (nat.pop >= 24 ? 2 : 1) && nat.wood >= F.wood + 40 && nat.gold >= F.gold + 60) command(s, { type: "shipBuild", nation: nat.id, kind: "fishing" });
         else if (nm < 1 && nat.pop >= 16 && nat.wood >= M.wood + 60 && nat.gold >= M.gold + 120 && s.nations.some(o => o.id !== nat.id && !o.dormant && s.buildings.some(b => b.nation === o.id && b.type === "port"))) command(s, { type: "shipBuild", nation: nat.id, kind: "merchant" });
-        else if (!S.some(q => q.kind === "warship") && nat.troops >= 2 && nat.pop >= 20 && nat.wood >= NAVAL.kinds.warship.wood + 80 && nat.gold >= NAVAL.kinds.warship.gold + 200 && (nat.iron || 0) >= NAVAL.kinds.warship.iron + 5) command(s, { type: "shipBuild", nation: nat.id, kind: "warship" });      // เรือรบ 1 ลำ เฝ้าน่านน้ำเอง (naval.js) ใช้ยกพลขึ้นบกตอนยกทัพ
+        else if (!S.some(q => q.kind === "warship") && nat.troops >= 2 && nat.adults >= 14 && nat.wood >= NAVAL.kinds.warship.wood + 80 && nat.gold >= NAVAL.kinds.warship.gold + 200 && (nat.iron || 0) >= NAVAL.kinds.warship.iron + 5) command(s, { type: "shipBuild", nation: nat.id, kind: "warship" });      // เรือรบ 1 ลำ เฝ้าน่านน้ำเอง (naval.js) ใช้ยกพลขึ้นบกตอนยกทัพ
       }
     }
     // ค้าทางเรือ (แทนกองเรือค้าเดิม): ประเทศที่ระบบคุมและมีท่าเรือ เปิดเส้นทางการค้าทางเรือ 1 เส้นไปเมืองที่มีท่าเรือใกล้สุด (รายได้ใกล้เคียงเรือค้าเดิม)

@@ -1,4 +1,4 @@
-// ที่มา: gonna5 src/art/ships.js · ปรับ import ยกความสว่าง และย้อมใบเรือเป็นสีชาติ (เรือประมง เรือสินค้า)
+// ที่มา: gonna5 src/art/ships.js · ปรับ import ยกความสว่าง และย้อมใบเรือเป็นสีชาติ (เรือประมง เรือสินค้า เรือรบ)
 // Ships painted in code with pixelfx: one parametric hull seen from the side with the deck tipped towards the camera,
 // lit from the top left in hard ramp steps like the buildings. Sheets face screen-right (flip for left); two columns
 // let the sails stir and the bow wave change. The origin is the waterline at mid-hull. (ไม่ใช่โค้ดจำลองโลก)
@@ -34,6 +34,10 @@ const KINDS = {
   merchant: {
     w: 44, h: 38, L: 30, D: 4.6, deck: 3.2, bow: 3.4, stern: 2, castle: [4, 0.32], cargo: true, flag: true,
     masts: [[0.38, 23, { type: 'square', w: 12, h: 12 }], [-0.25, 20, { type: 'square', w: 11, h: 10, stripe: true }]],
+  },
+  warship: {      // เรือรบ: ลำใหญ่ สามเสา ใบแถบแดง ช่องปืนใหญ่ 5 ช่อง ธงแดง
+    w: 52, h: 46, L: 37, D: 6.4, deck: 3.6, bow: 4, stern: 2.4, castle: [5, 0.34], ports: 5, flag: true,
+    masts: [[0.45, 25, { type: 'square', w: 13, h: 12, stripe: true }], [-0.05, 30, { type: 'square', w: 15, h: 14, stripe: true }], [-0.55, 21, { type: 'lateen', w: 9, h: 11 }]],
   },
 };
 
@@ -194,7 +198,7 @@ const cache = new Map();
 /** ภาพเรือ kind ใบเรือสี color: { cv (SHIP_COLS เฟรมเรียงแนวนอน), fw, fh, ox, oy } */
 export function shipArt(kind, color) {
   const key = kind + color; let a = cache.get(key); if (a) return a;
-  const K0 = C; C = { ...C, sail: sailOf(color), red: sailOf(color).slice(0, 4) };
+  const K0 = C; C = kind === 'warship' ? { ...C, sail: sailOf(color), red: ramp(['#3a0c0c', '#5c1414', '#801d1b', '#a32722']) } : { ...C, sail: sailOf(color), red: sailOf(color).slice(0, 4) };      // เรือรบ: ใบสีชาติคาดแถบแดง
   try {
     const [fw, fh] = shipSize(kind), [ox, oy] = shipOrigin(kind), w = fw * SHIP_COLS, rgba = new Uint8ClampedArray(w * fh * 4);
     for (let col = 0; col < SHIP_COLS; col++) { const f = shipFrame(kind, col); for (let y = 0; y < fh; y++) rgba.set(f.subarray(y * fw * 4, (y + 1) * fw * 4), (y * w + col * fw) * 4); }

@@ -27,7 +27,7 @@ export const NAVAL = {
   trade: { goods: ["wood", "stone", "food", "iron", "tools"], keep: 0.5, quay: 60, rest: 360, partner: 1.2, reserve: 50, wait: 3 * DAY },
   // เรือรบ: ตรวจระยะทุก every นาที · ปืนใหญ่ยิงไกล range ช่อง แรง dmg ต่อกระบอกต่อชุด · เรือเฝ้าน่านน้ำเห็นศัตรูในรัศมี sight รอบท่า ออกลาดตระเวนวันละรอบ
   // เป็นศัตรู = ความสัมพันธ์ ≤ hostile หรือเพิ่งรบกันทางเรือใน flag นาที (ไม่ใช่คู่สนธิสัญญา/เจ้ากับเมืองขึ้น) · จอดท่าซ่อมวันละ repair · เรือที่ยึดได้เหลือพลังชีวิต prize
-  war: { every: 10, range: 6, dmg: 9, sight: 14, patrol: 9, patrolAt: 8, hostile: -40, flag: 3 * DAY, repair: 25, prize: 0.3,
+  war: { every: 10, range: 6, dmg: 9, sight: 24, patrol: 9, patrolAt: 8, hostile: -40, flag: 3 * DAY, repair: 25, prize: 0.3,
     bombard: { dmg: 8, range: 7, time: 360, rel: -25, tower: 6 },      // ยิงอาคาร 8 ต่อกระบอกต่อชุด นานสุด 6 ชั่วโมง หอคอยในระยะยิงสวน 6 ต่อหอ (นับไม่เกิน 2 หอ)
     landing: { reach: 40, rel: -40 } },                                // ชายหาดต้องห่างเมืองหลวงเป้าหมายไม่เกิน reach ช่อง
   sea: { cap: 400000, near: 30000 },  // จำนวนช่องที่ A* ค้นได้มากสุด: เส้นทางค้าไกล · เส้นทางใกล้ท่า
@@ -566,7 +566,9 @@ function arriveWar(s, sh, api) {
 // เรือรบที่จอดเฝ้าน่านน้ำ: ออกลาดตระเวนรอบท่าวันละรอบ (ลูกเรือลงเรือช่วงสั้น ๆ)
 const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 function thinkWar(s, sh, hour, api) {
-  const W = NAVAL.war; if (!sh.guard || sh.wait > s.t || sh.rest > s.t || sh.home < 0 || hour !== W.patrolAt) return;
+  const W = NAVAL.war;
+  if (sh.plan) { if (s.t >= sh.plan.t) runPlan(s, sh, api); return; }
+  if (!sh.guard || sh.wait > s.t || sh.rest > s.t || sh.home < 0 || hour !== W.patrolAt) return;
   const day = Math.floor(s.t / DAY); if (sh.pday === day) return; sh.pday = day;
   if (shipHp(sh) * 2 < shipMax(sh)) return;
   const n = s.world.n, tile = s.world.tile, hx = sh.home % n, hy = (sh.home / n) | 0, sea = seaId(s, sh.home);
@@ -628,17 +630,17 @@ function volley(s, sh, api) {
   if (broke) { sh.task.wrecked = (sh.task.wrecked || 0) + 1; api.news(s, tgt, "war", `${BUILD[best.kind] ? BUILD[best.kind].name : "อาคาร"}ถูกปืนใหญ่เรือรบของ${nat.name}ยิงพัง (ซ่อมฟรีได้)`, best.x, best.y, "อาคารพัง", "bad"); }
   if (towers) { s.events.push({ type: "cannon", x: best.x + 0.5, y: best.y + 0.5, tx: x + 0.5, ty: y + 0.5 }); hitShip(s, sh, Math.min(towers, 2) * B.tower, tgt.id, api); }
 }
-// ทุก 10 นาที: จัดเรือลงตาราง 16 ช่อง แล้วให้เรือรบยิงเรือศัตรูในระยะ · เรือเฝ้าน่านน้ำออกสกัด/ไล่ตาม · เรือที่ยิงถล่มยิงหนึ่งชุด
+// ทุก 10 นาที: จัดเรือลงตาราง 32 ช่อง แล้วให้เรือรบยิงเรือศัตรูในระยะ · เรือเฝ้าน่านน้ำออกสกัด/ไล่ตาม · เรือที่ยิงถล่มยิงหนึ่งชุด
 function warTick(s, api) {
   const N = s.realm.navy; let any = false;
   for (const sh of N.ships) if (sh.kind === "warship" && sh.st !== "build") { any = true; break; }
   if (!any) return;
   const n = s.world.n, W = NAVAL.war, grid = new Map(), H = {};
-  for (const sh of N.ships) { if (sh.st === "build" || sh.i < 0) continue; const k = (((sh.i / n) | 0) >> 4) * 4096 + ((sh.i % n) >> 4); let g = grid.get(k); if (!g) grid.set(k, g = []); g.push(sh); }
+  for (const sh of N.ships) { if (sh.st === "build" || sh.i < 0) continue; const k = (((sh.i / n) | 0) >> 5) * 4096 + ((sh.i % n) >> 5); let g = grid.get(k); if (!g) grid.set(k, g = []); g.push(sh); }
   const foeOf = (a, b) => { const k = a * 7 + b; return H[k] === undefined ? (H[k] = hostile(s, a, b)) : H[k]; };
   const d2 = (i, j) => { const dx = i % n - j % n, dy = ((i / n) | 0) - ((j / n) | 0); return dx * dx + dy * dy; };
-  // เรือศัตรูของประเทศ me ที่ใกล้ช่อง i ที่สุดภายในรัศมี r (≤ 16) · เสมอกันเลือกรหัสเรือน้อยกว่า
-  const nearest = (me, i, r) => { const cx = (i % n) >> 4, cy = ((i / n) | 0) >> 4; let best = null, bd = r * r;
+  // เรือศัตรูของประเทศ me ที่ใกล้ช่อง i ที่สุดภายในรัศมี r (≤ 32) · เสมอกันเลือกรหัสเรือน้อยกว่า
+  const nearest = (me, i, r) => { const cx = (i % n) >> 5, cy = ((i / n) | 0) >> 5; let best = null, bd = r * r;
     for (let gy = cy - 1; gy <= cy + 1; gy++) for (let gx = cx - 1; gx <= cx + 1; gx++) { const g = grid.get(gy * 4096 + gx); if (!g) continue;
       for (const o of g) { if (o.dead || o.nat === me) continue; const d = d2(o.i, i); if (d > bd || (d === bd && best && best.id < o.id) || !foeOf(me, o.nat)) continue; bd = d; best = o; } }
     return best; };
@@ -680,6 +682,14 @@ export function seaAttack(s, a, b, api) {
   if ((Math.floor(s.t / DAY) + a * 3 + b) % 3 === 0) return null;
   const dx = nat.cx - tgt.cx, dy = nat.cy - tgt.cy, far = dx * dx + dy * dy > 200 * 200;
   if (!far && !s.buildings.some(q => q.nation === b && !q.broken && q.type !== "gone" && (q.kind === "wall" || isFence(q.type)))) return null;
-  const r = api.command(s, { type: "shipLand", nation: a, ship: sh.id, target: b, count: Math.min(nat.troops, NAVAL.kinds.warship.troops) });
-  return r && r.ok ? r : null;
+  if (allied(s, a, b) || bound(s, a, b) || s.beasts.some(q => q.from === a) || !beachFor(s, sh.i, tgt)) return null;
+  sh.plan = { to: b, t: s.t + NAVAL.war.patrolAt * 60 };      // การตัดสินใจรายวันเกิดตอนเที่ยงคืน (ลูกเรือหลับ): ออกเรือตอน 08:00
+  return { ok: true, planned: true };
+}
+// ถึงเวลาตามแผนของ AI: ออกเรือยกพลขึ้นบก ออกไม่ได้ (ลูกเรือ/เสบียง/เส้นทาง) ก็เดินทัพทางบกตามเดิม
+function runPlan(s, sh, api) {
+  const pl = sh.plan, nat = s.nations[sh.nat]; delete sh.plan;
+  if (nat.player || nat.troops < 1 || s.beasts.some(q => q.from === nat.id)) return;
+  const r = api.command(s, { type: "shipLand", nation: nat.id, ship: sh.id, target: pl.to, count: Math.min(nat.troops, NAVAL.kinds[sh.kind].troops) });
+  if (!r || !r.ok) api.command(s, { type: "attack", nation: nat.id, target: pl.to });
 }

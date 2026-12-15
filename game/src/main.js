@@ -40,7 +40,7 @@ import * as RUNE_FX from "../vendor/pixelfx/fx/pickups/rune-stone.js";
 import * as BR from "./bossrune.js";
 import * as SOLD from "./soldier.js";
 import { paint } from "./art.js";
-import { NAVAL, SHIP_ST, shipsOf, berth as shipBerth, shipPrice, canTrade, hasMerchant } from "./naval.js";
+import { NAVAL, SHIP_ST, shipsOf, berth as shipBerth, shipPrice, canTrade, hasMerchant, shipHp, shipMax } from "./naval.js";
 import { shipArt, SHIP_COLS } from "./g5/ships.js";
 import { peril, cursed, pillars, GATE_RANKS, GATE_COLORS, gateLvl, gateMobs, gateNeed, GATE_T, GATE_LIVE, GATE_ZONE_R, GATE_MOB_X, GATE_BOSS_DMG, GATE_RED_X, GATE_BOSS_HP, GATE_NODES, GATE_MINE_T, GATE_MINE_SOL, GATE_MINE_CIT, GATE_CIT_MAX, GATE_CIT_HP, gateStones, gateLeft, stonePrice, gateGold, gateEss, gateRep, gateGems, gateName, GATE_SETS, GATE_DAYS, PILLAR_R, CURSE_START, GATE_MOBS, DEEP_K } from "./peril.js";
 import { runs, partyHp, runName, RAIDS, RAID_MIN, RAID_HP, EVENT, EVENT_HP, EVENT_HIT } from "./party.js";
@@ -371,6 +371,7 @@ function draw(c) {
     if (!act.hero) for (const m of sim.beasts) if (m.dg === undefined && vis(m.x, m.y, 2) && watched(m.x | 0, m.y | 0)) ents.push({ y: m.y, m });
     for (const cv of sim.caravans) if (vis(cv.x, cv.y, 2) && watched(cv.x | 0, cv.y | 0)) ents.push({ y: cv.y, cv });
     for (const sh of navyShips()) { const q = shipPos(sh); if (vis(q.x, q.y, 3) && (sh.nat === me || watched(q.x | 0, q.y | 0))) ents.push({ y: q.y, ship: sh, q }); }
+    for (const w of wrecks) if (vis(w.x, w.y, 3)) ents.push({ y: w.y, wreck: w });
     ents.sort((a, b) => a.y - b.y);
     const walk = Math.floor(performance.now() / 220) % 2;
     for (const e of ents) {
@@ -378,6 +379,7 @@ function draw(c) {
       else if (e.m) drawMonster(e.m, e.ally);
       else if (e.cv) drawCaravan(e.cv, e.envoy);
       else if (e.ship) drawShip(e.ship, e.q);
+      else if (e.wreck) drawWreck(e.wreck);
       else if (e.nat) { const a = g5(g5Hall(e.nat.clv), e.nat.color); if (a) g5put(a, e.nat.cx + 0.5, e.nat.cy + 1.1, true); else lit(stamp(art.nations[e.nat.id].castle, 0, CASTLE.w, e.nat.cx + 0.5, e.nat.cy + 1.6), CASTLE.win);  torch("capital", e.nat.cx, e.nat.cy, e.nat.id); }
       else {
         const b = e.b, A = art.nations[b.nation]; ruinNow = !!b.broken;
@@ -397,6 +399,7 @@ function draw(c) {
         if (!b.broken && (b.type !== "house" || !town || town.awake.has(b.id))) torch(b.type, b.x, b.y, b.id);
       }
     }
+    drawShots();
   }
 
   if (detail) canopy(ents, season, k);              // ร่มไม้: ต้นไม้ที่อยู่หน้าตัวละครคลุมทับแบบจาง ๆ ตัวละครเห็นลาง ๆ ใต้ร่มไม้
@@ -812,13 +815,13 @@ function drawCaravan(c, envoy) {                  // เกวียนสิน
 const navyShips = () => (sim.realm && sim.realm.navy ? sim.realm.navy.ships.filter(q => q.st !== "build" && q.i >= 0) : []);
 function shipPos(sh) {
   let x = sh.i % n + 0.5, y = ((sh.i / n) | 0) + 0.5;
-  if ((sh.st === "out" || sh.st === "back") && sh.pi < sh.path.length) { const j = sh.path[sh.pi], jx = j % n + 0.5, jy = ((j / n) | 0) + 0.5, f = Math.min(1, sh.acc / (jx !== x && jy !== y ? 1.41 : 1)); x += (jx - x) * f; y += (jy - y) * f; }
+  if ((sh.st === "out" || sh.st === "back" || sh.st === "hunt") && sh.pi < sh.path.length) { const j = sh.path[sh.pi], jx = j % n + 0.5, jy = ((j / n) | 0) + 0.5, f = Math.min(1, sh.acc / (jx !== x && jy !== y ? 1.41 : 1)); x += (jx - x) * f; y += (jy - y) * f; }
   else if (sh.st === "moor") { const k = shipsOf(sim, sh.nat).filter(q => q.st === "moor" && q.i === sh.i).indexOf(sh); x += (k % 3) * 0.9 - 0.9 * (k > 0 ? 1 : 0); y += Math.floor(k / 3) * 0.6; }   // จอดหลายลำที่เดียวกัน: เรียงกัน
   return smooth("ship" + sh.id, x, y, Math.max(80, NAVAL.every * 1000 / Math.max(0.05, speed)));
 }
 function shipNear(wx, wy, reach) { let best = null, bd = Math.max(1.2, reach); for (const sh of navyShips()) { const q = shipPos(sh), d = Math.hypot(q.x - wx, q.y - 0.4 - wy); if (d < bd && (sh.nat === me || watched(q.x | 0, q.y | 0))) { bd = d; best = sh; } } return best ? (best.port >= 0 && sim.buildings[best.port] && sim.buildings[best.port].type !== "gone" ? best.port : best.yard) : null; }
 function drawShip(sh, q) {                           // ภาพเรือแบบ gonna5 ใบเรือสีชาติ หันตามทิศที่แล่น โคลงตามคลื่น มีฟองท้ายเรือตอนแล่น
-  const a = shipArt(sh.kind, sim.nations[sh.nat].color), now = performance.now(), k = cam.s / 16, moving = sh.st === "out" || sh.st === "back";
+  const a = shipArt(sh.kind, sim.nations[sh.nat].color), now = performance.now(), k = cam.s / 16, moving = sh.st === "out" || sh.st === "back" || (sh.st === "hunt" && sh.pi < sh.path.length);
   const bob = Math.sin(now / 650 + sh.id * 1.7) * (moving ? 0.9 : 0.5) * k, col = Math.floor(now / 520 + sh.id) % SHIP_COLS;
   const x = Math.round(cam.x + q.x * cam.s), y = Math.round(cam.y + (q.y + 0.25) * cam.s + bob), w = a.fw * k, h = a.fh * k, flip = sh.dir < 0;
   if (moving) {                                      // ร่องคลื่นท้ายเรือ
@@ -828,26 +831,91 @@ function drawShip(sh, q) {                           // ภาพเรือแ
   }
   ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
   ctx.drawImage(a.cv, col * a.fw, 0, a.fw, a.fh, Math.round(-a.ox * k), Math.round(-a.oy * k), Math.round(w), Math.round(h)); ctx.restore();
+  const fire = shipFire.get(sh.id), ft = fire ? now - fire.t : 1e9;
+  if (ft < 900) {                                    // ปืนใหญ่ยิง: แสงวาบที่ปากกระบอกแล้วควันลอยจาง
+    const d = fire.dir, mx = x + d * a.fw * 0.2 * k, my = y - a.fh * 0.2 * k;
+    if (ft < 140) { ctx.fillStyle = "#fff3b0"; ctx.fillRect(mx - 2 * k, my - 2 * k, 5 * k, 4 * k); ctx.fillStyle = "#ffb23e"; ctx.fillRect(mx + d * 3 * k - k, my - k, 4 * k, 2 * k); }
+    const f = ft / 900; ctx.fillStyle = "#d9d4c8";
+    for (let i = 0; i < 4; i++) { const r = (2 + i * 0.8 + f * 4) * k; ctx.globalAlpha = Math.max(0, 0.7 - f * 0.8) * (1 - i * 0.15); ctx.fillRect(Math.round(mx + d * (i * 2.5 + f * 7) * k - r / 2), Math.round(my - (i * 1.6 + f * 9) * k - r / 2), Math.round(r), Math.round(r)); }
+    ctx.globalAlpha = 1;
+  }
+  const hp = shipHp(sh), hm = shipMax(sh);
+  if (hp < hm) { const bw = 26 * k, bx = Math.round(x - bw / 2), by = Math.round(y - a.oy * k - 6 * k), f = Math.max(0, hp / hm); ctx.fillStyle = "rgba(0,0,0,.65)"; ctx.fillRect(bx - k, by - k, bw + 2 * k, 4 * k); ctx.fillStyle = f > 0.5 ? "#6fcf5f" : f > 0.25 ? "#e8c04a" : "#e0503c"; ctx.fillRect(bx, by, Math.round(bw * f), 2 * k); }
+  if (sh.army && sh.army.length && (sh.nat === me || cam.s >= 14)) { ctx.fillStyle = "#c9ccd4"; for (let i = 0; i < Math.min(8, sh.army.length); i++) ctx.fillRect(Math.round(x + (i - Math.min(8, sh.army.length) / 2) * 3 * k), Math.round(y - a.fh * 0.36 * k), Math.round(2 * k), Math.round(3 * k)); }      // หมวกทหารบนดาดฟ้า
   if (sel && sel.kind === "building" && (sel.id === sh.port || sel.id === sh.yard) && sh.nat === me) { ctx.font = `600 ${11 * dpr}px 'Sarabun',system-ui,sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)"; const t = `${sh.name} · ${shipState(sh)}`; ctx.strokeText(t, x, y - a.oy * k - 3 * dpr); ctx.fillStyle = "#f2ead6"; ctx.fillText(t, x, y - a.oy * k - 3 * dpr); }
 }
-const shipState = sh => sh.st === "build" ? `กำลังต่อ ${Math.floor(sh.prog / NAVAL.kinds[sh.kind].work * 100)}%` : sh.st === "out" && sh.to >= 0 ? `กำลังแล่นไปขายของที่${sim.nations[sh.to].name}` : sh.st === "out" ? "กำลังแล่นไปจุดจับปลา" : sh.st === "quay" ? `เทียบท่า${sim.nations[sh.to] ? sim.nations[sh.to].name : ""} ขายของ` : SHIP_ST[sh.st];
+// ปืนใหญ่เรือรบ (naval.js ส่งเหตุการณ์ cannon / sink): แสงวาบและควันที่เรือ ลูกปืนใหญ่ลอยโค้งไปตก เรือที่จมเอียงแล้วค่อย ๆ จมหาย
+const shipFire = new Map(), shots = [], wrecks = [];
+function drawShots() {
+  const now = performance.now(), k = cam.s / 16;
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const q = shots[i], f = (now - q.t) / 520;
+    if (f >= 1) { shots.splice(i, 1); if (!act.cave) { fxl.spawn("hit", q.tx, q.ty - 0.2, 0.6, 0); if (sim.world.tile[(q.ty | 0) * n + (q.tx | 0)] <= 1) fxl.burst(q.tx, q.ty); } continue; }
+    const x = q.x + (q.tx - q.x) * f, y = q.y + (q.ty - q.y) * f - Math.sin(f * Math.PI) * 1.4 - 0.5, r = Math.max(2, Math.round(2 * k));
+    ctx.fillStyle = "#16171a"; ctx.fillRect(Math.round(cam.x + x * cam.s - r / 2), Math.round(cam.y + y * cam.s - r / 2), r, r);
+    ctx.fillStyle = "rgba(217,212,200,.5)"; ctx.fillRect(Math.round(cam.x + (x - (q.tx - q.x) * 0.04) * cam.s - r / 2), Math.round(cam.y + (y + 0.05) * cam.s - r / 2), r, r);
+  }
+  for (let i = wrecks.length - 1; i >= 0; i--) if (now - wrecks[i].t > 3200) wrecks.splice(i, 1);
+}
+function drawWreck(w) {
+  const f = Math.min(1, (performance.now() - w.t) / 3200), a = shipArt(w.kind, sim.nations[w.nat].color), k = cam.s / 16, x = Math.round(cam.x + w.x * cam.s), y = Math.round(cam.y + (w.y + 0.25) * cam.s);
+  ctx.save(); ctx.beginPath(); ctx.rect(x - a.fw * k, y - a.fh * k * 1.5, a.fw * k * 2, a.fh * k * 1.5 + k); ctx.clip();      // ส่วนที่จมใต้ผิวน้ำถูกตัดออก
+  ctx.translate(x, y + f * a.fh * 0.75 * k); ctx.rotate((w.dir < 0 ? -1 : 1) * f * 0.5); if (w.dir < 0) ctx.scale(-1, 1);
+  ctx.globalAlpha = 1 - f * f * 0.5; ctx.drawImage(a.cv, 0, 0, a.fw, a.fh, Math.round(-a.ox * k), Math.round(-a.oy * k), Math.round(a.fw * k), Math.round(a.fh * k)); ctx.restore(); ctx.globalAlpha = 1;
+  ctx.fillStyle = "rgba(225,240,245,.7)";
+  for (let i = 0; i < 6; i++) { const ph = (performance.now() / 260 + i * 1.7) % 3, bx = x + Math.sin(i * 2.4) * a.fw * 0.3 * k; ctx.globalAlpha = Math.max(0, 0.7 - ph / 3) * (1 - f * 0.4); ctx.fillRect(Math.round(bx), Math.round(y - ph * 3 * k), Math.round(2 * k), Math.round(2 * k)); }
+  ctx.globalAlpha = 1;
+}
+const natName = id => (sim.nations[id] ? sim.nations[id].name : "");
+function warState(sh) {                              // สถานะเรือรบ: เฝ้าน่านน้ำ ยกพลขึ้นบก ยิงถล่ม สกัดเรือ ขนของกลับ
+  const tk = sh.task, k = sh.army ? sh.army.length : 0, c = sh.cargo || {}, got = Math.floor((c.food || 0) + (c.wood || 0) + (c.gold || 0));
+  if (sh.st === "moor") return sh.guard ? "เฝ้าน่านน้ำอยู่ที่ท่า" : "จอดอยู่ที่ท่า";
+  if (sh.st === "hunt") { const q = sim.realm.navy.ships.find(o => o.id === sh.prey); return q ? `ออกสกัด${NAVAL.kinds[q.kind].name}ของ${natName(q.nat)}` : SHIP_ST.hunt; }
+  if (sh.st === "out" && tk && tk.k === "land") return `แล่นไปยกพลขึ้นบกที่${natName(tk.to)} พร้อมทหาร ${k} หน่วย`;
+  if (sh.st === "out" && tk && tk.k === "bomb") return `แล่นไปยิงถล่มชายฝั่ง${natName(tk.to)}`;
+  if (sh.st === "out") return "ลาดตระเวนรอบท่า";
+  if (sh.st === "land") return `ทอดสมอที่ชายฝั่ง${natName(tk.to)} รอทหาร ${sim.beasts.filter(b => b.ship === sh.id).length} หน่วยที่ขึ้นบก${got ? ` · ของบนเรือ ${got}` : ""}`;
+  if (sh.st === "bomb") return `กำลังยิงถล่มชายฝั่ง${natName(tk.to)} (${tk.hits || 0} ชุด)`;
+  return k || got ? `แล่นกลับ${k ? `พร้อมทหาร ${k} หน่วย` : ""}${got ? `${k ? "และ" : "พร้อม"}ของที่ปล้นได้ ${got}` : ""}` : SHIP_ST.back;
+}
+const shipState = sh => sh.st !== "build" && sh.kind === "warship" ? warState(sh) : sh.st === "build" ? `กำลังต่อ ${Math.floor(sh.prog / NAVAL.kinds[sh.kind].work * 100)}%` : sh.st === "out" && sh.to >= 0 ? `กำลังแล่นไปขายของที่${sim.nations[sh.to].name}` : sh.st === "out" ? "กำลังแล่นไปจุดจับปลา" : sh.st === "quay" ? `เทียบท่า${sim.nations[sh.to] ? sim.nations[sh.to].name : ""} ขายของ` : SHIP_ST[sh.st];
 // แผงเรือในการ์ดท่าเรือ/อู่ต่อเรือ: รายการเรือ สถานะ ของบนเรือ เสบียง และปุ่มคำสั่ง
 function shipRows(nat, st) {
   const list = shipsOf(sim, nat.id); if (!list.length) return st("กองเรือ", "ยังไม่มีเรือ · สร้างอู่ต่อเรือแล้วสั่งต่อเรือที่การ์ดอู่", null, true);
-  return list.map(sh => { const D = NAVAL.kinds[sh.kind], crew = sim.people.filter(p => p.sea === sh.id).length, cargo = Object.entries(sh.cargo || {}).map(([g, v]) => `${GOODS[g].name} ${v}`).join(" ");
+  return list.map(sh => { const D = NAVAL.kinds[sh.kind], crew = sim.people.filter(p => p.sea === sh.id).length, cargo = Object.entries(sh.cargo || {}).filter(([, v]) => v >= 1).map(([g, v]) => `${GOODS[g] ? GOODS[g].name : g === "gold" ? "ทอง" : g} ${Math.floor(v)}`).join(" ");
+    if (sh.kind === "warship") return st(`${D.name} "${sh.name}"`, [shipState(sh), sh.st !== "build" ? `ตัวเรือ ${Math.ceil(shipHp(sh))}/${D.hp}` : "", sh.st !== "build" && sh.st !== "moor" ? `ลูกเรือ ${crew}/${D.crew} · เสบียง ${Math.floor(sh.sup)}` : "", sh.army && sh.army.length ? `ทหารบนเรือ ${sh.army.length}/${D.troops}` : "", cargo ? `ของที่ปล้นได้ ${cargo}` : "",
+      sh.st !== "build" ? (sh.guard ? "เฝ้าน่านน้ำ: เปิด" : "เฝ้าน่านน้ำ: ปิด") : "", sh.sunk ? `จม/ยึดเรือศัตรู ${sh.sunk} ลำ` : "", sh.looted ? `ปล้นได้รวม ${sh.looted}` : ""].filter(Boolean).join(" · "), null, true);
     const bits = [shipState(sh), sh.st !== "build" && sh.st !== "moor" ? `ลูกเรือ ${crew}/${D.crew} · เสบียง ${Math.floor(sh.sup)}` : "", sh.load ? `ปลา ${sh.load}/${D.hold}` : "", cargo ? `บรรทุก ${cargo}` : "", sh.gold ? `ทองขาย ${sh.gold}` : "",
       sh.st !== "build" ? (sh.auto ? "อัตโนมัติ" : "รอคำสั่ง") : "", sh.kind === "fishing" && sh.caught ? `จับได้รวม ${sh.caught}` : "", sh.kind === "merchant" && sh.earned ? `ค้าได้รวม ${sh.earned} ทอง` : "", sh.kind === "merchant" && sh.last && sh.last.to >= 0 && sim.nations[sh.last.to] ? `ล่าสุด ${sim.nations[sh.last.to].name} +${sh.last.gold}` : ""].filter(Boolean);
     return st(`${D.name} "${sh.name}"`, bits.join(" · "), null, true); }).join("");
 }
+// คำสั่งเรือรบ: เฝ้าน่านน้ำ ยกพลขึ้นบก (เลือกเมือง แล้วเลือกจำนวนทหาร) ยิงถล่มชายฝั่ง เรียกกลับ
+function warOpts(sh, D, opts, done) {
+  const nat = sim.nations[me], W = NAVAL.war, moor = sh.st === "moor";
+  const foes = fn => sim.nations.filter(o => o.id !== me && !o.dormant).map(o => { const pal = allied(sim, me, o.id), bd = bound(sim, me, o.id), k = counter(me, o.id);
+    return { html: `<b>${o.name}</b><span>${pal ? "มีสนธิสัญญากันอยู่ ต้องฉีกก่อน" : bd ? "เจ้าประเทศราชกับเมืองขึ้นตีกันไม่ได้" : `ความสัมพันธ์ ${relOf(sim, me, o.id)}${k > 1 ? " · ได้เปรียบสาย" : k < 1 ? " · เสียเปรียบสาย" : ""}`}</span>`, off: pal || bd, cls: "bad", fn: () => fn(o) }; });
+  opts.push({ html: `<b>เฝ้าน่านน้ำ: ${sh.guard ? "เปิด" : "ปิด"}</b><span>เปิดไว้ ลาดตระเวนรอบท่าทุกเช้า ยิงและออกสกัดเรือของประเทศศัตรูที่เข้ามาใน ${W.sight} ช่องรอบท่า (ศัตรู = ความสัมพันธ์ ${W.hostile} ลงไป หรือกำลังรบกัน ไม่ยิงคู่สนธิสัญญา)</span>`, fn: () => order({ type: "shipGuard", nation: me, ship: sh.id, on: !sh.guard }, r => done({ ...r, msg: r.on ? `"${sh.name}" เฝ้าน่านน้ำแล้ว` : `"${sh.name}" เลิกเฝ้าน่านน้ำ` })) });
+  if (moor) {
+    const cap = Math.min(nat.troops, D.troops), away = sim.beasts.some(q => q.from === me) || shipsOf(sim, me).some(q => q.army && q.army.length);
+    opts.push({ html: `<b>ยกพลขึ้นบก</b><span>ขน${PATHS[me].unit.name}ไม่เกิน ${D.troops} หน่วยไปขึ้นฝั่งใกล้เมืองหลวงของเป้าหมาย ข้ามการเดินทัพทางบก สู้และปล้นเหมือนยกทัพ ของขนกลับทางเรือ (ความสัมพันธ์ ${W.landing.rel}) เรือจมทหารบนเรือสูญ</span>`, cls: "bad", off: nat.troops < 1 || away,
+      fn: () => choose(`ยกพลขึ้นบก: "${sh.name}"`, nat.troops < 1 ? "ยังไม่มีหน่วยพิเศษ" : "เลือกเมืองที่จะยกพลขึ้นบก (ต้องมีชายฝั่งที่เรือไปถึง ห่างเมืองหลวงไม่เกิน " + W.landing.reach + " ช่อง)", foes(o =>
+        choose(`ยกพลขึ้นบกที่${o.name}`, `มี${PATHS[me].unit.name} ${nat.troops} หน่วย เรือบรรทุกได้ ${D.troops} หน่วย`, [...new Set([cap, Math.ceil(cap / 2), 1])].filter(c => c >= 1).map(c => ({ html: `<b>ส่ง ${c} หน่วย</b><span>${c === cap ? "เต็มกำลังที่ขนได้" : c === 1 ? "หยั่งเชิง" : "ครึ่งหนึ่ง เหลือไว้เฝ้าเมือง"}</span>`, cls: "bad",
+          fn: () => order({ type: "shipLand", nation: me, ship: sh.id, target: o.id, count: c }, r => done({ ...r, msg: `"${sh.name}" ออกเรือไปยกพลขึ้นบกที่${o.name} ทหาร ${c} หน่วย ถึงในราว ${r.hours} ชั่วโมง` })) })), () => {})), () => {}) });
+    opts.push({ html: `<b>ยิงถล่มชายฝั่ง</b><span>ปืนใหญ่ ${D.cannons} กระบอกยิงสิ่งก่อสร้าง รั้ว และท่าเรือของเป้าหมายในระยะ ${W.bombard.range} ช่องจากน้ำ นานสุด ${W.bombard.time / 60} ชั่วโมง หอคอยยิงสวนได้ (ความสัมพันธ์ ${W.bombard.rel})</span>`, cls: "bad",
+      fn: () => choose(`ยิงถล่มชายฝั่ง: "${sh.name}"`, "เลือกเมืองเป้าหมาย", foes(o => order({ type: "shipBombard", nation: me, ship: sh.id, target: o.id }, r => done({ ...r, msg: `"${sh.name}" ออกเรือไปยิงถล่มชายฝั่ง${o.name} ถึงในราว ${r.hours} ชั่วโมง` }))), () => {}) });
+  } else if (sh.st !== "back") opts.push({ html: `<b>${sh.st === "land" ? "เรียกทหารกลับขึ้นเรือ" : "เรียกกลับท่า"}</b><span>${sh.st === "land" ? "ทหารที่ขึ้นบกถอยกลับขึ้นเรือทันที แล้วเรือแล่นกลับ" : "หยุดภารกิจแล้วแล่นกลับ"}</span>`, cls: "bad", fn: () => order({ type: "shipRecall", nation: me, ship: sh.id }, r => done({ ...r, msg: r.embark ? "สั่งถอยทัพกลับขึ้นเรือแล้ว" : `"${sh.name}" กำลังแล่นกลับท่า` })) });
+  opts.push({ html: "<b>ดูเรือ</b><span>เลื่อนจอไปที่เรือ</span>", fn: () => { const q = shipPos(sh); lookAt(Math.floor(q.x), Math.floor(q.y)); } });
+}
 function shipActs(b, acts) {
   const nat = sim.nations[me], list = shipsOf(sim, me), done = r => { toast(r.ok ? r.msg : r.error, r.ok ? "good" : "bad"); renderCard(true); };
   if (b.type === "shipyard" && b.type !== "site") { acts.push({ lab: "สั่งต่อเรือ" });
-    for (const [k, D] of Object.entries(NAVAL.kinds)) acts.push({ label: `ต่อ${D.name} · ไม้ ${D.wood} ทอง ${D.gold}`, icon: k === "fishing" ? "boat" : "ship", cls: "go", off: list.length >= NAVAL.max ? `เรือครบ ${NAVAL.max} ลำ` : b.broken ? "อู่พัง" : lack({ wood: D.wood, gold: D.gold }),
-      fn: () => order({ type: "shipBuild", nation: me, kind: k }, r => done({ ...r, msg: `สั่งต่อ${D.name} "${r.name}" แล้ว ช่างต่อเรือจะมาช่วยกันต่อที่อู่ (ลูกเรือ ${D.crew} คน ความจุ ${D.hold})` })) }); }
+    for (const [k, D] of Object.entries(NAVAL.kinds)) acts.push({ label: `ต่อ${D.name} · ไม้ ${D.wood} ทอง ${D.gold}${D.iron ? ` เหล็ก ${D.iron}` : ""}`, icon: k === "fishing" ? "boat" : k === "warship" ? "warship" : "ship", cls: "go", off: list.length >= NAVAL.max ? `เรือครบ ${NAVAL.max} ลำ` : b.broken ? "อู่พัง" : lack({ wood: D.wood, gold: D.gold, iron: D.iron || 0 }),
+      fn: () => order({ type: "shipBuild", nation: me, kind: k }, r => done({ ...r, msg: `สั่งต่อ${D.name} "${r.name}" แล้ว ช่างต่อเรือจะมาช่วยกันต่อที่อู่ (ลูกเรือ ${D.crew} คน ${k === "warship" ? `ปืนใหญ่ ${D.cannons} กระบอก บรรทุกทหาร ${D.troops} หน่วย` : `ความจุ ${D.hold}`})` })) }); }
   if (list.length) acts.push({ lab: "คำสั่งเรือ" });
   for (const sh of list) {
     const D = NAVAL.kinds[sh.kind], opts = [];
     if (sh.st === "build") opts.push({ html: `<b>ยกเลิกการต่อ</b><span>${sh.prog > 0 ? "เริ่มต่อแล้ว คืนของครึ่งหนึ่ง" : "ยังไม่เริ่ม คืนของเต็ม"}</span>`, cls: "bad", fn: () => order({ type: "shipRecall", nation: me, ship: sh.id }, r => done({ ...r, msg: "ยกเลิกการต่อเรือแล้ว" })) });
+    else if (sh.kind === "warship") warOpts(sh, D, opts, done);
     else {
       opts.push({ html: `<b>อัตโนมัติ: ${sh.auto ? "เปิด" : "ปิด"}</b><span>${sh.kind === "fishing" ? "เปิดไว้ ออกจับปลาเองทุกเช้า 05:00–15:00 กลับก่อนค่ำ" : "เปิดไว้ ขนของส่วนเกิน (เกินครึ่งคลัง) ไปขายเมืองที่ให้ราคาดีเอง"}</span>`, fn: () => order({ type: "shipAuto", nation: me, ship: sh.id, on: !sh.auto }, r => done({ ...r, msg: r.on ? `"${sh.name}" ทำงานเองแล้ว` : `"${sh.name}" รอคำสั่ง` })) });
       if (sh.st === "moor" && sh.kind === "fishing") opts.push({ html: `<b>ออกจับปลาเดี๋ยวนี้</b><span>ลูกเรือ ${D.crew} คน กลับมาเมื่อเต็มลำ (${D.hold}) หรือก่อนค่ำ</span>`, fn: () => order({ type: "shipSend", nation: me, ship: sh.id, task: "fish" }, r => done({ ...r, msg: r.sailed ? `"${sh.name}" ออกจับปลาแล้ว` : r.msg })) });
@@ -859,7 +927,7 @@ function shipActs(b, acts) {
       if (sh.st !== "moor") opts.push({ html: "<b>เรียกกลับท่า</b><span>หยุดงานแล้วแล่นกลับ (ปิดอัตโนมัติ)</span>", cls: "bad", fn: () => order({ type: "shipRecall", nation: me, ship: sh.id }, r => done({ ...r, msg: `"${sh.name}" กำลังแล่นกลับท่า` })) });
       opts.push({ html: "<b>ดูเรือ</b><span>เลื่อนจอไปที่เรือ</span>", fn: () => { const q = shipPos(sh); lookAt(Math.floor(q.x), Math.floor(q.y)); } });
     }
-    acts.push({ label: `${D.name} "${sh.name}" · ${shipState(sh)}`, icon: sh.kind === "fishing" ? "boat" : "ship", fn: () => choose(`${D.name} "${sh.name}"`, shipState(sh), opts, () => {}) });
+    acts.push({ label: `${D.name} "${sh.name}" · ${shipState(sh)}`, icon: sh.kind === "fishing" ? "boat" : sh.kind === "warship" ? "warship" : "ship", fn: () => choose(`${D.name} "${sh.name}"`, shipState(sh), opts, () => {}) });
   }
 }
 let gloom = null;
@@ -3720,7 +3788,7 @@ function renderCard(force) {
     if (mineB && (b.type === "port" || b.type === "shipyard")) shipActs(b, acts);
     if (mineB && (b.broken || b.hp !== undefined)) acts.push({ label: b.broken ? "ซ่อม (ฟรี)" : "ซ่อมให้เต็ม (ฟรี)", icon: "build", cls: "go main", fn: () => order({ type: "repair", nation: me, building: b.id }, r => { toast(r.ok ? "ซ่อมเสร็จ กลับมาใช้งานได้แล้ว" : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); renderCard(); }) });
     if (mineB) acts.push({ label: "รื้อ", icon: "demolish", cls: "bad sm", fn: () => choose(`รื้อ${name}?`, "ได้ของคืนครึ่งราคา", [{ html: "<b>รื้อเลย</b>", cls: "bad", fn: () => order({ type: "demolish", nation: me, building: b.id }, r => { toast(r.ok ? "รื้อแล้ว" : r.error, r.ok ? "good" : "bad"); sel = null; renderCard(); }) }], () => {}) });
-    html += `<div class="acts" data-key="b${b.id}:${lv(b)}:${mineB && (b.type === "port" || b.type === "shipyard") ? shipsOf(sim, me).map(q => q.id + q.st + q.auto).join(",") + (sim.nations[me].wood >= 50) + (sim.nations[me].wood >= 120) : ""}:${b.spec || ""}${b.make || ""}:${why}:${b.broken ? 1 : 0}${b.hp !== undefined ? 1 : 0}"></div>`;
+    html += `<div class="acts" data-key="b${b.id}:${lv(b)}:${mineB && (b.type === "port" || b.type === "shipyard") ? shipsOf(sim, me).map(q => q.id + q.st + q.auto + (q.guard || 0)).join(",") + sim.nations[me].troops + ((sim.nations[me].iron || 0) >= 20) + (sim.nations[me].wood >= 50) + (sim.nations[me].wood >= 120) : ""}:${b.spec || ""}${b.make || ""}:${why}:${b.broken ? 1 : 0}${b.hp !== undefined ? 1 : 0}"></div>`;
   } else {
     const nat = sim.nations[sel.id];
     const count = t => sim.buildings.filter(b => b.nation === nat.id && b.type === t).length;
@@ -4022,6 +4090,9 @@ function frameBody(now) {
   for (const e of sim.events) {
     if (e.type === "built") { fxl.burst(e.x, e.y); if (me >= 0 && sim.bgrid[e.y * n + e.x] >= 0 && sim.buildings[sim.bgrid[e.y * n + e.x]].nation === me) sfx("build"); }
     else if (e.type === "clash") { if (!act.cave) fxl.spawn("hit", e.x, e.y - 0.4, 0.4, 0); }
+    else if (e.type === "cannon") { const now = performance.now(); if (e.ship) shipFire.set(e.ship, { t: now, dir: e.tx >= e.x ? 1 : -1 }); if (shots.length < 24) shots.push({ ...e, t: now }); }
+    else if (e.type === "sink") { if (wrecks.length < 8) wrecks.push({ ...e, t: performance.now() }); fxl.spawn("blast", e.x, e.y - 0.3, 0.9); }
+    else if (e.type === "landing") fxl.burst(e.x + 0.5, e.y + 0.5);
     else if (e.type === "siege") { fxl.spawn("hit", e.x + 0.5, e.y + 0.4, 0.7, 0); fxl.spawn("blast", e.x + 0.5, e.y + 0.6, 0.5); }
     else if (e.type === "season") seasonReset();
     else if (e.type === "win" && started) { const w = sim.nations[e.nation]; sfx(e.nation === me ? "level" : "horn"); if (!act.hero) choose(e.nation === me ? "คุณชนะฤดูกาลนี้" : `${w.name}ชนะฤดูกาลนี้`, `${sim.realm.winner.how} · โลกใหม่จะเริ่มในอีก 1 วันในเกม ทุกประเทศเริ่มต้นใหม่พร้อมกัน ของในกระเป๋าผู้ปกครองยังอยู่`, [{ html: "<b>รับทราบ</b>", fn: () => {} }]); }

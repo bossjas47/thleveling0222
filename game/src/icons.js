@@ -111,7 +111,7 @@ const G5 = {
   road: "road", raid: "bandit", smith: "smithy", quest: "scroll", rel: "heart", caravan: "crate", bread: "food",
   demolish: "pick", auto: "system", info: "points", ok: "flag", vassal: "crown", up: "points", bag: "crate", move: "step",
   boss: "war", atk: "war", tech: "plan", office: "hall", water: "rain",
-  ship: "merchantship", boat: "boat", fish: "fishing", shipyard: "shipyard",
+  ship: "merchantship", warship: "warship", boat: "boat", fish: "fishing", shipyard: "shipyard",
 };
 let g5set = null;
 const g5icon = name => {
