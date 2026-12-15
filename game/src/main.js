@@ -2175,9 +2175,6 @@ function openHunter(page) {
         { html: "<b>ส่งไปหาของ 1 วัน</b><span>กลับมาพร้อมทองและประสบการณ์</span>", off: !!c.away, fn: () => { EX.crewSend(B, c.id, day); toast(`${D.name}ออกไปหาของแล้ว`); re("crew")(); } },
         { html: "<b>ปล่อยไป</b><span>เอาคืนไม่ได้</span>", off: !!c.away, fn: () => choose(`ปล่อย${D.name}ไปจริงไหม`, "เอาคืนไม่ได้", [{ html: "<b>ปล่อย</b>", fn: () => { EX.crewFree(B, c.id); re("crew")(); } }, { html: "<b>ไม่ปล่อย</b>", fn: () => openHunter("crew") }]) },
         { html: "<b>กลับ</b>", fn: () => openHunter("crew") }]); }
-    if (page === "realm") return choose("ประตูมิติ", "แดนพิเศษนอกแผนที่ ลงได้ทีละชั้น ล้มผู้เฝ้าแล้วชั้นถัดไปจะเปิด · โลกใต้พิภพให้ผลึกใต้พิภพ (อัปร่างตื่นพลัง) · เกาะลอยฟ้าให้ขนนกฟ้า (อัปพาหนะ) · ทั้งสองที่ผู้เฝ้าดรอปรูน", [
-      { html: `<b>โลกใต้พิภพ ชั้น ${h.deep || 1}</b><span>ศัตรูเลเวล ${8 + (h.deep || 1) * 2} · ร่างต้องเลเวล 8 ขึ้นไป</span>`, off: !hero || !!act.cave || hero.lvl < 8, fn: () => enterRealm("deep") },
-      { html: `<b>เกาะลอยฟ้า ชั้น ${h.sky || 1}</b><span>ศัตรูเลเวล ${14 + (h.sky || 1) * 2} · ร่างต้องเลเวล 14 ขึ้นไป</span>`, off: !hero || !!act.cave || hero.lvl < 14, fn: () => enterRealm("sky") }, back]);
     if (page === "daily") { const md = EX.dailyMod(sim.world.seed, day), done = h.dc && h.dc.d === day;
       return choose(`ท้าทายประจำวัน · ${md.name}`, `${md.desc} · ด่านเดียวกันทุกคนในวันนี้ จับเวลาตั้งแต่เข้าจนล้มผู้เฝ้า · ผ่านครั้งแรกของวันได้ทอง รูน 1 อัน และแต้มสมาคม 30 · เวลาจะประกาศในแชตให้เพื่อนเทียบ${done ? ` · วันนี้ทำได้ดีที่สุด ${h.dc.best.toFixed(1)} วินาที` : ""}`, [
         { html: `<b>${done ? "ลองทำเวลาใหม่" : "เข้าท้าทาย"}</b><span>ศัตรูเลเวลเท่าร่างของคุณ</span>`, off: !hero || !!act.cave, fn: () => enterDaily() }, back]); }
@@ -2223,7 +2220,6 @@ function openHunter(page) {
     { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
     { html: `<b>รูนสลักสกิล</b><span>เปลี่ยนธาตุและผลของสกิล · มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน</span>`, fn: () => openHunter("rune") },
     { html: `<b>ร่างตื่นพลังและพาหนะ</b><span>ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name + " ขั้น " + EX.mountOf(B).lvl : "ยังไม่มีพาหนะ"}</span>`, fn: () => openHunter("form") },
-    { html: `<b>ประตูมิติ</b><span>โลกใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}</span>`, fn: () => openHunter("realm") },
     { html: `<b>ท้าทายประจำวัน</b><span>${EX.dailyMod(sim.world.seed, Math.floor(sim.t / CFG.DAY)).name}${h.dc && h.dc.d === Math.floor(sim.t / CFG.DAY) ? ` · ดีที่สุด ${h.dc.best.toFixed(1)} วิ` : " · ยังไม่ได้ทำวันนี้"}</span>`, fn: () => openHunter("daily") },
     { html: `<b>ซากปริศนา</b><span>${EX.puzzleReady(B, Math.floor(sim.t / CFG.DAY)) ? "จำลำดับสัญลักษณ์ ได้รูน · วันละครั้ง" : "วันนี้ไขไปแล้ว"}</span>`, off: !EX.puzzleReady(B, Math.floor(sim.t / CFG.DAY)), fn: () => puzzleStart() },
     { html: "<b>ลานละเล่น</b><span>ทอยเต๋า แข่งพาหนะ เดิมพันทอง</span>", fn: () => openHunter("play") },
@@ -2237,13 +2233,7 @@ $("bHunt").onclick = () => openHero();
 const armySave = () => act.army.filter(u => u.pid === undefined).slice(0, 400).map(u => ({ sum: u.sum, kind: u.kind, name: u.name, max: u.max, dmg: u.dmg, speed: u.speed, tint: u.tint, dead: u.dead, in: u.in, lvl0: u.lvl0, elite: u.elite, so: u.so }));    // เงาที่เป็นประชาชนไม่ต้องเก็บ สร้างใหม่จากคนในเมืองทุกครั้งที่สิงร่าง
 const saveBag = () => { if (act.hero) { const h = HN.H(act.bag); if (!(h.lvls >= act.hero.lvl - 1)) h.lvls = act.hero.lvl - 1; } if (net) net.save({ bag: act.bag, army: armySave(), fog: fogPack() }); };
 
-/* ---------- ระบบเสริม: ประตูมิติ ท้าทายประจำวัน ปริศนา ---------- */
-function enterRealm(tag) {
-  const h = HN.H(act.bag), hero = act.hero; if (!hero || act.cave) return toast("ต้องอยู่ในร่างผู้กล้าและอยู่นอกถ้ำ");
-  const deep = tag === "deep", f = (deep ? h.deep : h.sky) || 1, lvl = (deep ? 8 : 14) + f * 2;
-  enterCave(act, (deep ? 1200 : 1501) + f, Math.min(9, f), deep ? `โลกใต้พิภพ ชั้น ${f}` : `เกาะลอยฟ้า ชั้น ${f}`, { tag, floor: f, lvl, boss: { kind: "dgboss", name: deep ? `จ้าวใต้พิภพชั้น ${f}` : `ผู้เฝ้าเกาะชั้น ${f}`, hp: MONSTERS.dgboss.hp * (0.6 + f * 0.14), dmg: MONSTERS.dgboss.dmg * (0.7 + f * 0.07) } });
-  toast(deep ? `โลกใต้พิภพชั้น ${f}: ล้มจ้าวใต้พิภพเพื่อเอาผลึก` : `เกาะลอยฟ้าชั้น ${f}: ล้มผู้เฝ้าเกาะเพื่อเอาขนนกฟ้า`);
-}
+/* ---------- ระบบเสริม: ท้าทายประจำวัน ปริศนา ---------- */
 function enterDaily() {
   const hero = act.hero; if (!hero || act.cave) return toast("ต้องอยู่ในร่างผู้กล้าและอยู่นอกถ้ำ");
   const day = Math.floor(sim.t / CFG.DAY), md = EX.dailyMod(sim.world.seed, day), lvl = Math.max(3, hero.lvl);
@@ -2251,11 +2241,6 @@ function enterDaily() {
   toast(`${md.name}: ${md.desc} · เริ่มจับเวลาแล้ว`);
 }
 function instExtra(inst, h) {                        // รางวัลของแดนพิเศษ คืน true ถ้าจัดการแล้ว
-  if (inst.tag === "deep" || inst.tag === "sky") {
-    const deep = inst.tag === "deep", f = inst.floor, n = 1 + Math.floor(f / 3), g = 20 + f * 10;
-    if (deep) { h.deep = f + 1; h.shard = (h.shard || 0) + n; } else { h.sky = f + 1; h.feather = (h.feather || 0) + n; }
-    act.bag.gold += g; h.rep += 8 + f; toast(`ผ่าน${deep ? "โลกใต้พิภพ" : "เกาะลอยฟ้า"}ชั้น ${f} · ได้${deep ? "ผลึกใต้พิภพ" : "ขนนกฟ้า"} ${n} ทอง ${g} และรูน 1 อัน`, "good"); return true;
-  }
   if (inst.tag === "daily") {
     const secs = (act.cave && act.cave.time) || 0, r = EX.dailyDone(act.bag, inst.day, secs), md = EX.DAILY_MODS.find(m => m.id === inst.mod);
     if (r.first) { const g = 60 + inst.lvl * 10; act.bag.gold += g; h.rep += 30; toast(`ผ่านท้าทายประจำวันใน ${secs.toFixed(1)} วินาที · ได้ทอง ${g} รูน 1 อัน แต้มสมาคม 30`, "good"); }
@@ -2468,6 +2453,9 @@ tapBtn("bRally", () => rallyNow());
 tapBtn("bCmd", () => { cmdOpen = !cmdOpen; cmdAuto = 0; });                   // วงคำสั่งลูกน้อง 7 แบบ
 $("hudface").onclick = () => openHero();
 $("hmx").onclick = () => closeHero();
+// แตะที่ว่าง: ปิดแผงเมนูย่อยก่อน · ถ้าไม่มีหน้าเปิดอยู่ข้างหลังก็ปิดเมนูไปเลย · แตะหน้าเนื้อหาตอนแผงย่อยเปิด = ปิดแผงเฉย ๆ
+$("hmenu").addEventListener("click", e => { if (e.target !== $("hmenu")) return; if (railOnly) return closeHero(); if (flyTab) { flyTab = null; railDraw(); } });
+$("hmbox").addEventListener("click", e => { if (!flyTab) return; e.stopPropagation(); e.preventDefault(); flyTab = null; railDraw(); }, true);
 $("hmenu").addEventListener("pointerdown", e => { if (e.target === $("hmenu")) closeHero(); });
 /* ---------- ผังปุ่ม: ขนาด มือซ้าย ลากวางเอง (จำไว้ในเครื่องนี้) ---------- */
 function padLayout() { const st = $("stage"), k = PD.layoutPad(padCfg, st.clientWidth, st.clientHeight, id => $(id)); $("pad").style.setProperty("--k", k.toFixed(3)); st.classList.toggle("lefty", !!padCfg.left); }
@@ -2656,7 +2644,7 @@ const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a50
 const DUAL_TXT = "ใช้ตอนถือสองมือ (สายดาบ กระบี่ แอสซาซิน) · ค่าพลังนับเต็ม มือรองฟันซ้ำ";
 const CLS_DESC = { spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
 const SUMS = { undead: ["ทหารอันเดด", "ฟื้นจากศพด้วยสกิลปลุกศพ แรงเต็มเท่าตอนมีชีวิต · ตายแล้วหายไปตลอดกาล"], fire: ["ทหารไฟ", "สกิล \"อัญเชิญทหารไฟ\" เรียกอสูรเพลิงครั้งละ 2 ตน อยู่ถาวร ตีแล้วศัตรูติดไฟ · ตายแล้วหายไป"], shadow: ["ทหารเงา", "ผูกเงาจากศพ (ศัตรูยิ่งแรงยิ่งสำเร็จยาก) · ล้มแล้วฟื้นเองอัตโนมัติหลัง 6 วินาที หักมานาตัวละ 5 + 15% ของเลเวลเงา (ใช้เฉพาะมานาที่เกิน 20% ของหลอด) · ปุ่มเก็บเงาเก็บเข้าร่างได้ (โจมตี +2% ต่อเงา)"], roach: ["แมลงสาบยักษ์", "สกิลแรกเรียกครั้งละ 2 ตัว อยู่ถาวร · ถึกมากแต่ตีเบา"], golem: ["โกเลมน้ำแข็ง", "สกิลแรกเรียก 1 ตัว อยู่ถาวร · สกิลยิ่งสูงโกเลมยิ่งแรงและมีได้มากขึ้น"] };
-const closeHero = () => { $("hmenu").style.display = "none"; };
+const closeHero = () => { $("hmenu").style.display = "none"; flyTab = null; railOnly = false; };
 const toPage = pg => () => { closeHero(); openHunter(pg); };
 const hmH = (t, small) => el("div", "hm-h", `<span class="t">${t}</span>${small ? ` <small>${small}</small>` : ""}`);
 const goBtn = (label, fn, cls = "", off = false) => btn(label, fn || (() => {}), { cls: "hm-go " + cls, off });
@@ -3162,7 +3150,6 @@ const HPAGE = {
     g.appendChild(hmTile(ic("army", 28), "ฮันเตอร์", `ปาร์ตี้ ${hunParty().length}/${HU.HUN_PARTY} คน · ตามเข้าเกต`, hunterMenu));
     { const rb = BR.brOf(act.bag), rm = me >= 0 ? (sim.nations[me].rmail || []).length : 0; g.appendChild(hmTile(ic("glory", 28), "หินรูนบอส", `${rb.eq ? BR.BRUNES[rb.eq].name : "ยังไม่ได้ใส่"} · มี ${Object.keys(rb.own).length}/${BR.BR_IDS.length}${rm ? ` · รอรับ ${rm}` : ""}`, runeMenu)); }
     { const M = stonesOf(), n = M.reduce((x, v) => x + v, 0); g.appendChild(hmTile(ic("gold", 28), "หินมานาและคราฟ", n ? `หิน ${n} ก้อน · มูลค่า ${M.reduce((x, v, r) => x + v * stonePrice(r), 0).toLocaleString()} ทอง` : `ชิ้นส่วน ${Object.values(PTS.partsOf(B)).reduce((x, v) => x + v, 0)} ชิ้น · ขุดหินได้จากเกต`, () => { closeHero(); stoneMenu(); }, n ? "ขาย" : "")); }
-    g.appendChild(hmTile(ic("world", 28), "ประตูมิติ", `ใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}`, toPage("realm")));
     g.appendChild(hmTile(ic("info", 28), "ซากปริศนา", EX.puzzleReady(B, day) ? "จำสัญลักษณ์ ได้รูน" : "วันนี้ไขแล้ว", () => { closeHero(); puzzleStart(); }, EX.puzzleReady(B, day) ? "!" : "", !EX.puzzleReady(B, day)));
     g.appendChild(hmTile(ic("gold", 28), "ลานละเล่น", "ทอยเต๋า แข่งพาหนะ", toPage("play")));
     { const A = sim.realm && sim.realm.ant, open = !!(A && A.open && !A.done); g.appendChild(hmTile(ic("raid", 28), "เกตพิเศษ: จักรพรรดิมด", A && A.done ? "ถูกปราบแล้ว เกตปิดแล้ว" : open ? `เปิดอยู่ · ${antHpText()} · ทุกคนเข้าได้` : Date.now() < ANT_AT ? `เปิด 21:00 น. คืนนี้ · ${antWait()}` : "กำลังเปิด", () => { if (open) closeHero(); eventJoin(); }, open ? "!" : "", !open)); }
@@ -3233,7 +3220,7 @@ function homeIndex(B, h) {
     ["arms", "ตีบวกและฝังอัญมณี", `อัญมณี ${h.gems || 0} เม็ด`, toPage("forge"), "ตีบวก อัปเกรด อัญมณี เจม ฝัง เสริม"],
     ["troop", "กองทัพและลูกน้อง", "รวมพล คำสั่ง จัดการลูกน้อง", go("army"), "ทหาร ลูกน้อง เงา อัญเชิญ รวมพล คำสั่ง กองทัพ ทำเนียบ"],
     ["army", "ฮันเตอร์", `ปาร์ตี้ ${hunParty().length}/${HU.HUN_PARTY} คน`, hunterMenu, "ฮันเตอร์ ปาร์ตี้ ตามเข้าเกต นักล่า"],
-    ["quest", "ผจญภัยและภารกิจ", `เกต ประตูมิติ ท้าทายประจำวัน${bd.adv ? ` · รับรางวัลได้ ${bd.adv}` : ""}`, go("adv"), "ภารกิจ เควส เกต ดันเจี้ยน ประตูมิติ หอคอย บอส เรด กิจกรรม อีเวนต์ ฤดูกาล อันดับ ประลอง ลานละเล่น", bd.adv],
+    ["quest", "ผจญภัยและภารกิจ", `เกต ท้าทายประจำวัน${bd.adv ? ` · รับรางวัลได้ ${bd.adv}` : ""}`, go("adv"), "ภารกิจ เควส เกต ดันเจี้ยน หอคอย บอส เรด กิจกรรม อีเวนต์ ฤดูกาล อันดับ ประลอง ลานละเล่น", bd.adv],
     ["glory", "ตื่นพลัง พาหนะ และคลาสขั้นสูง", "อยู่ในแท็บตัวละคร", go("char"), "ตื่นพลัง พาหนะ ขี่ คลาส อาชีพ ฉายา ตั้งชื่อ ทักษะฝึกฝน"],
     // แผนภูมิวิญญาณ: ซ่อนไว้ (จะถูกแทนด้วยระบบใหม่)
     ...(net ? [["war", "สนามประลอง", `ท้าดวล · ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}`, () => { closeHero(); duelPick(); }, "ดวล ประลอง สู้ เพื่อน ท้า pvp"]] : []),
@@ -3254,8 +3241,54 @@ HPAGE.home = (body, B, h) => {
   };
   q.oninput = () => { homeQ = q.value; draw(); }; draw();
 };
+// แถบไอคอนกลมซ้าย: แตะไอคอนเปิดแผงเมนูย่อย แตะซ้ำหรือแตะที่ว่างเพื่อปิด · เปิดจากปุ่มบนจอครั้งแรก = โชว์แผงย่อยของแท็บล่าสุด
+const RAIL = { home: ["หน้าหลัก", "home"], char: ["ตัวละคร", "crown"], adv: ["ผจญภัย", "quest"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], shop: ["ร้าน", "gold"] };
+let flyTab = null, railOnly = false;
+function heroFly(k, B, h) {
+  const H = Object.fromEntries(homeIndex(B, h).map(e => [e[1], e])), go = t => () => openHero(t), bd = badges || {}, p = act.hero;
+  const E = (n, name, desc) => { const e = H[n]; return e ? [e[0], name || e[1], desc || e[2], e[3], e[5]] : null; };
+  const L = {
+    home: [["home", "ภาพรวมและค้นหา", "สิ่งที่ค้าง ทางลัด และช่องค้นหา", go("home"), 0], E("ลงแต้มสถานะ"), E("ร่างกายและเฝือก"), ["tools", "ตั้งค่าปุ่มและคีย์", "ชุดสกิลบนปุ่ม ขนาดปุ่ม มุมมอง คีย์บอร์ด", go("pad"), 0]],
+    char: [["crown", "หน้าตัวละคร", "ค่าพลัง ความสามารถ ทักษะฝึกฝน", go("char"), bd.char], E("ลงแต้มสถานะ"), E("ร่างกายและเฝือก"),
+      ["glory", "ตื่นพลังและพาหนะ", `ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name : "ยังไม่มีพาหนะ"}`, toPage("form"), 0],
+      ["up", "คลาสขั้นสูง", HN.advOf(B, p.cls) ? HN.advName(B, p.cls) : `เลือกได้เมื่อร่างเลเวล ${HN.ADV_LVL}`, toPage("adv"), 0],
+      ["rank", "ฉายาและความสำเร็จ", `${h.got.length}/${HN.ACH.length}`, toPage("title"), 0]],
+    adv: [["quest", "ภารกิจและสถานที่", "ภารกิจวันนี้ เกต กิจกรรม ลานละเล่น", go("adv"), bd.adv], E("ฮันเตอร์"), E("สนามประลอง"),
+      ["time", "ท้าทายประจำวัน", EX.dailyMod(sim.world.seed, Math.floor(sim.t / CFG.DAY)).name, toPage("daily"), 0],
+      ["rank", "ฤดูกาลและอันดับ", `ระดับนักล่า ${HN.HRANKS[HN.rankOf(h)]}`, toPage("rank"), 0]],
+    gear: [E("กระเป๋าและอุปกรณ์"), E("ตีบวกและฝังอัญมณี"), E("ขายหินมานาและคราฟ")],
+    skill: [E("สกิล", "สกิลและอัลติ"), ["tools", "ชุดสกิลบนปุ่ม", "เลือกสกิลลงปุ่มลัด 2 ชุด", go("pad"), 0],
+      ["tech", "รูนสลักสกิล", `มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน`, toPage("rune"), 0]],
+    army: [E("กองทัพและลูกน้อง", "รวมพลและคำสั่ง"), ["rank", "ทำเนียบทหาร", "ชื่อ นิสัย ขวัญ ตำแหน่ง อาวุธ", soldierMenu, 0]],
+    shop: [E("ร้านอาวุธ"), E("ตลาดผู้เล่น")],
+  };
+  return (L[k] || []).filter(Boolean);
+}
+function railDraw() {
+  const r = $("hmrail"), on = flyTab || (railOnly ? null : heroTab); r.innerHTML = "";
+  const n = v => (v ? `<b class="bd">${v > 99 ? "99+" : v}</b>` : "");
+  for (const [k, [name, icn]] of Object.entries(RAIL)) {
+    const b = btn(`<span class="dot">${ic(icn, 20)}</span>${name}${n(badges[k])}`, () => { flyTab = flyTab === k ? null : k; flyDraw(); railDraw(); }, { cls: k === on ? "on" : "" });
+    b.setAttribute("aria-label", name); b.setAttribute("aria-expanded", flyTab === k); r.appendChild(b);
+  }
+  flyDraw();
+}
+function flyDraw() {
+  const f = $("hmfly"), m = $("hmenu"); m.classList.toggle("fly", !!flyTab); m.classList.toggle("rail", railOnly); f.innerHTML = "";
+  if (!flyTab) return;
+  const B = act.bag, h = HN.H(B), L = heroFly(flyTab, B, h), [name, icn] = RAIL[flyTab];
+  f.appendChild(el("span", "ar")); { const hd = el("div", "fh", `${ic(icn, 18)}${name}<small>${L.length} เมนู</small>`), x = btn("✕", () => closeHero(), { cls: "fx" }); x.setAttribute("aria-label", "ปิดเมนูผู้กล้า"); hd.appendChild(x); f.appendChild(hd); }
+  const list = el("div", "fl"); f.appendChild(list);
+  for (const [i2, nm, ds, fn, bdg] of L) list.appendChild(btn(`<span class="fi">${ic(i2, 20)}</span><span><b>${nm}</b><small>${plain(ds)}</small></span><span>${bdg ? `<b class="bd">${bdg}</b>` : ""}</span><span class="go">›</span>`, () => { flyTab = null; railOnly = false; m.classList.remove("rail"); flyDraw(); fn(); if (m.style.display === "flex") railDraw(); }, { cls: "fr" }));
+  // วางแผงให้ตรงกับไอคอนที่แตะ และลูกศรชี้กลับไปที่ไอคอน
+  const rb = $("hmrail").children[Object.keys(RAIL).indexOf(flyTab)], mr = m.getBoundingClientRect();
+  if (rb) { const br = rb.getBoundingClientRect(), mid = br.top + br.height / 2 - mr.top, fh = f.offsetHeight, top = Math.max(6, Math.min(mid - 40, mr.height - 6 - fh));
+    f.style.setProperty("--ft", top + "px"); f.style.setProperty("--at", (mid - top - 8) + "px"); }
+}
 function openHero(tab) {
   if (!act.hero) return;
+  const wasOpen = $("hmenu").style.display === "flex";
+  if (tab) { railOnly = false; flyTab = null; } else if (!wasOpen) { railOnly = true; flyTab = heroTab; }
   if (tab && HPAGE[tab]) heroTab = tab;
   closeSkOv(); guideMark("hunt");
   const B = act.bag, h = HN.H(B), p = act.hero, body = $("hmbody"), same = body._tab === heroTab, top = body.scrollTop;
@@ -3263,8 +3296,7 @@ function openHero(tab) {
   badges = heroBadges(); badgeAt = performance.now();
   $("hmenu").style.display = "flex"; faceInto($("hmface"), p);
   $("hmttl").innerHTML = `<b>${SK.titleOf(p.nation)} ${p.name}</b><span>เลเวลจักรพรรดิ ${SK.empLv(h)} · นักล่าระดับ ${HN.HRANKS[HN.rankOf(h)]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}</span>`;
-  const tabs = $("hmtabs"); tabs.innerHTML = "";
-  for (const [k, [name, icn]] of Object.entries(HTABS)) if (k !== "market" && k !== "pad") tabs.appendChild(btn(`${ic(icn, 22)}${name}${badges[k] ? `<b class="bd">${badges[k] > 99 ? "99+" : badges[k]}</b>` : ""}`, () => openHero(k), { on: k === heroTab }));
+  railDraw();
   body.innerHTML = ""; body._tab = heroTab; HPAGE[heroTab](body, B, h, p);
   if (net && heroTab !== "home") { const live = [...duelLive].some(([, d]) => d.a !== me && d.b !== me), db = btn(`${ic("army", 20)}<b>สนามประลอง · ท้าดวล${live ? " / เข้าดู" : ""}</b> <small>ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</small>`, () => { closeHero(); duelPick(); }); db.className = "hm-duel"; body.prepend(db); }
   body.scrollTop = same ? top : 0;
