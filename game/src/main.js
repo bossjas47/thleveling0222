@@ -88,6 +88,7 @@ import * as BK from "./book.js";
 import * as PD from "./padui.js";
 import * as TRN from "./train.js";
 import * as CU from "./cityui.js";
+import { cityView, cityViewUpdate, cityDayTrack } from "./cityview.js";
 
 const world = generateWorld(), origTiles = world.tile.slice(), sim = createSim(world, { fresh: true }), n = world.n;
 const spr = buildSprites(), art = buildArt();
@@ -200,6 +201,11 @@ function buildTownGround() {
   const mud = (cx, cy, r) => { for (let dy = -r - 1; dy <= r + 1; dy++) for (let dx = -r - 1; dx <= r + 1; dx++) { const i = (cy + dy) * n + cx + dx; if (soil(i) && !m.has(i) && dx * dx + dy * dy <= (r + 0.5) * (r + 0.5) * (0.6 + 0.8 * hash(cx + dx, cy + dy, 91))) m.set(i, 0); } };      // วงไม่เรียบ ขอบสุ่ม
   for (const nat of sim.nations) if (!nat.dormant) mud(nat.cx, nat.cy, 3);
   for (const b of sim.buildings) if (b.type !== "gone" && b.type !== "farm" && b.kind !== "farm" && b.type !== "palisade" && b.type !== "gate" && b.kind !== "palisade" && b.kind !== "gate") mud(b.x, b.y, 1);
+  for (let pass = 0; pass < 2; pass++) {             // เกลี่ยขอบผืนโคลน: อุดช่องเว้าที่โคลนล้อม 3 ด้าน ตัดติ่งที่ยื่นออกไปช่องเดียว ขอบจะไม่เป็นฟันเลื่อย
+    const add = [], cut = [], seen = new Set(), nb = i => (m.has(i - n) ? 1 : 0) + (m.has(i + n) ? 1 : 0) + (m.has(i - 1) ? 1 : 0) + (m.has(i + 1) ? 1 : 0);
+    for (const i of m.keys()) { if (nb(i) <= (pass ? 0 : 1) && hash(i % n, (i / n) | 0, 93) < 0.7) cut.push(i); for (const j of [i - n, i + n, i - 1, i + 1]) if (!m.has(j) && !seen.has(j)) { seen.add(j); if (soil(j) && Math.abs(j % n - i % n) <= 1 && nb(j) >= 3) add.push(j); } }
+    for (const i of cut) m.delete(i); for (const j of add) m.set(j, 0);
+  }
   const stone = sim.nations.filter(o => !o.dormant && (o.clv || 1) >= 2);
   for (const i of roads) if (soil(i) || world.tile[i] === T.FOREST) { const x = i % n, y = (i / n) | 0; m.set(i, stone.some(o => Math.abs(o.cx - x) < 16 && Math.abs(o.cy - y) < 16) ? 2 : 1); }
   for (const key in civic(sim).roads) m.set(+key, 2);
@@ -295,8 +301,8 @@ function draw(c) {
     for (let kind = 0; kind < 3; kind++) for (const [i, kd] of townGround) {      // พื้นในเมืองแบบ gonna5 (townground.js): โคลน → ทางดิน → ถนนหิน
       if (kd !== kind) continue; const x = i % n2, y = (i / n2) | 0; if (!vis(x, y, 1)) continue;
       const same = j => { const q = townGround.get(j); return q !== undefined && (kind === 0 || q >= kind); };
-      const mask = (same(i - n2) ? 1 : 0) | (same(i + 1) ? 2 : 0) | (same(i + n2) ? 4 : 0) | (same(i - 1) ? 8 : 0);
-      ctx.drawImage(groundTile(kind, mask, (x * 7 + y * 13) & 3, snowAt(i)), SX(x), SY(y), SX(x + 1) - SX(x), SY(y + 1) - SY(y));
+      const mask = (same(i - n2) ? 1 : 0) | (same(i + 1) ? 2 : 0) | (same(i + n2) ? 4 : 0) | (same(i - 1) ? 8 : 0) | (same(i - n2 + 1) ? 16 : 0) | (same(i + n2 + 1) ? 32 : 0) | (same(i + n2 - 1) ? 64 : 0) | (same(i - n2 - 1) ? 128 : 0);
+      ctx.drawImage(groundTile(kind, mask, (hash(x, y, 57) * 8) | 0, snowAt(i)), SX(x), SY(y), SX(x + 1) - SX(x), SY(y + 1) - SY(y));
     }
   }
 
@@ -3105,8 +3111,10 @@ function openHero(tab) {
 const TABS = { city: ["เมือง", "city"], people: ["ประชากร", "people"], army: ["กองทัพ", "army"], diplo: ["การทูต", "diplo"], policy: ["ปกครอง", "policy"], trade: ["การค้า", "trade"], news: ["รายงาน", "news"] };
 const ALIAS = { build: "city", path: "army:path", world: "diplo" };
 // หน้าเมืองหน้าเดียว: แถบล่างเหลือ 4 ปุ่ม เรื่องเมืองทั้งหมดอยู่ใต้ปุ่ม "เมือง" แบ่ง 4 แท็บ (สร้าง ชาวเมือง คลัง ปกครอง)
-const CITYG = { city: ["สร้าง", "build"], people: ["ชาวเมือง", "people"], trade: ["คลัง", "gold"], policy: ["ปกครอง", "crown"] }, BAR = ["city", "army", "diplo", "news"];
-let cityLast = "city";
+const CITYG = { town: ["ภาพรวม", "g5:hall"], city: ["สร้าง", "build"], people: ["ชาวเมือง", "people"], trade: ["คลัง", "gold"], policy: ["ปกครอง", "crown"] }, BAR = ["city", "army", "diplo", "news"];
+let cityLast = "town";
+// ไอคอนของแถบย่อย (ปุ่มไอคอนแบบ gonna5: ชื่อเต็มอยู่ใน tooltip ปุ่มที่เลือกอยู่จึงแสดงชื่อ)
+const PILL_IC = { new: "build", jobs: "post", up: "up", land: "world", all: "pop", hero: "army", sad: "sad", sick: "plague", units: "troop", path: "path", front: "hold", lead: "crown", siege: "atk", rule: "tax", quest: "quest", tech: "tech", court: "office", civic: "news", season: "season", mine: "city", log: "world", chat: "g5:volunteer" };
 const barOf = k => (CITYG[k] ? "city" : k);
 // ได้/ใช้ต่อวัน: จดของในคลังทุกชั่วโมงเกม แล้วคิดอัตราต่อวันจากช่วงที่มี (คำนวณบนเครื่องนี้ ไม่แตะระบบเกม)
 const flow = []; let flowNat = -1;
@@ -3182,7 +3190,7 @@ function tabBadges() {
 function closeSheet() { sheetOpen = false; $("sheet").style.display = "none"; document.body.classList.remove("sheeton"); [...$("tabs").children].forEach(b => b.setAttribute("aria-pressed", false)); }
 function cityGroups(k) {                              // แถว 4 แท็บของหน้าเมือง
   const g = $("cgrp"); g.innerHTML = ""; g.classList.toggle("on", !!CITYG[k]); $("sheet").classList.toggle("cg", !!CITYG[k]); if (!CITYG[k]) return;
-  cityLast = k; for (const [id, [label, icon]] of Object.entries(CITYG)) g.appendChild(btn(`${ic(icon, 20)}<span>${label}</span>`, () => openTab(id), { on: id === k }))._id = id;
+  cityLast = k; for (const [id, [label, icon]] of Object.entries(CITYG)) g.appendChild(btn(`${ic(icon, 24)}<span>${label}</span>`, () => openTab(id), { on: id === k, tip: label }))._id = id;
   g.appendChild(btn("×", closeSheet, { cls: "x", tip: "พับแผง" }));
 }
 $("sheetx").onclick = closeSheet;
@@ -3191,6 +3199,7 @@ const KIND = { 1: "สนธิสัญญาไม่รุกราน", 2: "
 const adv = id => { const k = counter(me, id); return k > 1 ? `<span class="up2">ได้เปรียบ</span>` : k < 1 ? `<span class="dn2">เสียเปรียบ</span>` : "เสมอกัน"; };
 // ลายเซ็นของข้อมูลในแต่ละแผง เปลี่ยนเมื่อไรจึงวาดแผงใหม่
 const KEY = {
+  town: () => "town:" + me,                         // ภาพรวมเมือง: สร้างครั้งเดียว ตัวเลขอัปเดตสดด้วย cityViewUpdate ไม่วาดแผงใหม่
   city: () => { const nat = sim.nations[me]; return sub + Object.entries(BUILD).map(([k, d]) => (nat.wood >= d.wood && nat.stone >= (d.stone || 0) && nat.gold >= (d.gold || 0) ? 1 : 0)).join("") + sim.buildings.length + sim.buildings.reduce((a, b) => a + (b.nation === me ? (b.type === "gone" ? 1 : lv(b) * 7 + (b.hp !== undefined ? 3 : 0)) : 0), 0) + rulerRank(nat) + Object.keys(nat.tech).length + nat.policy + nat.autoBuild + nat.ai + nat.wallAuto + Math.floor(sim.t / 120) + JSON.stringify(nat.jc) + (sub === "land" ? Object.keys(nat.survey || {}).length + ":" + (nat.gems || 0) + ":" + (nat.gold >= SURVEY_COST) : "") + (sub === "up" ? Math.floor(nat.gold / 20) + ":" + Math.floor(nat.wood / 10) + ":" + Math.floor(nat.stone / 10) : ""); },
   people: () => sub + sim.nations[me].pop + ":" + Math.floor(sim.t / 90) + CU.reqKey(sim.nations[me]),
   policy: () => { const nat = sim.nations[me]; return sub + (sub === "civic" ? JSON.stringify([nat.laws, nat.relics, nat.lux]) + ":" + (nat.ess || 0) + ":" + Math.floor(nat.cloth || 0) + Math.floor(nat.wine || 0) + Math.floor(nat.jewel || 0) + Math.ceil(Math.max(0, (nat.lawAt || 0) - sim.t) / 60) : "") + (sub === "quest" ? CU.cityKey(sim, nat) + ":" + Math.floor(sim.t / 120) : sub === "tech" ? Math.floor(nat.rp) + nat.study + Object.keys(nat.tech).length : sub === "court" ? JSON.stringify(nat.office) + Math.floor(sim.t / 240) : sub === "season" ? sim.nations.map(q => q.glory).join() + sim.realm.season + !!sim.realm.winner + Math.floor(sim.t / 240) : "" + Math.round(nat.gold / 10) + nat.tax + (nat.broke || 0) + nat.smith + nat.policy + nat.autoBuild + nat.wallAuto + Math.floor(sim.t / 120) + nat.happy + act.bag.gold); },
@@ -3232,13 +3241,15 @@ function openTab(k, s) {
   };
   const grp = items => { const g = el("div", "grp"); for (const [label, fn, on, off, cls] of items) g.appendChild(btn(label, fn, { on, off, cls })); return add(g); };
   const seg = items => { const g = el("div", "seg"); for (const [label, fn, on, off] of items) g.appendChild(btn(label, fn, { on: !!on, off })); return add(g); };
-  const pills = items => { if (!sub) sub = items[0][0]; for (const [id, label] of items) $("pills").appendChild(btn(label, () => openTab(k, id), { on: sub === id }))._id = id; };
+  const pills = items => { if (!sub) sub = items[0][0]; for (const [id, label] of items) $("pills").appendChild(btn(PILL_IC[id] ? `${ic(PILL_IC[id], 24)}<span>${label}</span>` : label, () => openTab(k, id), { on: sub === id, tip: label }))._id = id; };
   const say = (okText, then) => r => { toast(r.ok ? (typeof okText === "function" ? okText(r) : okText) : r.error, r.ok ? "good" : "bad"); (then || again)(); };
   const look = (x, y) => btn(ic("ping", 20), () => { lookAt(x, y); closeSheet(); }, { cls: "icon", tip: "ดูบนแผนที่" });
   // แถวรายการ: รูปซ้าย ชื่อและรายละเอียดกลาง ปุ่มขวา (คืนที่ใส่ปุ่ม)
   const row = (img, title, subText, extra) => { const r = add(el("div", "lrow", `${img}<div class="mid"><b>${title}</b>${subText ? `<small>${subText}</small>` : ""}${extra || ""}</div>`)), a = el("div", "act"); r.appendChild(a); return a; };
 
-  if (k === "city") {
+  if (k === "town") {                               // ภาพรวมเมืองแบบ gonna5 (cityview.js)
+    add(cityView(sim, nat, { adult: p => ageYears(sim, p) >= CFG.ADULT_AGE, go: (t, s) => openTab(t, s), tip: t => toast(t) }));
+  } else if (k === "city") {
     pills([["new", "สร้าง"], ["jobs", "งาน"], ["up", "อัปเกรด"], ["land", "พื้นที่"]]);
     const rk = rulerRank(nat);
     if (sub === "land") {
@@ -3833,6 +3844,7 @@ function renderUI(c) {
     const ah = al.map(a => { const info = a[0].startsWith("info"), icn = info ? a[0].split(":")[1] || "info" : a[0]; return `<span class="alert ${info ? "info" : ""}" data-go="${a[2]}">${ic(icn)}${a[1]}</span>`; }).join("");
     if ($("alerts")._h !== ah) { $("alerts").innerHTML = ah; $("alerts")._h = ah; }
     if (sheetOpen && !act.hero && KEY[tab]() !== tabKey) openTab(tab);
+    cityDayTrack(sim, sim.nations[me]); if (sheetOpen && tab === "town" && $("tabbody").firstChild && $("tabbody").firstChild._cells) cityViewUpdate($("tabbody").firstChild, sim, sim.nations[me]);
     tabBadges(); flowTick();
     music(night);
   }
