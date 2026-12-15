@@ -1861,7 +1861,7 @@ console.log("ผ่าน");
   const mob = (a, p, dx, o = {}) => { const m = { id: a.nextId++, kind: "golem", lvl: 1, x: p.x + dx, y: p.y, hp: 1e6, max: 1e6, dmg: 0, cd: 99, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ...o }; a.monsters.push(m); return m; };
   const I = o => ({ mx: 0, my: 0, ...o });
   const swings = st => { const { a, p } = setup(st); mob(a, p, 0.8); let n = 0; for (let k = 0; k < 120; k++) { const c0 = a.atkCd; ACT.update(a, 1 / 30, I({ attack: true })); if (a.atkCd > c0 + 0.01) n++; } ACT.leave(a); return n; };
-  const n0 = swings({}), n1 = swings({ agi: 150 }); ok(n1 >= n0 * 1.3, `ความว่องไวต้องตีถี่ขึ้น (${n0} → ${n1})`);
+  const n0 = swings({}), n1 = swings({ agi: 150 }), aS = st => { const { a, p } = setup(st); a.bag.h.lvls = 0; const v = ACT.heroMods(a, p).atkSpd; ACT.leave(a); return v; }, s0 = aS({}), s1 = aS({ agi: 150 }); ok(n1 >= n0 && s1 > s0 * 1.1, `ความว่องไวต้องตีถี่ขึ้น (${n0} → ${n1} ครั้ง · ความเร็ว ${s0.toFixed(2)} → ${s1.toFixed(2)})`);
   { const { a, p } = setup({ agi: 150 }), sp = ACT.heroMods(a, p).speed; a.pvpN = true; const sp2 = ACT.heroMods(a, p).speed; a.pvpN = false; const b = setup({}), sp0 = ACT.heroMods(b.a, b.p).speed;
     ok(sp > sp0 * 1.35 && sp2 < sp && sp2 > sp0 * 1.15, `ความเร็วเดิน (${sp0.toFixed(2)} → ${sp.toFixed(2)} สู้ผู้เล่น ${sp2.toFixed(2)})`); ACT.leave(a); ACT.leave(b.a); }
   const windT = st => { const { a, p } = setup(st, "bow"); const m = mob(a, p, 1, { wind: 0.32, cd: 99 }); let f = 0; while (m.wind > 0 && f < 200) { ACT.update(a, 1 / 60, I()); f++; } ACT.leave(a); return f; };

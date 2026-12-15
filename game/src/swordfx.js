@@ -792,3 +792,165 @@ export const lcharged = {
     };
   },
 };
+
+// ---------- ความโกรธของคามิช (มังกรไฟ) ----------
+//   kfang = ขากรรไกรมังกรงับ (หันตามทิศ) · kroar = คลื่นคำรามมังกร · kdragon = หัวมังกรไฟพุ่งลงแล้วระเบิด
+//   kburn = ไฟมังกรไหม้ตัว (ลูป) · kfear = รอยสั่นกลัวเหนือหัว (ลูป) · kaura = โทสะเต็ม ถ่านไฟลอยรอบตัว (ลูป)
+export const DRAGON = ["#4a1712", "#8a1f17", "#c9281f", "#f2561d", "#ff8a2a", "#ffc23d", "#ffe26b", "#fff3a6", "#ffffff"];
+const DR = DRAGON.map(hex), GOLDF = hex("#ffc23d");
+
+// เปลวไฟส้มหนึ่งลิ้น (สีแทนของ darkTongue)
+function fireTongue(p, x, y, h, w, sway, al) {
+  const tip = [x + sway, y - h];
+  p.poly([[x - w, y], [x - w * 0.5 + sway * 0.4, y - h * 0.55], tip, [x + w * 0.5 + sway * 0.5, y - h * 0.5], [x + w, y]], DR[3], al);
+  p.poly([[x - w * 0.65, y], [x + sway * 0.4, y - h * 0.68], [x + w * 0.65, y]], DR[5], al);
+  p.poly([[x - w * 0.3, y], [x + sway * 0.3, y - h * 0.35], [x + w * 0.3, y]], DR[7], al);
+}
+
+export const kfang = {
+  meta: { name: "Dragon jaw", size: [80, 80], origin: [16, 40], duration: 0.55, loop: false, fps: 30, options: { seed: 127 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, sparks: [WHITE, DR[7], DR[5], DR[4]] }), lights = new Lights();
+    let t = 0, shut = false;
+    return {
+      update(dt) {
+        t += dt; ps.update(dt); lights.update(dt);
+        if (!shut && t >= 0.08) { shut = true; lights.add(24, 0, 40, DR[4], 0.8, 0.35); for (let k = 0; k < 18; k++) { const a = R.range(-1.6, 1.6), v = R.range(70, 210); ps.spawn(P.SPARK, 26, 0, Math.cos(a) * v, Math.sin(a) * v - 20, R.range(0.2, 0.5)); } for (let k = 0; k < 4; k++) ps.spawn(P.VAPOUR, 24 + R.range(-6, 6), R.range(-5, 5), R.range(-10, 20), R.range(-25, -8), R.range(0.4, 0.6), hex("#5b5566"), R.range(4, 7)); }
+      },
+      draw(p) {
+        const c = ease.inQuad(clamp(t / 0.08, 0, 1)), open = 20 * (1 - c), fa = clamp(1 - (t - 0.15) / 0.3, 0, 1);
+        if (fa > 0) for (const s of [-1, 1]) {             // ขากรรไกรบน (s=-1) และล่าง (s=1) หุบเข้าหากัน ฟันเขี้ยวเรียง
+          const y0 = s * (open + 2);
+          if (s < 0) crescent(p, 24, y0 + 16, 20, -Math.PI + 0.45, -0.45, 6 * fa + 1, [DR[8], DR[7], DR[5], DR[3]], fa);   // ขากรรไกรบนโค้งคว่ำ
+          else crescent(p, 24, y0 - 16, 20, Math.PI - 0.45, 0.45, 6 * fa + 1, [DR[8], DR[7], DR[5], DR[3]], fa);               // ขากรรไกรล่างโค้งหงาย
+          for (let i = 0; i < 4; i++) { const x = 12 + i * 7, y = y0 + s * (i === 3 ? -1 : 0); p.tri(x - 2, y, x + 2, y, x + 0.5, y - s * (5 + (i % 2) * 2), c > 0.95 ? WHITE : hex("#fff0d0"), fa); }
+        }
+        if (shut) { const g = clamp(1 - (t - 0.08) / 0.2, 0, 1); if (g > 0) { p.glow(26, 0, 16, DR[6], 0.7 * g); p.poly(star(26, 0, 1.5, 6 + 10 * g, 6, 0.2), WHITE, g); } }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// คลื่นคำราม: วงคลื่นเสียงสามชั้นขยายออก เส้นแรงลมพุ่งออก ฝุ่นกระเด็นที่พื้น แสงแดงวาบ
+export const kroar = {
+  meta: { name: "Dragon roar", size: [190, 120], origin: [95, 74], duration: 0.9, loop: false, fps: 30, options: { seed: 131 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, ground: () => 10 }), lights = new Lights();
+    lights.add(0, -14, 60, DR[3], 0.6, 0.5);
+    for (let k = 0; k < 14; k++) { const a = R.range(0, TAU); ps.spawn(P.DUST, Math.cos(a) * 10, Math.sin(a) * 4 + 6, Math.cos(a) * R.range(60, 140), Math.sin(a) * R.range(20, 50) - 10, R.range(0.4, 0.7), hex("#6a5a44"), R.range(3, 6)); }
+    const rays = Array.from({ length: 14 }, (_, i) => ({ a: i * TAU / 14 + R.range(-0.1, 0.1), l: R.range(14, 26) }));
+    let t = 0;
+    return {
+      update(dt) { t += dt; ps.update(dt); lights.update(dt); },
+      draw(p) {
+        for (let k = 0; k < 3; k++) {
+          const e = t - k * 0.1, u = ease.outQuart(clamp(e / 0.5, 0, 1)), fa = clamp(1 - e / 0.6, 0, 1); if (e <= 0 || fa <= 0) continue;
+          const rx = 10 + 80 * u, ry = rx * 0.5;
+          for (let i = 0; i < 72; i++) { const a = i * TAU / 72; p.dot(Math.cos(a) * rx, -14 + Math.sin(a) * ry, i % 4 ? DR[4] : DR[7], fa); p.dot(Math.cos(a) * (rx - 2), -14 + Math.sin(a) * (ry - 1), DR[2], fa * 0.7); }
+        }
+        const rf = clamp(1 - t / 0.35, 0, 1);
+        if (rf > 0) for (const r of rays) { const d0 = 16 + 60 * (1 - rf), x0 = Math.cos(r.a) * d0, y0 = -14 + Math.sin(r.a) * d0 * 0.5; p.line(x0, y0, x0 + Math.cos(r.a) * r.l, y0 + Math.sin(r.a) * r.l * 0.5, DR[6], rf); }
+        const f = clamp(1 - t / 0.12, 0, 1); if (f > 0) p.glow(0, -14, 24, DR[5], 0.7 * f);
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// หัวมังกรไฟ: หัวมังกรเปลวไฟพุ่งเฉียงลงจากฟ้าเข้าจุดเป้า แล้วระเบิดเป็นโดมไฟ ลิ้นไฟรอบวง ถ่านกระจาย ควันลอย
+export const kdragon = {
+  meta: { name: "Kamish's wrath", size: [200, 200], origin: [100, 140], duration: 1.6, loop: false, fps: 30, options: { seed: 137 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, ground: () => 30, sparks: [WHITE, DR[7], DR[6], DR[5], DR[4]] }), lights = new Lights(), HIT = 0.35;
+    let t = 0, boom = false;
+    const tongues = Array.from({ length: 14 }, (_, i) => ({ a: i * TAU / 14 + R.range(-0.1, 0.1), h: R.range(16, 26), ph: R.range(0, TAU) }));
+    return {
+      update(dt) {
+        t += dt; ps.update(dt); lights.update(dt);
+        if (!boom && t < HIT && R.next() < dt * 50) { const u = t / HIT, hx = -70 * (1 - u), hy = -12 - 110 * (1 - u); ps.spawn(P.SPARK, hx, hy, R.range(-40, 40) - 80, R.range(-60, 0) - 120, R.range(0.2, 0.4)); }
+        if (!boom && t >= HIT) {
+          boom = true; lights.add(0, -16, 90, DR[4], 1, 0.7); lights.add(0, -16, 24, WHITE, 1, 0.15);
+          for (let k = 0; k < 46; k++) { const a = R.range(0, TAU), v = R.range(120, 330); ps.spawn(P.SPARK, 0, -10, Math.cos(a) * v, Math.sin(a) * v * 0.7 - 60, R.range(0.35, 0.8)); }
+          for (let k = 0; k < 10; k++) ps.spawn(P.VAPOUR, R.range(-30, 30), R.range(-30, 0), R.range(-30, 30), R.range(-50, -15), R.range(0.8, 1.2), hex("#4a4450"), R.range(8, 13));
+        }
+      },
+      draw(p) {
+        if (!boom) {                                       // หัวมังกร: จมูกยาว ขากรรไกรอ้า เขาสองเขา ตาขาว ขนาดใหญ่ขึ้นตามความเร็ว
+          const u = ease.inQuad(t / HIT), hx = -70 * (1 - u), hy = -12 - 110 * (1 - u), S = 1.4 + 0.6 * u, an = Math.atan2(110, 70);
+          const ca = Math.cos(an), sa = Math.sin(an), P2 = (x, y) => [hx + (x * ca - y * sa) * S, hy + (x * sa + y * ca) * S];
+          p.glowLine(hx - ca * 60, hy - sa * 60, hx, hy, 14, DR[4], 0.35);
+          for (let k = 1; k <= 4; k++) p.disc(hx - ca * 9 * k * S, hy - sa * 9 * k * S, (9 - k * 1.5) * S, DR[5 - Math.min(3, k)], 0.9);   // คอเปลวไฟไล่หลัง
+          p.poly([P2(-14, -10), P2(6, -9), P2(22, -4), P2(24, 0), P2(6, 1), P2(-10, 6)], DR[3], 1);       // หัวบน
+          p.poly([P2(-10, 6), P2(4, 4), P2(20, 9), P2(-4, 12)], DR[2], 1);                                  // ขากรรไกรล่าง
+          p.poly([P2(-10, -8), P2(6, -7), P2(18, -3), P2(-4, -2)], DR[5], 1);
+          p.poly([P2(-12, -9), P2(-22, -20), P2(-6, -10)], DR[6], 1); p.poly([P2(-4, -9), P2(-10, -22), P2(2, -9)], DR[6], 1);   // เขา
+          const [ex, ey] = P2(4, -5); p.disc(ex, ey, 1.6 * S, WHITE, 1); p.glow(ex, ey, 5, DR[7], 0.6);
+          for (let i = 0; i < 3; i++) { const [fx, fy] = P2(8 + i * 5, 2); p.tri(fx - 1, fy, fx + 1, fy, fx, fy + 3 * S, WHITE, 1); }
+        } else {
+          const e = t - HIT, g = ease.outQuart(clamp(e / 0.3, 0, 1)), fa = clamp(1 - (e - 0.4) / 0.7, 0, 1), rx = 12 + 50 * g, ry = rx * 0.42;
+          const f = clamp(1 - e / 0.12, 0, 1); if (f > 0) p.glow(0, -14, 40, WHITE, 0.9 * f);
+          if (fa > 0) {
+            const dm = clamp(fa * 1.6 - 0.3, 0, 1);              // โดมไฟทึบ ยุบลงแทนการโปร่ง (โปร่งแล้วเป็นตาราง)
+            if (dm > 0) { p.ellipse(0, -10 * dm, rx * 0.75 * dm, ry * 1.6 * dm, DR[3], 1); p.ellipse(0, -8 * dm, rx * 0.5 * dm, ry * 1.1 * dm, DR[5], 1); p.ellipse(0, -6 * dm, rx * 0.25 * dm, ry * 0.6 * dm, DR[7], 1); }
+            for (let i = 0; i < 80; i++) { const a = i * TAU / 80; p.dot(Math.cos(a) * rx, Math.sin(a) * ry, i % 3 ? DR[4] : DR[7], fa); }
+            const sorted = tongues.slice().sort((u2, v) => Math.sin(u2.a) - Math.sin(v.a));
+            for (const q of sorted) fireTongue(p, Math.cos(q.a) * rx * 0.9, Math.sin(q.a) * ry * 0.9, q.h * fa * (0.75 + 0.25 * Math.sin(e * 16 + q.ph)), 5, Math.sin(e * 10 + q.ph) * 2.5, 1);
+          }
+        }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// ไฟมังกรไหม้ (ลูป)
+export const kburn = {
+  meta: { name: "Dragonfire burn", size: [44, 50], origin: [22, 40], duration: 1.2, loop: true, fps: 20, options: { seed: 139 } },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = (t % 1.2) / 1.2 * TAU;
+        p.glow(0, -8, 12, DR[4], 0.2);
+        for (let k = 0; k < 3; k++) fireTongue(p, -7 + k * 7, -3 - (k === 1 ? 7 : 1), 10 + 3 * Math.sin(ph * 2 + k * 2), 4, Math.sin(ph * 3 + k) * 1.5, 1);
+        for (let k = 0; k < 4; k++) { const u = ((t / 1.2) * 2 + k / 4) % 1; p.dot(-6 + k * 4 + Math.sin(u * TAU + k) * 2, -10 - u * 18, u < 0.5 ? DR[7] : DR[4], 1 - u); }
+      },
+    };
+  },
+};
+
+// กลัวมังกร (ลูป): เส้นสั่นแดงเข้มสองเส้นเหนือหัว + หยดเหงื่อ
+export const kfear = {
+  meta: { name: "Dragon fear", size: [40, 60], origin: [20, 50], duration: 0.8, loop: true, fps: 20, options: { seed: 149 } },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const j = Math.floor(t * 20) % 2 ? 1 : -1;
+        for (const s of [-1, 1]) { const x = s * 6 + j * 0.5; p.polyline([[x, -40], [x + s * 2, -37], [x, -34], [x + s * 2, -31]], hex("#a01c3a"), 1); p.polyline([[x - 0.5, -40], [x + s * 2 - 0.5, -37], [x - 0.5, -34]], hex("#ff5a6a"), 0.7); }
+        const u = (t % 0.8) / 0.8; p.dot(9, -30 + u * 6, hex("#9fd8ff"), 1 - u); p.dot(9, -31 + u * 6, hex("#dff4ff"), 1 - u);
+      },
+    };
+  },
+};
+
+// โทสะเต็ม (ลูป): ถ่านไฟลอยขึ้นรอบตัว ไอร้อนแดงที่เท้า
+export const kaura = {
+  meta: { name: "Dragon wrath aura", size: [56, 64], origin: [28, 50], duration: 1.0, loop: true, fps: 20, options: { seed: 151 } },
+  create() {
+    const R = new Rng(151), em = Array.from({ length: 10 }, (_, i) => ({ x: R.range(-13, 13), o: i / 10, s: R.range(20, 34) }));
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = t % 1;
+        p.glow(0, -2, 14, DR[3], 0.18 + 0.06 * Math.sin(ph * TAU * 2));
+        for (let i = 0; i < 30; i++) { const a = i * TAU / 30; p.dot(Math.cos(a) * 12, Math.sin(a) * 4, i % 3 ? DR[3] : DR[5], 0.6); }
+        for (const m of em) { const u = (ph + m.o) % 1, y = -u * m.s, x = m.x + Math.sin((u + m.o) * TAU) * 2; p.dot(x, y, u < 0.4 ? DR[7] : u < 0.7 ? DR[5] : DR[3], 1 - u * 0.8); if (u < 0.3) p.glow(x, y, 3, DR[5], 0.3); }
+      },
+    };
+  },
+};
