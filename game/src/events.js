@@ -11,6 +11,7 @@ import { threat, raidLvl, hasSiege } from "./frontier.js";
 import { siegeHit, stepWorldBoss, recountCap, warMul, troopCap } from "./realm.js";
 import { startFire, isFlammable } from "./fire.js";
 import { awayNews } from "./away.js";
+import { embark, shipHold } from "./naval.js";
 import { feastWait, taxStep, FEAST_CD } from "./treasury.js";
 import { seedPlague } from "./plague.js";
 
@@ -162,8 +163,9 @@ export function stepBeasts(s, api) {
     const nat = s.nations[b.target], def = MONSTERS[b.kind];
     const from = b.from !== undefined ? s.nations[b.from] : null;
     if (from && s.t > b.leave && !b.gone && b.hp > 0) {       // ครบเวลาแล้วถอยทัพกลับบ้าน
-      s.beasts.splice(i, 1); if (!b.cat) returnUnit(from, b.vx || 0);
-      if (!s.beasts.some(q => q.from === from.id)) { news(s, from, "war", `กองทัพที่ไปตี${nat.name}กลับถึงบ้านแล้ว`, from.cx, from.cy, "กองทัพกลับบ้าน", "good"); news(s, nat, "war", `กองทัพของ${from.name}ถอยกลับไปแล้ว`, nat.cx, nat.cy, "ศัตรูถอยทัพ", "good"); }
+      const emb = !b.cat && b.ship !== undefined && embark(s, b);      // ทัพที่ยกพลขึ้นบก: กลับขึ้นเรือ (naval.js) เรือพากลับเอง
+      s.beasts.splice(i, 1); if (!b.cat && !emb) returnUnit(from, b.vx || 0);
+      if (!s.beasts.some(q => q.from === from.id)) { if (!emb) news(s, from, "war", `กองทัพที่ไปตี${nat.name}กลับถึงบ้านแล้ว`, from.cx, from.cy, "กองทัพกลับบ้าน", "good"); news(s, nat, "war", `กองทัพของ${from.name}ถอยกลับไปแล้ว`, nat.cx, nat.cy, "ศัตรูถอยทัพ", "good"); }
       continue;
     }
     if (!from && b.until && s.t > b.until && s.t >= b.hold) {   // อาละวาดครบ 2 วันแล้วจากไปเอง เมืองเล็กจะได้ไม่ถูกล้างบาง
@@ -197,8 +199,8 @@ export function stepBeasts(s, api) {
       if (!b.until) b.until = s.t + 2 * DAY;
       const boss = b.kind === "boss";
       if (from) {                                    // กองทัพผู้เล่น: ปล้นอาหาร ไม้ ทอง ส่งกลับบ้าน (มีเพดานต่อวัน)
-        const k = b.cat ? 0 : 1, f = loot(s, nat, "food", 8 * k), w = loot(s, nat, "wood", 5 * k), g = loot(s, nat, "gold", 4 * k);      // เครื่องยิงหินไม่ปล้น ทุบอย่างเดียว
-        from.food += f; from.wood += w; from.gold += g; from.today.loot += g; nat.today.loot -= g; b.vx = (b.vx || 0) + 0.5;     // ออกศึกได้ประสบการณ์
+        const H = b.ship !== undefined ? shipHold(s, b.ship) : null, k = b.cat || (H && H.full) ? 0 : 1, f = loot(s, nat, "food", 8 * k), w = loot(s, nat, "wood", 5 * k), g = loot(s, nat, "gold", 4 * k);      // เครื่องยิงหินไม่ปล้น ทุบอย่างเดียว · ทัพเรือ: ของขึ้นเรือ (เต็มลำแล้วหยุดปล้น)
+        const dst = H ? H.cargo : from; dst.food += f; dst.wood += w; dst.gold += g; from.today.loot += g; nat.today.loot -= g; b.vx = (b.vx || 0) + 0.5;     // ออกศึกได้ประสบการณ์
         siegeHit(s, api, nat, from, b);
       } else nat.food = Math.max(0, nat.food - (boss ? 8 : 2));
       const g = guardPower(s, nat);                 // ชาวบ้านสู้ตามอาชีพและเลเวล หน่วยพิเศษ และกำลังเสริมจากพันธมิตร
@@ -244,12 +246,21 @@ export function castCurse(s, api, from, to) {
   return "สายนี้ยังก่อเหตุไม่ได้";
 }
 
+// หน่วยพิเศษที่ออกศึก: เลือดและพลังโจมตีตามสาย ยศ และอาวุธ อยู่ได้ 1 วันแล้วถอยกลับ
+function arm(s, b, from, def, k, xp) { b.from = from.id; b.leave = s.t + DAY; b.vx = xp; const q = k * unitBonus(xp); b.hp = b.max = Math.round(def.hp * q); b.dmg = def.dmg * q; }
+/** ยกพลขึ้นบกจากเรือรบ ship ที่ช่องชายฝั่ง (x, y): หน่วยชุดเดียวกับ sendTroops ต่างกันแค่จุดเริ่ม จากนั้นเดินทัพ สู้ ปล้น ด้วยกติกาเดิมทุกอย่าง */
+export function landTroops(s, api, from, to, xs, x, y, ship) {
+  const k = counter(from.id, to.id) * armsBonus(from) * warMul(from), kind = "troop" + from.id, def = MONSTERS[kind];
+  for (const xp of xs) { const b = { id: s.nextId++, kind, lvl: 1, x: x + 0.5 + (api.rand(s) - 0.5) * 0.8, y: y + 0.5 + (api.rand(s) - 0.5) * 0.8, hp: 1, max: 1, dmg: 1, target: to.id, hold: 0, gone: false, ship }; arm(s, b, from, def, k, xp); s.beasts.push(b); }
+  for (const o of s.nations) if (o.id !== to.id && o.id !== from.id && o.troops > 0 && leagued(s, o.id, to.id)) news(s, o, "war", `พันธมิตร${to.name}ถูก${from.name}ยกพลขึ้นบก หน่วยพิเศษของเราครึ่งหนึ่งไปช่วยป้องกัน`, to.cx, to.cy, "ส่งกำลังช่วยพันธมิตร", "good");
+  return def.name;
+}
 // ยกทัพหน่วยพิเศษของ from ไปตี to: ความแกร่งคูณด้วยวงจรแพ้ชนะของสาย ปล้นได้ส่งกลับบ้าน ครบ 1 วันถอยกลับ
 export function sendTroops(s, api, from, to, count, xs = []) {
   const k = counter(from.id, to.id) * armsBonus(from) * warMul(from), kind = "troop" + from.id, def = MONSTERS[kind];
   const before = s.beasts.length, at = spawnBeasts(s, api, to, kind, count, 1);
   if (!at) return "หาทางเข้าเมืองเป้าหมายไม่ได้";
-  for (let i = before; i < s.beasts.length; i++) { const b = s.beasts[i]; b.from = from.id; b.leave = s.t + DAY; b.vx = xs[i - before] || 0; const q = k * unitBonus(b.vx); b.hp = b.max = Math.round(def.hp * q); b.dmg = def.dmg * q; }
+  for (let i = before; i < s.beasts.length; i++) arm(s, s.beasts[i], from, def, k, xs[i - before] || 0);
   if (hasSiege(s, from)) {                           // มีโรงเครื่องยิงหิน: เครื่องยิงหินหนึ่งคันเดินไปกับกองทัพ ยังอยู่ตราบใดกองทัพล้อมเมืองแรงขึ้น 60%
     const c = MONSTERS.catapult, l = s.beasts[before], m = s.buildings.reduce((a, b) => b.nation === from.id && b.type === "siege" ? Math.max(a, 1 + 0.5 * ((b.lv || 1) - 1)) : a, 1);      // โรงเครื่องยิงหินขั้นละ +50%
     s.beasts.push({ id: s.nextId++, kind: "catapult", lvl: 1, x: l.x - 1.5, y: l.y + 1, hp: Math.round(c.hp * m), max: Math.round(c.hp * m), dmg: c.dmg * m, target: to.id, hold: 0, gone: false, from: from.id, leave: s.t + DAY, vx: 0, cat: true });

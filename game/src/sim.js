@@ -30,7 +30,7 @@ import { hasZone, zoneSpot, spaced, paintZone } from "./zone.js";
 import { stepPlague, PLAGUE } from "./plague.js";
 import { reserve, unreserve, taken } from "./reserve.js";
 import { traitWork, prefJob, brave } from "./traits.js";
-import { rollEvents, stepBeasts, castCurse, sendTroops, news, spawnBeasts } from "./events.js";
+import { rollEvents, stepBeasts, castCurse, sendTroops, landTroops, news, spawnBeasts } from "./events.js";
 import { maxHp as bldMax, raidPylon } from "./realm.js";
 import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBirth, allied, takeUnits, relate, assignHomes } from "./society.js";
 import { weekStart, weekCommand, wkFarm } from "./weekly.js";
@@ -41,7 +41,7 @@ import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCa
 import { stepRequests, dailyRequests, requestCommand } from "./requests.js";
 import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
 import { payBlock, buyShort, aiCanBuy, refundOf, blockSite, siteBlocked, clearBlocks, BLOCK_DAYS } from "./treasury.js";
-import { NAVAL, stepNavy, dailyNavy, navalCommand, shipJob, shipWork, hasPort } from "./naval.js";
+import { NAVAL, stepNavy, dailyNavy, navalCommand, shipJob, shipWork, hasPort, seaAttack } from "./naval.js";
 
 const DAY = CFG.DAY;
 const NAME_A = ["กา", "ธี", "มา", "ศิ", "อร", "นา", "วี", "ภู", "ชา", "ริน", "เท", "สุ", "พิ", "ลา", "เม", "ไอ", "โซ", "เค"];
@@ -783,7 +783,7 @@ function stepCamps(s) {
     if (b.progress >= u.every) { b.progress = 0; nat.troops++; nat.gold -= hire; logEvent(s, nat.id, `${u.building}ผลิต${u.name}เพิ่ม 1 (รวม ${nat.troops})`); }
   }
 }
-const API = { command: (s, cmd) => command(s, cmd), setJob, inTerritory, wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, wreck: (s, nat, b) => wreck(s, API, nat, b), attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
+const API = { command: (s, cmd) => command(s, cmd), setJob, inTerritory, wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, wreck: (s, nat, b) => wreck(s, API, nat, b), landTroops, attack: (s, a, b) => seaAttack(s, a, b, API) || command(s, { type: "attack", nation: a, target: b }) };
 // เริ่มฤดูกาลใหม่: ทุกประเทศกลับไปเริ่มต้นพร้อมกัน เวลาเดินต่อ ผู้เล่นยังครองประเทศเดิม ทำเนียบผู้ชนะยังอยู่
 function resetSeason(s) {
   const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), gens = s.nations.map(q => q.gen), dirty = s.dirty, events = s.events;
