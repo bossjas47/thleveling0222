@@ -6,7 +6,7 @@ import { feeK } from "./price.js";
 import { CLASSES, PATHS } from "./config.js";
 import { ldOf, defLd } from "./loadout.js";
 import { gearBonus } from "./gear.js";
-import { H, rankOf, eff, clsSkill } from "./hunter.js";
+import { H, rankOf, eff, stEff, clsSkill } from "./hunter.js";
 import { soulFx } from "./soul.js";
 
 export const SK_MAX = 10, CLS = 4, ULT = 9, SL_N = 10, SLOTS5 = [0, 1, 2, 3, CLS];
@@ -211,9 +211,9 @@ export const formOpen = (bag, nation) => !!(PATHS[nation] && PATHS[nation].form)
 
 // มานา: หลอด = หลอดพื้นฐาน + ปัญญา 6 ต่อแต้ม · ระหว่างสู้ฟื้นช้า (0.8% ของหลอดพื้นฐาน + 0.01% ต่อแต้มปัญญา)
 // ไม่ตีและไม่โดนตี 4 วินาที = นอกการต่อสู้ ฟื้น 8% ของหลอดต่อวินาที · ตีปกติโดนคืนมานา (ดู atkMp)
-export const MP_INT = 6, MP_CALM = 4, MP_CALM_K = 0.08, MPOT_K = 0.4, MPOT_CD = 20;
-export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round((mpBase(lvl) + MP_INT * eff(h.st.int || 0) + gearBonus(bag).mp) * Math.max(0.5, 1 + (soulFx(h).mp || 0) / 100)); };
-export const manaRegen = (bag, lvl) => { const h = H(bag); return (0.008 + 0.0001 * eff(h.st.int || 0)) * mpBase(lvl) * (1 + gearBonus(bag).mpr / 100) * Math.max(0.3, 1 + (soulFx(h).mreg || 0) / 100); };
+export const MP_INT = 3, MP_CALM = 4, MP_CALM_K = 0.08, MPOT_K = 0.4, MPOT_CD = 20;
+export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round((mpBase(lvl) + MP_INT * stEff(h).int + gearBonus(bag).mp) * Math.max(0.5, 1 + (soulFx(h).mp || 0) / 100)); };
+export const manaRegen = (bag, lvl) => { const h = H(bag); return (0.008 + 0.00003 * stEff(h).int) * mpBase(lvl) * (1 + gearBonus(bag).mpr / 100) * Math.max(0.3, 1 + (soulFx(h).mreg || 0) / 100); };
 export const calmRegen = (bag, lvl) => MP_CALM_K * manaMax(bag, lvl);
 // ตีปกติโดนศัตรู: คืน 0.5% ของหลอดพื้นฐานต่อการตี 0.5 วินาที (อาวุธตีเร็วได้ต่อครั้งน้อยลงตามสัดส่วน ต่อวินาทีเท่ากัน)
 export const atkMp = (lvl, atkCd) => 0.005 * mpBase(lvl) * Math.max(0.4, Math.min(1.8, (atkCd || 0.5) / 0.5));

@@ -593,7 +593,7 @@ function fogUpdate(now) {
   fog.lit.fill(0);
   const nat = sim.nations[me]; reveal(nat.cx, nat.cy, 16);
   for (const b of sim.buildings) if (b.nation === me && b.type !== "gone") reveal(b.x, b.y, b.type === "tower" ? 24 : 7);
-  for (const p of sim.people) if (p.nation === me && p.alive && !(p === act.hero && act.cave)) reveal(p.x, p.y, p === act.hero ? 22 : p.cls ? 9 : 5);      // ผู้กล้าเห็นไกลพอครอบทั้งจอมือถือ (เดิม 11 ช่อง ศัตรูที่อยู่ขอบจอจึงล่องหน)
+  for (const p of sim.people) if (p.nation === me && p.alive && !(p === act.hero && act.cave)) reveal(p.x, p.y, p === act.hero ? Math.round(22 * (1 + HN.statFx(HN.stEff(HN.H(act.bag))).sight)) : p.cls ? 9 : 5);      // ผู้กล้าเห็นไกลพอครอบทั้งจอมือถือ (เดิม 11 ช่อง ศัตรูที่อยู่ขอบจอจึงล่องหน)
   for (const b of sim.beasts) if (b.from === me) reveal(b.x, b.y, 9);
   if (act.hero && !act.cave) for (const m of act.allies) reveal(m.x, m.y, 7);
   for (const g of peril(sim).gates) reveal(g.x, g.y, 5);      // เกตส่องแสงทะลุหมอก: เปิดแล้วทุกคนเห็นตำแหน่งบนแผนที่ทันที
@@ -1661,8 +1661,21 @@ document.getElementById("cave").onclick = () => {
   cam.x = cv.width / 2 - h.x * cam.s; cam.y = cv.height / 2 - (h.y - 0.6) * cam.s; sfx("skill");
 };
 const shardFx = new WeakMap();
+// ประสาทสัมผัส: ท่าที่ศัตรูกำลังง้างและวงเตือนที่อยู่นอกจอ ขึ้นเป็นลูกศรแดงที่ขอบจอ (ระยะรับรู้โตตามค่า)
+function drawDanger() {
+  const p = act.hero; if (!p || p.hp <= 0) return;
+  const sf = act.sf || HN.statFx(HN.stEff(HN.H(act.bag))), R = 18 * (1 + sf.sight), s = cam.s, W = cv.width, Hh = cv.height, pad = 22 * dpr, now = performance.now() / 1000;
+  const pts = []; for (const m of act.monsters) if (m.hp > 0 && m.wind > 0 && !m.pvp) pts.push(m); for (const z of act.hazards) pts.push(z);
+  for (const o of pts) {
+    const dx = o.x - p.x, dy = o.y - p.y; if (dx * dx + dy * dy > R * R) continue;
+    const sx = cam.x + o.x * s, sy = cam.y + o.y * s; if (sx > 0 && sx < W && sy > 0 && sy < Hh) continue;
+    const cx = W / 2, cy = Hh / 2, vx = sx - cx, vy = sy - cy, k = Math.min((W / 2 - pad) / Math.abs(vx || 1e-6), (Hh / 2 - pad) / Math.abs(vy || 1e-6)), x = cx + vx * k, y = cy + vy * k, an = Math.atan2(vy, vx), r = 9 * dpr * (1 + 0.15 * Math.sin(now * 12));
+    ctx.save(); ctx.translate(x, y); ctx.rotate(an); ctx.beginPath(); ctx.moveTo(r * 1.4, 0); ctx.lineTo(-r, r); ctx.lineTo(-r * 0.4, 0); ctx.lineTo(-r, -r); ctx.closePath();
+    ctx.fillStyle = "rgba(255,70,50,.85)"; ctx.strokeStyle = "#1a0606"; ctx.lineWidth = 2 * dpr; ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+}
 function drawShotsAndTexts() {
-  drawTombs();
+  drawTombs(); drawDanger();
   const s = cam.s, k = s / 16;
   juice.draw(ctx, cam, cv.width, cv.height);
   for (const sh of act.shots) {
@@ -2214,9 +2227,9 @@ function openHunter(page) {
   const qs = HN.quests(B, sim.world.seed, sim.t), next = HN.HRANK_REP[r + 1], bk = HN.bountyKind(sim.world.seed, Math.floor(sim.t / CFG.DAY)), sets = HN.setsWorn(B);
   choose(`สมาคมนักล่า · ระดับ ${HN.HRANKS[r]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}`, `แต้มสมาคม ${h.rep}${next ? ` (ระดับถัดไป ${next})` : " (สูงสุด)"} · ล่าไปแล้ว ${h.kills} ตัว · ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50% แต้ม +2)${sets.length ? " · ชุด: " + sets.join(", ") : ""} · ระดับยิ่งสูงโจมตียิ่งแรง (+2% ต่อระดับ)`, [
     ...(h.lvls >= 1 && !h.cb ? [{ html: `<b>รับของชดเชยการรีเซ็ตโลก</b><span>${hero ? `กู้เลเวลร่างนี้เป็น ${Math.max(hero.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · แต้มสกิล 2 แต้ม · ${PATHS[me].unit.name} 3 หน่วยและเสบียงให้เมือง · รับได้ครั้งเดียว` : "ต้องอยู่ในร่างผู้กล้า"}</span>`, off: !hero, fn: () => comeback() }] : []),
-    ...qs.map((q, i) => ({ html: `<b>${q.done ? "✔ " : ""}ภารกิจ: ${HN.questText(q)}</b><span>${q.done ? "รับรางวัลแล้ว" : `${Math.min(q.have, q.need)}/${q.need} · รางวัล แต้มสมาคม ${q.rep}${q.have >= q.need ? " · แตะเพื่อรับ" : ""}`}</span>`, off: q.done || q.have < q.need, fn: () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); } re()(); } })),
+    ...qs.map((q, i) => ({ html: `<b>${q.done ? "✔ " : ""}ภารกิจ: ${HN.questText(q)}</b><span>${q.done ? "รับรางวัลแล้ว" : `${Math.min(q.have, q.need)}/${q.need} · รางวัล แต้มสมาคม ${q.rep}${q.have >= q.need ? " · แตะเพื่อรับ" : ""}`}</span>`, off: q.done || q.have < q.need, fn: () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะอิสระ 3 แต้ม", "good"); sfx("coin"); } re()(); } })),
     { html: `<b>สนามประลอง · ท้าดวล</b><span>ดวลกับเพื่อนด้วยเลเวลและของจริง แพ้ไม่ตาย ของไม่ตก · ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</span>`, fn: () => duelPick() },
-    { html: `<b>หน้าต่างสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} อึด ${h.st.vit} ว่องไว ${h.st.agi} ปัญญา ${h.st.int} สัมผัส ${h.st.per}</span>`, fn: () => openStatUI(() => openHunter()) },
+    { html: `<b>หน้าต่างสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${HN.stEff(h).str} อึด ${HN.stEff(h).vit} ว่องไว ${HN.stEff(h).agi} ปัญญา ${HN.stEff(h).int} สัมผัส ${HN.stEff(h).per}</span>`, fn: () => openStatUI(() => openHunter()) },
     { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
     { html: `<b>รูนสลักสกิล</b><span>เปลี่ยนธาตุและผลของสกิล · มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน</span>`, fn: () => openHunter("rune") },
     { html: `<b>ร่างตื่นพลังและพาหนะ</b><span>ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name + " ขั้น " + EX.mountOf(B).lvl : "ยังไม่มีพาหนะ"}</span>`, fn: () => openHunter("form") },
@@ -3054,7 +3067,7 @@ const HPAGE = {
     body.appendChild(hmCard($("hmface").toDataURL(), p.nation, `${CLASSES[p.cls].name}${HN.advOf(B, p.cls) ? ` · ${HN.advName(B, p.cls)}` : ""}`, `<span class="lv">เลเวลร่าง ${p.lvl}</span>`,
       `พลังชีวิต ${Math.ceil(p.hp)}/${mh} · มานา ${Math.floor(act.mp)}/${mm} (ระหว่างสู้ฟื้น ${SK.manaRegen(B, p.lvl).toFixed(1)}/วิ · พัก ${SK.MP_CALM} วิฟื้น ${Math.round(SK.calmRegen(B, p.lvl))}/วิ) · อาวุธ +${B.weapon} เกราะ +${B.armor} · ทอง ${Math.floor(B.gold)}<br><i>เลเวลจักรพรรดิ ${SK.empLv(h)} = เลเวลอัปสะสมทุกร่าง ใช้ปลดสกิล ไม่หายเมื่อร่างตาย</i>`, goBtn("อุปกรณ์", () => openHero("gear"), "blue")));
     body.appendChild(hmH(`ค่าสถานะ · เหลือ ${left} แต้ม`, "ทุกค่ามีผลกับทุกสกิล · ลงแต้มในหน้าต่างสถานะแล้วกดยืนยัน"));
-    { const r = el("div", "hm-stat", `<div><b>${["str", "vit", "agi", "int", "per"].map(k => `${HN.STATS[k][0]} ${h.st[k]}`).join(" · ")}</b><span>${h.stNw ? "ระบบค่าสถานะใหม่ · ล้างแต้มฟรี 1 ครั้ง · " : ""}แตะเพื่อเปิดหน้าต่างสถานะ ดูผลต่อสกิลและความเร็ว</span></div><em>${left}</em>`);
+    { const r = el("div", "hm-stat", `<div><b>${(E0 => ["str", "vit", "agi", "int", "per"].map(k => `${HN.STATS[k][0]} ${E0[k]}`).join(" · "))(HN.stEff(h))}</b><span>${h.stNw ? "ระบบค่าสถานะใหม่ · ล้างแต้มฟรี 1 ครั้ง · " : ""}แตะเพื่อเปิดหน้าต่างสถานะ ดูผลต่อสกิลและความเร็ว</span></div><em>${left}</em>`);
       r.style.cursor = "pointer"; r.onclick = () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); }); r.appendChild(btn("เปิด", () => {}, {})); body.appendChild(r); }
     body.appendChild(hmH("อุปกรณ์และความสามารถ"));
     const g = el("div", "hm-grid"); body.appendChild(g);
@@ -3142,7 +3155,7 @@ const HPAGE = {
     if (h.lvls >= 1 && !h.cb) body.appendChild(hmCard(iconURL("gift"), 7, "ของชดเชยการรีเซ็ตโลก", "", `กู้เลเวลร่างนี้เป็น ${Math.max(p.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · แต้มสกิล 2 · ทหารและเสบียงให้เมือง · รับได้ครั้งเดียว`, goBtn("รับ", () => { closeHero(); comeback(); }, "green")));
     body.appendChild(hmH("ภารกิจวันนี้", `ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50%)`));
     qs.forEach((q, i) => body.appendChild(hmCard(iconURL("quest"), 7, HN.questText(q), `<span class="lv">${Math.min(q.have, q.need)}/${q.need}</span>`, `รางวัล แต้มสมาคม ${q.rep}`,
-      q.done ? goBtn("รับแล้ว", null, "", true) : goBtn(q.have >= q.need ? "รับรางวัล" : "ยังไม่ครบ", () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะพิเศษ 1 แต้ม", "good"); sfx("coin"); saveBag(); badgeAt = 0; } openHero(); }, "green", q.have < q.need))));
+      q.done ? goBtn("รับแล้ว", null, "", true) : goBtn(q.have >= q.need ? "รับรางวัล" : "ยังไม่ครบ", () => { const x = HN.claimQuest(B, i); if (x) { toast(`รับรางวัล ${x.gold} ทอง แต้มสมาคม +${x.rep}`); if (x.all) toast("ทำภารกิจประจำวันครบ ได้แต้มสถานะอิสระ 3 แต้ม", "good"); sfx("coin"); saveBag(); badgeAt = 0; } openHero(); }, "green", q.have < q.need))));
     body.appendChild(hmH("สถานที่และกิจกรรม"));
     const g = el("div", "hm-grid"); body.appendChild(g);
     if (net) g.appendChild(hmTile(ic("army", 28), "สนามประลอง", `ท้าดวลเพื่อน · ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}`, () => { closeHero(); duelPick(); }, [...duelLive].some(([, d]) => d.a !== me && d.b !== me) ? "ดู" : ""));

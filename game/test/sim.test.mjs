@@ -56,8 +56,8 @@ import { CFG } from "../src/config.js";
 {
   const SK = await import("../src/skills.js"), { PATHS } = await import("../src/config.js");
   const ok = (c, m) => { if (!c) throw new Error(m); }, bag = () => ({ items: [], eq: {} }), LV = [1, 10, 30, 60, 100, 200], T4 = ["S", "M", "L", "U"];
-  ok(SK.manaMax(bag(), 1) === 140 && LV.every((L, i) => SK.manaMax(bag(), L) === SK.mpBase(L) && (!i || SK.manaMax(bag(), L) > SK.manaMax(bag(), LV[i - 1]))), "หลอดมานาต้องโตตามเลเวลร่าง");
-  const wise = () => ({ items: [], eq: {}, h: { st: { str: 0, vit: 0, agi: 0, int: 10, per: 0 } } }); ok(SK.manaMax(wise(), 30) === SK.mpBase(30) + 10 * SK.MP_INT && SK.manaRegen(wise(), 30) > SK.manaRegen(bag(), 30), "ปัญญาต้องเพิ่มหลอดและการฟื้นมานาระหว่างสู้");
+  ok(SK.manaMax(bag(), 1) === 140 + SK.MP_INT * 10 && LV.every((L, i) => SK.manaMax(bag(), L) === SK.mpBase(L) + SK.MP_INT * 10 && (!i || SK.manaMax(bag(), L) > SK.manaMax(bag(), LV[i - 1]))), "หลอดมานาต้องโตตามเลเวลร่าง");
+  const wise = () => ({ items: [], eq: {}, h: { stv: 4, st: { str: 0, vit: 0, agi: 0, int: 10, per: 0 } } }); ok(SK.manaMax(wise(), 30) === SK.mpBase(30) + 20 * SK.MP_INT && SK.manaRegen(wise(), 30) > SK.manaRegen(bag(), 30), "ปัญญาต้องเพิ่มหลอดและการฟื้นมานาระหว่างสู้");
   for (const L of LV) {
     const c = T4.map(t => SK.tierMp(t, L)); ok(c[0] >= 1 && c[0] < c[1] && c[1] < c[2] && c[2] < c[3] && c[3] < SK.manaMax(bag(), L), `ราคามานาที่เลเวล ${L} ต้องเรียง เล็ก<กลาง<ใหญ่<อัลติ และไม่เกินหลอด (${c.join("/")})`);
     for (const t of T4) { const c1 = SK.skMp({ tier: t }, 1, L), c3 = SK.skMp({ tier: t }, 3, L); ok(c1 === SK.tierMp(t, L) && SK.skMp({ tier: t }, 2, L) === c1 && c3 === Math.round(c1 * 0.9) && c3 < c1 && SK.skMp({ tier: t }, 10, L) === c3, `สกิลระดับ 3 ต้องใช้มานาน้อยกว่าระดับ 1 อยู่ 10% (ขั้น ${t} เลเวล ${L}: ${c1}→${c3})`); }

@@ -2,7 +2,7 @@
 // ctx = { bag, h, cls, lvl, clsName, natName, speed, atkCd, skills(), mobs: [[ชื่อ, ความเร็ว]], dash(sp), save(), sfx(k), onClose() }
 //   skills() → [{ n, t, ph, cd, mp, cat }] ค่าฐานก่อนคูณค่าสถานะ (cat: atk ตีปกติ · sum สกิลเรียก · buff · blast)
 //   tab = แท็บที่เปิดก่อน ("tr" = ทักษะฝึกฝน) · trial(id) = เข้าบททดสอบ · wall() = เวลาจริงของเครื่อง (โควตาวันนี้)
-import { STATS, MILES, MS_AT, eff, statFx, statLeft, addStats, reset, RESET_G, resetCost, mods } from "./hunter.js";
+import { STATS, eff, statFx, stEff, STAT_BASE, statLeft, addStats, reset, RESET_G, resetCost, mods } from "./hunter.js";
 import { TRAIN, TR_IDS, TR_Q, TR_OVER, TR_L3, trOf, trLv, trProg, trToday, trCanTrial, trReady, trLockText } from "./train.js";
 
 const sv = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -158,6 +158,7 @@ const $ = (s, p = root) => p.querySelector(s);
 const f1 = v => (Math.round(v * 10) / 10).toLocaleString("th-TH"), fi = v => Math.round(v).toLocaleString("th-TH");
 const pct = v => `${v >= 0 ? "+" : "−"}${f1(Math.abs(v * 100))}%`;
 const arrow = (a, b, lowGood) => { const d = b - a; if (Math.abs(d) < 1e-6) return ""; const good = lowGood ? d < 0 : d > 0; return `<i class="${good ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}</i>`; };
+const effOf = st => stEff({ ...C.h, st });
 const nowSt = () => { const o = {}; for (const k of K) o[k] = (C.h.st[k] || 0) + S.add[k]; return o; };
 const used = () => K.reduce((a, k) => a + S.add[k], 0), left = () => statLeft(C.h) - used();
 const modsOf = st => mods({ ...C.bag, h: { ...C.h, st } }, C.cls);
@@ -209,26 +210,23 @@ function train() {
   }).join("");
 }
 function stats() {
-  const s = nowSt(), F = statFx(s);
+  const s = nowSt(), E = effOf(s), F = statFx(E), base = STAT_BASE + Math.max(0, C.h.lvls || 0);
   const tx = {
-    str: `ดาเมจกายภาพ <b>${pct(F.phys)}</b> · ทหารโจมตี <b>${pct(0.004 * eff(s.str))}</b> · ผลักไกล <b>${pct(F.kb)}</b>`,
+    str: `ดาเมจตีปกติและทุกสกิล <b>${pct(0.008 * E.str)}</b> · ทหารโจมตี <b>${pct(0.002 * E.str)}</b> · ผลักไกล <b>${pct(F.kb)}</b>`,
     vit: `ชีวิต <b>${pct(F.hp)}</b> · รับดาเมจ <b>${pct(-F.taken)}</b> · ระหว่างร่าย <b>${pct(-F.cguard)}</b> · ฮีล โล่ บัฟ <b>${pct(F.sup)}</b>`,
-    agi: `เดิน <b>${pct(F.move)}</b> · ตีถี่ <b>${pct(F.aspd)}</b> · ร่ายไว <b>${pct(F.cast)}</b> · พักแดช <b>${pct(-F.dashCd)}</b> · ศัตรูง้างนาน <b>${pct(F.react)}</b>`,
-    int: `ดาเมจเวท <b>${pct(F.mag)}</b> · มานา <b>+${fi(F.mp)}</b> · สถานะ โซน บัฟนาน <b>${pct(F.dur)}</b> · มานาที่ใช้ <b>${pct(-F.cost)}</b>`,
-    per: `คริ <b>${pct(F.crit)}</b> · แรงคริ <b>${pct(F.cdmg)}</b> · รัศมีสกิล <b>${pct(F.rad)}</b> · ตีปกติติดสถานะ <b>${f1(F.stc * 100)}%</b>`,
+    agi: `เดิน <b>${pct(F.move)}</b> · ตีถี่ <b>${pct(F.aspd)}</b> · ร่ายไว <b>${pct(F.cast)}</b> · พักแดช <b>${pct(-F.dashCd)}</b> · หลบอัตโนมัติ <b>${f1(F.dodge * 100)}%</b>`,
+    int: `ดาเมจเวท <b>${pct(0.008 * E.int)}</b> · มานา <b>+${fi(F.mp)}</b> · ฟื้นมานาเร็วขึ้น`,
+    per: `วงเตือนท่าศัตรูนานขึ้น <b>${pct(F.react)}</b> · มองเห็นไกลขึ้น <b>${pct(F.sight)}</b> · ลูกศรเตือนอันตรายนอกจอ · รู้ทันตีสวน <b>${f1(F.counter * 100)}%</b>`,
   };
-  const cdK = `พักสกิลรวมจากความว่องไวและสติปัญญา <b>${pct(-F.cd)}</b> (สูงสุด −40%)`;
-  const nt = C.h.stNw ? `<div class="nt"><b>ค่าสถานะแบบใหม่</b> ทุกค่ามีผลกับทุกสกิลแล้ว ความว่องไวเร่งทั้งเดิน ตี ร่าย แดช · แต้ม 1–60 ได้ผลเต็ม 61–150 ได้ 70% 151 ขึ้นไปได้ 45% · ถึง 50/100/150 ปลดขีดทะลุ · ได้ล้างแต้มฟรี 1 ครั้ง (ปุ่มล่างซ้าย)</div>` : "";
-  const sel = S.sel, v = s[sel], a0 = S.add[sel], c0 = C.h.st[sel] || 0, md = S.md && S.md[0] === sel ? MILES[sel][S.md[1]] : null, l = left();
+  const cdK = `ค่าทุกค่าเริ่ม ${STAT_BASE} และเพิ่ม 1 ทุกเลเวลอัป (ตอนนี้พื้นฐาน ${base})`;
+  const nt = C.h.stNw ? `<div class="nt"><b>ค่าสถานะแบบใหม่</b> เลเวลอัปแล้วทุกค่า +1 เอง · แต้มอิสระได้จากภารกิจประจำวันครบ (3 แต้ม) และระดับนักล่า · แต้มเดิมคืนให้แล้ว พร้อมชดเชย 1 ใน 3 ของแต้มที่เคยได้</div>` : "";
+  const sel = S.sel, v = s[sel], a0 = S.add[sel], c0 = C.h.st[sel] || 0, l = left();
   const bar = (k, n, x) => x ? `<div class="b1">${IC[k]}<div class="lb">${n}<i>${fi(x[0])}/${fi(x[1])}</i></div><div class="rail"><span style="width:${Math.max(0, Math.min(100, x[0] / x[1] * 100)).toFixed(1)}%"></span></div></div>` : "";
   const vt = C.hp || C.mp ? `<div class="pnl vt">${bar("hp", "HP", C.hp)}${bar("mp", "MP", C.mp)}</div>` : "";
-  const rows = K.map(k => { const a = S.add[k]; return `<div class="ar${k === sel ? " sel" : ""}" data-s="${k}">${IC[k]}<b class="cd">${SH[k]}</b><span class="nm">${STATS[k][0]}</span><b class="v">${(C.h.st[k] || 0)}${a ? `<i>+${a}</i>` : ""}</b><button class="mn" data-m="${k}" aria-label="ลด${STATS[k][0]}" ${a ? "" : "disabled"}>−</button><button class="plus" data-p="${k}" aria-label="เพิ่ม${STATS[k][0]}" ${l > 0 ? "" : "disabled"}>+</button></div>`; }).join("");
-  const det = `<div class="pnl det"><h4>${SH[sel]} · ${STATS[sel][0]} <small>มีผล ${f1(eff(v))}${a0 ? ` (ลงเพิ่ม +${a0})` : ""}</small></h4>
-      <div class="bar"><em style="width:${Math.min(100, v / 2)}%"></em><span style="width:${Math.min(100, c0 / 2)}%"></span><u style="left:30%"></u><u style="left:75%"></u></div>
-      <div class="mk">${MS_AT.map((t, i) => `<button class="${v >= t ? "on" : ""}" data-md="${sel}:${i}">${t} ${MILES[sel][i][0]}</button>`).join("")}</div>
-      ${md ? `<div class="md"><b>${md[0]}</b> · ${md[1]}${v >= MS_AT[S.md[1]] ? "" : ` · ต้องลง ${MS_AT[S.md[1]]} แต้ม`}</div>` : ""}
+  const rows = K.map(k => { const a = S.add[k]; return `<div class="ar${k === sel ? " sel" : ""}" data-s="${k}">${IC[k]}<b class="cd">${SH[k]}</b><span class="nm">${STATS[k][0]}</span><b class="v">${base + (C.h.st[k] || 0)}${a ? `<i>+${a}</i>` : ""}</b><button class="mn" data-m="${k}" aria-label="ลด${STATS[k][0]}" ${a ? "" : "disabled"}>−</button><button class="plus" data-p="${k}" aria-label="เพิ่ม${STATS[k][0]}" ${l > 0 ? "" : "disabled"}>+</button></div>`; }).join("");
+  const det = `<div class="pnl det"><h4>${SH[sel]} · ${STATS[sel][0]} <small>ค่า ${fi(E[sel])} · พื้นฐาน ${base} ลงเอง ${v}${a0 ? ` (ลงเพิ่ม +${a0})` : ""}</small></h4>
       <div class="eff">${tx[sel]}</div></div>`;
-  return nt + `<div class="stx">${vt}<div class="pnl"><div class="atr">${rows}<div class="ap"><span>แต้มคงเหลือ<br>แต้มที่แจกได้</span><b>${l}</b></div></div></div>${det}</div><p class="note">${cdK} · ได้ 3 แต้มทุกเลเวลอัป 5 แต้มต่อระดับนักล่า · แตะค่าสถานะเพื่อดูผลและขีดทะลุ · เส้นในแถบคือ 60 และ 150 แต้ม (เริ่มลดทอน)</p>`;
+  return nt + `<div class="stx">${vt}<div class="pnl"><div class="atr">${rows}<div class="ap"><span>แต้มคงเหลือ<br>แต้มที่แจกได้</span><b>${l}</b></div></div></div>${det}</div><p class="note">${cdK} · แต้มอิสระ: ภารกิจประจำวันครบ 3 แต้ม · ระดับนักล่าขั้นละ 5 แต้ม · แตะค่าสถานะเพื่อดูผล</p>`;
 }
 function skills() {
   const s0 = { ...C.h.st }, s1 = nowSt(), m0 = modsOf(s0), m1 = modsOf(s1);
@@ -255,9 +253,9 @@ function speed() {
       <div>ตีปกติต่อวินาที<b>${f1(m1.atkSpd / C.atkCd)}${arrow(m0.atkSpd, m1.atkSpd)}</b>ตีถี่ ${pct(F1.aspd)}</div>
       <div>ระยะแดช<b>${f1(C.dash(m1.speed))} ช่อง${arrow(m0.speed, m1.speed)}</b>ตามความเร็ว</div>
       <div>พักแดช<b>${f1(1.1 * (1 - F1.dashCd))} วิ${arrow(F0.dashCd, F1.dashCd)}</b>ปกติ 1.1 วิ</div>
-      <div>ศัตรูง้างนานขึ้น<b>${pct(F1.react)}${arrow(F0.react, F1.react)}</b>วงเตือนก็นานขึ้น</div>
+      <div>หลบอัตโนมัติ<b>${f1(F1.dodge * 100)}%${arrow(F0.dodge, F1.dodge)}</b>จากความว่องไว</div>
       <div>ร่ายและท่าต่อเนื่อง<b>${pct(F1.cast)}${arrow(F0.cast, F1.cast)}</b>ยืนนิ่งสั้นลง</div>
-    </div><p class="note">สู้กับผู้เล่นด้วยกันได้ความเร็วจากความว่องไวครึ่งเดียว · สายตาไว (ศัตรูง้างนาน) มีผลเฉพาะมอนสเตอร์</p>`;
+    </div><p class="note">สู้กับผู้เล่นด้วยกันได้ความเร็วจากความว่องไวครึ่งเดียว · หลบและรู้ทันได้ครึ่งเดียวตอนสู้กับผู้เล่น</p>`;
 }
 function confirmBox(title, text, okText, fn) {
   const d = document.createElement("div"); d.className = "cf";
@@ -272,7 +270,7 @@ function onClick(e) {
   if (d.tr) { const go = C.trial, id = d.tr; if (!go || !trCanTrial(C.bag, id)) return; C.sfx("click"); close(); go(id); return; }
   if (d.s) { S.sel = d.s; S.md = null; render(); return; }
   if (d.t) { S.tab = d.t; $("#stwBody").scrollTop = 0; render(); return; }
-  if (d.p) { if (left() < 1) return; const k = d.p; S.sel = k; const was = (C.h.st[k] || 0) + S.add[k]; S.add[k]++; C.sfx("click"); const i = MS_AT.findIndex(x => was < x && was + 1 >= x); render(); if (i >= 0) toast(`ถึงขีดทะลุ: ${MILES[k][i][0]} (ยืนยันเพื่อปลด)`); return; }
+  if (d.p) { if (left() < 1) return; const k = d.p; S.sel = k; const was = (C.h.st[k] || 0) + S.add[k]; S.add[k]++; C.sfx("click"); render(); return; }
   if (d.m) { if (S.add[d.m] > 0) S.add[d.m]--; render(); return; }
   if (d.md) { const [k, i] = d.md.split(":"); S.md = S.md && S.md[0] === k && S.md[1] === +i ? null : [k, +i]; render(); return; }
   if (d.a === "x") return close();
@@ -280,7 +278,7 @@ function onClick(e) {
   if (d.a === "auto") { const w = AUTO[C.cls] || AUTO_MELEE, l = left(); let g = 0; for (const k of K) { const n = Math.floor(l * (w[k] || 0)); S.add[k] += n; g += n; } S.add[Object.keys(w).sort((x, y) => w[y] - w[x])[0]] += l - g; render(); toast(`แนะนำสำหรับ${C.clsName} · กดยืนยันถ้าโอเค`); return; }
   if (d.a === "ok") {
     const before = { ...C.h.st }; if (!addStats(C.bag, { ...S.add })) { toast("แต้มไม่พอ"); return; }
-    const got = []; for (const k of K) MS_AT.forEach((x, i) => { if ((before[k] || 0) < x && C.h.st[k] >= x) got.push(MILES[k][i][0]); });
+    const got = [];
     for (const k of K) S.add[k] = 0; C.save(); C.sfx(got.length ? "level" : "click"); render(); toast(got.length ? `ปลดขีดทะลุ: ${got.join(" · ")}` : "ยืนยันแล้ว"); return;
   }
   if (d.a === "reset") {

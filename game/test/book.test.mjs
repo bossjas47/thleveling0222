@@ -275,24 +275,24 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
 {
   { // ผู้ปลุกวิญญาณ: ศัตรูตายในระยะ 6 คืนมานา 2% · ไกลกว่านั้นไม่คืน
     const { a, p } = hero(0, 40); a.rand = () => 0.5; const mx = mxOf(a, p);
-    const m = mob(a, p.x + 2, p.y, { hp: 1, max: 50 }); a.mp = 0; ACT.hit(a, m, 999, 0, 0); ok(near(a.mp, mx * 0.02), `ตายใกล้ตัวต้องคืนมานา 2% (${a.mp} / ${mx * 0.02})`);
+    const m = mob(a, p.x + 2, p.y, { hp: 1, max: 50 }); a.mp = 0; ACT.hit(a, m, 999, 0, 0); ok(near(a.mp, SK.mpBase(p.lvl) * 0.02), `ตายใกล้ตัวต้องคืนมานา 2% (${a.mp} / ${mx * 0.02})`);
     const f = mob(a, p.x + 9, p.y, { hp: 1, max: 50 }); a.mp = 0; ACT.hit(a, f, 999, 0, 0); ok(a.mp === 0, "ตายไกลกว่า 6 ช่องต้องไม่คืนมานา");
     ACT.leave(a); }
   { // ชาวเงา: ทหารเงาฆ่าศัตรูคืนมานา 1% · กลางคืน/ในม่านฟื้นมานาเร็วขึ้น 50%
     const { a, p } = hero(1, 40); a.rand = () => 0.5; const mx = mxOf(a, p);
-    const m = mob(a, p.x + 2, p.y, { hp: 1, max: 50 }); a.mp = 0; a.byAlly = true; ACT.hit(a, m, 999, 0, 0); a.byAlly = false; ok(near(a.mp, mx * 0.01), `ทหารเงาฆ่าต้องคืนมานา 1% (${a.mp})`);
+    const m = mob(a, p.x + 2, p.y, { hp: 1, max: 50 }); a.mp = 0; a.byAlly = true; ACT.hit(a, m, 999, 0, 0); a.byAlly = false; ok(near(a.mp, SK.mpBase(p.lvl) * 0.01), `ทหารเงาฆ่าต้องคืนมานา 1% (${a.mp})`);
     clear(a); a.calm = 0; a.mp = 0; frame(a, {}, 0.5); const base = a.mp, night = a.crown;
     clear(a); a.zones.push({ type: "dark", x: p.x, y: p.y, r: 4, life: 5, max: 5, dps: 0, tick: 99, veil: 1 }); a.calm = 0; a.mp = 0; frame(a, {}, 0.5);
     ok(a.crown && (night ? near(a.mp, base, 1e-6) : near(a.mp, base * 1.5, 1e-3)), `ในม่านราตรีต้องฟื้นมานาเร็วขึ้น 50% (${base} → ${a.mp})`);
     ACT.leave(a); }
   { // ครึ่งคนครึ่งสัตว์: เหยื่อที่ตีตราตายคืนมานา 10% · ตัวอื่นไม่คืน
-    const { a, p } = hero(2, 40); a.rand = () => 0.5; const mx = mxOf(a, p);
+    const { a, p } = hero(2, 40); a.rand = () => 0.5; const mx = SK.mpBase(p.lvl);
     const o = mob(a, p.x + 2, p.y, { hp: 1, max: 50 }); a.mp = 0; ACT.hit(a, o, 999, 0, 0); ok(a.mp === 0, "ศัตรูที่ไม่ได้ตีตราตายต้องไม่คืนมานา");
     ACT.leave(a); }
   { // ชาวแมลง: ศัตรูติดเชื้อในระยะ 8 ฟื้นมานาตัวละ 0.3%/วิ สูงสุด 6 ตัว
-    const { a, p } = hero(3, 40); a.rand = () => 0.99; const mx = mxOf(a, p);
+    const { a, p } = hero(3, 40); a.rand = () => 0.99; const mx = SK.mpBase(p.lvl);
     for (let k = 0; k < 9; k++) mob(a, p.x + 2 + (k % 3), p.y + Math.floor(k / 3), { inf: 1e9 });
-    a.infT = 0; a.mp = 0; a.calm = 0; const r0 = SK.manaRegen(a.bag, p.lvl) * 0.2; frame(a, {}, 0.2); ok(near(a.mp - r0, mx * 0.003 * 6, 1e-3), `ติดเชื้อ 9 ตัวต้องคืนมานาเพดาน 6 ตัว (${a.mp - r0} / ${mx * 0.018})`);
+    a.infT = 0; a.mp = 0; a.calm = 0; const r0 = SK.manaRegen(a.bag, p.lvl) * 0.2; frame(a, {}, 0.2); ok(near(a.mp - r0, SK.mpBase(p.lvl) * 0.003 * 6, 1e-3), `ติดเชื้อ 9 ตัวต้องคืนมานาเพดาน 6 ตัว (${a.mp - r0} / ${mx * 0.018})`);
     ACT.leave(a); }
   console.log("ทางคืนมานา: ผู้ปลุกวิญญาณ ชาวเงา ครึ่งคนครึ่งสัตว์ ชาวแมลง ✔");
 }
@@ -356,7 +356,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
   }
 
   // หวงสมบัติ: ทองจากตัวที่ล้มคืนมานา 1% ต่อทอง 5×เลเวล (ทองที่ได้ทางอื่นไม่คืน) · ร่างมังกรมานาหมดใช้เลือดแทน เลือดเหลือ 15% คืนร่าง
-  { const { a, p } = hero(n, 40); a.rand = () => 0.5; const mx = mxOf(a, p);
+  { const { a, p } = hero(n, 40); a.rand = () => 0.5; const mx = SK.mpBase(p.lvl);
     clear(a); const m = mob(a, p.x + 2, p.y, { kind: "highorc", lvl: 40, hp: 1, max: 50 }); a.mp = 0; const g0 = a.bag.gold; ACT.hit(a, m, 999, 0, 0); const g = a.bag.gold - g0;
     ok(g === 20 * 21, `ฆ่าไฮออร์ค Lv40 ต้องได้ทองตามสูตร (${g})`);      // หวงสมบัติจึงไม่คืนมานาจากการฆ่าอีก รอออกแบบใหม่
     frame(a, {}, 1e-4);
@@ -445,7 +445,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     ACT.leave(a);
   }
   { // ทางคืนมานา: ติดไฟตายคืน 3% (ไม่ติดไฟไม่คืน) · ยืนบนไฟของตัวเองฟื้นมานา 2 เท่า · ติดตัว: ยืนบนไฟรับดาเมจลด 15% ไฟของเราไม่ทำร้ายเรา
-    const { a, p } = hero(n, 40); a.rand = () => 0.5; const mx = mxOf(a, p);
+    const { a, p } = hero(n, 40); a.rand = () => 0.5; const mx = SK.mpBase(p.lvl);
     const b = mob(a, p.x + 2, p.y, { hp: 1, max: 50, dot: { t: 2, tk: 1, d: 1 } }); a.mp = 0; ACT.hit(a, b, 999, 0, 0); ok(near(a.mp, mx * BK.BURN_MP), `ติดไฟตายต้องคืนมานา 3% (${a.mp})`);
     const c = mob(a, p.x + 2, p.y, { hp: 1, max: 50, st: { k: "burn", t: 2, id: 1, fin: 0 } }); a.mp = 0; ACT.hit(a, c, 999, 0, 0); ok(near(a.mp, mx * BK.BURN_MP), "สถานะไฟจากสกิลก็นับว่าติดไฟ");
     const d = mob(a, p.x + 2, p.y, { hp: 1, max: 50 }); a.mp = 0; ACT.hit(a, d, 999, 0, 0); ok(a.mp === 0, "ไม่ติดไฟตายต้องไม่คืนมานา");

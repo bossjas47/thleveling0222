@@ -8,15 +8,18 @@ import { hash } from "./world.js";
 import { soulOf, soulFx, ranks, spentAll, soulLearn, rk as srk } from "./soul.js";
 
 export const HRANKS = ["E", "D", "C", "B", "A", "S"], HRANK_REP = [0, 100, 300, 700, 1500, 3000];
-// ค่าสถานะ 5 อย่าง: ทุกค่าเสริมทุกสกิลคนละทาง · แต้ม 1–60 ได้ผลเต็ม 61–150 ได้ 70% 151 ขึ้นไปได้ 45% · ถึง 50/100/150 ปลดขีดทะลุ
+// ค่าสถานะ 5 อย่างแบบ Solo Leveling: ค่า = 10 + เลเวลอัปสะสม + แต้มที่ลงเอง (เลเวลอัป ทุกค่า +1 เอง) · แต้มอิสระได้จากภารกิจประจำวันครบ (3) ระดับนักล่า และเควสพิเศษ
+// ค่าที่เป็นความเร็วหรือโอกาสโค้งเข้าเพดาน v/(v+K): ทุกแต้มยังมีผลแต่ไม่เกินเพดาน · ไม่มีการลดทอนและขีดทะลุแล้ว
 export const STATS = {
-  str: ["พลัง", "ดาเมจกายภาพของตีปกติและสกิล +1.0% · ทหารที่เรียกโจมตีแรงขึ้น · ผลักศัตรูไกลขึ้น"],
-  vit: ["ความอึด", "ชีวิต +1.3% รับดาเมจ −0.15% · ระหว่างร่ายรับดาเมจน้อยลงอีก · ฮีล โล่ บัฟ และชีวิตทหารเพิ่ม"],
-  agi: ["ความว่องไว", "เดินเร็ว ตีถี่ ร่ายไว พักสกิลและพักแดชสั้นลง · ศัตรูง้างนานขึ้นในสายตาคุณ · คริ +0.1%"],
-  int: ["สติปัญญา", "ดาเมจเวทของตีปกติและสกิล +1.5% · มานา +6 ฟื้นมานาระหว่างสู้เร็วขึ้น · สถานะ โซน บัฟนานขึ้น ใช้มานาน้อยลง พักสกิลสั้นลง · อัญเชิญลูกน้องได้มากขึ้น (สายอื่น +1 ทุก 25 แต้ม)"],
-  per: ["ประสาทสัมผัส", "คริ +0.3% แรงคริ +0.8% · รัศมีสกิลกว้างขึ้น · ตีปกติมีโอกาสติดสถานะประจำสาย · ทองจากการล่า +1%"],
+  str: ["พลัง", "ดาเมจตีปกติและทุกสกิล +0.8% · ทหารที่เรียกโจมตีแรงขึ้น · ผลักศัตรูไกลขึ้น"],
+  vit: ["ความอึด", "ชีวิต +0.8% · ลดดาเมจที่รับ (สูงสุด 30%) · ฮีล โล่ บัฟ และชีวิตทหารเพิ่ม"],
+  agi: ["ความว่องไว", "เดินเร็ว ตีถี่ ร่ายไว พักแดชสั้นลง (สูงสุด 40%) · หลบการโจมตีอัตโนมัติ (สูงสุด 25%)"],
+  int: ["สติปัญญา", "ดาเมจเวท +0.8% · มานา +3 · ฟื้นมานาเร็วขึ้น"],
+  per: ["ประสาทสัมผัส", "วงเตือนท่าศัตรูนานขึ้น · มองเห็นไกลขึ้น · ลูกศรเตือนอันตรายนอกจอ · รู้ทัน: ลดดาเมจครึ่งแล้วตีสวน"],
 };
-export const STAT_SOFT = 60, STAT_SOFT2 = 150, eff = n => (n <= STAT_SOFT ? n : n <= STAT_SOFT2 ? STAT_SOFT + (n - STAT_SOFT) * 0.7 : 123 + (n - STAT_SOFT2) * 0.25);
+export const STAT_BASE = 10, eff = n => n;
+// ค่าจริงของแต่ละค่า (พื้นฐาน + เลเวล + แต้มที่ลง)
+export const stEff = h => { const b = STAT_BASE + Math.max(0, (h && h.lvls) || 0), st = (h && h.st) || {}, o = {}; for (const k of ["str", "vit", "agi", "int", "per"]) o[k] = b + (st[k] || 0); return o; };
 export const MS_AT = [50, 100, 150];
 // ขีดทะลุ: ลงแต้มจริงถึง 50/100/150 (ไม่นับลดทอน)
 export const MILES = {
@@ -26,21 +29,21 @@ export const MILES = {
   int: [["จิตตั้งมั่น", "สกิลแรกหลังไม่ได้ร่ายมา 5 วิ แรงขึ้น 20%"], ["ธารมานาไหลกลับ", "สกิลที่โดนศัตรูคืนมานา 10% ของที่ใช้"], ["ร่ายซ้อน", "ทุกสกิลที่ 5 ไม่ใช้มานาและพักสั้นลงครึ่งหนึ่ง"]],
   per: [["ตาเห็นจุดอ่อน", "ศัตรูที่กำลังง้างมีจุดอ่อนเรืองแสง ตีตอนนั้นติดคริแน่นอน"], ["สัมผัสภัย", "วงเตือนของศัตรูอยู่นานขึ้นอีก 0.3 วิ"], ["นัยน์ตานักล่า", "ตีคริแล้วเป้ารับดาเมจ +8% นาน 3 วิ"]],
 };
-export const msOn = (h, k, i) => ((h && h.st && h.st[k]) || 0) >= MS_AT[i];
+export const msOn = () => false;          // ขีดทะลุถอดออกแล้ว (ค่าโตเองตามเลเวล)
 // สัดส่วนกายภาพของตีปกติตามอาชีพ (ที่เหลือเป็นเวท ได้จากสติปัญญา)
 export const CLS_PH = { sword: 1, saber: 1, great: 1, shield: 1, fighter: 1, assassin: 1, bow: 0.8, mage: 0.2, healer: 0.3 };
 // สัดส่วนกายภาพของสกิลประจำเผ่า [ร่างคน, ร่างแปลง]
 export const NAT_PH = [[0.2, 0.2], [0.6, 0.6], [0.8, 0.8], [0.2, 0.2], [0.3, 0.3], [0.1, 0.1], [0.6, 0.8]];
 // ผลของค่าสถานะทุกช่องทาง (ค่าเป็นสัดส่วน 0.1 = 10%) · ใช้ทั้งในเกมและในหน้าต่างสถานะ
 export function statFx(st) {
-  const E = k => eff((st && st[k]) || 0), str = E("str"), vit = E("vit"), agi = E("agi"), int = E("int"), per = E("per");
+  const V = k => (st && st[k]) || 0, str = V("str"), vit = V("vit"), agi = V("agi"), int = V("int"), per = V("per"), cv = (v, cap, K) => cap * v / (v + K);
   return {
-    phys: 0.010 * str, mag: 0.0125 * int, kb: Math.min(0.5, 0.004 * str), sAtk: 0.004 * str + 0.004 * int,
-    hp: 0.013 * vit, taken: Math.min(0.2, 0.0015 * vit), cguard: Math.min(0.25, 0.002 * vit), sup: 0.008 * vit, sHp: 0.008 * vit,
-    move: Math.min(0.45, 0.0035 * agi), aspd: Math.min(0.5, 0.004 * agi), cast: Math.min(0.3, 0.0025 * agi), dashCd: Math.min(0.4, 0.0025 * agi),
-    react: Math.min(0.3, 0.0015 * agi) + (((st && st.agi) || 0) >= 100 ? 0.15 : 0), sSpd: Math.min(0.3, 0.002 * agi),
-    cd: Math.min(0.4, 0.0015 * agi + 0.002 * int), mp: 6 * int, mreg: 0.01 * int, dur: 0.004 * int, cost: Math.min(0.2, 0.001 * int),
-    crit: 0.001 * agi + 0.003 * per, cdmg: 0.008 * per, rad: Math.min(0.3, 0.0025 * per), stc: Math.min(0.25, 0.003 * per), gold: 0.01 * per,
+    phys: 0.008 * str, mag: 0.008 * str + 0.008 * int, kb: cv(str, 0.5, 200), sAtk: 0.002 * str + 0.002 * int,
+    hp: 0.008 * vit, taken: cv(vit, 0.3, 300), cguard: cv(vit, 0.25, 300), sup: 0.004 * vit, sHp: 0.004 * vit,
+    move: cv(agi, 0.4, 250), aspd: cv(agi, 0.4, 250), cast: cv(agi, 0.3, 250), dashCd: cv(agi, 0.4, 250), sSpd: cv(agi, 0.3, 250), dodge: cv(agi, 0.25, 400),
+    react: cv(per, 0.4, 200), sight: cv(per, 0.5, 300), counter: cv(per, 0.2, 400),
+    cd: 0, mp: 3 * int, mreg: 0.005 * int, dur: 0, cost: 0,
+    crit: 0, cdmg: 0, rad: 0, stc: 0, gold: 0,
   };
 }
 export const TREE = {
@@ -154,7 +157,8 @@ export function H(bag) {
   if (!bag.h) bag.h = { cb: 1 };                    // กระเป๋าใหม่ไม่มีสิทธิ์รับของชดเชยการรีเซ็ตโลก (เฉพาะผู้เล่นที่มีความก้าวหน้าอยู่ก่อน)
   const h = bag.h, d = { rep: 0, kills: 0, elites: 0, bosses: 0, floors: 0, goldWon: 0, maxUp: 0, lvls: 0, quests: 0, gems: 0, title: "" };
   for (const k in d) if (h[k] === undefined) h[k] = d[k];
-  if (!h.st || h.st.int === undefined) h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; if (h.stv !== 3) { h.stv = 3; if (h.st.str + h.st.vit + h.st.agi + h.st.int + h.st.per > 0) { h.frR = 1; h.stNw = 1; } } if (h.rep !== undefined && !Number.isFinite(h.rep)) h.rep = 0; if (h.repFix !== 2) { h.repFix = 2; const est = (h.kills || 0) + (h.elites || 0) * 4 + (h.bosses || 0) * 25; if (est > (h.rep || 0) && (h.rep || 0) < 3000) h.rep = Math.max(h.rep || 0, est); }      // แต้มสมาคมหายจากบัคปาร์ตี้อีเวนต์: กู้คืนอย่างน้อยเท่าที่ได้จากการล่า
+  if (!h.st || h.st.int === undefined) h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; if (h.stv !== 3 && h.stv !== 4) h.stv = 3;
+  if (h.stv === 3) { h.stv = 4; const old = (h.lvls || 0) * 3 + (h.bonus || 0); h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; h.bonus = Math.floor(old / 3); if (old > 0) h.stNw = 1; delete h.frR; }     // ระบบค่าสถานะแบบต้นฉบับ: คืนแต้มทั้งหมด ชดเชยแต้มอิสระ 1 ใน 3 ของที่เคยได้ if (h.rep !== undefined && !Number.isFinite(h.rep)) h.rep = 0; if (h.repFix !== 2) { h.repFix = 2; const est = (h.kills || 0) + (h.elites || 0) * 4 + (h.bosses || 0) * 25; if (est > (h.rep || 0) && (h.rep || 0) < 3000) h.rep = Math.max(h.rep || 0, est); }      // แต้มสมาคมหายจากบัคปาร์ตี้อีเวนต์: กู้คืนอย่างน้อยเท่าที่ได้จากการล่า
   for (const k of ["lvls", "bonus"]) if (h[k] !== undefined && !Number.isFinite(h[k])) h[k] = 0; for (const k in h.st) if (!Number.isFinite(h.st[k])) h.st[k] = 0;
   { const l = statLeft(h); if (l < 0) h.bonus = (h.bonus || 0) - l; }                // แต้มติดลบ (เซฟย้อน/ค่าเพี้ยน): เติมแต้มพิเศษให้พอดี ไม่ริบค่าที่ลงไปแล้ว
   if (!h.sk) h.sk = {}; if (!h.adv) h.adv = {}; if (!h.got) h.got = []; if (!h.q) h.q = { day: -1, list: [] };
@@ -169,7 +173,7 @@ export function takeDual(h, cls) {
   if (h.adv) delete h.adv.dual; if (h.adt) delete h.adt.dual; if (h.wm) delete h.wm.dual; if (h.ws) delete h.ws.dual; if (h.wb) delete h.wb.dual;
 }
 export const rankOf = h => { let r = 0; for (let i = 0; i < HRANK_REP.length; i++) if (h.rep >= HRANK_REP[i]) r = i; return r; };
-export const statLeft = h => h.lvls * 3 + rankOf(h) * 5 + (h.bonus || 0) - (h.st.str + h.st.vit + h.st.agi + h.st.int + h.st.per);
+export const statLeft = h => rankOf(h) * 5 + (h.bonus || 0) - (h.st.str + h.st.vit + h.st.agi + h.st.int + h.st.per);
 // แต้มแผนภูมิวิญญาณ: ทุก 2 เลเวล · ระดับนักล่า · เลื่อนขั้นอาชีพ 2/3 · หอคอยชั้น 50/100/150/200 · ปราบบอสเรดครั้งแรก
 const advPts = h => { const t = Math.max(1, ...Object.values(h.adt || {}).map(Number).filter(x => x > 0)); return t >= 3 ? 6 : t >= 2 ? 3 : 0; };
 const bits = v => { let n = 0; for (let i = 0; i < 8; i++) if (v & (1 << i)) n++; return n; };
@@ -232,7 +236,7 @@ export const advOf = (bag, cls) => adv(H(bag), cls);
 export function mods(bag, cls) {
   const h = H(bag), a = advSum(h, cls), ach = Math.min(16, h.got.length) * 0.005, king = setK(bag, 3) * SETS[3].all;
   // โบนัสทุกแหล่งบวกรวมกันก่อนแล้วค่อยคูณครั้งเดียว (เดิมคูณทบกันทุกชั้นจนพลังพุ่งเกินสัตว์ประหลาด)
-  const F = statFx(h.st), G = gearBonus(bag);          // F = ผลค่าสถานะ · G = ค่าเสริมและคุณสมบัติพิเศษจากอุปกรณ์ตามแรงค์
+  const F = statFx(stEff(h)), G = gearBonus(bag);          // F = ผลค่าสถานะ · G = ค่าเสริมและคุณสมบัติพิเศษจากอุปกรณ์ตามแรงค์
   const S = soulFx(h), P = k => (S[k] || 0) / 100, r = S.r, R = id => srk(r, id);     // แผนภูมิวิญญาณ
   return {
     atk: 1 + P("atk") + ((a.atk || 1) - 1) + king + ach + 0.02 * rankOf(h) + G.atk / 100,
@@ -272,7 +276,7 @@ export const questText = q => (q.ty === "kill" ? `ล่าสัตว์ปร
 export function claimQuest(bag, i) {
   const h = H(bag), q = h.q.list[i]; if (!q || q.done || q.have < q.need) return null;
   q.done = 1; h.rep += q.rep; h.quests++;
-  if (!h.q.all && h.q.list.every(x => x.done)) { h.q.all = 1; h.bonus = (h.bonus || 0) + 1; q.all = 1; }   // ทำภารกิจประจำวันครบ 3 อย่าง: แต้มสถานะพิเศษ 1 แต้ม
+  if (!h.q.all && h.q.list.every(x => x.done)) { h.q.all = 1; h.bonus = (h.bonus || 0) + 3; q.all = 1; }   // ทำภารกิจประจำวันครบ 3 อย่าง: แต้มสถานะพิเศษ 1 แต้ม
   return q;
 }
 // เรียกเมื่อสัตว์ประหลาดตาย คืนแต้มสมาคมที่ได้

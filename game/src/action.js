@@ -15,7 +15,7 @@ import { cursed, GATE_HP_K, GATE_BOSS_K } from "./peril.js";
 import * as BR from "./bossrune.js";
 import * as SOL from "./soldier.js";
 import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, mountGrant, SHADE_MOUNT, MOUNTS, weatherOf, WEATHER, crewOf } from "./extra.js";
-import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CAP, statFx, msOn, CLS_PH, NAT_PH } from "./hunter.js";
+import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CAP, statFx, stEff, msOn, CLS_PH, NAT_PH } from "./hunter.js";
 import { legFx, makeLegend, rollLegend, shardOf } from "./legend.js";
 import { wlAdd, wlK, perkPending } from "./wlevel.js";
 import { RANKS, makeGear, typeFor, rollRank, gearSync, fxLines, spOf, extraScore, gearBonus, isShort, offOK } from "./gear.js";
@@ -93,7 +93,7 @@ const upRank = (a, q) => { const l = SR(a, "luck"); return l && q < 5 && a.rand(
 const allyDef = (a, u) => { const so = SO(a); let k = Math.max(0.3, 1 + (so.ahp || 0) / 100) * (1 + SF(a).sHp) / Math.max(0.2, 1 - 0.08 * SR(a, "legion")); if (!u.troop && BLD(a, "necro", 1)) k *= 1.15; if (!u.troop && BLD(a, "fire", 2)) k *= 1.25; return k; };
 const instMod = a => (a.cave && a.cave.inst && a.cave.inst.mod) || "";
 // ค่าสถานะ: ผลรวม (คำนวณใหม่ทุกเฟรม) · ขีดทะลุของค่า k ขั้น i
-const SF = a => a.sf || (a.sf = statFx(H(a.bag).st));
+const SF = a => a.sf || (a.sf = statFx(stEff(H(a.bag))));
 export const PVP_CAP = 0.35, CD_FLOOR = 0.5, cdFloor = k => Math.max(CD_FLOOR, k);      // คูลดาวน์รวมทุกแหล่งลดได้ไม่เกินครึ่งของค่าเดิม
 const MS = (a, k, i) => msOn(a.bag && a.bag.h, k, i);
 const phOf = (a, p) => (a.form ? 0.8 : CLS_PH[p.cls] === undefined ? 1 : CLS_PH[p.cls]);
@@ -815,7 +815,7 @@ export function hit(a, m, dmg, kx, ky) {
   if (a.bm && !m.pvp && !m.pyl && a.rand() < BM.relic) { say(a, p.x, p.y - 2.2, "จันทร์เลือดประทาน!", "#ff5a5a"); give(a, rollItem(a, m.lvl, "relic")); }   // คืนจันทร์เลือด: 3% ได้อุปกรณ์ล้ำค่า (A–S)
   if (p.lvl >= LV_CAP) p.xp = Math.min(p.xp, xpNeed(p.lvl) - 1);
   while (p.lvl < LV_CAP && p.xp >= xpNeed(p.lvl)) {
-    p.xp -= xpNeed(p.lvl); p.lvl++; p.hp = maxHp(a, p); H(a.bag).lvls++; a.mp = manaMax(a.bag, p.lvl);
+    p.xp -= xpNeed(p.lvl); p.lvl++; H(a.bag).lvls++; a.sf = null; p.hp = maxHp(a, p); a.mp = manaMax(a.bag, p.lvl);      // เลเวลอัป: ทุกค่าสถานะ +1 แล้วฟื้นเลือดและมานาเต็ม
     a.events.push({ type: "levelup", x: p.x, y: p.y });
     say(a, p.x, p.y - 2, `เลเวลอัป! เลเวล ${p.lvl} · แต้มสกิล +1`, "#ffe27a");
     const EL = empLv(H(a.bag)), P = PATHS[p.nation];
@@ -1503,7 +1503,13 @@ function hurtHero(a, m) {
     }
   }
   if (gsp.dodge && a.rand() < gsp.dodge) { say(a, p.x, p.y - 1.2, "หลบ!", "#bfe8ff"); return; }                         // รองเท้า: ก้าวสายลม
+  const sfx0 = SF(a);
+  if (sfx0.dodge && a.rand() < sfx0.dodge * (m.pvp ? 0.5 : 1)) { say(a, p.x, p.y - 1.2, "หลบ!", "#bfe8ff"); return; }        // ความว่องไว: หลบอัตโนมัติ
   let dmg = Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) - a.bag.armor - eqStat(a, "def")));
+  if (sfx0.counter && m.id !== undefined && m.hp > 0 && !(a.ctrT > a.now) && a.rand() < sfx0.counter * (m.pvp ? 0.5 : 1)) {      // ประสาทสัมผัส: รู้ทัน ลดดาเมจครึ่งแล้วตีสวน
+    a.ctrT = a.now + 1.5; dmg = Math.max(1, Math.ceil(dmg * 0.5)); say(a, p.x, p.y - 1.7, "รู้ทัน!", "#ffe08a"); const pw = power(a, p);
+    a.seq.push({ t: 0.08, cx: null, f: () => { const h = a.hero; if (!h || m.hp <= 0) return; const dx = m.x - h.x, dy = m.y - h.y, q = Math.hypot(dx, dy) || 1; if (q > 3.2) return; hit(a, m, pw, dx / q, dy / q); a.events.push({ type: "slash", x: m.x, y: m.y - 0.4, ang: Math.atan2(dy, dx), size: 1.2 }); } });
+  }
   if (PATHS[p.nation].id === "beast" && !m.pvp) { let k = 0; for (const o of a.monsters) if (o.hp > 0 && Math.hypot(o.x - p.x, o.y - p.y) < 3) k++; if (k) dmg = Math.max(1, Math.round(dmg * (1 - Math.min(PACK_MAX, PACK_K * k)))); }   // สัญชาตญาณฝูง (สัตว์ป่า): ยิ่งโดนล้อมยิ่งถึก
   if (a.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.2));
   if (a.rbRed && a.rbRed.t > a.now) dmg = Math.max(1, Math.ceil(dmg * (1 - a.rbRed.k)));      // หินรูนบอส: ประตูผนึก · ผิวหินผา
@@ -2298,7 +2304,7 @@ export function update(a, dt, input) {
   { const am = input.aim, L = am ? Math.hypot(am.x, am.y) : 0; a.aim = L > 0.01 && Number.isFinite(L) ? { x: am.x / L, y: am.y / L } : null; }
   for (let i = 0; i < SL_N; i++) { a.pcd[i] = (a.pcd[i] || 0) - dt; a.fcd[i] = (a.fcd[i] || 0) - dt; }   // ตำรา 8 ท่า + สกิลอาชีพ + อัลติ
   for (const k in a.wcd) for (let i = 0; i < 4; i++) a.wcd[k][i] -= dt;
-  a.sf = statFx(H(a.bag).st); const sf = a.sf, cs = 1 / (1 - (a.pvpN ? sf.cast * 0.5 : sf.cast));        // ค่าสถานะ: คำนวณครั้งเดียวต่อเฟรม · ร่ายไว = ท่าต่อเนื่องเดินเร็วขึ้น
+  a.sf = statFx(stEff(H(a.bag))); const sf = a.sf, cs = 1 / (1 - (a.pvpN ? sf.cast * 0.5 : sf.cast));        // ค่าสถานะ: คำนวณครั้งเดียวต่อเฟรม · ร่ายไว = ท่าต่อเนื่องเดินเร็วขึ้น
   a.pvT = (a.pvT || 0) - dt; if (a.pvT <= 0) { a.pvT = 0.5; a.pvpN = a.monsters.some(m => m.pvp && m.hp > 0 && Math.abs(m.x - p.x) + Math.abs(m.y - p.y) < 16); }
   a.swapCd -= dt; a.lockT -= dt * cs; if (a.wcls && p.cls !== a.wcls) p.cls = a.wcls;      // อาวุธรองที่สลับอยู่
   a.syncT = (a.syncT || 0) - dt; if (a.syncT <= 0) { a.syncT = 5; shadeSync(a); }
