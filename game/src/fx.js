@@ -133,6 +133,8 @@ const ACTION = {
   // ชุดท่าดาบใหม่ (swordfx.js) · 1 พิกเซลเอฟเฟกต์ = 1 พิกเซลเกมที่ size 1
   clang: { mod: SWX.clang, lift: -16, fps: 30, k: 1.82 }, brk: { mod: SWX.brk, lift: -12, fps: 30, k: 1.82 },
   gthrow: { mod: SWX.gthrow, lift: 0, fps: 30, k: 1.82 }, bite: { mod: SWX.bite, lift: -14, fps: 30, k: 1.82 },
+  armbrk: { mod: SWX.armbrk, lift: 0, fps: 30, k: 1.82 }, pierce: { mod: SWX.pierce, lift: -6, fps: 30, k: 0.96, flipY: 1 },
+  slip: { mod: SWX.slip, lift: 0, fps: 30, k: 0.76, flipY: 1 }, kkill: { mod: SWX.kkill, lift: -6, fps: 30, k: 0.91, flipY: 1 }, kkillx: { mod: SWX.kkillx, lift: -6, fps: 30, k: 0.91, flipY: 1 },
   trap: { mod: rootSnare, lift: 0, fps: 30, k: 0.8, speed: 2.2, skip: 0.1, end: 2.4 },
 };
 // หินรูนบอส: วงเวทสีประจำหินของบอสแต่ละตัว (เหตุการณ์ rune_<id>)
@@ -241,7 +243,7 @@ export function createFxLayer() {
       const d = ACTION[kind];
       if (!d || actions.length >= this.cap) return;
       const live = new Live(d.mod, o ? { ...d.opts, ...o } : d.opts).pace(d); live.oy -= d.lift || 0; live.ox += d.dx || 0;
-      actions.push({ x, y, scale: scale * (d.k || 1), ang, live, fps: d.fps });
+      actions.push({ x, y, scale: scale * (d.k || 1), ang, live, fps: d.fps, fy: !!d.flipY && Math.cos(ang) < 0 });   // fy = หันซ้ายแล้วพลิกบนลงล่าง ภาพไม่กลับหัว
     },
     weatherFor(season, night) { return season === 3 ? weather.snow : season === 2 ? weather.leaves : season === 1 && night ? weather.fireflies : null; },
     tick(dt, used, w) {

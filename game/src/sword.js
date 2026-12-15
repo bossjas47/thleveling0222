@@ -111,10 +111,10 @@ export const SETS = {
   s1: { name: "มีดสังหารอัศวิน", en: "KNIGHT KILLER", mech: "ARMOR GAP", mth: "รอยแยกเกราะ", color: "#ffb86b", max: 3,
     text: "ศัตรูหุ้มเกราะ (บอส ศัตรูเก่ง โกเลม โครงกระดูก ออร์คใหญ่ อัศวิน) โดนแรงขึ้น 30% · ท่าที่โดนเจาะรอยแยก 1 ชั้น (แทงร่องเกราะใส่ตัวหุ้มเกราะได้ 2 ชั้น) ค้าง 6 วินาที · ครบ 3 ชั้นเกราะแตก รับดาเมจทุกทาง +30% นาน 5 วินาที",
     sk: [
-      S("แทงร่องเกราะ", "arc", { n: 1, r: 1.9, arc: 0.6, pw: 1.8, lock: 1, step: 0.2, tag: "gap", fx: "stab", cd: 5, mp: 9, icon: "fang", desc: "แทงเข้าร่องเกราะตัวเดียว เจาะรอยแยก 1 ชั้น · ตัวหุ้มเกราะเจาะได้ 2 ชั้น" }),
-      S("สไลด์ลอดเกราะ", "dash", { r: 3, pw: 1.4, tag: "slip", fx: "dslash", cd: 8, mp: 12, icon: "dash", desc: "พุ่งลอดใต้การ์ด 3 ช่อง ฟันทุกตัวที่ผ่าน เจาะรอยแยก 1 ชั้น" }),
+      S("แทงร่องเกราะ", "arc", { n: 1, r: 1.9, arc: 0.6, pw: 1.8, lock: 1, step: 0.2, tag: "gap", fx: "pierce", cd: 5, mp: 9, icon: "fang", desc: "แทงเข้าร่องเกราะตัวเดียว เจาะรอยแยก 1 ชั้น · ตัวหุ้มเกราะเจาะได้ 2 ชั้น" }),
+      S("สไลด์ลอดเกราะ", "dash", { r: 3, pw: 1.4, tag: "slip", fx: "slip", cd: 8, mp: 12, icon: "dash", desc: "พุ่งลอดใต้การ์ด 3 ช่อง ฟันทุกตัวที่ผ่าน เจาะรอยแยก 1 ชั้น" }),
       S("ตัดสายรัดเกราะ", "arc", { n: 1, r: 2.5, arc: 1.6, pw: 1.6, tag: "strap", cd: 10, mp: 14, icon: "sword", desc: "ฟันกว้างตัดสายรัดทุกตัวด้านหน้า เจาะรอยแยกตัวละ 1 ชั้น และช้าลง 3 วินาที" }),
-      S("ปลิดอัศวิน", "x", { x: "lunge", r: 6, pw: 5, tag: "exec", fx: "dslash", sp: 1, cd: 45, mp: 35, icon: "dash", ult: 1, desc: "พุ่งแทงทะลุเกราะตัวที่ใกล้ที่สุดในระยะ 6 ช่อง · เกราะแตกอยู่โดนแรง ×1.8 · ยังไม่แตกก็แตกทันที" }),
+      S("ปลิดอัศวิน", "x", { x: "lunge", r: 6, pw: 5, tag: "exec", fx: "kkill", sp: 1, cd: 45, mp: 35, icon: "dash", ult: 1, desc: "พุ่งแทงทะลุเกราะตัวที่ใกล้ที่สุดในระยะ 6 ช่อง · เกราะแตกอยู่โดนแรง ×1.8 · ยังไม่แตกก็แตกทันที" }),
     ] },
   s2: { name: "มีดบิน", en: "FLYING KNIVES", mech: "BLADES", mth: "มีดติดตัว", color: "#c9b8ff", max: 4,
     text: "พกมีดบิน 0–4 เล่ม งอกคืน 1 เล่มทุก 3 วินาที · มีดที่ปาไปปักค้างบนศัตรู เรียกกลับมาฟันซ้ำได้",
@@ -246,7 +246,7 @@ export function ssCast(a, d, base, T) {
       return true; }
     case "lunge": { const t = T.nearest(a, d.r); if (!t) return true; const q = Math.hypot(t.x - p.x, t.y - p.y) || 1, fx = (t.x - p.x) / q, fy = (t.y - p.y) / q; ev("poof", p.x, p.y);
       for (let i = 0; i < 24 && Math.hypot(t.x - p.x, t.y - p.y) > 1; i++) T.moveBy(a, p, fx * 0.25, fy * 0.25);
-      a.face.x = fx; a.face.y = fy; if (t.pzT > a.now) a.ctx.crit = 1; T.hit(a, t, base, fx, fy); ev(d.fx || "slash", p.x + fx * 0.4, p.y - 0.4 + fy * 0.4, 2, dir()); return true; }
+      a.face.x = fx; a.face.y = fy; if (t.pzT > a.now) a.ctx.crit = 1; const xf = d.tag === "exec" && t.gpT > a.now ? "kkillx" : d.fx; T.hit(a, t, base, fx, fy); ev(xf || "slash", p.x + fx * 0.4, p.y - 0.4 + fy * 0.4, 2, dir()); return true; }
     case "petal": s.petal = { n: d.n, t: a.now + d.t, d: base, tk: 0 }; ev("blast", p.x, p.y, 1.2); return true;
     case "ramp": { const t = aimAt(d.r + 2); a.lockT = d.n * d.gap + 0.1;
       for (let k = 0; k < d.n; k++) later(0.01 + k * d.gap, () => { const P = a.hero; if (!P) return; const m = t && t.hp > 0 ? t : T.nearest(a, d.r + 1); if (!m || Math.hypot(m.x - P.x, m.y - P.y) > d.r + 1.5) return; const q = Math.hypot(m.x - P.x, m.y - P.y) || 1; T.hit(a, m, base * Math.pow(1.35, k), (m.x - P.x) / q, (m.y - P.y) / q); ev("slash", m.x, m.y - 0.4, 1.6 + k * 0.3, dir() + (k % 2 ? 0.5 : -0.5)); });
@@ -317,12 +317,12 @@ export function ssHit(a, m, dmg, cx, crit, T) {
       if (!m.pvp && !m.pyl) {
         const arm = armored(T, m), brk = m.gpT > now, sk = cx && cx.w;
         if (arm) dmg *= 1.3;
-        if (tag === "exec" && brk) { dmg *= 1.8; T.say(a, m.x, m.y - 2.4, "ปลิดอัศวิน!", "#ffb86b"); a.events.push({ type: "clang", x: m.x, y: m.y, size: 1.4 }); }
+        if (tag === "exec" && brk) { dmg *= 1.8; T.say(a, m.x, m.y - 2.4, "ปลิดอัศวิน!", "#ffb86b"); }
         if (tag === "strap") m.slow = Math.max(m.slow || 0, 3);
         if (sk && !brk && (tag === "gap" || tag === "slip" || tag === "strap" || tag === "exec")) {
           if (!(m.gpE > now)) m.gp = 0; m.gpE = now + 6; m.gp = tag === "exec" ? 3 : (m.gp || 0) + (tag === "gap" && arm ? 2 : 1);
-          if (m.gp >= 3) { m.gp = 0; m.gpT = now + 5; m.shT = now + 5; m.shK = 0.3; T.say(a, m.x, m.y - 2.4, "เกราะแตก!", "#ffb86b"); a.events.push({ type: "brk", x: m.x, y: m.y, size: 0.9, ang: Math.atan2(m.y - p.y, m.x - p.x) }); }
-          else a.events.push({ type: "clang", x: m.x, y: m.y, size: 0.6 });
+          if (m.gp >= 3) { m.gp = 0; m.gpT = now + 5; m.shT = now + 5; m.shK = 0.3; T.say(a, m.x, m.y - 2.4, "เกราะแตก!", "#ffb86b"); a.events.push({ type: "armbrk", x: m.x, y: m.y, size: 1 }); }
+          else a.events.push({ type: "clang", x: m.x, y: m.y, size: 0.45 });
         }
       }
       break;

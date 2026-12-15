@@ -472,7 +472,7 @@ function draw(c) {
     }
     for (const f of fxl.actions) {                // เอฟเฟกต์ต่อสู้ หมุนตามทิศที่ฟัน
       const q = f.scale * s / 16, L = f.live;
-      ctx.save(); ctx.translate(Math.round(cam.x + f.x * s), Math.round(cam.y + f.y * s)); ctx.rotate(f.ang);
+      ctx.save(); ctx.translate(Math.round(cam.x + f.x * s), Math.round(cam.y + f.y * s)); ctx.rotate(f.ang); if (f.fy) ctx.scale(1, -1);
       ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q, L.w * q, L.h * q); ctx.restore();
     }
     drawShotsAndTexts();
@@ -1019,7 +1019,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -1202,6 +1202,7 @@ function drawSwordFx() {
   const s = cam.s, q = s / 16, put = (L, x, y) => ctx.drawImage(L.canvas, Math.round(cam.x + x * s - L.ox * q), Math.round(cam.y + y * s - L.oy * q), Math.round(L.w * q), Math.round(L.h * q));
   const pl = act.ss && act.ss.pl; if (pl && act.hero) put(fxl.loop("planted"), pl.x, pl.y + 0.15);
   let pz = null; for (const m of act.monsters) if (m.hp > 0 && m.pzT > act.now) { pz = pz || fxl.loop("para"); put(pz, m.x, m.y); }
+  for (const m of act.monsters) if (m.hp > 0) { if (m.gpT > act.now) put(fxl.loop("exposed"), m.x, m.y); else if (m.gpE > act.now && m.gp > 0) put(fxl.loop(m.gp > 1 ? "crack2" : "crack1"), m.x, m.y); }   // รอยแยกเกราะ / เกราะแตก (มีดสังหารอัศวิน)
 }
 function drawTombs() {
   const s = cam.s, now = act.now, put = (x, y, sc, q, sh, id, t0) => { const g = Math.min(1, (now - t0) / 0.16), e = 1 - (1 - g) * (1 - g); drawTombBlock(cam.x + x * s, cam.y + y * s + 2, s * 1.25 * sc * (0.7 + 0.3 * e), s * 1.9 * sc * Math.max(0.08, e), q, sh, id); };      // โลงงอกขึ้นจากพื้น 0.16 วิ
@@ -1291,7 +1292,7 @@ function drawCave(c) {
   if (rid) for (const q of sim.people) if (q.controlled && q.alive && q.nation !== me && q.cls && q.rh && q.rh.cv && q.rh.cv[0] === rid) { const g = Object.create(q); g.x = q.rh.cv[1]; g.y = q.rh.cv[2]; ents.push({ y: g.y, p: g, mate: q }); }
   ents.sort((a, b) => a.y - b.y);
   for (const e of ents) if (e.mate) { drawHero(e.p, remoteHero(e.mate)); ctx.font = `${Math.round(11 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = NATIONS[e.mate.nation].color; ctx.fillText(e.mate.name, SX(e.p.x), SY(e.p.y) - cam.s * 1.9); } else if (e.p) { if (act.dashT > 0 || act.sprint) heroTrail(e.p); drawHero(e.p, act); } else drawMonster(e.m, e.ally);
-  for (const f of fxl.actions) { const q = f.scale * s / 16, L = f.live; ctx.save(); ctx.translate(Math.round(cam.x + f.x * s), Math.round(cam.y + f.y * s)); ctx.rotate(f.ang); ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q, L.w * q, L.h * q); ctx.restore(); }
+  for (const f of fxl.actions) { const q = f.scale * s / 16, L = f.live; ctx.save(); ctx.translate(Math.round(cam.x + f.x * s), Math.round(cam.y + f.y * s)); ctx.rotate(f.ang); if (f.fy) ctx.scale(1, -1); ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q, L.w * q, L.h * q); ctx.restore(); }
   drawShotsAndTexts();
   fxl.tick(frameDt, new Set(), null);
   if (!C.elev) { const g = ctx.createRadialGradient(SX(h0.x), SY(h0.y - 0.5), s * 4, SX(h0.x), SY(h0.y - 0.5), s * 14);       // แสงคบเพลิงรอบตัว (ถ้ำแบบเก่า)
@@ -4240,6 +4241,7 @@ function frameBody(now) {
     if (act.hurt > 0.2) { sfx("hurt"); juice.hurt(); }
     for (const e of act.events) {
       if (e.type === "blast") juice.blast(e.x, e.y, e.size || 1, e.el || act.el);
+      else if (e.type === "kkill" || e.type === "kkillx") hitStop(e.type === "kkillx" ? 0.11 : 0.06);
       else if (e.type === "hit") { juice.hit(e.x, e.y, e.ang, e.el, e.crit); if (e.crit && e.own) hitStop(0.045); }
       else if (e.type === "poof") { if (e.kill) { juice.kill(e.x, e.y, e.ang, e.el, e.kill > 1); if (e.own && e.kill > 1) hitStop(0.09); } else juice.poof(e.x, e.y); }
       else if (e.type === "levelup") juice.levelup(e.x, e.y);
