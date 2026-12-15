@@ -115,9 +115,10 @@ const G5 = {
 };
 let g5set = null;
 const g5icon = name => {
-  if (!G5[name] || typeof document === "undefined") return null;
+  const key = G5[name] || (name.startsWith("g5:") ? name.slice(3) : "");      // "g5:ชื่อ" = เรียกไอคอน gonna5 ตรง ๆ ด้วยชื่อในชุด
+  if (!key || typeof document === "undefined") return null;
   if (!g5set) g5set = makeIcons();
-  const rgba = g5set[G5[name]]; if (!rgba) return null;
+  const rgba = g5set[key]; if (!rgba) return null;
   const n = ICON, cv = document.createElement("canvas"); cv.width = cv.height = n * 2;
   const src = document.createElement("canvas"); src.width = src.height = n; src.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), n, n), 0, 0);
   const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, n * 2, n * 2);

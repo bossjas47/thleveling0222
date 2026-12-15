@@ -61,6 +61,73 @@ h2, .sec, #sheettitle { color:#e8c25a !important; letter-spacing:0; }
   #stage:not(.hero) > #guide, #stage:not(.hero) > #news, #stage > #modebar, #stage > #squadbar { top:100px !important; left:50% !important; right:auto !important; transform:translateX(-50%); width:min(760px, calc(100% - 16px)); }
   #card.ui { position:absolute; left:50%; bottom:58px; transform:translateX(-50%); width:min(840px, calc(100% - 500px)); min-width:620px; max-height:min(46vh,440px) !important; z-index:5; }
 }
+/* ---------- แถบหมวดของหน้าเมือง (#cgrp) และแถบย่อย (#pills): ปุ่มไอคอนสี่เหลี่ยมแบบ gonna5 · ชื่อเต็มอยู่ใน tooltip ปุ่มที่เลือกอยู่จึงแสดงชื่อ ---------- */
+#ctl #cgrp button:not(.x), #ctl #pills button:not(.q) { flex:none !important; min-width:44px !important; height:44px; min-height:44px !important; padding:0 9px !important; display:flex; align-items:center; justify-content:center; gap:5px; font-size:14px !important; font-weight:700; white-space:nowrap; }
+#ctl #cgrp button img, #ctl #pills button img { display:block !important; width:24px !important; height:24px !important; margin:0 !important; flex:none; }
+#ctl #cgrp button:not([aria-pressed="true"]):not(.x) span, #ctl #pills button:not([aria-pressed="true"]) span { display:none !important; }
+#ctl #cgrp button:not([aria-pressed="true"]):not(.x) img, #ctl #pills button:not([aria-pressed="true"]) img { opacity:.72; }
+#ctl #cgrp button.x, #ctl #pills button.q, #ctl #sheetx { flex:none !important; width:44px !important; height:44px !important; min-height:44px !important; padding:0 !important; border-radius:0 !important; }
+#ctl #cgrp button.x { margin-left:auto; }
+#cgrp { gap:3px !important; padding:2px 2px 0 !important; } #pills { gap:3px !important; padding:2px !important; } #ctl #pills { padding-right:2px !important; }
+#sheethd { padding:2px !important; gap:4px !important; }
+#ctl #pills button:not(.q) { height:40px; min-height:40px !important; background:#22252b !important; }
+#ctl #pills button[aria-pressed="true"] { background:#3a3f48 !important; }
+/* จอกว้างและมือถือแนวนอน: หมวด + แถบย่อย + ปุ่มพับ อยู่แถวเดียวกัน คั่นด้วยเส้น */
+@media (min-width:900px) and (min-height:560px), (orientation:landscape) and (max-height:500px) and (min-width:600px) {
+  #sheet.cg[style*="flex"] { display:grid !important; grid-template-columns:repeat(5, auto) minmax(0, 1fr) auto !important; grid-template-rows:auto minmax(0, 1fr); column-gap:3px; align-items:center; }
+  #sheet.cg #cgrp.on { display:contents; }
+  #sheet.cg #cgrp button { grid-row:1; } #sheet.cg #cgrp button:first-child { margin-left:0 !important; }
+  #sheet.cg #cgrp button.x { grid-column:7 !important; margin:0 !important; }
+  #sheet.cg #sheethd { grid-column:6 !important; grid-row:1; min-width:0; margin-left:4px; padding:0 0 0 6px !important; border-left:2px solid #15171b; display:flex !important; visibility:visible !important; }
+  #sheet.cg #sheethd:has(#pills:empty) { border-left-color:transparent; }
+  #sheet.cg #tabbody { grid-column:1 / -1; grid-row:2; min-height:0; align-self:stretch; }
+  #sheet.cg #pills { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+}
+/* ---------- ภาพรวมเมืองแบบ gonna5 (cityview.js): ธง | แถบชื่อ + ตารางช่อง | ช่องงานชาวเมือง ---------- */
+.cvw { display:grid; grid-template-columns:46px minmax(0, 1fr); gap:4px; }
+#ctl .cvw button { border-radius:0 !important; text-shadow:none !important; cursor:pointer; min-height:0; }
+#ctl .cvw button.cv-id { grid-row:1; display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:2px; padding:4px 0 3px !important; background:#1b1e23 !important; border:2px solid #15171b !important; box-shadow:inset 1px 1px 0 #101216 !important; }
+.cv-ban { position:relative; display:block; width:36px; height:64px; }
+.cv-ban .pole { position:absolute; left:2px; right:2px; top:0; height:3px; background:#5a4028; box-shadow:0 -1px 0 #0b0c10; }
+.cv-ban .flag { position:absolute; left:4px; right:4px; top:3px; bottom:6px; display:grid; place-items:center; background:var(--c); box-shadow:inset 2px 0 0 #ffffff40, inset -2px 0 0 #0000004d; clip-path:polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); }
+.cv-ban .crest { display:block; width:20px; height:20px; margin-bottom:8px; background:center / contain no-repeat; }
+.cv-lvl { font-size:12px; font-weight:700; line-height:1.1; color:#e8c25a; white-space:nowrap; }
+.cv-main { display:flex; flex-direction:column; gap:3px; min-width:0; }
+#ctl .cvw button.cv-name { display:flex; align-items:center; gap:6px; width:100%; height:32px; padding:0 4px 0 8px !important; background:#101216 !important; border:2px solid #15171b !important; box-shadow:none !important; text-align:left; }
+.cv-name .nm { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; font-size:16px; color:#8fc3f0; }
+.cv-name .rk { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; color:#a59d8a; }
+.cv-name .goal { display:flex; align-items:center; gap:3px; flex:none; } .cv-name .goal img { margin:0; }
+.cv-meter { display:block; width:64px; height:8px; background:#050607; border:1px solid #2c3038; } .cv-meter .fill { display:block; height:100%; background:#e8c25a; transition:width .3s; }
+.cv-grid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:3px; }
+.cv-side { grid-column:1 / -1; grid-template-columns:repeat(5, minmax(0, 1fr)); }
+.cvw .cell { display:flex; align-items:center; gap:3px; min-width:0; height:30px; padding:0 5px 0 2px; font-size:14px; cursor:help; }
+.cvw .cell img { flex:none; margin:0; width:24px; height:24px; }
+.cvw .cell small { flex:none; font-size:12px; color:#a59d8a; white-space:nowrap; } .cvw .cell small:empty { display:none; }
+.cvw .cell b { flex:1; min-width:0; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#efe6cf; }
+.cvw .cell.bad b { color:#e66a5c; } .cvw .cell.warn b { color:#e8c25a; }
+@media (max-width:520px) { .cvw .cell small { display:none; } .cvw .cell { padding-right:4px; gap:1px; } .cv-meter { width:44px; } }
+@media (min-width:900px) and (min-height:560px) {
+  .cvw { grid-template-columns:52px minmax(0, 4fr) minmax(0, 3fr); gap:5px; }
+  .cv-side { grid-column:auto; grid-template-columns:repeat(3, minmax(0, 1fr)); grid-auto-rows:30px; align-content:start; }
+  #sheet.cg #tabbody:has(> .cvw) { padding:4px 2px 2px !important; }
+}
+#tabbody:has(> .cvw) { padding:4px 2px 4px !important; }
+/* ---------- มือถือแนวตั้ง: แถบเมนูแบบ gonna5 · แท็บไอคอนสี่เหลี่ยมเล็กเกาะมุมบนซ้ายของแผง ลอยทับขอบล่างของแผนที่ ไม่กินแถบเต็มจอ ---------- */
+@media (max-width:899px) and (min-height:501px) {
+  #ctl.ui[style*="block"] { display:flex !important; flex-direction:column-reverse; position:relative; z-index:4; margin-top:-50px; background:none !important; border:0 !important; box-shadow:none !important; pointer-events:none; }
+  #ctl.ui > #sheet { pointer-events:auto; }
+  #ctl #tabs { display:flex !important; justify-content:flex-start; gap:3px; height:50px; margin:0 !important; padding:0 0 4px 6px !important; align-items:flex-end; background:none !important; border:0 !important; pointer-events:none; }
+  #ctl #tabs button { pointer-events:auto; flex:none !important; width:48px !important; height:46px !important; padding:0 !important; flex-direction:row !important; justify-content:center; }
+  #ctl #tabs button span { display:none !important; }
+  #ctl #tabs button img { width:28px !important; height:28px !important; transform:none !important; }
+  #ctl #tabs .bdg { left:auto !important; right:-4px !important; top:-6px !important; }
+  #ctl:has(#sheet[style*="flex"]) #tabs { padding-bottom:0 !important; }
+  #ctl:has(#sheet[style*="flex"]) #tabs button { border-bottom:0 !important; margin-bottom:-2px; }
+  #ctl:has(#sheet[style*="flex"]) #tabs button[aria-pressed="true"] { height:50px !important; border-color:#15171b !important; background:#2a2e35 !important; box-shadow:inset 2px 2px 0 #454b55 !important; z-index:1; }
+  #ctl:not(:has(#sheet[style*="flex"])) #tabs { padding-bottom:calc(4px + env(safe-area-inset-bottom)) !important; height:calc(50px + env(safe-area-inset-bottom)); }
+  #sheet { max-height:min(46vh, 420px) !important; border-radius:0 !important; padding:2px 2px calc(2px + env(safe-area-inset-bottom)) !important; }
+  #enter.ui { bottom:58px !important; } #bSel.ui { bottom:116px !important; }
+}
 `;
 export function g5ui() {
   if (document.getElementById("g5ui")) return;
