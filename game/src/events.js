@@ -11,6 +11,7 @@ import { threat, raidLvl, hasSiege } from "./frontier.js";
 import { siegeHit, stepWorldBoss, recountCap, warMul, troopCap } from "./realm.js";
 import { startFire, isFlammable } from "./fire.js";
 import { awayNews } from "./away.js";
+import { seedPlague } from "./plague.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
 const DAY = CFG.DAY;
@@ -98,7 +99,7 @@ const HANDLERS = {
     startFire(s, b);                                // ไฟลุก (fire.js): ชาวบ้านมาช่วยดับ ดับไม่ทันจะลามและไหม้วอดเป็นซาก
     news(s, nat, "fire", `ไฟลุกที่${name}หลังหนึ่ง! ชาวบ้านกำลังช่วยกันดับ ถ้าไม่ทันไฟจะลามไปหลังข้าง ๆ`, b.x, b.y);
   },
-  plague(s, api, nat) { if (nat.id === 3 || nat.pop < 10 || nat.plague > s.t) return false; nat.plague = s.t + 3 * DAY; news(s, nat, "plague", "โรคร้ายแพร่ในเมือง 3 วัน ผู้คนล้มป่วยและอาจเสียชีวิต"); },
+  plague(s, api, nat) { if (nat.id === 3 || nat.pop < 10 || nat.plague > s.t || !seedPlague(s, api, nat, 1)) return false; news(s, nat, "plague", "มีคนติดโรคระบาดในเมือง โรคจะลามไปคนใกล้ตัว (บ้าน ที่ทำงาน) คนป่วยพักอยู่บ้านและอาจเสียชีวิต กักโรค หมอ วิหาร และยาช่วยชะลอ"); },
   raid(s, api, nat, year) {
     const kind = ["wolf", "goblin", "skeleton"][Math.floor(api.rand(s) * 3)], count = 3 + Math.min(5, Math.floor(nat.pop / 10)) + Math.min(4, Math.floor(threat(s) / 10)), lvl = raidLvl(s);
     const at = spawnBeasts(s, api, nat, kind, count, lvl); if (!at) return false;
@@ -135,9 +136,7 @@ const HANDLERS = {
 // เรียกวันละครั้ง
 export function rollEvents(s, api, year) {
   for (const nat of s.nations) {
-    if (nat.plague > s.t) {                           // โรคระบาดกำลังเดิน
-      for (const p of s.people) if (p.alive && p.nation === nat.id && !p.controlled && api.rand(s) < 0.045 * (nat.plagueK === undefined ? 1 : nat.plagueK)) api.kill(s, p, "โรคระบาด");
-    } else if (nat.plague) { nat.plague = 0; news(s, nat, "plague", "โรคระบาดสงบลงแล้ว", nat.cx, nat.cy, "โรคระบาดสงบ", "good"); }
+    // โรคระบาด: ติดต่อรายคน คนป่วย ตาย หาย และประกาศสงบ อยู่ที่ plague.js
     if (nat.drought && nat.drought <= s.t) nat.drought = 0;
     if (nat.frost && nat.frost <= s.t) nat.frost = 0;
     if (nat.fear && nat.fear <= s.t) nat.fear = 0;
@@ -225,7 +224,7 @@ export function castCurse(s, api, from, to) {
       for (const b of s.buildings) if (b.nation === to.id && b.type === "farm") b.growth = 0;
       return tell(`ฝูงหมาป่า ${cnt} ตัวบุกเข้ามาและเหยียบไร่เสียหายทั้งหมด`, at[0], at[1]);
     }
-    case "plague": if (to.id === 3) return "ชาวแมลงไม่ติดโรค"; if (to.plague > s.t) return "เมืองนั้นมีโรคระบาดอยู่แล้ว"; { const d = Math.max(1, Math.round(3 * k)); to.plague = s.t + d * DAY; return tell(`โรคร้ายถูกปล่อยเข้าเมือง จะระบาด ${d} วัน`); }
+    case "plague": if (to.id === 3) return "ชาวแมลงไม่ติดโรค"; if (to.plague > s.t) return "เมืองนั้นมีโรคระบาดอยู่แล้ว"; { const d = seedPlague(s, api, to, Math.max(1, Math.round(2 * k))); return d ? tell(`โรคร้ายถูกปล่อยเข้าเมือง มีผู้ติดเชื้อ ${d} คน และจะลามไปคนใกล้ตัว`) : "ไม่มีใครในเมืองนั้นติดโรคได้"; }
     case "ice": { const d = Math.max(1, Math.round(2 * k)); to.frost = s.t + d * DAY; return tell(`อากาศหนาวจัดผิดฤดู ไร่หยุดโต ${d} วัน`); }
     case "fire": {
       if (to.id === 5) return "สิ่งก่อสร้างของสายไฟไม่ไหม้";

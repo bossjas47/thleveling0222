@@ -107,13 +107,14 @@ const EMO = {
   drop: ["#4ab0ff", ["...X...", "..XXX..", ".XXXXX.", ".XXXXX.", "..XXX.."]],
   food: ["#e0b070", ["o.o.o..", ".o.o.o.", "XXXXXXX", ".XXXXX.", "..XXX.."]],
   sick: ["#e04848", ["..XXX..", "..XXX..", "XXXXXXX", "XXXXXXX", "..XXX..", "..XXX.."]],
+  plague: ["#5aa83a", [".XXXXX.", "XXXXXXX", "X.XXX.X", "XXXXXXX", ".XX.XX.", ".X.X.X."]],      // หัวกะโหลกเขียว: ป่วยโรคระบาด
   note: ["#ffd24a", ["...XX..", "...X.X.", "...X...", ".XXX...", "XXXX...", ".XX...."]],
   alarm: ["#ff4040", ["..XX...", "..XX...", "..XX...", "..XX...", ".......", "..XX..."]],
   home: ["#c08050", ["...X...", "..XXX..", ".XXXXX.", "XXXXXXX", ".X...X.", ".X.XXX."]],
 };
 function emoteOf(env, p) {
   if (env.raided && env.raided.has(p.nation)) return "alarm";
-  if (p.sick > env.sim.t) return "sick";
+  if (p.sick > env.sim.t) return p.plg ? "plague" : "sick";
   if (p.thirst) return "drop";
   if (p.hunger > 40) return "food";
   if (p.home < 0 && YEAR(env.sim, p) >= CFG.ADULT_AGE) return "home";

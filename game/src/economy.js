@@ -6,6 +6,7 @@ import { T } from "./world.js";
 import { LOOT_IRON, LOOT_ESS, salvageAll } from "./blade.js";
 import { relate } from "./society.js";
 import { lvMul, lv, knows, taxMul, rulerRank, rankNeed } from "./realm.js";
+import { caravanPlague } from "./plague.js";
 
 const DAY = CFG.DAY;
 export const SPEC = ["ผงกระดูก", "ผลึกเงา", "หนังสัตว์", "สมุนไพรพิษ", "ผลึกน้ำแข็ง", "ถ่านเพลิง", "เกล็ดมังกร"];
@@ -89,7 +90,7 @@ function stepCaravans(s, api) {
   for (let i = s.caravans.length - 1; i >= 0; i--) {
     const c = s.caravans[i], to = s.nations[c.to], dx = to.cx + 0.5 - c.x, dy = to.cy + 1.5 - c.y, d = Math.sqrt(dx * dx + dy * dy);
     if (d < 1.5) {
-      to[c.g] += c.qty; s.caravans.splice(i, 1);
+      to[c.g] += c.qty; s.caravans.splice(i, 1); caravanPlague(s, api, s.nations[c.from], to);
       api.news(s, to, "trade", `คาราวานจาก${c.town ? "เมืองรอง" : s.nations[c.from].name}มาถึง ได้${GOODS[c.g] ? GOODS[c.g].name : "ทอง"} ${Math.floor(c.qty)}`, to.cx, to.cy, "คาราวานมาถึง", "good");
       continue;
     }
@@ -133,7 +134,6 @@ export function stepEconomy(s, api) {
     // โรงอบ: ขนมปัง 2 = อาหาร 3 + ไม้ 1
     nat.bake = (nat.bake || 0) + count(s, nat, "bakery") * staff / 2;
     while (nat.bake >= 1) { if (nat.food >= 3 + nat.pop && nat.wood >= 1 && nat.bread < cap) { nat.food -= 3; nat.wood -= 1; nat.bread += 2; nat.bake -= 1; } else { nat.bake = Math.min(nat.bake, 1); break; } }
-    if (nat.plague > s.t && nat.med >= 1 && s.t % 180 === 0) { nat.med -= 1; nat.plague -= 360; }      // ยาช่วยให้โรคระบาดจบเร็วขึ้น
     // คำสั่งค้างไว้: ขายส่วนที่เกิน หรือซื้อให้ถึงจำนวนที่ตั้ง
     if (hasMarket(s, nat)) for (const g in nat.auto) {
       const a = nat.auto[g];
