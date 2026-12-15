@@ -56,7 +56,7 @@ const woodShare = tr => { const s = fresh(), nat = s.nations[nid]; for (const p 
   let cut = 0; for (let k = 0; k < CFG.DAY; k++) { if (k % 60 === 0) Object.assign(nat, { wood: 200, food: 3000 }); step(s); cut += nat.jc.wood; } return cut / CFG.DAY; };
 { const a = woodShare(5), b = woodShare(4); ok(a > b * 1.2, `แข็งแรงชอบตัดไม้ คนตัดไม้มากกว่า (${a.toFixed(1)} vs ${b.toFixed(1)})`); }
 // 5) ชอบสังสรรค์สุขกว่า
-const happy = tr => { const s = fresh(); for (const p of s.people) if (p.nation === nid) p.trait = tr; run(s, 4 * CFG.DAY); return s.nations[nid].happy; };
+const happy = tr => { const s = fresh(), n = s.nations[nid]; n.feastAt = s.t + 9 * CFG.DAY; for (const p of s.people) if (p.nation === nid) p.trait = tr; run(s, 4 * CFG.DAY); return n.happy + n.moodGoal; };   // ปิดงานฉลอง ไม่ให้ +15 กลบผลของนิสัย
 { const a = happy(8), b = happy(4); ok(a > b, `ชอบสังสรรค์สุขกว่า (${a} > ${b})`); }
 console.log(fails ? `work2: ${fails} FAIL` : "work2: จองช่องงานและนิสัยชาวบ้าน ✔");
 process.exit(fails ? 1 : 0);
