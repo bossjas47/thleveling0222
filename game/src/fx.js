@@ -41,6 +41,8 @@ import * as parryFx from "../vendor/pixelfx/fx/impacts/parry.js";
 import * as bluntHit from "../vendor/pixelfx/fx/impacts/blunt-hit.js";
 import * as smokeBomb from "../vendor/pixelfx/fx/explosions/smoke-bomb.js";
 
+import { shard as iceShard, shardHalo, shardHit } from "./icevolley.js";
+
 const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffe066", "#fff6c4", "#ffffff"];
 
 // เอฟเฟกต์ตอนต่อสู้: lift = ยกจุดหมุนขึ้นจากเท้ามาที่กลางลำตัว (พิกเซลของเอฟเฟกต์), dx = เลื่อนจุดหมุนไปทางขวา
@@ -54,6 +56,8 @@ const ACTION = {
   blast: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#3a1408", "#a83a10", "#f07a1c", "#ffc84a", "#fff4c0"] } },
   dark: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0a0816", "#241a4a", "#4a3690", "#8a6ce0", "#d0c0ff"] } },
   toxic: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#122408", "#2f5a12", "#5a9a1c", "#9be04a", "#e6ffb0"] } },
+  // ลิ่มน้ำแข็ง: วงไอเย็นตอนก่อตัว และแตกกระจายที่เป้า (size 1 = พิกเซลเอฟเฟกต์เท่าพิกเซลตัวละคร)
+  shardhalo: { mod: shardHalo, lift: 0, fps: 30, k: 1.82 }, shardhit: { mod: shardHit, lift: 0, fps: 30, k: 1.82 },
   frost: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0e2a4a", "#2a6a9a", "#5aa8d8", "#a4d8f4", "#f0fbff"] } },
   // อุกกาบาตไฟพุ่งจากซ้ายบนลงจุดนั้น วงกระแทกรัศมี ≈ size
   firestorm: { mod: meteor, lift: 0, fps: 24, k: 0.32, speed: 2.2, skip: 0.2, end: 2.5 },
@@ -214,6 +218,7 @@ export function createFxLayer() {
       if (!shade.beds) { shade.beds = SHADE_BED.map(d => new Live(d.mod, d.opts)); shade.wisp = new Live(SHADE_WISP.mod, SHADE_WISP.opts); }
       shade.used = true; return shade;
     },
+    shard(ctl) { return new Live(iceShard, { ctl }); },      // ก้อนน้ำแข็งของลิ่มน้ำแข็ง 1 ก้อน ตัวเกมคุมผ่าน ctl แล้วเรียก tick เอง
     blaze() { return fire; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
     burst(x, y) { if (bursts.length < (this.cap < 40 ? 5 : 12)) bursts.push({ x, y, live: new Live(poof) }); },
     bursts, actions, cap: 40, slow: 1,             // cap/slow: ตัวคุมความลื่นปรับตอนเครื่องตามไม่ทัน

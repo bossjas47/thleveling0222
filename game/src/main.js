@@ -1599,19 +1599,18 @@ document.getElementById("cave").onclick = () => {
   }
   cam.x = cv.width / 2 - h.x * cam.s; cam.y = cv.height / 2 - (h.y - 0.6) * cam.s; sfx("skill");
 };
+const shardFx = new WeakMap();
 function drawShotsAndTexts() {
   const s = cam.s, k = s / 16;
   juice.draw(ctx, cam, cv.width, cv.height);
   for (const sh of act.shots) {
     const im = hart.shots[sh.kind] || hart.shots.bow, q = sh.big ? 1.9 : 1;
-    if (sh.kind === "shard") {                        // ลิ่มน้ำแข็ง: ก่อตัวหลังผู้ร่าย (ละอองหมุนเข้าหา แล้วโตเต็มก้อน) จากนั้นพุ่งทิ้งหางน้ำแข็ง
-      const X = Math.round(cam.x + sh.x * s), Y = Math.round(cam.y + sh.y * s), held = sh.hold > 0, g = held ? Math.min(1, (sh.h0 - sh.hold) / 0.3) : 1, ang = held ? sh.ang : Math.atan2(sh.vy, sh.vx), tt = performance.now() / 1000;
-      ctx.save(); ctx.translate(X, Y + (held ? Math.sin(tt * 6 + sh.ox * 3) * 1.5 * k : 0));
-      ctx.globalCompositeOperation = "lighter"; const R = (held ? 13 : 16) * k * (0.5 + g * 0.5), gr = ctx.createRadialGradient(0, 0, 0, 0, 0, R); gr.addColorStop(0, `rgba(150,220,255,${0.5 * g})`); gr.addColorStop(1, "rgba(60,140,255,0)"); ctx.fillStyle = gr; ctx.fillRect(-R, -R, R * 2, R * 2);
-      if (held && g < 1) { ctx.fillStyle = "#dff6ff"; for (let j = 0; j < 6; j++) { const an = j * 1.047 + tt * 9, r = (1 - g) * 15 * k; ctx.fillRect(Math.round(Math.cos(an) * r), Math.round(Math.sin(an) * r), 2 * k, 2 * k); } }
-      ctx.rotate(ang);
-      if (!held) { ctx.fillStyle = "rgba(170,225,255,.5)"; ctx.fillRect(-30 * k, -1.5 * k, 22 * k, 3 * k); ctx.fillStyle = "rgba(230,248,255,.75)"; ctx.fillRect(-20 * k, -0.5 * k, 14 * k, k); ctx.fillStyle = "#cfeeff"; for (let j = 0; j < 3; j++) ctx.fillRect(Math.round((-14 - j * 9 - (tt * 60 + j * 5) % 7) * k), Math.round(((j * 37 + (tt * 90 | 0)) % 9 - 4) * k), 2 * k, 2 * k); }
-      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 0.35 + 0.65 * g; const w = im.width * k * g, hh = im.height * k * g; ctx.drawImage(im, -w / 2, -hh / 2, w, hh); ctx.restore(); continue;
+    if (sh.kind === "shard") {                        // ลิ่มน้ำแข็ง: ก้อนผลึก pixelfx ต่อก้อน (ก่อตัวหลังผู้ร่าย แล้วพุ่งทิ้งหางน้ำแข็ง) วาดตามทิศจริง ไม่หมุนภาพ
+      let L = shardFx.get(sh); const now = performance.now();
+      if (!L) { L = fxl.shard({ age: 0, fly: 0, ang: sh.ang, wait: 1, i: shardFx.n = (shardFx.n || 0) + 1 }); L.at = now; shardFx.set(sh, L); }
+      const c = L.fx.options.ctl, held = sh.hold > 0; c.age = held ? sh.h0 - sh.hold + 0.001 : 1; c.wait = held ? sh.hold : 0; c.fly = held ? 0 : 1; c.ang = held ? sh.ang : Math.atan2(sh.vy, sh.vx);
+      L.tick(Math.min(0.05, (now - L.at) / 1000), 1000); L.at = now;
+      ctx.drawImage(L.canvas, Math.round(cam.x + sh.x * s - L.ox * k), Math.round(cam.y + sh.y * s - L.oy * k), L.w * k, L.h * k); continue;
     }
     ctx.save(); ctx.translate(Math.round(cam.x + sh.x * s), Math.round(cam.y + sh.y * s)); ctx.rotate(Math.atan2(sh.vy, sh.vx));
     if (sh.kind === "wave") { ctx.beginPath(); ctx.arc(-8 * k, 0, 16 * k, -1.15, 1.15); ctx.strokeStyle = "rgba(120,200,255,.45)"; ctx.lineWidth = 9 * k; ctx.stroke(); ctx.strokeStyle = "#eaf6ff"; ctx.lineWidth = 3 * k; ctx.stroke(); ctx.restore(); continue; }   // คลื่นดาบ

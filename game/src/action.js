@@ -1291,9 +1291,9 @@ function pathSkill(a, i) {
     }
     case "lance": {                                   // ลิ่มน้ำแข็ง: เสกก้อนน้ำแข็งแหลม 5 ก้อนลอยหลังตัว แล้วยิงทีละก้อน ไกล 12 ช่อง · โดนแล้ว 25% ต่อก้อนกระดูกหัก
       const tx = tgt ? tgt.x : p.x + fx * SHARD.range, ty = tgt ? tgt.y - 0.4 : p.y - 0.4 + fy * SHARD.range;
-      for (let k = 0; k < SHARD.n; k++) { const [b, l] = SHARD.slot[k], ox = -fx * b - fy * l, oy = -fy * b + fx * l - (1.5 - Math.abs(l)) * 0.5;
+      for (let k = 0; k < SHARD.n; k++) { const [b, l] = SHARD.slot[k], ox = -fx * b - fy * l, oy = -fy * b + fx * l;
         a.shots.push({ x: p.x + ox, y: p.y - 0.4 + oy, vx: 0, vy: 0, life: 9, dmg: base * SHARD.dmg, splash: 0, kind: "shard", hold: SHARD.form + SHARD.order[k] * SHARD.gap, h0: SHARD.form + SHARD.order[k] * SHARD.gap, ox, oy, ang: dir, tg: tgt || null, tx, ty, brk: SHARD.brk }); }
-      ev("frost", p.x - fx * 0.9, p.y - 0.9, 1.1);
+      a.events.push({ type: "shardhalo", x: p.x - fx * 0.9, y: p.y - 0.9, size: 1 });
       break; }
     case "blizzard": { const zx = tgt ? tgt.x : p.x + fx * 2.5, zy = tgt ? tgt.y : p.y + fy * 2.5; zone("frost", zx, zy, 5, 8, base * 0.6, { slow: true, chill: 1 }); for (const m of a.monsters) if (Math.hypot(m.x - zx, m.y - zy) < 5 * rk) freeze(m, 1.5); ev("nova", zx, zy, 5); ev("spikes", zx, zy, 3); break; }
     case "bridge": a.buff.bridge = 12; a.buff.icearmor = 12; sweep(a, p.x, p.y, 6, base * 1.5); for (const m of a.monsters) if (Math.hypot(m.x - p.x, m.y - p.y) < 6 * rk) freeze(m, 3); ev("nova", p.x, p.y, 6); break;
@@ -2310,9 +2310,9 @@ export function update(a, dt, input) {
       if (s.stun) { freeze(m, s.stun); a.zones.push({ type: "toxic", x: m.x, y: m.y, r: 1.4, life: 5, max: 5, dps: s.poison || 0, tick: 0 }); a.events.push({ type: "poison", x: m.x, y: m.y, size: 1.4 }); }
       if (s.burn) a.zones.push({ type: "fire", x: m.x, y: m.y, r: 2, life: 4, max: 4, dps: s.burn, tick: 0 });
       if (s.splash) { sweep(a, m.x, m.y, s.splash, s.dmg); a.events.push({ type: "blast", x: m.x, y: m.y, size: s.splash }); } else hit(a, m, s.dmg, s.vx / d, s.vy / d);
-      if (s.brk) { boneBreak(a, m, s.brk); a.events.push({ type: "shatter", x: m.x, y: m.y, size: 0.8 }); }
+      if (s.brk) { boneBreak(a, m, s.brk); a.events.push({ type: "shardhit", x: m.x, y: m.y - 0.5, size: 1 }); }
     }
-    else if (s.brk && s.life <= 0) a.events.push({ type: "frost", x: s.x, y: s.y + 0.4, size: 0.7 });
+    else if (s.brk && s.life <= 0) a.events.push({ type: "shardhit", x: s.x, y: s.y, size: 1 });
     a.ctx = null;
     if (m || s.life <= 0 || !walkable(a, s.x, s.y + 0.4) && (a.cave || a.sim.world.tile[((s.y + 0.4) | 0) * a.sim.world.n + (s.x | 0)] >= T.MOUNT)) a.shots.splice(i, 1);
   }
