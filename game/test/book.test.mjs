@@ -312,7 +312,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
 {
   const n = 6, P = PATHS[n], typ = t => P.skills.find(d => d.type === t), at = t => SK.BOOK[P.skills.indexOf(typ(t))];
   ok(P.skills.length === 4 && P.ults && P.ults.length === 1 && P.book && P.book.v >= 1 && P.book.sig && P.book.mana && P.book.pas, "มังกร: ตำราต้องมี 4 ท่า อัลติ 1 ทาง ทางคืนมานาและติดตัว");
-  ok(P.skills.slice(0, 4).map(d => d.type).join() === "breath,tail,roar,scales" && P.skills.every(d => d.cd > 0 && d.name && d.desc && !d.mp), "มังกร: ท่าเดิม 4 ท่าต้องอยู่ที่เดิม ทุกท่ามีเวลาพัก ไม่มีมานาแบบเก่า");
+  ok(P.skills.slice(0, 4).map(d => d.type).join() === "dking,dbreath,dfear,dsclaw" && P.skills.every(d => d.cd > 0 && d.name && d.desc && !d.mp), "มังกร: ท่าใหม่ 4 ท่า (ราชามังกร) ต้องเรียงถูก ทุกท่ามีเวลาพัก ไม่มีมานาแบบเก่า");
   ok(P.skills.every(d => (d.type === "dboil" ? !d.tier : TIERS.includes(d.tier))) && P.ults.every(d => d.tier === "U" && !d.from && d.cd > 0), "มังกร: ขั้นราคามานาผิด (เลือดมังกรเดือดจ่ายด้วยเลือด อัลติเป็นขั้น U)");
   ok(P.form.skills.length === 4 && P.form.skills.every(d => TIERS.includes(d.tier) && d.cd > 0 && !d.fu && !d.mp), "ร่างมังกรต้องมี 4 ท่าที่ใช้มานา");
   ok(SK.slotsOf(n).join() === "0,1,2,3,9,4", `มังกร: ลำดับช่องในหน้าสกิลผิด (${SK.slotsOf(n)})`);
@@ -342,15 +342,32 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     console.log(`  เผ่ามังกร: ใช้ได้ครบ ${P.skills.length} ท่าที่เลเวลปลด`);
   }
 
-  // ผลของท่า: กรงเล็บทำลายเกราะ · เลือดเดือด +30% · ฟ้าเพลิงติดไฟและหวาดกลัว · หัวใจมังกรเฒ่าแปลงร่าง ไม่กินมานา แรงขึ้น 50%
+  // ผลของท่า (ราชามังกร): ลมหายใจเกราะหลอม · ความหวาดกลัวตรึง · กรงเล็บพุ่งตะปบ · กรงเล็บวิญญาณวงกว้าง · อัลติกวาดแนวยาว แรงขึ้น 50%
   { const { a, p } = hero(n, 40), h = a.bag.h; a.rand = () => 0.5; for (const i of SK.BOOK) h.sl[i] = 1;
     const cast = i => { a.pcd[i] = 0; a.fcd[i] = 0; a.mp = mxOf(a, p); frame(a, { path: i }); return (a.form && i !== SK.ULT ? a.fcd : a.pcd)[i] > 0; };
     ok(h.ul === 0 && LD.ldOf(h).u === "u" && SK.skUp(a.bag, SK.ULT, n), "มังกร: เลเวล 25 ขึ้นไปต้องได้อัลติทางเดียวอัตโนมัติ ใส่ปุ่ม u และอัปได้");
-    ok(ACT.slotInfo(a, SK.ULT).def === P.ults[0] && ACT.slotInfo(a, SK.ULT).mp === SK.tierMp("U", p.lvl), "ฟ้าเพลิงมังกร: ราคาต้องเป็นขั้น U");
-    let m = scene(a, p); const o = mob(a, p.x + 3, p.y + 1, { kind: "dgboss", hp: 1e7, max: 1e7 });
-    ok(cast(SK.ULT) && a.zones.some(z => z.bz === "dsky" && z.type === "meteor"), "ฟ้าเพลิงมังกรต้องวางฝนไฟ"); frame(a);
-    ok(m.dot && m.dot.t > 0 && m.fear > 0 && o.dot && !(o.fear > 0), "ฟ้าเพลิงมังกร: ศัตรูในวงติดไฟ ศัตรูทั่วไปหวาดกลัว บอสไม่กลัว");
-    for (let k = 0; k < 60; k++) frame(a); ok(m.hp < m.max && o.hp < o.max, "ฝนไฟต้องทำดาเมจ");
+    ok(ACT.slotInfo(a, SK.ULT).def === P.ults[0] && P.ults[0].type === "dheaven" && ACT.slotInfo(a, SK.ULT).mp === SK.tierMp("U", p.lvl), "มังกรผู้ทำลายสวรรค์: ราคาต้องเป็นขั้น U");
+    const at = t => SK.BOOK[P.skills.findIndex(d => d.type === t)];
+    // ลมหายใจทำลายล้าง: กรวยหน้า โดนแล้วเกราะหลอม (รับดาเมจ +15%) · ข้างหลังไม่โดน
+    clear(a); a.face.x = 1; a.face.y = 0; let f = mob(a, p.x + 3, p.y, { hp: 1e7, max: 1e7 }), b = mob(a, p.x - 3, p.y, { hp: 1e7, max: 1e7 });
+    ok(cast(at("dbreath")) && f.hp < f.max && b.hp === b.max && f.dArm > a.now + 4, "ลมหายใจทำลายล้าง: ต้องโดนกรวยหน้าและเกราะหลอม 5 วิ ข้างหลังไม่โดน");
+    ok(BK.onHit(a, { isBoss: () => false }, f, 100) === 115 && BK.onHit(a, { isBoss: () => false }, b, 100) === 100, "เกราะหลอม: ต้องรับดาเมจเพิ่ม 15%");
+    // ความหวาดกลัว: ตัวทั่วไปขยับไม่ได้ 1.5 วิ บอสช้าลง
+    clear(a); const s1 = mob(a, p.x + 2, p.y + 1), bo = mob(a, p.x - 2, p.y, { kind: "dgboss", hp: 1e7, max: 1e7 });
+    ok(cast(at("dfear")) && s1.cc >= 1.4 && !(bo.cc > 1) && bo.slow > 2, "ความหวาดกลัวแห่งมังกร: ตัวทั่วไปขยับไม่ได้ บอสช้าลงแทน");
+    { const x0 = s1.x, y0 = s1.y; for (let k = 0; k < 10; k++) frame(a); ok(s1.x === x0 && s1.y === y0, "ความหวาดกลัว: ระหว่างนั้นต้องขยับไม่ได้"); }
+    // กรงเล็บราชามังกร: พุ่งเข้าหา แล้วตะปบ 3 รอย
+    clear(a); const c1 = mob(a, p.x + 4, p.y, { hp: 1e7, max: 1e7 }), px0 = p.x;
+    ok(cast(at("dking")) && p.x > px0 + 1, "กรงเล็บราชามังกร: ต้องพุ่งเข้าหาเป้า"); for (let k = 0; k < 20; k++) frame(a);
+    ok(c1.hp < c1.max, "กรงเล็บราชามังกร: ต้องตะปบโดน");
+    // กรงเล็บวิญญาณ: ตะปบลงหลังง้าง วงกว้าง ตัวทั่วไปล้ม
+    clear(a); const v1 = mob(a, p.x + 5, p.y, { hp: 1e7, max: 1e7 }), v2 = mob(a, p.x + 5, p.y + 3, { hp: 1e7, max: 1e7 });
+    ok(cast(at("dsclaw")) && a.seq.length === 1, "กรงเล็บวิญญาณ: ต้องง้างก่อนตะปบ"); const v0 = v1.hp, w0 = v2.hp; for (let k = 0; k < 20; k++) frame(a);
+    ok(v0 - v1.hp > 100 && w0 - v2.hp > 100, `กรงเล็บวิญญาณมังกร: วงกว้างต้องโดนทั้งสองตัว (${v0 - v1.hp}, ${w0 - v2.hp})`);
+    // อัลติ: ปรากฏแล้วกวาดแนวยาว โดนตัวไกล 12 ช่อง ทิ้งเพลิง
+    clear(a); let m = mob(a, p.x + 12, p.y, { hp: 1e7, max: 1e7 }); const o = mob(a, p.x + 6, p.y + 1, { kind: "dgboss", hp: 1e7, max: 1e7 });
+    ok(cast(SK.ULT) && a.events.some(e => e.type === "dheaven") && m.hp === m.max, "มังกรผู้ทำลายสวรรค์: ต้องปรากฏก่อนพ่น");
+    for (let k = 0; k < 60; k++) frame(a); ok(m.hp < m.max && o.hp < o.max && m.dArm > a.now && a.zones.some(z => z.type === "fire"), "มังกรผู้ทำลายสวรรค์: ต้องกวาดโดนตัวไกลและบอส เกราะหลอม ทิ้งเพลิง");
     a.form = "dragon"; ok([5, 6, 7, 8].every(i => !ACT.slotInfo(a, i)), "ร่างมังกรมี 4 ท่า ช่อง 5-8 ต้องว่าง");
     ACT.leave(a);
   }

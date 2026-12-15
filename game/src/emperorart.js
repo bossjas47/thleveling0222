@@ -1,6 +1,7 @@
 // จักรพรรดิ: ร่างผู้เล่นของ 7 สาย (ชาย/หญิง) สูงเพรียว โค้ตยาวถึงเข่า ผมยุ่งปรกตา ตาเรืองแสง มงกุฎตามสาย
 import { paint } from "./art.js";
 import { hex, mix } from "./grade.js";
+import { hex as rawHex } from "../vendor/pixelfx/core/index.js";
 
 export const EMP = { w: 24, h: 34, frames: 3, hand: [16, 18] };   // hand = จุดจับอาวุธ (หันขวา)
 const K = hex("#120e18"), SHADOW = hex("#10141c"), WHITE = hex("#f6f2e6");
@@ -118,7 +119,7 @@ const PATH = [
   { coat: ["#1c2210", "#34401c", "#52622c"], acc: "#9ae030", shirt: ["#4a4e32", "#34382a"], hair: ["#10140c", "#1e2818", "#384a2c"], eye: "#c8ff3a", skin: "#f0d8a0", crown: ["#1a2010", "#3a4a20", "#9ae030", "#d8ff6a"], extra: "wing" },
   { coat: ["#8aa0bc", "#c8dcf0", "#f4faff"], acc: "#4ab8e8", shirt: ["#24365a", "#182644"], hair: ["#8a96aa", "#c8d0de", "#f4f8ff"], eye: "#6ff0ff", skin: "#f2e0d4", crown: ["#4a8ab8", "#9ad8f4", "#ffffff", "#6ff0ff"] },
   { coat: ["#16161c", "#2a2a34", "#44444f"], acc: "#c8862e", suit: true, shirt: ["#ece6da", "#b8201a"], hair: ["#e8401a", "#ff5020", "#ff7a3a"], eye: "#ff7a1a", skin: "#ffc48a", crown: ["#8a5010", "#f0b030", "#fff0a0", "#ff5a10"] },   // ไฟ: จอมเวทในสูทลายทาง ผมแดงแสกปรกตา เนคไทแดง แหวนทอง
-  { coat: ["#3a0a10", "#6a1420", "#9a2430"], acc: "#f0c24a", shirt: ["#16100e", "#0c0808"], hair: ["#120c0a", "#2a1c16", "#4a3428"], eye: "#ffd84a", skin: "#ffc48a", crown: ["#8a6010", "#f0c24a", "#fff2b0", "#e8281e"], extra: "pauldron" },
+  { coat: ["#1a080c", "#3e0c16", "#8a1a26"], acc: "#ffc23a", shirt: ["#3a1a1a", "#1a0c0c"], hair: ["#6a0a16", "#b0141f", "#e8323a"], eye: "#ff3a20", skin: "#ffc48a", crown: ["#2a1418", "#6a4a46", "#ffe070", "#ff2a2a"], extra: "pauldron", ember: true, drag: true },   // มังกร: ราชามังกร ผมยาวแดงเลือด เขาดำปลายทอง ตาแดงเรือง เกราะแดงดำขลิบทองหลอม (ชายมีเครา)
 ];
 
 function stamp(p, rows, x0, y0, pal, shear) {
@@ -140,8 +141,12 @@ const FIRE_HEAD = {   // ผมแดงทรงม่านแสกกลา�
   M: ["...........ooo..........", ".........ooHLHoo........", "........ohHLLLHHo.......", ".......ohHHLHLHHHo......", ".......ohHHHoHHHHHo.....", ".......ohhHkSHHHHHo.....", "........ohsESSHHHho.....", ".........ohsSSSShho.....", "..........oosSSoho......"],
   F: ["...........ooo..........", ".........ooHLHoo........", "........ohHLLLHHo.......", ".......ohHHLHLHHHo......", ".......ohHHHoHHHHHo.....", ".......ohhHkSHHHHHo.....", ".......ohhsESSHHHho.....", ".......ohhhsSSSShho.....", ".......ohhhosSSoHho.....", "......ohhhho...oHo......", ".....ohhhhho...oo......."],
 };
+const DRAGON_HEAD = {   // ผมยาวแดงเลือดสยายหลัง (ชาย: เคราสั้นแดงเข้ม) · ผมด้านหลังต่อด้วย HEAD.F แถว 11 ขึ้นไป
+  M: ["...........oo...........", ".........ooHHoo.........", "........ohHHLHHo........", ".......ohHHLLHHHo.......", ".......ohhHHHHHHHo......", ".......ohhhkHHkHHo......", ".......ohhsESSESSo......", ".......ohhhshSShSo......", ".......ohhhohhhho.......", "......ohhhho.oo.........", ".....ohhhhho............"],
+  F: HEAD.F,
+};
 function emperorSheet(sex, i) {
-  const P = PATH[i], { w, h } = EMP, coat = P.coat.map(hex), hair = P.hair.map(hex), cr = P.crown.map(hex), skin = mix(hex(P.skin), hex("#e8d0c0"), 0.5), eye = hex(P.eye);
+  const P = PATH[i], { w, h } = EMP, coat = P.coat.map(hex), hair = P.hair.map(P.drag ? rawHex : hex), cr = P.crown.map(hex), skin = mix(hex(P.skin), hex("#e8d0c0"), 0.5), eye = hex(P.eye);
   const pal = { o: K, h: hair[0], H: hair[1], L: hair[2], S: skin, s: mix(skin, K, 0.22), k: mix(K, eye, 0.15), E: eye, c: coat[0], C: coat[1], D: coat[2],
     A: mix(hex(P.acc), coat[1], 0.45), a: hex(P.acc), I: hex(P.shirt[0]), i: hex(P.shirt[1]), B: hex("#2a1c14"), G: hex("#f0c24a"), g: cr[0], W: cr[2], J: cr[3], lit: { E: 0.4, a: P.ember ? 0.5 : 0, A: P.ember ? 0.25 : 0 } };
   pal.P = mix(coat[1], WHITE, 0.4); const BD = P.suit ? SUIT.BODY : BODY, SK = P.suit ? SUIT.SKIRT : SKIRT;
@@ -152,7 +157,7 @@ function emperorSheet(sex, i) {
       p.each(ox + 4, 31, ox + 20, 34, (lx, ly, sx, sy) => { const dx = (lx - ox - 12) / 7, dy = (ly - 32.5) / 1.6; if (dx * dx + dy * dy <= 1) p.blendPx(sx, sy, SHADOW, 0.4); });
       leg(p, ox, 13, 13 + st[1], 16 + y, mix(pant, K, 0.35), mix(boot, K, 0.3));      // ขาไกล
       leg(p, ox, 10, 10 + st[0], 16 + y, pant, boot);                                 // ขาใกล้
-      if (sex === "F") stamp(p, HEAD.F.slice(11), ox + Math.min(0, sw), 11 + y, pal);   // ผมยาวด้านหลัง
+      if (sex === "F" || P.drag) stamp(p, HEAD.F.slice(11), ox + Math.min(0, sw), 11 + y, pal);   // ผมยาวด้านหลัง
       stamp(p, SK[sex], ox, 16 + y, pal, j => Math.round(sw * j / 8));
       if (P.smoke) for (let x = 4; x < 20; x++) {                                     // ชายโค้ตขาดรุ่งริ่งเป็นควัน
         const hx = ox + x + sw, d = (x * 7 + f * 3) % 5;
@@ -160,7 +165,7 @@ function emperorSheet(sex, i) {
         p.blend(hx, 26 + y + (d % 2), hex("#3a2a6a"), 0.25);
       }
       stamp(p, BD[sex], ox, 8 + y, pal);
-      stamp(p, (P.suit ? FIRE_HEAD : HEAD)[sex].slice(0, 11), ox, y, pal);
+      stamp(p, (P.suit ? FIRE_HEAD : P.drag ? DRAGON_HEAD : HEAD)[sex].slice(0, 11), ox, y, pal);
       stamp(p, CROWN[i], ox + 7, y, cpal);
       if (P.extra) stamp(p, EXTRA[P.extra], ox, 8 + y, cpal);
     }

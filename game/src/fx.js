@@ -45,6 +45,7 @@ import * as SWX from "./swordfx.js";
 import { shard as iceShard, shardHalo, shardHit, berg, iceRing } from "./icevolley.js";
 import * as FFX from "./firefx.js";
 const { spear: fireSpear, fhit, fcast, fhalo, fprison, frain, fdragon, fdrop, faura } = FFX;
+import * as DFX from "./dragonfx.js";
 
 const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffe066", "#fff6c4", "#ffffff"];
 
@@ -67,7 +68,9 @@ const ACTION = {
   // อสูรเพลิง สายจอมเวทไฟ: 1 พิกเซลเอฟเฟกต์ = 1 พิกเซลเกมที่ size 1 · ฝนเพลิง วงเวทรัศมี 40 พิกเซล = size ช่อง
   fhit: { mod: fhit, lift: 0, fps: 30, k: 1.82 }, fcast: { mod: fcast, lift: 0, fps: 30, k: 1.82 }, fhalo: { mod: fhalo, lift: 0, fps: 30, k: 1.82 },
   fprison: { mod: fprison, lift: 0, fps: 30, k: 1.82 }, frain: { mod: frain, lift: 0, fps: 30, k: 0.727 },
-  fdragon: { mod: fdragon, lift: 0, fps: 30, k: 1.82, flipY: true }, fdrop: { mod: fdrop, lift: 0, fps: 30, k: 1.82 },
+  fdragon: { mod: fdragon, lift: 0, fps: 30, k: 1.82, flipY: true },
+  dclawx: { mod: DFX.dclawx, lift: -6, fps: 30, k: 1.82, flipY: true }, dfear: { mod: DFX.dfear, lift: 0, fps: 30, k: 1.82 }, dsclaw: { mod: DFX.dsclaw, lift: 0, fps: 30, k: 1.82 },   // เผ่ามังกร (dragonfx.js)
+  dheaven: { mod: DFX.dheaven, lift: 0, fps: 30, k: 1.82, flipY: true }, dbreath: { mod: fireBreath, lift: 0, fps: 30, k: 0.24, end: 0.85, fadeIn: 0.1, opts: { palette: DFX.BLOODPAL, spread: 0.42 } }, fdrop: { mod: fdrop, lift: 0, fps: 30, k: 1.82 },
   shardhalo: { mod: shardHalo, lift: 0, fps: 30, k: 1.82 }, shardhit: { mod: shardHit, lift: 0, fps: 30, k: 1.82 },
   frost: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0e2a4a", "#2a6a9a", "#5aa8d8", "#a4d8f4", "#f0fbff"] } },
   // อุกกาบาตไฟพุ่งจากซ้ายบนลงจุดนั้น วงกระแทกรัศมี ≈ size

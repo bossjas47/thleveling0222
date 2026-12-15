@@ -23,6 +23,14 @@ export const FIRE = {
   rain: { range: 14, r: 5, t: 5, k: 0.9, land: 3, landT: 6, landK: 0.25 },
   dragon: { len: 16, w: 2.5, k: 4, speed: 32, boom: 4, boomK: 3, land: 3, landT: 5, landK: 0.4, push: 9 },
 };
+// เผ่ามังกร (รอบ 4 · ราชามังกร) · ค่าที่ปรับบ่อยรวมไว้ตรงนี้
+export const DRAGON = {
+  claw: { range: 5, dash: 3, r: 2.6, arc: 0.85, k: 0.9, n: 3, gap: 0.12 },               // กรงเล็บราชามังกร: พุ่งเข้าหาไม่เกิน 3 ช่อง ตะปบ 3 รอย
+  breath: { len: 6.5, arc: 0.55, k: 2.2, arm: 5 },                                       // ลมหายใจทำลายล้าง: กรวยยาว 6.5 · เกราะหลอม 5 วิ (+15% จาก RACE.dragon.hit)
+  fear: { r: 6, t: 1.5, boss: 3 },                                                       // ความหวาดกลัวแห่งมังกร: ขยับไม่ได้ 1.5 วิ · บอสช้าลง 3 วิ
+  spirit: { range: 10, r: 4, k: 3.2, delay: 0.45, down: 0.6 },                           // กรงเล็บวิญญาณมังกร: ตะปบลงจากฟ้าหลังง้าง 0.45 วิ
+  ult: { len: 15, w: 2.6, k: 1.6, n: 3, rise: 0.7, sweep: 1.2, arc: 0.5, land: 2.4, landT: 5, landK: 0.35 },   // มังกรผู้ทำลายสวรรค์: ปรากฏ 0.7 วิ แล้วพ่นกวาดแนวยาว 15 ช่อง 3 รอบ
+};
 const BUG = "#9be04a";                                                                     // สีแมลงฝ่ายเรา (ปรสิต ไข่รัง ราชินี)
 const idOf = a => (a.hero && PATHS[a.hero.nation] ? PATHS[a.hero.nation].id : "");
 const dist = (o, q) => Math.hypot(o.x - q.x, o.y - q.y);
@@ -249,6 +257,50 @@ const CAST = {
     for (const m of c.foes(13)) { if (m.pvp) continue; const big = !!(m.beast || m.inst || K.isBoss(m)); m.cc = Math.max(m.cc || 0, 1.5 * (big ? 0.4 : 1)); m.wind = 0; if (big) m.dWind = a.dWind = a.now + 5; n++; }
     if (!n) return c.fail("ไม่มีศัตรูในระยะ");
     c.ev("roar", p.x, p.y, 9); c.ev("quake", p.x, p.y, 5);
+  },
+  /* ---------- เผ่ามังกร (รอบ 4 · ราชามังกร) ---------- */
+  dking(a, K, c) {                                      // กรงเล็บราชามังกร: พุ่งเข้าหาเป้า แล้วตะปบ 3 รอยเป็นวงหน้า
+    const C = DRAGON.claw, p = c.p, t = K.nearest(a, C.range) || c.tgt;
+    let dir = c.dir;
+    if (t) { dir = Math.atan2(t.y - p.y, t.x - p.x); for (let k = 0; k < C.dash / 0.2 && dist(t, p) > 1.6; k++) { const d = dist(t, p), x = p.x, y = p.y; K.moveBy(a, p, (t.x - p.x) / d * 0.2, (t.y - p.y) / d * 0.2); if (x === p.x && y === p.y) break; } c.ev("dash", p.x, p.y); }
+    const base = c.base, cx = a.ctx;
+    for (let k = 0; k < C.n; k++) a.seq.push({ t: C.gap * k, cx, f: () => {
+      const h = a.hero; if (!h) return; const o = t && t.hp > 0 ? t : null, d = o ? Math.atan2(o.y - h.y, o.x - h.x) : dir, R = C.r * c.rk;
+      K.sweep(a, h.x, h.y, R, base * C.k, d, C.arc);
+      a.events.push({ type: "dclawx", x: h.x + Math.cos(d) * 1.3, y: h.y - 0.4 + Math.sin(d) * 1.3, size: 1, ang: d, o: { k } });
+    } });
+  },
+  dbreath(a, K, c) {                                    // ลมหายใจทำลายล้าง: พ่นเพลิงเป็นกรวย ตัวที่โดนเกราะหลอม 5 วิ (รับดาเมจเพิ่ม 15%)
+    const B = DRAGON.breath, p = c.p, t = c.tgt && dist(c.tgt, p) < B.len + 1 ? c.tgt : null, dir = t ? Math.atan2(t.y - p.y, t.x - p.x) : c.dir, L = B.len * c.rk;
+    K.sweep(a, p.x, p.y, L, c.base * B.k, dir, B.arc);
+    for (const m of c.foes(L + 0.5)) if (live(m) && inArc(m, p, dir, B.arc + 0.1)) m.dArm = Math.max(m.dArm || 0, a.now + B.arm);
+    a.events.push({ type: "dbreath", x: p.x, y: p.y - 0.4, size: L, ang: dir });
+  },
+  dfear(a, K, c) {                                      // ความหวาดกลัวแห่งมังกร: ศัตรูรอบตัวขยับไม่ได้ 1.5 วิ · บอสช้าลง 3 วิ (ง้างท่าช้าลงด้วย)
+    const F = DRAGON.fear, p = c.p, R = F.r * c.rk; let n = 0;
+    for (const m of c.foes(R)) { if (m.pvp || !(m.hp > 0)) continue; n++;
+      if (m.beast || m.inst || K.isBoss(m)) { m.slow = Math.max(m.slow || 0, F.boss); m.dWind = a.dWind = Math.max(a.dWind || 0, a.now + F.boss); }
+      else { m.cc = Math.max(m.cc || 0, F.t); m.wind = 0; m.kx = m.ky = 0; m.dFear = a.now + F.t; } }
+    a.events.push({ type: "dfear", x: p.x, y: p.y, size: 1, o: { r: R * 16 } }); K.say(a, p.x, p.y - 2.6, n ? "ก้มหัวลง!" : "ความหวาดกลัวแห่งมังกร", "#ff4a3a");
+  },
+  dsclaw(a, K, c) {                                     // กรงเล็บวิญญาณมังกร: กรงเล็บยักษ์ตะปบลงจากฟ้า วงกว้าง ศัตรูทั่วไปล้ม
+    const S = DRAGON.spirit, p = c.p, t = K.nearest(a, S.range) || c.tgt, x = t ? t.x : p.x + c.fx * 4, y = t ? t.y : p.y + c.fy * 4, R = S.r * c.rk, base = c.base;
+    a.events.push({ type: "dsclaw", x, y, size: 1, o: { r: R * 16 } });
+    a.seq.push({ t: S.delay, cx: a.ctx, f: () => {
+      K.sweep(a, x, y, R, base * S.k);
+      for (const m of a.monsters) if (live(m) && dist(m, { x, y }) < R && !(m.beast || m.inst || K.isBoss(m))) { m.cc = Math.max(m.cc || 0, S.down); m.wind = 0; }
+      a.events.push({ type: "quake", x, y, size: R * 0.6 });
+    } });
+  },
+  dheaven(a, K, c) {                                    // อัลติ มังกรผู้ทำลายสวรรค์: ร่างวิญญาณมังกรยักษ์ปรากฏ แล้วพ่นลมหายใจกวาดแนวยาว 3 รอบ (ซ้าย→ขวา) เกราะหลอมทุกตัวที่โดน
+    const U = DRAGON.ult, p = c.p, t = c.tgt && dist(c.tgt, p) < U.len ? c.tgt : null, dir = t ? Math.atan2(t.y - p.y, t.x - p.x) : c.dir, cx = a.ctx, base = c.base, ox = p.x, oy = p.y;
+    for (let k = 0; k < U.n; k++) a.seq.push({ t: U.rise + U.sweep * (k + 0.5) / U.n, cx, f: () => {
+      const d = dir + U.arc * ((k + 0.5) / U.n * 2 - 1), ux = Math.cos(d), uy = Math.sin(d);
+      for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl) continue; const dx = m.x - ox, dy = m.y - oy, along = dx * ux + dy * uy; if (along < 0 || along > U.len) continue;
+        if (Math.abs(dx * -uy + dy * ux) > U.w) continue; K.hit(a, m, base * U.k, ux, uy); if (live(m)) m.dArm = Math.max(m.dArm || 0, a.now + DRAGON.breath.arm); }
+      if (k === U.n - 1) for (let s = 4; s <= U.len; s += 4) { const sx = ox + Math.cos(dir) * s, sy = oy + Math.sin(dir) * s; a.zones.push({ type: "fire", x: sx, y: sy, r: U.land, life: U.landT, max: U.landT, dps: base * U.landK, tick: 0 }); K.scorch(a, sx, sy, U.land, base * 2); }
+    } });
+    a.events.push({ type: "dheaven", x: p.x, y: p.y - 0.6, size: 0.62, ang: dir, o: { len: U.len * 16 / 0.62 } });   // ภาพย่อ 0.62 ให้หัวมังกรอยู่ในจอ (len คิดเป็นพิกเซลก่อนย่อ) K.say(a, p.x, p.y - 3, "มังกรผู้ทำลายสวรรค์!", "#ff4a3a");
   },
   /* ---------- อสูรเพลิง (สายจอมเวทไฟ) ---------- */
   fspear(a, K, c) {                                     // หอกเพลิง: หอกไฟพุ่งตรง ทะลุทุกตัว (ติดไฟจากสถานะประจำสาย)
