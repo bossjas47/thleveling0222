@@ -42,6 +42,7 @@ import { stepRequests, dailyRequests, requestCommand } from "./requests.js";
 import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
 import { payBlock, buyShort, aiCanBuy, refundOf, blockSite, siteBlocked, clearBlocks, BLOCK_DAYS } from "./treasury.js";
 import { NAVAL, stepNavy, dailyNavy, navalCommand, shipJob, shipWork, hasPort, seaAttack } from "./naval.js";
+import { dailyRoads } from "./airoads.js";
 
 const DAY = CFG.DAY;
 const NAME_A = ["กา", "ธี", "มา", "ศิ", "อร", "นา", "วี", "ภู", "ชา", "ริน", "เท", "สุ", "พิ", "ลา", "เม", "ไอ", "โซ", "เค"];
@@ -754,7 +755,7 @@ function daily(s) {
       }
     }
   }
-  dailySites(s); dailyWall(s, API, startSite, mendB); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyForest(s, API); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); dailyNavy(s); assignHomes(s);
+  dailySites(s); dailyWall(s, API, startSite, mendB); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyForest(s, API); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); dailyRoads(s, API); dailyNavy(s); assignHomes(s);
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
@@ -874,6 +875,7 @@ export function command(s, cmd) {
       if (cmd.policy !== undefined) { if (!POLICIES[cmd.policy]) return fail("ไม่รู้จักนโยบายนี้"); nat.policy = cmd.policy; }
       if (cmd.autoBuild !== undefined) nat.autoBuild = !!cmd.autoBuild;
       if (cmd.wallAuto !== undefined) nat.wallAuto = !!cmd.wallAuto;       // กำแพงเมืองอัตโนมัติ (wall.js)
+      if (cmd.roadAuto !== undefined) nat.roadAuto = !!cmd.roadAuto;       // ถนนอัตโนมัติ (airoads.js)
       if (cmd.pk !== undefined) {                      // ความสำคัญกลุ่มงาน
         const v = Number(cmd.pv); if (!Object.hasOwn(PRIO_GROUPS, cmd.pk) || ![PRIO_STOP, 0, 1, 2].includes(v)) return fail("เลือกกลุ่มงานหรือระดับไม่ถูกต้อง");
         nat.prio ||= {}; if (v === 1) delete nat.prio[cmd.pk]; else nat.prio[cmd.pk] = v;
