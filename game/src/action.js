@@ -988,6 +988,7 @@ const shoot = (a, ang, dmg, c, kind, cx) => a.shots.push({ x: a.hero.x, y: a.her
 // ท่าเปิดร่างตื่นพลังประจำสาย
 // แช่แข็ง: บอสและผู้เฝ้าติดสั้นกว่าปกติ จะได้ไม่ถูกล็อกจนขยับไม่ได้
 let FZ = 1;                                          // ตัวคูณเวลาแช่แข็งของผู้เล่นเครื่องนี้ (หัวใจเหมันต์ 1) ตั้งทุกเฟรม
+export const BLIZ = { range: 14, r: 6, air: 1.5 };      // พายุหิมะ (สกิล 3 เอลฟ์น้ำแข็ง): ระยะวาง รัศมีวง เวลาลอย
 // ลิ่มน้ำแข็ง (สกิล 2 เอลฟ์น้ำแข็ง): slot = [ถอยหลัง, เยื้องข้าง] ของแต่ละก้อน · order = ลำดับยิง (กลางก่อน)
 export const SHARD = { n: 5, range: 12, speed: 26, form: 0.5, gap: 0.085, dmg: 1.12, brk: 0.25, leg: 0.5, arm: 0.7, slot: [[0.7, -1.5], [1.15, -0.8], [1.35, 0], [1.15, 0.8], [0.7, 1.5]], order: [3, 1, 0, 2, 4] };
 // กระดูกหัก: ผู้เล่นอื่นส่งไปให้เครื่องเขาตัดสิน (หายด้วยเฝือก) · มอนขาหักเดินช้าลงครึ่งหนึ่ง แขนหักตีเบาลง 30% ไม่หายเอง · บอสกันได้
@@ -1295,7 +1296,10 @@ function pathSkill(a, i) {
         a.shots.push({ x: p.x + ox, y: p.y - 0.4 + oy, vx: 0, vy: 0, life: 9, dmg: base * SHARD.dmg, splash: 0, kind: "shard", hold: SHARD.form + SHARD.order[k] * SHARD.gap, h0: SHARD.form + SHARD.order[k] * SHARD.gap, ox, oy, ang: dir, tg: tgt || null, tx, ty, brk: SHARD.brk }); }
       a.events.push({ type: "shardhalo", x: p.x - fx * 0.9, y: p.y - 0.9, size: 1 });
       break; }
-    case "blizzard": { const zx = tgt ? tgt.x : p.x + fx * 2.5, zy = tgt ? tgt.y : p.y + fy * 2.5; zone("frost", zx, zy, 5, 8, base * 0.6, { slow: true, chill: 1 }); for (const m of a.monsters) if (Math.hypot(m.x - zx, m.y - zy) < 5 * rk) freeze(m, 1.5); ev("nova", zx, zy, 5); ev("spikes", zx, zy, 3); break; }
+    case "blizzard": {                                // พายุหิมะ: วางได้ไกล 14 ช่อง วงกว้าง 12 ช่อง · ศัตรูในวงถูกหนามดันลอย ขยับไม่ได้ 1.5 วินาที (บอสไม่ลอย ชะงัก 40%)
+      const t2 = nearest(a, BLIZ.range) || tgt, zx = t2 ? t2.x : p.x + fx * 2.5, zy = t2 ? t2.y : p.y + fy * 2.5; zone("frost", zx, zy, BLIZ.r, 8, base * 0.6, { slow: true, chill: 1 });
+      for (const m of a.monsters) if (m.hp > 0 && !m.pvp && !m.pyl && Math.hypot(m.x - zx, m.y - zy) < BLIZ.r * rk) { const hv = heavy(m); m.cc = Math.max(m.cc || 0, BLIZ.air * (hv ? 0.4 : 1)); m.wind = 0; if (!hv) m.st = { k: "air", t: BLIZ.air, id: a.ctx ? a.ctx.id : 0, fin: 0 }; }
+      ev("nova", zx, zy, BLIZ.r); ev("spikes2", zx, zy, BLIZ.r); break; }
     case "bridge": a.buff.bridge = 12; a.buff.icearmor = 12; sweep(a, p.x, p.y, 6, base * 1.5); for (const m of a.monsters) if (Math.hypot(m.x - p.x, m.y - p.y) < 6 * rk) freeze(m, 3); ev("nova", p.x, p.y, 6); break;
     /* ---------- ไฟ ---------- */
     case "fireball": a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(dir) * 13, vy: Math.sin(dir) * 13, life: 0.7, dmg: base * 2.2, splash: 2.2, kind: "fireball", burn: base * 0.4 }); break;

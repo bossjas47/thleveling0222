@@ -93,6 +93,8 @@ const ACTION = {
   // แสงทองระเบิดเหนือหัวตอนปลุกใจทัพ
   rally: { mod: manaBurst, lift: 8, fps: 30, k: 0.48, speed: 1.5, opts: { palette: GOLD } },
   // แนวหนามน้ำแข็งพุ่งขึ้นแล้วแตก จุดหมุนกลางแนว ครึ่งแนว ≈ size
+  // พายุหิมะ: แนวหนามชุดใหญ่และสูงกว่าเดิม (ผืนภาพสูงขึ้นให้หนามไม่ถูกตัดยอด)
+  spikes2: { mod: { meta: { ...iceSpikes.meta, size: [264, 196], origin: [24, 180] }, create: iceSpikes.create, draw: iceSpikes.draw }, lift: 0, dx: 86, fps: 24, k: 0.34, speed: 2.2, end: 2.3, opts: { height: 120 } },
   spikes: { mod: iceSpikes, lift: 0, dx: 86, fps: 24, k: 0.34, speed: 2.2, end: 2.3 },
   // บอสเกต: วงเวทเขียวบนพื้นแล้วเสาแสงพุ่งขึ้น (ลงตรงกับวงเตือน ≈1 วิ) รัศมีวง ≈ size
   pillar: { mod: circleCast, lift: 0, fps: 30, k: 0.62, speed: 1.3, skip: 0.25, end: 2.6, opts: { palette: ["#06140a", "#0c2a12", "#14501c", "#22802a", "#3cb83a", "#7cff6a", "#c8ffb0", "#f4fff0"], seed: 3 } },

@@ -55,3 +55,14 @@ ok(ACT.SHARD.n === 5 && ACT.SHARD.range === 12 && ACT.SHARD.brk === 0.25, "ค�
   ok(BD.PART_IDS.filter(k => b[k] === 1).length === 1, "ผู้เล่นที่โดนต้องหัก 1 ส่วน"); ok(BD.splint(a.bag) === 1 && BD.PART_IDS.every(k => b[k] === 0), "ใส่เฝือกแล้วต้องหาย");
   pass("โดนผู้เล่นแล้วกระดูกหัก หายด้วยเฝือก");
 }
+{ // สกิล 3 พายุหิมะ: วางได้ไกล 14 ช่อง รัศมีวง 6 · ศัตรูในวงลอย ขยับไม่ได้ 1.5 วินาที · บอสไม่ลอย
+  ok(ACT.BLIZ.range === 14 && ACT.BLIZ.r === 6 && ACT.BLIZ.air === 1.5, "ค่าคงที่พายุหิมะผิด");
+  const { a, p } = arena(); H(a.bag).sl[2] = 1;
+  const m = mob(5, "orc", p.x + 13, p.y, { still: 0 }), n = mob(6, "orc", p.x + 13, p.y + 5, { still: 0 }), far = mob(7, "orc", p.x + 13, p.y + 7.5, { still: 0 }), b = mob(8, "orc", p.x + 13, p.y - 5, { inst: true });
+  a.monsters.push(m, n, far, b); a.pcd[2] = 0; a.mp = 9999; ACT.update(a, dt, { mx: 0, my: 0, path: 2 });
+  const z = a.zones.find(q => q.type === "frost"); ok(z && z.r === 6 && Math.abs(z.x - m.x) < 0.5, "ต้องวางวงรัศมี 6 ที่เป้าไกล 13 ช่อง");
+  ok(m.st && m.st.k === "air" && m.cc > 1.3 && n.st && n.st.k === "air", "ศัตรูในวงต้องลอยและขยับไม่ได้ 1.5 วินาที");
+  ok(!(far.cc > 0), "ศัตรูนอกวงต้องไม่โดน"); ok(!(b.st && b.st.k === "air") && b.cc > 0 && b.cc < 0.7, "บอสต้องไม่ลอย ชะงักแค่ 40%");
+  const x0 = m.x; run(a, 1.2); ok(m.x === x0 && m.cc > 0, "ระหว่างลอยต้องขยับไม่ได้"); run(a, 0.6); ok(!(m.cc > 0), "ครบ 1.5 วินาทีต้องหลุด");
+  pass("พายุหิมะ ไกล 14 ช่อง วงกว้าง 12 ช่อง ศัตรูลอย 1.5 วินาที");
+}
