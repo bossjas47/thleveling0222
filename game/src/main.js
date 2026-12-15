@@ -2221,7 +2221,6 @@ function openHunter(page) {
     { html: `<b>สนามประลอง · ท้าดวล</b><span>ดวลกับเพื่อนด้วยเลเวลและของจริง แพ้ไม่ตาย ของไม่ตก · ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</span>`, fn: () => duelPick() },
     { html: `<b>หน้าต่างสถานะ</b><span>เหลือ ${HN.statLeft(h)} แต้ม · พลัง ${h.st.str} อึด ${h.st.vit} ว่องไว ${h.st.agi} ปัญญา ${h.st.int} สัมผัส ${h.st.per}</span>`, fn: () => openStatUI(() => openHunter()) },
     { html: `<b>สกิลกดใช้</b><span>ปลดแล้ว ${HN.AS_ORDER.filter(i => HN.asLv(B, i)).length}/4 · ตำราสกิล ${h.books || 0} เล่ม</span>`, fn: () => openHunter("active") },
-    { html: `<b>แผนภูมิวิญญาณ</b><span>เหลือ ${HN.skillLeft(h)} แต้ม · 5 สาย 65 จุด</span>`, fn: () => openHunter("tree") },
     { html: `<b>รูนสลักสกิล</b><span>เปลี่ยนธาตุและผลของสกิล · มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน</span>`, fn: () => openHunter("rune") },
     { html: `<b>ร่างตื่นพลังและพาหนะ</b><span>ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name + " ขั้น " + EX.mountOf(B).lvl : "ยังไม่มีพาหนะ"}</span>`, fn: () => openHunter("form") },
     { html: `<b>ประตูมิติ</b><span>โลกใต้พิภพชั้น ${h.deep || 1} · เกาะลอยฟ้าชั้น ${h.sky || 1}</span>`, fn: () => openHunter("realm") },
@@ -2652,7 +2651,7 @@ function cmdBar() {
 
 /* ---------- เมนูจักรพรรดิ: 4 แท็บ ตัวละคร สกิล กองทัพ ผจญภัย (จุดแดง = มีอะไรให้กด) ---------- */
 let heroTab = "home";
-const HTABS = { home: ["<span class=\"tl\">HOME<small>หน้าหลัก</small></span>", "home"], char: ["<span class=\"tl\">CHARACTER<small>ตัวละคร</small></span>", "crown"], adv: ["<span class=\"tl\">QUESTS<small>ผจญภัย</small></span>", "quest"], gear: ["<span class=\"tl\">EQUIP<small>อุปกรณ์</small></span>", "arms"], skill: ["<span class=\"tl\">SKILLS<small>สกิล</small></span>", "skill"], army: ["<span class=\"tl\">ARMY<small>กองทัพ</small></span>", "troop"], shop: ["<span class=\"tl\">SHOP<small>ร้านอาวุธ</small></span>", "gold"], market: ["<span class=\"tl\">MARKET<small>ตลาด</small></span>", "trade"], pad: ["<span class=\"tl\">KEYS<small>ปุ่ม</small></span>", "tools"] };
+const HTABS = { home: ["<span class=\"tl\">HOME<small>หน้าหลัก</small></span>", "home"], char: ["<span class=\"tl\">CHARACTER<small>ตัวละคร</small></span>", "crown"], adv: ["<span class=\"tl\">QUESTS<small>ผจญภัย</small></span>", "quest"], gear: ["<span class=\"tl\">EQUIP<small>อุปกรณ์</small></span>", "arms"], skill: ["<span class=\"tl\">SKILLS<small>สกิล</small></span>", "skill"], army: ["<span class=\"tl\">ARMY<small>กองทัพ</small></span>", "troop"], shop: ["<span class=\"tl\">SHOP<small>ร้าน</small></span>", "gold"], market: ["<span class=\"tl\">MARKET<small>ตลาด</small></span>", "trade"], pad: ["<span class=\"tl\">KEYS<small>ปุ่ม</small></span>", "tools"] };
 const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a5020"], ["#14200a", "#4a6a20"], ["#0e2238", "#3a7aa8"], ["#2a0c06", "#8a3a14"], ["#2a0808", "#8a1a14"], ["#20232e", "#5a6070"]];
 const DUAL_TXT = "ใช้ตอนถือสองมือ (สายดาบ กระบี่ แอสซาซิน) · ค่าพลังนับเต็ม มือรองฟันซ้ำ";
 const CLS_DESC = { spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
@@ -3121,7 +3120,7 @@ const HPAGE = {
     const g = el("div", "hm-grid"); body.appendChild(g);
     if (P.ults && P.ults.length > 1 && SK.ultOf(h) >= 0) g.appendChild(hmTile(ic("auto", 28), "เปลี่ยนอัลติ", `${SK.ultSwapCost(act.bag)} ทอง · ระดับที่อัปไว้อยู่ครบ`, ultPicker));
     g.appendChild(hmTile(ic("tech", 28), "รูนสลักสกิล", `มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน · เปลี่ยนธาตุและผลสกิล`, toPage("rune")));
-    g.appendChild(hmTile(ic("path", 28), "แผนภูมิวิญญาณ", `เหลือ ${HN.skillLeft(h)} แต้ม · 5 สาย 65 จุด`, () => openSoulUI(() => { if ($("hmenu").style.display === "flex") openHero("skill"); }), HN.skillLeft(h) > 0 ? HN.skillLeft(h) : ""));
+    if (0) g.appendChild(hmTile(ic("path", 28), "แผนภูมิวิญญาณ", `เหลือ ${HN.skillLeft(h)} แต้ม · 5 สาย 65 จุด`, () => openSoulUI(() => { if ($("hmenu").style.display === "flex") openHero("skill"); }), HN.skillLeft(h) > 0 ? HN.skillLeft(h) : ""));
     g.appendChild(hmTile(ic("auto", 28), "ล้างแต้มสกิล", `${SK.skResetCost(B)} ทอง · คืนแต้มสกิลทั้งหมด`, () => choose("ล้างแต้มสกิล", `ใช้ ${SK.skResetCost(B)} ทอง · ทุกสกิลกลับเป็นระดับเริ่มต้น แต้มคืนมาให้อัปใหม่`, [{ html: "<b>ล้างเลย</b>", off: B.gold < SK.skResetCost(B), fn: () => { if (SK.skReset(B)) { saveBag(); toast("ล้างแต้มสกิลแล้ว"); } openHero("skill"); } }, { html: "<b>ไม่ล้าง</b>", fn: () => openHero("skill") }], () => {})));
   },
   army(body, B, h, p) {
@@ -3227,8 +3226,8 @@ function homeIndex(B, h) {
   return [
     ["bag", "กระเป๋าและอุปกรณ์", `สวมใส่ ขาย ย่อยของ${bd.gear ? ` · อัปได้ ${bd.gear} ชิ้น` : ""}`, go("gear"), "ของ ไอเทม อาวุธ เกราะ ชุด ใส่ ขาย ย่อย กระเป๋า อุปกรณ์", bd.gear],
     ["skill", "สกิล", `อัปสกิล เลือกแขนง${bd.skill ? ` · มีแต้มค้าง ${bd.skill}` : ""}`, go("skill"), "ท่า อัลติ แต้มสกิล อัป ตำรา แขนง สกิล", bd.skill],
-    ["auto", "ลงแต้มสถานะ", HN.statLeft(h) > 0 ? `เหลือ ${HN.statLeft(h)} แต้ม` : "พลัง ความอึด ความว่องไว สติปัญญา ประสาทสัมผัส", () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("home"); }), "สเตตัส ค่าพลัง แต้ม str vit agi int ล้างแต้ม สถานะ", Math.max(0, HN.statLeft(h))],
-    ["heal", "ร่างกายและเฝือก", hurt.length ? `${hurt.join(" ")} · มีเฝือก ${B.sp || 0} ชิ้น` : `ครบทุกส่วน · มีเฝือก ${B.sp || 0} ชิ้น`, bodyMenu, "กระดูก หัก ขาด เฝือก รักษา แขน ขา ยาคืนร่าง ร่างกาย", hurt.length ? "!" : 0],
+    ["g5:trait", "ลงแต้มสถานะ", HN.statLeft(h) > 0 ? `เหลือ ${HN.statLeft(h)} แต้ม` : "พลัง ความอึด ความว่องไว สติปัญญา ประสาทสัมผัส", () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("home"); }), "สเตตัส ค่าพลัง แต้ม str vit agi int ล้างแต้ม สถานะ", Math.max(0, HN.statLeft(h))],
+    ["heart", "ร่างกายและเฝือก", hurt.length ? `${hurt.join(" ")} · มีเฝือก ${B.sp || 0} ชิ้น` : `ครบทุกส่วน · มีเฝือก ${B.sp || 0} ชิ้น`, bodyMenu, "กระดูก หัก ขาด เฝือก รักษา แขน ขา ยาคืนร่าง ร่างกาย", hurt.length ? "!" : 0],
     ["gold", "ขายหินมานาและคราฟ", ns ? `หิน ${ns} ก้อน · ขายได้ ${sv.toLocaleString()} ทอง` : "ยังไม่มีหิน · ขุดแร่ในเกต", stoneMenu, "แร่ หิน ขาย เงิน ทอง คราฟ สร้างของ ปรุงยา ชิ้นส่วน หินมานา", ns ? "!" : 0],
     ["gold", "ร้านอาวุธ", "ซื้ออาวุธ ยาเลือด ยามานา", go("shop"), "ซื้อ ร้าน ยา โพชั่น อาวุธ ดาบ ธนู คทา"],
     ["arms", "ตีบวกและฝังอัญมณี", `อัญมณี ${h.gems || 0} เม็ด`, toPage("forge"), "ตีบวก อัปเกรด อัญมณี เจม ฝัง เสริม"],
@@ -3236,7 +3235,8 @@ function homeIndex(B, h) {
     ["army", "ฮันเตอร์", `ปาร์ตี้ ${hunParty().length}/${HU.HUN_PARTY} คน`, hunterMenu, "ฮันเตอร์ ปาร์ตี้ ตามเข้าเกต นักล่า"],
     ["quest", "ผจญภัยและภารกิจ", `เกต ประตูมิติ ท้าทายประจำวัน${bd.adv ? ` · รับรางวัลได้ ${bd.adv}` : ""}`, go("adv"), "ภารกิจ เควส เกต ดันเจี้ยน ประตูมิติ หอคอย บอส เรด กิจกรรม อีเวนต์ ฤดูกาล อันดับ ประลอง ลานละเล่น", bd.adv],
     ["glory", "ตื่นพลัง พาหนะ และคลาสขั้นสูง", "อยู่ในแท็บตัวละคร", go("char"), "ตื่นพลัง พาหนะ ขี่ คลาส อาชีพ ฉายา ตั้งชื่อ ทักษะฝึกฝน"],
-    ["path", "แผนภูมิวิญญาณ", `เหลือ ${Math.max(0, HN.skillLeft(h))} แต้ม`, () => openSoulUI(() => { if ($("hmenu").style.display === "flex") openHero("home"); }), "วิญญาณ แผนภูมิ ต้นไม้ พรสวรรค์ สายเลือด"],
+    // แผนภูมิวิญญาณ: ซ่อนไว้ (จะถูกแทนด้วยระบบใหม่)
+    ...(net ? [["war", "สนามประลอง", `ท้าดวล · ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}`, () => { closeHero(); duelPick(); }, "ดวล ประลอง สู้ เพื่อน ท้า pvp"]] : []),
     ["trade", "ตลาดผู้เล่น", "ซื้อขายของกับเพื่อน", go("market"), "ตลาด ขายของ ซื้อของ เพื่อน ประมูล"],
     ["tools", "ตั้งค่าปุ่ม", "ย้ายปุ่ม ขนาดปุ่ม มือซ้าย", go("pad"), "ปุ่ม ตั้งค่า ย้าย ขนาด คีย์ มือซ้าย ควบคุม"],
   ];
@@ -3249,7 +3249,7 @@ HPAGE.home = (body, B, h) => {
     out.innerHTML = ""; const k = homeQ.trim().toLowerCase();
     if (k) { const R = L.filter(e => (e[1] + " " + e[4]).toLowerCase().includes(k)); out.appendChild(hmH(R.length ? `พบ ${R.length} รายการ` : "ไม่พบ ลองคำอื่น เช่น เฝือก หิน ยา")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of R) g.appendChild(tile(e)); return; }
     const todo = L.filter(e => e[5]);
-    if (todo.length) { out.appendChild(hmH("ต้องทำตอนนี้")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of todo) g.appendChild(tile(e)); }
+    if (todo.length) { out.appendChild(hmH("ต้องทำตอนนี้")); const g = el("div", "hm-list"); out.appendChild(g); for (const e of todo) { const t = tile(e); t.classList.add("row"); t.insertAdjacentHTML("beforeend", '<i class="go">›</i>'); g.appendChild(t); } }
     out.appendChild(hmH("ทางลัด")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of L) if (!e[5] && !HOME_DUP.has(e[1])) g.appendChild(tile(e));
   };
   q.oninput = () => { homeQ = q.value; draw(); }; draw();
@@ -3266,7 +3266,7 @@ function openHero(tab) {
   const tabs = $("hmtabs"); tabs.innerHTML = "";
   for (const [k, [name, icn]] of Object.entries(HTABS)) if (k !== "market" && k !== "pad") tabs.appendChild(btn(`${ic(icn, 22)}${name}${badges[k] ? `<b class="bd">${badges[k] > 99 ? "99+" : badges[k]}</b>` : ""}`, () => openHero(k), { on: k === heroTab }));
   body.innerHTML = ""; body._tab = heroTab; HPAGE[heroTab](body, B, h, p);
-  if (net) { const live = [...duelLive].some(([, d]) => d.a !== me && d.b !== me), db = btn(`${ic("army", 20)}<b>สนามประลอง · ท้าดวล${live ? " / เข้าดู" : ""}</b> <small>ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</small>`, () => { closeHero(); duelPick(); }); db.className = "hm-duel"; body.prepend(db); }
+  if (net && heroTab !== "home") { const live = [...duelLive].some(([, d]) => d.a !== me && d.b !== me), db = btn(`${ic("army", 20)}<b>สนามประลอง · ท้าดวล${live ? " / เข้าดู" : ""}</b> <small>ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</small>`, () => { closeHero(); duelPick(); }); db.className = "hm-duel"; body.prepend(db); }
   body.scrollTop = same ? top : 0;
 }
 

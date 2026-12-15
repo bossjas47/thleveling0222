@@ -183,7 +183,8 @@
   #hmface { position:static; width:44px; height:44px; border-radius:50%; border:2px solid var(--gold); background:radial-gradient(#3a3550,#14121e); image-rendering:pixelated; flex:none; }
   #hmttl { flex:1; min-width:0; line-height:1.25; } #hmttl b { display:block; color:var(--gold); font-size:16px; } #hmttl span { color:var(--ink2); font-size:12px; }
   #hmx { width:44px; height:44px; min-height:0; padding:0; border-radius:50%; text-align:center; font-size:20px; flex:none; }
-  #hmtabs { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; padding:6px; background:var(--a1); }
+  #hmtabs { display:flex; gap:4px; padding:6px; background:var(--a1); overflow-x:auto; scrollbar-width:none; } #hmtabs::-webkit-scrollbar { display:none; }
+  #hmtabs button { flex:1 1 0; min-width:44px; padding:4px 1px; font-size:11px; min-height:48px; } #hmtabs button img { width:20px; height:20px; }
   #hmtabs button { position:relative; min-height:52px; padding:4px 2px; border-radius:8px; text-align:center; font-size:12px; font-weight:700; display:grid; justify-items:center; gap:1px; background:var(--a2); border:1px solid #000; box-shadow:inset 0 1px 0 #ffffff14; color:var(--ink2); }
   #hmtabs button img { width:22px; height:22px; margin:0; } #hmtabs button[aria-pressed="true"] { background:linear-gradient(#e8c65a,var(--a4)); color:var(--a1); }
   #hmtabs .bd { position:absolute; right:4px; top:3px; min-width:18px; height:18px; padding:0 4px; border-radius:8px; background:#e0432e; color:#fff; font:800 12px/17px system-ui,sans-serif; }
@@ -357,6 +358,14 @@
   .brbig .bri { width:58px; height:58px; border-radius:50%; display:grid; place-items:center; background:radial-gradient(circle at 35% 30%, #8a6aff, #2a1a60 75%); box-shadow:0 0 0 2px #000; } .brbig .bri img { width:40px; height:40px; image-rendering:pixelated; margin:0; }
   .brbig b { font-size:16px; color:#fff; } .brbig span { font-size:12px; color:#cfc8e8; line-height:1.4; } .brbig em { margin-top:4px; padding:4px 10px; border-radius:8px; background:#6a4ad8; color:#fff; font-style:normal; font-size:12px; font-weight:700; }
   .brbig.on { background:radial-gradient(120% 90% at 50% 0%, var(--a3) 0%, var(--a2) 60%); box-shadow:inset 0 0 0 2px #ffd24a; } .brbig.on em { background:#ffd24a; color:var(--a1); }
+  /* หน้าหลัก: การ์ดสูงเท่ากัน ข้อความบรรทัดเดียว (ยาวเกินตัดเป็น …) · ป้ายแดงไม่ทับชื่อ · "ต้องทำตอนนี้" เป็นแถวเต็มความกว้าง */
+  .hm-tile > b:not(.bd), .hm-tile > span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hm-tile:has(.bd) { padding-right:30px; }
+  .hm-list { display:grid; gap:6px; }
+  .hm-tile.row { grid-template-columns:auto 1fr auto auto; padding-right:10px; min-height:58px; }
+  .hm-tile.row img { grid-row:span 2; } .hm-tile.row > b:not(.bd) { grid-column:2; } .hm-tile.row > span { grid-column:2; }
+  .hm-tile.row .bd { position:static; grid-column:3; grid-row:1 / span 2; align-self:center; margin-left:6px; }
+  .hm-tile.row .go { width:auto; height:auto; box-shadow:none; align-self:center; grid-column:4; grid-row:1 / span 2; font-style:normal; line-height:1; font-size:22px; color:var(--a9); opacity:.7; padding-left:6px; }
   .hm-tile .bd { position:absolute; right:5px; top:5px; min-width:18px; height:18px; padding:0 4px; border-radius:8px; background:#e0432e; color:#fff; font:800 12px/17px system-ui,sans-serif; }
   .hm-stat { display:grid; grid-template-columns:1fr auto auto; gap:8px; align-items:center; padding:6px 8px 6px 12px; border-radius:8px; background:var(--a2); border:1px solid #000; }
   .hm-stat b { font-size:14px; color:var(--a9); } .hm-stat span { display:block; font-size:12px; color:#a9a392; } .hm-stat em { font-style:normal; font:800 20px/1 system-ui,sans-serif; color:var(--gold); min-width:30px; text-align:right; }
