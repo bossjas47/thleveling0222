@@ -175,7 +175,7 @@ export function dailyFauna(s, api) {
       if (S.food) nat.food += S.food * grown.length;
       if (S.gold && market) { nat.gold += S.gold * grown.length; if (nat.today) nat.today.trade = (nat.today.trade || 0) + S.gold * grown.length; }
       let room = penCap(b) - In.length;
-      if (room <= 0) {                                // เต็มคอก: ตัวแก่สุดกลายเป็นเนื้อ
+      if (room <= 0 && !S.ride) {                     // เต็มคอก: ตัวแก่สุดกลายเป็นเนื้อ (ม้าไม่เชือด เก็บไว้ขี่)
         let old = null; for (const a of grown) if (!old || a.age > old.age || (a.age === old.age && a.id < old.id)) old = a;
         if (old) { gone.add(old.id); nat.food += S.meat; room++; }
       }
@@ -188,6 +188,13 @@ export function dailyFauna(s, api) {
     }
   }
   if (gone.size) F.list = F.list.filter(a => !gone.has(a.id));
+  // ม้าในคอกน้อยกว่าคนขี่ (คอกพัง ม้าหลุด): คนที่ขี่ทีหลังต้องลงจากหลังม้า · ดินแดนม้าไม่ต้องใช้ม้าจากคอก
+  for (const nat of s.nations) {
+    if (nat.horseLand) continue;
+    let left = horsesOf(s, nat), off = 0;
+    for (const p of s.people) if (p.alive && p.nation === nat.id && p.mount) { if (left > 0) left--; else { p.mount = 0; off++; } }
+    if (off && nat.player) api.logEvent(s, nat.id, `ม้าในคอกไม่พอ นักสู้ ${off} คนต้องลงเดิน`);
+  }
   // สัตว์ป่าออกลูก · ชนิดที่หมดไปมีโอกาสกลับมา
   for (const sp of SP_KEYS) {
     const S = SPECIES[sp], wild = F.list.filter(a => a.sp === sp && a.st !== "pen");
@@ -200,6 +207,8 @@ export function dailyFauna(s, api) {
     }
   }
 }
+/** ม้าโตแล้วในคอกของประเทศ (ขี่ได้ตัวละคน) */
+export function horsesOf(s, nat) { const F = s.realm.fauna; if (!F) return 0; let n = 0; for (const a of F.list) if (a.st === "pen" && a.sp === "horse" && !isYoung(a)) { const b = s.buildings[a.pen]; if (b && b.nation === nat.id) n++; } return n; }
 /** สรุปสำหรับหน้าจอ: สัตว์ในคอกของประเทศ และสัตว์ป่าใกล้เมือง */
 export function faunaStats(s, nat) {
   const F = s.realm.fauna, out = { pens: [], wild: {}, horses: 0 }; if (!F) return out;

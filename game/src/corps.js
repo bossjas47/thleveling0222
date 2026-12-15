@@ -5,6 +5,7 @@ import { dsin, dcos } from "./dmath.js";
 import { CFG, MONSTERS, PATHS, CLASSES, NPC_CLASSES, WEAPONS, craftItem } from "./config.js";
 import { gearUp, cleanFx, RANK_MAX } from "./gear.js";
 import { passable } from "./world.js";
+import { horsesOf } from "./fauna.js";
 import { raidLvl } from "./frontier.js";
 
 const DAY = CFG.DAY, YEAR = DAY * CFG.DAYS_PER_SEASON * 4, hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -118,8 +119,9 @@ export function corpsCommand(s, nat, cmd, api) {
       if (p.mount) return fail("ขี่ม้าอยู่แล้ว");
       const sts = s.buildings.filter(b => b.nation === nat.id && b.type === "stable"), st = sts.length; if (!st) return fail("ต้องมีคอกม้าก่อน");
       const cap = sts.reduce((a, b) => a + 3 + 3 * (b.lv || 1), 0);      // คอกละ 6 ตัว ขั้นละ +3
-      if (s.people.filter(q => q.alive && q.nation === nat.id && q.mount).length >= cap) return fail(`คอกม้า ${st} แห่งมีม้าได้ ${cap} ตัว`);
-      if (!nat.horseLand) { if (nat.gold < MOUNT_COST || nat.food < 20) return fail(`ต้องใช้ทอง ${MOUNT_COST} และอาหาร 20`); nat.gold -= MOUNT_COST; nat.food -= 20; }
+      const riders = s.people.filter(q => q.alive && q.nation === nat.id && q.mount).length;
+      if (riders >= cap) return fail(`คอกม้า ${st} แห่งมีม้าได้ ${cap} ตัว`);
+      if (!nat.horseLand && riders >= horsesOf(s, nat)) return fail(riders ? `ม้าโตแล้วในคอกมี ${riders} ตัว มีคนขี่ครบแล้ว · ต้อนม้าป่ามาเพิ่มหรือรอลูกม้าโต` : "ยังไม่มีม้าโตแล้วในคอกสัตว์ · ให้ชาวเมืองต้อนม้าป่าเข้าคอกก่อน");
       p.mount = 1; return { ok: true };
     }
     case "rename": {

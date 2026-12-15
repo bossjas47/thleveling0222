@@ -1,6 +1,6 @@
 // อาคารจาก gonna5 (src/g5/*) ใช้ในเจ็ดอาณาจักร: ทาสีครั้งเดียวตอนวาดอาคารครั้งแรก แล้วย้อมธงและผ้าเป็นสีชาติต่อประเทศ
 // ภาพเป็นมุมเฉียงจาก gonna5 จุดยึด (ox, oy) = กลางฐานอาคาร
-import { makeBuildings, makePens, penKey, C } from "./g5/buildings.js";
+import { makeBuildings, makePens, penKey, campKey, C } from "./g5/buildings.js";
 import { ramp as ramp0 } from "../vendor/pixelfx/core/index.js";
 
 // สีผ้า (ธง ผ้าใบ ผ้าคลุมแผง) ทาด้วยสีเครื่องหมายก่อน แล้วค่อยแทนเป็นสีชาติ
@@ -28,6 +28,28 @@ function pen() {
     base[key] = { ...a, rgba, sc };
   }
 }
+// ลานล้อมรั้วที่มีของตั้งอยู่ข้างใน: ชั้นหลัง → ของ (เรียงจากหลังมาหน้า) → ชั้นหน้า · ตำแหน่งของ = ช่องห่างจากกลางลาน
+// ค่ายทหารขั้น 1–3 = ค่ายรั้วไม้ 2×2, 3×3 แล้วเป็นป้อมหิน 4×4 ของ gonna5 · คอกม้า = คอก 3×2 มีโรงม้า
+const YARDS = {
+  camp1: [P => [P[campKey(2, 2, "palisade", "back")], P[campKey(2, 2, "palisade", "front")]], [["tent0", 0, -0.1]], 1],
+  camp2: [P => [P[campKey(3, 3, "palisade", "back")], P[campKey(3, 3, "palisade", "front")]], [["tent0", -0.65, -0.1], ["tent1", 0.25, -0.75], ["drill", 0.55, 0.45]], 0.8],
+  camp3: [P => [P[campKey(4, 4, "stone", "back")], P[campKey(4, 4, "stone", "front")]], [["tent1", -1.05, -0.4], ["tent0", -0.1, -1.1], ["tent0", 0.15, 0.2], ["hut1", 0.95, -0.75], ["drill", 0.9, 0.95]], 0.7],
+  stable: [P => [P[penKey(3, 2, false, "back")], P[penKey(3, 2, false, "front")]], [["hut1", -0.75, -0.3]], 0.85],
+};
+let pens = null;
+function yard(key) {
+  if (base[key] !== undefined) return;
+  const [layers, items, sc] = YARDS[key], [back, front] = layers(pens || (pens = makePens()));
+  if (!back || !front) { base[key] = null; return; }
+  const its = items.map(([k, tx, ty]) => ({ a: base[k], x: Math.round(back.ox + (tx - ty) * 16), y: Math.round(back.oy + (tx + ty) * 8), d: tx + ty })).filter(q => q.a).sort((p, q) => p.d - q.d);
+  let top = 0; for (const q of its) top = Math.max(top, Math.ceil(q.a.oy - q.y));
+  const w = back.w, h = back.h + top, rgba = new Uint8ClampedArray(w * h * 4), lights = [];
+  const blit = (a, dx, dy) => { for (let y = 0; y < a.h; y++) { const Y = y + dy; if (Y < 0 || Y >= h) continue; for (let x = 0; x < a.w; x++) { const X = x + dx; if (X < 0 || X >= w) continue; const i = (y * a.w + x) * 4; if (!a.rgba[i + 3]) continue; const o = (Y * w + X) * 4; rgba[o] = a.rgba[i]; rgba[o + 1] = a.rgba[i + 1]; rgba[o + 2] = a.rgba[i + 2]; rgba[o + 3] = a.rgba[i + 3]; } } };
+  blit(back, 0, top);
+  for (const q of its) { const dx = Math.round(q.x - q.a.ox), dy = Math.round(q.y - q.a.oy) + top; blit(q.a, dx, dy); for (const l of q.a.lights || []) lights.push({ ...l, x: l.x + q.x - back.ox, y: l.y + q.y - back.oy }); }
+  blit(front, 0, top);
+  base[key] = { w, h, rgba, ox: back.ox, oy: back.oy + top, lights, sc };
+}
 const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
 /** ภาพอาคาร key ย้อมผ้าเป็นสี color: { cv, w, h, ox, oy, lights } หรือ null ถ้าไม่มี key นี้ */
@@ -35,7 +57,7 @@ export function g5(key, color) {
   const ck = key + color;
   let a = cache.get(ck);
   if (a !== undefined) return a;
-  bake(); if (PENS[key]) pen();
+  bake(); if (PENS[key]) pen(); if (YARDS[key]) yard(key);
   const src = base[key];
   if (!src) { cache.set(ck, null); return null; }
   const c = rgbOf(color), map = new Map();
@@ -64,12 +86,12 @@ const KEY = {
   store: (b, L) => `storehouse${TIER(L)}`,
   market: (b, L) => `market${TIER(L)}`,
   temple: (b, L) => `church${TIER(L)}`,
-  camp: b => `tent${b.id % 2}`,
+  camp: (b, L) => (L >= 3 ? "camp3" : L === 2 ? "camp2" : "camp1"),
   mine: () => "smelter", smith: () => "smithy", healer: () => "hut1", bakery: () => "hut0",
   academy: () => "keep1", workshop: () => "keep0", tavern: () => "house2-1",
   tower: () => "tower", wall: () => "wallx", port: () => "harbor", dojo: () => "yard", shipyard: () => "shipyard",
   // ชนิดที่ gonna5 ไม่มีตรงตัว: ใช้ภาพที่ใกล้เคียงที่สุด
-  quarry: () => "wallsitey", well: () => "shipyard", sawmill: () => "smithy", ranch: (b, L) => (L >= 3 ? "pen3" : L === 2 ? "pen2" : "pen"), stable: () => "smithy",
+  quarry: () => "wallsitey", well: () => "shipyard", sawmill: () => "smithy", ranch: (b, L) => (L >= 3 ? "pen3" : L === 2 ? "pen2" : "pen"), stable: () => "stable",
   monument: () => "drill", pillar: () => "tower", siege: () => "shipyard", wonder: () => "hall4", town: () => "hall2",
 };
 /** key ของภาพ gonna5 สำหรับอาคาร b ระดับ L (ไม่มีคู่ = null) */
