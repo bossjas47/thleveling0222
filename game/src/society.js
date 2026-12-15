@@ -5,6 +5,7 @@ import { CFG, PATHS, CLASSES, NPC_CLASSES, MONSTERS, counter } from "./config.js
 import { houseCap, wellCap, knows } from "./realm.js";
 import { REQ_GLAD } from "./requests.js";
 import { skyMood } from "./climate.js";
+import { taxOf, BROKE_MOOD } from "./treasury.js";
 // สายเงา: ปลุกเงาเป็นประชากรได้ไม่จำกัดต่อวัน (ยังต้องมีบ้านพอ) · raiseCap เก็บไว้ให้โค้ดเก่าเรียกได้
 export const raiseCap = sk => 8 + 2 * Math.max(0, Math.min(10, Math.floor(Number(sk) || 0)));
 
@@ -106,7 +107,8 @@ export function dailySociety(s, api) {
     // เหตุระดับประเทศ
     const m = [];
     const add = (v, why) => { if (v) m.push([v, why]); };
-    add(nat.tax === "low" ? 10 : nat.tax === "high" ? -15 : 0, nat.tax === "low" ? "ภาษีต่ำ" : "ภาษีสูง");
+    add(taxOf(nat).mood, `ภาษี${taxOf(nat).name}`);
+    add(nat.broke ? -BROKE_MOOD : 0, "คลังถังแตก ค้างค่าบำรุง");
     add(living && nat.foodDays < 2 ? -20 : 0, "อาหารขาดแคลน");
     add(nat.plague > s.t ? -15 : 0, "โรคระบาด");
     add(s.beasts.some(b => b.target === nat.id) ? -15 : 0, "ถูกบุก");

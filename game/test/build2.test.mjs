@@ -31,7 +31,7 @@ const fresh = () => { const s = createSim(generateWorld()); run(s, CFG.DAY); ret
   run(s, 4 * CFG.DAY);
   ok(own(s, nid, "market").length === 0, "ห้ามสร้างตลาด: ระบบไม่สร้าง");
   ok(own(s, nid, "house").length === h0, `ห้ามสร้างบ้าน: บ้านคงเดิม ${h0} → ${own(s, nid, "house").length}`); }
-// 4) ไซต์ค้าง: ไม่มีใครมาสร้าง STALL_DAYS วัน ยกเลิกและคืนของ
+// 4) ไซต์ค้าง: ไม่มีใครมาสร้าง STALL_DAYS วัน ยกเลิกและคืนของครึ่งหนึ่ง ห้ามวางช่องเดิมซ้ำชั่วคราว
 { const s = fresh(), nid = 2, nat = s.nations[nid], n = s.world.n;
   command(s, { type: "join", nation: nid, online: true });
   Object.assign(nat, { wood: 900, stone: 900, gold: 900 });
@@ -42,7 +42,8 @@ const fresh = () => { const s = createSim(generateWorld()); run(s, CFG.DAY); ret
   run(s, (STALL_DAYS - 1) * CFG.DAY); ok(site.type === "site", "ยังไม่ครบกำหนด ไซต์ยังอยู่");
   run(s, 2 * CFG.DAY);
   ok(site.type === "gone" && s.bgrid[site.y * n + site.x] === -1, "ไซต์ค้างถูกยกเลิก");
-  ok(s.news.some(x => x.title === "ยกเลิกไซต์ค้าง" && x.text.includes(`ไม้ ${BUILD.sawmill.wood}`)), "มีข่าวบอกและคืนของ"); }
+  ok(s.news.some(x => x.title === "ยกเลิกไซต์ค้าง" && x.text.includes(`ไม้ ${Math.floor(BUILD.sawmill.wood / 2)}`)), "มีข่าวบอกและคืนของครึ่งหนึ่ง");
+  ok(!command(s, { type: "build", nation: nid, kind: "sawmill", x: site.x, y: site.y }).ok, "ช่องที่ยกเลิกไซต์ค้าง วางซ้ำไม่ได้ชั่วคราว"); }
 // 5) ไร่ต่อกันเป็นแถว (ไม่มีเขตไร่)
 { const s = fresh(); run(s, 5 * CFG.DAY); const n = s.world.n;
   let farms = 0, near = 0;

@@ -10,6 +10,7 @@ import { terr } from "./terr.js";
 import { clv } from "./realm.js";
 import { onPath } from "./paths.js";
 import { onRoad } from "./civic.js";
+import { siteBlocked } from "./treasury.js";
 
 export const WALL = {
   margin: 2,      // แนวรั้วห่างจากอาคารที่อยู่นอกสุดเท่านี้
@@ -78,7 +79,7 @@ export function dailyWall(s, api, startSite, mend) {
     for (const b of s.buildings) if (b.auto && b.nation === nat.id && b.type === "site") open++;
     for (const c of cells) {
       if (open >= WALL.open) break;
-      if (need(s, nat, c, api.inTerritory) !== 2) continue;
+      if (need(s, nat, c, api.inTerritory) !== 2 || siteBlocked(s, nat, c.i)) continue;      // ช่องที่เพิ่งยกเลิกไซต์ค้าง ข้ามไปก่อน
       const k = c.gate ? "gate" : "palisade", d = BUILD[k];
       if ((nat.stone || 0) - (d.stone || 0) < WALL.reserve || nat.wood < d.wood || (nat.gold || 0) < (d.gold || 0)) break;
       nat.wood -= d.wood; nat.stone -= d.stone || 0; nat.gold -= d.gold || 0;

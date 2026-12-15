@@ -11,6 +11,7 @@ import { threat, raidLvl, hasSiege } from "./frontier.js";
 import { siegeHit, stepWorldBoss, recountCap, warMul, troopCap } from "./realm.js";
 import { startFire, isFlammable } from "./fire.js";
 import { awayNews } from "./away.js";
+import { feastWait, taxStep, FEAST_CD } from "./treasury.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
 const DAY = CFG.DAY;
@@ -67,7 +68,8 @@ const HANDLERS = {
     for (let i = 0; i < room; i++) api.addPerson(s, nat.id, nat.cx + 0.5, nat.cy + 0.5, api.rand(s) < 0.5 ? "M" : "F", s.t - (17 + api.rand(s) * 12) * yearMin, 0, 0);
     news(s, nat, "migrants", `คนเร่ร่อน ${room} คนขอเข้ามาอยู่ในประเทศ`);
   },
-  festival(s, api, nat) { for (const p of s.people) if (p.nation === nat.id) p.hunger = 0; nat.festival = s.t + DAY; news(s, nat, "festival", "ผู้คนเฉลิมฉลองกันทั้งเมือง ทุกคนอิ่มหนำและมีกำลังใจ"); },
+  festival(s, api, nat) { if (feastWait(s, nat) > 0 || nat.festival > s.t) return false; nat.feastAt = s.t + FEAST_CD * DAY;      // ติดคูลดาวน์งานฉลองเหมือนกัน
+    for (const p of s.people) if (p.nation === nat.id) p.hunger = 0; nat.festival = s.t + DAY; news(s, nat, "festival", "ผู้คนเฉลิมฉลองกันทั้งเมือง ทุกคนอิ่มหนำและมีกำลังใจ"); },
   hero(s, api, nat) {
     const c = s.people.filter(p => p.alive && p.nation === nat.id && !p.cls && api.ageYears(s, p) >= CFG.ADULT_AGE);
     if (!c.length) return false;
@@ -112,9 +114,9 @@ const HANDLERS = {
     news(s, nat, "revolt", `ราษฎรทนไม่ไหวลุกฮือ คลังถูกปล้น ${g} ทอง ${t ? `หน่วยพิเศษ ${t} หน่วยเข้ากับกบฏ ` : ""}ทั้งเมืองหยุดงาน 8 ชั่วโมง แก้ที่ต้นเหตุในแท็บ "ปกครอง"`);
   },
   nobles(s, api, nat) {
-    if (nat.tax !== "high") return false;
-    nat.tax = "normal"; moodAll(s, nat, -5);
-    news(s, nat, "nobles", "ขุนนางรวมตัวบีบให้ลดภาษีลงเป็นอัตราปกติ จะขึ้นภาษีอีกก็ได้แต่ราษฎรจะไม่พอใจ");
+    if (nat.tax !== "high" && nat.tax !== "harsh") return false;
+    nat.tax = taxStep(nat, -1); moodAll(s, nat, -5);      // ขูดรีด → สูง · สูง → ปกติ
+    news(s, nat, "nobles", `ขุนนางรวมตัวบีบให้ลดภาษีลงเป็นอัตรา${nat.tax === "high" ? "สูง" : "ปกติ"} จะขึ้นภาษีอีกก็ได้แต่ราษฎรจะไม่พอใจ`);
   },
   jubilee(s, api, nat) {
     if (nat.happy < 75) return false;

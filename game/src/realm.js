@@ -9,6 +9,7 @@ import { relate, allied, relOf, unitBonus, vetBonus, moodAll } from "./society.j
 import { passable } from "./world.js";
 import { grandBoss } from "./grand.js";
 import { armCommand, gearIt } from "./war.js";
+import { payBlock, buyShort, aiCanBuy } from "./treasury.js";
 
 const DAY = CFG.DAY, YEAR = DAY * CFG.DAYS_PER_SEASON * 4;
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -192,7 +193,7 @@ function aiRealm(s, api, nat) {
   if (s.t % DAY === 0 && plv(nat) < PATH_MAX && nat.gold >= pathCost(plv(nat) + 1) + 400) { nat.gold -= pathCost(plv(nat) + 1); nat.plv = plv(nat) + 1; }
   if (s.t % DAY === 0 && nat.gold > 150) {
     const b = s.buildings.find(q => q.nation === nat.id && UPGRADABLE[q.type] && q.type !== "wall" && lv(q) < (knows(nat, "architecture") ? 3 : 2) && rulerRank(nat) >= lv(q));
-    if (b) { const c = upCost(b); if (nat.wood >= c.wood + 40 && nat.stone >= c.stone && nat.gold >= c.gold + 100) upgrade(s, nat, b, c); }
+    if (b) { const c = upCost(b); if (nat.wood >= c.wood + 40 && nat.stone >= c.stone && nat.gold >= c.gold + 100) upgrade(s, nat, b, c); else if ((nat.wood < c.wood || nat.stone < c.stone) && aiCanBuy(nat, c)) { buyShort(nat, c); upgrade(s, nat, b, c); } }      // ไม้/หินขาดแต่ทองเหลือเฟือ: ซื้อส่วนที่ขาด
   }
   if (s.t % DAY === 720 && nat.gold > 400) aiArm(s, nat);
 }
@@ -422,9 +423,8 @@ export function realmCommand(s, nat, cmd, api) {
       const k = lv(b); if (k >= 3) return fail("ระดับสูงสุดแล้ว");
       if (k === 2 && !knows(nat, "architecture")) return fail(`ระดับ 3 ต้องค้นคว้า "${TECH.architecture.name}" ก่อน`);
       const c = upCost(b);
-      if (nat.wood < c.wood) return fail(`ไม้ไม่พอ ต้องใช้ ${c.wood}`);
-      if (nat.stone < c.stone) return fail(`หินไม่พอ ต้องใช้ ${c.stone}`);
-      if (nat.gold < c.gold) return fail(`ทองไม่พอ ต้องใช้ ${c.gold}`);
+      { const e = payBlock(nat, c, cmd.buy); if (e) return fail(e); }      // cmd.buy: ซื้อไม้/หินที่ขาดด้วยทอง (treasury.js)
+      if (cmd.buy) buyShort(nat, c);
       upgrade(s, nat, b, c);
       return { ok: true, lv: b.lv };
     }

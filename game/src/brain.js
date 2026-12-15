@@ -41,7 +41,9 @@ export function dailyBrain(s, api) {
     if (nat.dormant || !steward(nat)) continue;
     const eats = PATHS[nat.id].eat > 0;
     nat.policy = eats && (nat.foodDays < 4 || (season === 2 && nat.foodDays < 14)) ? "food" : nat.wood < 25 + nat.pop ? "wood" : "balanced";
-    if (nat.happy < 35 && nat.tax !== "low") nat.tax = "low"; else if (nat.happy > 60 && nat.tax === "low") nat.tax = "normal";
+    if (nat.happy < 35 && nat.tax !== "low" && nat.tax !== "none") nat.tax = "low"; else if (nat.happy > 60 && (nat.tax === "low" || nat.tax === "none")) nat.tax = "normal";
+    else if (nat.broke && nat.happy >= 50 && nat.tax === "normal") { nat.tax = "high"; nat.taxUp = 1; }       // คลังถังแตกแต่ราษฎรยังพอใจ: ขึ้นภาษีชั่วคราว
+    else if (!nat.broke && nat.taxUp && nat.gold > 300) { if (nat.tax === "high") nat.tax = "normal"; delete nat.taxUp; }
     // นักสู้: ให้มีอย่างน้อย 1 คนต่อผู้ใหญ่ 6 คน (ขั้นต่ำ 2) เลือกคนหนุ่มสาวที่ยังไม่มีอาชีพ
     const mine = s.people.filter(p => p.alive && p.nation === nat.id && !p.undead), adults = mine.filter(p => (s.t - p.born) / year >= CFG.ADULT_AGE);
     const fighters = adults.filter(p => p.cls).length, want = Math.max(2, Math.floor(adults.length / 6));

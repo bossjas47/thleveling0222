@@ -86,7 +86,7 @@ export function lineOf(env, p, slot) {
   if (p.state === "eat") now.push("eat");
   if (p.state === "tolunch") now.push("lunch");
   if (p.state === "gohome" && hour >= 17) now.push("home");
-  if (p.mood < 35) now.push(nat.tax === "high" ? "tax" : "sad");
+  if (p.mood < 35) now.push(nat.tax === "high" || nat.tax === "harsh" ? "tax" : "sad");
   if (kid) flavor.push("kid", "kid");
   else {
     flavor.push("t" + Math.min(3, p.trait));
