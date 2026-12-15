@@ -40,7 +40,8 @@ const woodAfter = v => { const s = fresh(); command(s, { type: "join", nation: n
   const glad = nat.mood.filter(m => / \d+ คน$/.test(m[1]) && m[0] > 0).reduce((a, m) => a + m[0], 0);   // เรื่องรายคนด้านบวก (ทำตามคำขอ) ก็ดันเป้าหมายขึ้นได้ ปัดเศษรวมกันคลาดได้ 1
   ok(MOOD_BASE + nation + glad >= nat.moodGoal - 2 || nat.mood.some(m => / \d+ คน$/.test(m[1]) && m[0] < 0), `เป้าหมาย ${nat.moodGoal} สอดคล้องกับฐาน ${MOOD_BASE} + ${nation}`);
   // สองโลกเหมือนกัน ต่างแค่มีวิหาร: ความสุขสูงกว่า
-  const s2 = fresh(); run(s2, CFG.DAY); run(s, 3 * CFG.DAY); run(s2, 3 * CFG.DAY);
-  ok(s.nations[nid].happy > s2.nations[nid].happy, `มีวิหารมีความสุขกว่า (${s.nations[nid].happy} > ${s2.nations[nid].happy})`); }
+  const s2 = fresh(); for (const x of [s, s2]) x.nations[nid].feastAt = x.t + 9 * CFG.DAY;   // ปิดงานฉลองทั้งสองโลก ไม่ให้ +15 มากลบผลของวิหาร
+  run(s2, CFG.DAY); run(s, 3 * CFG.DAY); run(s2, 3 * CFG.DAY);
+  ok(s.nations[nid].happy + s.nations[nid].moodGoal > s2.nations[nid].happy + s2.nations[nid].moodGoal, `มีวิหารมีความสุขกว่า (${s.nations[nid].happy}/${s.nations[nid].moodGoal} > ${s2.nations[nid].happy}/${s2.nations[nid].moodGoal})`); }
 console.log(fails ? `prio1: ${fails} FAIL` : "prio1: ความสำคัญกลุ่มงานและสูตรความสุข ✔");
 process.exit(fails ? 1 : 0);

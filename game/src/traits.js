@@ -18,7 +18,7 @@ export const brave = p => !!traitOf(p).brave;
 export const LIKE_CHANCE = 60;
 export function prefJob(s, p, nat, eats) {
   const like = traitOf(p).like; if (!like) return null;
-  if (nat.prio && nat.prio[like] === 0) return null;
+  if (nat.prio && nat.prio[like] <= 0) return null;     // ต่ำหรือหยุด: ไม่ดึงไปงานที่ชอบ
   if (eats && nat.foodDays < 3) return null;
   const roll = (Math.imul(p.id, 2654435761) + Math.imul(Math.floor(s.t / 60) + 7, 40503)) >>> 0;
   if (roll % 100 >= LIKE_CHANCE) return null;
