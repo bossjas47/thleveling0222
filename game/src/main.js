@@ -2450,7 +2450,7 @@ $("bSet").addEventListener("pointerdown", e => { e.preventDefault(); unlock(); s
 const canCharge = () => !!(act.hero && BL.CHARGE[act.hero.cls] && !act.form);
 { const b = $("bAtk"); let g = null;
   const end = e => { if (!g || e.pointerId !== g.id) return; g = null; input.attack = false; input.charge = false; };
-  b.addEventListener("pointerdown", e => { if (e.button > 0) return; e.preventDefault(); unlock(); if (!act.hero) return; g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, sw: false }; input.attack = true; try { b.setPointerCapture(e.pointerId); } catch { /* บางเครื่องไม่รองรับ */ } });
+  b.addEventListener("pointerdown", e => { if (e.button > 0) return; e.preventDefault(); unlock(); if (!act.hero) return; if (act.tomb > act.now) { input.mashN = (input.mashN || 0) + 1; b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 90); return; } g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, sw: false }; input.attack = true; try { b.setPointerCapture(e.pointerId); } catch { /* บางเครื่องไม่รองรับ */ } });
   b.addEventListener("pointermove", e => {
     if (!g || e.pointerId !== g.id || g.sw) return; const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
     if (dy < -36 && -dy > Math.abs(dx)) { g.sw = true; input.attack = input.charge = false; swapSet(); }
@@ -2464,9 +2464,6 @@ tapBtn("bPot", () => { input.potion = true; });
 $("bDash").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) input.dash = true; });          // แดช
 tapBtn("bMp", () => { input.mana = true; });
 tapBtn("bSplint", () => useSplint());
-{ const b = $("bMash"), up = () => b.classList.remove("hit");      // ติดโลงน้ำแข็ง: ปุ่มใหญ่กลางจอให้กดรัวดิ้นหลุด (กดใหม่ 1 ครั้ง = หลุดเร็วขึ้น)
-  b.addEventListener("pointerdown", e => { e.preventDefault(); input.mashN = (input.mashN || 0) + 1; b.classList.add("hit"); });
-  for (const k of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(k, up); }
 $("bArt").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) { input.art = true; input.aim = mouseAim(); } });
 tapBtn("bRally", () => rallyNow());
 tapBtn("bCmd", () => { cmdOpen = !cmdOpen; cmdAuto = 0; });                   // วงคำสั่งลูกน้อง 7 แบบ
@@ -2586,8 +2583,8 @@ function renderHud() {
     if (inf) skBtn(b, inf, p.nation, lockT, false); }
   setT($("bAtk"), "ic", act.form || "h", v => { $("bAtk").querySelector(".ico").style.backgroundImage = `url(${skillIcon(v === "h" ? "sword" : "claw", v === "h" ? 7 : p.nation)})`; });
   setT($("bPot"), "n", act.bag.potions, v => { $("potn").textContent = v; $("bPot").classList.toggle("lock", !v); });
-  { const on = !!(act.hero && act.tomb > act.now); setT($("bMash"), "show", on ? "flex" : "none", v => { $("bMash").style.display = v; if (v === "none") input.mashN = 0; });
-    if (on) $("bMash").style.setProperty("--t", `${Math.round(100 * Math.min(1, (act.now - act.tombS) / Math.max(0.1, act.tomb - act.tombS)))}%`); }
+  { const on = !!(act.hero && act.tomb > act.now), b = $("bAtk"); setT(b, "mash", on, v => { b.classList.toggle("mash", v); if (!v) { input.mashN = 0; b.classList.remove("hit"); } });      // ติดโลงน้ำแข็ง: ปุ่มตีกลายเป็นปุ่มดิ้น
+    if (on) b.style.setProperty("--t", `${Math.round(100 * Math.min(1, (act.now - act.tombS) / Math.max(0.1, act.tomb - act.tombS)))}%`); }
   { const bb = act.hero ? BD.bodyOf(act.bag) : null, brk = bb ? BD.PART_IDS.filter(k => bb[k] === 1).length : 0; setT($("bSplint"), "s", brk ? `${brk}|${act.bag.sp || 0}|${act.bag.gold >= BD.BODY.splint * PR.feeK(act.bag) ? 1 : 0}` : "", v => { const el = $("bSplint"); el.style.display = v ? "" : "none"; if (v) { const c = BD.BODY.splint * PR.feeK(act.bag), has = act.bag.sp > 0; el.textContent = has ? `กระดูกหัก · แตะเพื่อใส่เฝือก (มี ${act.bag.sp})` : `กระดูกหัก · แตะเพื่อซื้อและใส่เฝือก ${nf(c)} ทอง`; el.classList.toggle("lock", !has && act.bag.gold < c); } }); }
   setT($("bMp"), "n", act.bag.mpots || 0, v => { $("mpn").textContent = v; $("bMp").classList.toggle("lock", !v); });
   setT($("bMp"), "cd", act.mpotCd > 0 ? Math.min(1, act.mpotCd / SK.MPOT_CD).toFixed(2) : "0", v => $("bMp").style.setProperty("--cd", v));      // ยามานาพัก 20 วิ
