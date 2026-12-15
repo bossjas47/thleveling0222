@@ -1,4 +1,5 @@
 // ไอคอนพิกเซล 16×16 ของทั้งเกม วาดด้วย Painter แล้วแปลงเป็นรูปใช้ในปุ่มและแผง
+import { makeIcons, ICON } from "./g5icons.js";
 import { hex } from "../vendor/pixelfx/core/index.js";
 import { paint } from "./art.js";
 
@@ -99,9 +100,31 @@ Object.assign(D, {
 const SP = [C.bone, C.purple, C.wood, C.green, C.ice, C.orange, C.gold];
 SP.forEach((c, i) => { D["s" + i] = p => { p.poly([[8, 1], [13, 6], [11, 14], [5, 14], [3, 6]], C.k); p.poly([[8, 2.5], [12, 6.5], [10.5, 13], [5.5, 13], [4, 6.5]], c); p.poly([[8, 2.5], [8, 13], [5.5, 13], [4, 6.5]], C.white, 0.25); p.px(7, 5, C.white); }; });
 
+// ไอคอนแบบ gonna5 (พิกเซล 12×12 ขอบดำ) สำหรับชื่อที่มีคู่ · ชื่อที่ไม่มีคู่ใช้ภาพเดิมของเกม
+const G5 = {
+  gold: "gold", pop: "pop", food: "food", wood: "wood", stone: "stone", iron: "iron", tools: "tools", arms: "arms",
+  happy: "happy", sad: "angry", troop: "soldier", room: "house", city: "castle", build: "build", people: "pop",
+  army: "squad", diplo: "peace", policy: "crown", trade: "merchantship", path: "road", news: "scroll", world: "map",
+  farm: "farm", forage: "basket", axe: "axe", post: "job", train: "recruit", curse: "curse", pact: "peace", ally: "flag",
+  gift: "gift", tax: "tax", feast: "festival", plague: "plague", drought: "drought", home: "house", heart: "heart",
+  sound: "sound", mute: "mute", time: "sun", rank: "star", crown: "crown", season: "leaf", hold: "castle", glory: "star",
+  road: "road", raid: "bandit", smith: "smithy", quest: "scroll", rel: "heart", caravan: "crate", bread: "food",
+  demolish: "pick", auto: "system", info: "points", ok: "flag", vassal: "crown", up: "points", bag: "crate", move: "step",
+  boss: "war", atk: "war", tech: "plan", office: "hall", water: "rain",
+};
+let g5set = null;
+const g5icon = name => {
+  if (!G5[name] || typeof document === "undefined") return null;
+  if (!g5set) g5set = makeIcons();
+  const rgba = g5set[G5[name]]; if (!rgba) return null;
+  const n = ICON, cv = document.createElement("canvas"); cv.width = cv.height = n * 2;
+  const src = document.createElement("canvas"); src.width = src.height = n; src.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), n, n), 0, 0);
+  const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, n * 2, n * 2);
+  return cv.toDataURL();
+};
 const cache = {};
 export function iconURL(name) {
-  if (!cache[name]) cache[name] = paint(16, 16, D[name] || D.info).toDataURL();
+  if (!cache[name]) cache[name] = g5icon(name) || paint(16, 16, D[name] || D.info).toDataURL();
   return cache[name];
 }
 // แท็ก <img> พร้อมใช้ในข้อความ HTML

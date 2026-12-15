@@ -28,6 +28,7 @@ import { g5, g5Key, g5Hall, g5Site } from "./g5art.js";
 import { wallArt } from "./wallart.js";
 import { FIRE } from "./fire.js";
 import { createJuice } from "./juice.js";
+import { g5ui } from "./g5ui.js";
 import { sysInit, bossBar, sysLevel, sysLow, sysTodo, sysNation, crestUrl } from "./sysui.js";
 setInterval(() => sysNation(typeof me === "number" && me >= 0 && NATIONS[me] ? NATIONS[me].color : null, me), 400);
 import { grand, RELICS as GRELICS, WONDERS, WONDER_PARTS } from "./grand.js";
@@ -207,7 +208,7 @@ function buildTownGround() {
 // ตัวคุมความลื่น: เฟรมช้าต่อเนื่อง ลดความละเอียดจอและจำนวนเอฟเฟกต์ลงทีละขั้น · ลื่นแล้วค่อยคืน
 let perfQ = 0, perfMs = 16, perfT = 0;
 const PERF = [[9, 40, 900, 1], [2, 18, 420, 0.75], [1.5, 9, 200, 0.6]];      // [เพดาน dpr, เอฟเฟกต์สกิลพร้อมกัน, อนุภาค, อัตราเฟรมเอฟเฟกต์]
-const bossEl = sysInit(document.getElementById("stage")); let hudAt = 0, viewPx = 30; try { const v = +localStorage.getItem("seven-view"); if (v >= 18 && v <= 40) viewPx = v; } catch { /* ไม่มีที่เก็บ */ }
+const bossEl = sysInit(document.getElementById("stage")); g5ui(); let hudAt = 0, viewPx = 30; try { const v = +localStorage.getItem("seven-view"); if (v >= 18 && v <= 40) viewPx = v; } catch { /* ไม่มีที่เก็บ */ }
 // มุมมองโหมดผู้กล้า: ขนาดช่องบนจอ (พิกเซล) ยิ่งเล็กยิ่งเห็นกว้าง
 function setView(px) { viewPx = Math.max(18, Math.min(40, Math.round(px))); try { localStorage.setItem("seven-view", viewPx); } catch { /* ไม่มีที่เก็บ */ } const h = act.hero; if (h) { cam.s = viewPx * dpr; cam.x = cv.width / 2 - h.x * cam.s; cam.y = cv.height / 2 - (h.y - 0.6) * cam.s; } }
 let todoN = 0, lvSeen = [0, 0];
@@ -470,7 +471,7 @@ function draw(c) {
     ctx.setLineDash([]);
   }
 
-  ctx.font = `600 ${12 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+  ctx.font = `600 ${12 * dpr}px 'Sarabun',system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
   for (const nat of sim.nations) { if (nat.dormant) continue;
     if (!vis(nat.cx, nat.cy, 4) || !explored(nat.cx, nat.cy)) continue;
     const px = SX(nat.cx + 0.5), py = detail ? SY(nat.cy - 4.5) : SY(nat.cy + 0.5) - 8 * dpr;
@@ -855,7 +856,7 @@ function heroTag(p, A, top) {                      // ร่างของผ�
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
   ctx.fillStyle = "#000"; ctx.fillRect(px - bw / 2 - 1, by - 1, bw + 2, 3 * k + 2);
   ctx.fillStyle = foe ? "#e0432e" : "#5ac86a"; ctx.fillRect(px - bw / 2, by, Math.max(0, bw * Math.min(1, p.rh.hp / p.rh.max)), 3 * k);
-  ctx.font = `600 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)";
+  ctx.font = `600 ${10 * dpr}px 'Sarabun',system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)";
   const t = `${SK.titleOf(p.nation)} ${p.name} ลว.${p.lvl}`; ctx.strokeText(t, px, by - 2); ctx.fillStyle = sim.nations[p.nation].color; ctx.fillText(t, px, by - 2);
 }
 function drawAim(p) {                              // ลากปุ่มสกิลค้างไว้: ลูกศรบนพื้นชี้ทิศที่จะใช้
@@ -874,14 +875,14 @@ function drawHero(p, A) {
   const s = cam.s, px = Math.round(cam.x + p.x * s), py = Math.round(cam.y + p.y * s), sa = fxl.shadeAura(), t = performance.now();
   for (let j = 0; j < 3; j++) { const L = sa.beds[j], q = s * (1.9 + 0.15 * Math.sin(t / 240 + j * 2)) / 44; ctx.globalAlpha = 0.75; ctx.drawImage(L.canvas, px - L.ox * q, py - L.oy * q - s * (0.2 + j * 0.35), L.w * q, L.h * q); }
   ctx.globalAlpha = 1; ctx.save(); ctx.translate(px, py); ctx.scale(1.3, 1.3); ctx.translate(-px, -py); drawHero0(p, A); ctx.restore();
-  ctx.font = `800 ${Math.round(10 * dpr)}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = "#c9b2ff"; const tx = `ราชันย์เงา ${Math.ceil(act.buff.monarch)}`; ctx.strokeText(tx, px, py - s * 3.1); ctx.fillText(tx, px, py - s * 3.1);
+  ctx.font = `800 ${Math.round(10 * dpr)}px 'Sarabun',system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = "#c9b2ff"; const tx = `ราชันย์เงา ${Math.ceil(act.buff.monarch)}`; ctx.strokeText(tx, px, py - s * 3.1); ctx.fillText(tx, px, py - s * 3.1);
 }
 // ร่างลาวา (อัลติอสูรเพลิง): ตัวใหญ่ขึ้น ไอลาวาแดงส้มเต้นรอบตัว
 function drawLava(p, A) {
   const s = cam.s, px = Math.round(cam.x + p.x * s), py = Math.round(cam.y + p.y * s), t = performance.now();
   ctx.fillStyle = `rgba(255,${80 + Math.round(40 * Math.sin(t / 150))},20,${0.3 + 0.1 * Math.sin(t / 110)})`; ctx.beginPath(); ctx.ellipse(px, py - s * 0.9, s * 1.1, s * 1.45, 0, 0, 6.283); ctx.fill();
   ctx.save(); ctx.translate(px, py); ctx.scale(1.35, 1.35); ctx.translate(-px, -py); drawHero0(p, A); ctx.restore();
-  ctx.font = `800 ${Math.round(10 * dpr)}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = "#ffb070"; const tx = `ร่างลาวา ${Math.ceil(act.buff.lava)}`; ctx.strokeText(tx, px, py - s * 3.1); ctx.fillText(tx, px, py - s * 3.1);
+  ctx.font = `800 ${Math.round(10 * dpr)}px 'Sarabun',system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; ctx.fillStyle = "#ffb070"; const tx = `ร่างลาวา ${Math.ceil(act.buff.lava)}`; ctx.strokeText(tx, px, py - s * 3.1); ctx.fillText(tx, px, py - s * 3.1);
 }
 function drawHero0(p, A) {
   const s = cam.s, k = s / 16, now = performance.now(), flip = A.face.x < 0;
@@ -1016,10 +1017,10 @@ function drawMonster(m, ally) {
   const bw = Math.round(18 * s / 16), bx = px - bw / 2, by = py - h - 5 * k;
   ctx.fillStyle = "#000"; ctx.fillRect(bx - 1, by - 1, bw + 2, 3 * k + 2);
   ctx.fillStyle = ally ? (m.tint === "shadow" ? "#8a6ce0" : "#5ac86a") : "#e0432e"; ctx.fillRect(bx, by, Math.max(0, bw * m.hp / m.max), 3 * k);
-  ctx.font = `600 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+  ctx.font = `600 ${10 * dpr}px 'Sarabun',system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
   ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.8)"; const label = ally ? m.name : m.gd ? (m.tint === "shadow" ? `ทหารเงา${MONSTERS[m.kind].name} ลว.${m.lvl}` : `ทหาร${m.title || ""} ลว.${m.lvl}`) : m.wild ? `${MONSTERS[m.kind].name} ลว.${m.lvl}` : `${m.elite ? "จ่าฝูง" : ""}${MONSTERS[m.kind].name} ลว.${m.lvl}`;
   if (!m.ghost && (!ally || act.allies.length <= 10 || m.gen !== undefined)) { ctx.strokeText(label, px, by - 2 * dpr); ctx.fillStyle = m.gen !== undefined ? "#ffd86a" : ally ? "#b9e6a8" : m.wind > 0 ? "#ff8a7a" : "#f1e6cf"; ctx.fillText(label, px, by - 2 * dpr); }   // ทหารเยอะ: ไม่เขียนชื่อทุกตน
-  if (st) { const S = STATUS[st], ty = by - 14 * dpr; ctx.font = `800 ${10 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.strokeText(S.name, px, ty); ctx.fillStyle = S.color; ctx.fillText(S.name, px, ty); }   // สถานะคอมโบ
+  if (st) { const S = STATUS[st], ty = by - 14 * dpr; ctx.font = `800 ${10 * dpr}px 'Sarabun',system-ui,'Noto Sans Thai',sans-serif`; ctx.strokeText(S.name, px, ty); ctx.fillStyle = S.color; ctx.fillText(S.name, px, ty); }   // สถานะคอมโบ
 }
 // แถบพลังชีวิตของคนที่กำลังสู้หรือบาดเจ็บ (สงครามตรง)
 function lifeBar(p) {
@@ -1071,7 +1072,7 @@ function drawCave(c) {
   fxl.tick(frameDt, new Set(), null);
   if (!C.elev) { const g = ctx.createRadialGradient(SX(h0.x), SY(h0.y - 0.5), s * 4, SX(h0.x), SY(h0.y - 0.5), s * 14);       // แสงคบเพลิงรอบตัว (ถ้ำแบบเก่า)
     g.addColorStop(0, "rgba(7,6,11,0)"); g.addColorStop(1, "rgba(7,6,11,.93)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-  ctx.font = `600 ${12 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)";
+  ctx.font = `600 ${12 * dpr}px 'Sarabun',system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)";
   ctx.strokeText("ทางออก", ex, ey - er); ctx.fillStyle = "#bfe0ff"; ctx.fillText("ทางออก", ex, ey - er);
   const boss = act.monsters.find(m => m.beast), t = C.inst && C.inst.spec ? "สนามประลอง · กำลังดูการดวล" : C.inst && C.inst.tag === "arena" ? `สนามประลอง · ${duel && performance.now() < duel.t0 ? `เริ่มใน ${Math.ceil((duel.t0 - performance.now()) / 1000)}` : "สู้!"} · แพ้ไม่ตาย ของไม่ตก` : act.trial ? trialText(act) : `${C.name} ชั้น ${C.floor}${C.theme ? ` (${C.theme})` : ""} · ${C.won ? "ผู้เฝ้าล้มแล้ว" : boss ? "ผู้เฝ้าอยู่สุดลานทางเหนือ" : "ผู้เฝ้ายังไม่กลับมา"}`;
   const mb = $("mine"), cb = $("cave"), ob = mb.style.display === "block" ? mb : cb, ty = Math.max(52, ob.offsetWidth && Math.abs(ob.offsetLeft + ob.offsetWidth / 2 - W / dpr / 2) < ob.offsetWidth / 2 + 120 ? ob.offsetTop + ob.offsetHeight + 6 : 0) * dpr;   // ไม่ให้ชื่อชั้นไปซ่อนหลังปุ่มออก/ขุด
@@ -1452,7 +1453,7 @@ function drawShotsAndTexts() {
     if (sh.kind === "wave") { ctx.beginPath(); ctx.arc(-8 * k, 0, 16 * k, -1.15, 1.15); ctx.strokeStyle = "rgba(120,200,255,.45)"; ctx.lineWidth = 9 * k; ctx.stroke(); ctx.strokeStyle = "#eaf6ff"; ctx.lineWidth = 3 * k; ctx.stroke(); ctx.restore(); continue; }   // คลื่นดาบ
     ctx.drawImage(im, -im.width * k * q / 2, -im.height * k * q / 2, im.width * k * q, im.height * k * q); ctx.restore();
   }
-  ctx.font = `800 ${14 * dpr}px system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 4 * dpr;
+  ctx.font = `800 ${14 * dpr}px 'Sarabun',system-ui,'Noto Sans Thai',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 4 * dpr;
   for (const t of act.texts) {
     const px = cam.x + t.x * s, py = cam.y + (t.y - t.t * 0.9) * s;
     ctx.globalAlpha = Math.min(1, (1.1 - t.t) * 3); ctx.strokeStyle = "rgba(0,0,0,.85)";

@@ -1,0 +1,41 @@
+// หน้าตา UI แบบ gonna5: กรอบพิกเซลหนา สีหินชนวนกับเหล็ก ตัวอักษร Sarabun สีครีม ไฮไลต์ทอง ไม่มีมุมมน
+// ใส่ทับหลังสไตล์เดิมทั้งหมด (index.html และ sysui.js) · สี UI คงที่ไม่ย้อมตามสีเผ่าแล้ว (ตราเผ่ายังใช้สีเผ่า)
+const CSS = `
+:root { --a0:#0e0f12; --a1:#15171b; --a2:#1b1e23; --a3:#2a2e35; --a4:#454b55; --a5:#8a7a4a; --a7:#e8c25a; --a9:#efe6cf;
+  --ink:#efe6cf; --ink2:#a59d8a; --text:#efe6cf; --dim:#a59d8a; --gold:#e8c25a; --good:#8fcf6f; --bad:#e66a5c; --line:#454b55;
+  --p1:#2a2e35; --p2:#2a2e35; --p3:#1b1e23; --hi:#454b55; --lo:#15171b;
+  --s0:#0e0f12; --s1:#15171bf0; --s2:#1b1e23; --s3:#2a2e35; --sl:#454b55; --sc:#e8c25a; --st:#efe6cf; --sd:#a59d8a; --sg:#e8c25a;
+  --u0:#0e0f12; --u1:#2a2e35; --u2:#1b1e23; --u3:#1b1e23; --ul:#15171b; --ul2:#454b55; --ut:#efe6cf; --ud:#a59d8a; --ug:#e8c25a;
+  --g5f:inset 2px 2px 0 #454b55, inset -2px -2px 0 #1f2228; }
+html, body, .ui, button, input, select, textarea { font-family:'Sarabun','Noto Sans Thai',system-ui,sans-serif !important; }
+/* แผงทุกชนิด: กรอบหมึกเข้ม ขอบนูนด้านใน เงาแข็ง */
+header, #ctl, #card, #pickbox, #loginbox, #modebar, #news, #squadbar, #toast, #todo, .alert, #sheet, #hmenu, .skbox {
+  background:#2a2e35 !important; border:2px solid #15171b !important; border-radius:0 !important; box-shadow:var(--g5f), 3px 3px 0 #00000088 !important; }
+#ctl #tabbody, #card dl, .sec, .bcard, .row, .hm-card, .hm-tile { border-radius:0 !important; }
+.bcard, #card dl > div, .chip, .cell { background:#1b1e23 !important; border:2px solid #15171b !important; border-radius:0 !important; box-shadow:inset 1px 1px 0 #2a2e35 !important; }
+/* ปุ่ม: หินชนวนขอบนูน กดแล้วยุบ ปุ่มที่เลือกอยู่ขอบทอง */
+.ui button, button.ui, #ctl button, #card button, #pick button, #news button, #modebar button {
+  background:#2a2e35 !important; color:#efe6cf !important; border:2px solid #15171b !important; border-radius:0 !important;
+  box-shadow:var(--g5f) !important; text-shadow:1px 1px 0 #000 !important; }
+.ui button:active:not(:disabled), #ctl button:active:not(:disabled) { box-shadow:inset 2px 2px 0 #1f2228, inset -2px -2px 0 #3a3f48 !important; transform:translateY(1px); }
+.ui button[aria-pressed="true"], #ctl button[aria-pressed="true"], #pick button[aria-pressed="true"] {
+  background:#3a3f48 !important; color:#e8c25a !important; border-color:#e8c25a !important; box-shadow:inset 2px 2px 0 #5a606b, inset -2px -2px 0 #23262c !important; }
+.ui button.go, button.ui.go { background:#3d5a2a !important; color:#e6f5d0 !important; box-shadow:inset 2px 2px 0 #5f8a44, inset -2px -2px 0 #23361a !important; }
+.ui button.up, button.ui.up { background:#8a6a24 !important; color:#fff1a8 !important; box-shadow:inset 2px 2px 0 #c9993a, inset -2px -2px 0 #4f3a12 !important; }
+.ui button.bad, button.ui.bad { background:#6a2620 !important; color:#ffd9d0 !important; box-shadow:inset 2px 2px 0 #a2453a, inset -2px -2px 0 #3a120e !important; }
+.ui button:disabled, #ctl button:disabled { background:#1b1e23 !important; color:#6a665c !important; box-shadow:none !important; }
+/* แท็บล่าง: ไอคอน 24px คมแบบพิกเซล */
+#ctl #tabs { background:#15171b; gap:4px; padding:4px; }
+#ctl #tabs button img { width:24px !important; height:24px !important; }
+#ctl #tabs button[aria-pressed="true"] { background:#3a3f48 !important; }
+img.ic { image-rendering:pixelated; }
+/* ตัวเลขและหัวข้อ */
+.chip b, .cell b, #hud b { font-variant-numeric:tabular-nums; }
+h2, .sec, #sheettitle { color:#e8c25a !important; letter-spacing:0; }
+.ui small, .ui p { color:#a59d8a; }
+.bdg { border-radius:0 !important; background:#c0463a !important; border:2px solid #15171b !important; }
+`;
+export function g5ui() {
+  if (document.getElementById("g5ui")) return;
+  const st = document.createElement("style"); st.id = "g5ui"; st.textContent = CSS; document.head.appendChild(st);
+}
