@@ -1447,7 +1447,7 @@ console.log("ผ่าน");
   const ACT = await import("../src/action.js"), { generateWorld } = await import("../src/world.js"), { createSim } = await import("../src/sim.js"), { PATHS, CLASSES } = await import("../src/config.js"), SK = await import("../src/skills.js"), { SHOP } = await import("../src/economy.js");
   const ok = (c, m) => { if (!c) throw new Error(m); };
   const s = createSim(generateWorld()), hooks = a => { for (const k of ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"]) a[k] = () => {}; };
-  ok(SK.manaMax({ items: [], eq: {} }, 1) === 140 && Math.abs(SK.manaRegen({ items: [], eq: {} }, 1) - 1.12) < 1e-9 && Math.abs(SK.calmRegen({ items: [], eq: {} }, 1) - 11.2) < 1e-9, "มานาเลเวล 1 ต้องได้หลอด 140 ระหว่างสู้ฟื้น 1.12/วิ พักฟื้น 11.2/วิ");
+  ok(SK.manaMax({ items: [], eq: {} }, 1) === 170 && Math.abs(SK.manaRegen({ items: [], eq: {} }, 1) - 1.162) < 1e-9 && Math.abs(SK.calmRegen({ items: [], eq: {} }, 1) - 13.6) < 1e-9, "มานาเลเวล 1 (ปัญญาพื้นฐาน 10) ต้องได้หลอด 170 ระหว่างสู้ฟื้น 1.162/วิ พักฟื้น 13.6/วิ");
   ok(!PATHS[1].skills.some(k => k.type === "revive") && PATHS[1].skills[1].type === "shspike", "สกิลคืนเงาต้องถูกแทนด้วยหนามเงา");
   ok(PATHS[5].skills[2].type === "firesol" && SHOP.mana && SHOP.mana.flat, "สายไฟต้องมีสกิลอัญเชิญทหารไฟ และร้านมียารีมานา");
   const room = (a, idx) => { ACT.enterCave(a, idx, 30, "ถ้ำ", { tag: "tower", floor: 30, lvl: 20, kinds: ["orc"], boss: { kind: "dgboss", name: "x", hp: 1e7, dmg: 1 } }); for (const m of a.monsters) m.hp = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0 }); };
