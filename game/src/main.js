@@ -27,6 +27,7 @@ import * as EX from "./extra.js";
 import { skyOf, SKY } from "./climate.js";
 import { g5, g5Key, g5Hall, g5Site } from "./g5art.js";
 import { animalSheet, AW, AH, AFOOT, ACOLS } from "./faunaart.js";
+import { ARMY, armyCap, soldiersOf, draftRoom } from "./army.js";
 import { faunaStats, SPECIES, penCap } from "./fauna.js";
 import { wallArt } from "./wallart.js";
 import { FIRE } from "./fire.js";
@@ -3746,6 +3747,7 @@ function activity(p) {
   if (p.sea) { const sh = sim.realm.navy && sim.realm.navy.ships.find(q => q.id === p.sea); return sh ? `ลูกเรือ "${sh.name}" · ${shipState(sh)}` : "อยู่กลางทะเล"; }
   if (p.job === "ship") return p.state === "work" ? "กำลังต่อเรือที่อู่" : "เดินไปอู่ต่อเรือ";
   if (p.state === "sleep") return "นอนหลับ";
+  if (p.sol && !p.atk) return p.patrol ? "ทหารเกณฑ์ · ลาดตระเวนรอบเมือง" : "ทหารเกณฑ์ · ประจำการ";
   if (p.state === "ordered") return "เดินตามคำสั่ง";
   if (ageYears(sim, p) < CFG.ADULT_AGE) return p.state === "gohome" ? "กลับบ้าน" : "เล่นแถวบ้าน";
   switch (p.state) {
@@ -3792,6 +3794,7 @@ function renderCard(force) {
       acts.push({ lab: "คำสั่ง" }, { label: "เดินไป", icon: "move", fn: () => setMode({ type: "move", person: p.id }) });
       if (p.cls && !p.undead) acts.push({ label: "ให้อาวุธ", icon: "smith", fn: () => armDialog(p) });
       const more = [];
+      if (p.sol) more.push({ html: `<b>ปลดประจำการ</b><span>กลับไปเป็นชาวบ้าน ไม่ต้องจ่ายค่าจ้างวันละ ${ARMY.wage} ทอง</span>`, fn: () => order({ type: "discharge", nation: me, person: p.id }, r => done({ ...r, msg: `${p.name} ปลดประจำการแล้ว` })) });
       if (p.cls && !p.undead && !p.mount && !p.shade) more.push({ html: `<b>ขี่ม้า</b><span>ใช้ม้าโตแล้วจากคอกสัตว์ 1 ตัว · เดินเร็วขึ้น 50% โจมตีแรงขึ้น 25%</span>`, fn: () => order({ type: "mount", nation: me, person: p.id }, r => done({ ...r, msg: `${p.name} ขี่ม้าแล้ว เดินเร็วขึ้น 50% โจมตีแรงขึ้น 25%` })) });
       if (p.shade && !p.elite) more.push({ html: "<b>เลื่อนเป็นเงาชั้นยอด</b><span>แก่น 1 ทอง 50 · พลังชีวิตและโจมตี 1.5 เท่า เลเวล +3</span>", fn: () => order({ type: "shadeUp", nation: me, person: p.id }, r => done({ ...r, msg: `${r.name} เป็นเงาชั้นยอดแล้ว พลังชีวิตและโจมตี 1.5 เท่า เลเวล +3` })) });
       more.push({ html: "<b>ตั้งชื่อ</b><span>2 ถึง 18 ตัวอักษร</span>", fn: () => { const nm = window.prompt("ชื่อใหม่ (2 ถึง 18 ตัวอักษร)", p.name); if (nm) order({ type: "rename", nation: me, person: p.id, name: nm }, r => done({ ...r, msg: `เปลี่ยนชื่อเป็น ${r.name}` })); } });
@@ -3817,12 +3820,22 @@ function renderCard(force) {
       acts.push({ label: `อัปเกรดเป็นระดับ ${L + 1}`, icon: "up", cls: "up main", off: why, fn: () => order({ type: "upgrade", nation: me, building: b.id }, r => { toast(r.ok ? `อัปเกรดเป็นระดับ ${r.lv} แล้ว` : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); renderCard(true); }) });
       if (why && !(L === 2 && !knows(mn, "architecture")) && shortfall(mn, c).gold) acts.push({ label: `ซื้อของที่ขาด ${shortfall(mn, c).gold} ทอง แล้วอัปเกรด`, icon: "gold", cls: "up", off: mn.gold < buyTotal(mn, c) && "ทองไม่พอ", fn: () => order({ type: "upgrade", nation: me, building: b.id, buy: true }, r => { toast(r.ok ? `ซื้อของแล้วอัปเกรดเป็นระดับ ${r.lv}` : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); renderCard(true); }) });
     }
+    if (mineB && b.type === "camp") {
+      const mn = sim.nations[me], n = soldiersOf(sim, mn).length, cap = armyCap(sim, mn), room = draftRoom(sim, mn), why = room ? "" : n >= cap ? "ค่ายเต็ม" : "เกินครึ่งของผู้ใหญ่";
+      const go = (cmd, msg) => order({ ...cmd, nation: me }, r => { toast(r.ok ? msg(r) : r.error, r.ok ? "good" : "bad"); renderCard(true); });
+      acts.push({ lab: `ทหารเกณฑ์ ${n}/${cap} คน · ค่าจ้างวันละ ${n * ARMY.wage} ทอง` },
+        { label: "เกณฑ์ 1 คน", icon: "army", cls: "go", off: why, fn: () => go({ type: "draft", k: 1 }, r => `เกณฑ์ทหารแล้ว รวม ${r.total} คน`) },
+        { label: "เกณฑ์ 5 คน", icon: "army", cls: "go", off: why, fn: () => go({ type: "draft", k: 5 }, r => `เกณฑ์ทหาร ${r.n} คน รวม ${r.total} คน`) },
+        { label: "ปลด 1 คน", icon: "pop", off: !n && "ยังไม่มีทหาร", fn: () => go({ type: "discharge", k: 1 }, r => `ปลดทหารแล้ว เหลือ ${r.total} คน`) },
+        { label: "ปลดทั้งหมด", icon: "pop", cls: "bad sm", off: !n && "ยังไม่มีทหาร", fn: () => go({ type: "discharge", k: 60 }, r => `ปลดทหาร ${r.n} คนกลับไปทำงาน`) },
+        { seg: [{ label: "รับอาสาสมัคร", icon: "happy", pressed: mn.volunteer !== false, fn: () => go({ type: "volunteer", on: mn.volunteer === false }, r => r.on ? "เปิดรับอาสาสมัคร: เมืองมีสุขและคลังพอจ่ายจะมีคนมาสมัครเอง" : "ปิดรับอาสาสมัครแล้ว") }] });
+    }
     if (mineB && b.type === "workshop") acts.push({ lab: "โรงช่างผลิต" }, { seg: Object.keys(MAKES).map(k => ({ label: MAKES[k], icon: "build", pressed: (b.make || "cloth") === k, fn: () => order({ type: "make", nation: me, building: b.id, make: k }, r => { toast(r.ok ? `เปลี่ยนเป็นผลิต${r.name}แล้ว` : r.error, r.ok ? "good" : "bad"); renderCard(true); }) })) });
     if (mineB && b.town) acts.push({ lab: "เมืองรองผลิต" }, { seg: Object.keys(TOWN_SPECS).map(k => ({ label: `${TOWN_SPECS[k].name} ${TOWN_SPECS[k].amt * lv(b)}/วัน`, icon: k, pressed: b.spec === k, fn: () => order({ type: "townSpec", nation: me, building: b.id, spec: k }, r => { toast(r.ok ? `เมืองรองเน้น${TOWN_SPECS[k].name} คาราวานจะขนของกลับเมืองหลวงทุกวัน` : r.error, r.ok ? "good" : "bad"); renderCard(true); }) })) });
     if (mineB && (b.type === "port" || b.type === "shipyard")) shipActs(b, acts);
     if (mineB && (b.broken || b.hp !== undefined)) acts.push({ label: b.broken ? "ซ่อม (ฟรี)" : "ซ่อมให้เต็ม (ฟรี)", icon: "build", cls: "go main", fn: () => order({ type: "repair", nation: me, building: b.id }, r => { toast(r.ok ? "ซ่อมเสร็จ กลับมาใช้งานได้แล้ว" : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); renderCard(); }) });
     if (mineB) acts.push({ label: "รื้อ", icon: "demolish", cls: "bad sm", fn: () => choose(`รื้อ${name}?`, "ได้ของคืนครึ่งราคา", [{ html: "<b>รื้อเลย</b>", cls: "bad", fn: () => order({ type: "demolish", nation: me, building: b.id }, r => { toast(r.ok ? "รื้อแล้ว" : r.error, r.ok ? "good" : "bad"); sel = null; renderCard(); }) }], () => {}) });
-    html += `<div class="acts" data-key="b${b.id}:${lv(b)}:${mineB && (b.type === "port" || b.type === "shipyard") ? shipsOf(sim, me).map(q => q.id + q.st + q.auto + (q.guard || 0)).join(",") + sim.nations[me].troops + ((sim.nations[me].iron || 0) >= 20) + (sim.nations[me].wood >= 50) + (sim.nations[me].wood >= 120) : ""}:${b.spec || ""}${b.make || ""}:${why}:${b.broken ? 1 : 0}${b.hp !== undefined ? 1 : 0}"></div>`;
+    html += `<div class="acts" data-key="b${b.id}:${lv(b)}:${b.type === "camp" && mineB ? (sim.nations[me].sol || 0) + "v" + (sim.nations[me].volunteer !== false) + draftRoom(sim, sim.nations[me]) : ""}:${mineB && (b.type === "port" || b.type === "shipyard") ? shipsOf(sim, me).map(q => q.id + q.st + q.auto + (q.guard || 0)).join(",") + sim.nations[me].troops + ((sim.nations[me].iron || 0) >= 20) + (sim.nations[me].wood >= 50) + (sim.nations[me].wood >= 120) : ""}:${b.spec || ""}${b.make || ""}:${why}:${b.broken ? 1 : 0}${b.hp !== undefined ? 1 : 0}"></div>`;
   } else {
     const nat = sim.nations[sel.id];
     const count = t => sim.buildings.filter(b => b.nation === nat.id && b.type === t).length;

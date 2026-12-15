@@ -39,7 +39,7 @@ export const offersTo = (s, id) => (s.realm.dip ? s.realm.dip.offers.filter(o =>
 export const offerFrom = (s, a, b, kind) => (s.realm.dip ? s.realm.dip.offers.find(o => o[0] === a && o[1] === b && o[2] === kind) : undefined);
 export const denounced = (s, a, b) => !!(s.realm.dip && s.realm.dip.den.some(d => d[0] === a && d[1] === b && d[2] > s.t));
 export const atWar = (s, a, b) => s.beasts.some(q => !q.gone && !q.world && ((q.from === a && q.target === b) || (q.from === b && q.target === a)));
-export const strength = n => (n.glory || 0) + n.troops * 10;
+export const strength = n => (n.glory || 0) + n.troops * 10 + (n.sol || 0) * 4;      // ทหารเกณฑ์ (army.js) นับด้วย
 
 // จดที่มาของความสัมพันธ์ (society.js relate เรียกเมื่อมีเหตุผลแนบมา) รวมเหตุเดียวกันเข้าด้วยกัน เก็บไว้ 6 วันล่าสุด
 export function noteWhy(s, a, b, d, why) {

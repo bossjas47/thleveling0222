@@ -43,6 +43,7 @@ import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirt
 import { payBlock, buyShort, aiCanBuy, refundOf, blockSite, siteBlocked, clearBlocks, BLOCK_DAYS } from "./treasury.js";
 import { NAVAL, stepNavy, dailyNavy, navalCommand, shipJob, shipWork, hasPort, seaAttack } from "./naval.js";
 import { dailyRoads } from "./airoads.js";
+import { stepArmy, dailyArmy, soldierJob, armyCommand } from "./army.js";
 import { FAUNA, stepFauna, dailyFauna, wantHerd, wantHunt, herdJob, huntJob, faunaDone, penArrive, leadStep } from "./fauna.js";
 
 const DAY = CFG.DAY;
@@ -153,7 +154,7 @@ function addPerson(s, nation, x, y, sex, born, mother, father) {
     carry: null, rate: 1, fixed: null, order: -1, hunger: 0, home: -1, mood: 60, trait: Math.floor(rand(s) * TRAITS.length),
     mother, father, spouse: 0, pregnantUntil: 0, alive: true, cause: "",
     // ช่องเสริมประกาศไว้ครบทุกคนตามลำดับเดียวกัน: ทุกคนมีรูปแบบข้อมูลเดียวกัน ตัวจำลองจึงอ่านค่าได้เร็ว (undefined ไม่ถูกบันทึกลงเซฟ)
-    thirst: undefined, hr: undefined, rsv: undefined, wl: undefined, acc: undefined, glad: undefined, eve: undefined, plaza: undefined, fireB: undefined, sick: undefined, inc: undefined, plg: undefined, imm: undefined, sea: undefined, ani: undefined,
+    thirst: undefined, hr: undefined, rsv: undefined, wl: undefined, acc: undefined, glad: undefined, eve: undefined, plaza: undefined, fireB: undefined, sick: undefined, inc: undefined, plg: undefined, imm: undefined, sea: undefined, ani: undefined, sol: undefined, solP: undefined,
   };
   s.people.push(p);
   return p;
@@ -373,6 +374,7 @@ function chooseJob(s, p, season) {
   if (p.carry) { if (!goTo(s, p, dropTile(s, p), "return")) p.wait = 30; return; }
 
   if (p.sick > s.t) { if (hyp(p.x - (homeTile(s, p) % s.world.n) - 0.5, p.y - ((homeTile(s, p) / s.world.n) | 0) - 0.5) > 2 && goTo(s, p, homeTile(s, p), "stroll", 1500)) return; p.wait = 120; return; }      // ป่วย พักอยู่บ้าน
+  if (p.sol) { soldierJob(s, API, p, nat); return; }      // ทหารเกณฑ์ไม่ทำงานของชาวบ้าน (army.js)
   // ผู้บุกรุกค้างอยู่ใกล้เมือง: คนที่ผู้เล่นกำหนดงานไว้ทำงานต่อ ที่เหลือผลัดกันออกไปรับมือทีละหนึ่งในสาม (พลังป้องกันเมืองนับทุกคนอยู่แล้ว ไม่ขึ้นกับการเดินไปยืน)
   // เดิมทุกคนที่มีอาชีพวนไปหาผู้บุกรุกไม่หยุดจนกว่ามันจะตายหรือครบ 2 วัน เลยไม่มีใครตัดไม้ ทำไร่ หรือก่อสร้าง
   if (!p.fixed && (brave(p) || (p.id + Math.floor(s.t / 240)) % 3 === 0) && defendJob(s, p, nat)) return;      // นิสัยกล้าหาญ: ออกรับมือทุกรอบ
@@ -775,7 +777,7 @@ function daily(s) {
       }
     }
   }
-  dailySites(s); dailyWall(s, API, startSite, mendB); dailyFauna(s, API); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyForest(s, API); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); dailyRoads(s, API); dailyNavy(s); assignHomes(s);
+  dailySites(s); dailyWall(s, API, startSite, mendB); dailyFauna(s, API); dailyArmy(s, API); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyForest(s, API); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); dailyRoads(s, API); dailyNavy(s); assignHomes(s);
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
@@ -831,6 +833,7 @@ export function step(s) {
   if (s.t % PLAGUE.every === 15) stepPlague(s, API);
   if (s.t % NAVAL.every === 0) stepNavy(s, API);     // เรือ (naval.js)      // โรคระบาดรายคน (plague.js)
   if (s.t % 20 === 0) stepFauna(s);
+  if (s.t % 30 === 0) stepArmy(s);
   if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepHunters(s, API); stepGrand(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }
@@ -1057,7 +1060,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return navalCommand(s, nat, cmd, API) || hunterCommand(s, nat, cmd, API) || runeCommand(s, nat, cmd) || seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || requestCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return armyCommand(s, nat, cmd, API) || navalCommand(s, nat, cmd, API) || hunterCommand(s, nat, cmd, API) || runeCommand(s, nat, cmd) || seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || requestCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 const BEAST_EL = { fire: 1, frost: 1, venom: 1, shock: 1, dark: 1 };

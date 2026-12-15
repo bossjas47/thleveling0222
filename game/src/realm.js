@@ -54,7 +54,7 @@ export const UPGRADABLE = { house: 1, farm: 1, store: 1, camp: 1, quarry: 1, min
 // รวม lvMul ของอาคารชนิดหนึ่งของประเทศ (อาคารที่พังไม่นับ)
 export const lvSum = (s, nat, type, f = lvMul) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type && !b.broken) k += f(b); return k; };
 export const lvTop = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type && !b.broken && lv(b) > k) k = lv(b); return k; };
-export const UPTEXT = { house: "อยู่ได้เพิ่ม 2 คน", farm: "ผลผลิต +25%", store: "เก็บของเพิ่มชนิดละ 100", camp: "เก็บหน่วยพิเศษได้เพิ่ม 1", quarry: "ผลิต +50%", mine: "ผลิต +50%", smith: "ผลิต +50%", healer: "ผลิต +50%", well: "รองรับเพิ่ม 10 คน", wall: "ทนขึ้นและกันการล้อมได้มากขึ้น", bakery: "ผลิต +50%", academy: "แต้มวิจัย +50%",
+export const UPTEXT = { house: "อยู่ได้เพิ่ม 2 คน", farm: "ผลผลิต +25%", store: "เก็บของเพิ่มชนิดละ 100", camp: "เก็บหน่วยพิเศษได้เพิ่ม 1 · เกณฑ์ทหารได้เพิ่ม 4 คน · ค่ายโตเป็นป้อมหินที่ขั้น 3", quarry: "ผลิต +50%", mine: "ผลิต +50%", smith: "ผลิต +50%", healer: "ผลิต +50%", well: "รองรับเพิ่ม 10 คน", wall: "ทนขึ้นและกันการล้อมได้มากขึ้น", bakery: "ผลิต +50%", academy: "แต้มวิจัย +50%",
   market: "เปิดเส้นทางการค้าได้เพิ่ม 1 เส้น · ขั้น 3 ได้ดอกเบี้ยทองในคลัง", tower: "ยิงแรงขึ้น 30 และทนขึ้น", siege: "เครื่องยิงหินทนและแรงขึ้น 50%", temple: "ความสุขเพิ่มอีก 3", port: "ประมงได้เพิ่ม 50%", tavern: "ความสุขเพิ่มอีก 3", sawmill: "ไม้เพิ่ม 50%", dojo: "นักสู้โจมตีแรงขึ้น 15% และฝึกได้เพิ่มวันละ 1 คน", monument: "ความสุขเพิ่มอีก 3", ranch: "เลี้ยงสัตว์ได้เพิ่ม 6 ตัว", stable: "มีม้าได้เพิ่ม 3 ตัว", workshop: "ผลิตเพิ่ม 50%" };
 
 /* ---------- ระดับเมือง 5 ขั้น (แทนยศบารมีกับภารกิจอัตโนมัติ 22 ข้อเดิม) ----------
