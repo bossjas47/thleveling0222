@@ -181,7 +181,8 @@ function landing(stopAt) {
   ok(x.h === y.h && x.j === y.j && x.t === y.t, "ยกพลขึ้นบกสองรอบได้ผลเท่ากันทุกบิต"); }
 
 // 8) AI: มีอู่และของพอ ต่อเรือรบ 1 ลำ เฝ้าน่านน้ำ · แก้แค้นเมืองที่มีรั้วด้วยการยกพลขึ้นบก
-{ const { s } = setup(), a = s.nations[A], b = s.nations[B]; a.autoBuild = true;
+{ const { s } = setup(), a = s.nations[A], b = s.nations[B]; a.autoBuild = true; for (const o of s.nations) o.roadAuto = false;      // ถนนอัตโนมัติ (airoads.js) ไม่เกี่ยวกับเทสนี้ ปิดไว้ให้ลำดับเหตุการณ์คงที่
+ 
   const YEAR = DAY * CFG.DAYS_PER_SEASON * 4;      // เมืองใหญ่พอมีลูกเรือ (AI ต่อเรือรบเมื่อมีผู้ใหญ่ 14 คนขึ้นไป): ให้เด็กโตเป็นผู้ใหญ่
   const feedAI = () => { rich(a); a.troops = Math.max(a.troops, 4); let ad = s.people.filter(p => p.alive && p.nation === A && (s.t - p.born) / YEAR >= CFG.ADULT_AGE).length; for (const p of s.people) if (ad < 18 && p.alive && p.nation === A && (s.t - p.born) / YEAR < CFG.ADULT_AGE) { p.born = s.t - 22 * YEAR; ad++; } for (const q of shipsOf(s, A)) if (q.st === "build" && q.prog < NAVAL.kinds[q.kind].work - 5) q.prog = NAVAL.kinds[q.kind].work - 5; };
   let ws = null; run(s, 14 * DAY, () => { feedAI(); ws = shipsOf(s, A).find(q => q.kind === "warship" && q.st !== "build"); return !!ws; });
