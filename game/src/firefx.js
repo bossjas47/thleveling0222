@@ -261,7 +261,7 @@ export const fdrop = {
 
 /* ---------------- มังกรเพลิงสวรรค์ ---------------- */
 // หัวมังกรหันขวาที่ (x, y): แผงคอไฟ เขาโค้งไปหลัง ปากอ้าเห็นไฟในคอ เขี้ยว ตาขาว หนวดยาวพลิ้ว
-function dragonHead(p, x, y, t, N, al, S = 1.4) {
+function dragonHead(p, x, y, t, N, al, S = 1.9) {
   const O = F[0], Q = pts => pts.map(([a, b]) => [x + a * S, y + b * S]);
   for (let k = 0; k < 4; k++) flameBlade(p, x - 8 * S, y + (-5 + k * 3) * S, -0.92, -0.42 + k * 0.2, (24 + k * 3 + N(6, 40 + k) * 4) * S, 4.5 * S, N(3, 50 + k) * 4, N, 60 + k, H, LAYERS, 0.6, 1.6);   // แผงคอ
   const horn = (bx, by, s, c) => { p.poly(Q([[bx + 1, by + 1], [bx - 10, by - 6 * s], [bx - 24, by - 10 * s], [bx - 15, by - 4 * s], [bx - 5, by]]), O, al); p.poly(Q([[bx, by], [bx - 10, by - 5 * s], [bx - 21, by - 8.5 * s], [bx - 7, by - 1.5 * s]]), c, al); };
@@ -274,13 +274,13 @@ function dragonHead(p, x, y, t, N, al, S = 1.4) {
   p.poly(Q(top), F[3], al); p.poly(Q([[-9, -7], [-1, -10], [8, -8], [20, -5], [10, -3.5], [-6, -2]]), F[5], al); p.poly(Q([[-4, -9], [6, -8.5], [16, -6], [6, -6]]), F[7], al);
   for (const sx of [12, 17, 22]) { p.poly(Q([[sx, -1], [sx + 2, -1], [sx + 1, 2.2]]), WHITE, al); p.poly(Q([[sx - 2, 4.5], [sx, 4.5], [sx - 1, 1.8]]), F[8], al); }   // เขี้ยว
   const ex = x + 5 * S, ey = y - 5.5 * S;                                                             // ตาเรืองขาว คิ้วเข้ม
-  p.line(ex - 3, ey - 2, ex + 4, ey - 1, O, al); p.rect(ex - 1, ey - 1, 4, 2, WHITE, al); p.dot(ex + 2, ey - 0.5, F[1], al); p.glow(ex + 1, ey, 8, WHITE, 0.7 * al);
+  p.poly([[ex - 4 * S, ey - 2.2 * S], [ex + 3 * S, ey - 1.6 * S], [ex + 3 * S, ey - 0.9 * S], [ex - 3 * S, ey - 1.2 * S]], O, al); p.poly([[ex - 2 * S, ey - 0.8 * S], [ex + 2.6 * S, ey - 0.6 * S], [ex + 1.6 * S, ey + 0.9 * S], [ex - 1.6 * S, ey + 0.5 * S]], WHITE, al); p.rect(ex + 0.6 * S, ey - 0.4 * S, 2, 2, F[1], al); p.glow(ex, ey, 10, WHITE, 0.75 * al);
   p.dot(x + 24 * S, y - 3.5 * S, O, al);                                                             // รูจมูก
   for (const [sy, s] of [[-3, -1], [3, 1]]) { const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push([x + (24 - u * 44) * S, y + (sy + s * u * 11) * S + Math.sin(t * 12 - u * 6) * 3 * u]); } p.polyline(pts, F[7], al); }   // หนวด
 }
 
 export const fdragon = {
-  meta: { name: "Celestial fire dragon", size: [360, 170], origin: [18, 88], duration: 1.9, loop: false, fps: 30, options: { seed: 61, len: 256 } },
+  meta: { name: "Celestial fire dragon", size: [400, 200], origin: [18, 104], duration: 1.9, loop: false, fps: 30, options: { seed: 61, len: 256 } },
   create(o) {
     const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 256, 48, 300), TRAV = 0.5, SEG = 44, GAP = 4.6, S = R.int(0, 999);
     const ps = pf(R), lights = new Lights();
@@ -310,7 +310,7 @@ export const fdragon = {
         // ลำตัว: จุดตามแนวจากหางมาคอ ใหญ่ขึ้นใกล้หัว วาดทีละชั้น ขอบแดงเข้ม → ส้ม → ทอง → แกนขาว ให้ต่อกันเป็นท่อไฟ
         const pts = [];
         for (let i = SEG - 1; i >= 0; i--) { const x = hx - 10 - i * GAP; if (x < -4) continue; const u = i / SEG, gone = clamp(dis * 1.6 - u * 0.8, 0, 1); if (gone >= 1) continue;
-          pts.push({ x, y: yAt(x, t) + Math.sin(t * 16 - i * 0.5) * 1.5 * u, r: (3 + 8.5 * Math.pow(1 - u, 0.8)) * (1 - gone), u, i }); }
+          pts.push({ x, y: yAt(x, t) + Math.sin(t * 16 - i * 0.5) * 1.5 * u, r: (3 + 10 * Math.pow(1 - u, 0.8)) * (1 - gone), u, i }); }
         for (const [lay, kr, dy] of [[0, 1.15, 0], [1, 1, 0], [3, 0.82, -0.12], [5, 0.6, -0.2], [7, 0.32, -0.25]]) for (const q of pts) if (q.r * kr > 0.5) solid(p, q.x, q.y + q.r * dy, q.r * kr + (lay ? 0 : 1.5), F[lay === 0 ? 0 : lay === 1 ? 2 : lay]);
         for (const q of pts) {
           if (q.i % 3 === 0) flameTongue(p, q.x, q.y - q.r * 0.7, (5 + 9 * (1 - q.u)) * (0.75 + 0.35 * N(7, q.i)), 2.4 + 1.6 * (1 - q.u), -6 - 4 * (1 - q.u), N, S + q.i, H, LAYERS, 0.5, 1.3);   // ครีบไฟบนหลัง ลู่ไปหลัง
