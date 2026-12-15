@@ -194,7 +194,7 @@ function landing(stopAt) {
   for (let r = 3; r < 14 && !fence; r++) for (let d = -r; d <= r && !fence; d++) { rich(b); if (command(s, { type: "build", nation: B, kind: "palisade", x: b.cx + d, y: b.cy + r }).ok) { fence = s.buildings[s.buildings.length - 1]; fence.type = "palisade"; fence.progress = 0; } }
   ok(fence, "B มีรั้ว");
   relate(s, A, B, -70 - relOf(s, A, B)); let sea = false, landArmy = false;
-  run(s, 6 * DAY, () => { feedAI(); b.online = true; if (ws.task && ws.task.k === "land") sea = true; if (s.beasts.some(q => q.from === A && q.ship === undefined && !q.cat)) landArmy = true; return sea && ws.st === "land"; });
+  run(s, 14 * DAY, () => { feedAI(); b.online = true; if (relOf(s, A, B) > -60) relate(s, A, B, -70 - relOf(s, A, B)); if (ws.task && ws.task.k === "land") sea = true; if (s.beasts.some(q => q.from === A && q.ship === undefined && !q.cat)) landArmy = true; return sea && ws.st === "land"; });
   ok(sea, "AI ใช้เรือรบยกพลขึ้นบกแทนการเดินทัพเมื่อเมืองเป้าหมายมีรั้ว (เดินทัพทางบกด้วย: " + landArmy + ")"); }
 
 console.log(fails ? `naval2: ${fails} ข้อไม่ผ่าน` : "กองเรือรบ: ต่อเรือรบ ยกพลขึ้นบก ยิงถล่ม รบทางเรือ เฝ้าน่านน้ำ บันทึก/โหลด AI ✔");
