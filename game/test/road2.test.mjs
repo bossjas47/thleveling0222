@@ -16,7 +16,7 @@ const days = (s, d, rich) => { for (let k = 0; k < d; k++) { if (rich) for (cons
   ok(!roadOn(nat), "ประเทศผู้เล่นเริ่มแบบปิด");
   ok(roadOn(s.nations[nid === 0 ? 1 : 0]), "ประเทศ AI เปิดเอง");
   for (const o of s.nations) if (o.id !== nid) o.roadAuto = false;
-  days(s, 4, true); ok(nat.pop >= ROADS.minPop && roadsOf(s) === 0, "ปิดอยู่ไม่วางถนน " + roadsOf(s));
+  const r0 = roadsOf(s); days(s, 4, true); ok(nat.pop >= ROADS.minPop && roadsOf(s) === r0, "ปิดอยู่ไม่วางถนนเพิ่ม " + r0 + " → " + roadsOf(s));
   ok(command(s, { type: "policy", nation: nid, roadAuto: true }).ok && roadOn(nat), "เปิดถนนเองได้");
   days(s, 2, true);
   const r1 = roadsOf(s); ok(r1 > 0 && nat.roadP && nat.roadP.n >= 1, "วางถนนช่วงแรกแล้ว " + r1);
