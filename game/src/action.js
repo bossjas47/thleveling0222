@@ -841,6 +841,9 @@ function soulKill(a, m) {
 // บอสเกต: เศษบอส (B ขึ้นไป) และโอกาสดรอปอาวุธตำนาน (A/S)
 function legDrop(a, p, I) {
   const h = H(a.bag), sh = shardOf(I.rank | 0, I.red); if (sh) { h.shard = (h.shard || 0) + sh; say(a, p.x, p.y - 2.4, `เศษบอส +${sh}`, "#ffb08a"); }
+  // ผลึกใต้พิภพ (อัปร่างตื่นพลัง) และขนนกฟ้า (อัปพาหนะ): บอสเกตทุกระดับ E-D 1 · C-B 2 · A-S 3 · เกตแดง ×2
+  const ex = (1 + ((I.rank | 0) >> 1)) * (I.red ? 2 : 1); h.crys = (h.crys || 0) + ex; h.feather = (h.feather || 0) + ex;
+  say(a, p.x, p.y - 1.8, `ผลึกใต้พิภพ +${ex} · ขนนกฟ้า +${ex}`, "#b8d8ff");
   const id = rollLegend(a.rand, I.rank | 0); if (!id) return;
   for (const it of makeLegend(id, a.nextId, Math.max(1, p.lvl))) { a.nextId++; if (a.bag.items.length < 40) give(a, it); }
   say(a, p.x, p.y - 3, "อาวุธตำนาน!", "#ffb23a"); a.events.push({ type: "levelup", x: p.x, y: p.y });
