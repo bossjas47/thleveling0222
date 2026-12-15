@@ -954,3 +954,209 @@ export const kaura = {
     };
   },
 };
+
+// ---------- เขี้ยวอันทาเรส (v4): เพลิงทำลายล้างดำม่วงของราชามังกร ----------
+//   afang = ฟันโค้งเขี้ยวดำ (หันตามทิศ) · abeam = เปลวไฟดำเป็นแนวตรง (o.len) · awing = ปีกมังกรกางตีลมรอบตัว
+//   adoom = ตามังกรดำเหนือหัว + คลื่นทำลายล้าง · apill = เสาเพลิงดำที่เป้า · amark1..5 / aburn = ลูปบนตัวศัตรู
+export const ANT = ["#0a0410", "#22082e", "#4a0f52", "#7a1c78", "#b02e9a", "#e050b0", "#ff9ad8", "#ffe0f4", "#ffffff"];
+const AN = ANT.map(hex), ANG = hex("#c040ff");
+
+function antTongue(p, x, y, h, w, sway, al) {
+  const tip = [x + sway, y - h];
+  p.poly([[x - w, y], [x - w * 0.5 + sway * 0.4, y - h * 0.55], tip, [x + w * 0.5 + sway * 0.5, y - h * 0.5], [x + w, y]], AN[4], al);
+  p.poly([[x - w * 0.7, y], [x - w * 0.2 + sway * 0.3, y - h * 0.5], [x + sway * 0.6, y - h * 0.85], [x + w * 0.7, y]], AN[2], al);
+  p.poly([[x - w * 0.4, y], [x + sway * 0.4, y - h * 0.5], [x + w * 0.4, y]], AN[0], al);
+  p.dot(tip[0], tip[1], AN[6], al);
+}
+
+export const afang = {
+  meta: { name: "Antares fang", size: [84, 80], origin: [20, 40], duration: 0.6, loop: false, fps: 30, options: { seed: 157 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, sparks: [WHITE, AN[7], AN[6], AN[5]] }), lights = new Lights();
+    lights.add(20, 0, 34, ANG, 0.6, 0.3);
+    for (let k = 0; k < 14; k++) { const a = R.range(-1.3, 1.3), v = R.range(70, 190); ps.spawn(P.SPARK, 22, 0, Math.cos(a) * v, Math.sin(a) * v - 20, R.range(0.2, 0.45)); }
+    for (let k = 0; k < 5; k++) ps.spawn(P.VAPOUR, 18 + R.range(-8, 8), R.range(-8, 8), R.range(-10, 20), R.range(-30, -10), R.range(0.4, 0.6), AN[2], R.range(4, 7));
+    const wisps = Array.from({ length: 6 }, (_, i) => ({ a: -1.1 + i * 0.44, h: R.range(6, 11), ph: R.range(0, TAU) }));
+    let t = 0;
+    return {
+      update(dt) { t += dt; ps.update(dt); lights.update(dt); },
+      draw(p) {
+        const u = ease.outExpo(clamp(t / 0.07, 0, 1)), fa = clamp(1 - (t - 0.1) / 0.3, 0, 1), a0 = -1.25, a1 = a0 + 2.5 * u, cx = -6, r = 28;
+        if (fa > 0) {
+          crescent(p, cx, 0, r, a0, a1, 9 * fa + 1, [t < 0.1 ? WHITE : AN[7], AN[5], AN[3], AN[1]], fa);
+          for (let i = 0; i < 5; i++) { const a = a0 + 0.35 + i * 0.45; if (a > a1) break; const w = 9 * fa + 1, bx = cx + Math.cos(a) * (r - w * 0.9), by = Math.sin(a) * (r - w * 0.9), tx = cx + Math.cos(a) * (r - w - 6), ty = Math.sin(a) * (r - w - 6), nx = -Math.sin(a) * 2, ny = Math.cos(a) * 2;
+            p.tri(bx - nx, by - ny, bx + nx, by + ny, tx, ty, AN[7], fa); }       // เขี้ยวด้านใน
+          p.glowLine(cx + Math.cos(a0) * r, Math.sin(a0) * r, cx + Math.cos(a1) * r, Math.sin(a1) * r, 6, ANG, 0.25 * fa);
+        }
+        const wf = clamp(1 - (t - 0.15) / 0.4, 0, 1);
+        if (t > 0.1 && wf > 0) for (const q of wisps) antTongue(p, cx + Math.cos(q.a) * r, Math.sin(q.a) * r, q.h * wf, 2.5, Math.sin(t * 12 + q.ph) * 2, 1);
+        const g = clamp(1 - (t - 0.05) / 0.15, 0, 1); if (t > 0.05 && g > 0) p.poly(star(22, 0, 1, 4 + 9 * g, 4, 0.4), WHITE, g);
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+export const abeam = {
+  meta: { name: "Flames of destruction", size: [140, 70], origin: [10, 40], duration: 0.9, loop: false, fps: 30, options: { seed: 163, len: 88 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 88, 16, 125), ps = new Particles({ rng: R, sparks: [AN[7], AN[6], AN[5]] }), lights = new Lights();
+    lights.add(L * 0.5, 0, 60, ANG, 0.7, 0.5);
+    const fl = Array.from({ length: Math.round(L / 7) }, (_, i) => ({ x: 6 + i * 7 + R.range(-2, 2), h: R.range(8, 16), ph: R.range(0, TAU), w: R.range(3, 4.5) }));
+    for (let k = 0; k < 10; k++) ps.spawn(P.VAPOUR, R.range(0, L), R.range(-4, 4), R.range(-10, 10), R.range(-30, -10), R.range(0.5, 0.8), AN[2], R.range(4, 8));
+    let t = 0, tip = false;
+    return {
+      update(dt) {
+        t += dt; ps.update(dt); lights.update(dt);
+        if (!tip && t >= 0.08) { tip = true; for (let k = 0; k < 16; k++) { const a = R.range(-1.1, 1.1), v = R.range(80, 220); ps.spawn(P.SPARK, L, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.2, 0.45)); } }
+        if (t < 0.5 && R.next() < dt * 40) ps.spawn(P.SPARK, R.range(0, L * Math.min(1, t / 0.08)), R.range(-3, 3), R.range(-20, 40), R.range(-80, -30), R.range(0.25, 0.5));
+      },
+      draw(p) {
+        const x = L * ease.outExpo(clamp(t / 0.08, 0, 1)), fa = clamp(1 - (t - 0.2) / 0.5, 0, 1), w = (6 + 2 * Math.sin(t * 30)) * fa;
+        if (fa > 0) {
+          const wave = (s, k) => { const pts = []; for (let i = 0; i <= 16; i++) { const u = i / 16; pts.push([u * x, s * (k * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.4)))) + Math.sin(u * 14 - t * 40) * 1.2]); } return pts; };
+          const band = (k, c) => { const top = wave(-1, k), bot = wave(1, k).reverse(); p.poly(top.concat([[x + k * 0.8, 0]], bot), c, 1); };
+          p.glowLine(0, 0, x, 0, 12, ANG, 0.3 * fa);
+          band(w + 3, AN[4]); band(w + 1.5, AN[2]); band(w * 0.55, AN[0]); p.line(0, 0, x, 0, t < 0.12 ? WHITE : AN[5], 1);
+          for (const q of fl) if (q.x < x) antTongue(p, q.x, -w * 0.6, q.h * fa * (0.7 + 0.3 * Math.sin(t * 18 + q.ph)), q.w, Math.sin(t * 10 + q.ph) * 2, 1);
+          if (tip) { const g = clamp(1 - (t - 0.08) / 0.2, 0, 1); if (g > 0) { p.glow(x, 0, 14, AN[6], 0.7 * g); p.poly(star(x, 0, 1.5, 5 + 10 * g, 6, 0.3), WHITE, g); } }
+        }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// ปีกค้างคาวมังกร: โคนที่ (x,y) กางไปทาง s (−1 ซ้าย, 1 ขวา) · e = 0..1 การกาง
+function wing(p, x, y, s, e, al) {
+  const tips = [[30, -26], [42, -10], [38, 6], [26, 14]].map(([dx, dy]) => [x + s * dx * e, y + dy * e - 4 * (1 - e)]);
+  const arm = [x + s * 16 * e, y - 22 * e];
+  const mem = [[x, y]]; for (let i = 0; i < tips.length; i++) { mem.push(tips[i]); if (i < tips.length - 1) { const a = tips[i], b = tips[i + 1]; mem.push([(a[0] + b[0]) / 2 - s * 4 * e, (a[1] + b[1]) / 2 + 1]); } }
+  mem.push([x + s * 6 * e, y + 8 * e]);
+  p.poly(mem, AN[1], al); p.poly(mem.map(([u, v]) => [x + (u - x) * 0.8, y + (v - y) * 0.8]), AN[2], al);
+  p.line(x, y, arm[0], arm[1], AN[4], al); for (const tp of tips) p.line(arm[0], arm[1], tp[0], tp[1], AN[3], al);
+  p.tri(arm[0] - 1.5, arm[1], arm[0] + 1.5, arm[1], arm[0] + s * 2, arm[1] - 5, AN[6], al);
+}
+
+export const awing = {
+  meta: { name: "Dragon king wings", size: [200, 130], origin: [100, 80], duration: 0.9, loop: false, fps: 30, options: { seed: 167 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, ground: () => 14 }), lights = new Lights(), FLAP = 0.16;
+    lights.add(0, -16, 50, ANG, 0.5, 0.5);
+    let t = 0, gust = false;
+    return {
+      update(dt) {
+        t += dt; ps.update(dt); lights.update(dt);
+        if (!gust && t >= FLAP) { gust = true; for (let k = 0; k < 20; k++) { const a = R.range(0, TAU); ps.spawn(P.DUST, Math.cos(a) * 14, Math.sin(a) * 6 + 6, Math.cos(a) * R.range(90, 170), Math.sin(a) * R.range(30, 60), R.range(0.4, 0.7), AN[2], R.range(3, 6)); }
+          for (let k = 0; k < 16; k++) { const a = R.range(0, TAU), v = R.range(100, 200); ps.spawn(P.SPARK, Math.cos(a) * 10, -10 + Math.sin(a) * 5, Math.cos(a) * v, Math.sin(a) * v * 0.5 - 30, R.range(0.25, 0.5), AN[R.int(5, 7)]); } }
+      },
+      draw(p) {
+        const e = t < FLAP ? ease.outBack(clamp(t / FLAP, 0, 1)) : 1 - 0.35 * ease.outQuart(clamp((t - FLAP) / 0.12, 0, 1)), wf = clamp(1 - (t - 0.45) / 0.35, 0, 1);
+        if (wf > 0) { const wy = -22, sc = Math.min(1.25, e) * (0.6 + 0.4 * wf); wing(p, -3, wy, -1, sc, 1); wing(p, 3, wy, 1, sc, 1); }
+        for (let k = 0; k < 2; k++) {                      // คลื่นลมสองชั้นขยายรอบตัว (วงรีบนพื้น)
+          const g = t - FLAP - k * 0.08, u = ease.outQuart(clamp(g / 0.4, 0, 1)), fa = clamp(1 - g / 0.5, 0, 1); if (g <= 0 || fa <= 0) continue;
+          const rx = 12 + 78 * u, ry = rx * 0.42;
+          for (let i = 0; i < 90; i++) { const a = i * TAU / 90; p.dot(Math.cos(a) * rx, Math.sin(a) * ry, i % 3 ? AN[4] : AN[6], fa); p.dot(Math.cos(a) * (rx - 2), Math.sin(a) * (ry - 1), AN[2], fa); }
+          for (let i = 0; i < 10; i++) { const a = i * TAU / 10 + k * 0.3 + t * 2; p.line(Math.cos(a) * (rx - 10), Math.sin(a) * (ry - 4), Math.cos(a + 0.25) * rx, Math.sin(a + 0.25) * ry, AN[5], fa); }
+        }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+export const adoom = {
+  meta: { name: "King of destruction", size: [220, 200], origin: [110, 120], duration: 1.3, loop: false, fps: 30, options: { seed: 173 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, ground: () => 20, sparks: [WHITE, AN[7], AN[6], AN[5]] }), lights = new Lights(), OPEN = 0.3;
+    lights.add(0, -52, 50, ANG, 0.6, 0.5);
+    let t = 0, wave = false;
+    return {
+      update(dt) {
+        t += dt; ps.update(dt); lights.update(dt);
+        if (t < OPEN && R.next() < dt * 60) { const a = R.range(0, TAU), d = R.range(40, 60); ps.spawn(P.SPARK, Math.cos(a) * d, -52 + Math.sin(a) * d, -Math.cos(a) * 140, -Math.sin(a) * 140, 0.3, AN[R.int(4, 7)]); }   // พลังดูดเข้าหาตา
+        if (!wave && t >= OPEN) { wave = true; lights.add(0, -10, 100, ANG, 1, 0.6); lights.add(0, -46, 30, WHITE, 1, 0.15);
+          for (let k = 0; k < 40; k++) { const a = R.range(0, TAU), v = R.range(140, 300); ps.spawn(P.SPARK, 0, -6, Math.cos(a) * v, Math.sin(a) * v * 0.45 - 30, R.range(0.35, 0.7)); }
+          for (let k = 0; k < 10; k++) ps.spawn(P.VAPOUR, R.range(-40, 40), R.range(-10, 10), R.range(-40, 40), R.range(-40, -10), R.range(0.7, 1.1), AN[1], R.range(8, 13)); }
+      },
+      draw(p) {
+        const op = ease.outQuart(clamp(t / OPEN, 0, 1)), ef = clamp(1 - (t - 0.7) / 0.5, 0, 1), ey = -52;
+        if (ef > 0) {                                   // ตามังกรดำ: ดวงดำ ขอบม่วงชมพู ม่านตาแดงเรียวเปิดขึ้น
+          const R0 = 22 * op * (0.8 + 0.2 * ef);
+          p.disc(0, ey, R0 + 3, AN[4], 1); p.disc(0, ey, R0 + 1, AN[1], 1); p.disc(0, ey, R0 * 0.75, AN[0], 1);
+          const lh = R0 * 0.9 * op, lw = 3 + 2 * Math.sin(t * 20);
+          p.poly([[0, ey - lh], [lw, ey], [0, ey + lh], [-lw, ey]], hex("#ff2a4a"), 1); p.poly([[0, ey - lh * 0.7], [lw * 0.4, ey], [0, ey + lh * 0.7], [-lw * 0.4, ey]], hex("#ffd0a0"), 1);
+          p.glowRing(0, ey, R0 + 3, 4, ANG, 0.35 * ef);
+          for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + t * 1.5; antTongue(p, Math.cos(a) * (R0 + 2), ey + Math.sin(a) * (R0 + 2) + 2, 7 * op * ef, 2.5, Math.sin(t * 10 + i) * 2, 1); }
+        }
+        if (wave) {
+          const g = t - OPEN, f = clamp(1 - g / 0.1, 0, 1); if (f > 0) { p.glow(0, -10, 50, AN[6], 0.8 * f); p.line(0, ey + 20, 0, -6, WHITE, f); p.line(1, ey + 20, 1, -6, AN[6], f); }
+          for (let k = 0; k < 3; k++) { const e = g - k * 0.07, u = ease.outQuart(clamp(e / 0.5, 0, 1)), fa = clamp(1 - e / 0.65, 0, 1); if (e <= 0 || fa <= 0) continue;
+            const rx = 10 + 98 * u, ry = rx * 0.42;
+            for (let i = 0; i < 110; i++) { const a = i * TAU / 110; p.dot(Math.cos(a) * rx, Math.sin(a) * ry, k === 0 ? (i % 3 ? AN[5] : AN[7]) : AN[3], fa); p.dot(Math.cos(a) * (rx - 2), Math.sin(a) * (ry - 1), AN[1], fa); } }
+        }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+export const apill = {
+  meta: { name: "Destruction pillar", size: [90, 160], origin: [45, 136], duration: 0.9, loop: false, fps: 30, options: { seed: 179 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, ground: () => 10, sparks: [WHITE, AN[7], AN[6], AN[5]] }), lights = new Lights();
+    lights.add(0, -40, 50, ANG, 0.8, 0.5); lights.add(0, -10, 16, WHITE, 1, 0.12);
+    for (let k = 0; k < 22; k++) { const a = -Math.PI / 2 + R.range(-0.5, 0.5), v = R.range(120, 300); ps.spawn(P.SPARK, R.range(-8, 8), -4, Math.cos(a) * v, Math.sin(a) * v, R.range(0.3, 0.7)); }
+    for (let k = 0; k < 6; k++) ps.spawn(P.VAPOUR, R.range(-12, 12), R.range(-60, -10), R.range(-15, 15), R.range(-40, -15), R.range(0.6, 0.9), AN[1], R.range(6, 10));
+    const tg = Array.from({ length: 7 }, (_, i) => ({ x: -12 + i * 4, h: R.range(20, 34), ph: R.range(0, TAU) }));
+    let t = 0;
+    return {
+      update(dt) { t += dt; ps.update(dt); lights.update(dt); },
+      draw(p) {
+        const u = ease.outExpo(clamp(t / 0.08, 0, 1)), fa = clamp(1 - (t - 0.15) / 0.55, 0, 1), H = 110 * u * (0.4 + 0.6 * fa), W = 14 * (0.5 + 0.5 * fa);
+        const f = clamp(1 - t / 0.1, 0, 1); if (f > 0) p.glow(0, -30, 30, WHITE, 0.8 * f);
+        if (fa > 0) {
+          const col = (w, c) => p.poly([[-w, 0], [-w * 0.8, -H * 0.6], [-w * 0.3, -H], [w * 0.3, -H * 0.95], [w * 0.8, -H * 0.55], [w, 0]], c, 1);
+          col(W + 3, AN[4]); col(W + 1, AN[2]); col(W * 0.55, AN[0]); p.line(0, -2, 0, -H * 0.9, t < 0.12 ? WHITE : AN[5], 1);
+          for (const q of tg) antTongue(p, q.x, 0, q.h * fa * (0.7 + 0.3 * Math.sin(t * 16 + q.ph)), 3.5, Math.sin(t * 10 + q.ph) * 2, 1);
+          for (let i = 0; i < 40; i++) { const a = i * TAU / 40, r = 14 + 14 * u; p.dot(Math.cos(a) * r, Math.sin(a) * r * 0.42, i % 3 ? AN[4] : AN[6], fa); }
+        }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// ตราทำลาย (ลูป) n ชั้น: เพชรรูนดำเหนือหัว เม็ดตราเรียงโค้ง · ครบ 5 ชั้นเรืองแสงเต้น
+const markMod = n => ({
+  meta: { name: `Destruction mark ${n}`, size: [40, 30], origin: [20, 46], duration: 1, loop: true, fps: 20, options: {} },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = (t % 1) * TAU, y = -38 + Math.sin(ph) * 1, full = n >= 5, c = full ? AN[6] : AN[5];
+        if (full) p.glow(0, y, 9, ANG, 0.35 + 0.15 * Math.sin(ph * 2));
+        p.poly([[0, y - 5], [4, y], [0, y + 5], [-4, y]], AN[1], 1); p.poly([[0, y - 3.5], [2.5, y], [0, y + 3.5], [-2.5, y]], full ? AN[5] : AN[3], 1); p.dot(0, y, full ? WHITE : AN[6], 1);
+        for (let i = 0; i < 5; i++) { const a = Math.PI + (i + 0.5) * Math.PI / 5, x = Math.cos(a) * 9, yy = y + 3 + Math.sin(a) * -5 + 6; p.dot(x, yy, i < n ? c : AN[1], 1); p.dot(x + 1, yy, i < n ? c : AN[1], 1); }
+      },
+    };
+  },
+});
+export const amark1 = markMod(1), amark2 = markMod(2), amark3 = markMod(3), amark4 = markMod(4), amark5 = markMod(5);
+
+export const aburn = {
+  meta: { name: "Destruction burn", size: [44, 50], origin: [22, 40], duration: 1.2, loop: true, fps: 20, options: {} },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = (t % 1.2) / 1.2 * TAU;
+        p.glow(0, -8, 12, ANG, 0.2);
+        for (let k = 0; k < 3; k++) antTongue(p, -7 + k * 7, -3 - (k === 1 ? 7 : 1), 11 + 3 * Math.sin(ph * 2 + k * 2), 4, Math.sin(ph * 3 + k) * 1.5, 1);
+        for (let k = 0; k < 4; k++) { const u = ((t / 1.2) * 2 + k / 4) % 1; p.dot(-6 + k * 4 + Math.sin(u * TAU + k) * 2, -10 - u * 18, u < 0.5 ? AN[6] : AN[4], 1 - u); }
+      },
+    };
+  },
+};

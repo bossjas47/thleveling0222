@@ -1019,7 +1019,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -1203,7 +1203,8 @@ function drawSwordFx() {
   const pl = act.ss && act.ss.pl; if (pl && act.hero) put(fxl.loop("planted"), pl.x, pl.y + 0.15);
   let pz = null; for (const m of act.monsters) if (m.hp > 0 && m.pzT > act.now) { pz = pz || fxl.loop("para"); put(pz, m.x, m.y); }
   for (const m of act.monsters) if (m.hp > 0) { if (m.kbT > act.now && m.bleed > 0) put(fxl.loop("kburn"), m.x, m.y); if (m.fearT > act.now) put(fxl.loop("kfear"), m.x, m.y); }   // ไฟมังกร / กลัวมังกร
-  if (act.ss && act.ss.kw >= 80) put(fxl.loop("kaura"), act.hero.x, act.hero.y);   // โทสะมังกรใกล้เต็ม
+  if (act.ss && act.ss.kw >= 80) put(fxl.loop("kaura"), act.hero.x, act.hero.y);
+  for (const m of act.monsters) if (m.hp > 0) { if (m.abT > act.now && m.bleed > 0) put(fxl.loop("aburn"), m.x, m.y); if (m.amT > act.now && m.am > 0) put(fxl.loop("amark" + Math.min(5, m.am)), m.x, m.y); }   // เพลิงทำลาย / ตราทำลาย (เขี้ยวอันทาเรส)   // โทสะมังกรใกล้เต็ม
   if (act.ss && (act.ss.lc >= 100 || (act.ss.fm === "v2" && act.ss.fT > act.now))) put(fxl.loop("lcharged"), act.hero.x, act.hero.y);   // ประจุอัสนีเต็ม
   for (const m of act.monsters) if (m.hp > 0 && m.dbT > act.now && m.bleed > 0) put(fxl.loop("dburn"), m.x, m.y);   // เพลิงทมิฬ (มีดคู่ราชาปีศาจ)
   if (act.ss && ((act.ss.rs >= 6 && act.ss.rsT > act.now) || (act.ss.fm === "s3" && act.ss.fT > act.now))) put(fxl.loop("dtwin"), act.hero.x, act.hero.y);   // แรงสอดประสานเต็ม
@@ -4250,6 +4251,7 @@ function frameBody(now) {
       if (e.type === "blast") juice.blast(e.x, e.y, e.size || 1, e.el || act.el);
       else if (e.type === "kkill" || e.type === "kkillx") hitStop(e.type === "kkillx" ? 0.11 : 0.06);
       else if (e.type === "dxburst") hitStop(0.1);
+      else if (e.type === "apill" && e.size >= 1) hitStop(0.05);
       else if (e.type === "hit") { juice.hit(e.x, e.y, e.ang, e.el, e.crit); if (e.crit && e.own) hitStop(0.045); }
       else if (e.type === "poof") { if (e.kill) { juice.kill(e.x, e.y, e.ang, e.el, e.kill > 1); if (e.own && e.kill > 1) hitStop(0.09); } else juice.poof(e.x, e.y); }
       else if (e.type === "levelup") juice.levelup(e.x, e.y);

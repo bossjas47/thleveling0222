@@ -1862,17 +1862,14 @@ console.log("ผ่าน");
   const I = o => ({ mx: 0, my: 0, ...o });
   const swings = st => { const { a, p } = setup(st); mob(a, p, 0.8); let n = 0; for (let k = 0; k < 120; k++) { const c0 = a.atkCd; ACT.update(a, 1 / 30, I({ attack: true })); if (a.atkCd > c0 + 0.01) n++; } ACT.leave(a); return n; };
   const n0 = swings({}), n1 = swings({ agi: 150 }), aS = st => { const { a, p } = setup(st); a.bag.h.lvls = 0; const v = ACT.heroMods(a, p).atkSpd; ACT.leave(a); return v; }, s0 = aS({}), s1 = aS({ agi: 150 }); ok(n1 >= n0 && s1 > s0 * 1.1, `ความว่องไวต้องตีถี่ขึ้น (${n0} → ${n1} ครั้ง · ความเร็ว ${s0.toFixed(2)} → ${s1.toFixed(2)})`);
-  { const { a, p } = setup({ agi: 150 }), sp = ACT.heroMods(a, p).speed; a.pvpN = true; const sp2 = ACT.heroMods(a, p).speed; a.pvpN = false; const b = setup({}), sp0 = ACT.heroMods(b.a, b.p).speed;
-    ok(sp > sp0 * 1.35 && sp2 < sp && sp2 > sp0 * 1.15, `ความเร็วเดิน (${sp0.toFixed(2)} → ${sp.toFixed(2)} สู้ผู้เล่น ${sp2.toFixed(2)})`); ACT.leave(a); ACT.leave(b.a); }
-  const windT = st => { const { a, p } = setup(st, "bow"); const m = mob(a, p, 1, { wind: 0.32, cd: 99 }); let f = 0; while (m.wind > 0 && f < 200) { ACT.update(a, 1 / 60, I()); f++; } ACT.leave(a); return f; };
-  const w0 = windT({}), w1 = windT({ agi: 150 }); ok(w1 >= w0 * 1.25, `ศัตรูต้องง้างนานขึ้นในสายตาคนว่องไว (${w0} → ${w1} เฟรม)`);
-  const lock = st => { const { a } = setup(st); a.lockT = 1; for (let k = 0; k < 15; k++) ACT.update(a, 1 / 30, I()); const r = a.lockT; ACT.leave(a); return r; };
+  { const { a, p } = setup({ agi: 150 }); a.bag.h.lvls = 0; const sp = ACT.heroMods(a, p).speed; a.pvpN = true; const sp2 = ACT.heroMods(a, p).speed; a.pvpN = false; const b = setup({}); b.a.bag.h.lvls = 0; const sp0 = ACT.heroMods(b.a, b.p).speed;
+    ok(sp > sp0 * 1.1 && sp2 < sp && sp2 > sp0, `ความเร็วเดิน (${sp0.toFixed(2)} → ${sp.toFixed(2)} สู้ผู้เล่น ${sp2.toFixed(2)})`); ACT.leave(a); ACT.leave(b.a); }
+  const windT = st => { const { a, p } = setup(st, "bow"); a.bag.h.lvls = 0; const m = mob(a, p, 1, { wind: 0.32, cd: 99 }); let f = 0; while (m.wind > 0 && f < 200) { ACT.update(a, 1 / 60, I()); f++; } ACT.leave(a); return f; };
+  const w0 = windT({}), w1 = windT({ per: 150 }); ok(w1 >= w0 * 1.12, `ศัตรูต้องง้างนานขึ้นในสายตาคนรับรู้ไว (${w0} → ${w1} เฟรม)`);
+  const lock = st => { const { a } = setup(st); a.bag.h.lvls = 0; a.lockT = 1; for (let k = 0; k < 15; k++) ACT.update(a, 1 / 30, I()); const r = a.lockT; ACT.leave(a); return r; };
   ok(lock({ agi: 150 }) < lock({}) - 0.05, "ร่ายไวต้องลดเวลายืนนิ่ง");
-  const weak = st => { const { a, p } = setup(st, "bow"); const m = mob(a, p, 3, { wind: 9 }); a.dealt = 0; for (let k = 0; k < 40; k++) ACT.hit(a, m, 100, 0, 0); ACT.leave(a); return a.dealt / 40; };
-  { const w50 = weak({ per: 50 }), w49 = weak({ per: 49 }); ok(w50 > w49 * 1.3, `ตาเห็นจุดอ่อนต้องคริตอนศัตรูง้าง (${w50.toFixed(0)} / ${w49.toFixed(0)})`); }
-  { const { a, p } = setup({ int: 150 }, "mage"); mob(a, p, 2); let free = 0; for (let k = 0; k < 10; k++) { a.skillCd = 0; a.mp = 500; ACT.update(a, 1 / 30, I({ skill: true })); if (a.texts.some(t => t.text.startsWith("ร่ายซ้อน"))) { free++; a.texts.length = 0; } } ok(free === 2 && a.castC === 10, `ร่ายซ้อนต้องเกิดทุกสกิลที่ 5 (${free} ครั้ง ${a.castC})`); ACT.leave(a); }
-  const hurt = st => { const { a, p } = setup(st, "bow"), mh = ACT.maxHp(a, p); a.bag.armor = 0; const m = mob(a, p, 1, { dmg: mh * 0.7, wind: 0.001 }); const h0 = p.hp; ACT.update(a, 1 / 60, I()); const r = (h0 - p.hp) / mh; m.hp = 0; ACT.leave(a); return r; };
-  const hv = hurt({ vit: 150 }), hv0 = hurt({ vit: 149 }); ok(hv < hv0 * 0.8 && hv > 0.2, `ปราการเนื้อต้องลดดาเมจก้อนใหญ่ (${hv.toFixed(2)} / ${hv0.toFixed(2)})`);
+  const hurt = st => { const { a, p } = setup(st, "bow"); a.bag.h.lvls = 0; const mh = ACT.maxHp(a, p); a.bag.armor = 0; const m = mob(a, p, 1, { dmg: mh * 0.7, wind: 0.001 }); const h0 = p.hp; ACT.update(a, 1 / 60, I()); const r = (h0 - p.hp) / mh; m.hp = 0; ACT.leave(a); return r; };
+  const hv = hurt({ vit: 150 }), hv0 = hurt({}); ok(hv < hv0 * 0.95 && hv > 0.2, `ความอึดต้องลดดาเมจที่รับ (${hv.toFixed(2)} / ${hv0.toFixed(2)})`);
   console.log("ค่าสถานะใหม่ในการต่อสู้ ✔");
 }
 

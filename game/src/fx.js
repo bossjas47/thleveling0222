@@ -141,6 +141,8 @@ const ACTION = {
   lslash: { mod: SWX.lslash, lift: -6, fps: 30, k: 0.76, flipY: 1 }, lbeam: { mod: SWX.lbeam, lift: -6, fps: 30, k: 1.82, flipY: 1 }, lbolt: { mod: SWX.lbolt, lift: 0, fps: 30, k: 1.82 }, lchain: { mod: SWX.lchain, lift: 0, fps: 30, k: 1.82 },
   kfang: { mod: SWX.kfang, lift: -6, fps: 30, k: 0.87, flipY: 1 }, kbreath: { mod: fireBreath, lift: 0, fps: 30, k: 0.24, end: 0.85, fadeIn: 0.1, opts: { palette: SWX.DRAGON, spread: 0.3 } },
   kroar: { mod: SWX.kroar, lift: 0, fps: 30, k: 1.82 }, kdragon: { mod: SWX.kdragon, lift: 0, fps: 30, k: 1.82 }, dxburst: { mod: SWX.dxburst, lift: 0, fps: 30, k: 1.82 },
+  afang: { mod: SWX.afang, lift: -6, fps: 30, k: 0.87, flipY: 1 }, abeam: { mod: SWX.abeam, lift: -6, fps: 30, k: 1.82, flipY: 1 },
+  awing: { mod: SWX.awing, lift: 0, fps: 30, k: 1.82 }, adoom: { mod: SWX.adoom, lift: 0, fps: 30, k: 1.82 }, apill: { mod: SWX.apill, lift: 0, fps: 30, k: 1.82 },
   trap: { mod: rootSnare, lift: 0, fps: 30, k: 0.8, speed: 2.2, skip: 0.1, end: 2.4 },
 };
 // หินรูนบอส: วงเวทสีประจำหินของบอสแต่ละตัว (เหตุการณ์ rune_<id>)
