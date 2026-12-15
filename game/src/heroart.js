@@ -149,6 +149,14 @@ export function buildHeroArt(nations) {
   if (!monsters.demonemp) {                   // จักรพรรดิอสูรโลหิต (อีเวนต์บอสโลก): ใช้ภาพของตัวเองถ้ามี ไม่งั้นยืมอัศวินสีเลือดไปก่อน
     if (BEASTS.demonemp) { const img = buildBeast("demonemp"), [w, h] = BEASTS.demonemp; monsters.demonemp = { img, white: whiteOf(img), shadow: shadowify(img), w, h }; } else monsters.demonemp = monsters.bloodknight;
   }
+  // ลิ่มน้ำแข็ง: ก้อนผลึกแหลมขนาดกลาง ปลายชี้ขวา ท้ายแตกเป็นแฉก
+  shots.shard = paint(28, 13, p => {
+    const D = hex("#1c4a7a"), M = hex("#3f8fd0"), L = hex("#8fd0f4"), W = hex("#e6f8ff");
+    p.tri(1, 3, 12, 0, 12, 13, D); p.tri(12, 0, 28, 6.5, 12, 13, D); p.tri(0, 9, 9, 6, 9, 12, D);
+    p.tri(3, 4, 12, 1.5, 12, 11.5, M); p.tri(12, 1.5, 26, 6.5, 12, 11.5, M);
+    p.tri(6, 4, 13, 2.5, 13, 6.5, L); p.tri(13, 2.5, 25, 6.3, 13, 6.5, L);
+    p.rect(9, 4, 9, 1, W); p.rect(18, 5, 4, 1, W); p.px(25, 6, hex("#ffffff")); p.px(26, 6, hex("#ffffff")); p.px(5, 5, L); p.px(4, 9, M);
+  });
   shots.lance = paint(16, 5, p => { p.rect(0, 2, 12, 1, hex("#a4d8f4")); p.tri(10, 0, 16, 2.5, 10, 5, hex("#e0f6ff")); p.rect(2, 1, 8, 3, hex("#5aa8d8"), 0.6); p.px(14, 2, hex("#ffffff")); });
   shots.fireball = paint(13, 9, p => { p.circle(8, 4.5, 4.3, hex("#c8281e")); p.circle(8.5, 4.5, 3.1, hex("#ff8a2a")); p.circle(9, 4.5, 1.8, hex("#ffe26b")); p.px(2, 4, hex("#ff8a2a")); p.px(0, 3, hex("#c8281e")); p.px(3, 6, hex("#c8281e")); p.px(1, 5, hex("#f2561d")); });
   const dragon = buildBeast("dragon"), were = nations.map(n => buildBeast("were", n.color));      // ร่างแปลง: มังกร และอสูร (สีผ้าคาดเอวตามประเทศ)

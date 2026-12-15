@@ -988,6 +988,22 @@ const shoot = (a, ang, dmg, c, kind, cx) => a.shots.push({ x: a.hero.x, y: a.her
 // ท่าเปิดร่างตื่นพลังประจำสาย
 // แช่แข็ง: บอสและผู้เฝ้าติดสั้นกว่าปกติ จะได้ไม่ถูกล็อกจนขยับไม่ได้
 let FZ = 1;                                          // ตัวคูณเวลาแช่แข็งของผู้เล่นเครื่องนี้ (หัวใจเหมันต์ 1) ตั้งทุกเฟรม
+// ลิ่มน้ำแข็ง (สกิล 2 เอลฟ์น้ำแข็ง): slot = [ถอยหลัง, เยื้องข้าง] ของแต่ละก้อน · order = ลำดับยิง (กลางก่อน)
+export const SHARD = { n: 5, range: 12, speed: 26, form: 0.5, gap: 0.085, dmg: 1.12, brk: 0.25, leg: 0.5, arm: 0.7, slot: [[0.7, -1.5], [1.15, -0.8], [1.35, 0], [1.15, 0.8], [0.7, 1.5]], order: [3, 1, 0, 2, 4] };
+// กระดูกหัก: ผู้เล่นอื่นส่งไปให้เครื่องเขาตัดสิน (หายด้วยเฝือก) · มอนขาหักเดินช้าลงครึ่งหนึ่ง แขนหักตีเบาลง 30% ไม่หายเอง · บอสกันได้
+function boneBreak(a, m, ch) {
+  if (!(m.hp > 0) || m.pyl || !(a.rand() < ch)) return;
+  if (m.pvp) { m.pvpBrk = (m.pvpBrk || 0) + 1; say(a, m.x, m.y - 2.4, "กระดูกหัก!", "#9fe8ff", 2); return; }
+  if (m.inst || m.beast || BOSSY[m.kind]) { say(a, m.x, m.y - 2.4, "บอสต้านทาน", "#b9b4d8"); return; }
+  if (a.rand() < 0.5) { if (m.legB) return; m.legB = 1; say(a, m.x, m.y - 2.4, "ขาหัก!", "#9fe8ff", 2); }
+  else { if (m.armB) return; m.armB = 1; m.dmg *= SHARD.arm; say(a, m.x, m.y - 2.4, "แขนหัก!", "#9fe8ff", 2); }
+  a.events.push({ type: "crit", x: m.x, y: m.y - 0.4, ang: 0 });
+}
+// โดนลิ่มน้ำแข็งของผู้เล่นอื่น: สุ่มแขนขา 1 ส่วน ถ้ายังปกติอยู่ก็หัก
+export function breakBone(a) {
+  const p = a.hero; if (!p || !p.alive || !a.fat) return; const b = BD.bodyOf(a.bag), k = BD.PART_IDS[Math.floor(a.rand() * 4) % 4];
+  if (b[k] !== 0) return; b[k] = 1; say(a, p.x, p.y - 2.6, `${BD.PARTS[k]}หัก!`, "#ff6a5a", 2); if (a.onBody) a.onBody({ part: k, lv: 1 });
+}
 function freeze(m, t) { if (m.pvp || m.pyl) return; m.frozen = Math.max(m.frozen || 0, t * FZ * (BOSSY[m.kind] || m.beast || m.inst ? 0.4 : 1)); }
 // ชุดเครื่องมือที่ส่งให้ตำราเผ่า (book.js) ใช้สร้างผลของท่าใหม่โดยไม่ต้องแก้ไฟล์นี้
 const isBoss = m => !!(m.inst || BOSSY[m.kind] || (m.beast && (m.beast.world || m.beast.dg !== undefined)));
@@ -1273,7 +1289,12 @@ function pathSkill(a, i) {
       const u = { sum: "golem", kind: "golem", name: `โกเลมน้ำแข็ง ขั้น ${L}`, max: Math.round(d.hp * HARD_HP * (1 + 0.4 * (gl - 1)) * (1 + 0.05 * lvl)), dmg: d.dmg * HARD_DMG * (1 + 0.3 * (gl - 1)) * (1 + 0.03 * lvl), speed: d.speed + 1.4, tint: null };      // โตตามเลเวลผู้กล้า (เดิมไม่โตเลย)
       a.army.push(u); const al = fieldUnit(a, u, p.x + fx * 1.5, p.y + fy * 1.5); ev("spikes", al.x, al.y, 2); say(a, al.x, al.y - 2.4, "โกเลมน้ำแข็งตื่น", "#a4d8f4"); break;
     }
-    case "lance": for (const [o, k] of [[0, 2.6], [-0.28, 1.5], [0.28, 1.5]]) a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(dir + o) * 18, vy: Math.sin(dir + o) * 18, life: 0.6, dmg: base * k, splash: 0, kind: "lance", pierce: new Set(), freeze: 2.5 }); break;
+    case "lance": {                                   // ลิ่มน้ำแข็ง: เสกก้อนน้ำแข็งแหลม 5 ก้อนลอยหลังตัว แล้วยิงทีละก้อน ไกล 12 ช่อง · โดนแล้ว 25% ต่อก้อนกระดูกหัก
+      const tx = tgt ? tgt.x : p.x + fx * SHARD.range, ty = tgt ? tgt.y - 0.4 : p.y - 0.4 + fy * SHARD.range;
+      for (let k = 0; k < SHARD.n; k++) { const [b, l] = SHARD.slot[k], ox = -fx * b - fy * l, oy = -fy * b + fx * l - (1.5 - Math.abs(l)) * 0.5;
+        a.shots.push({ x: p.x + ox, y: p.y - 0.4 + oy, vx: 0, vy: 0, life: 9, dmg: base * SHARD.dmg, splash: 0, kind: "shard", hold: SHARD.form + SHARD.order[k] * SHARD.gap, h0: SHARD.form + SHARD.order[k] * SHARD.gap, ox, oy, ang: dir, tg: tgt || null, tx, ty, brk: SHARD.brk }); }
+      ev("frost", p.x - fx * 0.9, p.y - 0.9, 1.1);
+      break; }
     case "blizzard": { const zx = tgt ? tgt.x : p.x + fx * 2.5, zy = tgt ? tgt.y : p.y + fy * 2.5; zone("frost", zx, zy, 5, 8, base * 0.6, { slow: true, chill: 1 }); for (const m of a.monsters) if (Math.hypot(m.x - zx, m.y - zy) < 5 * rk) freeze(m, 1.5); ev("nova", zx, zy, 5); ev("spikes", zx, zy, 3); break; }
     case "bridge": a.buff.bridge = 12; a.buff.icearmor = 12; sweep(a, p.x, p.y, 6, base * 1.5); for (const m of a.monsters) if (Math.hypot(m.x - p.x, m.y - p.y) < 6 * rk) freeze(m, 3); ev("nova", p.x, p.y, 6); break;
     /* ---------- ไฟ ---------- */
@@ -1727,7 +1748,7 @@ function tryCast(a, i) {
 const NO_ECHO = { execute: 1, swap: 1, firesol: 1, devour: 1, leap: 1, hiveswap: 1, twin: 1, wolfking: 1, queen: 1, nightstorm: 1 };
 // ผูกกระสุนและวงพื้นที่เกิดจากการร่ายครั้งนี้เข้ากับบริบทสกิล (สถานะ แขนง) · วงพื้นที่ขยายตามแขนงขยายวง
 function tagCast(a, cx, s0, z0) {
-  for (let k = s0; k < a.shots.length; k++) a.shots[k].cx = cx;
+  { let nx = null; for (let k = s0; k < a.shots.length; k++) a.shots[k].cx = a.shots[k].brk ? nx || (nx = { ...cx, st: null, cc: 0, noChill: 1 }) : cx; }      // ลิ่มน้ำแข็ง: ไม่ติดสถานะแช่แข็งประจำสาย ไม่สะสมความหนาว มีแค่ผลกระดูกหัก
   for (let k = z0; k < a.zones.length; k++) { const z = a.zones[k]; z.cx = cx; if (cx.rk) z.r *= cx.rk; }
 }
 // แขนงที่ทำงานตอนร่าย: คลื่นกระแทก ฟื้นเลือด ม่านกันดาเมจ
@@ -2120,7 +2141,7 @@ function elfAI(a, m, p, dt, tu, tx, ty, d) {
   const lord = m.lord !== undefined && a.monsters.find(o => o.id === m.lord && o.hp > 0);
   if (lord && m.kind === "iceelf" && m.healT <= 0 && lord.hp < lord.max * 0.6 && Math.hypot(lord.x - m.x, lord.y - m.y) < 9) { m.healT = 12; const hp = Math.round(lord.max * 0.04); lord.hp = Math.min(lord.max, lord.hp + hp); say(a, lord.x, lord.y - 3, `+${hp} รักษาจักรพรรดิ!`, "#9fe8ff"); a.events.push({ type: "heal", x: lord.x, y: lord.y, size: 1.4 }); }
   if (m.wind > 0) return false;
-  const dx = tx - m.x, dy = ty - m.y, L = d || 0.01, spd = MONSTERS[m.kind].speed * (m.slow > 0 ? 0.5 : 1);
+  const dx = tx - m.x, dy = ty - m.y, L = d || 0.01, spd = MONSTERS[m.kind].speed * (m.slow > 0 ? 0.5 : 1) * (m.legB ? SHARD.leg : 1);
   if (d < 2.2 && m.dodgeT <= 0) { m.dodgeT = 4; moveBy(a, m, -dx / L * 2.6, -dy / L * 2.6); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.6 }); say(a, m.x, m.y - 1.8, "หลบ!", "#bfeaff"); return true; }
   if (d > SIGHT + 6) return false;
   const an = Math.atan2(-dy, -dx) + ((m.id % 3) - 1) * 0.9, want = 5, gx = tx + Math.cos(an) * want - m.x, gy = ty + Math.sin(an) * want - m.y, gl = Math.hypot(gx, gy);
@@ -2273,7 +2294,13 @@ export function update(a, dt, input) {
 
   // ลูกธนูและลูกเวท
   for (let i = a.shots.length - 1; i >= 0; i--) {
-    const s = a.shots[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    const s = a.shots[i];
+    if (s.hold > 0) {                                 // ลิ่มน้ำแข็งที่ยังลอยรอ: ตามตัวผู้ร่าย ครบเวลาแล้วพุ่งเข้าเป้า (เป้าตายแล้วพุ่งไปจุดเดิม)
+      s.hold -= dt; s.x = p.x + s.ox; s.y = p.y - 0.4 + s.oy; if (s.hold > 0) continue;
+      const T = s.tg && s.tg.hp > 0 ? s.tg : null, gx = (T ? T.x : s.tx) - s.x, gy = (T ? T.y - 0.4 : s.ty) - s.y, gd = Math.hypot(gx, gy) || 1;
+      s.vx = gx / gd * SHARD.speed; s.vy = gy / gd * SHARD.speed; s.life = SHARD.range / SHARD.speed; s.tg = null; a.events.push({ type: "shardgo", x: s.x, y: s.y, ang: Math.atan2(gy, gx) }); continue;
+    }
+    s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     let m = null;
     for (const q of a.monsters) if (q.hp > 0 && !(s.pierce && s.pierce.has(q)) && Math.hypot(q.x - s.x, q.y - 0.4 - s.y) < (s.pierce ? 0.9 : 0.65)) { m = q; break; }
     a.ctx = s.cx || null;
@@ -2283,7 +2310,9 @@ export function update(a, dt, input) {
       if (s.stun) { freeze(m, s.stun); a.zones.push({ type: "toxic", x: m.x, y: m.y, r: 1.4, life: 5, max: 5, dps: s.poison || 0, tick: 0 }); a.events.push({ type: "poison", x: m.x, y: m.y, size: 1.4 }); }
       if (s.burn) a.zones.push({ type: "fire", x: m.x, y: m.y, r: 2, life: 4, max: 4, dps: s.burn, tick: 0 });
       if (s.splash) { sweep(a, m.x, m.y, s.splash, s.dmg); a.events.push({ type: "blast", x: m.x, y: m.y, size: s.splash }); } else hit(a, m, s.dmg, s.vx / d, s.vy / d);
+      if (s.brk) { boneBreak(a, m, s.brk); a.events.push({ type: "shatter", x: m.x, y: m.y, size: 0.8 }); }
     }
+    else if (s.brk && s.life <= 0) a.events.push({ type: "frost", x: s.x, y: s.y + 0.4, size: 0.7 });
     a.ctx = null;
     if (m || s.life <= 0 || !walkable(a, s.x, s.y + 0.4) && (a.cave || a.sim.world.tile[((s.y + 0.4) | 0) * a.sim.world.n + (s.x | 0)] >= T.MOUNT)) a.shots.splice(i, 1);
   }
@@ -2494,7 +2523,7 @@ export function update(a, dt, input) {
       if (!(m.evT > a.now)) { m.evT = a.now + 0.25; if (dodgeFrom(a, m, p) && a.rand() < DODGE_P) { m.ev = 0.3; m.evT = a.now + DODGE_CD; if (a.texts.length < 30) say(a, m.x, m.y - 1.6, "หลบ!", "#d8e0ff"); } }
     }
     if (!m.fled && !m.elite && !b && !m.inst && m.kind === "goblin" && m.hp < m.max * 0.25) { m.fled = 1; m.fear = 1.6; say(a, m.x, m.y - 1.2, "หนี!", "#c8d0a0"); }      // ก็อบลินเลือดน้อยถอยไปตั้งหลัก
-    const spd = def.speed * (m.elite ? 1.15 : 1) * (m.slow > 0 ? 0.5 : 1) * ((m.kind === "wolf" || m.kind === "hound") && d > 2 && d < 5 ? 1.45 : 1) * (m.fast ? 1.3 : 1);      // หมาป่าพุ่งเข้าใส่ตอนระยะกลาง
+    const spd = def.speed * (m.elite ? 1.15 : 1) * (m.slow > 0 ? 0.5 : 1) * (m.legB ? SHARD.leg : 1) * ((m.kind === "wolf" || m.kind === "hound") && d > 2 && d < 5 ? 1.45 : 1) * (m.fast ? 1.3 : 1);      // หมาป่าพุ่งเข้าใส่ตอนระยะกลาง
     if (m.alert > 0) m.alert -= dt; if (m.slow > 0) m.slow -= dt;      // ช้าลงและตื่นตัวหมดเวลาได้จริง (เดิมอยู่หลังคอมเมนต์ เลยช้าถาวร)
     if (m.fear > 0) { m.fear -= dt; moveBy(a, m, -dx / d * spd * dt, -dy / d * spd * dt, !b); m.dirX = dx < 0 ? 1 : -1; continue; }
     if (blind && !(m.wind > 0)) { wanderM(a, m, def, dt); continue; }

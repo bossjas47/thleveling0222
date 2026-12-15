@@ -1,0 +1,57 @@
+// สกิล 2 เอลฟ์น้ำแข็ง "ลิ่มน้ำแข็ง": 5 ก้อน ลอยรอแล้วยิงทีละก้อน ไกล 12 ช่อง โดนแล้วมีโอกาสกระดูกหัก
+import { generateWorld, T } from "../src/world.js";
+import { createSim } from "../src/sim.js";
+import { PATHS as NATIONS } from "../src/config.js";
+import * as ACT from "../src/action.js";
+import * as BD from "../src/body.js";
+import { H } from "../src/hunter.js";
+
+const ok = (c, m) => { if (!c) throw new Error(m); };
+const pass = m => console.log(`${m} ✔`);
+const HOOKS = ["onSlay", "onRaise", "onInst", "onSkill", "onCrush", "onBld", "onTroop"];
+const dt = 1 / 30, ICE = NATIONS.findIndex(n => n.id === "ice");
+const S = createSim(generateWorld());
+const mob = (id, kind, x, y, o) => ({ id, kind, lvl: 60, x, y, hp: 1e9, max: 1e9, dmg: 100, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, still: 1, ...o });
+function arena() {
+  const a = ACT.createAction(S); for (const k of HOOKS) a[k] = () => {};
+  const p = S.people.find(q => q.alive && q.nation === ICE && !q.child); p.cls = "mage"; p.lvl = 60; ACT.enter(a, p);
+  ACT.enterCave(a, 950, 3, "หอ", { tag: "tower", floor: 3, lvl: 60, kinds: ["orc"], boss: { kind: "dgboss", name: "x", hp: 1e7, dmg: 1 } });
+  a.cave.tile.fill(T.GRASS); a.monsters.length = 0; a.allies.length = 0; a.hazards.length = 0; a.spawnIn = 1e9; p.x = 40.5; p.y = 40.5; a.face = { x: 1, y: 0 };
+  H(a.bag).sl[1] = 1; a.mp = 9999;
+  return { a, p };
+}
+const cast = a => { a.pcd[1] = 0; a.mp = 9999; ACT.update(a, dt, { mx: 0, my: 0, path: 1 }); };
+const run = (a, sec) => { for (let t = 0; t < sec; t += dt) ACT.update(a, dt, { mx: 0, my: 0, path: -1 }); };
+
+ok(ICE >= 0 && NATIONS[ICE].skills[1].type === "lance" && NATIONS[ICE].skills[1].cd === 10, "สกิล 2 ต้องพัก 10 วินาที");
+ok(ACT.SHARD.n === 5 && ACT.SHARD.range === 12 && ACT.SHARD.brk === 0.25, "ค่าคงที่ลิ่มน้ำแข็งผิด");
+{ // ยิงทางว่าง: 5 ก้อน ลอยอยู่หลังตัวก่อน แล้วไปได้ไม่เกิน 12 ช่อง
+  const { a, p } = arena(); cast(a);
+  const sh = a.shots.filter(s => s.kind === "shard"); ok(sh.length === 5, `ต้องมี 5 ก้อน ได้ ${sh.length}`);
+  ok(sh.every(s => s.hold > 0 && s.x < p.x), "ก้อนน้ำแข็งต้องลอยรออยู่หลังผู้ร่าย");
+  let far = 0, left = 5; for (let t = 0; t < 2.5; t += dt) { ACT.update(a, dt, { mx: 0, my: 0, path: -1 }); for (const s of a.shots) if (!(s.hold > 0)) far = Math.max(far, s.x - p.x); }
+  ok(!a.shots.length, "ครบระยะแล้วก้อนน้ำแข็งต้องหายไป"); ok(far > 9 && far <= 12.9, `ระยะต้องราว 12 ช่อง ได้ ${far.toFixed(1)}`);
+  pass("ลิ่มน้ำแข็ง 5 ก้อน ลอยรอหลังตัว แล้วยิงไกล 12 ช่อง");
+}
+{ // โดนมอน: ทุกก้อนโดน ไม่แช่แข็ง · สุ่มได้ทุกครั้ง = ขาหักหรือแขนหัก ไม่หายเอง
+  const { a, p } = arena(); const m = mob(1, "orc", p.x + 6, p.y); a.monsters.push(m);
+  const r0 = a.rand; a.rand = () => 0.2;      // ผ่านโอกาส 25% ทุกก้อน
+  cast(a); run(a, 2); a.rand = r0;
+  ok(m.hp < 1e9 && !(m.frozen > 0), `ต้องโดนดาเมจและไม่แช่แข็ง hp=${m.hp} fz=${m.frozen} st=${JSON.stringify(m.st)}`); ok(m.armB === 1 || m.legB === 1, "ต้องกระดูกหัก");
+  const d0 = m.dmg; run(a, 20); ok((m.armB || m.legB) && m.dmg === d0, "มอนต้องไม่หายเอง");
+  pass("โดนมอนแล้วกระดูกหัก ไม่แช่แข็ง ไม่หายเอง");
+}
+{ // โอกาสต่อก้อน: สุ่มไม่ผ่านก็ไม่หัก · บอสกันได้
+  const { a, p } = arena(); const m = mob(2, "orc", p.x + 6, p.y), r0 = a.rand; a.monsters.push(m); a.rand = () => 0.6; cast(a); run(a, 2);
+  ok(m.hp < 1e9 && !m.armB && !m.legB, "สุ่มไม่ผ่านต้องไม่หัก");
+  const b = mob(3, "orc", p.x + 6, p.y, { inst: true }); a.monsters.length = 0; a.monsters.push(b); a.rand = () => 0.01; cast(a); run(a, 2); a.rand = r0;
+  ok(b.hp < 1e9 && !b.armB && !b.legB, "บอสต้องกันกระดูกหักได้");
+  pass("โอกาสคิดต่อก้อน และบอสกันได้");
+}
+{ // ผู้เล่นอื่น: นับจำนวนครั้งที่หักส่งไปให้เครื่องเขา · ฝั่งโดนหักแล้วใส่เฝือกหาย
+  const { a, p } = arena(); const m = mob(4, "rival", p.x + 6, p.y, { pvp: 77, hp: 5000, max: 5000 }), r0 = a.rand; a.monsters.push(m); a.rand = () => 0.01; cast(a); run(a, 2); a.rand = r0;
+  ok(m.pvpBrk >= 1 && m.pvpBrk <= 5, `ต้องนับกระดูกหักของผู้เล่น ได้ ${m.pvpBrk}`);
+  a.fat = true; const b = BD.bodyOf(a.bag); for (const k of BD.PART_IDS) b[k] = 0; ACT.breakBone(a);
+  ok(BD.PART_IDS.filter(k => b[k] === 1).length === 1, "ผู้เล่นที่โดนต้องหัก 1 ส่วน"); ok(BD.splint(a.bag) === 1 && BD.PART_IDS.every(k => b[k] === 0), "ใส่เฝือกแล้วต้องหาย");
+  pass("โดนผู้เล่นแล้วกระดูกหัก หายด้วยเฝือก");
+}

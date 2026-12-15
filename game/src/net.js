@@ -82,7 +82,7 @@ export function createNet(sim, on) {
   net.claim = nation => send({ type: "claim", nation });
   net.unclaim = () => send({ type: "unclaim" });
   net.hero = h => send({ type: "hero", h });
-  net.pvp = (to, dmg) => send({ type: "pvp", to, dmg });
+  net.pvp = (to, dmg, brk) => send(brk ? { type: "pvp", to, dmg, brk } : { type: "pvp", to, dmg });
   net.save = data => send({ type: "save", data });
   net.duel = o => send(o);
   net.grantOk = () => send({ type: "grantOk" });

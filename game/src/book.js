@@ -540,7 +540,7 @@ export const SIG = {
   },
   ice: {
     hit(a, K, m, dmg) {
-      if (!own(a) || m.hp <= 0 || m.frozen > 0) return dmg;      // ตัวที่แข็งแล้วได้โบนัสเดิมของเผ่าอยู่แล้ว (+25% และทุบผลึก)
+      if (!own(a) || m.hp <= 0 || m.frozen > 0 || (a.ctx && a.ctx.noChill)) return dmg;      // ลิ่มน้ำแข็งไม่สะสมความหนาว · ตัวที่แข็งแล้วได้โบนัสเดิมของเผ่าอยู่แล้ว (+25% และทุบผลึก)
       if (a.now - (m.chlA || -9) < 0.15) return dmg; m.chlA = a.now; m.chl = (m.chlT > a.now ? m.chl || 0 : 0) + 1; m.chlT = a.now + CHILL_T;
       if (m.chl >= CHILL_MAX) { m.chl = 0; K.freeze(m, CHILL_FZ); K.say(a, m.x, m.y - 2.2, "หนาวจนแข็ง! ทุบได้เลย", "#9fe0ff"); }
       return dmg;

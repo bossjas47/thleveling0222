@@ -63,7 +63,7 @@ import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
 import * as SW from "./sword.js";
-import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, shadeField, escort, special, slotInfo, brInfo, cloaked, soRefresh, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
+import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, shadeField, escort, special, slotInfo, brInfo, cloaked, soRefresh, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, breakBone, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded, MOOD_BASE } from "./society.js";
 import { LOY, loyOf, tribOf, garrOf, loyWhy, loyName, townLoy, townPays, loyFactors } from "./loyalty.js";
 import { DIP, repOf, repName, trading, whyOf, offersTo, offerFrom, denounced } from "./diplo.js";
@@ -1604,6 +1604,15 @@ function drawShotsAndTexts() {
   juice.draw(ctx, cam, cv.width, cv.height);
   for (const sh of act.shots) {
     const im = hart.shots[sh.kind] || hart.shots.bow, q = sh.big ? 1.9 : 1;
+    if (sh.kind === "shard") {                        // ลิ่มน้ำแข็ง: ก่อตัวหลังผู้ร่าย (ละอองหมุนเข้าหา แล้วโตเต็มก้อน) จากนั้นพุ่งทิ้งหางน้ำแข็ง
+      const X = Math.round(cam.x + sh.x * s), Y = Math.round(cam.y + sh.y * s), held = sh.hold > 0, g = held ? Math.min(1, (sh.h0 - sh.hold) / 0.3) : 1, ang = held ? sh.ang : Math.atan2(sh.vy, sh.vx), tt = performance.now() / 1000;
+      ctx.save(); ctx.translate(X, Y + (held ? Math.sin(tt * 6 + sh.ox * 3) * 1.5 * k : 0));
+      ctx.globalCompositeOperation = "lighter"; const R = (held ? 13 : 16) * k * (0.5 + g * 0.5), gr = ctx.createRadialGradient(0, 0, 0, 0, 0, R); gr.addColorStop(0, `rgba(150,220,255,${0.5 * g})`); gr.addColorStop(1, "rgba(60,140,255,0)"); ctx.fillStyle = gr; ctx.fillRect(-R, -R, R * 2, R * 2);
+      if (held && g < 1) { ctx.fillStyle = "#dff6ff"; for (let j = 0; j < 6; j++) { const an = j * 1.047 + tt * 9, r = (1 - g) * 15 * k; ctx.fillRect(Math.round(Math.cos(an) * r), Math.round(Math.sin(an) * r), 2 * k, 2 * k); } }
+      ctx.rotate(ang);
+      if (!held) { ctx.fillStyle = "rgba(170,225,255,.5)"; ctx.fillRect(-30 * k, -1.5 * k, 22 * k, 3 * k); ctx.fillStyle = "rgba(230,248,255,.75)"; ctx.fillRect(-20 * k, -0.5 * k, 14 * k, k); ctx.fillStyle = "#cfeeff"; for (let j = 0; j < 3; j++) ctx.fillRect(Math.round((-14 - j * 9 - (tt * 60 + j * 5) % 7) * k), Math.round(((j * 37 + (tt * 90 | 0)) % 9 - 4) * k), 2 * k, 2 * k); }
+      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 0.35 + 0.65 * g; const w = im.width * k * g, hh = im.height * k * g; ctx.drawImage(im, -w / 2, -hh / 2, w, hh); ctx.restore(); continue;
+    }
     ctx.save(); ctx.translate(Math.round(cam.x + sh.x * s), Math.round(cam.y + sh.y * s)); ctx.rotate(Math.atan2(sh.vy, sh.vx));
     if (sh.kind === "wave") { ctx.beginPath(); ctx.arc(-8 * k, 0, 16 * k, -1.15, 1.15); ctx.strokeStyle = "rgba(120,200,255,.45)"; ctx.lineWidth = 9 * k; ctx.stroke(); ctx.strokeStyle = "#eaf6ff"; ctx.lineWidth = 3 * k; ctx.stroke(); ctx.restore(); continue; }   // คลื่นดาบ
     ctx.drawImage(im, -im.width * k * q / 2, -im.height * k * q / 2, im.width * k * q, im.height * k * q); ctx.restore();
@@ -4273,7 +4282,7 @@ function syncRivals() {
     if (!p) { for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1); }
     else { if (!m) { m = { id: 100000 + p.id, kind: "rival", lvl: p.lvl, x: 0, y: 0, hp: 1, max: 1, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pvp: p.id }; act.monsters.push(m); }
       m.x = p.rh.cv[1]; m.y = p.rh.cv[2]; m.max = p.rh.max || 100; m.hp = Math.max(1, p.rh.hp || 1); m.lvl = p.lvl;
-      if (now < duel.t0) m.pvpDmg = 0; else if (m.pvpDmg > 0 && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg)); m.pvpDmg = 0; } }
+      if (now < duel.t0) m.pvpDmg = m.pvpBrk = 0; else if ((m.pvpDmg > 0 || m.pvpBrk > 0) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), m.pvpBrk || 0); m.pvpDmg = m.pvpBrk = 0; } }
     if (duel && now > duel.t0 && !duel.go) { duel.go = 1; toast("เริ่มดวล!", "good"); sfx("level"); }
     return;
   }
@@ -4288,7 +4297,7 @@ function syncRivals() {
     const m = act.monsters[i]; if (!m.pvp) continue;
     const p = sim.people.find(q => q.id === m.pvp);
     if (!p || !p.alive || !p.controlled || rhCave(p) || allied(sim, me, p.nation) || Math.hypot(p.x - h.x, p.y - h.y) > 30) { act.monsters.splice(i, 1); continue; }
-    if (m.pvpDmg > 0 && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg)); m.pvpDmg = 0; }
+    if ((m.pvpDmg > 0 || m.pvpBrk > 0) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), m.pvpBrk || 0); m.pvpDmg = m.pvpBrk = 0; }
   }
 }
 function startNet(room, name, pin) {
@@ -4319,9 +4328,9 @@ function startNet(room, name, pin) {
     duel(m) { duelMsg(m); },
     down(text) { toast(text); },
     pvp(m) {                                       // ถูกผู้เล่นอื่นตี: ไม่รับตอนเราอยู่ในถ้ำ หรือคนตีอยู่ไกลเกินจริง
-      if (m.duel) { if (duel && duel.id === m.duel && act.cave && performance.now() >= duel.t0) strike(act, m.dmg, m.by); return; }
+      if (m.duel) { if (duel && duel.id === m.duel && act.cave && performance.now() >= duel.t0) { strike(act, m.dmg, m.by); for (let i = 0; i < (m.brk || 0); i++) breakBone(act); } return; }
       const h = act.hero; if (!h || act.cave || (Number.isFinite(m.x) && Number.isFinite(m.y) && Math.hypot(m.x - h.x, m.y - h.y) > 18)) return;
-      strike(act, m.dmg, m.by); const now = performance.now(); if (act.hero && now - pvpWarnAt > 8000) { pvpWarnAt = now; toast(`โดน${m.by}โจมตี!`, "bad"); }
+      strike(act, m.dmg, m.by); for (let i = 0; i < (m.brk || 0); i++) breakBone(act); const now = performance.now(); if (act.hero && now - pvpWarnAt > 8000) { pvpWarnAt = now; toast(`โดน${m.by}โจมตี!`, "bad"); }
     },
     chat(m) { chatLog.push(m); if (chatLog.length > 80) chatLog.shift(); if (!(sheetOpen && tab === "news" && sub === "chat")) toast(`${m.name}: ${m.text}`); sfx("click"); },
     ping(m) { pings.push({ x: m.x, y: m.y, t: performance.now(), color: m.nation >= 0 ? sim.nations[m.nation].color : "#fff", name: m.name }); sfx("good"); toast(`${m.name} ปักหมุดบนแผนที่`); },
