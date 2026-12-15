@@ -3,9 +3,9 @@ import { blade } from "../ice/_lib.js";
 
 // five mid-sized ice shards condense behind the caster, hang there glinting, then fire one after another
 // over his shoulder and shatter on the target 12 m away
-const N = 5, FORM = 0.09, FIRE0 = 0.62, GAP = 0.085, TX = 262, SPEED = 760, LEN = 19, WID = 9;
+const N = 5, FORM = 0.09, FIRE0 = 0.62, GAP = 0.085, TX = 262, SPEED = 760, LEN = 26, WID = 12;
 // where each shard hangs behind the back (a fan, top to bottom), and where on the target it lands
-const SLOT = [[-9, -63], [-24, -52], [-33, -36], [-28, -20], [-13, -8]], AIM = [-30, -22, -26, -16, -20], ORDER = [2, 1, 3, 0, 4];
+const SLOT = [[-8, -72], [-28, -58], [-40, -39], [-33, -20], [-14, -6]], AIM = [-30, -22, -26, -16, -20], ORDER = [2, 1, 3, 0, 4];
 const fireAt = (i) => FIRE0 + ORDER.indexOf(i) * GAP;
 const hitAt = (i) => fireAt(i) + (TX - 6 - SLOT[i][0]) / SPEED;
 const LAST = Math.max(...SLOT.map((_, i) => hitAt(i)));
@@ -14,8 +14,8 @@ export const meta = {
   name: "Ice volley",
   desc: "Five jagged ice shards condense out of frost behind the caster, hang glinting in a fan, then fire one after another over his shoulder, streak 12 m and shatter on the target.",
   tags: ["move", "ice", "spell", "projectile", "volley", "one-shot"],
-  size: [430, 164],
-  origin: [76, 140],
+  size: [450, 180],
+  origin: [90, 150],
   duration: LAST + 2.0,
   loop: false,
   fps: 30,
@@ -90,7 +90,7 @@ export function create(o) {
       // a cold pool of light behind the caster while the shards hang there
       const k = clamp(t / 0.3, 0, 1) * clamp((FIRE0 + N * GAP - t) / 0.3, 0, 1);
       if (k > 0) { p.glow(-20, -33, 46, C[3], 0.22 * k); p.glow(-20, 0, 30, C[3], 0.1 * k); }
-      if (k > 0) { const r = 27 * ease.outBack(clamp(t / 0.35, 0, 1)), w = t * 2.2; for (let j = 0; j < 3; j++) { p.arc(-20, -35, r, 1, w + j * TAU / 3, w + j * TAU / 3 + 1.2, C[5], 0.8 * k); p.arc(-20, -35, r - 5, 1, -w * 1.4 + j * TAU / 3, -w * 1.4 + j * TAU / 3 + 0.7, C[4], 0.6 * k); } p.glowRing(-20, -35, r, 3, C[4], 0.12 * k); }
+      if (k > 0) { const r = 34 * ease.outBack(clamp(t / 0.35, 0, 1)), w = t * 2.2; for (let j = 0; j < 3; j++) { p.arc(-24, -39, r, 1, w + j * TAU / 3, w + j * TAU / 3 + 1.2, C[5], 0.8 * k); p.arc(-24, -39, r - 6, 1, -w * 1.4 + j * TAU / 3, -w * 1.4 + j * TAU / 3 + 0.7, C[4], 0.6 * k); } p.glowRing(-24, -39, r, 3, C[4], 0.12 * k); }
       for (const s of sh) if (s.st === 1) drawShard(p, s);
       ps.draw(p, "back");
     },
@@ -115,8 +115,8 @@ export function create(o) {
     const ca = Math.cos(a), sa = Math.sin(a), bx = cx - ca * L * 0.5, by = cy - sa * L * 0.5, tx = cx + ca * L * 0.5, ty = cy + sa * L * 0.5;
     const white = (!fly && t - s.born > 0.2 && t - s.born < 0.26) || (fly && t - s.fire < 0.035);
     // two short barbs at the back make it a jagged chunk, not a needle
-    blade(p, bx + ca * 3, by + sa * 3, bx - ca * 3 - sa * 4, by - sa * 3 + ca * 4, w * 0.6, C, { white });
-    blade(p, bx + ca * 3, by + sa * 3, bx - ca * 4 + sa * 3.5, by - sa * 4 - ca * 3.5, w * 0.55, C, { white });
+    blade(p, bx + ca * 3, by + sa * 3, bx - ca * 4 - sa * 6, by - sa * 4 + ca * 6, w * 0.6, C, { white });
+    blade(p, bx + ca * 3, by + sa * 3, bx - ca * 5 + sa * 5, by - sa * 5 - ca * 5, w * 0.55, C, { white });
     blade(p, bx, by, tx, ty, w, C, { white, jag: 0.45, glint: fly ? -1 : ((t * 0.9 + s.i * 0.21) % 1) * 1.6 - 0.3 });
     p.glow(cx, cy, fly ? 12 : 11, C[4], fly ? 0.35 : 0.22 * grow);
     p.glow(tx, ty, 4, WHITE, fly ? 0.45 : 0.25 * grow);
