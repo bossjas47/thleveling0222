@@ -2440,7 +2440,7 @@ export function update(a, dt, input) {
         let t = null, c = 0;
         if ((z.k = (z.k | 0) + 1) & 1) for (const m of a.monsters) if (m.hp > 0 && Math.hypot(m.x - z.x, m.y - z.y) < z.r && a.rand() * ++c < 1) t = m;
         const an = a.rand() * 6.283, d = t ? a.rand() * 0.8 : Math.sqrt(a.rand()) * z.r, x = (t ? t.x : z.x) + Math.cos(an) * d, y = (t ? t.y : z.y) + Math.sin(an) * d;
-        sweep(a, x, y, 1.6, z.dps); a.events.push({ type: "firestorm", x, y, size: 1.6 });
+        sweep(a, x, y, 1.6, z.dps); a.events.push(z.fx ? { type: z.fx, x, y, size: 1 } : { type: "firestorm", x, y, size: 1.6 });
       }
       else sweep(a, z.x, z.y, z.r, z.dps * 0.5);
     }

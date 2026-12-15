@@ -21,7 +21,7 @@ export const FIRE = {
   volley: { n: 6, range: 12, k: 0.8, form: 0.45, gap: 0.08, slot: [[0.6, -1.7], [1.0, -1.05], [1.25, -0.35], [1.25, 0.35], [1.0, 1.05], [0.6, 1.7]], order: [4, 2, 0, 1, 3, 5] },
   prison: { range: 10, r: 3, t: 4, hit: 1, dps: 0.6 },
   rain: { range: 14, r: 5, t: 5, k: 0.9, land: 3, landT: 6, landK: 0.25 },
-  dragon: { len: 16, w: 2.5, k: 4, speed: 40, boom: 4, boomK: 3, land: 3, landT: 5, landK: 0.4, push: 9 },
+  dragon: { len: 16, w: 2.5, k: 4, speed: 32, boom: 4, boomK: 3, land: 3, landT: 5, landK: 0.4, push: 9 },
 };
 const BUG = "#9be04a";                                                                     // สีแมลงฝ่ายเรา (ปรสิต ไข่รัง ราชินี)
 const idOf = a => (a.hero && PATHS[a.hero.nation] ? PATHS[a.hero.nation].id : "");
@@ -273,9 +273,9 @@ const CAST = {
   },
   frain(a, K, c) {                                      // ฝนเพลิง: วงลูกไฟตก (ใช้วง meteor) แล้วทิ้งพื้นไฟลุก
     const R = FIRE.rain, p = c.p, t = K.nearest(a, R.range) || c.tgt, x = t ? t.x : p.x + c.fx * 5, y = t ? t.y : p.y + c.fy * 5;
-    c.zone("meteor", x, y, R.r, R.t, c.base * R.k, { cx: a.ctx });
+    c.zone("meteor", x, y, R.r, R.t, c.base * R.k, { cx: a.ctx, fx: "fdrop" });
     c.zone("fire", x, y, R.land, R.landT, c.base * R.landK);
-    K.scorch(a, x, y, R.r, c.base * 2); c.ev("frain", x, y, R.r); c.ev("firestorm", x, y, 2.5);
+    K.scorch(a, x, y, R.r, c.base * 2); c.ev("frain", x, y, R.r);
   },
   fdragon(a, K, c) {                                    // มังกรเพลิงสวรรค์: มังกรไฟพุ่งเป็นแนวยาว 16 ช่อง ตัวที่โดนกระเด็นออกข้าง ปลายทางระเบิดวงใหญ่
     const D = FIRE.dragon, p = c.p, t = c.tgt && dist(c.tgt, p) < D.len ? c.tgt : null, dir = t ? Math.atan2(t.y - p.y, t.x - p.x) : c.dir, ux = Math.cos(dir), uy = Math.sin(dir), cx = a.ctx;

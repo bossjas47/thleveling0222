@@ -43,7 +43,8 @@ import * as smokeBomb from "../vendor/pixelfx/fx/explosions/smoke-bomb.js";
 
 import * as SWX from "./swordfx.js";
 import { shard as iceShard, shardHalo, shardHit, berg, iceRing } from "./icevolley.js";
-import { spear as fireSpear, fhit, fcast, fhalo, fprison, frain, fdragon } from "./firefx.js";
+import * as FFX from "./firefx.js";
+const { spear: fireSpear, fhit, fcast, fhalo, fprison, frain, fdragon, fdrop, faura } = FFX;
 
 const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffe066", "#fff6c4", "#ffffff"];
 
@@ -66,7 +67,7 @@ const ACTION = {
   // อสูรเพลิง สายจอมเวทไฟ: 1 พิกเซลเอฟเฟกต์ = 1 พิกเซลเกมที่ size 1 · ฝนเพลิง วงเวทรัศมี 40 พิกเซล = size ช่อง
   fhit: { mod: fhit, lift: 0, fps: 30, k: 1.82 }, fcast: { mod: fcast, lift: 0, fps: 30, k: 1.82 }, fhalo: { mod: fhalo, lift: 0, fps: 30, k: 1.82 },
   fprison: { mod: fprison, lift: 0, fps: 30, k: 1.82 }, frain: { mod: frain, lift: 0, fps: 30, k: 0.727 },
-  fdragon: { mod: fdragon, lift: 0, fps: 30, k: 1.82, flipY: true },
+  fdragon: { mod: fdragon, lift: 0, fps: 30, k: 1.82, flipY: true }, fdrop: { mod: fdrop, lift: 0, fps: 30, k: 1.82 },
   shardhalo: { mod: shardHalo, lift: 0, fps: 30, k: 1.82 }, shardhit: { mod: shardHit, lift: 0, fps: 30, k: 1.82 },
   frost: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0e2a4a", "#2a6a9a", "#5aa8d8", "#a4d8f4", "#f0fbff"] } },
   // อุกกาบาตไฟพุ่งจากซ้ายบนลงจุดนั้น วงกระแทกรัศมี ≈ size
@@ -206,7 +207,7 @@ const AURA = [
   { mod: runeCircle, scale: 0.26, dy: 0.12, opts: { palette: ["#140c04", "#2a1a08", "#3a4a14", "#4a6a1c", "#5a9a30", "#e09a2a", "#ffd070", "#fff4c8"], seed: 7 } },
   { mod: toxicPuddle, scale: 0.3, dy: 0.12, opts: {} },
   { mod: runeCircle, scale: 0.26, dy: 0.12, opts: { palette: ["#0c1430", "#162c5c", "#1f4f94", "#2f7fcc", "#58b4ec", "#9bdcff", "#d8f4ff", "#ffffff"], seed: 9 } },
-  { mod: runeCircle, scale: 0.26, dy: 0.12, opts: { palette: ["#1f0b10", "#4a1118", "#8c1d1c", "#cc3a1a", "#f2701f", "#ffae35", "#ffe27a", "#fff8d6"], seed: 11 } },
+  { mod: faura, scale: 1, dy: 0.1 },                                  // ไฟ: วงไฟเปลวเล็กหมุนรอบเท้า (firefx.js)
   { mod: runeCircle, scale: 0.26, dy: 0.12, opts: { palette: ["#1e0606", "#4a0c0a", "#8a1a10", "#b02a14", "#d8401c", "#f0b424", "#ffe066", "#ffffff"], seed: 13 } },
 ];
 
@@ -249,7 +250,7 @@ export function createFxLayer() {
     fspear(ctl) { return new Live(fireSpear, { ctl }); },      // หอกไฟของหอกเพลิง/ห่าหอกเพลิง คุมผ่าน ctl แบบเดียวกับลิ่มน้ำแข็ง      // ก้อนน้ำแข็งของลิ่มน้ำแข็ง 1 ก้อน ตัวเกมคุมผ่าน ctl แล้วเรียก tick เอง
     blaze() { return fire; },
     // ลูปที่ใช้ร่วมกัน (ดาบปักพื้น · สายฟ้าอัมพาต): คืน Live ที่เดินเองตอน tick ถ้าถูกเรียกในเฟรมนั้น
-    loop(key) { const L = loops[key] || (loops[key] = { live: new Live(SWX[key]), used: false }); L.used = true; return L.live; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
+    loop(key) { const L = loops[key] || (loops[key] = { live: new Live(SWX[key] || FFX[key]), used: false }); L.used = true; return L.live; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
     burst(x, y) { if (bursts.length < (this.cap < 40 ? 5 : 12)) bursts.push({ x, y, live: new Live(poof) }); },
     bursts, actions, cap: 40, slow: 1,             // cap/slow: ตัวคุมความลื่นปรับตอนเครื่องตามไม่ทัน
     // เอฟเฟกต์ต่อสู้: scale = พิกเซลจอต่อพิกเซลเอฟเฟกต์ (คูณกับขนาดช่อง), ang = หมุนตามทิศที่ฟัน

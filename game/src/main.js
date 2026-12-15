@@ -1112,6 +1112,7 @@ function drawHero0(p, A) {
   if (op) offHand();
   if (back) weapon();
   ctx.drawImage(body, f * EMP.w, 0, EMP.w, EMP.h, -w / 2, -h, w, h);
+  if (p.nation === 5 && !swim && !back) { const L = fxl.loop("palm"); ctx.drawImage(L.canvas, Math.round((5.5 - EMP.w / 2 - L.ox) * k), Math.round((17 - EMP.h - L.oy + (f === 1 ? -1 : 0)) * k), L.w * k, L.h * k); }   // จอมเวทไฟ: ลูกไฟลอยเหนือมือว่าง
   if (cls === "shield") { const b = hart.weapons.buckler; ctx.drawImage(b, -10 * k, -20 * k + (f === 1 ? -k : 0), b.width * k, b.height * k); }
   if (!back) weapon();
   ctx.restore();

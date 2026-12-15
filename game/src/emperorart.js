@@ -136,7 +136,10 @@ function leg(p, x0, hx, fx, top, pant, boot) {
 // สูทลายทาง (สายไฟ): โค้ตกลางทุก 3 คอลัมน์เป็นเส้นลาย P · มือมีแหวนทอง · ผมหน้าม้าแสกปรกตาข้างไกล
 const pin = rows => rows.map(r => [...r].map((ch, x) => ((ch === "C" || ch === "c") && x % 3 === 1 ? "P" : ch)).join(""));
 const SUIT = { BODY: { M: pin(BODY.M).map((r, j) => (j === 10 ? r.replace("s", "G") : r)), F: pin(BODY.F).map((r, j) => (j === 10 ? r.replace("s", "G") : r)) }, SKIRT: { M: pin(SKIRT.M), F: pin(SKIRT.F) } };
-const FRINGE = { M: ["", "", "", "", "", "............hHHo........", "............hHHo........", ".............ho........."], F: ["", "", "", "", "", "............hHHo........", "............hHHo........", ".............hHo........"] };
+const FIRE_HEAD = {   // ผมแดงทรงม่านแสกกลาง ปอยขวาปรกตาข้างไกล (แทน HEAD ของสายไฟ)
+  M: ["...........ooo..........", ".........ooHLHoo........", "........ohHLLLHHo.......", ".......ohHHLHLHHHo......", ".......ohHHHoHHHHHo.....", ".......ohhHkSHHHHHo.....", "........ohsESSHHHho.....", ".........ohsSSSShho.....", "..........oosSSoho......"],
+  F: ["...........ooo..........", ".........ooHLHoo........", "........ohHLLLHHo.......", ".......ohHHLHLHHHo......", ".......ohHHHoHHHHHo.....", ".......ohhHkSHHHHHo.....", ".......ohhsESSHHHho.....", ".......ohhhsSSSShho.....", ".......ohhhosSSoHho.....", "......ohhhho...oHo......", ".....ohhhhho...oo......."],
+};
 function emperorSheet(sex, i) {
   const P = PATH[i], { w, h } = EMP, coat = P.coat.map(hex), hair = P.hair.map(hex), cr = P.crown.map(hex), skin = mix(hex(P.skin), hex("#e8d0c0"), 0.5), eye = hex(P.eye);
   const pal = { o: K, h: hair[0], H: hair[1], L: hair[2], S: skin, s: mix(skin, K, 0.22), k: mix(K, eye, 0.15), E: eye, c: coat[0], C: coat[1], D: coat[2],
@@ -157,8 +160,7 @@ function emperorSheet(sex, i) {
         p.blend(hx, 26 + y + (d % 2), hex("#3a2a6a"), 0.25);
       }
       stamp(p, BD[sex], ox, 8 + y, pal);
-      stamp(p, HEAD[sex].slice(0, 11), ox, y, pal);
-      if (P.suit) stamp(p, FRINGE[sex], ox, y, pal);
+      stamp(p, (P.suit ? FIRE_HEAD : HEAD)[sex].slice(0, 11), ox, y, pal);
       stamp(p, CROWN[i], ox + 7, y, cpal);
       if (P.extra) stamp(p, EXTRA[P.extra], ox, 8 + y, cpal);
     }
