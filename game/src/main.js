@@ -1526,7 +1526,7 @@ function bodyMenu() {
   if (broke && doc && !act.cave) L.push({ html: "<b>ให้ฮีลเลอร์ของเมืองรักษา · ฟรี</b><span>หายทุกส่วนที่หัก</span>", fn: () => { BD.splint(B); saveBag(); toast("ฮีลเลอร์รักษากระดูกให้แล้ว", "good"); bodyMenu(); } });
   if (cut) L.push({ html: `<b>ใช้ยาคืนร่าง</b><span>มี ${B.rg || 0} ขวด · ต่อส่วนที่ขาด 1 ส่วน</span>`, off: !(B.rg > 0), cls: B.rg > 0 ? "go" : "", fn: () => { const k = BD.regrow(B); saveBag(); toast(k ? `${BD.PARTS[k]}งอกคืนแล้ว` : "ใช้ไม่ได้", k ? "good" : "bad"); bodyMenu(); } });
   L.push({ html: `<b>สลับมือถืออาวุธ</b><span>ตอนนี้ ${BD.PARTS[b.hand]}</span>`, fn: () => { BD.swapHand(B); saveBag(); toast(`ถืออาวุธด้วย${BD.PARTS[b.hand]}`, BD.armOK(B) ? "good" : "bad"); bodyMenu(); } });
-  L.push({ html: `<b>ซื้อเฝือกเก็บไว้ 5 ชิ้น</b><span>${nf(cost * 5)} ทอง</span>`, off: B.gold < cost * 5 || (B.sp || 0) + 5 > 99, fn: () => { B.gold -= cost * 5; B.sp = (B.sp || 0) + 5; saveBag(); sfx("coin"); toast(`ซื้อเฝือก 5 ชิ้น (มี ${B.sp})`, "good"); bodyMenu(); } });
+  L.push({ html: `<b>ซื้อเฝือกเก็บไว้</b><span>ไปที่ร้านอาวุธ · ของใช้ (${nf(cost)} ทอง/ชิ้น)</span>`, fn: () => openHero("shop") });
   choose("ร่างกาย", `โดนตีครั้งเดียวเกิน ${BD.BODY.breakHit * 100}% ของเลือด = หัก · ส่วนที่หักโดนซ้ำเกิน ${BD.BODY.cutHit * 100}% = ขาด · แขนที่ถืออาวุธเสีย = ตีไม่ได้ · ขาหัก = แดชและวิ่งไม่ได้ · ขาขาด = เดินไม่ได้ · ตายแล้วเกิดใหม่ร่างกายครบ · ยาคืนร่างดรอปจากบอสเกต ${Math.round(BD.BODY.potP * 100)}%`, L, () => {}, fig);
 }
 act.onHunter = u => { hunHurt()[u.pid] = sim.t + HU.HUN_REST * CFG.DAY; saveBag(); toast(`${u.name} บาดเจ็บถอนตัวจากเกต ต้องพัก ${HU.HUN_REST} วัน`, "bad"); };
@@ -3004,8 +3004,36 @@ function mmSection(body, B, h, p) {      // พ่อค้าลึกลับ
     card.appendChild(goBtn(`${NE.MM.gems}<small>อัญมณี</small>`, () => choose(`ซื้อ ${it.name}?`, `จ่ายอัญมณี ${NE.MM.gems} เม็ด`, [{ html: "<b>ยืนยันซื้อ</b>", fn: buy(true) }], () => {}), "dark", sold ? "ซื้อแล้ว" : full || ((h.gems || 0) < NE.MM.gems ? "อัญมณีไม่พอ" : false)));
   });
 }
+// ของใช้: เฝือก ยาฟื้นพลัง ยารีมานา · จ่ายทองส่วนตัว ราคาคูณตามช่วงเลเวล (PR.feeK) · ถือได้ชนิดละ 99
+const USE_GOODS = [
+  { id: "sp", name: "เฝือก", ico: "heart", base: () => BD.BODY.splint, desc: "รักษากระดูกที่หักทุกส่วน ใช้ได้ทุกที่ (ปุ่มเฝือกบนจอ หรือเมนูร่างกาย)" },
+  { id: "potions", name: SHOP.potion.name, ico: "potion", base: () => SHOP.potion.gold, desc: "ฟื้นเลือดทันที (ปุ่มยาบนจอ)" },
+  { id: "mpots", name: SHOP.mana.name, ico: "potion", base: () => SHOP.mana.gold, desc: "ฟื้นมานาทันที (ปุ่มยามานาบนจอ)" },
+];
+function useShop(body, B) {
+  const rr = () => { $("hmbody")._tab = null; openHero("shop"); };
+  body.appendChild(el("div", "gnote", `<b style="color:#8fe0a0">ของใช้</b> · จ่ายทองส่วนตัว · ราคาตามช่วงเลเวล · ถือได้ชนิดละ 99`));
+  const grid = el("div", "shopg"); body.appendChild(grid);
+  for (const G of USE_GOODS) {
+    const one = G.base() * PR.feeK(B), have = B[G.id] || 0, card = el("div", "shc");
+    card.innerHTML = `<span class="ico" style="width:36px;height:36px;background:url(${iconURL(G.ico)}) center/contain no-repeat;display:inline-block"></span><div><b>${G.name}</b><small>${G.desc}<br>มีอยู่ ${have} ชิ้น</small></div>`;
+    grid.appendChild(card);
+    for (const n of [1, 5]) {
+      const cost = one * n, off = have + n > 99 ? "เต็มแล้ว" : B.gold < cost ? `ทองขาด ${nf(cost - B.gold)}` : false;
+      card.appendChild(goBtn(`×${n} · ${nf(cost)}<small>ทอง</small>`, () => { if (B.gold < cost || (B[G.id] || 0) + n > 99) return toast("ซื้อไม่ได้", "bad"); B.gold -= cost; B[G.id] = (B[G.id] || 0) + n; saveBag(); sfx("coin"); toast(`ซื้อ${G.name} ${n} ชิ้น (มี ${B[G.id]})`, "good"); rr(); }, "", off));
+    }
+  }
+}
+// ชุดท่าของดาบ/มีดสั้นในร้าน: ชื่อกลไก + ปุ่มดูสกิล 4 ท่า · ใช้ได้เฉพาะสายดาบ (ดาบปกติต้องเป็นอาชีพนักดาบ)
+const swKeyOf = (ty, v) => (ty === 0 ? "v" + v : ty === GR.SHORT ? "s" + v : null);
+const swCan = (ty, cls) => (ty === 0 ? cls === "sword" : ["sword", "saber", "assassin"].includes(cls));
+function swSkills(key) {
+  const S0 = SW.SETS[key]; if (!S0) return;
+  choose(`${S0.name} · ${S0.en}`, `${S0.mth} (${S0.mech}) · ${S0.text}`, S0.sk.map((d, i) => ({ html: `<b>${i === 3 ? "★ " : ""}${d.name}${i === 3 ? ` · ปลดเมื่ออาวุธเลเวล ${SW.SP_WL}` : ""}</b><span>${d.desc}</span>`, fn: () => swSkills(key) })).concat([{ html: "<b>กลับ</b>", fn: () => {} }]), () => {});
+}
 function shopPage(body, B, h, p) {
   mmSection(body, B, h, p);
+  useShop(body, B);
   const lvl = p.lvl, day = Math.floor(sim.t / CFG.DAY), bLeft = GR.SHOP_B_DAY - (h.shopB && h.shopB.d === day ? h.shopB.n : 0);
   body.appendChild(el("div", "gnote", `<b style="color:#ffd24a">ร้านอาวุธ</b> · ทองของคุณ <b>${nf(B.gold)}</b><br>แรงค์ E–B ทุกประเภท ค่าเสริมตายตัวตามแบบ · เลเวลของ = เลเวลร่างตอนซื้อ (${lvl}) · แรงค์ B ซื้อได้วันละ ${GR.SHOP_B_DAY} ชิ้น (วันนี้เหลือ ${Math.max(0, bLeft)}) · แรงค์ A–S ไม่มีขาย ได้จากบอสเกตหรือตีจากเศษบอส`));
   const chips = el("div", "gchips"); body.appendChild(chips);
@@ -3015,9 +3043,10 @@ function shopPage(body, B, h, p) {
   body.appendChild(el("div", "shgold", `ทองของคุณ <b>${nf(B.gold)}</b>${shopQ === 3 ? ` · แรงค์ B วันนี้ซื้อได้อีก <b>${Math.max(0, bLeft)}</b> ชิ้น` : ""}`));
   const grid = el("div", "shopg"); body.appendChild(grid);
   for (let v = 0; v < GR.V_N; v++) {
-    const q = shopQ, it = GR.shopGear(0, shopTy, v, lvl, q), price = GR.shopPrice(v, lvl, q), V = GR.VARIANT[v], card = el("div", "shc");
-    card.innerHTML = `${gearIc(it, 36)}<div><b style="color:${RARITY[it.q].color}">${gName(it)}</b><small>แบบ${V.name} · ${gStats(it)}${GR.fxLines(it).length ? `<br>${GR.fxLines(it).join(" · ")}` : ""}</small></div>`;
+    const q = shopQ, it = GR.shopGear(0, shopTy, v, lvl, q), price = GR.shopPrice(v, lvl, q), V = GR.VARIANT[v], card = el("div", "shc"), sk = swKeyOf(shopTy, v), S0 = sk && SW.SETS[sk];
+    card.innerHTML = `${gearIc(it, 36)}<div><b style="color:${RARITY[it.q].color}">${gName(it)}</b><small>${S0 ? `<b style="color:${S0.color}">ชุดท่า ${S0.mth}</b> · ${S0.sk.map(d => d.name).join(" · ")}${swCan(shopTy, p.cls) ? "" : " · <span style='color:#ff8a8a'>ใช้ชุดท่าได้เฉพาะ" + (shopTy === 0 ? "นักดาบ" : "สายดาบ") + "</span>"}<br>` : ""}แบบ${V.name} · ${gStats(it)}${GR.fxLines(it).length ? `<br>${GR.fxLines(it).join(" · ")}` : ""}</small></div>`;
     grid.appendChild(card);
+    if (S0) card.appendChild(goBtn("ดูสกิล", () => swSkills(sk), "dark"));
     const off = B.gold < price ? `ทองขาด ${nf(price - B.gold)}` : B.items.length >= 30 ? "กระเป๋าเต็ม" : q === 3 && bLeft <= 0 ? "วันนี้ซื้อครบแล้ว" : false;
     card.appendChild(goBtn(`${nf(price)}<small>ทอง</small>`, () => choose(`ซื้อ ${it.name}?`, `จ่าย ${nf(price)} ทอง · เหลือ ${nf(B.gold - price)}`, [{ html: `<b>ยืนยันซื้อ</b><span>เข้ากระเป๋าทันที</span>`, fn: () => {
       const H2 = HN.H(B), d2 = Math.floor(sim.t / CFG.DAY), used = H2.shopB && H2.shopB.d === d2 ? H2.shopB.n : 0;
@@ -3246,7 +3275,7 @@ function homeIndex(B, h) {
     ["g5:trait", "ลงแต้มสถานะ", HN.statLeft(h) > 0 ? `เหลือ ${HN.statLeft(h)} แต้ม` : "พลัง ความอึด ความว่องไว สติปัญญา ประสาทสัมผัส", () => openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("home"); }), "สเตตัส ค่าพลัง แต้ม str vit agi int ล้างแต้ม สถานะ", Math.max(0, HN.statLeft(h))],
     ["heart", "ร่างกายและเฝือก", hurt.length ? `${hurt.join(" ")} · มีเฝือก ${B.sp || 0} ชิ้น` : `ครบทุกส่วน · มีเฝือก ${B.sp || 0} ชิ้น`, bodyMenu, "กระดูก หัก ขาด เฝือก รักษา แขน ขา ยาคืนร่าง ร่างกาย", hurt.length ? "!" : 0],
     ["gold", "ขายหินมานาและคราฟ", ns ? `หิน ${ns} ก้อน · ขายได้ ${sv.toLocaleString()} ทอง` : "ยังไม่มีหิน · ขุดแร่ในเกต", stoneMenu, "แร่ หิน ขาย เงิน ทอง คราฟ สร้างของ ปรุงยา ชิ้นส่วน หินมานา", ns ? "!" : 0],
-    ["gold", "ร้านอาวุธ", "ซื้ออาวุธ ยาเลือด ยามานา", go("shop"), "ซื้อ ร้าน ยา โพชั่น อาวุธ ดาบ ธนู คทา"],
+    ["gold", "ร้านอาวุธ", "ซื้ออาวุธ เฝือก ยาเลือด ยามานา", go("shop"), "ซื้อ ร้าน ยา โพชั่น อาวุธ ดาบ ธนู คทา"],
     ["arms", "ตีบวกและฝังอัญมณี", `อัญมณี ${h.gems || 0} เม็ด`, toPage("forge"), "ตีบวก อัปเกรด อัญมณี เจม ฝัง เสริม"],
     ["troop", "กองทัพและลูกน้อง", "รวมพล คำสั่ง จัดการลูกน้อง", go("army"), "ทหาร ลูกน้อง เงา อัญเชิญ รวมพล คำสั่ง กองทัพ ทำเนียบ"],
     ["army", "ฮันเตอร์", `ปาร์ตี้ ${hunParty().length}/${HU.HUN_PARTY} คน`, hunterMenu, "ฮันเตอร์ ปาร์ตี้ ตามเข้าเกต นักล่า"],
@@ -3832,7 +3861,7 @@ function openTab(k, s) {
       grp([1, 2, 3].map(k => [`จ้าง ${k} คน ${ic("gold")}${MERC_COST * k}`, () => order({ type: "hire", nation: me, n: k }, say(r => `จ้างทหารรับจ้างเลเวล ${r.lvl} จำนวน ${r.n} คนแล้ว อยู่หน้าเมืองหลวง`)), undefined, !mk ? "ต้องมีตลาด" : lack({ gold: MERC_COST * k }), "go"])); }
     sec("bag", "ร้านผู้กล้า", "จ่ายจากคลัง ของเข้ากระเป๋าผู้ปกครอง ใช้ตอนเข้าร่างผู้กล้า");
     const g2 = add(el("div", "grp"));
-    for (const [id, it] of Object.entries(SHOP)) {
+    for (const [id, it] of Object.entries(SHOP)) { if (it.flat) continue;          // ยาเลือด/ยามานาย้ายไปร้านอาวุธ (ของใช้) จ่ายทองส่วนตัว
       const lvl = id === "weapon" ? act.bag.weapon : id === "armor" ? act.bag.armor : 0, cost = it.flat ? it.gold : it.gold * (lvl + 1);
       g2.appendChild(btn(`${ic(it.flat ? "potion" : id === "weapon" ? "atk" : "troop")}${it.name}${it.flat ? "" : " +" + (lvl + 1)} · ${ic("gold")}${cost} ${ic(it.use)}1`,
         () => order({ type: "shop", nation: me, item: id, lvl }, x => { if (x.ok) { if (id === "potion") act.bag.potions++; else if (id === "mana") act.bag.mpots = (act.bag.mpots || 0) + 1; else act.bag[id]++; saveBag(); sfx("coin"); } toast(x.ok ? `ได้${it.name}แล้ว` : x.error, x.ok ? "good" : "bad"); again(); }), { off: !mk ? "ต้องมีตลาด" : !it.flat && lvl >= 9 ? "สูงสุดแล้ว" : "" }));
