@@ -2166,6 +2166,7 @@ act.onTrial = (id, ok, x) => {
 function openHunter(page) {
   if (page === "stat") return openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); });
   if (act.hero && (!page || page === "active")) return openHero(page === "active" ? "skill" : undefined);
+  if (act.hero && (page === "forge" || (page && page.it))) { if (page.it) forgeSel = page.it; return openHero("forge"); }
   guideMark("hunt");
   const B = act.bag, h = HN.H(B), r = HN.rankOf(h), hero = act.hero, back = { html: "<b>กลับ</b>", fn: () => openHunter() }, re = pg => () => { saveBag(); openHunter(pg); };
   for (const t of HN.achieve(B)) toast(`ได้ฉายา "${t.name}"`);
@@ -2234,7 +2235,7 @@ function openHunter(page) {
   }
   if (page === "rankAll") return choose("อันดับนักล่าในโลกนี้", "นับจากแต้มสมาคมของผู้เล่นแต่ละประเทศ", [...sim.nations.filter(q => !q.dormant && q.hunter).sort((a, b) => b.hunter.rep - a.hunter.rep).map((q, i) => ({ html: `<b>${i + 1}. ${q.name} · ระดับ ${HN.HRANKS[HN.rankOf(q.hunter)]}</b><span>แต้มสมาคม ${q.hunter.rep}${q.hunter.title ? ` · "${HN.titleName(q.hunter.title)}"` : ""}</span>`, off: true, fn: () => {} })), back]);
   if (page === "forge") { const all = [...Object.values(B.eq).filter(Boolean), ...B.items];
-    return choose(`ตีบวกและฝังอัญมณี · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, "ตีบวกเพิ่มค่าของ 8% ต่อขั้น ถึง +10 · ตั้งแต่ +3 มีโอกาสพลาด (เสียทองแต่ของไม่แตก) และตั้งแต่ +8 พลาดแล้วลด 1 ขั้น · อัญมณีได้จากตัวหัวหน้า ผู้เฝ้าดันเจี้ยน และเหมืองเหล็กขั้น 2", [...all.map(it => ({ html: `${gearIc(it)}<b style="color:${RARITY[it.q].color}">${it.name}</b><span>${itemText(it)}</span>`, fn: () => openHunter({ it }) })),
+    return choose(`ตีบวกและฝังอัญมณี · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, "ตีบวกเพิ่มค่าของ 10% ต่อขั้น ถึง +10 · อาวุธเพิ่มดาเมจผู้กล้า 3% ต่อขั้น ชิ้นอื่นเพิ่มชีวิต 1% ต่อขั้น · ตั้งแต่ +3 มีโอกาสพลาด (เสียทองแต่ของไม่แตก) และตั้งแต่ +8 พลาดแล้วลด 1 ขั้น · อัญมณีได้จากตัวหัวหน้า ผู้เฝ้าดันเจี้ยน และเหมืองเหล็กขั้น 2", [...all.map(it => ({ html: `${gearIc(it)}<b style="color:${RARITY[it.q].color}">${it.name}</b><span>${itemText(it)}</span>`, fn: () => openHunter({ it }) })),
       ...(me >= 0 && sim.nations[me].gems ? [{ html: `<b>เบิกอัญมณีจากคลังประเทศ</b><span>ในคลังมี ${sim.nations[me].gems} เม็ด</span>`, fn: () => order({ type: "gemOut", nation: me, n: sim.nations[me].gems }, x => { if (x.ok) h.gems += x.n; re("forge")(); }) }] : []), back]); }
   if (page && page.it) { const it = page.it, up = it.up || 0, again = () => { if (hero) hero.hp = Math.min(hero.hp, maxHp(act, hero)); saveBag(); openHunter({ it }); };
     return choose(`${it.name}`, `${itemText(it)} · ทอง ${Math.floor(B.gold)} · อัญมณี ${h.gems}`, [
@@ -3103,8 +3104,52 @@ function marketPage(body, B, h, p) {   // ตลาดผู้เล่น: ซ
     }
   }
 }
+// หน้าตีบวก: เลือกชิ้นจากแถบบน · แผงชิ้นที่เลือก (ขั้น 10 ช่อง ค่าก่อน→หลัง โบนัสผู้กล้า โอกาส ราคา) · ฝังอัญมณี
+let forgeSel = null, forgeRes = null, forgeGuard = false;
+const SLOT_TH = { weapon: "อาวุธ", off: "มือรอง", armor: "เกราะ", helm: "หมวก", gloves: "ถุงมือ", boots: "รองเท้า", charm: "เครื่องราง", ring: "แหวน", neck: "สร้อย" };
+function forgePage(body, B, h, p) {
+  const rr = () => { $("hmbody")._tab = null; openHero("forge"); };
+  const eqd = Object.entries(B.eq).filter(([, it]) => it), all = [...eqd.map(([sl, it]) => [it, sl]), ...B.items.filter(it => it.slot).map(it => [it, null])];
+  if (!all.some(([it]) => it === forgeSel)) forgeSel = (B.eq.weapon || (all[0] && all[0][0])) || null;
+  body.appendChild(el("div", "gnote", `<b style="color:#ffb86b">ตีบวก</b> · ทอง <b>${nf(B.gold)}</b> · อัญมณี <b>${h.gems || 0}</b><br>ค่าของ +${HN.UP_STAT * 100}% ต่อขั้น · อาวุธที่ใส่อยู่เพิ่มดาเมจผู้กล้า +${HN.UP_ATK * 100}% ต่อขั้น · ชิ้นอื่นที่ใส่อยู่เพิ่มชีวิตผู้กล้า +${HN.UP_HP * 100}% ต่อขั้น · ตั้งแต่ +${HN.UP_SAFE} พลาดแล้วลด 1 ขั้น (ใช้อัญมณีกันได้)`));
+  const u0 = HN.upHero(B.eq);
+  body.appendChild(el("div", "gnote", `โบนัสตีบวกตอนนี้ · ดาเมจผู้กล้า <b>+${Math.round(u0.atk * 100)}%</b> · ชีวิตผู้กล้า <b>+${Math.round(u0.hp * 100)}%</b>`));
+  if (!forgeSel) return body.appendChild(el("div", "gnote", "ยังไม่มีอุปกรณ์ให้ตีบวก"));
+  const strip = el("div", "fgstrip"); body.appendChild(strip);
+  for (const [it, sl] of all) {
+    const c = el("button", "fgpick" + (it === forgeSel ? " on" : ""), `${gearIc(it, 30)}<span>${sl ? `<i>${SLOT_TH[sl] || sl}</i>` : ""}<b style="color:${RARITY[it.q].color}">${it.up ? `+${it.up}` : "+0"}</b></span>`);
+    c.title = it.name; c.onclick = () => { forgeSel = it; forgeRes = null; rr(); }; strip.appendChild(c);
+  }
+  const it = forgeSel, up = it.up || 0, max = up >= HN.MAX_UP, nx = { ...it, up: up + 1 }, sl = eqd.find(([, x]) => x === it), slot = sl ? sl[0] : null;
+  const pan = el("div", "fgpanel"); body.appendChild(pan);
+  if (forgeRes && forgeRes.it === it) pan.appendChild(el("div", "fgres " + (forgeRes.win ? "win" : "lose"), forgeRes.win ? `สำเร็จ! ตีบวกเป็น +${forgeRes.up}` : forgeRes.drop ? `พลาด · ลดลงเป็น +${forgeRes.up}` : `พลาด · ยังเป็น +${forgeRes.up}${forgeRes.safe ? " (อัญมณีกันลดขั้นไว้)" : ""}`));
+  pan.appendChild(el("div", "fghead", `${gearIc(it, 56)}<div><b style="color:${RARITY[it.q].color}">${gName(it)}</b><small>แรงค์ ${GR.RANKS[it.q].id} · ${slot ? `ใส่อยู่ (${SLOT_TH[slot] || slot})` : "อยู่ในกระเป๋า"}${it.gem ? ` · ฝัง${HN.GEMS[it.gem][0]}` : ""}</small></div>`));
+  pan.appendChild(el("div", "fgpips", Array.from({ length: HN.MAX_UP }, (_, i) => `<i class="${i < up ? "on" : i === up ? "nx" : ""}${i >= HN.UP_SAFE ? " risk" : ""}">${i + 1}</i>`).join("")));
+  const rows = ["atk", "hp", "def"].filter(k => it[k] || HN.gemBonus(it, k)).map(k => { const a0 = HN.itemStat(it, k), a1 = HN.itemStat(nx, k); return `<tr><td>${{ atk: "โจมตี", hp: "ชีวิต", def: "กันภัย" }[k]}</td><td>${a0}</td><td>${max ? "" : `→ <b>${a1}</b> <em>+${a1 - a0}</em>`}</td></tr>`; });
+  if (slot === "weapon") rows.push(`<tr><td>ดาเมจผู้กล้า</td><td>+${Math.round(up * HN.UP_ATK * 100)}%</td><td>${max ? "" : `→ <b>+${Math.round((up + 1) * HN.UP_ATK * 100)}%</b>`}</td></tr>`);
+  else if (slot && slot !== "off") rows.push(`<tr><td>ชีวิตผู้กล้า</td><td>+${Math.round(up * HN.UP_HP * 100)}%</td><td>${max ? "" : `→ <b>+${Math.round((up + 1) * HN.UP_HP * 100)}%</b>`}</td></tr>`);
+  pan.appendChild(el("table", "fgtab", `<tr><th></th><th>+${up}</th><th>${max ? "สูงสุดแล้ว" : `+${up + 1}`}</th></tr>${rows.join("")}`));
+  if (!max) {
+    const ch = HN.UP_CHANCE[up], cost = HN.upPrice(it), risk = up >= HN.UP_SAFE;
+    pan.appendChild(el("div", "fgbar", `<div style="width:${Math.round(ch * 100)}%;background:${ch >= 0.7 ? "#5fd060" : ch >= 0.4 ? "#ffc94a" : "#ff6a5a"}"></div><span>โอกาสสำเร็จ ${Math.round(ch * 100)}% · พลาด${risk ? "แล้วลดเป็น +" + (up - 1) : "แล้วเสียแค่ทอง ของไม่ลดขั้น"}</span>`));
+    if (risk) pan.appendChild(btn(`${forgeGuard ? "✔ " : ""}ใช้อัญมณี 1 เม็ดกันลดขั้น (มี ${h.gems || 0})`, () => { forgeGuard = !forgeGuard; rr(); }, { on: forgeGuard, off: !(h.gems >= 1) && "อัญมณีไม่พอ" }));
+    const g = risk && forgeGuard;
+    pan.appendChild(goBtn(`ตีบวกเป็น +${up + 1}<small> · ${nf(cost)} ทอง${g ? " + อัญมณี 1" : ""}</small>`, () => {
+      const x = HN.upgrade(B, it, act.rand(), g); if (!x.ok) return toast(x.error, "bad");
+      forgeRes = { ...x, it, safe: g && !x.win }; if (act.hero) act.hero.hp = Math.min(act.hero.hp, maxHp(act, act.hero)); saveBag(); sfx(x.win ? "level" : "error"); rr();
+    }, "", B.gold < cost ? `ทองขาด ${nf(cost - B.gold)}` : g && !(h.gems >= 1) ? "อัญมณีไม่พอ" : false));
+  }
+  pan.appendChild(hmH("ฝังอัญมณี", `ใช้ 1 เม็ด · ฝังใหม่แทนเม็ดเดิม · มี ${h.gems || 0} เม็ด`));
+  const gg = el("div", "gchips"); pan.appendChild(gg);
+  for (const [k, gm] of Object.entries(HN.GEMS)) {
+    const txt = k === "atk" && !HN.GEM_ATK[it.slot] ? `ชีวิต +${HN.gemBonus({ ...it, gem: k }, "hp")}` : `${gm[1]} +${HN.gemBonus({ ...it, gem: k }, k)}`;
+    gg.appendChild(btn(`${it.gem === k ? "✔ " : ""}${gm[0]} · ${txt}`, () => { if (HN.socket(B, it, k)) { saveBag(); sfx("good"); toast(`ฝัง${gm[0]}แล้ว`, "good"); } rr(); }, { on: it.gem === k, off: it.gem === k ? "ฝังอยู่" : !(h.gems >= 1) && "อัญมณีไม่พอ" }));
+  }
+  if (me >= 0 && sim.nations[me].gems) pan.appendChild(goBtn(`เบิกอัญมณีจากคลังประเทศ<small> · มี ${sim.nations[me].gems} เม็ด</small>`, () => order({ type: "gemOut", nation: me, n: sim.nations[me].gems }, x => { if (x.ok) { h.gems += x.n; saveBag(); } rr(); }), "dark"));
+}
 const HPAGE = {
   shop: shopPage,
+  forge: forgePage,
   market: marketPage,
   gear: gearPage,
   char(body, B, h, p) {

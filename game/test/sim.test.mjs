@@ -846,8 +846,11 @@ console.log("ผ่าน");
   // ตีบวก อัญมณี ชุด
   const it = { slot: "weapon", q: 2, lvl: 3, atk: 10, name: "ทดสอบ", set: 0 }; a.bag.gold = 1e12; let n = 0;   // ราคาตีบวกคูณตามแรงค์แล้ว
   while ((it.up || 0) < 10 && n++ < 3000) HN.upgrade(a.bag, it, a.rand());
-  ok(it.up === 10 && HN.itemStat(it, "atk") === 15 && !HN.upgrade(a.bag, it, 0).ok, "ตีบวกถึง +10 ผิด");
-  ok(!HN.socket(a.bag, it, "atk"), "ไม่มีอัญมณีต้องฝังไม่ได้"); h.gems = 1; ok(HN.socket(a.bag, it, "atk") && HN.itemStat(it, "atk") > 15 && h.gems === 0, "ฝังอัญมณีผิด");
+  ok(it.up === 10 && HN.itemStat(it, "atk") === 20 && !HN.upgrade(a.bag, it, 0).ok, "ตีบวกถึง +10 ผิด (ค่าของ +10%/ขั้น)");
+  { const t = { slot: "weapon", q: 0, atk: 10, up: 8 }; h.gems = 0; ok(!HN.upgrade(a.bag, t, 0.99, true).ok, "ไม่มีอัญมณีต้องกันลดขั้นไม่ได้"); const r1 = HN.upgrade(a.bag, t, 0.99); ok(r1.ok && !r1.win && r1.drop && t.up === 7, "+8 พลาดต้องลดขั้น");
+    t.up = 8; h.gems = 1; const r2 = HN.upgrade(a.bag, t, 0.99, true); ok(r2.ok && !r2.win && !r2.drop && t.up === 8 && h.gems === 0, "ใช้อัญมณีกันลดขั้นแล้วต้องไม่ลด");
+    const t2 = { slot: "armor", up: 3 }, U = HN.upHero({ weapon: t, armor: t2, off: { slot: "off", up: 9 } }); ok(Math.abs(U.atk - 0.24) < 1e-9 && Math.abs(U.hp - 0.03) < 1e-9, `โบนัสตีบวกผู้กล้าผิด (${U.atk} ${U.hp})`); }
+  ok(!HN.socket(a.bag, it, "atk"), "ไม่มีอัญมณีต้องฝังไม่ได้"); h.gems = 1; ok(HN.socket(a.bag, it, "atk") && HN.itemStat(it, "atk") > 20 && h.gems === 0, "ฝังอัญมณีผิด");
   a.bag.eq = { weapon: it, armor: { slot: "armor", q: 1, lvl: 1, def: 1, hp: 5, set: 0 } }; const c2 = HN.mods(a.bag, "sword").crit;
   a.bag.eq.charm = { slot: "charm", q: 1, lvl: 1, hp: 5, set: 0 }; ok(Math.abs(HN.mods(a.bag, "sword").crit - c2 - 0.08) < 1e-9 && HN.setsWorn(a.bag).length === 1, "โบนัสชุดผิด");
   const got = HN.achieve(a.bag).map(t => t.id); ok(got.includes("u2") && got.includes("r2") && got.includes("a1") && h.title && HN.achieve(a.bag).length === 0, "ฉายาผิด");

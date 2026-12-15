@@ -123,11 +123,14 @@ export const SETS = [
 ];
 export const GEMS = { atk: ["ทับทิม", "โจมตี"], hp: ["ไพลิน", "ชีวิต"], def: ["มรกต", "กันภัย"] };
 export const MAX_UP = 10, UP_CHANCE = [1, 1, 1, 0.85, 0.7, 0.55, 0.45, 0.35, 0.25, 0.2];
-export const upPrice = it => 25 * ((it.up || 0) + 1) * (it.q + 1) * rankK(it.q);
+export const upPrice = it => 15 * ((it.up || 0) + 1) * (it.q + 1) * rankK(it.q);
+// ตีบวกมีผลจริง: ค่าของ +10%/ขั้น · อาวุธ +n ดาเมจผู้กล้า +3%/ขั้น · ชิ้นอื่นรวมกันชีวิตผู้กล้า +1%/ขั้น
+export const UP_STAT = 0.1, UP_ATK = 0.03, UP_HP = 0.01, UP_SAFE = 8;      // ตั้งแต่ +8 พลาดแล้วลด 1 ขั้น (ใช้อัญมณี 1 เม็ดกันได้)
+export const upHero = eq => { let atk = 0, hp = 0; for (const s in eq || {}) { const it = eq[s]; if (!it || !it.up) continue; if (s === "weapon") atk += it.up * UP_ATK; else if (s !== "off") hp += it.up * UP_HP; } return { atk, hp }; };
 export const GEM_ATK = { weapon: 1, off: 1, gloves: 1 };     // ทับทิมให้โจมตีเฉพาะอาวุธและถุงมือ · ชิ้นอื่นนับเป็นไพลิน (ชีวิต)
 const gemOf = it => (it.gem === "atk" && it.slot && !GEM_ATK[it.slot] ? "hp" : it.gem);
 export const gemBonus = (it, key) => (gemOf(it) !== key ? 0 : key === "atk" ? 3 + Math.round((it.lvl || 1) * 0.8) : key === "hp" ? 15 + (it.lvl || 1) * 4 : 2 + Math.round((it.lvl || 1) * 0.4));
-export const itemStat = (it, key) => Math.round((it[key] || 0) * (1 + 0.05 * (it.up || 0)) * wlK(it)) + gemBonus(it, key);     // ตีบวก +5%/ขั้น · เลเวลอาวุธ +3%/เลเวล
+export const itemStat = (it, key) => Math.round((it[key] || 0) * (1 + UP_STAT * (it.up || 0)) * wlK(it)) + gemBonus(it, key);     // ตีบวก +10%/ขั้น · เลเวลอาวุธ +3%/เลเวล
 
 export const ACH = [
   { id: "k1", name: "นักล่าฝึกหัด", desc: "ล่าสัตว์ประหลาด 25 ตัว", ok: h => h.kills >= 25 },
@@ -297,13 +300,15 @@ export function addStat(bag, k) { const h = H(bag); if (!STATS[k] || statLeft(h)
 export function learn(bag, id, nation) { const h = H(bag); soulOf(h); return soulLearn(h, id, (h.lvls || 0) + 1, soulPts(h), nation || 0); }
 export function advanceUp(bag, cls, lvl) { const h = H(bag), t = advTier(bag, cls); if (!ADV2[cls] || t < 1 || t >= 3 || lvl < advNextLv(t)) return false; if (!h.adt) h.adt = {}; h.adt[cls] = t + 1; return true; }
 export function advance(bag, cls, lvl, i) { const h = H(bag); if (!ADV[cls] || h.adv[cls] || lvl < ADV_LVL || !(i === 0 || i === 1)) return false; h.adv[cls] = i + 1; return true; }
-export function upgrade(bag, it, roll) {
+// guard = ใช้อัญมณี 1 เม็ดกันลดขั้นตอนพลาด (มีผลเฉพาะ +8 ขึ้นไป) · คืน { ok, win, up, drop, cost }
+export function upgrade(bag, it, roll, guard) {
   const h = H(bag), up = it.up || 0; if (up >= MAX_UP) return { ok: false, error: "ตีบวกถึงขีดสุดแล้ว" };
   const c = upPrice(it); if (bag.gold < c) return { ok: false, error: `ต้องใช้ทอง ${c}` };
-  bag.gold -= c;
-  if (roll < UP_CHANCE[up]) { it.up = up + 1; h.maxUp = Math.max(h.maxUp, it.up); return { ok: true, win: true, up: it.up }; }
-  if (up >= 8) it.up = up - 1;
-  return { ok: true, win: false, up: it.up || 0 };
+  const g = guard && up >= UP_SAFE; if (g && !(h.gems >= 1)) return { ok: false, error: "อัญมณีไม่พอสำหรับกันลดขั้น" };
+  bag.gold -= c; if (g) h.gems--;
+  if (roll < UP_CHANCE[up]) { it.up = up + 1; h.maxUp = Math.max(h.maxUp || 0, it.up); return { ok: true, win: true, up: it.up, cost: c }; }
+  const drop = up >= UP_SAFE && !g; if (drop) it.up = up - 1;
+  return { ok: true, win: false, up: it.up || 0, drop, cost: c };
 }
 export function socket(bag, it, key) { const h = H(bag); if (!GEMS[key] || h.gems < 1) return false; h.gems--; it.gem = key; return true; }
 export const RESET_G = 100, resetCost = bag => RESET_G * feeK(bag);

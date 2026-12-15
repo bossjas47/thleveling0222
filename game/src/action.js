@@ -15,7 +15,7 @@ import { cursed, GATE_HP_K, GATE_BOSS_K } from "./peril.js";
 import * as BR from "./bossrune.js";
 import * as SOL from "./soldier.js";
 import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, mountGrant, SHADE_MOUNT, MOUNTS, weatherOf, WEATHER, crewOf } from "./extra.js";
-import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CAP, statFx, stEff, msOn, CLS_PH, NAT_PH } from "./hunter.js";
+import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CAP, statFx, stEff, msOn, CLS_PH, NAT_PH, upHero } from "./hunter.js";
 import { legFx, makeLegend, rollLegend, shardOf } from "./legend.js";
 import { wlAdd, wlK, perkPending } from "./wlevel.js";
 import { RANKS, makeGear, typeFor, rollRank, gearSync, fxLines, spOf, extraScore, gearBonus, isShort, offOK } from "./gear.js";
@@ -109,6 +109,7 @@ const M = (a, p) => {
   if (a.buff.scales > 0) m.taken *= 0.5;
   if (a.iceSl > a.now) m.speed *= BERG.slow;                                                        // ยืนบนพื้นน้ำแข็งของผู้เล่นอื่น
   if (a.chill > 0 && !MS(a, "vit", 0)) m.speed *= 0.6;                                              // โดนเวทน้ำแข็งของบอส: เดินช้าลง
+  { const u = upHero(a.bag.eq); m.atk *= 1 + u.atk; m.hp *= 1 + u.hp; }          // ตีบวก: อาวุธเพิ่มดาเมจ ชิ้นอื่นเพิ่มชีวิต
   if (a.stored) m.atk *= 1 + Math.min(0.3, a.stored * 0.02);                   // เงาที่เก็บไว้ในร่างเสริมพลังโจมตี
   if (a.mounted) { const mt = mountOf(a.bag); m.speed *= (mt ? mountSpeed(mt.lvl, mt.kind) : 1.5) * m.mount * TRN.rideSp(a.bag); }   // ขี่พาหนะ Lv2 เร็วขึ้น 15%
   if (outdoor(a)) { const w = weatherOf(a.sim), W = WEATHER[w]; if (W.safe && !W.safe.includes(p.nation)) { if (w === "blizzard") m.speed *= 0.85; else if (w === "acid") m.taken *= 1.1; else if (w === "fog") m.crit -= 0.1; else if (w === "heat") m.potion *= 0.75; } }
