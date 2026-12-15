@@ -166,3 +166,52 @@ export const berg = {
     };
   },
 };
+
+// หนามน้ำแข็ง (สกิล 1): ย้ายมาจากร่างที่ผู้ออกแบบอนุมัติ (วงเวท 0.3 วินาที → หนามพุ่ง เด้ง ค้าง แล้วแตก) 1 พิกเซลเอฟเฟกต์ = 1 พิกเซลเกม (16 ต่อช่อง)
+import { hex } from "../vendor/pixelfx/core/color.js";
+const IC = { deep: hex("#1d5f96"), dark: hex("#2f86bd"), mid: hex("#6fd8f2"), lite: hex("#bfefff"), white: hex("#ffffff"), ring: hex("#8fe6ff"), glow: hex("#3fb6e8"), frost: hex("#eef8ff"), shade: hex("#3a6a9a") };
+const CAST = 0.3, S = 1.45, RX = 38 * S, RYI = RX * 0.36;
+const cl = (v, a, b) => (v < a ? a : v > b ? b : v), easeO = (t) => 1 - (1 - t) * (1 - t), back = (t) => { const c = 2.2; t = cl(t, 0, 1); return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; };
+function RS(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const dot = (p, x, y, c, a = 1) => p.rect(Math.round(x), Math.round(y), 1, 1, c, cl(a, 0, 1));
+function ln(p, x0, y0, x1, y1, c, a) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0; for (let i = 0; i <= n; i++) dot(p, x0 + (x1 - x0) * i / (n || 1), y0 + (y1 - y0) * i / (n || 1), c, a); }
+function oval(p, rx, ry, c, a, dash, rot) { const n = Math.ceil(rx * 7); for (let i = 0; i < n; i++) { const an = i / n * TAU; if (dash && Math.floor((an + (rot || 0)) * dash / TAU * 2) % 2) continue; dot(p, Math.cos(an) * rx, Math.sin(an) * ry, c, a); } }
+function magic(p, k, rot, a) {
+  const rx = RX * (0.55 + 0.45 * easeO(k)), ry = rx * 0.36;
+  p.ellipse(0, 0, rx, ry, IC.glow, 0.16 * a); oval(p, rx, ry, IC.ring, a); oval(p, rx - 1, ry - 0.4, IC.glow, a * 0.7);
+  if (k > 0.25) oval(p, rx * 0.72, ry * 0.72, IC.mid, a * 0.9, 12, rot);
+  if (k > 0.4) oval(p, rx * 0.3, ry * 0.3, IC.lite, a);
+  if (k > 0.5) { const P = []; for (let i = 0; i < 6; i++) { const an = rot + i * 1.0472; P.push([Math.cos(an) * rx * 0.72, Math.sin(an) * ry * 0.72]); } for (let i = 0; i < 6; i++) { const q = P[i], w = P[(i + 2) % 6]; ln(p, q[0], q[1], w[0], w[1], IC.mid, a * 0.75); } }
+  if (k > 0.7) for (let i = 0; i < 6; i++) { const an = -rot * 1.5 + i * 1.0472 + 0.5, x = Math.cos(an) * rx * 0.87, y = Math.sin(an) * ry * 0.87; dot(p, x, y, IC.white, a); dot(p, x + 1, y, IC.lite, a); dot(p, x, y - 1, IC.lite, a); }
+}
+function spk(p, x, y, h, w, lean, a = 1) {
+  if (h < 2) return; const tx = x + lean, ty = y - h, sy = y - h * 0.42, sl = lean * 0.42;
+  p.poly([[x - w, y], [x - w * 0.85 + sl, sy], [tx, ty], [x + sl * 0.6, sy + h * 0.1], [x, y + 1]], IC.lite, a);
+  p.poly([[x, y + 1], [x + sl * 0.6, sy + h * 0.1], [tx, ty], [x + w * 0.9 + sl, sy + h * 0.06], [x + w, y]], IC.mid, a);
+  p.poly([[x + w * 0.45, y], [x + w * 0.5 + sl, sy + h * 0.12], [tx, ty], [x + w * 0.9 + sl, sy + h * 0.06], [x + w, y]], IC.dark, a);
+  ln(p, x - w + 1, y - 1, x - w * 0.85 + sl + 1, sy, IC.white, a); ln(p, x - w * 0.85 + sl + 1, sy, tx, ty + 1, IC.white, a);
+  ln(p, x + w, y, x + w * 0.9 + sl, sy + h * 0.06, IC.deep, a); ln(p, x + w * 0.9 + sl, sy + h * 0.06, tx, ty, IC.deep, a * 0.8);
+  if (h > 18) ln(p, x - w * 0.3, y - h * 0.2, x - w * 0.1 + sl * 0.5, y - h * 0.5, IC.white, a * 0.7);
+  dot(p, tx, ty, IC.white, a);
+}
+const SPK = []; { const r = RS(7); SPK.push({ dx: 0, dy: 0, h: 46 * S, w: 6 * S, lean: 1, d: 0 });
+  for (let i = 0; i < 7; i++) { const an = i / 7 * TAU + 0.4, rr = 0.52 + r() * 0.2; SPK.push({ dx: Math.cos(an) * RX * rr, dy: Math.sin(an) * 13.7 * S * rr, h: (20 + r() * 11) * S, w: (3.4 + r() * 1.4) * S, lean: Math.cos(an) * (5 + r() * 3) * S, d: 0.02 + i * 0.018 }); }
+  for (let i = 0; i < 8; i++) { const an = i / 8 * TAU + 0.1, rr = 0.78 + r() * 0.16; SPK.push({ dx: Math.cos(an) * RX * rr, dy: Math.sin(an) * 13.7 * S * rr, h: (7 + r() * 6) * S, w: 2 * S, lean: Math.cos(an) * 3 * S, d: 0.07 + r() * 0.06 }); }
+  SPK.sort((a, b) => a.dy - b.dy); }
+export const iceRing = {
+  meta: { name: "Ice spike circle", size: [150, 120], origin: [75, 90], duration: 2.0, loop: false, fps: 30 },
+  draw(p, t) {
+    if (t > CAST) { const a = t < 1.3 ? 0.5 : cl(1 - (t - 1.3) / 0.6, 0, 1) * 0.5, r = RS(11); for (let i = 0; i < 60; i++) { const an = r() * TAU, rr = Math.sqrt(r()); p.rect(Math.round(Math.cos(an) * 36 * S * rr), Math.round(Math.sin(an) * 13 * S * rr), 1 + (r() * 3 | 0), 1, IC.frost, a); } }      // คราบน้ำค้างแข็ง
+    const ck = cl(t / CAST, 0, 1), ca = t < CAST ? 0.35 + 0.65 * ck : t < 0.9 ? 1 - (t - CAST) / 0.6 * 0.85 : cl(0.15 - (t - 0.9) / 2, 0, 1);
+    if (ca > 0.01) magic(p, ck, t * 2.2, ca);
+    { const r = RS(21); for (let i = 0; i < 26; i++) { const an = r() * TAU, st = r() * 0.28, life = 0.35 + r() * 0.3, rr = 0.7 + r() * 0.35, tw = r(), u = (t - st) / life; if (u < 0 || u > 1) continue; const x = Math.cos(an) * RX * rr, y = Math.sin(an) * 13.7 * S * rr - u * (10 + tw * 16) * S, a = u < 0.2 ? u * 5 : 1 - (u - 0.2) / 0.8; dot(p, x, y, tw > 0.5 ? IC.white : IC.lite, a); if (tw > 0.75 && u > 0.3 && u < 0.7) { dot(p, x - 1, y, IC.mid, a * 0.8); dot(p, x + 1, y, IC.mid, a * 0.8); dot(p, x, y - 1, IC.mid, a * 0.8); dot(p, x, y + 1, IC.mid, a * 0.8); } } }
+    if (t >= CAST && t < CAST + 0.09) { const a = 1 - (t - CAST) / 0.09; p.ellipse(0, 0, 64, 23, hex("#dff6ff"), 0.55 * a); p.glow(0, -20, 60, IC.lite, 0.4 * a); }
+    const shat = t > 1.2, su = cl((t - 1.2) / 0.4, 0, 1);
+    for (const s of SPK) { const u = (t - CAST - s.d) / 0.16; if (u <= 0) continue; const h = s.h * back(u);
+      if (!shat) { p.rect(Math.round(s.dx - s.w - 1), Math.round(s.dy), Math.round(s.w * 2 + 3), 2, IC.shade, 0.3); spk(p, s.dx, s.dy, h, s.w, s.lean); }
+      else { const keep = s.h * (1 - su * 1.15); if (keep > 2) spk(p, s.dx, s.dy, keep, s.w * (1 - su * 0.3), s.lean * (1 - su), 1 - su * 0.6); } }
+    for (const [t0, n, seed, up] of [[CAST, 30, 31, 80], [1.2, 50, 41, 40]]) { const r = RS(seed); for (let i = 0; i < n; i++) { const an = r() * TAU, v = (20 + r() * 45) * S, vy = up * (0.5 + r()), life = 0.3 + r() * 0.35, h0 = t0 === CAST ? 0 : r() * 52, ox = t0 === CAST ? 0 : (r() - 0.5) * 72, u = t - t0; if (u < 0 || u > life) continue; const x = ox + Math.cos(an) * v * u, y = -h0 + Math.sin(an) * v * 0.3 * u - vy * u + 150 * u * u, a = 1 - u / life; if (y > 24) continue; dot(p, x, y, i % 3 ? IC.lite : IC.white, a); if (i % 2) dot(p, x + 1, y, IC.mid, a); if (i % 4 === 0) dot(p, x, y + 1, IC.dark, a); } }
+    if (t > CAST + 0.15 && t < 1.25) { const r = RS(51); for (let i = 0; i < 9; i++) { const s = SPK[(r() * SPK.length) | 0], ph = r(), hh = r(), u = (t * 1.6 + ph) % 1; if (u > 0.35) continue; const x = Math.round(s.dx + s.lean * hh), y = Math.round(s.dy - s.h * hh), a = 1 - Math.abs(u - 0.17) / 0.18; dot(p, x, y, IC.white, a); dot(p, x - 1, y, IC.white, a * 0.6); dot(p, x + 1, y, IC.white, a * 0.6); dot(p, x, y - 1, IC.white, a * 0.6); dot(p, x, y + 1, IC.white, a * 0.6); }
+      const r2 = RS(61); for (let i = 0; i < 14; i++) { const ox = (r2() - 0.5) * 110, ph = r2(), u = (t * 0.7 + ph) % 1; p.rect(Math.round(ox + Math.sin(u * 6 + ph * 9) * 3), Math.round(4 - u * 14), 3 + (r2() * 4 | 0), 1, IC.frost, 0.28 * (1 - u)); } }
+  },
+};

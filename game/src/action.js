@@ -991,6 +991,7 @@ const shoot = (a, ang, dmg, c, kind, cx) => a.shots.push({ x: a.hero.x, y: a.her
 // แช่แข็ง: บอสและผู้เฝ้าติดสั้นกว่าปกติ จะได้ไม่ถูกล็อกจนขยับไม่ได้
 let FZ = 1;                                          // ตัวคูณเวลาแช่แข็งของผู้เล่นเครื่องนี้ (หัวใจเหมันต์ 1) ตั้งทุกเฟรม
 // ภูเขาน้ำแข็งถล่ม (สกิล 4 เอลฟ์น้ำแข็ง): ก้อนน้ำแข็งยักษ์กว้าง 30 ช่องตกจากฟ้า · กลางวงโดนทับล้ม รอบนอกกระเด็น 20 ช่อง · ทิ้งพื้นน้ำแข็ง 20 วินาที
+export const RING = { range: 10, front: 4, r: 3.5, cast: 0.3, dmg: 2.2, fz: 1 };      // หนามน้ำแข็ง (สกิล 1 เอลฟ์น้ำแข็ง)
 export const BERG = { range: 14, front: 8, r: 15, core: 5, fall: 1.2, push: 20, pushT: 0.5, down: 1.5, hitC: 4, hitO: 2, life: 20, tick: 0.5, dot: 0.005, slow: 0.65, atk: 1.1, hp: 0.03 };
 const bossy = m => !!(m.inst || m.beast || BOSSY[m.kind]);
 function bergTick(a, z, dt) {
@@ -1316,11 +1317,11 @@ function pathSkill(a, i) {
       ev("poison", zx, zy, 7); break;
     }
     /* ---------- น้ำแข็ง ---------- */
-    case "golem": {
-      if (sumLeft(a, "golem") <= 0) return fail("โกเลมเต็มจำนวนแล้ว อัปสกิลเพื่อเพิ่ม");
-      const gl = 3 + L, d = MONSTERS.golem;                       // ระดับ 1 = แรงเท่าโกเลมป่าเลเวล 4
-      const u = { sum: "golem", kind: "golem", name: `โกเลมน้ำแข็ง ขั้น ${L}`, max: Math.round(d.hp * HARD_HP * (1 + 0.4 * (gl - 1)) * (1 + 0.05 * lvl)), dmg: d.dmg * HARD_DMG * (1 + 0.3 * (gl - 1)) * (1 + 0.03 * lvl), speed: d.speed + 1.4, tint: null };      // โตตามเลเวลผู้กล้า (เดิมไม่โตเลย)
-      a.army.push(u); const al = fieldUnit(a, u, p.x + fx * 1.5, p.y + fy * 1.5); ev("spikes", al.x, al.y, 2); say(a, al.x, al.y - 2.4, "โกเลมน้ำแข็งตื่น", "#a4d8f4"); break;
+    case "icering": {                                 // หนามน้ำแข็ง: วงเวทที่เป้าในระยะ 10 ช่อง 0.3 วินาที แล้วหนามพุ่งขึ้น ดาเมจและแช่แข็งทั้งวง
+      const t2 = nearest(a, RING.range) || tgt, zx = t2 ? t2.x : p.x + fx * RING.front, zy = t2 ? t2.y : p.y + fy * RING.front, pw = base * RING.dmg;
+      a.events.push({ type: "icering", x: zx, y: zy, size: 1 });
+      a.seq.push({ t: RING.cast, cx: a.ctx, f: () => { for (const m of a.monsters) if (m.hp > 0 && !m.pyl && Math.hypot(m.x - zx, m.y - zy) < RING.r * rk) { hit(a, m, pw, 0, 0); if (m.hp > 0) freeze(m, RING.fz); } } });
+      break;
     }
     case "lance": {                                   // ลิ่มน้ำแข็ง: เสกก้อนน้ำแข็งแหลม 5 ก้อนลอยหลังตัว แล้วยิงทีละก้อน ไกล 12 ช่อง · โดนแล้ว 25% ต่อก้อนกระดูกหัก
       const tx = tgt ? tgt.x : p.x + fx * SHARD.range, ty = tgt ? tgt.y - 0.4 : p.y - 0.4 + fy * SHARD.range;

@@ -230,7 +230,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
 {
   const n = 4, P = PATHS[n], at = type => SK.BOOK[P.skills.findIndex(d => d.type === type)];
   ok(P.id === "ice" && P.skills.length === 8 && P.ults && P.ults.length === 2 && P.book && P.book.v === 1 && P.book.sig && P.book.mana && P.book.pas, "เอลฟ์น้ำแข็ง: ตำราต้องมี 8 ท่า อัลติ 2 ทาง ทางคืนมานาและติดตัว");
-  ok(P.skills.slice(0, 4).map(d => d.type).join() === "golem,lance,blizzard,bridge" && P.ults.every(d => d.tier === "U" && !d.from), "เอลฟ์น้ำแข็ง: ท่าเดิมต้องอยู่ช่องเดิม อัลติไม่ได้ย้ายท่าเดิม");
+  ok(P.skills.slice(0, 4).map(d => d.type).join() === "icering,lance,blizzard,bridge" && P.ults.every(d => d.tier === "U" && !d.from), "เอลฟ์น้ำแข็ง: ท่าเดิมต้องอยู่ช่องเดิม อัลติไม่ได้ย้ายท่าเดิม");
   for (const d of [...P.skills, ...P.ults]) ok(TIERS.includes(d.tier) && d.cd > 0 && d.name && d.desc && d.mp === undefined, `เอลฟ์น้ำแข็ง ${d.name}: ต้องมีขั้นราคามานาและเวลาพัก`);
   ok(SK.slotsOf(n).join() === "0,1,2,3,5,6,7,8,9,4", `เอลฟ์น้ำแข็ง: ลำดับช่องในหน้าสกิลผิด (${SK.slotsOf(n)})`);
   { // เซฟเก่า: คืนแต้มครั้งเดียว ดาวชำนาญเหมันต์นิรันดร์อยู่ช่อง 3 เหมือนเดิม

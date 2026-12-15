@@ -41,7 +41,7 @@ import * as parryFx from "../vendor/pixelfx/fx/impacts/parry.js";
 import * as bluntHit from "../vendor/pixelfx/fx/impacts/blunt-hit.js";
 import * as smokeBomb from "../vendor/pixelfx/fx/explosions/smoke-bomb.js";
 
-import { shard as iceShard, shardHalo, shardHit, berg } from "./icevolley.js";
+import { shard as iceShard, shardHalo, shardHit, berg, iceRing } from "./icevolley.js";
 
 const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffe066", "#fff6c4", "#ffffff"];
 
@@ -56,6 +56,8 @@ const ACTION = {
   blast: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#3a1408", "#a83a10", "#f07a1c", "#ffc84a", "#fff4c0"] } },
   dark: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0a0816", "#241a4a", "#4a3690", "#8a6ce0", "#d0c0ff"] } },
   toxic: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#122408", "#2f5a12", "#5a9a1c", "#9be04a", "#e6ffb0"] } },
+  // หนามน้ำแข็ง (สกิล 1): 1 พิกเซลเอฟเฟกต์ = 1 พิกเซลเกม · size 1
+  icering: { mod: iceRing, lift: 0, fps: 30, k: 1.82 },
   // ภูเขาน้ำแข็งถล่ม: ภาพ 10 พิกเซลต่อช่อง รัศมีวง 150 พิกเซล = size ช่อง (15)
   berg: { mod: berg, lift: 0, fps: 30, k: 0.194 },
   // ลิ่มน้ำแข็ง: วงไอเย็นตอนก่อตัว และแตกกระจายที่เป้า (size 1 = พิกเซลเอฟเฟกต์เท่าพิกเซลตัวละคร)
