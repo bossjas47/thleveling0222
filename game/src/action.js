@@ -1004,7 +1004,7 @@ function tombTick(a, z, dt) {
       if (!(m.hp > 0) || m.pyl || Math.hypot(m.x - z.x, m.y - z.y) >= z.r) continue;
       if (m.pvp) { m.pvpTomb = [+z.x.toFixed(1), +z.y.toFixed(1), z.r, Math.round(z.pw * TOMB.end)]; m.tomb = a.now + TOMB.pl; m.tombS = a.now; m.tombMax = TOMB.pl; continue; }
       const d = bossy(m) ? TOMB.boss : m.sumd ? TOMB.sum : TOMB.mob;
-      m.tomb = a.now + d; m.tombS = a.now; m.tombMax = d; m.tombPw = z.pw; m.tombT = TOMB.tick; m.wind = 0; z.ids.push(m.id); a.events.push({ type: "frost", x: m.x, y: m.y, size: 2 });
+      m.tomb = a.now + d; m.tombS = a.now; m.tombMax = d; m.tombPw = z.pw; m.tombT = TOMB.tick; m.wind = 0; z.ids.push(m.id);
     }
     z.life = TOMB.sum + 1; if (!z.ids.length) z.life = 0.8; return;
   }
@@ -1018,7 +1018,7 @@ function tombTick(a, z, dt) {
       continue;
     }
     const served = Math.min(1, Math.max(0, (m.tomb - m.tombS) / m.tombMax)); m.tomb = 0; z.ids.splice(k, 1);
-    a.events.push({ type: "tombbreak", x: m.x, y: m.y, size: 1 });
+    a.events.push({ type: "tombbreak", x: m.x, y: m.y - 0.85, size: 2.2 });
     a.tombHit = true; hit(a, m, Math.max(1, m.tombPw * TOMB.end * served), 0, 0); a.tombHit = false; boneBreak(a, m, TOMB.brk);
   }
   if (!z.ids.length) z.life = Math.min(z.life, 0.8);
@@ -2273,14 +2273,15 @@ export function update(a, dt, input) {
   if (!p.alive) { a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by: null }; leave(a); return; }   // ตายจากเหตุอื่น เช่น อดอาหารหรือแก่
   if (a.tomb) {                                      // ติดโลงน้ำแข็งของผู้เล่นอื่น: ขยับ/ตี/ร่ายไม่ได้ · กดปุ่มรัวดิ้นหลุด · เสียเลือดทุก 0.5 วิ · หลุดแล้วโลงแตก
     if (a.tomb > a.now) {
-      const pr = !!(input.attack || input.skill || input.potion || input.dash || input.awake || input.path >= 0 || input.wsk > 0);
-      if (pr && !a.tombK) { a.tomb = Math.max(a.tombS + TOMB.min, a.tomb - TOMB.mash); a.tombSh = a.now + 0.12; }
+      const pr = !!(input.attack || input.skill || input.potion || input.dash || input.awake || input.path >= 0 || input.wsk > 0), tap = Math.min(10, input.mashN | 0) + (pr && !a.tombK ? 1 : 0);   // mashN = จำนวนครั้งที่แตะปุ่มดิ้นบนจอ (แตะเร็วจนไม่ทันเฟรมก็นับ)
+      if (input.mashN) input.mashN = 0;
+      if (tap) { a.tomb = Math.max(a.tombS + TOMB.min, a.tomb - TOMB.mash * tap); a.tombSh = a.now + 0.12; }
       a.tombK = pr; a.tombT -= dt;
       if (a.tombT <= 0) { a.tombT = TOMB.tick; p.hp = Math.max(1, p.hp - Math.max(1, Math.round(maxHp(a, p) * TOMB.dot))); a.hurt = 0.1; }
       input = { mx: 0, my: 0, path: -1, wsk: 0, trk: -1, aim: input.aim };
     } else {
       const served = Math.min(1, Math.max(0, (a.tomb - a.tombS) / a.tombMax)); a.tomb = 0;
-      a.events.push({ type: "tombbreak", x: p.x, y: p.y, size: 1 }); const d = Math.round(a.tombB * served);
+      a.events.push({ type: "tombbreak", x: p.x, y: p.y - 0.85, size: 2.2 }); const d = Math.round(a.tombB * served);
       if (d > 0) strike(a, d, "โลงน้ำแข็ง"); if (a.hero && a.rand() < TOMB.brk) breakBone(a);
       if (!a.hero) return;
     }
@@ -2476,7 +2477,7 @@ export function update(a, dt, input) {
     if (u.life <= 0) { u.fr = -1; a.events.push({ type: "dark", x: u.x, y: u.y }); a.allies.splice(i, 1); continue; }
     if (u.tomb) {                                    // ลูกน้องเราติดโลงน้ำแข็งของผู้เล่นอื่น: ขยับไม่ได้ เสียเลือดทุก 0.5 วิ
       if (u.tomb > a.now) { u.cd = Math.max(u.cd, 0.1); u.tombT -= dt; if (u.tombT <= 0) { u.tombT = TOMB.tick; u.hp -= Math.max(1, Math.round(u.max * TOMB.dot)); u.flash = 0.06; } if (u.hp > 0) continue; }
-      else { u.tomb = 0; a.events.push({ type: "tombbreak", x: u.x, y: u.y, size: 1 }); }
+      else { u.tomb = 0; a.events.push({ type: "tombbreak", x: u.x, y: u.y - 0.85, size: 2.2 }); }
     }
     if (u.decoy) { u.tm = null; continue; }
     if (ORE && (u.miner || mOrd === "mine") && oreAlly(a, u, p, dt)) { if (u.tm) { if (u.tm.fr === F) u.tm.aN--; u.tm = null; } continue; }      // ขุดหินมานา: ไม่สู้                                     // เงาลวง: ยืนล่อเฉย ๆ

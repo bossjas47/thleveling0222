@@ -1196,11 +1196,11 @@ function drawTombBlock(x, y, w, h, prog, shake, seed) {
   ctx.restore();
 }
 function drawTombs() {
-  const s = cam.s, now = act.now, put = (x, y, sc, q, sh, id) => drawTombBlock(cam.x + x * s, cam.y + y * s + 2, s * 1.25 * sc, s * 1.9 * sc, q, sh, id);
+  const s = cam.s, now = act.now, put = (x, y, sc, q, sh, id, t0) => { const g = Math.min(1, (now - t0) / 0.16), e = 1 - (1 - g) * (1 - g); drawTombBlock(cam.x + x * s, cam.y + y * s + 2, s * 1.25 * sc * (0.7 + 0.3 * e), s * 1.9 * sc * Math.max(0.08, e), q, sh, id); };      // โลงงอกขึ้นจากพื้น 0.16 วิ
   const pr = o => Math.min(1, Math.max(0, 1 - (o.tomb - now) / (o.tombMax || 1)));
-  for (const m of act.monsters) if (m.tomb > now) { const d = MONSTERS[m.kind] || {}; put(m.x, m.y, Math.min(2.6, Math.max(0.9, (d.scale || 1) * (m.sc || 1))), pr(m), 0, m.id); }
-  for (const u of act.allies) if (u.tomb > now) { const d = MONSTERS[u.kind] || {}; put(u.x, u.y, Math.min(2.6, Math.max(0.9, (d.scale || 1) * (u.sc || 1))), pr(u), Math.sin(now * 40 + u.id) * (Math.sin(now * 3 + u.id) > 0.6 ? 2 : 0), u.id); }
-  const h = act.hero; if (h && act.tomb > now) put(h.x, h.y, 1.05, pr({ tomb: act.tomb, tombMax: act.tombMax }), act.tombSh > now ? (Math.random() - 0.5) * 6 : 0, 7);
+  for (const m of act.monsters) if (m.tomb > now) { const d = MONSTERS[m.kind] || {}; put(m.x, m.y, Math.min(2.6, Math.max(0.9, (d.scale || 1) * (m.sc || 1))), pr(m), 0, m.id, m.tombS); }
+  for (const u of act.allies) if (u.tomb > now) { const d = MONSTERS[u.kind] || {}; put(u.x, u.y, Math.min(2.6, Math.max(0.9, (d.scale || 1) * (u.sc || 1))), pr(u), Math.sin(now * 40 + u.id) * (Math.sin(now * 3 + u.id) > 0.6 ? 2 : 0), u.id, u.tombS); }
+  const h = act.hero; if (h && act.tomb > now) put(h.x, h.y, 1.05, pr({ tomb: act.tomb, tombMax: act.tombMax }), act.tombSh > now ? (Math.random() - 0.5) * 6 : 0, 7, act.tombS);
 }
 function drawMonster(m, ally) {
   if (m.pyl) return drawPylon(m);
@@ -2464,6 +2464,9 @@ tapBtn("bPot", () => { input.potion = true; });
 $("bDash").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) input.dash = true; });          // แดช
 tapBtn("bMp", () => { input.mana = true; });
 tapBtn("bSplint", () => useSplint());
+{ const b = $("bMash"), up = () => b.classList.remove("hit");      // ติดโลงน้ำแข็ง: ปุ่มใหญ่กลางจอให้กดรัวดิ้นหลุด (กดใหม่ 1 ครั้ง = หลุดเร็วขึ้น)
+  b.addEventListener("pointerdown", e => { e.preventDefault(); input.mashN = (input.mashN || 0) + 1; b.classList.add("hit"); });
+  for (const k of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(k, up); }
 $("bArt").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) { input.art = true; input.aim = mouseAim(); } });
 tapBtn("bRally", () => rallyNow());
 tapBtn("bCmd", () => { cmdOpen = !cmdOpen; cmdAuto = 0; });                   // วงคำสั่งลูกน้อง 7 แบบ
@@ -2583,6 +2586,8 @@ function renderHud() {
     if (inf) skBtn(b, inf, p.nation, lockT, false); }
   setT($("bAtk"), "ic", act.form || "h", v => { $("bAtk").querySelector(".ico").style.backgroundImage = `url(${skillIcon(v === "h" ? "sword" : "claw", v === "h" ? 7 : p.nation)})`; });
   setT($("bPot"), "n", act.bag.potions, v => { $("potn").textContent = v; $("bPot").classList.toggle("lock", !v); });
+  { const on = !!(act.hero && act.tomb > act.now); setT($("bMash"), "show", on ? "block" : "none", v => { $("bMash").style.display = v; if (v === "none") input.mashN = 0; });
+    if (on) $("bMash").style.setProperty("--t", `${Math.round(100 * Math.min(1, (act.now - act.tombS) / Math.max(0.1, act.tomb - act.tombS)))}%`); }
   { const bb = act.hero ? BD.bodyOf(act.bag) : null, brk = bb ? BD.PART_IDS.filter(k => bb[k] === 1).length : 0; setT($("bSplint"), "s", brk ? `${brk}|${act.bag.sp || 0}|${act.bag.gold >= BD.BODY.splint * PR.feeK(act.bag) ? 1 : 0}` : "", v => { const el = $("bSplint"); el.style.display = v ? "" : "none"; if (v) { const c = BD.BODY.splint * PR.feeK(act.bag), has = act.bag.sp > 0; el.textContent = has ? `กระดูกหัก · แตะเพื่อใส่เฝือก (มี ${act.bag.sp})` : `กระดูกหัก · แตะเพื่อซื้อและใส่เฝือก ${nf(c)} ทอง`; el.classList.toggle("lock", !has && act.bag.gold < c); } }); }
   setT($("bMp"), "n", act.bag.mpots || 0, v => { $("mpn").textContent = v; $("bMp").classList.toggle("lock", !v); });
   setT($("bMp"), "cd", act.mpotCd > 0 ? Math.min(1, act.mpotCd / SK.MPOT_CD).toFixed(2) : "0", v => $("bMp").style.setProperty("--cd", v));      // ยามานาพัก 20 วิ
