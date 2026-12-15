@@ -2586,7 +2586,7 @@ function renderHud() {
     if (inf) skBtn(b, inf, p.nation, lockT, false); }
   setT($("bAtk"), "ic", act.form || "h", v => { $("bAtk").querySelector(".ico").style.backgroundImage = `url(${skillIcon(v === "h" ? "sword" : "claw", v === "h" ? 7 : p.nation)})`; });
   setT($("bPot"), "n", act.bag.potions, v => { $("potn").textContent = v; $("bPot").classList.toggle("lock", !v); });
-  { const on = !!(act.hero && act.tomb > act.now); setT($("bMash"), "show", on ? "block" : "none", v => { $("bMash").style.display = v; if (v === "none") input.mashN = 0; });
+  { const on = !!(act.hero && act.tomb > act.now); setT($("bMash"), "show", on ? "flex" : "none", v => { $("bMash").style.display = v; if (v === "none") input.mashN = 0; });
     if (on) $("bMash").style.setProperty("--t", `${Math.round(100 * Math.min(1, (act.now - act.tombS) / Math.max(0.1, act.tomb - act.tombS)))}%`); }
   { const bb = act.hero ? BD.bodyOf(act.bag) : null, brk = bb ? BD.PART_IDS.filter(k => bb[k] === 1).length : 0; setT($("bSplint"), "s", brk ? `${brk}|${act.bag.sp || 0}|${act.bag.gold >= BD.BODY.splint * PR.feeK(act.bag) ? 1 : 0}` : "", v => { const el = $("bSplint"); el.style.display = v ? "" : "none"; if (v) { const c = BD.BODY.splint * PR.feeK(act.bag), has = act.bag.sp > 0; el.textContent = has ? `กระดูกหัก · แตะเพื่อใส่เฝือก (มี ${act.bag.sp})` : `กระดูกหัก · แตะเพื่อซื้อและใส่เฝือก ${nf(c)} ทอง`; el.classList.toggle("lock", !has && act.bag.gold < c); } }); }
   setT($("bMp"), "n", act.bag.mpots || 0, v => { $("mpn").textContent = v; $("bMp").classList.toggle("lock", !v); });
