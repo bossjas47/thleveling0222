@@ -136,6 +136,8 @@ const ACTION = {
   armbrk: { mod: SWX.armbrk, lift: 0, fps: 30, k: 1.82 }, pierce: { mod: SWX.pierce, lift: -6, fps: 30, k: 0.96, flipY: 1 },
   slip: { mod: SWX.slip, lift: 0, fps: 30, k: 0.76, flipY: 1 }, kkill: { mod: SWX.kkill, lift: -6, fps: 30, k: 0.91, flipY: 1 }, kkillx: { mod: SWX.kkillx, lift: -6, fps: 30, k: 0.91, flipY: 1 },
   icecut: { mod: SWX.icecut, lift: -6, fps: 30, k: 0.91, flipY: 1 }, frostblink: { mod: SWX.frostblink, lift: 0, fps: 30, k: 1.82 }, icewhirl: { mod: SWX.icewhirl, lift: 0, fps: 30, k: 0.7 },
+  dxcut: { mod: SWX.dxcut, lift: -6, fps: 30, k: 0.91, flipY: 1 }, dfang: { mod: SWX.dfang, lift: 0, fps: 30, k: 0.76, flipY: 1 }, dflame: { mod: SWX.dflame, lift: 0, fps: 30, k: 0.65 },
+  dxecho: { mod: SWX.dxecho, lift: 0, fps: 30, k: 1.82 }, dxburst: { mod: SWX.dxburst, lift: 0, fps: 30, k: 1.82 },
   trap: { mod: rootSnare, lift: 0, fps: 30, k: 0.8, speed: 2.2, skip: 0.1, end: 2.4 },
 };
 // หินรูนบอส: วงเวทสีประจำหินของบอสแต่ละตัว (เหตุการณ์ rune_<id>)

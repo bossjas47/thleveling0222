@@ -483,3 +483,186 @@ export const elfspd = {
     };
   },
 };
+
+// ---------- มีดคู่ราชาปีศาจ ----------
+//   dxcut = กากบาทแดงดำสองเส้น (หันตามทิศ) · dfang = รอยพุ่งเขี้ยวปีศาจ (หันตามทิศ ทิ้งไว้ด้านหลัง) · dflame = วงเพลิงทมิฬรอบตัว
+//   dxecho = เงามีดปีศาจฟันซ้ำบนเป้า · dxburst = กากบาทยักษ์ "สองเป็นหนึ่ง" · dburn = เพลิงดำไหม้ตัวศัตรู (ลูป) · dtwin = มีดคู่ลอยวนรอบตัว (ลูป)
+const DEMON = ["#0a0206", "#2a0610", "#5a0c1c", "#9a1426", "#d82a3a", "#ff6a5a", "#ffc0a8", "#ffffff"].map(hex);
+const VOID = hex("#1a0820"), VIOL = hex("#5a2a7a"), RED = DEMON[4];
+
+// รอยฟันตรงแหลมสองหัว: จาก (x0,y0) ไป (x1,y1) หนา w · ขอบดำ แกนแดง เส้นสว่างกลาง
+function slashLine(p, x0, y0, x1, y1, w, al, core = DEMON[6]) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  p.poly([[x0, y0], [mx + nx * (w + 1.2), my + ny * (w + 1.2)], [x1, y1], [mx - nx * (w + 1.2), my - ny * (w + 1.2)]], DEMON[1], al);
+  p.poly([[x0, y0], [mx + nx * w, my + ny * w], [x1, y1], [mx - nx * w, my - ny * w]], RED, al);
+  p.poly([[x0 + dx * 0.1, y0 + dy * 0.1], [mx + nx * w * 0.4, my + ny * w * 0.4], [x1 - dx * 0.1, y1 - dy * 0.1], [mx - nx * w * 0.4, my - ny * w * 0.4]], core, al);
+}
+
+export const dxcut = {
+  meta: { name: "Demon twin cross", size: [80, 70], origin: [20, 35], duration: 0.55, loop: false, fps: 30, options: { seed: 67 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, sparks: [WHITE, DEMON[6], DEMON[5], DEMON[4]] }), lights = new Lights();
+    lights.add(20, 0, 30, RED, 0.6, 0.3);
+    for (let k = 0; k < 14; k++) { const a = R.range(-1.3, 1.3), sp = R.range(70, 200); ps.spawn(P.SPARK, 20, 0, Math.cos(a) * sp, Math.sin(a) * sp, R.range(0.15, 0.4)); }
+    for (let k = 0; k < 4; k++) ps.spawn(P.VAPOUR, 20 + R.range(-6, 6), R.range(-6, 6), R.range(-10, 20), R.range(-20, -4), R.range(0.35, 0.55), VIOL, R.range(4, 6));
+    let t = 0;
+    return {
+      update(dt) { t += dt; ps.update(dt); lights.update(dt); },
+      draw(p) {
+        for (const [d, s] of [[0, 1], [0.06, -1]]) {      // เล่มซ้ายแล้วเล่มขวา ไขว้เป็นกากบาท
+          const u = ease.outExpo(clamp((t - d) / 0.06, 0, 1)), fa = clamp(1 - (t - d - 0.08) / 0.22, 0, 1); if (u <= 0 || fa <= 0) continue;
+          const x0 = 4, y0 = -18 * s, x1 = 4 + 34 * u, y1 = y0 + 36 * s * u;
+          slashLine(p, x0, y0, x1, y1, 4.5 * fa + 0.5, fa, t - d < 0.1 ? WHITE : DEMON[6]);
+          p.glowLine(x0, y0, x1, y1, 5, RED, 0.25 * fa);
+        }
+        const g = clamp(1 - (t - 0.06) / 0.18, 0, 1); if (t > 0.06 && g > 0) { p.glow(21, 0, 12, DEMON[5], 0.7 * g); p.poly(star(21, 0, 1, 4 + 8 * g, 4, Math.PI / 4), WHITE, g); }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// พุ่งเขี้ยวปีศาจ: แถบแดงดำยาวจากด้านหลังถึงจุดจบ ปลายเป็นเขี้ยวคู่ ถ่านแดงปลิวตาม
+export const dfang = {
+  meta: { name: "Demon fang dash", size: [120, 60], origin: [96, 32], duration: 0.6, loop: false, fps: 30, options: { seed: 71 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, sparks: [DEMON[6], DEMON[5], DEMON[4]] });
+    for (let k = 0; k < 16; k++) ps.spawn(P.SPARK, -R.range(0, 70), R.range(-6, 6), -R.range(20, 80), R.range(-40, 10), R.range(0.25, 0.5));
+    for (let k = 0; k < 5; k++) ps.spawn(P.VAPOUR, -R.range(0, 60), R.range(-4, 4), -R.range(5, 25), R.range(-15, -4), R.range(0.35, 0.55), VIOL, R.range(4, 7));
+    let t = 0;
+    return {
+      update(dt) { t += dt; ps.update(dt); },
+      draw(p) {
+        const fa = clamp(1 - (t - 0.06) / 0.35, 0, 1), L = 74 * (0.4 + 0.6 * ease.outExpo(clamp(t / 0.08, 0, 1)));
+        if (fa > 0) {
+          for (const s of [-1, 1]) slashLine(p, -L, s * 2, 14, s * 3.5, 3 * fa + 0.6, fa);
+          p.glowLine(-L, 0, 14, 0, 7, RED, 0.25 * fa);
+          for (const s of [-1, 1]) p.tri(10, s * 1, 10, s * 7, 20, s * 2, t < 0.12 ? WHITE : DEMON[6], fa);   // เขี้ยวคู่ที่ปลาย
+        }
+        ps.draw(p, "back"); ps.draw(p, "front");
+      },
+    };
+  },
+};
+
+// เปลวไฟดำหนึ่งลิ้น: โคน (x,y) สูง h · ขอบแดง ไส้ดำม่วง
+function darkTongue(p, x, y, h, w, sway, al) {
+  const tip = [x + sway, y - h];
+  p.poly([[x - w, y], [x - w * 0.5 + sway * 0.4, y - h * 0.55], tip, [x + w * 0.5 + sway * 0.5, y - h * 0.5], [x + w, y]], RED, al);
+  p.poly([[x - w * 0.6, y], [x + sway * 0.4, y - h * 0.6], [x + w * 0.6, y]], VOID, al);
+  p.dot(tip[0], tip[1], DEMON[5], al);
+}
+
+export const dflame = {
+  meta: { name: "Black flame ring", size: [130, 90], origin: [65, 54], duration: 0.9, loop: false, fps: 30, options: { seed: 73 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, sparks: [DEMON[6], DEMON[5], DEMON[4]] }), lights = new Lights();
+    lights.add(0, -6, 50, RED, 0.6, 0.6);
+    const fl = Array.from({ length: 16 }, (_, i) => ({ a: i * TAU / 16 + R.range(-0.1, 0.1), h: R.range(11, 19), w: R.range(4.5, 6), ph: R.range(0, TAU) }));
+    for (let k = 0; k < 20; k++) { const a = R.range(0, TAU), sp = R.range(60, 140); ps.spawn(P.SPARK, Math.cos(a) * 30, Math.sin(a) * 12, Math.cos(a) * sp * 0.4, -R.range(40, 120), R.range(0.35, 0.7)); }
+    let t = 0;
+    return {
+      update(dt) { t += dt; ps.update(dt); lights.update(dt); },
+      draw(p) {
+        const g = ease.outQuart(clamp(t / 0.2, 0, 1)), fa = clamp(1 - (t - 0.45) / 0.4, 0, 1), rx = 10 + 34 * g, ry = rx * 0.4;
+        if (fa <= 0) { ps.draw(p, "back"); ps.draw(p, "front"); return; }
+        for (let i = 0; i < 48; i++) { const a = i * TAU / 48; p.dot(Math.cos(a) * rx, Math.sin(a) * ry, i % 3 ? RED : DEMON[6], fa); }
+        p.glowRing(0, 0, rx * 0.8, 4, RED, 0.15 * fa);
+        const sorted = fl.slice().sort((u, v) => Math.sin(u.a) - Math.sin(v.a));   // หลังก่อนหน้า
+        for (const f of sorted) { const x = Math.cos(f.a + t * 2) * rx, y = Math.sin(f.a + t * 2) * ry; darkTongue(p, x, y, f.h * fa * (0.8 + 0.2 * Math.sin(t * 20 + f.ph)), f.w, Math.sin(t * 14 + f.ph) * 2, 1); }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// เงามีดปีศาจฟันซ้ำ: ร่างมีดม่วงดำโผล่ปาดกากบาทแล้วแตกเป็นควัน
+export const dxecho = {
+  meta: { name: "Demon dagger echo", size: [60, 60], origin: [30, 40], duration: 0.5, loop: false, fps: 30, options: { seed: 79 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, sparks: [DEMON[6], VIOL] });
+    for (let k = 0; k < 4; k++) ps.spawn(P.VAPOUR, R.range(-6, 6), -12 + R.range(-6, 6), R.range(-15, 15), R.range(-20, -5), R.range(0.3, 0.5), VIOL, R.range(4, 6));
+    let t = 0;
+    return {
+      update(dt) { t += dt; ps.update(dt); },
+      draw(p) {
+        for (const [d, s] of [[0, 1], [0.05, -1]]) {
+          const u = ease.outExpo(clamp((t - d) / 0.07, 0, 1)), fa = clamp(1 - (t - d - 0.1) / 0.2, 0, 1); if (u <= 0 || fa <= 0) continue;
+          const x0 = -14 * s, y0 = -26, x1 = x0 + 28 * s * u, y1 = y0 + 24 * u;
+          slashLine(p, x0, y0, x1, y1, 3 * fa + 0.5, fa, hex("#d0a0ff")); p.glowLine(x0, y0, x1, y1, 4, VIOL, 0.35 * fa);
+        }
+        ps.draw(p, "back"); ps.draw(p, "front");
+      },
+    };
+  },
+};
+
+// สองเป็นหนึ่ง: วงมืดยุบเข้า แล้วกากบาทแดงยักษ์ระเบิดออก วงกระแทก เปลวดำพุ่ง ประกายเต็มจอ
+export const dxburst = {
+  meta: { name: "Two as one", size: [180, 150], origin: [90, 90], duration: 1.3, loop: false, fps: 30, options: { seed: 83 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, ground: () => 40, sparks: [WHITE, DEMON[6], DEMON[5], DEMON[4]] }), lights = new Lights();
+    let t = 0, boom = false;
+    return {
+      update(dt) {
+        t += dt; ps.update(dt); lights.update(dt);
+        if (!boom && t >= 0.18) {
+          boom = true; lights.add(0, -12, 80, RED, 0.9, 0.6); lights.add(0, -12, 20, WHITE, 1, 0.15);
+          for (let k = 0; k < 40; k++) { const a = R.range(0, TAU), sp = R.range(120, 340); ps.spawn(P.SPARK, 0, -12, Math.cos(a) * sp, Math.sin(a) * sp * 0.7 - 40, R.range(0.3, 0.7)); }
+          for (let k = 0; k < 8; k++) ps.spawn(P.VAPOUR, R.range(-30, 30), R.range(-20, 10), R.range(-40, 40), R.range(-40, -10), R.range(0.6, 1), VIOL, R.range(6, 10));
+        }
+      },
+      draw(p) {
+        if (!boom) { const u = t / 0.18, r = 46 * (1 - ease.inQuad(u)); for (let i = 0; i < 40; i++) { const a = i * TAU / 40 + t * 6; p.dot(Math.cos(a) * r, -12 + Math.sin(a) * r * 0.5, i % 2 ? VIOL : RED, 0.9); } p.glow(0, -12, 10 + 10 * u, RED, 0.5 * u); }
+        else {
+          const e = t - 0.18, g = ease.outQuart(clamp(e / 0.12, 0, 1)), fa = clamp(1 - (e - 0.25) / 0.6, 0, 1), S = 58 * g;
+          if (fa > 0) {
+            for (const s of [1, -1]) { slashLine(p, -S, -12 - S * 0.6 * s, S, -12 + S * 0.6 * s, 7 * fa + 1, fa, e < 0.08 ? WHITE : DEMON[6]); p.glowLine(-S, -12 - S * 0.6 * s, S, -12 + S * 0.6 * s, 9, RED, 0.3 * fa); }
+            const r = 10 + 60 * ease.outQuart(clamp(e / 0.4, 0, 1)), ra = clamp(1 - e / 0.5, 0, 1);
+            if (ra > 0) { for (let i = 0; i < 64; i++) { const a = i * TAU / 64; p.dot(Math.cos(a) * r, 4 + Math.sin(a) * r * 0.4, i % 4 ? RED : DEMON[6], ra); } p.glowRing(0, 4, r * 0.7, 5, RED, 0.2 * ra); }
+            for (let k = 0; k < 10; k++) { const a = k * TAU / 10, x = Math.cos(a) * 34, y = 4 + Math.sin(a) * 13; darkTongue(p, x, y, 20 * fa * (0.7 + 0.3 * Math.sin(e * 18 + k)), 5.5, Math.sin(e * 12 + k) * 2, 1); }
+          }
+          const f = clamp(1 - e / 0.1, 0, 1); if (f > 0) p.glow(0, -12, 30, WHITE, 0.9 * f);
+        }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// เพลิงดำไหม้ (ลูป): ลิ้นไฟดำขอบแดงสามลิ้นบนตัว ถ่านลอยขึ้น
+export const dburn = {
+  meta: { name: "Black burn", size: [44, 50], origin: [22, 40], duration: 1.2, loop: true, fps: 20, options: { seed: 89 } },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = (t % 1.2) / 1.2 * TAU;
+        for (let k = 0; k < 3; k++) { const x = -7 + k * 7, y = -4 - (k === 1 ? 8 : 2); darkTongue(p, x, y, 10 + 3 * Math.sin(ph * 2 + k * 2), 4.5, Math.sin(ph * 3 + k) * 1.5, 1); }
+        for (let k = 0; k < 4; k++) { const u = ((t / 1.2) * 2 + k / 4) % 1, x = -6 + k * 4 + Math.sin(u * TAU + k) * 2; p.dot(x, -10 - u * 18, u < 0.5 ? DEMON[6] : RED, 1 - u); }
+      },
+    };
+  },
+};
+
+// มีดคู่ลอยวนรอบตัว (ลูป): มีดแดงดำสองเล่มโคจรสวนกัน หางม่วง
+export const dtwin = {
+  meta: { name: "Twin dagger orbit", size: [60, 64], origin: [30, 46], duration: 1.0, loop: true, fps: 20, options: { seed: 97 } },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = (t % 1) * TAU;
+        for (const k of [0, 1]) {
+          const a = ph + k * Math.PI, x = Math.cos(a) * 14, y = -14 + Math.sin(a) * 5, front = Math.sin(a) > 0;
+          for (let i = 1; i <= 6; i++) { const b = a - i * 0.18; p.dot(Math.cos(b) * 14, -14 + Math.sin(b) * 5, VIOL, 1 - i / 7); }
+          const tx = x, ty = y - 13;
+          p.poly([[x - 2.6, y], [tx, ty], [x + 2.6, y]], DEMON[1], 1); p.poly([[x - 1.7, y], [tx, ty + 1], [x + 1.7, y]], front ? DEMON[5] : DEMON[3], 1); p.line(x, y - 1, tx, ty + 2, front ? DEMON[7] : DEMON[5], 1);
+          p.line(x - 3.5, y, x + 3.5, y, DEMON[2], 1); p.line(x, y, x, y + 3, VOID, 1); p.glow(x, y - 4, 4, RED, front ? 0.35 : 0.15);
+        }
+      },
+    };
+  },
+};

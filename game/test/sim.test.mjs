@@ -1857,7 +1857,7 @@ console.log("ผ่าน");
 {
   const ACT = await import("../src/action.js");
   const w = generateWorld(), s = createSim(w), ok = (c, m) => { if (!c) throw new Error(m); };
-  const setup = (st, cls = "sword") => { const a = ACT.createAction(s); a.onSlay = () => {}; const p = s.people.find(q => q.alive && q.nation === 4 && !q.controlled); if (p._sx === undefined) { p._sx = p.x; p._sy = p.y; } p.x = p._sx; p.y = p._sy; p.cls = cls; p.lvl = 30; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: 200, stv: 2, st: { str: 0, vit: 0, agi: 0, int: 0, per: 0, ...st } }; ACT.enter(a, p); a.mp = 999; p.hp = ACT.maxHp(a, p); a.spawnIn = 1e9; a.monsters.length = 0; return { a, p }; };
+  const setup = (st, cls = "sword") => { const a = ACT.createAction(s); a.onSlay = () => {}; const p = s.people.find(q => q.alive && q.nation === 4 && !q.controlled); if (p._sx === undefined) { p._sx = p.x; p._sy = p.y; } p.x = p._sx; p.y = p._sy; p.cls = cls; p.lvl = 30; a.bag.h = { sv: 2, sl: [5, 5, 5, 5, 5], lvls: 200, stv: 4, st: { str: 0, vit: 0, agi: 0, int: 0, per: 0, ...st } }; ACT.enter(a, p); a.mp = 999; p.hp = ACT.maxHp(a, p); a.spawnIn = 1e9; a.monsters.length = 0; return { a, p }; };
   const mob = (a, p, dx, o = {}) => { const m = { id: a.nextId++, kind: "golem", lvl: 1, x: p.x + dx, y: p.y, hp: 1e6, max: 1e6, dmg: 0, cd: 99, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, ...o }; a.monsters.push(m); return m; };
   const I = o => ({ mx: 0, my: 0, ...o });
   const swings = st => { const { a, p } = setup(st); mob(a, p, 0.8); let n = 0; for (let k = 0; k < 120; k++) { const c0 = a.atkCd; ACT.update(a, 1 / 30, I({ attack: true })); if (a.atkCd > c0 + 0.01) n++; } ACT.leave(a); return n; };
