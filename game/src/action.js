@@ -819,7 +819,7 @@ export function hit(a, m, dmg, kx, ky) {
     say(a, p.x, p.y - 2, `เลเวลอัป! เลเวล ${p.lvl} · แต้มสกิล +1`, "#ffe27a");
     const EL = empLv(H(a.bag)), P = PATHS[p.nation];
     for (const i of BOOK) if (i && hasSk(p.nation, i) && EL === SK_REQ[i]) { const nm = skDef(p.nation, i).name; say(a, p.x, p.y - 3.1, `ปลดล็อกสกิล "${nm}" ไปอัปได้เลย`, "#c79bff"); if (a.onSkill) a.onSkill(nm); }
-    if (P.ults && EL === SK_REQ[ULT]) { say(a, p.x, p.y - 3.1, "ปลดอัลติ! เลือก 1 ใน 2 ได้ที่หน้าสกิล", "#ffd24a"); if (a.onSkill) a.onSkill("อัลติ"); }
+    if (P.ults && EL === SK_REQ[ULT]) { skSync(a.bag, p.nation); say(a, p.x, p.y - 3.1, "ปลดอัลติแล้ว!", "#ffd24a"); if (a.onSkill) a.onSkill("อัลติ"); }
     if (P.form && EL === P.form.lvl) { say(a, p.x, p.y - 3.6, `ปลดล็อก${P.form.name}`, "#ffd24a"); if (a.onSkill) a.onSkill(P.form.name); }
   }
   for (const t of achieve(a.bag)) { say(a, p.x, p.y - 2.6, `ได้ฉายา "${t.name}"`, "#ffd24a"); a.events.push({ type: "levelup", x: p.x, y: p.y }); }

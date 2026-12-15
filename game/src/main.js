@@ -2650,7 +2650,7 @@ function upSkill(i) {
 // อัลติ: เลเวลจักรพรรดิ 25 เลือก 1 ใน 2 (ครั้งแรกฟรี เปลี่ยนทีหลังใช้ทอง) · ปุ่มอัลติยังเป็นค่าเริ่มต้น = ใส่ให้เอง
 function ultPicker() {
   const p = act.hero; if (!p) return; const B = act.bag, h = HN.H(B), P = PATHS[p.nation], cur = SK.ultOf(h); if (!P.ults) return;
-  choose("เลือกอัลติ", cur < 0 ? "เลือกได้ 1 ใน 2 · ครั้งแรกฟรี เปลี่ยนทีหลังใช้ทอง (ระดับที่อัปไว้อยู่ครบ)" : `เปลี่ยนอัลติใช้ ${SK.ultSwapCost(act.bag)} ทอง · ระดับที่อัปไว้อยู่ครบ`,
+  choose("เลือกอัลติ", cur < 0 ? `เลือกได้ 1 ใน ${P.ults.length} · `+"ครั้งแรกฟรี เปลี่ยนทีหลังใช้ทอง (ระดับที่อัปไว้อยู่ครบ)" : `เปลี่ยนอัลติใช้ ${SK.ultSwapCost(act.bag)} ทอง · ระดับที่อัปไว้อยู่ครบ`,
     P.ults.map((u, k) => ({ html: `<b>${u.name}${k === cur ? " ✔" : ""}</b><span>${u.desc}</span>`, off: k === cur, fn: () => { const why = SK.ultPick(B, p.nation, k); if (why) return toast(why, "bad"); toast(`อัลติ: ${u.name}${LD.ldOf(h).u === "u" ? " · ใส่ปุ่มอัลติให้แล้ว" : ""}`, "good"); sfx("level"); saveBag(); badgeAt = 0; openHero("skill"); } })),
     () => openHero("skill"));
 }
@@ -3033,7 +3033,7 @@ const HPAGE = {
     const pts = SK.skPts(B), P = PATHS[p.nation], E = SK.empLv(h);
     body.appendChild(skHead(B, h, p, pts, E));
     if (P.book) body.appendChild(hmCard(skillIcon(P.skills[0].type, p.nation), p.nation, `ตำรา${P.race}`, `<span class="lv">${P.skills.length} ท่า · อัลติเลือก 1 ใน 2</span>`, `${P.book.sig}<br><b>คืนมานา</b> ${P.book.mana}<br><b>ติดตัว</b> ${P.book.pas}<br><small>ท่าที่ 5-8 และอัลติใส่ปุ่มได้ที่เมนู > ปุ่ม</small>`, null));
-    for (const i of SK.slotsOf(p.nation)) body.appendChild(i === SK.ULT && SK.ultOf(h) < 0 ? hmCard(skillIcon("burst", p.nation), p.nation, "ULTIMATE <small>อัลติ · เลือก 1 ใน 2</small>", `<span class="lv">${E >= SK.SK_REQ[i] ? "เลือกได้แล้ว" : `ปลดที่เลเวลจักรพรรดิ ${SK.SK_REQ[i]}`}</span>`, P.ults.map(u => `<b>${u.name}</b> ${u.desc}`).join("<br>"), goBtn("เลือกอัลติ", ultPicker, "gold", E < SK.SK_REQ[i])) : skCard(i, B, p, E));
+    for (const i of SK.slotsOf(p.nation)) body.appendChild(i === SK.ULT && SK.ultOf(h) < 0 ? hmCard(skillIcon("burst", p.nation), p.nation, "ULTIMATE <small>อัลติ</small>", `<span class="lv">${E >= SK.SK_REQ[i] ? "เลือกได้แล้ว" : `ปลดที่เลเวลจักรพรรดิ ${SK.SK_REQ[i]}`}</span>`, P.ults.map(u => `<b>${u.name}</b> ${u.desc}`).join("<br>"), goBtn("เลือกอัลติ", ultPicker, "gold", E < SK.SK_REQ[i])) : skCard(i, B, p, E));
     { const cls = p.cls, base = act.base || cls, c2 = h.cls2 && CLASSES[h.cls2] ? h.cls2 : null, ps = PATH_ST[p.nation], S = STATUS[ps];
       const SS = SW.ssKey(act), SD = SS ? SW.SETS[SS] : null;
       if (SD) { const g = swGauge(act), wl = WLV.wlOf(act.bag.eq.weapon), card = el("div", "swart");            // ชุดท่าของดาบที่ถือ: กลไกประจำชุด
@@ -3068,7 +3068,7 @@ const HPAGE = {
     }
     body.appendChild(hmH("เสริมสกิล"));
     const g = el("div", "hm-grid"); body.appendChild(g);
-    if (P.ults && SK.ultOf(h) >= 0) g.appendChild(hmTile(ic("auto", 28), "เปลี่ยนอัลติ", `${SK.ultSwapCost(act.bag)} ทอง · ระดับที่อัปไว้อยู่ครบ`, ultPicker));
+    if (P.ults && P.ults.length > 1 && SK.ultOf(h) >= 0) g.appendChild(hmTile(ic("auto", 28), "เปลี่ยนอัลติ", `${SK.ultSwapCost(act.bag)} ทอง · ระดับที่อัปไว้อยู่ครบ`, ultPicker));
     g.appendChild(hmTile(ic("tech", 28), "รูนสลักสกิล", `มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน · เปลี่ยนธาตุและผลสกิล`, toPage("rune")));
     g.appendChild(hmTile(ic("path", 28), "แผนภูมิวิญญาณ", `เหลือ ${HN.skillLeft(h)} แต้ม · 5 สาย 65 จุด`, () => openSoulUI(() => { if ($("hmenu").style.display === "flex") openHero("skill"); }), HN.skillLeft(h) > 0 ? HN.skillLeft(h) : ""));
     g.appendChild(hmTile(ic("auto", 28), "ล้างแต้มสกิล", `${SK.skResetCost(B)} ทอง · คืนแต้มสกิลทั้งหมด`, () => choose("ล้างแต้มสกิล", `ใช้ ${SK.skResetCost(B)} ทอง · ทุกสกิลกลับเป็นระดับเริ่มต้น แต้มคืนมาให้อัปใหม่`, [{ html: "<b>ล้างเลย</b>", off: B.gold < SK.skResetCost(B), fn: () => { if (SK.skReset(B)) { saveBag(); toast("ล้างแต้มสกิลแล้ว"); } openHero("skill"); } }, { html: "<b>ไม่ล้าง</b>", fn: () => openHero("skill") }], () => {})));

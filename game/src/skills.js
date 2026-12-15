@@ -67,6 +67,12 @@ export function skSync(bag, nation) {
     h.sl = freshSl(); h.br = {}; h.bk = v;
     if (h.mx && h.mx[3] && P.ults && P.ults.some(u => u.from === 3)) { h.mx[ULT] = (h.mx[ULT] || 0) + h.mx[3]; delete h.mx[3]; }   // ท่าเดิมที่ย้ายไปเป็นอัลติ: ดาวชำนาญตามไปด้วย
   }
+  if (P) {
+    for (const i of BOOK) if (!hasSk(nation, i) && h.sl[i]) h.sl[i] = 0;          // ท่าตำราที่ถูกลบ: คืนแต้ม (skPts คิดจาก sl)
+    if (h.ld && Array.isArray(h.ld.s)) for (const s of h.ld.s) if (Array.isArray(s)) for (let j = 0; j < s.length; j++) if (/^p[4-7]$/.test(s[j] || "") && !hasSk(nation, BOOK[+s[j][1]])) s[j] = null;
+    if (P.ults && h.ul >= 0 && !P.ults[h.ul]) h.ul = 0;                              // อัลติที่ถูกลบ: ย้ายไปอัลติที่เหลือ ฟรี
+    if (P.ults && P.ults.length === 1 && ultOf(h) < 0 && empLv(h) >= SK_REQ[ULT]) { h.ul = 0; const L = ldOf(h); if (L.u === defLd().u) L.u = "u"; }
+  }
   return h;
 }
 export const skLv = (bag, i) => { const h = bag.h; return h && h.sv === 2 && h.sl ? h.sl[i] || 0 : i === 0 || i === CLS ? 1 : 0; };
