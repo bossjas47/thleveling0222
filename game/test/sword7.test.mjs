@@ -46,9 +46,9 @@ for (const key of SW.SET_IDS) {
   run(a, 6.5, {}); ok(!a.ss.brkT, "ครบ 6 วินาทีดาบซ่อมกลับ"); ACT.leave(a); }
 { const { a, p } = setup("v0"), m = mob(a, p, 1.2); run(a, 0.5, { wsk: 1 }); ok(m.bleed > 0, "ฟันเฉียงติดเลือดไหล"); run(a, 0.05, { wsk: 2 }); const c0 = a.ss.chip, T = { say() {}, power: () => 10, hit: (a, x, d) => { x.hp -= d; } };
   ok(SW.ssHurt(a, m, 50, T) === 0 && a.ss.chip === c0 + 1 && m.hp < 1e7 - 9, `รับดาบสำเร็จ: ไม่เสียเลือด ได้รอยบิ่น และสวน (${c0}->${a.ss.chip})`); ok(SW.ssHurt(a, m, 50, T) === 50, "หมดช่วงรับดาบแล้วโดนตามปกติ"); ACT.leave(a); }
-{ const dmg = hold => { const { a, p } = setup("v1"), m = mob(a, p, 1.5); a.rand = () => 0.5; run(a, hold, { wsk: 1 }); run(a, 1.5, { wsk: 1 }); const r = 1e7 - m.hp; ACT.leave(a); return r; };
-  const lo = dmg(0.1), hi = dmg(1.2); ok(lo > 0 && hi > lo * 1.5, `ชาร์จนานต้องแรงกว่า (${lo} -> ${hi})`); }
-{ const { a, p } = setup("v1"); a.mp = 0; run(a, 3, { wsk: 1 }); ok(!a.ss.chg, "มานาไม่พอ: การชาร์จต้องไม่ค้าง"); ACT.leave(a); }
+{ const { a, p } = setup("v1"), m = mob(a, p, 3); run(a, 0.05, {}); run(a, 0.3, { wsk: 3 }); ok(a.ss.pl && m.hp < 1e7, "ขว้างดาบ: โดนเป้าแล้วดาบปักพื้น");
+  run(a, 0.05, { wsk: 1 }); ok(a.wcd.v1[0] <= 0, "ดาบไม่อยู่ในมือ ใช้ท่าอื่นไม่ได้"); const q = a.ss.pl; ok(q.x - p.x < 5, `ดาบปักที่ตัวที่โดน ไม่ใช่สุดระยะ (${(q.x - p.x).toFixed(1)})`); m.x = q.x + 1; m.y = q.y; const h0 = m.hp; p.x = q.x; p.y = q.y; run(a, 0.6, {}); ok(!a.ss.pl && m.hp < h0, "เดินถึงดาบแล้วถอน ฟันเสยรอบดาบ");
+  run(a, 0.3, { wsk: 3 }); run(a, 6.5, {}); ok(!a.ss.pl, "ไม่ถอนภายใน 6 วินาที ดาบกลับมือเอง"); ACT.leave(a); }
 { const { a, p } = setup("v2"), m = mob(a, p, 1.2); run(a, 1, { wsk: 3 }); run(a, 1, { wsk: 1 }); ok(a.ss.flow === 1, `ท่าไม่ซ้ำได้ท่วงท่า (${a.ss.flow})`); a.wcd.v2[0] = 0; run(a, 1, { wsk: 1 }); ok(a.ss.flow === 0, "ท่าซ้ำ ท่วงท่าหาย"); ACT.leave(a); }
 { const { a, p } = setup("v2"), m = mob(a, p, 1.2, { dmg: 50 }); run(a, 0.05, { wsk: 2 }); const h0 = p.hp; a.rand = () => 0.99; ACT.hurtHero ? 0 : 0; ACT.leave(a); }
 { const { a, p } = setup("v3"), m = mob(a, p, 1.2); run(a, 0.3, { wsk: 1 }); ok(m.dp === 1 && m.dpT > a.now, "เล็งจุดตายต้องแปะจุดตาย"); a.wcd.v3[0] = 0; run(a, 0.3, { wsk: 1 }); ok(m.dp === 2, "ซ้ำแล้วเพิ่มขั้น"); ACT.leave(a); }
