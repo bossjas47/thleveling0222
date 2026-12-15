@@ -14,6 +14,7 @@ import { skyAt, haloCanvas, flameFrame, torchPost, torchSpots } from "./nightfx.
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto, bflag, wishable, PRIO_GROUPS, PRIO_NAMES, PRIO_STOP, PRIO_STOP_NAME, prioOf, inTerritory } from "./sim.js";
 import { shortfall, buyTotal, feastWait, waitText } from "./treasury.js";
 import { wallOn, wallState } from "./wall.js";
+import { roadOn } from "./airoads.js";
 import { buildSprites, TOOL, DECOR, villagerFrame, VIL } from "./sprites.js";
 import { gearIc, heldSprite, frontierArt, catapultArt } from "./gearart.js";
 import { frontier, POINT_KINDS, DUNGEON_FLOORS, townLimit, threat } from "./frontier.js";
@@ -870,6 +871,11 @@ function wallBtn(nat, again) {
   const on = wallOn(nat), w = on && wallState(sim, nat, inTerritory);
   const st = w ? (w.miss ? ` · ล้อมแล้ว ${w.have}/${w.have + w.miss}` : ` · ล้อมครบ`) : on ? " · เริ่มพรุ่งนี้" : "";
   return [`${ic("auto")}กำแพงเมืองเอง: ${on ? "เปิด" : "ปิด"}${st}`, () => order({ type: "policy", nation: me, wallAuto: !on }, r => { if (r.ok) toast(on ? "หยุดวางกำแพงเมืองเอง (รั้วที่มีอยู่ยังอยู่)" : "เปิดแล้ว: ชาวบ้านจะวางรั้วล้อมเมืองทีละช่วงเท่าที่หินพอ เว้นประตูตรงทางเดิน"); again(); }), on];
+}
+// ปุ่มถนนอัตโนมัติ (airoads.js): ชาวเมืองวางถนนสายหลักและทางหลวงเองทีละช่วงเมื่อไม้ หิน เหลือพอ
+function roadBtn(nat, again) {
+  const on = roadOn(nat), k = on && nat.roadP ? nat.roadP.n : 0;
+  return [`${ic("auto")}ถนนเอง: ${on ? "เปิด" : "ปิด"}${k ? ` · วางแล้ว ${k} ช่วง` : ""}`, () => order({ type: "policy", nation: me, roadAuto: !on }, r => { if (r.ok) toast(on ? "หยุดวางถนนเอง (ถนนที่มีอยู่ยังอยู่)" : "เปิดแล้ว: วางถนนสายหลักในเมือง แล้วต่อทางหลวงไปเมืองคู่ค้าทีละช่วง เมื่อไม้ หิน เหลือพอ"); again(); }), on];
 }
 const fishSpot = new Map(), FRONT = new Set(["tower", "siege", "temple", "port", "tavern", "granary", "sawmill", "watch", "dojo", "armory", "bank", "monument", "ranch", "stable", "palisade", "gate", "shaft", "pillar", "hospital", "weaver", "winery", "jeweler", "workshop", "academy"]);
 // เครื่องหมายสั่งการ: ลูกศรสี่ทิศหุบเข้าหาจุดหมาย และเส้นประจากหน่วยที่เลือกไปยังจุดหมายหรือเป้าโจมตี
@@ -3275,7 +3281,7 @@ function openTab(k, s) {
         row.appendChild(sg); add(row);
       }
       sec("auto", "ให้ช่วยดูแล", "สร้างบ้านและไร่เอง: สร้างเพิ่มเมื่อบ้านหรืออาหารไม่พอ · ผู้ช่วยปกครอง AI ดูแลเมืองแทนคุณ: สร้างสิ่งจำเป็นตามลำดับ (เหมือง ตลาด หอคอยเมื่อถูกบุก โรงหมอเมื่อมีคนป่วย) ปรับแรงงานและภาษี ฝึกนักสู้ ขายของล้นคลัง และตุนเสบียงก่อนหน้าหนาว · แตะซ้ำเพื่อวนโหมด · กำแพงเมืองเอง: วางรั้วล้อมเมืองทีละช่วงเท่าที่หินพอ เว้นประตูตรงทางเดินและกลางทุกด้าน ถางป่าที่ขวางแนว เมืองโตแล้วขยายแนวให้ รั้วพังซ่อมเอง");
-      grp([[`${ic("auto")}สร้างบ้าน·ไร่เอง: ${nat.autoBuild ? "เปิด" : "ปิด"}`, () => order({ type: "policy", nation: me, autoBuild: !nat.autoBuild }, again), nat.autoBuild], wallBtn(nat, again),
+      grp([[`${ic("auto")}สร้างบ้าน·ไร่เอง: ${nat.autoBuild ? "เปิด" : "ปิด"}`, () => order({ type: "policy", nation: me, autoBuild: !nat.autoBuild }, again), nat.autoBuild], wallBtn(nat, again), roadBtn(nat, again),
         [`${ic("auto")}ผู้ช่วย AI: ${AI_MODES[aiMode(nat)]}`, () => order({ type: "policy", nation: me, ai: (aiMode(nat) + 1) % 3 }, again), aiMode(nat) > 0]]);
     } else {
       sec("build", "สร้าง", "กด สร้าง แล้วแตะช่องว่างในเขตแดน (เส้นสีรอบเมือง) ชาวบ้านจะมาสร้างเอง · เลขสีทองมุมซ้ายคือจำนวนที่มีแล้ว · บางอย่างต้องค้นคว้าวิทยาการก่อน");
@@ -3508,7 +3514,7 @@ function openTab(k, s) {
       seg(Object.entries(TAXES).map(([id, t]) => [`${t.name}<small>${t.rate} ทอง/คน · สุข ${t.mood > 0 ? "+" : ""}${t.mood}</small>`, () => order({ type: "tax", nation: me, tax: id }, again), nat.tax === id]));
       sec("people", "แรงงานเน้น");
       seg(Object.entries(POLICIES).map(([id, name]) => [name, () => order({ type: "policy", nation: me, policy: id }, again), nat.policy === id]));
-      grp([[`${ic("auto")}สร้างบ้าน·ไร่เอง: ${nat.autoBuild ? "เปิด" : "ปิด"}`, () => order({ type: "policy", nation: me, autoBuild: !nat.autoBuild }, again), nat.autoBuild], wallBtn(nat, again)]);
+      grp([[`${ic("auto")}สร้างบ้าน·ไร่เอง: ${nat.autoBuild ? "เปิด" : "ปิด"}`, () => order({ type: "policy", nation: me, autoBuild: !nat.autoBuild }, again), nat.autoBuild], wallBtn(nat, again), roadBtn(nat, again)]);
       sec("smith", "โรงตีเหล็กผลิต");
       seg(Object.entries(SMITH).map(([id, name]) => [name, () => order({ type: "smith", nation: me, mode: id }, again), nat.smith === id]));
       sec("gold", "ใช้ทอง", `ทองในกระเป๋าผู้ปกครองใช้ตอนเป็นผู้กล้า ทองในคลังใช้สร้างและบริหารเมือง (1 ทองคลัง = ${BANK_K} ทองกระเป๋า) · งานฉลองทำให้ทั้งเมืองมีความสุข 1 วัน`, chip("bag", act.bag.gold, "ทองในกระเป๋า"));
