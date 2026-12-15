@@ -696,7 +696,7 @@ function drawPeopleDots(vis) {
 const life = createLife();                            // ชาวเมืองมีชีวิต: ท่าทาง บับเบิล อีโมต ควัน (วาดอย่างเดียว ไม่แตะระบบเกม)
 const shadeFace = new Map();                          // ทิศที่ประชาชนเงาแต่ละตนหันอยู่ (ตามทางที่เดินล่าสุด)
 // ชาวบ้านชุดใหม่: เลือกชุดตามงาน เฟรมตามท่า (ยืน เดิน 4 จังหวะ ทำงาน 2 จังหวะ แบกของ) และหันหน้า/หลังตามทางเดินขึ้นลง
-const VJOB = { farm: "plant", forage: "food", wood: "wood", build: "build" }, VPOST = { quarry: "stone", mine: "stone", smith: "smith", bakery: "food" }, vView = new Map();
+const VJOB = { farm: "plant", forage: "food", wood: "wood", build: "build", rock: "stone" }, VPOST = { quarry: "stone", mine: "stone", smith: "smith", bakery: "food" }, vView = new Map();
 function villagerOf(p, moving, child, now) {
   const job = p.job === "post" ? VPOST[(sim.buildings[p.bld] || {}).type] || "idle" : VJOB[p.job] || "idle";
   const age = child ? 1 : ageYears(sim, p) >= CFG.OLD_AGE ? 2 : 0, ph = now / 140 + p.id * 1.37;

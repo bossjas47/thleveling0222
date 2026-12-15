@@ -398,6 +398,7 @@ function chooseJob(s, p, season) {
     if (prioOf(nat, "post") === 0 && postJob(s, p, nat)) return;
     if (nat.food < 200 && pm(nat, "food")) return forageJob(s, p);            // ว่างแล้วเก็บของป่าไว้ขายหรือเลี้ยงเมืองขึ้น
     if (nat.wood < 500 && pm(nat, "wood")) return woodJob(s, p);
+    if (wantRock(nat) && rockJob(s, p)) return;
     return stroll(s, p, nat, true);
   }
   const adults = Math.max(1, nat.adults);
@@ -419,6 +420,7 @@ function chooseJob(s, p, season) {
   if (post === 0 && postJob(s, p, nat)) return;   // อาหารพอประทังแล้ว ต้องมีคนตัดไม้ประจำราว 3 ใน 10 ไม่อย่างนั้นไม้ค้างอยู่ที่ขั้นต่ำตลอด
   if (nat.foodDays < (nat.policy === "food" || autumn ? 25 : 12) * fp) return foodJob(s, p, nat, season);
   if (nat.wood < 400 * wp) return woodJob(s, p);      // ของจำเป็นพอแล้วก็ยังสะสมไม้ต่อ ไม่ยืนว่าง
+  if (wantRock(nat) && rockJob(s, p)) return;      // ยามว่าง: เก็บหินตามทุ่งถ้าหินยังน้อย
   stroll(s, p, nat, true);                       // ของเหลือเฟือแล้ว เดินเล่นพักผ่อน
 }
 
@@ -541,6 +543,13 @@ function plantJob(s, p, nat) {
   setJob(s, p, "plant"); p.target = i; reserve(s, p, i);
   return true;
 }
+// เก็บหินตามทุ่ง: งานยามว่างเมื่ออาหารกับไม้พอแล้วแต่หินยังน้อย (เดิมทุกคนเดินเล่น ทั้งที่เมืองขาดหินสร้างอาคาร)
+// ได้น้อยกว่าเหมืองหินมาก (2 ก้อนต่อรอบ 2 ชั่วโมง) ทำได้ไม่เกิน 1 ใน 4 ของผู้ใหญ่ และหยุดเมื่อหินถึงเป้า
+export const ROCK = { work: 120, amt: 2, share: 0.25, base: 80, perPop: 2, max: 400 };
+const wantRock = nat => (nat.stone || 0) < Math.min(ROCK.max, ROCK.base + nat.pop * ROCK.perPop) && (nat.jc.rock || 0) < Math.max(1, Math.floor(Math.max(1, nat.adults) * ROCK.share)) && prioOf(nat, "build") > PRIO_STOP;
+function rockJob(s, p) {
+  return gather(s, p, "rock", 14, T.GRASS, 1, 4) || gather(s, p, "rock", 14, T.DESERT, 1, 4) || gather(s, p, "rock", 14, T.TUNDRA, 1, 4) || gather(s, p, "rock", 14, T.BEACH, 1, 4);
+}
 function woodJob(s, p) {
   // ตัดไม้ในป่า ถ้าไม่มีป่าให้เก็บกิ่งไม้และไม้พุ่มตามทุ่งหรือทะเลทราย ได้น้อยกว่า
   if (gather(s, p, "wood", 40, T.FOREST, 1) || gather(s, p, "wood", 90, T.FOREST, 1, 40, 30000) || gather(s, p, "wood", 8, T.GRASS, 0.4)
@@ -575,6 +584,8 @@ function finishWork(s, p, season) {
     const b = s.buildings[p.bld]; if (b && b.worker === p.id) b.worker = 0; p.bld = -1;
   } else if (p.job === "plant") {
     plant(s, p.target);
+  } else if (p.job === "rock") {
+    p.carry = { kind: "stone", amt: ROCK.amt };
   } else if (p.job === "wood") {
     const i = p.target, n = s.world.n, dt = dropTile(s, p), far = hyp(p.x - dt % n - 0.5, p.y - ((dt / n) | 0) - 0.5);
     const total = (p.acc | 0) + Math.max(1, Math.round(CFG.WOOD_YIELD * p.rate));
@@ -720,7 +731,7 @@ function stepPerson(s, p, c, night) {
   }
 }
 function workTime(job) {
-  return job === "farm" ? CFG.FARM_SESSION : job === "forage" ? CFG.FORAGE_WORK : job === "wood" ? CFG.WOOD_WORK : job === "post" ? 240 : job === "plant" ? FOREST.plantWork : 0;
+  return job === "farm" ? CFG.FARM_SESSION : job === "forage" ? CFG.FORAGE_WORK : job === "wood" ? CFG.WOOD_WORK : job === "post" ? 240 : job === "plant" ? FOREST.plantWork : job === "rock" ? ROCK.work : 0;
 }
 
 /* ---------- งานรายวัน ---------- */
