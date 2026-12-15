@@ -1019,7 +1019,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -1093,6 +1093,7 @@ function drawHero0(p, A) {
   const op = p === act.hero && act.bag.dw ? heldSprite(act.bag.eq.off) || hart.weapons.off : null;     // ถือสองมือ: วาดของในมือรองจริง
   const hx = (EMP.hand[0] - EMP.w / 2) * k, hy = (EMP.hand[1] - EMP.h) * k, sw = A.swing > 0 ? 1 - Math.min(1, A.swing / 0.2) : -1;
   const weapon = () => {
+    if (p === act.hero && act.ss && act.ss.pl) return;            // ขว้างดาบไปปักพื้นแล้ว: มือเปล่า
     ctx.save(); ctx.translate(hx, hy);
     if (cls === "bow") { ctx.rotate(sw >= 0 ? th : 0); ctx.drawImage(wp, -ww * 0.3, -wh / 2, ww, wh); }
     else {
@@ -1194,6 +1195,13 @@ function drawTombBlock(x, y, w, h, prog, shake, seed) {
     ctx.strokeStyle = j % 2 ? "rgba(255,255,255,.9)" : "rgba(30,80,140,.75)"; ctx.beginPath(); ctx.moveTo(cx, cy);
     for (let q = 0; q < 3; q++) { cx += (r(3 + q) - 0.5) * w * 0.45; cy += (r(6 + q) - 0.3) * h * 0.25; ctx.lineTo(cx, cy); } ctx.stroke(); }
   ctx.restore();
+}
+// ชุดท่าดาบ: ดาบใหญ่ที่ปักพื้นอยู่ · สายฟ้าพิษบนตัวศัตรูที่อัมพาต (เขี้ยวพิษคาซาก้า)
+function drawSwordFx() {
+  if (!act.hero) return;
+  const s = cam.s, q = s / 16, put = (L, x, y) => ctx.drawImage(L.canvas, Math.round(cam.x + x * s - L.ox * q), Math.round(cam.y + y * s - L.oy * q), Math.round(L.w * q), Math.round(L.h * q));
+  const pl = act.ss && act.ss.pl; if (pl && act.hero) put(fxl.loop("planted"), pl.x, pl.y + 0.15);
+  let pz = null; for (const m of act.monsters) if (m.hp > 0 && m.pzT > act.now) { pz = pz || fxl.loop("para"); put(pz, m.x, m.y); }
 }
 function drawTombs() {
   const s = cam.s, now = act.now, put = (x, y, sc, q, sh, id, t0) => { const g = Math.min(1, (now - t0) / 0.16), e = 1 - (1 - g) * (1 - g); drawTombBlock(cam.x + x * s, cam.y + y * s + 2, s * 1.25 * sc * (0.7 + 0.3 * e), s * 1.9 * sc * Math.max(0.08, e), q, sh, id); };      // โลงงอกขึ้นจากพื้น 0.16 วิ
@@ -1675,7 +1683,7 @@ function drawDanger() {
   }
 }
 function drawShotsAndTexts() {
-  drawTombs(); drawDanger();
+  drawTombs(); drawSwordFx(); drawDanger();
   const s = cam.s, k = s / 16;
   juice.draw(ctx, cam, cv.width, cv.height);
   for (const sh of act.shots) {
@@ -4239,7 +4247,7 @@ function frameBody(now) {
       else if (e.type === "summon" || e.type === "rally" || e.type === "form") sfx("skill");
       else if (e.type === "quake" || e.type === "firestorm") juice.blast(e.x, e.y, 1.6, e.type === "quake" ? null : "fire");
     }
-    for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, ANGLED.has(e.type) ? e.ang || 0 : 0);
+    for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, ANGLED.has(e.type) ? e.ang || 0 : 0, e.o || null);
     act.events.length = 0;
     const h = act.hero;
     if (h) { const sf = specFocus() || h, tx = cv.width / 2 - sf.x * cam.s, ty = cv.height / 2 - (sf.y - 0.6) * cam.s; cam.x += (tx - cam.x) * Math.min(1, dt * 8); cam.y += (ty - cam.y) * Math.min(1, dt * 8); renderHud(); }

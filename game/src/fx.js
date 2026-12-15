@@ -41,6 +41,7 @@ import * as parryFx from "../vendor/pixelfx/fx/impacts/parry.js";
 import * as bluntHit from "../vendor/pixelfx/fx/impacts/blunt-hit.js";
 import * as smokeBomb from "../vendor/pixelfx/fx/explosions/smoke-bomb.js";
 
+import * as SWX from "./swordfx.js";
 import { shard as iceShard, shardHalo, shardHit, berg, iceRing } from "./icevolley.js";
 
 const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffe066", "#fff6c4", "#ffffff"];
@@ -129,6 +130,9 @@ const ACTION = {
   bash: { mod: bluntHit, lift: 8, fps: 30, k: 0.5, speed: 1.4 },
   // ระเบิดควัน คลุมรัศมี ≈ size ราว 3 วินาที
   smoke: { mod: smokeBomb, lift: 0, fps: 24, k: 0.42, speed: 1.3, skip: 0.5, end: 4.4 },
+  // ชุดท่าดาบใหม่ (swordfx.js) · 1 พิกเซลเอฟเฟกต์ = 1 พิกเซลเกมที่ size 1
+  clang: { mod: SWX.clang, lift: -16, fps: 30, k: 1.82 }, brk: { mod: SWX.brk, lift: -12, fps: 30, k: 1.82 },
+  gthrow: { mod: SWX.gthrow, lift: 0, fps: 30, k: 1.82 }, bite: { mod: SWX.bite, lift: -14, fps: 30, k: 1.82 },
   trap: { mod: rootSnare, lift: 0, fps: 30, k: 0.8, speed: 2.2, skip: 0.1, end: 2.4 },
 };
 // หินรูนบอส: วงเวทสีประจำหินของบอสแต่ละตัว (เหตุการณ์ rune_<id>)
@@ -200,7 +204,7 @@ export function createFxLayer() {
   const ambient = AMBIENT.map(a => a && { ...a, live: new Live(a.mod) });
   const fire = { live: new Live(campfire), scale: 0.5 };
   const weather = { snow: new Live(snow, {}, true), leaves: new Live(leaves, {}, true), fireflies: new Live(fireflies, {}, true) };
-  const bursts = [], actions = [], auras = [], auraUsed = new Set(), shade = { beds: null, wisp: null, used: false };
+  const bursts = [], actions = [], auras = [], auraUsed = new Set(), shade = { beds: null, wisp: null, used: false }, loops = {};
   return {
     // เอฟเฟกต์ที่ใช้กับเมืองหลวงนี้ตอนนี้ (หรือ null)
     forCapital(nationId, night) {
@@ -227,14 +231,16 @@ export function createFxLayer() {
       shade.used = true; return shade;
     },
     shard(ctl) { return new Live(iceShard, { ctl }); },      // ก้อนน้ำแข็งของลิ่มน้ำแข็ง 1 ก้อน ตัวเกมคุมผ่าน ctl แล้วเรียก tick เอง
-    blaze() { return fire; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
+    blaze() { return fire; },
+    // ลูปที่ใช้ร่วมกัน (ดาบปักพื้น · สายฟ้าอัมพาต): คืน Live ที่เดินเองตอน tick ถ้าถูกเรียกในเฟรมนั้น
+    loop(key) { const L = loops[key] || (loops[key] = { live: new Live(SWX[key]), used: false }); L.used = true; return L.live; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
     burst(x, y) { if (bursts.length < (this.cap < 40 ? 5 : 12)) bursts.push({ x, y, live: new Live(poof) }); },
     bursts, actions, cap: 40, slow: 1,             // cap/slow: ตัวคุมความลื่นปรับตอนเครื่องตามไม่ทัน
     // เอฟเฟกต์ต่อสู้: scale = พิกเซลจอต่อพิกเซลเอฟเฟกต์ (คูณกับขนาดช่อง), ang = หมุนตามทิศที่ฟัน
-    spawn(kind, x, y, scale, ang = 0) {
+    spawn(kind, x, y, scale, ang = 0, o = null) {
       const d = ACTION[kind];
       if (!d || actions.length >= this.cap) return;
-      const live = new Live(d.mod, d.opts).pace(d); live.oy -= d.lift || 0; live.ox += d.dx || 0;
+      const live = new Live(d.mod, o ? { ...d.opts, ...o } : d.opts).pace(d); live.oy -= d.lift || 0; live.ox += d.dx || 0;
       actions.push({ x, y, scale: scale * (d.k || 1), ang, live, fps: d.fps });
     },
     weatherFor(season, night) { return season === 3 ? weather.snow : season === 2 ? weather.leaves : season === 1 && night ? weather.fireflies : null; },
@@ -242,6 +248,7 @@ export function createFxLayer() {
       for (const l of used) l.tick(dt, 20);
       for (const l of auraUsed) if (!used.has(l)) l.tick(dt, 20);
       auraUsed.clear();
+      for (const k in loops) if (loops[k].used) { loops[k].live.tick(dt, 20); loops[k].used = false; }
       if (shade.used) { for (const l of shade.beds) l.tick(dt, 15); shade.wisp.tick(dt, 15); shade.used = false; }
       if (w) w.tick(dt, 12);
       for (let i = actions.length - 1; i >= 0; i--) { actions[i].live.tick(dt, actions[i].fps * this.slow); if (actions[i].live.fx.done()) actions.splice(i, 1); }

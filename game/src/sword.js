@@ -229,18 +229,18 @@ export function ssCast(a, d, base, T) {
         for (let i = 0; i < d.r * 4; i++) { const ox = P.x, oy = P.y; T.moveBy(a, P, fx * 0.25, fy * 0.25); if (ox === P.x && oy === P.y) break; for (const m of a.monsters) if (m.hp > 0 && !got.has(m) && Math.hypot(m.x - P.x, m.y - P.y) < 1.3) { got.add(m); T.hit(a, m, base, fx, fy); } }
         ev("slash", P.x - fx, P.y - 0.4 - fy, 2.2, an); });
       return true; }
-    case "guard": case "veil": s.veil = a.now + d.t; s.veilD = base; a.lockT = Math.max(a.lockT, d.t); ev("frost", p.x, p.y, 0.9); return true;
+    case "guard": case "veil": s.veil = a.now + d.t; s.veilD = base; a.lockT = Math.max(a.lockT, d.t); if (d.x === "guard") ev("parry", p.x + a.face.x * 0.4, p.y, 0.8); else ev("frost", p.x, p.y, 0.9); return true;
     case "lastcut": { aimAt(d.r + 2); const d0 = dir(); s.chip = 0; s.brkT = a.now + 6; a.lockT = Math.max(a.lockT, 0.35);
-      later(0.12, () => { const P = a.hero; if (!P) return; T.sweep(a, P.x, P.y, d.r, base, d0, 1.2); ev("slash", P.x + Math.cos(d0) * 1.2, P.y - 0.4 + Math.sin(d0) * 1.2, d.r * 1.3, d0); ev("quake", P.x + Math.cos(d0) * 2, P.y + Math.sin(d0) * 2, d.r * 0.8); T.say(a, P.x, P.y - 2.6, "ดาบหัก!", "#c9d3dc"); });
+      later(0.12, () => { const P = a.hero; if (!P) return; T.sweep(a, P.x, P.y, d.r, base, d0, 1.2); ev("slash", P.x + Math.cos(d0) * 1.2, P.y - 0.4 + Math.sin(d0) * 1.2, d.r * 1.3, d0); ev("quake", P.x + Math.cos(d0) * 2, P.y + Math.sin(d0) * 2, d.r * 0.8); T.say(a, P.x, P.y - 2.6, "ดาบหัก!", "#c9d3dc"); a.events.push({ type: "brk", x: P.x + Math.cos(d0) * 0.6, y: P.y + Math.sin(d0) * 0.6, size: 1, ang: d0 }); });
       return true; }
     case "toss": { aimAt(d.r + 1); const fx = a.face.x, fy = a.face.y, got = new Set(); let x = p.x, y = p.y, lx = null, ly = 0;
       for (let i = 0; i < d.r * 4; i++) { const nx = x + fx * 0.25, ny = y + fy * 0.25; if (!T.walkable(a, nx, ny)) break; x = nx; y = ny; let stop = false;
         for (const m of a.monsters) if (m.hp > 0 && !got.has(m) && Math.hypot(m.x - x, m.y - y) < 0.9) { got.add(m); T.hit(a, m, base, fx, fy); lx = m.x; ly = m.y; if (bossy(T, m)) stop = true; }
         if (stop) break; }
       if (lx !== null) { x = lx; y = ly; }
-      ev("knife", p.x, p.y - 0.4, Math.max(1.5, Math.hypot(x - p.x, y - p.y)), dir()); s.pl = { x, y, t: a.now + 6, ok: a.now + 0.4, d: base, r: 2.2, vT: 0 }; return true; }
-    case "skyfall": { const t = T.nearest(a, 10), x = t ? t.x : p.x + a.face.x * 5, y = t ? t.y : p.y + a.face.y * 5; s.pl = { x, y, t: a.now + 8.5, ok: a.now + 0.7, d: base * 0.5, r: 3, vT: 0.5 }; ev("knife", p.x, p.y - 1, 3, -Math.PI / 2);
-      later(0.5, () => { if (!a.hero) return; T.sweep(a, x, y, d.r, base); for (const m of a.monsters) if (m.hp > 0 && !m.pvp && Math.hypot(m.x - x, m.y - y) < d.r) m.cc = Math.max(m.cc || 0, bossy(T, m) ? 0.5 : 1.5); ev("quake", x, y, d.r); ev("blast", x, y, 2); T.say(a, x, y - 2.4, "ปักแผ่นดิน!", "#ffb86b"); });
+      a.events.push({ type: "gthrow", x: p.x, y: p.y, size: 1, ang: Math.atan2(y - p.y, x - p.x), o: { len: Math.hypot(x - p.x, y - p.y) * 16 } }); s.pl = { x, y, t: a.now + 6, ok: a.now + 0.4, d: base, r: 2.2, vT: 0 }; return true; }
+    case "skyfall": { const t = T.nearest(a, 10), x = t ? t.x : p.x + a.face.x * 5, y = t ? t.y : p.y + a.face.y * 5; s.pl = { x, y, t: a.now + 8.5, ok: a.now + 0.7, d: base * 0.5, r: 3, vT: 0.5 };
+      later(0.5, () => { if (!a.hero) return; T.sweep(a, x, y, d.r, base); for (const m of a.monsters) if (m.hp > 0 && !m.pvp && Math.hypot(m.x - x, m.y - y) < d.r) m.cc = Math.max(m.cc || 0, bossy(T, m) ? 0.5 : 1.5); ev("quake", x, y, d.r); ev("blast", x, y, 2); ev("clang", x, y - 0.5, 1.4); T.say(a, x, y - 2.4, "ปักแผ่นดิน!", "#ffb86b"); });
       return true; }
     case "lunge": { const t = T.nearest(a, d.r); if (!t) return true; const q = Math.hypot(t.x - p.x, t.y - p.y) || 1, fx = (t.x - p.x) / q, fy = (t.y - p.y) / q; ev("poof", p.x, p.y);
       for (let i = 0; i < 24 && Math.hypot(t.x - p.x, t.y - p.y) > 1; i++) T.moveBy(a, p, fx * 0.25, fy * 0.25);
@@ -308,7 +308,7 @@ export function ssHit(a, m, dmg, cx, crit, T) {
   switch (key) {
     case "s0":
       if (!m.pvp && !m.pyl) {
-        const boss = bossy(T, m), fm = formOn(a, key), para = t => { if (boss && m.pzI > now) return; m.cc = Math.max(m.cc || 0, boss ? Math.min(t, 0.3) : t); m.pzT = now + (boss ? Math.min(t, 0.3) : t); if (boss) m.pzI = now + 3; a.events.push({ type: "toxic", x: m.x, y: m.y, size: 0.8 }); };
+        const boss = bossy(T, m), fm = formOn(a, key), para = t => { if (boss && m.pzI > now) return; m.cc = Math.max(m.cc || 0, boss ? Math.min(t, 0.3) : t); m.pzT = now + (boss ? Math.min(t, 0.3) : t); if (boss) m.pzI = now + 3; if (!(m.biteT > now)) { m.biteT = now + 0.25; a.events.push({ type: t >= 1 ? "bite" : "toxic", x: m.x, y: m.y, size: t >= 1 ? 1 : 0.6 }); } };
         if (m.pzT > now) dmg *= 1.2;
         if (cx && cx.w) { m.bleed = 3; m.bleedD = Math.max(1, Math.round(dmg * 0.1 * (fm ? 2 : 1))); }
         if (tag === "fang" || (fm && cx && cx.w && tag !== "fog")) { if (fm) para(1.2); else if (!cx.vd && s.vd >= 1) { s.vd--; cx.vd = 1; } if (cx.vd) para(1.2); }
@@ -335,7 +335,7 @@ export function ssHit(a, m, dmg, cx, crit, T) {
       }
       break;
     case "v0": {
-      const brk = s.brkT > now, gain = () => { if (brk || s.chip >= 5) return; s.chip++; T.say(a, p.x, p.y - 2.2, `บิ่น ${s.chip}`, "#c9d3dc"); };
+      const brk = s.brkT > now, gain = () => { if (brk || s.chip >= 5) return; s.chip++; T.say(a, p.x, p.y - 2.2, `บิ่น ${s.chip}`, "#c9d3dc"); a.events.push({ type: "clang", x: (p.x + m.x) / 2, y: (p.y + m.y) / 2, size: 0.7 }); };
       if (brk && !(cx && cx.w)) dmg *= 0.6;
       if ((tag === "chip1" || tag === "bleed") && !m.pvp && !m.pyl) { m.bleed = 3; m.bleedD = Math.max(1, Math.round(dmg * 0.1 * (1 + 0.1 * s.chip))); }
       if (tag === "bash") { if (!m.pvp) { m.shT = now + 4; m.shK = 0.15; } if (!cx.chip) { cx.chip = 1; gain(); } }
@@ -393,7 +393,7 @@ export function ssKill(a, m, T) {
 export function ssHurt(a, m, dmg, T) {
   const key = ssKey(a); if (!key) return dmg; const s = st(a), p = a.hero, now = a.now, live = m && m.id !== undefined && m.hp > 0;
   const counter = (pw, crit) => { if (!live) return; const q = Math.hypot(m.x - p.x, m.y - p.y) || 1; if (q > 4) return; const c0 = a.ctx; a.ctx = { id: ++a.castN, w: 1, crit }; T.hit(a, m, pw, (m.x - p.x) / q, (m.y - p.y) / q); a.ctx = c0; a.events.push({ type: "slash", x: m.x, y: m.y - 0.4, size: 1.8, ang: Math.atan2(m.y - p.y, m.x - p.x) }); };
-  if (key === "v0" && s.veil > now) { s.veil = 0; T.say(a, p.x, p.y - 1.8, "รับดาบ!", "#c9d3dc"); if (!(s.brkT > now) && s.chip < 5) s.chip++; counter(s.veilD || T.power(a, p), 0); return 0; }
+  if (key === "v0" && s.veil > now) { s.veil = 0; T.say(a, p.x, p.y - 1.8, "รับดาบ!", "#c9d3dc"); if (!(s.brkT > now) && s.chip < 5) s.chip++; a.events.push({ type: "clang", x: p.x + a.face.x * 0.6, y: p.y + a.face.y * 0.6, size: 1.1 }); counter(s.veilD || T.power(a, p), 0); return 0; }
   if (key === "v2") {
     if (s.veil > now) { s.veil = 0; T.say(a, p.x, p.y - 1.8, "ม่านดาบ!", "#c9b8ff"); counter(s.veilD || T.power(a, p), 1); return 0; }
     if (formOn(a, key) && !(s.dgT > now)) { s.dgT = now + 1; T.say(a, p.x, p.y - 1.8, "พริ้ว!", "#c9b8ff"); counter(T.power(a, p), 0); return 0; }
@@ -422,9 +422,9 @@ export function ssTick(a, dt, cds, T) {
   if (s.chg) { s.chg.t += dt; a.lockT = Math.max(a.lockT, 0.12); a.calm = 0; const lim = s.chg.hold || 1.6; if (s.chg.t >= lim) auto = s.chg.j; if (key !== "v1" || s.chg.t > lim + 0.3) s.chg = null; }
   if (key === "v0" && s.brkT && now >= s.brkT) { s.brkT = 0; T.say(a, p.x, p.y - 2.2, "ซ่อมดาบแล้ว", "#c9d3dc"); }
   if (s.pl) { const q = s.pl; if (key !== "v1") s.pl = null;
-    else if (Math.hypot(p.x - q.x, p.y - q.y) < 1.4 && now > q.ok) { s.pl = null; const c0 = a.ctx; a.ctx = { id: ++a.castN, w: 1 }; T.sweep(a, q.x, q.y, q.r, q.d); a.ctx = c0; a.events.push({ type: "quake", x: q.x, y: q.y, size: q.r }); T.say(a, p.x, p.y - 2.2, "ถอนดาบ!", "#ffb86b"); }
+    else if (Math.hypot(p.x - q.x, p.y - q.y) < 1.4 && now > q.ok) { s.pl = null; const c0 = a.ctx; a.ctx = { id: ++a.castN, w: 1 }; T.sweep(a, q.x, q.y, q.r, q.d); a.ctx = c0; a.events.push({ type: "quake", x: q.x, y: q.y, size: q.r }); a.events.push({ type: "clang", x: q.x, y: q.y - 0.4, size: 1 }); T.say(a, p.x, p.y - 2.2, "ถอนดาบ!", "#ffb86b"); }
     else if (now >= q.t) { s.pl = null; T.say(a, p.x, p.y - 2.2, "ดาบกลับมือ", "#ffb86b"); }
-    else { q.vT -= dt; if (q.vT <= 0) { q.vT = 0.3; a.events.push({ type: "knife", x: q.x, y: q.y - 1.3, size: 1.2, ang: Math.PI / 2 }); } } }
+  }
   if (key === "s0" && s.vd < 3) { s.vdT += dt; if (s.vdT >= 4) { s.vdT = 0; s.vd++; } }
   if (key === "s2" && s.kn < 4) { s.knT += dt; if (s.knT >= 3) { s.knT = 0; s.kn = Math.min(4, s.kn + 1); } }
   if (s.smoke) { for (const m of a.monsters) if (m.hp > 0 && !m.pvp && !T.boss(m) && Math.hypot(m.x - s.smoke.x, m.y - s.smoke.y) < s.smoke.r) m.alert = 0; if (now > s.smoke.t) s.smoke = null; }
