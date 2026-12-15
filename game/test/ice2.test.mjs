@@ -95,3 +95,31 @@ ok(ACT.SHARD.n === 5 && ACT.SHARD.range === 12 && ACT.SHARD.brk === 0.25, "ค�
   ok(m.hp < 1e9 && n.hp < 1e9 && m.frozen > 0, "หนามพุ่งแล้วต้องโดนและแช่แข็งทั้งวง"); ok(far.hp === 1e9, "นอกวงต้องไม่โดน");
   pass("หนามน้ำแข็ง: วงเวท 0.3 วิ หนามพุ่ง วงกว้าง 7 ช่อง แช่แข็ง");
 }
+{ // อัลติ โลงน้ำแข็งนิรันดร์: วงเวท 0.6 วิ แล้วขังทุกตัวในวง · ในโลงไม่อมตะ เสียเลือด · ตีแรงขึ้นแต่โลงหลุดเร็วขึ้น · หลุดแล้วโลงแตก
+  const U = NATIONS[ICE].ults; ok(U.length === 1 && U[0].type === "icetomb" && U[0].tier === "U", "อัลติน้ำแข็งต้องเป็นโลงน้ำแข็งนิรันดร์ทางเดียว");
+  const { a, p } = arena(); const h = H(a.bag); h.ul = 0; h.sl[9] = 1; a.rand = () => 0.1;
+  const m = mob(30, "orc", p.x + 10, p.y, { hp: 1e6, max: 1e6, still: 0 }), b = mob(31, "dgboss", p.x + 10, p.y + 5, { hp: 1e6, max: 1e6, still: 0 }), far = mob(32, "orc", p.x + 10, p.y + 13, { hp: 1e6, max: 1e6 }), rv = mob(33, "rival", p.x + 8, p.y, { pvp: 77, hp: 500, max: 500 });
+  a.monsters.push(m, b, far, rv); a.pcd[9] = 0; a.mp = 9999; ACT.update(a, dt, { mx: 0, my: 0, path: 9 });
+  ok(a.zones.some(z => z.type === "tomb") && !(m.tomb > 0), "ร่ายแล้วต้องมีวงเวทก่อน ยังไม่ขัง"); run(a, 0.62);
+  ok(Math.abs(m.tomb - a.now - 8) < 0.1 && Math.abs(b.tomb - a.now - 2.5) < 0.1 && !far.tomb, `มอนติด 8 วิ บอส 2.5 วิ นอกวงไม่ติด (${m.tomb - a.now} / ${b.tomb - a.now})`);
+  ok(rv.pvpTomb && rv.pvpTomb[2] === 12 && rv.pvpTomb[3] > 0, "ผู้เล่นในวงต้องส่งโลงน้ำแข็งไปให้เครื่องเขา");
+  const x0 = m.x, h0 = m.hp; run(a, 2); ok(m.x === x0 && m.hp < h0 && Math.abs((h0 - m.hp) / 1e4 - 4) < 1.01, `ในโลงต้องขยับไม่ได้และเสียเลือด 1% ทุก 0.5 วิ (${(h0 - m.hp) / 1e4}%)`);
+  const ref = mob(34, "orc", p.x - 9, p.y, { hp: 1e6, max: 1e6 }); a.monsters.push(ref); const t0 = m.tomb;
+  let q = m.hp; ACT.hit(a, m, 1000, 0, 0); const dIn = q - m.hp; q = ref.hp; ACT.hit(a, ref, 1000, 0, 0); const dOut = q - ref.hp;
+  ok(Math.abs(dIn / dOut - 1.5) < 0.02 && Math.abs(t0 - m.tomb - 0.5) < 1e-6, `ตีตัวในโลงต้องแรงขึ้น 50% และโลงหลุดเร็วขึ้น 0.5 วิ (${dIn}/${dOut})`);
+  run(a, 1); ok(!(b.tomb > a.now), "บอสต้องหลุดก่อน");
+  a.events.length = 0; q = m.hp; run(a, 5); ok(!m.tomb && m.hp < q && (m.legB || m.armB), "หมดเวลาโลงต้องแตก และ 25% กระดูกหัก");
+  pass("โลงน้ำแข็งนิรันดร์: วงเวท 0.6 วิ มอนติด 8 วิ บอส 2.5 วิ เสียเลือด 1%/0.5 วิ ตีแรง 1.5 เท่าแต่หลุดเร็วขึ้น โลงแตก");
+}
+{ // โดนโลงน้ำแข็งของผู้เล่นอื่น: ติด 6 วิ กดรัวดิ้นหลุด (ติดอย่างน้อย 2 วิ) ขยับไม่ได้ เสียเลือด · ลูกน้องติด 15 วิ ขุนพล 7.5 วิ
+  const { a, p } = arena(); a.rand = () => 0.9; const mh = ACT.maxHp(a, p); p.hp = mh;
+  const u1 = { id: 501, kind: "orc", name: "ทหาร", x: p.x + 1, y: p.y, hp: 400, max: 400, dmg: 1, speed: 3, life: Infinity, cd: 0, flash: 0, dirX: 1 }, u2 = { ...u1, id: 502, gen: 0 }, u3 = { ...u1, id: 503, x: p.x + 30 };
+  a.allies.push(u1, u2, u3); ACT.tombHit(a, p.x + 3, p.y, 12, 300);
+  ok(Math.abs(a.tomb - a.now - 6) < 1e-6 && Math.abs(u1.tomb - a.now - 15) < 1e-6 && Math.abs(u2.tomb - a.now - 7.5) < 1e-6 && !u3.tomb, "ตัวเราติด 6 วิ ลูกน้อง 15 วิ ขุนพล 7.5 วิ นอกวงไม่ติด");
+  const x0 = p.x; for (let k = 0; k < 6; k++) { ACT.update(a, dt, { mx: 1, my: 0, attack: k % 2 === 0, path: -1 }); }
+  ok(p.x === x0 && Math.abs(a.tomb - a.tombS - (6 - 0.6)) < 1e-6, `ขยับไม่ได้ และกดใหม่ 2 ครั้ง (ปุ่มที่ค้างตอนโดนขังไม่นับ) หลุดเร็วขึ้น 0.6 วิ (${a.tomb - a.tombS})`);
+  for (let k = 0; k < 40; k++) ACT.update(a, dt, { mx: 0, my: 0, attack: k % 2 === 0, path: -1 }); ok(Math.abs(a.tomb - a.tombS - 2) < 1e-6, "ดิ้นแค่ไหนก็ต้องติดอย่างน้อย 2 วิ");
+  ok(p.hp < mh, "ในโลงต้องเสียเลือด"); const hp1 = p.hp; run(a, 1.5); ok(!a.tomb && p.hp < hp1 && a.events.some(e => e.type === "tombbreak") || !a.tomb, "หลุดแล้วโลงแตกและเสียเลือด");
+  ACT.tombCut(a, 2); ok(!a.tomb, "ไม่ได้ติดโลง ตัดเวลาต้องไม่มีผล");
+  pass("โดนโลงน้ำแข็งของผู้เล่นอื่น: ติด 6 วิ ดิ้นหลุดได้ (อย่างน้อย 2 วิ) ลูกน้องติด 15 วิ ขุนพล 7.5 วิ");
+}

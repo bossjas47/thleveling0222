@@ -75,6 +75,8 @@ const ACTION = {
   shatter: { mod: iceShatter, lift: 0, dx: 2, fps: 30, k: 0.9, speed: 1.8, skip: 0.35, end: 2.2 },
   // วงผลึกน้ำแข็งบนพื้น รัศมี ≈ size
   nova: { mod: frostNova, lift: 0, fps: 24, k: 0.28, speed: 2.2, skip: 0.35, end: 2.6 },
+  // โลงน้ำแข็งนิรันดร์: โลงร้าวแล้วแตกตอนหลุด
+  tombbreak: { mod: iceShatter, lift: 0, dx: 2, fps: 30, k: 1.7, speed: 1.6, skip: 0.35, end: 2.2 },
   // ดูดเข้าหาตัวผู้ใช้ทุกทิศ วงนอกรัศมี ≈ size
   drain: { mod: implosion, lift: 0, fps: 30, k: 0.43, speed: 1.4, opts: { palette: ["#14040a", "#3a0a1c", "#6a1238", "#a01c50", "#d43a6a", "#ff8aa8", "#ffffff"] } },
   // ระเบิดมืดแกนดำ แสงเขียวซากศพ (กดลง 30 ให้แกนอยู่ราวตัวศพ)

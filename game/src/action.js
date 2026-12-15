@@ -656,6 +656,7 @@ export function hit(a, m, dmg, kx, ky) {
   if (cloaked(a, m) && !senses(a)) { if (!(a.missSay > a.now)) { a.missSay = a.now + 0.8; say(a, m.x, m.y - 1.4, "ฟันโดนแต่อากาศ", "#9aa8b8"); } return; }
   dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2) * (p && !m.pvp ? raceK(p.nation, p.lvl) : 1)));
   if (a.iceF > a.now && !a.byAlly && p) { dmg = Math.round(dmg * BERG.atk); if (!a.proc && !a.zt) dmg += Math.round(maxHp(a, p) * BERG.hp); }      // ยืนบนพื้นน้ำแข็งของตัวเอง
+  if (m.tomb > a.now && !a.byAlly && !a.tombHit) { dmg = Math.round(dmg * TOMB.hitK); if (!(m.tombCutT > a.now)) { m.tombCutT = a.now + TOMB.cutGap; m.tomb = Math.max(a.now + 0.05, m.tomb - TOMB.cut); if (m.pvp) m.pvpCut = (m.pvpCut || 0) + 1; } }      // ตีตัวที่อยู่ในโลงน้ำแข็ง: แรงขึ้นแต่โลงหลุดเร็วขึ้น
   if (a.rbPow && a.rbPow.t > a.now && !a.byAlly) dmg = Math.round(dmg * a.rbPow.k); else if (a.byAlly && a.rbAlly > a.now) dmg = Math.round(dmg * 1.2);      // หินรูนบอส: สัตย์โลหิต/บัลลังก์โลหิต · คำรามบรรพกาล
   const hm = M(a, p); let crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg = Math.round(dmg * hm.critMul);
   const me0 = !a.byAlly && !a.proc && !m.pvp;
@@ -992,6 +993,44 @@ const shoot = (a, ang, dmg, c, kind, cx) => a.shots.push({ x: a.hero.x, y: a.her
 let FZ = 1;                                          // ตัวคูณเวลาแช่แข็งของผู้เล่นเครื่องนี้ (หัวใจเหมันต์ 1) ตั้งทุกเฟรม
 // ภูเขาน้ำแข็งถล่ม (สกิล 4 เอลฟ์น้ำแข็ง): ก้อนน้ำแข็งยักษ์กว้าง 30 ช่องตกจากฟ้า · กลางวงโดนทับล้ม รอบนอกกระเด็น 20 ช่อง · ทิ้งพื้นน้ำแข็ง 20 วินาที
 export const RING = { range: 10, front: 4, r: 3.5, cast: 0.3, dmg: 2.2, fz: 1 };      // หนามน้ำแข็ง (สกิล 1 เอลฟ์น้ำแข็ง)
+// โลงน้ำแข็งนิรันดร์ (อัลติเอลฟ์น้ำแข็ง): วงเวท 0.6 วิ แล้วขังทุกตัวในวงไว้ในโลงน้ำแข็ง · ในโลงไม่อมตะ เสียเลือดทุก 0.5 วิ
+// mob/sum/pl/boss = เวลาติด (มอน/ลูกน้องที่ถูกเสก/ผู้เล่น/บอส) · ผู้เล่นกดปุ่มรัวดิ้นหลุดได้ครั้งละ mash วิ (ติดอย่างน้อย min) · ลูกน้องตัวเก่งหลุดเร็วกว่า (gen)
+// ผู้ร่ายตีโลง: แรงขึ้น hitK แต่โลงหลุดเร็วขึ้น cut วิ (ไม่เกินครั้งละ cutGap วิ ตีรัวก็ไม่หลุดทันที) · หมดเวลาโลงแตก ดาเมจ end × (สัดส่วนเวลาที่ติดจริง) และ brk โอกาสกระดูกหัก
+export const TOMB = { range: 14, r: 12, cast: 0.6, mob: 8, sum: 15, gen: 7.5, pl: 6, boss: 2.5, min: 2, mash: 0.3, cut: 0.5, cutGap: 0.5, hitK: 1.5, tick: 0.5, dot: 0.01, bossDot: 0.25, end: 3, brk: 0.25 };
+function tombTick(a, z, dt) {
+  if (z.cast > 0) {
+    z.cast -= dt; if (z.cast > 0) return;
+    for (const m of a.monsters) {
+      if (!(m.hp > 0) || m.pyl || Math.hypot(m.x - z.x, m.y - z.y) >= z.r) continue;
+      if (m.pvp) { m.pvpTomb = [+z.x.toFixed(1), +z.y.toFixed(1), z.r, Math.round(z.pw * TOMB.end)]; m.tomb = a.now + TOMB.pl; m.tombS = a.now; m.tombMax = TOMB.pl; continue; }
+      const d = bossy(m) ? TOMB.boss : m.sumd ? TOMB.sum : TOMB.mob;
+      m.tomb = a.now + d; m.tombS = a.now; m.tombMax = d; m.tombPw = z.pw; m.tombT = TOMB.tick; m.wind = 0; z.ids.push(m.id); a.events.push({ type: "frost", x: m.x, y: m.y, size: 2 });
+    }
+    z.life = TOMB.sum + 1; if (!z.ids.length) z.life = 0.8; return;
+  }
+  for (let k = z.ids.length - 1; k >= 0; k--) {
+    const m = a.monsters.find(q => q.id === z.ids[k]);
+    if (!m || !(m.hp > 0) || !m.tomb) { z.ids.splice(k, 1); continue; }
+    if (m.tomb > a.now) {
+      m.cc = Math.max(m.cc || 0, 0.1); m.wind = 0; m.kx = m.ky = 0; m.tombT -= dt; if (m.tombT > 0) continue; m.tombT = TOMB.tick;
+      const d = Math.max(1, Math.round(bossy(m) ? m.tombPw * TOMB.bossDot : m.max * TOMB.dot));
+      if (m.hp > d) { m.hp -= d; a.dealt += d; m.flash = 0.06; } else { a.tombHit = true; hit(a, m, d, 0, 0); a.tombHit = false; }
+      continue;
+    }
+    const served = Math.min(1, Math.max(0, (m.tomb - m.tombS) / m.tombMax)); m.tomb = 0; z.ids.splice(k, 1);
+    a.events.push({ type: "tombbreak", x: m.x, y: m.y, size: 1 });
+    a.tombHit = true; hit(a, m, Math.max(1, m.tombPw * TOMB.end * served), 0, 0); a.tombHit = false; boneBreak(a, m, TOMB.brk);
+  }
+  if (!z.ids.length) z.life = Math.min(z.life, 0.8);
+}
+// โดนโลงน้ำแข็งของผู้เล่นอื่น (เครื่องเราตัดสิน): ตัวเราในวงติด 6 วิ ดิ้นหลุดได้ · ลูกน้องเราในวงติด 15 วิ (ขุนพลหลุดเร็วกว่า)
+export function tombHit(a, x, y, r, burst) {
+  const p = a.hero; if (!p || ![x, y, r, burst].every(Number.isFinite)) return;
+  if (Math.hypot(p.x - x, p.y - y) < r) { a.tomb = a.now + TOMB.pl; a.tombS = a.now; a.tombMax = TOMB.pl; a.tombB = Math.max(0, burst); a.tombT = TOMB.tick; a.tombK = true; say(a, p.x, p.y - 2.6, "ติดโลงน้ำแข็ง! กดปุ่มรัวๆ เพื่อดิ้นหลุด", "#bfeaff", 2.5); }
+  for (const u of a.allies) if (u.hp > 0 && Math.hypot(u.x - x, u.y - y) < r) { const d = u.gen !== undefined ? TOMB.gen : TOMB.sum; u.tomb = a.now + d; u.tombS = a.now; u.tombMax = d; u.tombT = TOMB.tick; }
+}
+// ผู้ร่ายตีตัวเราตอนอยู่ในโลง: โลงหลุดเร็วขึ้น
+export function tombCut(a, n) { if (a.tomb > a.now && n > 0) a.tomb = Math.max(a.now + 0.05, a.tomb - TOMB.cut * Math.min(n, 20)); }
 export const BERG = { range: 14, front: 8, r: 15, core: 5, fall: 1.2, push: 20, pushT: 0.5, down: 1.5, hitC: 4, hitO: 2, life: 20, tick: 0.5, dot: 0.005, slow: 0.65, atk: 1.1, hp: 0.03 };
 const bossy = m => !!(m.inst || m.beast || BOSSY[m.kind]);
 function bergTick(a, z, dt) {
@@ -1337,6 +1376,10 @@ function pathSkill(a, i) {
       const t2 = nearest(a, BERG.range) || tgt, zx = t2 ? t2.x : p.x + fx * BERG.front, zy = t2 ? t2.y : p.y + fy * BERG.front;
       a.zones.push({ type: "berg", x: zx, y: zy, r: BERG.r, life: BERG.fall + BERG.life, max: BERG.fall + BERG.life, dps: 0, tick: 0, fall: BERG.fall, pw: base });
       a.events.push({ type: "berg", x: zx, y: zy, size: BERG.r }); break; }
+    case "icetomb": {                                 // โลงน้ำแข็งนิรันดร์: ลงที่เป้าในระยะ 14 ช่อง (ไม่มีเป้า = หน้าตัว 6 ช่อง) วงกว้าง 24 ช่อง
+      const t2 = nearest(a, TOMB.range) || tgt, zx = t2 ? t2.x : p.x + fx * 6, zy = t2 ? t2.y : p.y + fy * 6;
+      a.zones.push({ type: "tomb", x: zx, y: zy, r: TOMB.r, life: TOMB.cast + 1, max: TOMB.cast + TOMB.sum + 1, dps: 0, tick: 0, cast: TOMB.cast, pw: base, ids: [] });
+      a.events.push({ type: "tombcast", x: zx, y: zy, size: TOMB.r }); say(a, p.x, p.y - 2.8, "โลงน้ำแข็งนิรันดร์!", "#bfeaff"); break; }
     /* ---------- ไฟ ---------- */
     case "fireball": a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(dir) * 13, vy: Math.sin(dir) * 13, life: 0.7, dmg: base * 2.2, splash: 2.2, kind: "fireball", burn: base * 0.4 }); break;
     case "flame": {
@@ -2228,6 +2271,20 @@ export function update(a, dt, input) {
   const p = a.hero;
   if (!p) return;
   if (!p.alive) { a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by: null }; leave(a); return; }   // ตายจากเหตุอื่น เช่น อดอาหารหรือแก่
+  if (a.tomb) {                                      // ติดโลงน้ำแข็งของผู้เล่นอื่น: ขยับ/ตี/ร่ายไม่ได้ · กดปุ่มรัวดิ้นหลุด · เสียเลือดทุก 0.5 วิ · หลุดแล้วโลงแตก
+    if (a.tomb > a.now) {
+      const pr = !!(input.attack || input.skill || input.potion || input.dash || input.awake || input.path >= 0 || input.wsk > 0);
+      if (pr && !a.tombK) { a.tomb = Math.max(a.tombS + TOMB.min, a.tomb - TOMB.mash); a.tombSh = a.now + 0.12; }
+      a.tombK = pr; a.tombT -= dt;
+      if (a.tombT <= 0) { a.tombT = TOMB.tick; p.hp = Math.max(1, p.hp - Math.max(1, Math.round(maxHp(a, p) * TOMB.dot))); a.hurt = 0.1; }
+      input = { mx: 0, my: 0, path: -1, wsk: 0, trk: -1, aim: input.aim };
+    } else {
+      const served = Math.min(1, Math.max(0, (a.tomb - a.tombS) / a.tombMax)); a.tomb = 0;
+      a.events.push({ type: "tombbreak", x: p.x, y: p.y, size: 1 }); const d = Math.round(a.tombB * served);
+      if (d > 0) strike(a, d, "โลงน้ำแข็ง"); if (a.hero && a.rand() < TOMB.brk) breakBone(a);
+      if (!a.hero) return;
+    }
+  }
   a.bag.dw = dualOn(a) ? 1 : 0;
   if (a.cave && a.cave.gate) gateTick(a, p);
   if (a.cave && a.cave.ore) oreHero(a, p, dt, input);
@@ -2362,6 +2419,7 @@ export function update(a, dt, input) {
   // วงพลังค้างพื้น: พิษ พายุหิมะ ไฟ และฝนเพลิง
   for (let i = a.zones.length - 1; i >= 0; i--) {
     const z = a.zones[i]; z.life -= dt; z.tick -= dt; a.ctx = z.cx || null; a.zt = true; reveal(a, z.x, z.y, z.r, 2);      // วงพลังทุกชนิดเผยตัวมอนล่องหนที่อยู่ในวง
+    if (z.type === "tomb") { tombTick(a, z, dt); if (!a.hero) return; if (z.life <= 0) a.zones.splice(i, 1); continue; }
     if (z.type === "berg") { bergTick(a, z, dt); a.ctx = null; a.zt = false; if (!a.hero) return; if (z.life <= 0) a.zones.splice(i, 1); continue; }
     if (z.bz && BK.zone(a, K, z, dt)) { a.ctx = null; a.zt = false; a.zones.splice(i, 1); continue; }   // วงของตำราเผ่า (book.js)
     if (z.tick <= 0) {
@@ -2416,6 +2474,10 @@ export function update(a, dt, input) {
   for (let i = a.allies.length - 1; i >= 0; i--) {
     const u = a.allies[i]; u.life -= dt; u.cd -= dt; u.flash -= dt;
     if (u.life <= 0) { u.fr = -1; a.events.push({ type: "dark", x: u.x, y: u.y }); a.allies.splice(i, 1); continue; }
+    if (u.tomb) {                                    // ลูกน้องเราติดโลงน้ำแข็งของผู้เล่นอื่น: ขยับไม่ได้ เสียเลือดทุก 0.5 วิ
+      if (u.tomb > a.now) { u.cd = Math.max(u.cd, 0.1); u.tombT -= dt; if (u.tombT <= 0) { u.tombT = TOMB.tick; u.hp -= Math.max(1, Math.round(u.max * TOMB.dot)); u.flash = 0.06; } if (u.hp > 0) continue; }
+      else { u.tomb = 0; a.events.push({ type: "tombbreak", x: u.x, y: u.y, size: 1 }); }
+    }
     if (u.decoy) { u.tm = null; continue; }
     if (ORE && (u.miner || mOrd === "mine") && oreAlly(a, u, p, dt)) { if (u.tm) { if (u.tm.fr === F) u.tm.aN--; u.tm = null; } continue; }      // ขุดหินมานา: ไม่สู้                                     // เงาลวง: ยืนล่อเฉย ๆ
     if (!u.ret && u.hp < u.max * RET_HP && ord !== "attack" && ord !== "focus") { u.ret = 1; if (a.allies.length <= 12) say(a, u.x, u.y - 1, "ถอย!", "#9fd0ff"); }   // เลือดน้อย: ถอยไปหลังแนว ฟื้นแล้วกลับมา (บุก/รุมเป้า = ไม่ถอย)

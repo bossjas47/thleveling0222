@@ -63,7 +63,7 @@ import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
 import * as SW from "./sword.js";
-import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, shadeField, escort, special, slotInfo, brInfo, cloaked, soRefresh, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, breakBone, shove, iceSlow, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
+import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, shadeField, escort, special, slotInfo, brInfo, cloaked, soRefresh, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, breakBone, shove, iceSlow, tombHit, tombCut, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded, MOOD_BASE } from "./society.js";
 import { LOY, loyOf, tribOf, garrOf, loyWhy, loyName, townLoy, townPays, loyFactors } from "./loyalty.js";
 import { DIP, repOf, repName, trading, whyOf, offersTo, offerFrom, denounced } from "./diplo.js";
@@ -817,6 +817,7 @@ function drawZones() {
   const s = cam.s;
   juice.drawDecals(ctx, cam);
   for (const z of act.zones) {
+    if (z.type === "tomb") { drawTombZone(z); continue; }
     if (z.type === "berg") {                          // ภูเขาน้ำแข็งถล่ม: ตอนตกเอฟเฟกต์วาดเงากับวงเตือนเอง · ลงแล้วเป็นลานน้ำแข็งมีรอยร้าวกับประกาย
       if (z.fall > 0) continue;
       const X = cam.x + z.x * s, Y = cam.y + z.y * s, rx = z.r * s, ry = rx * 0.8, fa = Math.min(1, z.life / 2) * Math.min(1, (z.max - 1.2 - z.life) / 0.5 + 0.15), tt = performance.now() / 1000;
@@ -1153,6 +1154,53 @@ function drawStill(m) {
   }
   const bw = Math.round(24 * k), bx = px - bw / 2, by = py - 46 * k;
   ctx.fillStyle = "#000"; ctx.fillRect(bx - dpr, by - dpr, bw + 2 * dpr, 6 * dpr); ctx.fillStyle = m.cwT !== undefined ? "#ff6a4a" : "#c79bff"; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, m.hp) / m.max), 4 * dpr);
+}
+// โลงน้ำแข็งนิรันดร์: วงเวทตอนร่าย (0.6 วิ) แล้วพื้นเยือกแข็งจางลง
+function drawTombZone(z) {
+  const s = cam.s, X = cam.x + z.x * s, Y = cam.y + z.y * s, R = z.r * s, tt = performance.now() / 1000;
+  ctx.save(); ctx.translate(X, Y); ctx.scale(1, 0.8);
+  if (z.cast > 0) {
+    const q = 1 - z.cast / 0.6, e = 1 - (1 - q) * (1 - q) * (1 - q), r = R * (0.25 + 0.75 * e), al = 0.35 + 0.65 * q;
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(200,240,255,${0.42 * al})`); g.addColorStop(1, `rgba(90,170,235,${0.26 * al})`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = `rgba(225,248,255,${0.95 * al})`; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke();
+    ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 0, 6.283); ctx.stroke();
+    ctx.strokeStyle = `rgba(175,232,255,${al})`; ctx.lineWidth = 3 * dpr; ctx.beginPath();            // ดาวหกแฉก หมุนช้า
+    for (let k = 0; k < 2; k++) for (let j = 0; j <= 3; j++) { const an = tt * 0.6 + k * 1.0472 + j * 2.0944, x = Math.cos(an) * r * 0.84, y = Math.sin(an) * r * 0.84; if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+    ctx.stroke(); ctx.fillStyle = `rgba(240,252,255,${al})`;
+    for (let j = 0; j < 24; j++) { const an = -tt * 0.9 + j * 0.2618, x = Math.cos(an) * r * 0.93, y = Math.sin(an) * r * 0.93, d = Math.max(2, Math.round((j % 3 ? 2 : 4) * dpr)); ctx.fillRect(Math.round(x - d / 2), Math.round(y - d / 2), d, d); }
+  } else {
+    const since = (z.max - z.life) - 0.6, fa = Math.max(0, 1 - since / 3) * Math.min(1, z.life / 0.8);
+    if (since < 0.35) { const q = since / 0.35, r = R * (0.9 + 0.25 * q); ctx.strokeStyle = `rgba(245,253,255,${1 - q})`; ctx.lineWidth = (8 - 6 * q) * dpr; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = `rgba(235,250,255,${0.45 * (1 - q)})`; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.fill(); }
+    if (fa > 0) { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, `rgba(225,248,255,${0.4 * fa})`); g.addColorStop(0.75, `rgba(140,205,245,${0.28 * fa})`); g.addColorStop(1, "rgba(140,205,245,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fill(); }
+  }
+  ctx.restore();
+}
+// โลงน้ำแข็งครอบตัว: ยิ่งใกล้หลุดยิ่งร้าว · สั่นตอนดิ้น
+function drawTombBlock(x, y, w, h, prog, shake, seed) {
+  const X = Math.round(x + shake), Y = Math.round(y), L = X - w / 2, Rr = X + w / 2, T = Y - h;
+  ctx.save();
+  ctx.fillStyle = "rgba(200,240,255,.35)"; ctx.beginPath(); ctx.ellipse(X, Y, w * 0.7, w * 0.22, 0, 0, 6.283); ctx.fill();
+  const pts = [[L, Y - h * 0.1], [L - w * 0.06, Y - h * 0.62], [L + w * 0.08, T + h * 0.08], [X - w * 0.12, T - h * 0.06], [X + w * 0.05, T + h * 0.05], [X + w * 0.24, T - h * 0.1], [Rr - w * 0.04, T + h * 0.1], [Rr + w * 0.05, Y - h * 0.55], [Rr, Y - h * 0.08], [X + w * 0.12, Y + h * 0.04], [X - w * 0.15, Y + h * 0.03]];
+  const g = ctx.createLinearGradient(L, T, Rr, Y); g.addColorStop(0, "rgba(235,250,255,.62)"); g.addColorStop(0.45, "rgba(150,212,248,.5)"); g.addColorStop(1, "rgba(60,130,205,.58)");
+  ctx.fillStyle = g; ctx.beginPath(); pts.forEach(([a, b], i) => i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(245,253,255,.95)"; ctx.lineWidth = 2 * dpr; ctx.stroke();
+  ctx.strokeStyle = "rgba(120,190,240,.7)"; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.moveTo(X + w * 0.05, T + h * 0.05); ctx.lineTo(X + w * 0.1, Y + h * 0.02); ctx.moveTo(X - w * 0.12, T - h * 0.04); ctx.lineTo(L + w * 0.05, Y - h * 0.4); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fillRect(Math.round(L + w * 0.08), Math.round(T + h * 0.18), Math.max(2, Math.round(w * 0.07)), Math.round(h * 0.55)); ctx.fillRect(Math.round(L + w * 0.2), Math.round(T + h * 0.22), Math.max(1, Math.round(w * 0.03)), Math.round(h * 0.3));
+  const n = Math.floor(prog * 8); ctx.lineWidth = Math.max(1, 1.5 * dpr);
+  for (let j = 0; j < n; j++) { const r = k => (((seed * 31 + j * 17 + k * 7) * 2654435761) >>> 0) / 4294967296; let cx = L + w * (0.2 + 0.6 * r(1)), cy = T + h * (0.15 + 0.7 * r(2));
+    ctx.strokeStyle = j % 2 ? "rgba(255,255,255,.9)" : "rgba(30,80,140,.75)"; ctx.beginPath(); ctx.moveTo(cx, cy);
+    for (let q = 0; q < 3; q++) { cx += (r(3 + q) - 0.5) * w * 0.45; cy += (r(6 + q) - 0.3) * h * 0.25; ctx.lineTo(cx, cy); } ctx.stroke(); }
+  ctx.restore();
+}
+function drawTombs() {
+  const s = cam.s, now = act.now, put = (x, y, sc, q, sh, id) => drawTombBlock(cam.x + x * s, cam.y + y * s + 2, s * 1.25 * sc, s * 1.9 * sc, q, sh, id);
+  const pr = o => Math.min(1, Math.max(0, 1 - (o.tomb - now) / (o.tombMax || 1)));
+  for (const m of act.monsters) if (m.tomb > now) { const d = MONSTERS[m.kind] || {}; put(m.x, m.y, Math.min(2.6, Math.max(0.9, (d.scale || 1) * (m.sc || 1))), pr(m), 0, m.id); }
+  for (const u of act.allies) if (u.tomb > now) { const d = MONSTERS[u.kind] || {}; put(u.x, u.y, Math.min(2.6, Math.max(0.9, (d.scale || 1) * (u.sc || 1))), pr(u), Math.sin(now * 40 + u.id) * (Math.sin(now * 3 + u.id) > 0.6 ? 2 : 0), u.id); }
+  const h = act.hero; if (h && act.tomb > now) put(h.x, h.y, 1.05, pr({ tomb: act.tomb, tombMax: act.tombMax }), act.tombSh > now ? (Math.random() - 0.5) * 6 : 0, 7);
 }
 function drawMonster(m, ally) {
   if (m.pyl) return drawPylon(m);
@@ -1614,6 +1662,7 @@ document.getElementById("cave").onclick = () => {
 };
 const shardFx = new WeakMap();
 function drawShotsAndTexts() {
+  drawTombs();
   const s = cam.s, k = s / 16;
   juice.draw(ctx, cam, cv.width, cv.height);
   for (const sh of act.shots) {
@@ -4286,7 +4335,7 @@ function duelMsg(m) {
 }
 act.onDuelLose = () => { if (net && duel) net.duel({ type: "duelEnd", id: duel.id }); };
 const rhCave = p => !!(p.rh && (p.rh.ic || p.rh.cv));       // ผู้เล่นคนนั้นอยู่ในถ้ำ (ic) หรือดันเจี้ยนปาร์ตี้ (cv)
-const pvpFx = m => { for (let i = 0; i < (m.brk || 0); i++) breakBone(act); if (m.kb) shove(act, m.kb[0], m.kb[1]); if (m.ice) iceSlow(act); };      // ผลพิเศษจากสกิลของผู้เล่นอื่น
+const pvpFx = m => { for (let i = 0; i < (m.brk || 0); i++) breakBone(act); if (m.kb) shove(act, m.kb[0], m.kb[1]); if (m.ice) iceSlow(act); if (m.tomb) tombHit(act, m.tomb[0], m.tomb[1], m.tomb[2], m.tomb[3]); if (m.cut) tombCut(act, m.cut); };      // ผลพิเศษจากสกิลของผู้เล่นอื่น
 function syncRivals() {
   const h = act.hero, now = performance.now();
   if (act.cave) {
@@ -4295,7 +4344,7 @@ function syncRivals() {
     if (!p) { for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1); }
     else { if (!m) { m = { id: 100000 + p.id, kind: "rival", lvl: p.lvl, x: 0, y: 0, hp: 1, max: 1, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pvp: p.id }; act.monsters.push(m); }
       m.x = p.rh.cv[1]; m.y = p.rh.cv[2]; m.max = p.rh.max || 100; m.hp = Math.max(1, p.rh.hp || 1); m.lvl = p.lvl;
-      if (now < duel.t0) { m.pvpDmg = m.pvpBrk = m.pvpIce = 0; m.pvpKb = null; } else if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = 0; m.pvpKb = null; } }
+      if (now < duel.t0) { m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = null; } else if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = null; } }
     if (duel && now > duel.t0 && !duel.go) { duel.go = 1; toast("เริ่มดวล!", "good"); sfx("level"); }
     return;
   }
@@ -4310,7 +4359,7 @@ function syncRivals() {
     const m = act.monsters[i]; if (!m.pvp) continue;
     const p = sim.people.find(q => q.id === m.pvp);
     if (!p || !p.alive || !p.controlled || rhCave(p) || allied(sim, me, p.nation) || Math.hypot(p.x - h.x, p.y - h.y) > 30) { act.monsters.splice(i, 1); continue; }
-    if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = 0; m.pvpKb = null; }
+    if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = null; }
   }
 }
 function startNet(room, name, pin) {

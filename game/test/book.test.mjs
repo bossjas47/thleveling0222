@@ -249,10 +249,8 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     const C = { x: a.cave.boss.x, y: a.cave.boss.y }, home = () => { clear(a); p.x = C.x; p.y = C.y; a.face.x = 1; a.face.y = 0; a.lhx = p.x; a.lhy = p.y; a.ctx = null; p.hp = ACT.maxHp(a, p); };
     const cast = (i, inp) => { a.pcd[i] = 0; a.mp = mxOf(a, p); frame(a, { path: i, ...inp }); a.ctx = null; return a.pcd[i] > 0; }, lost = m => m.max - m.hp;
     const noEnv = () => { for (let k = a.zones.length - 1; k >= 0; k--) if (a.zones[k].env) a.zones.splice(k, 1); };   // สนามธาตุที่ทุกท่าทิ้งไว้ (ช้า + ดาเมจ) ไม่ให้ปนผลที่ตรวจ
-    // ยุคน้ำแข็ง: แช่แข็งทุกตัวในวง · ตัวที่แข็งในวงโดนแรงขึ้น 1.6 เท่า (รวมแช่แข็ง +25% = 2 เท่า)
-    home(); ok(SK.ultPick(a.bag, n, 0) === "", "เลือกยุคน้ำแข็งไม่ได้"); h.sl[SK.ULT] = 1;
-    const m1 = mob(a, p.x + 3, p.y), m2 = mob(a, p.x + 30, p.y, { frozen: 99 }); ok(cast(SK.ULT) && a.zones.some(z => z.bz === "iceage") && m1.frozen > 0 && lost(m1) > 0, "ยุคน้ำแข็งต้องแช่แข็งและตีศัตรูในวง");
-    const dmg = q => { const h0 = q.hp; ACT.hit(a, q, 1000, 0, 0); return h0 - q.hp; }, d1 = dmg(m1), d2 = dmg(m2); ok(near(d1 / d2, 1.6, 0.01), `ตัวที่แข็งในวงยุคน้ำแข็งต้องโดนแรงขึ้น 1.6 เท่า (${d1} / ${d2})`);
+    // อัลติโลงน้ำแข็งนิรันดร์: ตรวจละเอียดใน ice2.test · ที่นี่ดูแค่ว่าเลือกและร่ายได้
+    home(); ok(SK.ultPick(a.bag, n, 0) === "", "เลือกโลงน้ำแข็งไม่ได้"); h.sl[SK.ULT] = 1; mob(a, p.x + 3, p.y); ok(cast(SK.ULT) && a.zones.some(z => z.type === "tomb"), "ร่ายโลงน้ำแข็งไม่ได้");
     // ความนิ่ง: ยืนนิ่งครบ 1 วิระหว่างสู้ฟื้นมานา 2 เท่า · ศัตรูที่แข็งในระยะ 10 คืนมานา 1% ทุก 1 วิ (รอบ 5B)
     const r = SK.manaRegen(a.bag, p.lvl); home(); a.calm = 0; a.stillT = 0; a.mp = 0; frame(a, {}, 0.5); const g0 = a.mp; a.calm = 0; frame(a, {}, 0.6); const g1 = a.mp - g0;
     ok(near(g0, r * 0.5, 1e-3) && near(g1, r * 0.6 * 2, 1e-3), `ความนิ่ง: ยืนนิ่งครบ 1 วิระหว่างสู้ต้องฟื้นมานา 2 เท่า (${g0} → ${g1})`);
@@ -270,7 +268,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     ok(!a.cave && a.winter === true && near(k1, k0 * 1.1, 1e-6), `ฤดูหนาวสกิลต้องแรงขึ้น 10% (${k0} → ${k1})`);
     ACT.leave(a);
   }
-  console.log("เอลฟ์น้ำแข็ง: 4 ท่า อัลติ 1 ทาง คืนแต้มครั้งเดียว · ยุคน้ำแข็ง · ความนิ่ง เลือดเย็น ✔");
+  console.log("เอลฟ์น้ำแข็ง: 4 ท่า อัลติ 1 ทาง คืนแต้มครั้งเดียว · โลงน้ำแข็ง · ความนิ่ง เลือดเย็น ✔");
 }
 
 // ---------- ทางคืนมานาของแต่ละเผ่า ----------
