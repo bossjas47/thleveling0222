@@ -116,13 +116,13 @@ export const SETS = {
       S("ตัดสายรัดเกราะ", "arc", { n: 1, r: 2.5, arc: 1.6, pw: 1.6, tag: "strap", cd: 10, mp: 14, icon: "sword", desc: "ฟันกว้างตัดสายรัดทุกตัวด้านหน้า เจาะรอยแยกตัวละ 1 ชั้น และช้าลง 3 วินาที" }),
       S("ปลิดอัศวิน", "x", { x: "lunge", r: 6, pw: 5, tag: "exec", fx: "kkill", sp: 1, cd: 45, mp: 35, icon: "dash", ult: 1, desc: "พุ่งแทงทะลุเกราะตัวที่ใกล้ที่สุดในระยะ 6 ช่อง · เกราะแตกอยู่โดนแรง ×1.8 · ยังไม่แตกก็แตกทันที" }),
     ] },
-  s2: { name: "มีดบิน", en: "FLYING KNIVES", mech: "BLADES", mth: "มีดติดตัว", color: "#c9b8ff", max: 4,
-    text: "พกมีดบิน 0–4 เล่ม งอกคืน 1 เล่มทุก 3 วินาที · มีดที่ปาไปปักค้างบนศัตรู เรียกกลับมาฟันซ้ำได้",
+  s2: { name: "มีดบารูกา", en: "BARUKA'S DAGGER", mech: "ELF SPEED", mth: "ความเร็วเอลฟ์", color: "#9fe0ff", max: 5,
+    text: "ตีโดน (ฟันปกติหรือท่า) ได้ความเร็วเอลฟ์ 1 ชั้น สูงสุด 5 ไม่ตีนาน 2.5 วินาทีหายหมด · ชั้นละเดินและโจมตีเร็วขึ้น 5% · ครบ 5 ชั้นทุกท่าทำให้ศัตรูหนาวสั่น (ช้าลง 2 วินาที)",
     sk: [
-      S("ปามีด", "x", { x: "knife", n: 1, r: 8, pw: 0.9, kn: 1, cd: 1.5, mp: 4, icon: "dart", desc: "ปามีด 1 เล่ม ไกล 8 ช่อง ปักค้างบนเป้า" }),
-      S("พัดมีด", "x", { x: "knife", n: 4, r: 8, pw: 0.7, kn: 1, cd: 8, mp: 12, icon: "spikes", desc: "ปามีดที่เหลือทั้งหมดเป็นรูปพัดใส่ศัตรูข้างหน้า" }),
-      S("เรียกมีดกลับ", "x", { x: "recall", pw: 0.8, cd: 6, mp: 8, icon: "swoosh", desc: "มีดที่ปักอยู่บินกลับมา ฟันตัวที่ปักและทุกตัวที่ขวางทาง ได้มีดคืน" }),
-      S("วงมีดสิบสองเล่ม", "x", { x: "ring", r: 4.2, pw: 0.6, sp: 1, cd: 50, mp: 40, icon: "burst", ult: 1, desc: "มีด 12 เล่มพุ่งออกรอบตัวแล้ววกกลับ ฟันสองรอบ มีดเต็มทันที" }),
+      S("ฟันเกล็ดน้ำแข็ง", "arc", { n: 2, gap: 0.1, r: 2.0, arc: 0.9, pw: 1.15, tag: "ice", fx: "icecut", cd: 4, mp: 8, icon: "sword", desc: "ฟันไขว้สองจังหวะ ศัตรูหนาวสั่นเสมอ · ได้ความเร็วเอลฟ์เพิ่มอีก 1 ชั้น" }),
+      S("ก้าวหิมะ", "x", { x: "snowstep", r: 6, pw: 2.1, cd: 8, mp: 12, icon: "dash", desc: "หายตัวไปโผล่หลังศัตรูที่ใกล้ที่สุดในระยะ 6 ช่องแล้วแทง · ความเร็วเอลฟ์ครบ 5 ชั้นติดคริแน่นอน" }),
+      S("พายุมีดเอลฟ์", "circle", { n: 2, gap: 0.3, r: 2.6, pw: 1.0, tag: "ice", fx: "icewhirl", cd: 11, mp: 16, icon: "spin", desc: "หมุนตัวฟันรอบทิศสองรอบ ทุกตัวหนาวสั่น" }),
+      S("ล่องหนของบารูกา", "x", { x: "form", t: 7, sp: 1, cd: 50, mp: 40, icon: "burst", ult: 1, desc: "ล่องหน 2 วินาที แล้ว 7 วินาทีความเร็วเอลฟ์เต็ม 5 ชั้นตลอด · ท่าที่โดนศัตรูหนาวสั่นอยู่ติดคริแน่นอน" }),
     ] },
   s3: { name: "มีดหลังเงา", en: "BACKSTAB", mech: "BACKSTAB", mth: "หลังเป้า", color: "#ff8f86", max: 1,
     text: "ท่าที่ตีจากด้านหลังติดคริแน่นอน · ฟันปกติจากด้านหลังแรงขึ้น 20%",
@@ -154,7 +154,7 @@ export const ssKey = a => (a.hero ? setKeyOf(a.bag, a.hero.cls, a.form) : null);
 export const ssSet = a => SETS[ssKey(a)] || null;
 export const ssDef = (bag, cls, j, form) => { const s = SETS[setKeyOf(bag, cls, form)]; return s && j >= 1 && j <= 4 ? s.sk[j - 1] : null; };
 export const spOpen = bag => wlOf(bag && bag.eq && bag.eq.weapon) >= SP_WL;
-const st = a => a.ss || (a.ss = { chip: 0, brkT: 0, flow: 0, lastJ: 0, fT: -9, blood: 0, heat: 0, q: 0, vd: 3, vdT: 0, kn: 4, knT: 0, fz: 0 });
+const st = a => a.ss || (a.ss = { chip: 0, brkT: 0, flow: 0, lastJ: 0, fT: -9, blood: 0, heat: 0, q: 0, vd: 3, vdT: 0, es: 0, esT: 0, fz: 0 });
 const behind = (a, m, s) => s.backT > a.now || (s.smoke && Math.hypot(m.x - s.smoke.x, m.y - s.smoke.y) < s.smoke.r) || (a.hero.x - m.x) * (m.dirX || 1) < 0;
 const formOn = (a, k) => { const s = a.ss; return !!s && s.fm === k && s.fT > a.now; };
 const mine = a => !a.byAlly && !a.proc;
@@ -171,7 +171,7 @@ export function ssGauge(a, mh) {
   else if (k === "v4") v = s.blood; else if (k === "L01") v = s.heat; else if (k === "L02") { const p = a.hero; v = p && mh ? Math.max(0, Math.min(100, 100 - Math.round(100 * Math.max(0, p.hp) / Math.max(1, mh(a, p))))) : 0; }
   else if (k === "L03") v = s.oath ? Math.max(0, s.oath.t - a.now) : 0; else if (k === "L04") { for (const m of a.monsters) if (m.hp > 0 && m.vnT > a.now) v = Math.max(v, m.vn || 0); }
   else if (k === "L05") { for (const m of a.monsters) if (m.hp > 0) v = Math.max(v, m.frozen > 0 ? 5 : m.cold || 0); } else if (k === "L06") v = s.silent ? 2 : Math.min(2, s.q);
-  else if (k === "s0") v = formOn(a, k) ? 3 : s.vd; else if (k === "s1") { for (const m of a.monsters) if (m.hp > 0) v = Math.max(v, m.gpT > a.now ? 3 : m.gpE > a.now ? m.gp || 0 : 0); } else if (k === "s2") v = s.kn;
+  else if (k === "s0") v = formOn(a, k) ? 3 : s.vd; else if (k === "s1") { for (const m of a.monsters) if (m.hp > 0) v = Math.max(v, m.gpT > a.now ? 3 : m.gpE > a.now ? m.gp || 0 : 0); } else if (k === "s2") v = formOn(a, k) ? 5 : s.esT > a.now ? s.es || 0 : 0;
   else if (k === "s3") v = s.backT > a.now || s.smoke ? 1 : 0; else if (k === "s4") v = formOn(a, k) ? 100 : s.fz;
   return { key: k, name: S0.mth, en: S0.mech, v, max: S0.max, color: S0.color, on: s.fT > a.now && s.fm === k };
 }
@@ -182,8 +182,6 @@ export function ssPre(a, j, d, T) {
   if (d.pas) return { err: "ทำงานเองเมื่อกำลังจะตาย" };
   if (d.blood && s.blood < d.blood) return { err: `ถังเลือดไม่พอ (${Math.floor(s.blood)}/${d.blood})` };
   if (d.heat && s.heat < d.heat) return { err: `ความร้อนไม่พอ (${Math.floor(s.heat)}/${d.heat})` };
-  if (d.kn && s.kn < 1) return { err: "มีดหมด รอมีดงอกหรือเรียกมีดกลับ" };
-  if (d.x === "recall" && !a.monsters.some(m => m.hp > 0 && m.kn > 0)) return { err: "ไม่มีมีดปักอยู่บนศัตรู" };
   if ((d.x === "side" || d.x === "pounce" || d.x === "throw") && !T.nearest(a, d.r)) return { err: "ไม่มีศัตรูในระยะ" };
   if (d.x === "exec" && !a.monsters.some(m => m.hp > 0 && m.dpT > a.now && Math.hypot(m.x - p.x, m.y - p.y) < d.r + 2)) return { err: "ต้องมีเป้าที่ติดจุดตายอยู่ใกล้" };
   if (d.ch) {                                         // สายพลัง: กดครั้งแรกเริ่มชาร์จ กดซ้ำ (หรือครบเวลา) ปล่อย
@@ -225,7 +223,7 @@ export function ssCast(a, d, base, T) {
     case "cross": { aimAt(d.r + 2); const d0 = dir(); cx.seen = new Set();
       for (let k = 0; k < 2; k++) later(0.02 + k * 0.14, () => { const P = a.hero; if (!P) return; const an = d0 + (k ? -0.45 : 0.45); T.sweep(a, P.x, P.y, d.r, base, an, 0.75); ev("slash", P.x + Math.cos(an) * 0.8, P.y - 0.4 + Math.sin(an) * 0.8, d.r, an + (k ? -0.6 : 0.6)); });
       return true; }
-    case "form": { s.fm = key; s.fT = a.now + d.t; if (d.heat) s.fEnd = base; if (key === "v4") s.blood = 0; ev("form", p.x, p.y, 1.4); ev("levelup", p.x, p.y); return true; }
+    case "form": { s.fm = key; s.fT = a.now + d.t; if (key === "s2") { a.buff.stealth = Math.max(a.buff.stealth || 0, 2); ev("frostblink", p.x, p.y, 1.4); } if (d.heat) s.fEnd = base; if (key === "v4") s.blood = 0; ev("form", p.x, p.y, 1.4); ev("levelup", p.x, p.y); return true; }
     case "zig": { aimAt(d.r * 3); const d0 = dir(); a.evadeT = Math.max(a.evadeT || 0, a.now + 0.55);
       for (let k = 0; k < 3; k++) later(0.01 + k * 0.13, () => { const P = a.hero; if (!P) return; const an = d0 + (k % 2 ? -0.6 : 0.6), fx = Math.cos(an), fy = Math.sin(an), got = new Set();
         for (let i = 0; i < d.r * 4; i++) { const ox = P.x, oy = P.y; T.moveBy(a, P, fx * 0.25, fy * 0.25); if (ox === P.x && oy === P.y) break; for (const m of a.monsters) if (m.hp > 0 && !got.has(m) && Math.hypot(m.x - P.x, m.y - P.y) < 1.3) { got.add(m); T.hit(a, m, base, fx, fy); } }
@@ -275,17 +273,10 @@ export function ssCast(a, d, base, T) {
       if (T.walkable(a, bx, t.y)) { p.x = bx; p.y = t.y; } else if (T.walkable(a, ax, ay)) { p.x = ax; p.y = ay; }
       const q = Math.hypot(t.x - p.x, t.y - p.y) || 1; a.face.x = (t.x - p.x) / q; a.face.y = (t.y - p.y) / q; s.backT = a.now + 1.2;
       T.hit(a, t, base, a.face.x, a.face.y); ev(d.fx || "slash", p.x + a.face.x * 0.4, p.y - 0.4 + a.face.y * 0.4, 2, dir()); return true; }
-    case "knife": { const n = Math.min(d.n, Math.floor(s.kn)), list = a.monsters.filter(m => m.hp > 0 && Math.hypot(m.x - p.x, m.y - p.y) < d.r).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y));
-      s.kn -= n; const t0 = aimAt(d.r);
-      for (let k = 0; k < n; k++) later(0.01 + k * 0.06, () => { const P = a.hero; if (!P) return; const m = d.n === 1 ? (t0 && t0.hp > 0 ? t0 : null) : list.length ? list[k % list.length] : null, an = m && m.hp > 0 ? Math.atan2(m.y - P.y, m.x - P.x) : dir() + (k - (n - 1) / 2) * 0.25, L = m && m.hp > 0 ? Math.hypot(m.x - P.x, m.y - P.y) : d.r;
-        ev("knife", P.x, P.y - 0.4, Math.max(1.5, L), an); if (m && m.hp > 0) { T.hit(a, m, base, Math.cos(an), Math.sin(an)); if (m.hp > 0 && !m.pvp) m.kn = (m.kn || 0) + 1; else s.kn = Math.min(4, s.kn + 0.5); } });
-      return true; }
-    case "recall": { let got = 0; const hitSet = new Set();
-      for (const m of a.monsters) { if (!(m.hp > 0) || !(m.kn > 0)) continue; const n = m.kn, L = Math.hypot(m.x - p.x, m.y - p.y) || 1, ux = (p.x - m.x) / L, uy = (p.y - m.y) / L; m.kn = 0; got += n;
-        ev("knife", m.x, m.y - 0.4, Math.max(1.5, L), Math.atan2(uy, ux)); T.hit(a, m, base * n, ux, uy);
-        for (const o of a.monsters) { if (o === m || !(o.hp > 0) || hitSet.has(o)) continue; const rx = o.x - m.x, ry = o.y - m.y, tt = rx * ux + ry * uy; if (tt > 0 && tt < L && Math.abs(rx * uy - ry * ux) < 0.9) { hitSet.add(o); T.hit(a, o, base, ux, uy); } } }
-      s.kn = Math.min(4, s.kn + got); return true; }
-    case "ring": { s.kn = 4; a.lockT = 0.5; for (let k = 0; k < 2; k++) later(0.02 + k * 0.45, () => { const P = a.hero; if (!P) return; T.sweep(a, P.x, P.y, d.r, base); ev("spin", P.x, P.y, d.r); for (let i = 0; i < 6; i++) ev("knife", P.x, P.y - 0.4, d.r, i * 1.047 + k * 0.52); }); return true; }
+    case "snowstep": { const t = T.nearest(a, d.r); ev("frostblink", p.x, p.y, 1); if (!t) return true;
+      const q = Math.hypot(t.x - p.x, t.y - p.y) || 1, fx = (t.x - p.x) / q, fy = (t.y - p.y) / q, bx = t.x + fx * 0.9, by = t.y + fy * 0.9;
+      if (T.walkable(a, bx, by)) { p.x = bx; p.y = by; a.face.x = -fx; a.face.y = -fy; } else { a.face.x = fx; a.face.y = fy; }
+      if (formOn(a, key) || (s.esT > a.now && s.es >= 5)) a.ctx.crit = 1; ev("frostblink", p.x, p.y, 1); T.hit(a, t, base, a.face.x, a.face.y); ev("icecut", t.x - a.face.x * 0.3, t.y - 0.4, 2, dir()); return true; }
     case "smoke": s.smoke = { x: p.x, y: p.y, r: d.r, t: a.now + d.t }; ev("smoke", p.x, p.y, d.r); for (const m of a.monsters) if (!m.pvp && !T.boss(m) && Math.hypot(m.x - p.x, m.y - p.y) < d.r) m.alert = 0; return true;
     case "pounce": { let t = null, bv = 9; for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl || Math.hypot(m.x - p.x, m.y - p.y) > d.r) continue; const v = m.hp / (m.max || 1); if (v < bv) { bv = v; t = m; } }
       if (!t) return true; const q = Math.hypot(t.x - p.x, t.y - p.y) || 1, fx = (t.x - p.x) / q, fy = (t.y - p.y) / q, n = Math.max(1, Math.ceil((q - 0.9) / 0.25)); ev("poof", p.x, p.y);
@@ -324,6 +315,14 @@ export function ssHit(a, m, dmg, cx, crit, T) {
           if (m.gp >= 3) { m.gp = 0; m.gpT = now + 5; m.shT = now + 5; m.shK = 0.3; T.say(a, m.x, m.y - 2.4, "เกราะแตก!", "#ffb86b"); a.events.push({ type: "armbrk", x: m.x, y: m.y, size: 1 }); }
           else a.events.push({ type: "clang", x: m.x, y: m.y, size: 0.45 });
         }
+      }
+      break;
+    case "s2":
+      if (!m.pyl) {
+        const fm = formOn(a, key), sk = cx && cx.w, up = n => { s.es = Math.min(5, (now > s.esT ? 0 : s.es || 0) + n); s.esT = now + 2.5; };
+        if (!(s.esH > now)) { s.esH = now + 0.2; up(tag === "ice" && sk && !(cx.esI) ? 2 : 1); if (tag === "ice" && sk) cx.esI = 1; }
+        if (fm && sk && m.icT > now && !crit) dmg *= T.M(a, p).critMul;
+        if (sk && (tag === "ice" || fm || s.es >= 5) && !m.pvp) { m.slow = Math.max(m.slow || 0, 2); m.icT = now + 2; }
       }
       break;
     case "s3":
@@ -386,7 +385,7 @@ export function ssBasic(a, pw, dir, T, shot) {
   else if (key === "L03") s.swAt = a.now;
 }
 export function ssKill(a, m, T) {
-  const key = ssKey(a); if (key === "s2" && m.kn > 0) { st(a).kn = Math.min(4, st(a).kn + m.kn); m.kn = 0; }
+  const key = ssKey(a);
   if (key === "s4") { const s = st(a); s.fz = Math.min(100, s.fz + 15); if (formOn(a, key) && (s.fExt || 0) < 4) { s.fExt = (s.fExt || 0) + 1; s.fT += 1; } }
   if (key !== "L06") return; const s = st(a), cx = a.ctx;
   if (a.buff.stealth > 0 || s.wasSilent > a.now) a.buff.stealth = Math.max(a.buff.stealth || 0, 1.5);
@@ -416,6 +415,7 @@ export function ssMods(a, m) {
   if (key === "v2") { const f = formOn(a, key) ? 3 : s.flow; if (f) { m.speed *= 1 + 0.08 * f; m.atkSpd *= 1 + 0.08 * f; } }
   if (key === "L03" && s.oathAtk > a.now) m.atk *= 1.25;
   if (key === "L05" && formOn(a, key)) m.speed *= 1.4;
+  if (key === "s2") { const f = formOn(a, key) ? 5 : s.esT > a.now ? s.es || 0 : 0; if (f) { m.speed *= 1 + 0.05 * f; m.atkSpd *= 1 + 0.05 * f; } }
   if (key === "s4") { const f = formOn(a, key) ? 100 : s.fz; if (f >= 100) { m.atkSpd *= 1.3; if (!formOn(a, key)) m.taken *= 1.1; } else if (f >= 50) m.atkSpd *= 1.15; }
 }
 // ทุกเฟรม · คืนเลขท่าที่ต้องปล่อยเอง (ชาร์จครบ) หรือ 0 · cds = คูลดาวน์ของชุดนี้
@@ -429,7 +429,7 @@ export function ssTick(a, dt, cds, T) {
     else if (now >= q.t) { s.pl = null; T.say(a, p.x, p.y - 2.2, "ดาบกลับมือ", "#ffb86b"); }
   }
   if (key === "s0" && s.vd < 3) { s.vdT += dt; if (s.vdT >= 4) { s.vdT = 0; s.vd++; } }
-  if (key === "s2" && s.kn < 4) { s.knT += dt; if (s.knT >= 3) { s.knT = 0; s.kn = Math.min(4, s.kn + 1); } }
+  if (key === "s2" && s.es && now > s.esT && !formOn(a, key)) s.es = 0;
   if (s.smoke) { for (const m of a.monsters) if (m.hp > 0 && !m.pvp && !T.boss(m) && Math.hypot(m.x - s.smoke.x, m.y - s.smoke.y) < s.smoke.r) m.alert = 0; if (now > s.smoke.t) s.smoke = null; }
   if (key === "s4") { if (!formOn(a, key)) { if (s.fExt) s.fExt = 0; if (a.calm > 3 && s.fz > 0) s.fz = Math.max(0, s.fz - 5 * dt); } }
   if (key === "v2" && s.flow && now > s.flT) s.flow = 0;

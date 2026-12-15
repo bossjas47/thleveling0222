@@ -359,3 +359,127 @@ const killMod = big => ({
   },
 });
 export const kkill = killMod(false), kkillx = killMod(true);
+
+// ---------- มีดบารูกา (เอลฟ์น้ำแข็ง) ----------
+//   icecut = ฟันไขว้น้ำแข็ง (หันตามทิศ) · frostblink = หายตัว/โผล่เป็นละอองหิมะ · icewhirl = วงมีดน้ำแข็งหมุนรอบตัว
+//   rime = เกล็ดน้ำแข็งเกาะเท้าศัตรูที่หนาวสั่น (ลูป) · elfspd = ลมหิมะพันรอบตัวตอนความเร็วเอลฟ์เต็ม (ลูป)
+const ICE = ["#081626", "#12304e", "#1f5a86", "#3a8cc0", "#6cc0e8", "#a8e4fa", "#dcf6ff", "#ffffff"];
+const ICEI = ICE.map(hex), FROSTG = hex("#8fe0ff");
+
+// เสี้ยวพระจันทร์ทึบ: วงโค้งรัศมี r จากมุม a0 ถึง a1 หนาสุด w กลางเส้น ปลายแหลม · ชั้นสี เข้ม→สว่าง แล้วขอบคมขาว
+function crescent(p, cx, cy, r, a0, a1, w, cols, al) {
+  const n = 18, band = (w0, w1, c) => { const out = [], inn = []; for (let i = 0; i <= n; i++) { const u = i / n, a = a0 + (a1 - a0) * u, s = Math.sin(Math.PI * u); out.push([cx + Math.cos(a) * (r - w0 * s), cy + Math.sin(a) * (r - w0 * s)]); inn.push([cx + Math.cos(a) * (r - w1 * s), cy + Math.sin(a) * (r - w1 * s)]); } p.poly(out.concat(inn.reverse()), c, al); };
+  band(-0.6, w, cols[3]); band(-0.3, w * 0.65, cols[2]); band(0, w * 0.35, cols[1]);
+  const edge = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; edge.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } p.polyline(edge, cols[0], al);
+}
+
+export const icecut = {
+  meta: { name: "Frost cross-cut", size: [80, 70], origin: [24, 35], duration: 0.6, loop: false, fps: 30, options: { seed: 43 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), floor = () => 26, ps = new Particles({ rng: R, ground: floor, sparks: [WHITE, ICEI[6], ICEI[5]] }), bits = new Bits({ ground: floor }), lights = new Lights();
+    lights.add(14, 0, 30, FROSTG, 0.5, 0.3);
+    for (let k = 0; k < 8; k++) { const a = R.range(-1.2, 1.2), sp = R.range(70, 190); bits.add({ kind: B.SHARD, x: 16, y: R.range(-4, 4), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, a: R.range(0, TAU), va: R.range(-18, 18), s: R.range(1.6, 3.2), c: R.next() < 0.5 ? ICEI[6] : ICEI[5], bounce: 0.3, life: R.range(0.4, 0.6) }); }
+    for (let k = 0; k < 10; k++) { const a = R.range(-1.4, 1.4), sp = R.range(60, 160); ps.spawn(P.SPARK, 16, 0, Math.cos(a) * sp, Math.sin(a) * sp, R.range(0.15, 0.35)); }
+    for (let k = 0; k < 4; k++) ps.spawn(P.VAPOUR, 14 + R.range(-6, 6), R.range(-6, 6), R.range(-10, 20), R.range(-20, -4), R.range(0.4, 0.6), ICEI[5], R.range(4, 6));
+    let t = 0;
+    return {
+      update(dt) { t += dt; ps.update(dt); bits.update(dt); lights.update(dt); },
+      draw(p) {
+        const cols = [ICEI[7], ICEI[6], ICEI[5], ICEI[4]];
+        for (const [d, rot, cy] of [[0, 0.55, -5], [0.07, -0.55, 5]]) {   // สองเสี้ยวเอียงสวนกันเป็นกากบาท ห่างกัน 0.07 วินาที
+          const u = clamp((t - d) / 0.08, 0, 1), fa = clamp(1 - (t - d - 0.1) / 0.25, 0, 1); if (u <= 0 || fa <= 0) continue;
+          const a0 = rot - 1.0 * Math.sign(rot), a1 = a0 + (rot > 0 ? 2.0 : -2.0) * ease.outQuart(u);
+          crescent(p, -4, cy, 22, a0, a1, 7 * fa + 1, cols, fa);
+          p.glowLine(-4 + Math.cos(a0) * 22, cy + Math.sin(a0) * 22, -4 + Math.cos(a1) * 22, cy + Math.sin(a1) * 22, 5, FROSTG, 0.2 * fa);
+        }
+        const g = clamp(1 - (t - 0.05) / 0.15, 0, 1); if (g > 0 && t > 0.05) p.poly(star(16, 0, 1, 4 + 8 * g, 6, 0.3), WHITE, g);
+        bits.draw(p); ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// หายตัว/โผล่: ผลึกน้ำแข็งหกแฉกวาบ วงหิมะขยาย ละอองหิมะพุ่งขึ้นแล้วร่วงช้า ๆ
+export const frostblink = {
+  meta: { name: "Frost blink", size: [80, 80], origin: [40, 56], duration: 0.9, loop: false, fps: 30, options: { seed: 47 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, ground: () => 20, sparks: [WHITE, ICEI[6]] }), lights = new Lights();
+    lights.add(0, -12, 30, FROSTG, 0.6, 0.35);
+    const flakes = Array.from({ length: 14 }, () => ({ x: R.range(-4, 4), y: R.range(-20, -4), vx: R.range(-50, 50), vy: R.range(-90, -30), w: R.range(0, TAU), s: R.range(1, 2) }));
+    for (let k = 0; k < 6; k++) ps.spawn(P.VAPOUR, R.range(-6, 6), R.range(-14, 2), R.range(-20, 20), R.range(-18, -4), R.range(0.45, 0.7), ICEI[6], R.range(5, 8));
+    let t = 0;
+    return {
+      update(dt) { t += dt; ps.update(dt); lights.update(dt); for (const f of flakes) { f.vx *= 1 - 2.5 * dt; f.vy = f.vy * (1 - 3 * dt) + 22 * dt; f.x += (f.vx + Math.sin(t * 6 + f.w) * 8) * dt; f.y += f.vy * dt; } },
+      draw(p) {
+        const f = clamp(1 - t / 0.14, 0, 1), r = 4 + 18 * ease.outQuart(clamp(t / 0.35, 0, 1)), ra = clamp(1 - t / 0.45, 0, 1);
+        if (f > 0) { p.glow(0, -12, 16, WHITE, 0.8 * f); for (let k = 0; k < 6; k++) { const a = k * TAU / 6; p.line(0, -12, Math.cos(a) * 12 * (0.5 + f), -12 + Math.sin(a) * 12 * (0.5 + f), k % 2 ? ICEI[6] : WHITE, f); } }
+        if (ra > 0) for (let k = 0; k < 36; k++) { const a = k * TAU / 36; p.dot(Math.cos(a) * r, 6 + Math.sin(a) * r * 0.35, k % 3 ? ICEI[6] : WHITE, ra); }
+        for (const q of flakes) { const al = clamp(1 - (t - 0.4) / 0.5, 0, 1); if (al <= 0) continue; p.dot(q.x, q.y, WHITE, al); if (q.s > 1.5) { p.dot(q.x - 1, q.y, ICEI[6], al * 0.8); p.dot(q.x + 1, q.y, ICEI[6], al * 0.8); p.dot(q.x, q.y - 1, ICEI[6], al * 0.8); p.dot(q.x, q.y + 1, ICEI[6], al * 0.8); } }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// วงมีดน้ำแข็งหมุน: มีดหกเล่มโคจรรอบตัว ทิ้งวงลมหนาว เกล็ดกระจายออกนอกวง (r ~ 40 พิกเซล)
+export const icewhirl = {
+  meta: { name: "Elf blade whirl", size: [120, 90], origin: [60, 50], duration: 0.7, loop: false, fps: 30, options: { seed: 53 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = new Particles({ rng: R, ground: () => 34, sparks: [WHITE, ICEI[6], ICEI[5]] }), lights = new Lights();
+    lights.add(0, -6, 46, FROSTG, 0.5, 0.45);
+    for (let k = 0; k < 18; k++) { const a = R.range(0, TAU), sp = R.range(80, 170); ps.spawn(P.SPARK, Math.cos(a) * 30, -6 + Math.sin(a) * 14, Math.cos(a) * sp, Math.sin(a) * sp * 0.5 - 20, R.range(0.25, 0.5)); }
+    let t = 0;
+    return {
+      update(dt) { t += dt; ps.update(dt); lights.update(dt); },
+      draw(p) {
+        const u = ease.outQuad(clamp(t / 0.4, 0, 1)), spin = u * TAU * 1.25, fa = clamp(1 - (t - 0.35) / 0.3, 0, 1), rx = 14 + 26 * ease.outQuart(clamp(t / 0.15, 0, 1)), ry = rx * 0.45;
+        if (fa <= 0) { ps.draw(p, "back"); ps.draw(p, "front"); return; }
+        for (let k = 0; k < 3; k++) { const c = [ICEI[6], ICEI[5], ICEI[4]][k]; for (let i = 0; i < 24; i++) { const a = spin - k * 0.35 - i * 0.06; p.dot(Math.cos(a) * rx, -6 + Math.sin(a) * ry, c, fa * (1 - i / 24) * (1 - k * 0.25)); } }
+        p.glowRing(0, -6, rx * 0.8, 4, FROSTG, 0.12 * fa);
+        for (let k = 0; k < 6; k++) {                    // มีดชี้ตามแนวหมุน
+          const a = spin + k * TAU / 6, x = Math.cos(a) * rx, y = -6 + Math.sin(a) * ry, tx = x - Math.sin(a) * 13, ty = y + Math.cos(a) * 6, nx = (ty - y) / 14, ny = -(tx - x) / 14;
+          p.poly([[x + nx * 2.6, y + ny * 2.6], [tx, ty], [x - nx * 2.6, y - ny * 2.6]], ICEI[1], fa); p.poly([[x + nx * 1.8, y + ny * 1.8], [tx, ty], [x - nx * 1.8, y - ny * 1.8]], ICEI[5], fa);
+          p.line(x, y, tx, ty, ICEI[7], fa); p.disc(x, y, 1.4, hex("#4a3a6a"), fa); p.glow(tx, ty, 3, WHITE, 0.4 * fa);
+        }
+        ps.draw(p, "back"); ps.draw(p, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+// หนาวสั่น (ลูป): ผลึกน้ำแข็งแหลมเกาะรอบเท้า เกล็ดหิมะร่วงช้า ๆ รอบตัว ไอเย็นจาง ๆ
+export const rime = {
+  meta: { name: "Rime chill", size: [50, 56], origin: [25, 44], duration: 1.6, loop: true, fps: 20, options: { seed: 59 } },
+  create() {
+    const R = new Rng(59), spikes = Array.from({ length: 7 }, (_, i) => ({ x: -10 + i * 3.3 + R.range(-1, 1), h: R.range(3, 7), l: R.range(-0.5, 0.5) })), flakes = Array.from({ length: 5 }, (_, i) => ({ x: R.range(-10, 10), o: i / 5 }));
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = (t % 1.6) / 1.6;
+        p.glow(0, -2, 12, FROSTG, 0.14);
+        for (const s of spikes) { p.tri(s.x - 1.5, 1, s.x + 1.5, 1, s.x + s.l * s.h, 1 - s.h, ICEI[4], 0.95); p.line(s.x - 0.5, 1, s.x + s.l * s.h, 1 - s.h, ICEI[6], 0.95); }
+        for (let x = -11; x <= 11; x++) p.dot(x, 1, x % 3 ? ICEI[5] : WHITE, 0.8);
+        for (const f of flakes) { const u = (ph + f.o) % 1, y = -28 + u * 28, a = Math.sin(u * Math.PI); p.dot(f.x + Math.sin((u + f.o) * TAU) * 2, y, WHITE, a); }
+      },
+    };
+  },
+};
+
+// ความเร็วเอลฟ์เต็ม (ลูป): เส้นลมหิมะพันรอบตัวเป็นเกลียว ประกายเกล็ดวิบวับ
+export const elfspd = {
+  meta: { name: "Elf speed aura", size: [56, 64], origin: [28, 50], duration: 1.0, loop: true, fps: 20, options: { seed: 61 } },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = (t % 1) * TAU;
+        for (let k = 0; k < 2; k++) {
+          for (let i = 0; i < 26; i++) { const a = ph * 2 + k * Math.PI - i * 0.12, y = -2 - k * 10 - i * 0.7, x = Math.cos(a) * 12; if (Math.sin(a) < -0.35) continue; const c = i < 5 ? WHITE : i < 14 ? ICEI[6] : ICEI[5]; p.dot(x, y, c, 1); p.dot(x, y - 1, c, 0.7); }
+        }
+        for (let k = 0; k < 4; k++) { const a = ph + k * 2.1, x = Math.cos(a * 1.3) * 9, y = -6 - k * 7; if (Math.sin(ph * 3 + k * 1.7) > 0.3) p.poly(star(x, y, 0.5, 2.5, 4, 0), WHITE, 1); }
+      },
+    };
+  },
+};
