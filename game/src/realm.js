@@ -9,6 +9,8 @@ import { relate, allied, relOf, unitBonus, vetBonus, moodAll } from "./society.j
 import { passable } from "./world.js";
 import { grandBoss } from "./grand.js";
 import { armCommand, gearIt } from "./war.js";
+import { dailyLoyalty, loyCommand, stayLoyal, tribRate } from "./loyalty.js";
+import { dailyDiplo, diploCommand } from "./diplo.js";
 
 const DAY = CFG.DAY, YEAR = DAY * CFG.DAYS_PER_SEASON * 4;
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -224,8 +226,8 @@ export function dailyRealm(s, api) {
     // เมืองขึ้นส่งส่วยหนึ่งในสี่ของภาษี ครบกำหนดแล้วเป็นอิสระ
     const lord = R.lord[nat.id];
     if (lord >= 0) {
-      if (s.t >= R.lordUntil[nat.id]) { R.lord[nat.id] = -1; api.news(s, nat, "war", `ครบกำหนดแล้ว ประเทศเราเป็นอิสระจาก${s.nations[lord].name}`, nat.cx, nat.cy, "ได้เอกราชคืน", "good"); api.news(s, s.nations[lord], "war", `${nat.name}พ้นจากการเป็นเมืองขึ้นแล้ว`, nat.cx, nat.cy, "เมืองขึ้นเป็นอิสระ", "bad"); }
-      else { const g = Math.min(nat.gold, Math.round((nat.ledger.tax || 0) * 0.25)); nat.gold -= g; s.nations[lord].gold += g; nat.ledger.upkeep -= g; s.nations[lord].ledger.tax += g; }
+      if (s.t >= R.lordUntil[nat.id] && !stayLoyal(s, api, nat)) { R.lord[nat.id] = -1; api.news(s, nat, "war", `ครบกำหนดแล้ว ประเทศเราเป็นอิสระจาก${s.nations[lord].name}`, nat.cx, nat.cy, "ได้เอกราชคืน", "good"); api.news(s, s.nations[lord], "war", `${nat.name}พ้นจากการเป็นเมืองขึ้นแล้ว`, nat.cx, nat.cy, "เมืองขึ้นเป็นอิสระ", "bad"); }
+      else { const g = Math.min(nat.gold, Math.round((nat.ledger.tax || 0) * tribRate(s, nat.id))); nat.gold -= g; s.nations[lord].gold += g; nat.ledger.upkeep -= g; s.nations[lord].ledger.tax += g; }
     }
     // ขุนนาง: เงินเดือน 3 ทองต่อคน ความสุขต่ำอาจทรยศ
     for (const post in nat.office) {
@@ -253,6 +255,7 @@ export function dailyRealm(s, api) {
       if (foe) api.attack(s, nat.id, foe.id);
     }
   }
+  dailyLoyalty(s, api); dailyDiplo(s, api);         // ความภักดีเมืองขึ้น/เมืองรอง และการทูตเชิงลึก (loyalty.js diplo.js)
 }
 // ฤดูกาลโลกไม่จบและไม่รีเซ็ตโลกอีกแล้ว (ผู้เล่นไม่ต้องการให้ทุกเมืองเริ่มใหม่): ผลงานใหญ่ถูกจารึกลงทำเนียบครั้งเดียว แล้วเล่นต่อ
 export function win(s, api, nat, how) {
@@ -305,7 +308,7 @@ function conquer(s, api, from, nat) {
   if (R.lord[from.id] === nat.id) R.lord[from.id] = -1;
   const g = Math.floor(nat.gold * 0.25); nat.gold -= g; from.gold += g;
   for (const b of s.beasts) if (b.from === from.id && b.target === nat.id) b.leave = s.t;
-  relate(s, from.id, nat.id, -20); moodAll(s, nat, -10);
+  relate(s, from.id, nat.id, -20, "ยึดเมืองหลวง"); moodAll(s, nat, -10);
   api.news(s, nat, "war", `เมืองหลวงแตก ประเทศเราตกเป็นเมืองขึ้นของ${from.name} 8 วัน เสียทอง ${g} และต้องส่งส่วยหนึ่งในสี่ของภาษี กู้เอกราชได้ที่แท็บ "การทูต"`, nat.cx, nat.cy, "เมืองหลวงแตก", "bad");
   api.news(s, from, "war", `ยึดเมืองหลวงของ${nat.name}ได้ ได้ทอง ${g} และ${nat.name}เป็นเมืองขึ้นของเรา 8 วัน (ครบ ${VASSALS_TO_WIN} ประเทศพร้อมกันได้จารึกชื่อในทำเนียบ)`, nat.cx, nat.cy, "ยึดเมืองหลวงสำเร็จ", "good");
   for (const o of s.nations) if (o.player && o.id !== nat.id && o.id !== from.id) api.news(s, o, "war", `${from.name}ยึดเมืองหลวงของ${nat.name}ได้`, nat.cx, nat.cy, "ข่าวสงคราม", "bad");
@@ -457,7 +460,7 @@ export function realmCommand(s, nat, cmd, api) {
     case "rebel": {                                   // เมืองขึ้นกู้เอกราช
       const lord = R.lord[nat.id]; if (lord < 0) return fail("ไม่ได้เป็นเมืองขึ้นของใคร");
       if (nat.troops < 3 || nat.gold < 100) return fail("ต้องมีหน่วยพิเศษ 3 หน่วยและทอง 100");
-      nat.troops -= 2; nat.gold -= 100; R.lord[nat.id] = -1; relate(s, nat.id, lord, -20); moodAll(s, nat, 10);
+      nat.troops -= 2; nat.gold -= 100; R.lord[nat.id] = -1; relate(s, nat.id, lord, -20, "กู้เอกราช"); moodAll(s, nat, 10);
       api.news(s, s.nations[lord], "war", `${nat.name}ลุกขึ้นกู้เอกราชสำเร็จ ไม่เป็นเมืองขึ้นของเราแล้ว`, nat.cx, nat.cy, "เมืองขึ้นแข็งเมือง", "bad");
       return { ok: true };
     }
@@ -468,5 +471,5 @@ export function realmCommand(s, nat, cmd, api) {
       b.aid[nat.id] = 1; return { ok: true, on: true };
     }
   }
-  return null;
+  return loyCommand(s, nat, cmd, api) || diploCommand(s, nat, cmd, api);
 }

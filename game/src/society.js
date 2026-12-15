@@ -5,6 +5,7 @@ import { CFG, PATHS, CLASSES, NPC_CLASSES, MONSTERS, counter } from "./config.js
 import { houseCap, wellCap, knows } from "./realm.js";
 import { REQ_GLAD } from "./requests.js";
 import { skyMood } from "./climate.js";
+import { noteWhy, breakRep, repMod } from "./diplo.js";
 // สายเงา: ปลุกเงาเป็นประชากรได้ไม่จำกัดต่อวัน (ยังต้องมีบ้านพอ) · raiseCap เก็บไว้ให้โค้ดเก่าเรียกได้
 export const raiseCap = sk => 8 + 2 * Math.max(0, Math.min(10, Math.floor(Number(sk) || 0)));
 
@@ -33,7 +34,7 @@ export const rankOf = nat => { const u = units(nat); return u.length ? rankX(u[0
 export const allied = (s, a, b) => s.pacts.some(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
 export const leagued = (s, a, b) => s.pacts.some(p => p[2] === 2 && ((p[0] === a && p[1] === b) || (p[0] === b && p[1] === a)));
 export const relOf = (s, a, b) => s.rel[a * 7 + b] || 0;
-export function relate(s, a, b, d) { const v = Math.max(-100, Math.min(100, relOf(s, a, b) + d)); s.rel[a * 7 + b] = s.rel[b * 7 + a] = v; }
+export function relate(s, a, b, d, why) { const v = Math.max(-100, Math.min(100, relOf(s, a, b) + d)); s.rel[a * 7 + b] = s.rel[b * 7 + a] = v; if (why) noteWhy(s, a, b, d, why); }   // why = ที่มา (diplo.js เก็บให้หน้าจอแสดง)
 export const relName = v => (v >= 50 ? "สนิทสนม" : v >= 20 ? "เป็นมิตร" : v > -20 ? "เฉย ๆ" : v > -50 ? "บาดหมาง" : "เป็นศัตรู");
 // กำลังที่พันธมิตรส่งมาช่วยป้องกันเมือง (ครึ่งหนึ่งของหน่วยพิเศษที่อยู่บ้าน)
 export function aidPower(s, nat) {
@@ -178,7 +179,7 @@ const KIND = { 1: "สนธิสัญญาไม่รุกราน", 2: "
 function seal(s, a, b, level) {
   const k = s.pacts.findIndex(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
   if (k >= 0) s.pacts[k][2] = Math.max(s.pacts[k][2] || 1, level); else s.pacts.push([a, b, level]);
-  relate(s, a, b, level === 2 ? 15 : 10);
+  relate(s, a, b, level === 2 ? 15 : 10, level === 2 ? "เป็นพันธมิตร" : "ทำสนธิสัญญา");
 }
 function deliver(s, api, e) {
   const A = s.nations[e.from], B = s.nations[e.to], lv = e.level;
@@ -187,7 +188,7 @@ function deliver(s, api, e) {
     return api.news(s, B, "pact", `ทูตจาก${A.name}มาถึง เสนอ${KIND[lv]} ตอบรับได้ที่การ์ดของประเทศนั้น`, A.cx, A.cy, "ทูตมาเยือน", "good");
   }
   // ประเทศที่ไม่มีผู้เล่น: ตัดสินจากความสัมพันธ์และวงจรแพ้ชนะของสาย
-  const r = relOf(s, A.id, B.id), ok = lv === 2 ? r >= 25 : r >= -10 && (counter(B.id, A.id) <= 1 || r >= 20) && api.rand(s) < 0.85;
+  const r = relOf(s, A.id, B.id) + repMod(s, A.id), ok = lv === 2 ? r >= 25 : r >= -10 && (counter(B.id, A.id) <= 1 || r >= 20) && api.rand(s) < 0.85;
   if (ok) { seal(s, A.id, B.id, lv); api.news(s, A, "pact", `${B.name}ตอบรับ${KIND[lv]}`, B.cx, B.cy, lv === 2 ? "เป็นพันธมิตรกันแล้ว" : "สนธิสัญญามีผล", "good"); }
   else api.news(s, A, "pact", `${B.name}ปฏิเสธ${KIND[lv]} ความสัมพันธ์ยังไม่ดีพอ ลองส่งบรรณาการก่อน`, B.cx, B.cy, "ถูกปฏิเสธ", "bad");
 }
@@ -239,7 +240,7 @@ export function socCommand(s, nat, cmd, api) {
     case "pactBreak": {
       const k = s.pacts.findIndex(p => (p[0] === nat.id && p[1] === cmd.target) || (p[1] === nat.id && p[0] === cmd.target));
       if (k < 0) return fail("ไม่มีสนธิสัญญากับประเทศนี้");
-      s.pacts.splice(k, 1); nat.pactAt = s.t + 2 * DAY; relate(s, nat.id, cmd.target, -30);
+      const plv = s.pacts[k][2] || 1; s.pacts.splice(k, 1); nat.pactAt = s.t + 2 * DAY; relate(s, nat.id, cmd.target, -30, "ฉีกสนธิสัญญา"); breakRep(s, api, nat, cmd.target, plv);
       for (const p of s.people) if (p.alive && p.nation === nat.id) p.mood = Math.max(0, p.mood - 15);
       nat.happy = Math.max(0, nat.happy - 15);
       for (const o of s.nations) if (o.id !== nat.id) api.news(s, o, "pact", `${nat.name}ฉีกสนธิสัญญากับ${s.nations[cmd.target].name}`, nat.cx, nat.cy, "สนธิสัญญาถูกฉีก", "bad");

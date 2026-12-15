@@ -65,7 +65,7 @@ export function stepAssault(s, p, api) {
     }
     for (const q of s.people) if (q.alive && q.nation === t.nation && q.cls && !q.atk && !q.controlled && q.state !== "sleep" && adult(s, q) && hyp(q.x - t.x, q.y - t.y) < 10) { q.atk = { k: "p", id: p.id, n: p.nation }; break; }   // เพื่อนนักสู้ใกล้ ๆ มาช่วยทีละคน
     if (wound(s, api, t, dmg, `ถูกทหารของ${nat.name}สังหาร`)) {
-      nat.kills = (nat.kills || 0) + 1; relate(s, nat.id, foe.id, -3); addMorale(nat, 1); addMorale(foe, -1);
+      nat.kills = (nat.kills || 0) + 1; relate(s, nat.id, foe.id, -3, "สังหารทหาร"); addMorale(nat, 1); addMorale(foe, -1);
       if (p.cls) { p.xp = (p.xp || 0) + 10; if (p.xp >= 30 * (p.lvl || 1) && (p.lvl || 1) < 99) { p.xp = 0; p.lvl = (p.lvl || 1) + 1; } }
       alarm(s, api, foe, nat, `${t.name}ถูกทหารของ${nat.name}สังหาร`, t.x, t.y);
     }
@@ -76,7 +76,7 @@ export function stepAssault(s, p, api) {
     if ((isWall || wall) && useEng(foe, "oil")) { s.events.push({ type: "fire", x: Math.floor(p.x), y: Math.floor(p.y) }); if (wound(s, api, p, 25, `ถูกน้ำมันเดือดของ${foe.name}ราด`)) { addMorale(nat, -1); return true; } }
     s.events.push({ type: "siege", x: t.x, y: t.y });
     if (t.hp <= 0) {
-      const name = t.town ? "เมืองรอง" : BUILD[t.kind].name; wreck(s, api, foe, t); relate(s, nat.id, foe.id, -6); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
+      const name = t.town ? "เมืองรอง" : BUILD[t.kind].name; wreck(s, api, foe, t); relate(s, nat.id, foe.id, -6, "ทำลายอาคาร"); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
       api.news(s, foe, "war", `${name}ถูกทหารของ${nat.name}ตีพัง (ซ่อมฟรีได้)`, t.x, t.y, "อาคารพัง", "bad");
       api.news(s, nat, "war", `ทหารของเราตี${name}ของ${foe.name}พังสำเร็จ`, t.x, t.y, "ตีอาคารพังสำเร็จ", "good");
     } else alarm(s, api, foe, nat, `ทหารของ${nat.name}กำลังทุบ${t.town ? "เมืองรอง" : BUILD[t.kind].name}ของเรา`, t.x, t.y);
@@ -113,7 +113,7 @@ export function ambush(s, api) {
     const p = s.people.find(q => q.alive && q.cls && q.nation !== c.from && q.nation !== c.to && !allied(s, q.nation, c.from) && !bound(s, q.nation, c.from) && adult(s, q) && hyp(q.x - c.x, q.y - c.y) <= 6 && !inLand(s, s.nations[c.from], q.x, q.y) );
     if (!p) continue;
     const take = Math.floor(c.qty / 2), rob = s.nations[p.nation]; if (take < 1) continue;
-    c.qty -= take; c.raided = true; rob[c.g] += take; relate(s, rob.id, c.from, -8);
+    c.qty -= take; c.raided = true; rob[c.g] += take; relate(s, rob.id, c.from, -8, "ปล้นคาราวาน");
     api.news(s, rob, "trade", `คนของเราดักปล้นคาราวานของ${s.nations[c.from].name} ได้ของมา ${take}`, c.x, c.y, "ปล้นคาราวานสำเร็จ", "good");
     api.news(s, s.nations[c.from], "trade", `คาราวานของเราถูกคนของ${rob.name}ดักปล้นไปครึ่งหนึ่ง`, c.x, c.y, "คาราวานถูกปล้น", "bad");
   }
@@ -138,12 +138,12 @@ export function warCommand(s, nat, cmd, api) {
     if (allied(s, nat.id, foe.id)) return fail("มีสนธิสัญญาไม่รุกรานกันอยู่ ต้องฉีกก่อน");
     if (bound(s, nat.id, foe.id)) return fail("เจ้าประเทศราชกับเมืองขึ้นโจมตีกันไม่ได้");
     if (foe.player && !foe.online && inLand(s, foe, t.x, t.y)) return fail("เจ้าของประเทศไม่อยู่ โจมตีในเขตแดนเขาไม่ได้");
-    if (s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe.id, -10); }
+    if (s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe.id, -10, "ผู้กล้าบุกรุกเขตแดน"); }
     const dmg = Math.max(1, Math.min(3000, Math.round(Number(cmd.dmg) || 0))), wall = t.kind !== "wall" && s.buildings.some(b => b.nation === foe.id && b.type === "wall");
     t.hp = (t.hp === undefined ? maxHp(foe, t) : t.hp) - dmg * civicGuard(s, foe) * (wall ? 0.2 : 0.4);
     s.events.push({ type: "siege", x: t.x, y: t.y });
     if (t.hp <= 0) {
-      const name = t.town ? "เมืองรอง" : BUILD[t.kind || t.type] ? BUILD[t.kind || t.type].name : "สิ่งก่อสร้าง"; wreck(s, api, foe, t); relate(s, nat.id, foe.id, -6); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
+      const name = t.town ? "เมืองรอง" : BUILD[t.kind || t.type] ? BUILD[t.kind || t.type].name : "สิ่งก่อสร้าง"; wreck(s, api, foe, t); relate(s, nat.id, foe.id, -6, "ทำลายอาคาร"); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
       api.news(s, foe, "war", `${name}ถูกผู้กล้าของ${nat.name}ตีพัง (ซ่อมฟรีได้)`, t.x, t.y, "อาคารพัง", "bad");
       return { ok: true, razed: name };
     }
@@ -179,7 +179,7 @@ export function warCommand(s, nat, cmd, api) {
     if (allied(s, nat.id, foe)) return fail("มีสนธิสัญญาไม่รุกรานกันอยู่ ต้องฉีกก่อน");
     if (bound(s, nat.id, foe)) return fail("เจ้าประเทศราชกับเมืองขึ้นโจมตีกันไม่ได้");
     if (cmd.kind !== "m" && o.player && !o.online && inLand(s, o, x, y)) return fail("เจ้าของประเทศไม่อยู่ โจมตีในเขตแดนเขาไม่ได้ (นอกเขตแดนโจมตีได้)");
-    if (cmd.kind !== "m" && s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe, -10); }
+    if (cmd.kind !== "m" && s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe, -10, "ทหารบุกรุกเขตแดน"); }
   }
   api.release(s, p);
   p.atk = { k: cmd.kind, id: cmd.id, n: foe }; p.order = -1; p.wait = 0; p.path = null;

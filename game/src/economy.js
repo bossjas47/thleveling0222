@@ -261,7 +261,7 @@ export function econCommand(s, nat, cmd, api) {
       const k = s.offers.findIndex(o => o.id === cmd.id), o = s.offers[k];
       if (!o || o.from === nat.id || (o.to !== -1 && o.to !== nat.id)) return fail("ไม่พบข้อเสนอนี้");
       if (nat[o.want.g] < o.want.qty) return fail("ของที่ต้องจ่ายมีไม่พอ");
-      nat[o.want.g] -= o.want.qty; s.offers.splice(k, 1); relate(s, nat.id, o.from, 3);
+      nat[o.want.g] -= o.want.qty; s.offers.splice(k, 1); relate(s, nat.id, o.from, 3, "แลกเปลี่ยนสินค้า");
       const from = s.nations[o.from];
       caravan(s, from, nat, o.give.g, o.give.qty); caravan(s, nat, from, o.want.g, o.want.qty);
       api.news(s, from, "trade", `${nat.name}รับข้อเสนอแล้ว คาราวานกำลังเดินทาง`, nat.cx, nat.cy, "ตกลงแลกเปลี่ยน", "good");
@@ -275,7 +275,7 @@ export function econCommand(s, nat, cmd, api) {
       const to = s.nations[cmd.target], q = qtyOf(cmd.qty);
       if (!to || to.id === nat.id || !okGood(cmd.good, true) || q < 1) return fail("คำสั่งส่งของไม่ถูกต้อง");
       if (nat[cmd.good] < q) return fail("ของมีไม่พอ");
-      nat[cmd.good] -= q; caravan(s, nat, to, cmd.good, q); relate(s, nat.id, to.id, Math.min(30, q * (cmd.good === "gold" ? 1 : GOODS[cmd.good].base) / 8));
+      nat[cmd.good] -= q; caravan(s, nat, to, cmd.good, q); relate(s, nat.id, to.id, Math.min(30, q * (cmd.good === "gold" ? 1 : GOODS[cmd.good].base) / 8), "ส่งบรรณาการ");
       api.news(s, to, "trade", `${nat.name}ส่ง${nameOf({ g: cmd.good, qty: q })}มาให้ คาราวานกำลังเดินทาง`, nat.cx, nat.cy, "มีบรรณาการกำลังมา", "good");
       return { ok: true };
     }

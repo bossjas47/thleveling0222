@@ -91,9 +91,9 @@ export function siegeCommand(s, nat, cmd, api) {
     case "prisoner": {                               // ผู้คุม: ปล่อย ประหาร หรือเกลี้ยกล่อมเข้ากองทัพ
       const i = W.prisoners.findIndex(q => q.id === cmd.id && q.by === nat.id); if (i < 0) return fail("ไม่พบเชลยคนนี้");
       const q = W.prisoners[i], home = s.nations[q.from];
-      if (cmd.act === "free") { bringHome(s, api, q, home); relate(s, nat.id, home.id, 10); api.news(s, home, "war", `${nat.name}ปล่อยตัว ${q.name} กลับบ้านโดยไม่เรียกค่าไถ่`, home.cx, home.cy, "เชลยได้กลับบ้าน", "good"); }
-      else if (cmd.act === "kill") { relate(s, nat.id, home.id, -15); addMorale(nat, 3); addMorale(home, -5); api.news(s, home, "war", `${nat.name}ประหาร ${q.name} เชลยของเรา`, home.cx, home.cy, "เชลยถูกประหาร", "bad"); }
-      else if (cmd.act === "press") { if (s.t - q.at < 3 * DAY) return fail("ต้องคุมตัวไว้ครบ 3 วันก่อนจึงเกลี้ยกล่อมได้"); if (nat.gold < 20) return fail("ต้องใช้ทอง 20"); nat.gold -= 20; bringHome(s, api, q, nat); relate(s, nat.id, home.id, -5); }
+      if (cmd.act === "free") { bringHome(s, api, q, home); relate(s, nat.id, home.id, 10, "ปล่อยเชลย"); api.news(s, home, "war", `${nat.name}ปล่อยตัว ${q.name} กลับบ้านโดยไม่เรียกค่าไถ่`, home.cx, home.cy, "เชลยได้กลับบ้าน", "good"); }
+      else if (cmd.act === "kill") { relate(s, nat.id, home.id, -15, "ประหารเชลย"); addMorale(nat, 3); addMorale(home, -5); api.news(s, home, "war", `${nat.name}ประหาร ${q.name} เชลยของเรา`, home.cx, home.cy, "เชลยถูกประหาร", "bad"); }
+      else if (cmd.act === "press") { if (s.t - q.at < 3 * DAY) return fail("ต้องคุมตัวไว้ครบ 3 วันก่อนจึงเกลี้ยกล่อมได้"); if (nat.gold < 20) return fail("ต้องใช้ทอง 20"); nat.gold -= 20; bringHome(s, api, q, nat); relate(s, nat.id, home.id, -5, "เกลี้ยกล่อมเชลย"); }
       else return fail("เลือกวิธีจัดการเชลย");
       W.prisoners.splice(i, 1); return { ok: true, name: q.name, act: cmd.act };
     }
