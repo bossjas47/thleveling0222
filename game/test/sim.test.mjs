@@ -1473,11 +1473,10 @@ console.log("ผ่าน");
     ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 1 }); ok(m.hp < 1e6 && m.cc > 0.5, "หนามเงาต้องตีและทำให้ศัตรูลอยขยับไม่ได้"); }
   { const a = ACT.createAction(s); hooks(a);
     const p = s.people.find(q => q.alive && q.nation === 5 && !q.undead); p.cls = "sword"; p.lvl = 30; ACT.enter(a, p); a.bag.h.sl[2] = 3; a.bag.h.lvls = 20; room(a, 611);
+    const m = { id: 88888, kind: "orc", lvl: 1, x: p.x + 3, y: p.y, hp: 1e6, max: 1e6, dmg: 0, cd: 99, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 }; a.monsters.push(m);
     a.mp = 999; a.pcd[2] = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 2 });
-    ok(a.army.filter(u => u.sum === "fire").length === 2 && a.allies.filter(u => u.src && u.src.sum === "fire").length === 2 && a.buff.thorns > 0, "สายไฟต้องเรียกทหารไฟ 2 ตนพร้อมเกราะเพลิง");
-    ok(a.allies.every(u => u.kind === "troop5"), "ทหารไฟใช้ภาพอสูรเพลิง");
-    const m = { id: 88888, kind: "orc", lvl: 1, x: p.x + 1.5, y: p.y, hp: 1e6, max: 1e6, dmg: 0, cd: 99, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 }; a.monsters.push(m);
-    for (let i = 0; i < 90; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(m.hp < 1e6 && m.dot, "ทหารไฟต้องตีแล้วศัตรูติดไฟ"); }
+    ok(a.zones.some(z => z.bz === "prison") && m.hp < 1e6, "สายไฟ: คุกเพลิงต้องล้อมและเผาเป้า");
+    for (let i = 0; i < 90; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(m.dot || (m.st && m.st.k === "burn"), "คุกเพลิงต้องทำให้ศัตรูติดไฟ"); }
   { const a = ACT.createAction(s); hooks(a);          // ระหว่างสู้ฟื้นช้า · ไม่ตีไม่โดนตีครบ 4 วิฟื้น 8% ของหลอดต่อวิ · ตีปกติโดนศัตรูคืนมานา
     const p = s.people.find(q => q.alive && q.nation === 4 && !q.undead && !q.controlled); p.cls = "sword"; p.lvl = 40; ACT.enter(a, p); room(a, 612);
     const mx = SK.manaMax(a.bag, p.lvl), gain = inp => { const m0 = a.mp = mx * 0.5; ACT.update(a, 1 / 30, { mx: 0, my: 0, ...inp }); return a.mp - m0; };
@@ -1485,7 +1484,7 @@ console.log("ผ่าน");
     ok(Math.abs(g0 * 30 - SK.manaRegen(a.bag, p.lvl)) < 1e-6 && Math.abs(g1 * 30 - SK.calmRegen(a.bag, p.lvl)) < 1e-6, `ระหว่างสู้ต้องฟื้น ${SK.manaRegen(a.bag, p.lvl).toFixed(2)}/วิ ไม่ตีไม่โดนตี ${SK.MP_CALM} วิต้องฟื้น ${SK.calmRegen(a.bag, p.lvl).toFixed(2)}/วิ (ได้ ${(g0 * 30).toFixed(2)} / ${(g1 * 30).toFixed(2)})`);
     a.monsters.push({ id: 66666, kind: "orc", lvl: 1, x: p.x + 1, y: p.y, hp: 1e6, max: 1e6, dmg: 0, cd: 99, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0 }); a.face.x = 1; a.face.y = 0; a.atkCd = 0;
     const g2 = gain({ attack: true }), back = SK.atkMp(p.lvl, CLASSES.sword.atk.cd); ok(Math.abs(g2 - g1 - back) < 1e-6 && a.calm < 1, `ตีปกติโดนต้องคืนมานา ${back.toFixed(2)} (ได้ ${(g2 - g1).toFixed(2)})`); }
-  console.log(`มานา ${SK.manaMax({ items: [], eq: {} }, 1)}→${SK.manaMax({ items: [], eq: {} }, 100)} (เลเวล 1→100) · เงาฟื้นเองหักมานา · ยารีมานา · ทหารไฟ · พักฟื้น/ตีคืนมานา ผ่าน`);
+  console.log(`มานา ${SK.manaMax({ items: [], eq: {} }, 1)}→${SK.manaMax({ items: [], eq: {} }, 100)} (เลเวล 1→100) · เงาฟื้นเองหักมานา · ยารีมานา · คุกเพลิง · พักฟื้น/ตีคืนมานา ผ่าน`);
 }
 
 // ---------- ระบบดาบ: ความชำนาญอาวุธ · อัปท่ารายท่า · ตีเป็นชุด · ชาร์จ · ท่าลับ · ปัดป้อง · ธาตุอาวุธ · วัตถุดิบคราฟ ----------
