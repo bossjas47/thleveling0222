@@ -1083,7 +1083,7 @@ console.log("ผ่าน");
     h.spb = 30; for (let k = 0; k < 20; k++) SK.skUp(bag, 0); ok(SK.skLv(bag, 0) === SK.SK_MAX, "ระดับต้องไม่เกิน 10");
     ok(Math.abs(SK.skPow(1) - 0.8) < 1e-9 && SK.skPow(6) > SK.skPow(5) * 1.1 && SK.skCdK(10) < SK.skCdK(9) * 0.93 && SK.skMp({ tier: "U" }, 1, 60) === 90 && SK.skMp({ tier: "U" }, 3, 60) === 81, "ผลตามระดับสกิลผิด");
     bag.gold = 100; ok(SK.skReset(bag) && bag.gold === 0 && SK.skLv(bag, 0) === 1 && SK.skPts(bag) === 1 + 8 + 30, "ล้างแต้มสกิลผิด");
-    ok(SK.manaMax(bag, 1) === 140 && SK.manaMax(bag, 11) === 170, "มานาสูงสุดผิด");
+    { const ex = SK.MP_INT * HN.stEff(h).int; ok(SK.mpBase(1) === 140 && SK.mpBase(11) === 170 && SK.manaMax(bag, 1) === 140 + ex && SK.manaMax(bag, 11) === 170 + ex, "มานาสูงสุดผิด"); }
     const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50, as: { 0: 3, 3: 2 }, books: 2, rs: { 3: ["nova"] }, runes: {} } }; SK.skSync(old);
     ok(old.h.spb === 8 && old.h.books === 0 && old.h.rs[4][0] === "nova" && !old.h.rs[3].length && SK.skPts(old) === 1 + 9 + 8, "แปลงความก้าวหน้าเดิมเป็นแต้มสกิลผิด");
     ok(SK.sumCap(old, "shadow") === Infinity && SK.sumCap(old, "undead") === 3 && SK.crushR(49) === 0 && SK.crushR(100) === 9 && SK.dragonMul(1) === 1.25, "เพดานอัญเชิญหรือร่างมังกรผิด"); }
