@@ -54,8 +54,9 @@ ok(loyOf(s, V) > l2 && loyWhy(s, V).some(f => f[1] === "กองทหารป
 R.loy[V] = 95; R.lordUntil[V] = s.t + 1; day(1);
 ok(R.lord[V] === P && R.lordUntil[V] > s.t, "ภักดีมาก ครบกำหนดแล้วสมัครใจอยู่ต่อ");
 // ครบกำหนดแบบภักดีน้อย: เป็นอิสระ ทหารประจำการกลับบ้าน
+lord.gold = Math.max(lord.gold, 5000); lord.food = Math.max(lord.food, 5000); lord.happy = 90;      // ตัดเหตุหนีทัพเพราะคลังหมด อาหารขาด หรือขวัญตกออก ให้ดูแค่ทหารประจำการกลับบ้าน
 const tr = lord.troops, gr = R.garr[V]; R.loy[V] = 50; R.lordUntil[V] = s.t + 1; day(1);
-ok(R.lord[V] === -1 && lord.troops >= tr + gr - 1, "ครบกำหนด เป็นอิสระ ทหารประจำการกลับ");
+ok(R.lord[V] === -1 && lord.troops >= tr + gr - 1, `ครบกำหนด เป็นอิสระ ทหารประจำการกลับ lord=${R.lord[V]} troops=${lord.troops} tr=${tr} gr=${gr} garr=${R.garr[V]} away=${s.beasts.filter(q => q.from === P).length}`);
 
 // 3) เมืองรอง: ภักดีต่ำไม่ส่งภาษี ถึง 0 แยกตัว · ส่งทองปลอบใจได้
 const tb = s.buildings.find(b => b.nation === P && b.type !== "capital" && b.type !== "gone" && !b.town) || s.buildings.find(b => b.nation === P && b.type !== "gone");
