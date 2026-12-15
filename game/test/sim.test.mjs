@@ -810,7 +810,7 @@ console.log("ผ่าน");
   const p = s.people.find(q => q.nation === 5 && q.alive); p.cls = "sword"; p.lvl = 1; p.xp = 0; a.onSlay = () => {}; ACT.enter(a, p);
   const h = HN.H(a.bag), hp0 = ACT.maxHp(a, p);
   ok(HN.rankOf(h) === 0 && HN.statLeft(h) === 0 && !HN.addStat(a.bag, "str") && !HN.learn(a.bag, "edge"), "เริ่มต้นต้องไม่มีแต้ม");
-  h.lvls = 10; ok(HN.statLeft(h) === 30 && HN.skillLeft(h) === 5, "แต้มจากเลเวลผิด");
+  h.lvls = 10; ok(HN.statLeft(h) === HN.rankOf(h) * 5 && HN.skillLeft(h) === 5, "เลเวลต้องไม่ให้แต้มอิสระ"); h.bonus = 5;
   ok(!HN.learn(a.bag, "combo") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "crit") && HN.learn(a.bag, "crit"), "ผังสกิลต้องเรียนตามชั้น");
   for (let i = 0; i < 5; i++) HN.addStat(a.bag, "vit");
   ok(ACT.maxHp(a, p) > hp0 * 1.06 && HN.mods(a.bag, "sword").atk > 1.03 && HN.mods(a.bag, "sword").crit >= 0.03, "แต้มและสกิลต้องมีผล");
