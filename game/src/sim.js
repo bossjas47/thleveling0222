@@ -919,7 +919,7 @@ export function command(s, cmd) {
       if (s.beasts.some(b => b.from === nat.id)) return fail("กองทัพชุดก่อนยังไม่กลับมา");
       const xs = takeUnits(nat, count), r = sendTroops(s, API, nat, tgt, count, xs);
       if (r !== true) { nat.units.push(...xs); nat.units.sort((a, b) => b - a); return fail(r); }
-      nat.troops -= count; relate(s, nat.id, tgt.id, -40);
+      nat.troops -= count; relate(s, nat.id, tgt.id, -40, "ยกทัพมาตี");
       return { ok: true };
     }
     case "curse": {                                  // ก่อเหตุประจำสายใส่ประเทศอื่น
@@ -930,7 +930,7 @@ export function command(s, cmd) {
       if (nat.curseAt > s.t) return fail(`ยังก่อเหตุไม่ได้ ต้องรออีก ${Math.ceil((nat.curseAt - s.t) / 60)} ชั่วโมงในเกม`);
       const r = castCurse(s, API, nat, tgt);
       if (r !== true) return fail(r);
-      nat.curseAt = s.t + CURSE_COOLDOWN; relate(s, nat.id, tgt.id, -25);
+      nat.curseAt = s.t + CURSE_COOLDOWN; relate(s, nat.id, tgt.id, -25, "ก่อเหตุร้ายใส่");
       return { ok: true };
     }
     case "newHero": {                               // ไม่เหลือผู้ใหญ่ให้เข้าร่าง (ร่างตายหมด): ผู้กล้าคนใหม่เดินทางมาถึงเมือง

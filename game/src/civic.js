@@ -136,7 +136,7 @@ export function dailyCivic(s, api) {
     if (a.dormant || b.dormant || relOf(s, a.id, b.id) < -20) { C.routes.splice(i, 1); api.news(s, a, "merchant", `เส้นทางการค้ากับ${b.name}ถูกตัดขาด`, a.cx, a.cy, "เส้นทางการค้าปิด", "bad"); continue; }
     const g = routeIncome(s, a, b); a.gold += g; b.gold += Math.round(g / 2); if (a.today) a.today.tax += g; if (b.today) b.today.tax += Math.round(g / 2);
     let sold = 0; for (const k of ["jewel", "wine", "cloth"]) while (sold < 3 && a[k] > Math.max(1, Math.ceil(a.pop / 20)) * 2) { a[k]--; a.gold += Math.round(LUX[k].price * 1.5); sold++; }
-    r.last = g; relate(s, a.id, b.id, 0.5);
+    r.last = g; relate(s, a.id, b.id, 0.5, "การค้าทางเรือ");
   }
 }
 
@@ -163,7 +163,7 @@ export function civicCommand(s, nat, cmd, api) {
       if (!count(s, nat, "market") && !seaRoute(s, nat, tgt)) return fail(count(s, nat, "port") ? "ไม่มีตลาด เปิดได้เฉพาะทางเรือ: ปลายทางต้องมีท่าเรือด้วย" : "ต้องมีตลาด หรือท่าเรือ (ค้าทางเรือ) ก่อน"); if (C.routes.some(r => r.a === nat.id && r.b === tgt.id)) return fail("มีเส้นทางนี้อยู่แล้ว");
       if (C.routes.filter(r => r.a === nat.id).length >= routeMax(s, nat)) return fail(`เปิดได้ ${routeMax(s, nat)} เส้นทาง (เพิ่มตามจำนวนตลาด และท่าเรือเพิ่ม 1)`);
       if (relOf(s, nat.id, tgt.id) < -20) return fail("ความสัมพันธ์แย่เกินกว่าจะค้าขาย");
-      if (nat.gold < 40) return fail("ต้องใช้ทอง 40"); nat.gold -= 40; C.routes.push({ a: nat.id, b: tgt.id, last: 0 }); relate(s, nat.id, tgt.id, 5);
+      if (nat.gold < 40) return fail("ต้องใช้ทอง 40"); nat.gold -= 40; C.routes.push({ a: nat.id, b: tgt.id, last: 0 }); relate(s, nat.id, tgt.id, 5, "เปิดเส้นทางค้า");
       return { ok: true, income: routeIncome(s, nat, tgt), sea: seaRoute(s, nat, tgt) };
     }
     case "routeEnd": { const i = C.routes.findIndex(r => r.a === nat.id && r.b === cmd.target); if (i < 0) return fail("ไม่มีเส้นทางนี้"); C.routes.splice(i, 1); return { ok: true }; }
