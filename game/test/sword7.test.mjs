@@ -58,7 +58,9 @@ for (const key of SW.SET_IDS) {
 { const { a, p } = setup("L04"), m = mob(a, p, 1.2); run(a, 1.5, { wsk: 1 }); ok(m.vn >= 4, `เขี้ยวรัวเพิ่มพิษ (${m.vn})`); ACT.leave(a); }
 { const { a, p } = setup("L05"), m = mob(a, p, 1.2); for (let i = 0; i < 8; i++) run(a, 0.5, { attack: true }); ok(m.frozen > 0 || m.cold > 0, "ฟันแล้วเป้าต้องเย็น/แข็ง"); ACT.leave(a); }
 { const { a, p } = setup("L06"); run(a, 2.5, {}); ok(a.ss.silent === true, "ไม่มีศัตรู 2 วินาทีต้องได้เงียบ"); ACT.leave(a); }
-{ const { a, p } = setup("s0"), m = mob(a, p, 1.2); for (let i = 0; i < 6; i++) { m.x = p.x + 1.2; run(a, 0.4, { attack: true }); } ok(a.ss.mo >= 3, `ฟันต่อเนื่องได้แรงส่ง (${a.ss.mo})`); run(a, 0.2, { wsk: 3 }); ok(a.ss.mo <= 2, "ใช้ท่าแล้วแรงส่งถูกใช้"); ACT.leave(a); }
+{ const { a, p } = setup("s0"), m = mob(a, p, 1.2); run(a, 0.05, {}); a.ss.vd = 1; run(a, 0.4, { wsk: 1 }); ok(a.ss.vd === 0 && m.pzT > a.now && m.bleed > 0, `เขี้ยวกัดใช้ 1 โด๊ส อัมพาตและเลือดไหล (${a.ss.vd})`);
+  a.wcd.s0[0] = 0; m.pzT = 0; m.cc = 0; run(a, 0.4, { wsk: 1 }); ok(!(m.pzT > a.now), "โด๊สหมด ไม่อัมพาต"); run(a, 4.2, {}); ok(a.ss.vd === 1, "ต่อมพิษงอกคืนทุก 4 วินาที");
+  m.pzT = 0; m.bleed = 3; run(a, 0.3, { wsk: 3 }); ok(m.pzT > a.now, "ไอพิษพ่น: ตัวที่เลือดไหลอัมพาต"); ACT.leave(a); }
 { const { a, p } = setup("s1"), m = mob(a, p, 1.2, { wind: 9 }); for (let i = 0; i < 5; i++) { m.wind = 9; m.x = p.x + 1.2; run(a, 0.5, { attack: true }); } ok(m.shT > a.now - 5 && m.shK === 0.25, "ตีตอนง้างครบ 3 ต้องเสียหลัก"); ACT.leave(a); }
 { const { a, p } = setup("s1"), m = mob(a, p, 1.2, { kind: "orc" }); const x0 = p.x; run(a, 0.5, { wsk: 3 }); ok(m.x < x0 - 1, `ทุ่มข้ามไหล่ต้องย้ายมอนไปข้างหลัง (${(m.x - x0).toFixed(1)})`); ACT.leave(a); }
 { const { a, p } = setup("s2"), m = mob(a, p, 3); run(a, 0.3, { wsk: 1 }); ok(a.ss.kn === 3 && m.kn === 1, `ปามีดใช้มีด 1 เล่มและปักค้าง (${a.ss.kn}, ${m.kn})`); run(a, 0.5, { wsk: 3 }); ok(a.ss.kn === 4 && !m.kn, "เรียกมีดกลับได้มีดคืน"); run(a, 0.5, { wsk: 2 }); ok(a.ss.kn === 0 && m.kn === 4, `พัดมีดปาหมด (${a.ss.kn}, ${m.kn})`); run(a, 0.3, { wsk: 1 }); ok(m.kn === 4, "มีดหมด ปาไม่ได้"); ACT.leave(a); }
