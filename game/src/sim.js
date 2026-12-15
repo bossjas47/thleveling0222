@@ -151,6 +151,8 @@ function addPerson(s, nation, x, y, sex, born, mother, father) {
     state: "idle", job: null, path: null, pi: 0, target: -1, bld: -1, workLeft: 0, wait: 0,
     carry: null, rate: 1, fixed: null, order: -1, hunger: 0, home: -1, mood: 60, trait: Math.floor(rand(s) * TRAITS.length),
     mother, father, spouse: 0, pregnantUntil: 0, alive: true, cause: "",
+    // ช่องเสริมประกาศไว้ครบทุกคนตามลำดับเดียวกัน: ทุกคนมีรูปแบบข้อมูลเดียวกัน ตัวจำลองจึงอ่านค่าได้เร็ว (undefined ไม่ถูกบันทึกลงเซฟ)
+    thirst: undefined, hr: undefined, rsv: undefined, wl: undefined, acc: undefined, glad: undefined, eve: undefined, plaza: undefined, fireB: undefined, sick: undefined, inc: undefined, plg: undefined, imm: undefined, sea: undefined,
   };
   s.people.push(p);
   return p;

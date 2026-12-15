@@ -205,7 +205,7 @@ function board(s, sh, api) {
 }
 function ashore(s, sh) {
   const b = s.buildings[sh.port], n = s.world.n, x = b ? b.x : sh.home % n, y = b ? b.y : (sh.home / n) | 0;
-  for (const id of sh.crew) { const p = s.people.find(q => q.id === id); if (p && p.sea === sh.id) { delete p.sea; p.x = x + 0.5; p.y = y + 0.5; p.state = "idle"; p.path = null; p.wait = 10; } }
+  for (const id of sh.crew) { const p = s.people.find(q => q.id === id); if (p && p.sea === sh.id) { p.sea = undefined; p.x = x + 0.5; p.y = y + 0.5; p.state = "idle"; p.path = null; p.wait = 10; } }
   sh.crew = [];
 }
 /** เรือที่ไม่ได้อยู่ที่ท่า: ลูกเรือหลุดจากเรือ (เช่น ตาย) ให้ล้างออก */
@@ -380,7 +380,7 @@ export function dailyNavy(s) {
     const pb = s.buildings[sh.port];
     if (sh.st === "moor" && (!pb || (pb.type !== "port" && pb.type !== "shipyard"))) { const h0 = sh.home; rehome(s, sh); if (sh.home < 0) sh.home = h0; if (sh.home !== sh.i) { const P = seaPath(s, sh.i, sh.home, NAVAL.sea.cap); if (P) { sh.st = "back"; sh.path = P; sh.pi = 0; sh.acc = 0; } else sh.home = sh.i; } }
   }
-  for (const p of s.people) if (p.sea && !N.ships.some(q => q.id === p.sea && q.crew.includes(p.id))) { delete p.sea; p.x = s.nations[p.nation].cx + 0.5; p.y = s.nations[p.nation].cy + 1.5; p.state = "idle"; p.path = null; }
+  for (const p of s.people) if (p.sea && !N.ships.some(q => q.id === p.sea && q.crew.includes(p.id))) { p.sea = undefined; p.x = s.nations[p.nation].cx + 0.5; p.y = s.nations[p.nation].cy + 1.5; p.state = "idle"; p.path = null; }
 }
 
 /* ---------- คำสั่งจากผู้เล่น ---------- */
@@ -599,7 +599,7 @@ function hitShip(s, sh, dmg, by, api) {
     api.news(s, foe, "war", `ยึด${D.name} "${sh.name}" ของ${nat.name}ได้ เรือกำลังแล่นมาท่าของเราพร้อมของบนเรือ`, x, y, "ยึดเรือศัตรูได้", "good");
     return;
   }
-  let lost = 0; for (const id of sh.crew) { const p = s.people.find(q => q.id === id); if (p && p.alive && p.sea === sh.id) { delete p.sea; api.kill(s, p, "จมไปกับเรือ"); lost++; } }
+  let lost = 0; for (const id of sh.crew) { const p = s.people.find(q => q.id === id); if (p && p.alive && p.sea === sh.id) { p.sea = undefined; api.kill(s, p, "จมไปกับเรือ"); lost++; } }
   const army = sh.army ? sh.army.length : 0;
   sh.dead = 1; sh.crew = []; sh.army = [];
   s.events.push({ type: "sink", x: x + 0.5, y: y + 0.5, kind: sh.kind, nat: nat.id, dir: sh.dir });
