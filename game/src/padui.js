@@ -20,8 +20,8 @@ export function loadPad() {
 export function savePad(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* โหมดส่วนตัวบางเบราว์เซอร์เขียนไม่ได้ */ } }
 export const resetPad = c => { c.size = 1; c.left = false; c.pos = {}; return c; };
 
-// ขนาดจริง: ตามที่เลือก แต่ย่อลงเองถ้าจอเตี้ยหรือแคบจนปุ่มจะชนแถบบน (เว้นบนไว้ 72 px ให้มินิแมปและปุ่มเมนู)
-export const padScale = (c, W, H) => Math.max(0.6, Math.min(SIZES[c.size] || 1, (H - 72) / 284, (W - 60) / 290));
+// ขนาดจริง: ตามที่เลือก แต่ย่อลงเองถ้าจอเตี้ยหรือแคบจนปุ่มจะชนแถบบน (เว้นบนไว้ 90 px ให้แถบยุค มินิแมปกับป้ายใต้แผนที่ และปุ่มเมนู)
+export const padScale = (c, W, H) => Math.max(0.6, Math.min(SIZES[c.size] || 1, (H - 90) / 284, (W - 60) / 290));
 
 // วางทุกปุ่ม · get(id) คืน element · คืนค่าสเกลที่ใช้
 export function layoutPad(c, W, H, get) {

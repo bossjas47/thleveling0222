@@ -49,7 +49,10 @@
   /* โหมดผู้กล้า: ข่าวและข้อความเด้งเป็นแถบเล็กชิดขอบล่างตรงกลาง ไม่บังตัวละครกลางจอ */
   #stage.hero #news { top:auto; bottom:44px; left:45%; right:auto; transform:translateX(-50%); width:min(340px,40%); opacity:.93; }
   #stage.hero #news b { font-size:12px; } #stage.hero #news p { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #stage.hero #news div { padding:4px 0 4px 8px; } #stage.hero #news button { padding:4px 8px; font-size:12px; min-height:0; }
-  #stage.hero #toast { top:auto; bottom:8px; left:45%; max-width:40%; white-space:normal; text-align:center; font-size:12px; padding:4px 12px; opacity:.95; }
+  /* โหมดผู้กล้า: ข้อความเด้งอยู่ด้านบนใต้แถบสถานะ ไม่ทับปุ่มต่อสู้ด้านล่าง (จอเตี้ย = ช่องว่างระหว่างแถบสถานะกับปุ่มเมนู) */
+  #stage.hero #toast { top:108px; bottom:auto; left:36%; max-width:60%; white-space:normal; text-align:center; font-size:12px; padding:4px 12px; opacity:.95; }
+  @media (max-height:430px) { #stage.hero #toast { top:8px; left:48%; max-width:29%; } }
+  #bAwk { display:none !important; }      /* ปุ่มตื่นพลังเอาออกแล้ว */
   #pick, #login { position:fixed; z-index:5; inset:0; background:rgba(8,9,6,.86); display:flex; align-items:center; justify-content:center; padding:14px; }
   #login { z-index:6; background:#0c0d09; display:none; }
   img.gi { image-rendering:pixelated; vertical-align:middle; margin-right:6px; float:left; }

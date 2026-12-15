@@ -30,7 +30,7 @@ import { CFG } from "../src/config.js";
   const PU = await import("../src/padui.js");
   const ok = (c, m) => { if (!c) throw new Error(m); }, J = JSON.stringify, px = v => parseFloat(v);
   const c = PU.loadPad(); ok(J(c) === J({ size: 1, left: false, run: true, pos: {} }), "ไม่มี localStorage ต้องได้ผังปุ่มเริ่มต้น"); PU.savePad(c);
-  ok(Math.abs(PU.padScale(c, 863, 360) - 1) < 0.02 && PU.padScale(c, 320, 150) === 0.6 && PU.padScale({ ...c, size: 2 }, 1920, 1080) === 1.14 && PU.padScale({ ...c, size: 0 }, 1920, 1080) === 0.88, "สเกลปุ่มผิด");
+  ok(Math.abs(PU.padScale(c, 863, 360) - 0.95) < 0.02 && PU.padScale(c, 320, 150) === 0.6 && PU.padScale({ ...c, size: 2 }, 1920, 1080) === 1.14 && PU.padScale({ ...c, size: 0 }, 1920, 1080) === 0.88, "สเกลปุ่มผิด");
   ok(PU.padScale(c, 863, 300) < 0.85 && PU.padScale(c, 863, 300) > 0.6, "จอเตี้ยต้องย่อปุ่มลง");
   const els = {}; for (const id in PU.PAD) els[id] = { style: {} }; const get = id => els[id];
   const inside = (W, H) => Object.keys(PU.PAD).every(id => { const s = els[id].style, x = px(s.left === "auto" ? s.right : s.left); return x >= 4 && x + px(s.width) <= W - 4 && px(s.bottom) >= 4 && px(s.bottom) + px(s.height) <= H - 4; });

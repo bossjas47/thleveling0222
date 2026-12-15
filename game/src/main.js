@@ -2268,7 +2268,7 @@ function changePath() {
 }
 function unrule() { me = -1; $("ctl").style.display = "none"; $("res").innerHTML = ""; $("res")._h = ""; $("nname").innerHTML = ""; $("nname")._h = ""; pickNation(); }
 $("flag").onclick = () => { if (me >= 0 && !act.hero) grandMenu(); };
-tapBtn("bAwk", () => { input.awake = true; setTimeout(() => { input.awake = false; }, 150); });
+// ปุ่มตื่นพลังเอาออกแล้ว (ปุ่มซ่อนใน index.html และไม่มีทางสั่ง input.awake)
 tapBtn("bMount", () => { if (!act.hero || act.cave || !EX.mountOf(act.bag) || (act.swim && !EX.mountDef(act.bag).swim)) return; act.mounted = !act.mounted; });
 act.onSkill = nm => { toast(`ปลดล็อก "${nm}" แล้ว · เรียนได้ที่เมนู > สกิล (จุดแดงบนปุ่ม = เรียน/อัปได้)`, "good"); saveBag(); sfx("level"); };
 // เผาป่า ถล่มภูเขา ทำลายสิ่งก่อสร้าง: ส่งเป็นคำสั่งโลก (เซิร์ฟเวอร์จำกัดความถี่ ทุกคนเห็นแผนที่เปลี่ยนเหมือนกัน)
@@ -2450,7 +2450,7 @@ const KEYDO = {
   set: swapSet, sp: useSp, dash: () => { input.dash = true; }, pot: () => { input.potion = true; }, mpot: () => { input.mana = true; }, art: () => { input.art = true; input.aim = mouseAim(); },
   cls: () => useRef("c", mouseAim()), w1: () => useRef("w1", mouseAim()), w2: () => useRef("w2", mouseAim()), w3: () => useRef("w3", mouseAim()), w4: () => useRef("w4", mouseAim()),
   t0: () => useRef("t0", mouseAim()), t1: () => useRef("t1", mouseAim()), t2: () => useRef("t2", mouseAim()),
-  rally: () => rallyNow(), awk: () => $("bAwk").click(), mount: () => $("bMount").click(), menu: () => { if ($("hmenu").style.display === "flex") closeHero(); else openHero(); },
+  rally: () => rallyNow(), awk: () => {}, mount: () => $("bMount").click(), menu: () => { if ($("hmenu").style.display === "flex") closeHero(); else openHero(); },
 };
 KEYDO.cmd = () => cmdNext();                          // U: วนคำสั่งลูกน้องทีละแบบ
 window.addEventListener("keydown", e => {
