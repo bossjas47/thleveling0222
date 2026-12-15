@@ -27,6 +27,8 @@ import { stepSaga, dailySaga, sagaCommand, band, unfaith } from "./saga.js";
 import { retire } from "./retire.js";
 import { mergeBuildings } from "./merge.js";
 import { hasZone, zoneSpot, spaced, paintZone } from "./zone.js";
+import { reserve, unreserve, taken } from "./reserve.js";
+import { traitWork, prefJob, brave } from "./traits.js";
 import { rollEvents, stepBeasts, castCurse, sendTroops, news, spawnBeasts } from "./events.js";
 import { maxHp as bldMax, raidPylon } from "./realm.js";
 import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBirth, allied, takeUnits, relate, assignHomes } from "./society.js";
@@ -157,6 +159,7 @@ function logEvent(s, nation, text) {
 
 function setJob(s, p, job) {
   const jc = s.nations[p.nation].jc;
+  if (p.rsv >= 0) unreserve(s, p);               // เปลี่ยนหรือเลิกงาน: คืนช่องที่จองไว้ (reserve.js)
   if (p.job) jc[p.job] = (jc[p.job] || 0) - 1;
   p.job = job;
   if (job) jc[job] = (jc[job] || 0) + 1;      // เซฟเก่าไม่มีช่องงานใหม่ (เช่น plant) ก็นับต่อได้
@@ -364,7 +367,7 @@ function chooseJob(s, p, season) {
   if (p.sick > s.t) { if (hyp(p.x - (homeTile(s, p) % s.world.n) - 0.5, p.y - ((homeTile(s, p) / s.world.n) | 0) - 0.5) > 2 && goTo(s, p, homeTile(s, p), "stroll", 1500)) return; p.wait = 120; return; }      // ป่วย พักอยู่บ้าน
   // ผู้บุกรุกค้างอยู่ใกล้เมือง: คนที่ผู้เล่นกำหนดงานไว้ทำงานต่อ ที่เหลือผลัดกันออกไปรับมือทีละหนึ่งในสาม (พลังป้องกันเมืองนับทุกคนอยู่แล้ว ไม่ขึ้นกับการเดินไปยืน)
   // เดิมทุกคนที่มีอาชีพวนไปหาผู้บุกรุกไม่หยุดจนกว่ามันจะตายหรือครบ 2 วัน เลยไม่มีใครตัดไม้ ทำไร่ หรือก่อสร้าง
-  if (!p.fixed && (p.id + Math.floor(s.t / 240)) % 3 === 0 && defendJob(s, p, nat)) return;
+  if (!p.fixed && (brave(p) || (p.id + Math.floor(s.t / 240)) % 3 === 0) && defendJob(s, p, nat)) return;      // นิสัยกล้าหาญ: ออกรับมือทุกรอบ
   if (p.fixed) {                                  // งานที่ผู้เล่นกำหนดให้รายคน
     if (p.fixed === "farm") { if (!farmJob(s, p, nat, season)) forageJob(s, p); }
     else if (p.fixed === "forage") forageJob(s, p);
@@ -374,6 +377,8 @@ function chooseJob(s, p, season) {
     else if (!buildJob(s, p, nat, true)) p.wait = 30;
     return;
   }
+  { const pj = prefJob(s, p, nat, PATHS[nat.id].eat > 0);      // งานที่ชอบตามนิสัย (traits.js) ไม่ได้ก็ไปสูตรปกติ
+    if (pj && (pj === "wood" ? woodJob(s, p) : pj === "food" ? foodJob(s, p, nat, season) : pj === "build" ? buildJob(s, p, nat, false) : postJob(s, p, nat))) return; }
 
   if (PATHS[nat.id].eat === 0) {                  // เผ่าที่ไม่กินอาหาร ไม่ต้องทำไร่หรือหาอาหาร
     if (prioOf(nat, "post") === 2 && postJob(s, p, nat)) return;
@@ -504,13 +509,13 @@ function farmJob(s, p, nat, season) {
   setJob(s, p, "farm"); p.bld = farm.id; farm.worker = p.id;
   return true;
 }
-function foodJob(s, p, nat, season) { if (!farmJob(s, p, nat, season)) forageJob(s, p); }
+function foodJob(s, p, nat, season) { return farmJob(s, p, nat, season) || forageJob(s, p); }
 
 function forageJob(s, p) {
   // เก็บของป่า ถ้าไม่มีป่าให้จับปลาริมหาด ถ้าไม่มีอีกให้หาของกินตามทุ่ง
   if (gather(s, p, "forage", 40, T.FOREST, 1) || gather(s, p, "forage", 40, T.BEACH, 0.8)
-    || gather(s, p, "forage", 8, T.GRASS, 0.4)) return;
-  p.wait = 60;
+    || gather(s, p, "forage", 8, T.GRASS, 0.4)) return true;
+  p.wait = 60; return false;
 }
 
 // ป่าเหลือน้อย: ให้คนปลูกป่าได้ถึง plantShare ของผู้ใหญ่ (อย่างน้อย 1 คน)
@@ -518,23 +523,23 @@ const wantPlant = (nat, adults) => nat.woodsLow && (nat.jc.plant || 0) < Math.ma
 // คนปลูกป่า: ไปปลูกต้นกล้าแถวนอกเขตแดน (forest.js) · หาที่ไม่เจอพัก 2 ชั่วโมงเกม
 function plantJob(s, p, nat) {
   if (nat.plantNo > s.t) return false;
-  const i = plantSpot(s, nat, ringSearch);
+  const i = plantSpot(s, nat, (s, x, y, a, b, f) => ringSearch(s, x, y, a, b, (i, tx, ty) => f(i, tx, ty) && !taken(s, i, p)));      // ข้ามช่องที่คนอื่นจองปลูกแล้ว
   if (i < 0) { nat.plantNo = s.t + 120; return false; }
   if (!goTo(s, p, i, "go")) return false;
-  setJob(s, p, "plant"); p.target = i;
+  setJob(s, p, "plant"); p.target = i; reserve(s, p, i);
   return true;
 }
 function woodJob(s, p) {
   // ตัดไม้ในป่า ถ้าไม่มีป่าให้เก็บกิ่งไม้และไม้พุ่มตามทุ่งหรือทะเลทราย ได้น้อยกว่า
   if (gather(s, p, "wood", 40, T.FOREST, 1) || gather(s, p, "wood", 90, T.FOREST, 1, 40, 30000) || gather(s, p, "wood", 8, T.GRASS, 0.4)
-    || gather(s, p, "wood", 8, T.DESERT, 0.4)) return;
-  p.wait = 60;
+    || gather(s, p, "wood", 8, T.DESERT, 0.4)) return true;
+  p.wait = 60; return false;
 }
 
 function gather(s, p, job, radius, kind, rate, minR = 1, cap) {
-  const i = ringSearch(s, Math.floor(p.x), Math.floor(p.y), minR, radius, i => s.world.tile[i] === kind && s.bgrid[i] < 0);
+  const i = ringSearch(s, Math.floor(p.x), Math.floor(p.y), minR, radius, i => s.world.tile[i] === kind && s.bgrid[i] < 0 && !taken(s, i, p));      // ข้ามช่องที่คนอื่นจองแล้ว (reserve.js)
   if (i < 0 || !goTo(s, p, i, "go", cap)) return false;
-  setJob(s, p, job); p.rate = rate;
+  setJob(s, p, job); p.rate = rate; reserve(s, p, i);
   return true;
 }
 
@@ -623,7 +628,7 @@ function stepPerson(s, p, c, night) {
   if (p.state === "ordered") { if (follow(s, p, 1.8)) { p.state = "idle"; p.wait = 180; } return; }      // รีบเดินตามคำสั่ง ถึงแล้วยืนเฝ้า 3 ชั่วโมง
   if (p.state === "fire") return stepFirefighter(s, API, p);      // ช่วยดับไฟ (fire.js) มาก่อนหนีและเข้านอน
   if (p.state === "flee") { if (follow(s, p, 1.5)) { p.state = "idle"; p.wait = 40; } return; }
-  if (!p.cls && !p.undead && s.beasts.length && (s.t + p.id) % 6 === 0 && p.state !== "sleep" && flee(s, p, nat)) return;      // ชาวบ้านธรรมดาเจอสัตว์ประหลาดเข้าใกล้ วิ่งกลับเข้าเมือง
+  if (!p.cls && !p.undead && !brave(p) && s.beasts.length && (s.t + p.id) % 6 === 0 && p.state !== "sleep" && flee(s, p, nat)) return;      // ชาวบ้านธรรมดาเจอสัตว์ประหลาดเข้าใกล้ วิ่งกลับเข้าเมือง
   const routine = !p.undead && !PATHS[p.nation].sleepless, hr = c.hour;
   if (p.state === "sleep") { if (!night && (hr > 5 || c.minute >= (p.id % 4) * 15)) p.state = "idle"; return; }   // ตื่นไม่พร้อมกัน
   if (night && p.state !== "gohome" && routine) {
@@ -676,7 +681,7 @@ function stepPerson(s, p, c, night) {
       if (p.job === "build") {
         const b = s.buildings[p.bld];
         if (!b || b.type !== "site") { releaseWork(s, p); p.state = "idle"; break; }
-        b.progress += TRAITS[p.trait].work * workRate(s, p, c.season) * (PATHS[p.nation].build || 1); b.pAt = s.t;
+        b.progress += traitWork(p, "build") * workRate(s, p, c.season) * (PATHS[p.nation].build || 1); b.pAt = s.t;
         if (b.progress >= BUILD[b.kind].work) {
           b.type = b.kind; b.progress = 0; awayCount(nat, "built");
           if (b.kind === "town") { b.type = "store"; b.town = true; }      // เมืองรองทำหน้าที่โกดังด้วย และขยายเขตแดนกว้างกว่า
@@ -688,7 +693,7 @@ function stepPerson(s, p, c, night) {
         }
       } else {
         if (p.job === "post") { const b = s.buildings[p.bld]; if (!b || !POSTS[b.type] || b.worker !== p.id || b.broken) { releaseWork(s, p); p.state = "idle"; break; } b.on = s.t; }
-        p.workLeft -= TRAITS[p.trait].work * workRate(s, p, c.season);
+        p.workLeft -= traitWork(p, p.job) * workRate(s, p, c.season);
         if (p.workLeft <= 0) finishWork(s, p, c.season);
       }
       break;

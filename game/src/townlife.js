@@ -3,6 +3,7 @@
 import { CFG, TRAITS, CLASSES, JOBS } from "./config.js";
 import { ageYears } from "./sim.js";
 import { REQ_GLAD } from "./requests.js";
+import { traitMood } from "./traits.js";
 
 const H = (a, b = 0) => { let x = (a * 374761393 + b * 668265263) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return (x ^ (x >>> 16)) >>> 0; };
 const pick = (arr, a, b) => arr[H(a, b) % arr.length];
@@ -54,6 +55,13 @@ const SAY = {
   t1: ["ขอพักอีกแป๊บนะ", "เดี๋ยวค่อยทำ…"],
   t2: ["เมื่อไหร่จะถึงเวลากินนะ", "หิวอีกแล้ว"],
   t3: ["กินนิดเดียวก็อิ่ม"],
+  t5: ["ยกท่อนซุงนี่สบายมาก", "ขวานเล่มนี้เบาไปหน่อย"],
+  t6: ["ต้นกล้าพวกนี้โตไวจัง", "ดินตรงนี้ปลูกอะไรก็ขึ้น"],
+  t7: ["สัตว์ประหลาดมาเมื่อไหร่ ข้าจะสู้เอง", "ไม่กลัวหรอก!"],
+  t8: ["คืนนี้ไปโรงเตี๊ยมกันไหม", "คุยกับทุกคนสนุกดี"],
+  t9: ["ทองอีกนิดก็ยังดี", "ภาษีนี่น่าเสียดายเงินจริงๆ"],
+  t10: ["โอ๊ย ทำค้อนหล่นอีกแล้ว", "ขอโทษ ๆ ไม่ได้ตั้งใจ"],
+  t11: ["ต่อตรงนี้ให้เนียนกว่านี้หน่อย", "งานฝีมือต้องใจเย็น"],
 };
 const CHATS = [
   ["วันนี้งานหนักไหม", "หนักพอดู แต่ก็สนุก"], ["ได้ข่าวว่ามีประตูมิติเปิดใหม่", "น่ากลัวจัง อย่าเข้าใกล้นะ"],
@@ -89,7 +97,7 @@ export function lineOf(env, p, slot) {
   if (p.mood < 35) now.push(nat.tax === "high" ? "tax" : "sad");
   if (kid) flavor.push("kid", "kid");
   else {
-    flavor.push("t" + Math.min(3, p.trait));
+    if (SAY["t" + p.trait]) flavor.push("t" + p.trait);
     if (p.cls && p.gear) flavor.push("fighter");
     flavor.push(hour < 9 ? "morning" : hour < 17 ? "day" : hour < 21 ? "evening" : "late");
     if (season === 3) flavor.push("winter"); else if (season === 1) flavor.push("summer");
@@ -324,6 +332,7 @@ export function moodWhy(sim, p) {
   if (p.home < 0) out.push([-15, "ไม่มีบ้าน"]);
   if (p.sick > sim.t) out.push([-10, "ป่วย"]);
   if (p.glad > sim.t) out.push([REQ_GLAD, "ได้ตามที่ขอไว้"]);
+  { const v = traitMood(nat, p); if (v) out.push([v, "นิสัย" + traitName(p)]); }
   for (const [v, why] of nat.mood || []) if (!/\d+ คน/.test(why)) out.push([v, why]);
   return out.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
 }
