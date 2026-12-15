@@ -66,3 +66,24 @@ ok(ACT.SHARD.n === 5 && ACT.SHARD.range === 12 && ACT.SHARD.brk === 0.25, "ค�
   const x0 = m.x; run(a, 1.2); ok(m.x === x0 && m.cc > 0, "ระหว่างลอยต้องขยับไม่ได้"); run(a, 0.6); ok(!(m.cc > 0), "ครบ 1.5 วินาทีต้องหลุด");
   pass("พายุหิมะ ไกล 14 ช่อง วงกว้าง 12 ช่อง ศัตรูลอย 1.5 วินาที");
 }
+{ // สกิล 4 ภูเขาน้ำแข็งถล่ม
+  const B = ACT.BERG; ok(B.r === 15 && B.push === 20 && B.life === 20 && B.dot === 0.005 && B.tick === 0.5 && NATIONS[ICE].skills[3].cd === 45, "ค่าคงที่ภูเขาน้ำแข็งผิด");
+  const { a, p } = arena(); H(a.bag).sl[3] = 1; p.x = 30.5; p.y = 40.5;
+  const T0 = mob(10, "orc", p.x + 10, p.y, { still: 0, dmg: 0 }), mid = mob(11, "orc", p.x + 12, p.y + 1, { still: 0, dmg: 0 }), out = mob(12, "orc", p.x + 10, p.y - 9, { still: 0, dmg: 0 }),
+    boss = mob(13, "orc", p.x + 10, p.y + 9, { inst: true, dmg: 0 }), far = mob(14, "orc", p.x + 10, p.y + 17, { still: 0, dmg: 0 }), rv = mob(15, "rival", p.x + 10, p.y + 12, { pvp: 99, hp: 5000, max: 5000, dmg: 0 });
+  a.monsters.push(T0, mid, out, boss, far, rv); a.pcd[3] = 0; a.mp = 9999; ACT.update(a, dt, { mx: 0, my: 0, path: 3 });
+  const z = a.zones.find(q => q.type === "berg"); ok(z && z.r === 15 && Math.abs(z.x - T0.x) < 0.3, "ต้องวางวงรัศมี 15 ที่เป้า");
+  run(a, 1.0); ok(T0.hp === 1e9 && out.hp === 1e9, "ก่อนก้อนน้ำแข็งถึงพื้นต้องยังไม่โดน");
+  const ox = out.x, oy = out.y; run(a, 0.3);
+  const dC = 1e9 - mid.hp, dO = 1e9 - out.hp; ok(dC > 0 && dO > 0 && dC > dO * 1.4, `กลางวงต้องแรงกว่ารอบนอก (${dC} / ${dO})`);
+  ok(mid.st && mid.st.k === "down" && mid.cc > 1, "กลางวงต้องโดนทับล้ม"); ok(far.hp === 1e9 && !far.psT, "นอกวงต้องไม่โดน");
+  ok(boss.hp < 1e9 && !boss.psT, "บอสโดนดาเมจแต่ไม่กระเด็น"); ok(rv.pvpDmg > 0 && rv.pvpKb && Math.abs(Math.hypot(rv.pvpKb[0], rv.pvpKb[1]) - 20) < 0.01, "ผู้เล่นอื่นต้องโดนผลัก 20 ช่อง");
+  run(a, 0.8); const moved = Math.hypot(out.x - ox, out.y - oy); ok(moved > 17 && moved < 21, `รอบนอกต้องกระเด็นราว 20 ช่อง ได้ ${moved.toFixed(1)}`);
+  // พื้นน้ำแข็ง: ดาเมจ 0.5% ทุก 0.5 วินาที บอสไม่โดน ช้าลง 35%
+  const h0 = mid.hp, b0 = boss.hp; run(a, 5); const lost = (h0 - mid.hp) / 1e9; ok(lost > 0.04 && lost < 0.06, `5 วินาทีต้องเสียราว 5% ได้ ${(lost * 100).toFixed(2)}%`);
+  ok(boss.hp === b0, "บอสต้องไม่โดนดาเมจพื้นน้ำแข็ง"); ok(mid.iceS > a.now && rv.pvpIce === 1, "ศัตรูในวงต้องช้าลง");
+  // ผู้ร่ายในวง: ตีแรงขึ้น 10% + 3% ของเลือดสูงสุด
+  ok(a.iceF > a.now, "ผู้ร่ายอยู่ในวงต้องได้บัฟ"); run(a, 16); ok(!a.zones.some(q => q.type === "berg") && !(a.iceF > a.now), "ครบ 20 วินาทีพื้นน้ำแข็งต้องหาย");
+  ACT.shove(a, 3, 0); const hx = p.x; run(a, 0.6); ok(Math.abs(p.x - hx - 3) < 0.2, "โดนผู้เล่นอื่นผลักต้องกระเด็นตามระยะ ");
+  pass("ภูเขาน้ำแข็งถล่ม: ตก 1.2 วิ กลางทับ รอบนอกกระเด็น 20 ช่อง พื้นน้ำแข็ง 20 วิ บัฟผู้ร่าย");
+}

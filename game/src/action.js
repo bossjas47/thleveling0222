@@ -107,6 +107,7 @@ const M = (a, p) => {
   if (a.form === "beast") { m.speed *= 1.35; m.atk *= 1.15; }
   else if (a.form === "dragon") { m.atk *= dragonMul(dragonLv(a.bag)); m.taken *= 0.65; m.speed *= 1.25; }
   if (a.buff.scales > 0) m.taken *= 0.5;
+  if (a.iceSl > a.now) m.speed *= BERG.slow;                                                        // ยืนบนพื้นน้ำแข็งของผู้เล่นอื่น
   if (a.chill > 0 && !MS(a, "vit", 0)) m.speed *= 0.6;                                              // โดนเวทน้ำแข็งของบอส: เดินช้าลง
   if (a.stored) m.atk *= 1 + Math.min(0.3, a.stored * 0.02);                   // เงาที่เก็บไว้ในร่างเสริมพลังโจมตี
   if (a.mounted) { const mt = mountOf(a.bag); m.speed *= (mt ? mountSpeed(mt.lvl, mt.kind) : 1.5) * m.mount * TRN.rideSp(a.bag); }   // ขี่พาหนะ Lv2 เร็วขึ้น 15%
@@ -654,6 +655,7 @@ export function hit(a, m, dmg, kx, ky) {
   }
   if (cloaked(a, m) && !senses(a)) { if (!(a.missSay > a.now)) { a.missSay = a.now + 0.8; say(a, m.x, m.y - 1.4, "ฟันโดนแต่อากาศ", "#9aa8b8"); } return; }
   dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2) * (p && !m.pvp ? raceK(p.nation, p.lvl) : 1)));
+  if (a.iceF > a.now && !a.byAlly && p) { dmg = Math.round(dmg * BERG.atk); if (!a.proc && !a.zt) dmg += Math.round(maxHp(a, p) * BERG.hp); }      // ยืนบนพื้นน้ำแข็งของตัวเอง
   if (a.rbPow && a.rbPow.t > a.now && !a.byAlly) dmg = Math.round(dmg * a.rbPow.k); else if (a.byAlly && a.rbAlly > a.now) dmg = Math.round(dmg * 1.2);      // หินรูนบอส: สัตย์โลหิต/บัลลังก์โลหิต · คำรามบรรพกาล
   const hm = M(a, p); let crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg = Math.round(dmg * hm.critMul);
   const me0 = !a.byAlly && !a.proc && !m.pvp;
@@ -988,6 +990,36 @@ const shoot = (a, ang, dmg, c, kind, cx) => a.shots.push({ x: a.hero.x, y: a.her
 // ท่าเปิดร่างตื่นพลังประจำสาย
 // แช่แข็ง: บอสและผู้เฝ้าติดสั้นกว่าปกติ จะได้ไม่ถูกล็อกจนขยับไม่ได้
 let FZ = 1;                                          // ตัวคูณเวลาแช่แข็งของผู้เล่นเครื่องนี้ (หัวใจเหมันต์ 1) ตั้งทุกเฟรม
+// ภูเขาน้ำแข็งถล่ม (สกิล 4 เอลฟ์น้ำแข็ง): ก้อนน้ำแข็งยักษ์กว้าง 30 ช่องตกจากฟ้า · กลางวงโดนทับล้ม รอบนอกกระเด็น 20 ช่อง · ทิ้งพื้นน้ำแข็ง 20 วินาที
+export const BERG = { range: 14, front: 8, r: 15, core: 5, fall: 1.2, push: 20, pushT: 0.5, down: 1.5, hitC: 4, hitO: 2, life: 20, tick: 0.5, dot: 0.005, slow: 0.65, atk: 1.1, hp: 0.03 };
+const bossy = m => !!(m.inst || m.beast || BOSSY[m.kind]);
+function bergTick(a, z, dt) {
+  const p = a.hero;
+  if (z.fall > 0) {                                  // ยังตกอยู่: ครบเวลาแล้วกระแทกพื้นครั้งเดียว
+    z.fall -= dt; if (z.fall > 0) return;
+    a.events.push({ type: "bergland", x: z.x, y: z.y, size: z.r }); z.tick = BERG.tick;
+    for (const m of a.monsters.slice()) {
+      if (!(m.hp > 0) || m.pyl) continue; const dx = m.x - z.x, dy = m.y - z.y, d = Math.hypot(dx, dy); if (d >= z.r) continue;
+      const core = d < BERG.core, hv = heavy(m); hit(a, m, z.pw * (core ? BERG.hitC : BERG.hitO), 0, 0); if (!(m.hp > 0)) continue;
+      if (m.pvp) { if (!core) m.pvpKb = [dx / d * BERG.push, dy / d * BERG.push]; continue; }
+      m.wind = 0;
+      if (core) { m.cc = Math.max(m.cc || 0, BERG.down * (hv ? 0.4 : 1)); if (!hv) m.st = { k: "down", t: BERG.down, id: z.cx ? z.cx.id : 0, fin: 0 }; }
+      else if (!hv) { m.psx = dx / d * BERG.push / BERG.pushT; m.psy = dy / d * BERG.push / BERG.pushT; m.psT = BERG.pushT; m.cc = Math.max(m.cc || 0, BERG.pushT + 0.3); }
+    }
+    return;
+  }
+  const tk = z.tick <= 0; if (tk) z.tick = BERG.tick;      // พื้นน้ำแข็ง: ช้าลง 35% · ทุก 0.5 วินาทีเสียเลือด 0.5% ของเลือดสูงสุด (บอสไม่โดนดาเมจนี้)
+  for (const m of a.monsters.slice()) {
+    if (!(m.hp > 0) || m.pyl || Math.hypot(m.x - z.x, m.y - z.y) >= z.r) continue;
+    if (m.pvp) { m.pvpIce = 1; if (tk) m.pvpDmg = (m.pvpDmg || 0) + Math.max(1, Math.round((m.max || 100) * BERG.dot)); continue; }
+    m.iceS = a.now + 0.3; if (!tk || bossy(m)) continue;
+    const d = Math.max(1, Math.round(m.max * BERG.dot)); if (m.hp > d) { m.hp -= d; a.dealt += d; m.flash = 0.08; } else hit(a, m, d, 0, 0);
+  }
+  if (p && Math.hypot(p.x - z.x, p.y - z.y) < z.r) a.iceF = a.now + 0.3;      // ผู้ร่ายยืนในวง: ทุกการโจมตีแรงขึ้น 10% + 3% ของเลือดสูงสุดตัวเอง
+}
+// โดนสกิลของผู้เล่นอื่น: กระเด็นไปตามแรงกระแทก / เดินช้าลง 35% บนพื้นน้ำแข็งของเขา
+export function shove(a, dx, dy) { if (!a.hero || !Number.isFinite(dx) || !Number.isFinite(dy)) return; a.shv = { x: dx / BERG.pushT, y: dy / BERG.pushT, t: BERG.pushT }; }
+export function iceSlow(a) { a.iceSl = a.now + 1.2; }
 export const BLIZ = { range: 14, r: 6, air: 1.5 };      // พายุหิมะ (สกิล 3 เอลฟ์น้ำแข็ง): ระยะวาง รัศมีวง เวลาลอย
 // ลิ่มน้ำแข็ง (สกิล 2 เอลฟ์น้ำแข็ง): slot = [ถอยหลัง, เยื้องข้าง] ของแต่ละก้อน · order = ลำดับยิง (กลางก่อน)
 export const SHARD = { n: 5, range: 12, speed: 26, form: 0.5, gap: 0.085, dmg: 1.12, brk: 0.25, leg: 0.5, arm: 0.7, slot: [[0.7, -1.5], [1.15, -0.8], [1.35, 0], [1.15, 0.8], [0.7, 1.5]], order: [3, 1, 0, 2, 4] };
@@ -1300,7 +1332,10 @@ function pathSkill(a, i) {
       const t2 = nearest(a, BLIZ.range) || tgt, zx = t2 ? t2.x : p.x + fx * 2.5, zy = t2 ? t2.y : p.y + fy * 2.5; zone("frost", zx, zy, BLIZ.r, 8, base * 0.6, { slow: true, chill: 1 });
       for (const m of a.monsters) if (m.hp > 0 && !m.pvp && !m.pyl && Math.hypot(m.x - zx, m.y - zy) < BLIZ.r * rk) { const hv = heavy(m); m.cc = Math.max(m.cc || 0, BLIZ.air * (hv ? 0.4 : 1)); m.wind = 0; if (!hv) m.st = { k: "air", t: BLIZ.air, id: a.ctx ? a.ctx.id : 0, fin: 0 }; }
       ev("nova", zx, zy, BLIZ.r); ev("spikes2", zx, zy, BLIZ.r); break; }
-    case "bridge": a.buff.bridge = 12; a.buff.icearmor = 12; sweep(a, p.x, p.y, 6, base * 1.5); for (const m of a.monsters) if (Math.hypot(m.x - p.x, m.y - p.y) < 6 * rk) freeze(m, 3); ev("nova", p.x, p.y, 6); break;
+    case "bridge": {                                  // ภูเขาน้ำแข็งถล่ม: ลงที่เป้าในระยะ 14 ช่อง (ไม่มีเป้า = หน้าตัว 8 ช่อง) ตก 1.2 วินาที
+      const t2 = nearest(a, BERG.range) || tgt, zx = t2 ? t2.x : p.x + fx * BERG.front, zy = t2 ? t2.y : p.y + fy * BERG.front;
+      a.zones.push({ type: "berg", x: zx, y: zy, r: BERG.r, life: BERG.fall + BERG.life, max: BERG.fall + BERG.life, dps: 0, tick: 0, fall: BERG.fall, pw: base });
+      a.events.push({ type: "berg", x: zx, y: zy, size: BERG.r }); break; }
     /* ---------- ไฟ ---------- */
     case "fireball": a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(dir) * 13, vy: Math.sin(dir) * 13, life: 0.7, dmg: base * 2.2, splash: 2.2, kind: "fireball", burn: base * 0.4 }); break;
     case "flame": {
@@ -2145,7 +2180,7 @@ function elfAI(a, m, p, dt, tu, tx, ty, d) {
   const lord = m.lord !== undefined && a.monsters.find(o => o.id === m.lord && o.hp > 0);
   if (lord && m.kind === "iceelf" && m.healT <= 0 && lord.hp < lord.max * 0.6 && Math.hypot(lord.x - m.x, lord.y - m.y) < 9) { m.healT = 12; const hp = Math.round(lord.max * 0.04); lord.hp = Math.min(lord.max, lord.hp + hp); say(a, lord.x, lord.y - 3, `+${hp} รักษาจักรพรรดิ!`, "#9fe8ff"); a.events.push({ type: "heal", x: lord.x, y: lord.y, size: 1.4 }); }
   if (m.wind > 0) return false;
-  const dx = tx - m.x, dy = ty - m.y, L = d || 0.01, spd = MONSTERS[m.kind].speed * (m.slow > 0 ? 0.5 : 1) * (m.legB ? SHARD.leg : 1);
+  const dx = tx - m.x, dy = ty - m.y, L = d || 0.01, spd = MONSTERS[m.kind].speed * (m.slow > 0 ? 0.5 : 1) * (m.legB ? SHARD.leg : 1) * (m.iceS > a.now ? BERG.slow : 1);
   if (d < 2.2 && m.dodgeT <= 0) { m.dodgeT = 4; moveBy(a, m, -dx / L * 2.6, -dy / L * 2.6); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.6 }); say(a, m.x, m.y - 1.8, "หลบ!", "#bfeaff"); return true; }
   if (d > SIGHT + 6) return false;
   const an = Math.atan2(-dy, -dx) + ((m.id % 3) - 1) * 0.9, want = 5, gx = tx + Math.cos(an) * want - m.x, gy = ty + Math.sin(an) * want - m.y, gl = Math.hypot(gx, gy);
@@ -2282,6 +2317,7 @@ export function update(a, dt, input) {
   if (input.rune) brCast(a);                                         // หินรูนบอส (ช่องปุ่ม r)
   if (input.trk >= 0 && input.trk < 3) trCast(a, input.trk);         // ทักษะฝึกฝนแบบกดใช้ (ช่องปุ่ม t0..t2)
   if (input.swap) swapWeapon(a);
+  if (a.shv) { const q = Math.min(dt, a.shv.t) * 0.5; for (let k = 0; k < 2; k++) moveBy(a, p, a.shv.x * q, a.shv.y * q); if ((a.shv.t -= dt) <= 0) a.shv = null; }
   for (let i = 0; i < a.seq.length; i++) { const q = a.seq[i]; if ((q.t -= dt * cs) > 0) continue; a.seq.splice(i--, 1); a.ctx = q.cx; q.f(); a.ctx = null; if (!a.hero) return; }   // จังหวะถัดไปของท่าต่อเนื่อง
   if (input.potion && SR(a, "kBlood")) { if (!(a.potSay > a.now)) { a.potSay = a.now + 2; say(a, p.x, p.y - 1.6, "สัญญาโลหิต: ใช้ยาฟื้นพลังไม่ได้", "#ff8a8a"); } }
   else if (input.potion && a.bag.potions > 0 && p.hp < maxHp(a, p) && instMod(a) !== "nopot") { a.bag.potions--; const amt = Math.round(maxHp(a, p) * (perk(a.sim.nations[p.nation], 60) ? 0.75 : 0.5) * M(a, p).potion); p.hp = Math.min(maxHp(a, p), p.hp + amt); say(a, p.x, p.y - 1.2, `+${amt}`, "#7dff9a"); a.events.push({ type: "heal", x: p.x, y: p.y }); }
@@ -2325,6 +2361,7 @@ export function update(a, dt, input) {
   // วงพลังค้างพื้น: พิษ พายุหิมะ ไฟ และฝนเพลิง
   for (let i = a.zones.length - 1; i >= 0; i--) {
     const z = a.zones[i]; z.life -= dt; z.tick -= dt; a.ctx = z.cx || null; a.zt = true; reveal(a, z.x, z.y, z.r, 2);      // วงพลังทุกชนิดเผยตัวมอนล่องหนที่อยู่ในวง
+    if (z.type === "berg") { bergTick(a, z, dt); a.ctx = null; a.zt = false; if (!a.hero) return; if (z.life <= 0) a.zones.splice(i, 1); continue; }
     if (z.bz && BK.zone(a, K, z, dt)) { a.ctx = null; a.zt = false; a.zones.splice(i, 1); continue; }   // วงของตำราเผ่า (book.js)
     if (z.tick <= 0) {
       z.tick = z.type === "meteor" ? 0.3 : 0.5;
@@ -2521,13 +2558,14 @@ export function update(a, dt, input) {
     if (m.kx || m.ky) { moveBy(a, m, m.kx * dt, m.ky * dt); m.kx *= 0.8; m.ky *= 0.8; if (Math.abs(m.kx) + Math.abs(m.ky) < 0.2) m.kx = m.ky = 0; }
     if (m.dot && m.hp > 0) { m.dot.t -= dt; m.dot.tk -= dt; if (m.dot.tk <= 0) { m.dot.tk = 1; a.proc = true; hit(a, m, m.dot.d, 0, 0); a.proc = false; } if (m.dot.t <= 0) m.dot = null; if (m.hp <= 0) continue; }   // ไฟ/พิษจากสกิลอาวุธ
     if (m.frozen > 0) { m.frozen -= dt; continue; }
+    if (m.psT > 0) { const q = Math.min(dt, m.psT) * 0.5; m.psT -= dt; moveBy(a, m, m.psx * q, m.psy * q); moveBy(a, m, m.psx * q, m.psy * q); }      // กระเด็นจากภูเขาน้ำแข็งถล่ม
     if (m.cc > 0) { m.cc -= dt; m.wind = 0; continue; }   // มึน ล้ม ลอย ตรึง
     if (sm && !m.wind) {                                 // เขตลึก: บางครั้งหลบท่าที่เห็นชัด (กระสุนช้า ชาร์จหันมาทางมัน ยืนในวงพลัง)
       if (m.ev > 0) { m.ev -= dt; const s = def.speed * 2.2 * dt; moveBy(a, m, m.evx * s, m.evy * s, true); m.dirX = m.evx < 0 ? -1 : 1; continue; }
       if (!(m.evT > a.now)) { m.evT = a.now + 0.25; if (dodgeFrom(a, m, p) && a.rand() < DODGE_P) { m.ev = 0.3; m.evT = a.now + DODGE_CD; if (a.texts.length < 30) say(a, m.x, m.y - 1.6, "หลบ!", "#d8e0ff"); } }
     }
     if (!m.fled && !m.elite && !b && !m.inst && m.kind === "goblin" && m.hp < m.max * 0.25) { m.fled = 1; m.fear = 1.6; say(a, m.x, m.y - 1.2, "หนี!", "#c8d0a0"); }      // ก็อบลินเลือดน้อยถอยไปตั้งหลัก
-    const spd = def.speed * (m.elite ? 1.15 : 1) * (m.slow > 0 ? 0.5 : 1) * (m.legB ? SHARD.leg : 1) * ((m.kind === "wolf" || m.kind === "hound") && d > 2 && d < 5 ? 1.45 : 1) * (m.fast ? 1.3 : 1);      // หมาป่าพุ่งเข้าใส่ตอนระยะกลาง
+    const spd = def.speed * (m.elite ? 1.15 : 1) * (m.slow > 0 ? 0.5 : 1) * (m.legB ? SHARD.leg : 1) * (m.iceS > a.now ? BERG.slow : 1) * ((m.kind === "wolf" || m.kind === "hound") && d > 2 && d < 5 ? 1.45 : 1) * (m.fast ? 1.3 : 1);      // หมาป่าพุ่งเข้าใส่ตอนระยะกลาง
     if (m.alert > 0) m.alert -= dt; if (m.slow > 0) m.slow -= dt;      // ช้าลงและตื่นตัวหมดเวลาได้จริง (เดิมอยู่หลังคอมเมนต์ เลยช้าถาวร)
     if (m.fear > 0) { m.fear -= dt; moveBy(a, m, -dx / d * spd * dt, -dy / d * spd * dt, !b); m.dirX = dx < 0 ? 1 : -1; continue; }
     if (blind && !(m.wind > 0)) { wanderM(a, m, def, dt); continue; }

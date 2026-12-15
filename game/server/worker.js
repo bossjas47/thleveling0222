@@ -433,17 +433,18 @@ export class World extends DurableObject {
       }
       case "duelList": { if (this.duels) for (const [id, d] of this.duels) if (d.state === "on") this.send(ws, { type: "duelLive", id, a: d.a, b: d.b }); return; }
       case "duelEnd": { this.duelOver(Math.floor(Number(m.id)), c.nation); return; }      // ฝ่ายที่ส่งมาคือผู้แพ้ (ล้มหรือยอมแพ้)
-      case "pvp": {                                  // ผู้เล่นโจมตีร่างของผู้เล่นอีกคน: ส่งต่อให้เครื่องของผู้ถูกตีตัดสิน
+      case "pvp": {
+        const brk = clamp(Math.floor(Number(m.brk) || 0), 0, 5), ice = m.ice ? 1 : 0, kb = Array.isArray(m.kb) && Number.isFinite(m.kb[0]) && Number.isFinite(m.kb[1]) ? [clamp(m.kb[0], -20, 20), clamp(m.kb[1], -20, 20)] : undefined;                                  // ผู้เล่นโจมตีร่างของผู้เล่นอีกคน: ส่งต่อให้เครื่องของผู้ถูกตีตัดสิน
         const du = this.duels && [...this.duels.entries()].find(([, d]) => d.state === "on" && (d.a === c.nation || d.b === c.nation));
         if (du) { const foe = du[1].a === c.nation ? du[1].b : du[1].a, now = Date.now(); if (now - (c.pvpAt || 0) < 60) return; c.pvpAt = now;
-          const dmg = clamp(Number(m.dmg) || 0, 1, 1e8), brk = clamp(Math.floor(Number(m.brk) || 0), 0, 5); for (const [o, oc] of this.conns) if (oc.nation === foe) this.send(o, { type: "pvp", dmg, brk, by: c.name, duel: du[0] }); return; }
+          const dmg = clamp(Number(m.dmg) || 0, 1, 1e8); for (const [o, oc] of this.conns) if (oc.nation === foe) this.send(o, { type: "pvp", dmg, brk, kb, ice, by: c.name, duel: du[0] }); return; }
         const me = c.nation >= 0 && !c.cave && this.heroOf(c.nation); if (!me) return;     // คนตีอยู่ในถ้ำ: พิกัดในถ้ำไม่ใช่พิกัดโลก ตีคนข้างนอกไม่ได้
         const p = this.sim.people.find(q => q.id === m.to && q.controlled && q.alive), now = Date.now();
         if (!p || p.nation === c.nation || allied(this.sim, c.nation, p.nation)) return;
         if (Math.hypot(me.x - p.x, me.y - p.y) > 16 || now - (c.pvpAt || 0) < 60) return;   // ต้องอยู่ใกล้กันจริง และไม่ส่งรัวเกินไป
         for (const oc of this.conns.values()) if (oc.nation === p.nation && oc.cave) return;   // เป้าอยู่ในถ้ำ: ไม่โดน
         c.pvpAt = now; const dmg = clamp(Number(m.dmg) || 0, 1, 60 + 30 * (me.lvl || 1));
-        for (const [o, oc] of this.conns) if (oc.nation === p.nation) this.send(o, { type: "pvp", dmg, brk: clamp(Math.floor(Number(m.brk) || 0), 0, 5), by: c.name, x: +me.x.toFixed(1), y: +me.y.toFixed(1) });
+        for (const [o, oc] of this.conns) if (oc.nation === p.nation) this.send(o, { type: "pvp", dmg, brk, kb, ice, by: c.name, x: +me.x.toFixed(1), y: +me.y.toFixed(1) });
         return;
       }
       case "save": {                                 // กระเป๋าและกองทัพของผู้เล่น เก็บไว้ให้ตอนกลับมา
