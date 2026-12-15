@@ -826,6 +826,8 @@ function drawZones() {
       for (let j = 0; j < 14; j++) { let an = j * 0.449 + ((j * 7) % 5) * 0.11, r0 = rx * 0.06; ctx.moveTo(X + Math.cos(an) * r0, Y + Math.sin(an) * r0); for (let q = 1; q <= 5; q++) { an += (((j * 13 + q * 29) % 11) - 5) * 0.035; const r1 = rx * (0.06 + 0.185 * q); ctx.lineTo(X + Math.cos(an) * r1, Y + Math.sin(an) * r1); } }
       ctx.stroke(); ctx.strokeStyle = `rgba(190,235,255,${0.8 * fa})`; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(X, Y, rx, 0, 6.283); ctx.stroke(); ctx.restore();
       ctx.fillStyle = "#ffffff"; for (let j = 0; j < 46; j++) { const an = j * 2.399, rr = Math.sqrt((j + 0.5) / 46), tw = Math.sin(tt * 3 + j * 1.7); if (tw < 0.2) continue; ctx.globalAlpha = fa * (tw - 0.2); const pz = Math.max(2, Math.round(2 * dpr)); ctx.fillRect(Math.round(X + Math.cos(an) * rr * rx), Math.round(Y + Math.sin(an) * rr * ry), pz, pz); }
+      for (let j = 0; j < 22; j++) { const ph = (tt * 0.16 + j * 0.37) % 1, an = j * 2.399, rr = Math.sqrt((j + 0.5) / 22) * 0.9, mx = X + Math.cos(an) * rr * rx + Math.sin(tt * 0.7 + j) * s * 0.4, my = Y + Math.sin(an) * rr * ry - ph * s * 2.6, mr = s * (1.2 + ph * 1.6);      // ไอเย็นลอยขึ้นจากลานน้ำแข็ง
+        const mg = ctx.createRadialGradient(mx, my, 0, mx, my, mr); mg.addColorStop(0, `rgba(225,246,255,${Math.min(0.7, 0.3 * fa * (1 + 1.6 * Math.max(0, 1 - (z.max - 1.2 - z.life) / 3.5))) * Math.sin(ph * 3.1416)})`); mg.addColorStop(1, "rgba(225,246,255,0)"); ctx.fillStyle = mg; ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2); }
       ctx.globalAlpha = 1; continue;
     }
     const a = Math.min(1, z.life / 1.5) * (0.2 + 0.06 * Math.sin(performance.now() / 180));
