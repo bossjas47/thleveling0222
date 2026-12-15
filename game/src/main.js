@@ -1019,7 +1019,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -1697,9 +1697,9 @@ function drawShotsAndTexts() {
   juice.draw(ctx, cam, cv.width, cv.height);
   for (const sh of act.shots) {
     const im = hart.shots[sh.kind] || hart.shots.bow, q = sh.big ? 1.9 : 1;
-    if (sh.kind === "shard") {                        // ลิ่มน้ำแข็ง: ก้อนผลึก pixelfx ต่อก้อน (ก่อตัวหลังผู้ร่าย แล้วพุ่งทิ้งหางน้ำแข็ง) วาดตามทิศจริง ไม่หมุนภาพ
+    if (sh.kind === "shard" || sh.kind === "fspear") {                        // ลิ่มน้ำแข็ง: ก้อนผลึก pixelfx ต่อก้อน (ก่อตัวหลังผู้ร่าย แล้วพุ่งทิ้งหางน้ำแข็ง) วาดตามทิศจริง ไม่หมุนภาพ
       let L = shardFx.get(sh); const now = performance.now();
-      if (!L) { L = fxl.shard({ age: 0, fly: 0, ang: sh.ang, wait: 1, i: shardFx.n = (shardFx.n || 0) + 1 }); L.at = now; shardFx.set(sh, L); }
+      if (!L) { const ctl = { age: 0, fly: 0, ang: sh.ang || 0, wait: 1, i: shardFx.n = (shardFx.n || 0) + 1, big: sh.big ? 1 : 0 }; L = sh.kind === "fspear" ? fxl.fspear(ctl) : fxl.shard(ctl); L.at = now; shardFx.set(sh, L); }
       const c = L.fx.options.ctl, held = sh.hold > 0; c.age = held ? sh.h0 - sh.hold + 0.001 : 1; c.wait = held ? sh.hold : 0; c.fly = held ? 0 : 1; c.ang = held ? sh.ang : Math.atan2(sh.vy, sh.vx);
       L.tick(Math.min(0.05, (now - L.at) / 1000), 1000); L.at = now;
       ctx.drawImage(L.canvas, Math.round(cam.x + sh.x * s - L.ox * k), Math.round(cam.y + sh.y * s - L.oy * k), L.w * k, L.h * k); continue;

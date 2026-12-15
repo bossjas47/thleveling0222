@@ -15,6 +15,14 @@ export const HEAT_MAX = 100, HEAT_HOT = 70, HEAT_K = 1.25, MELT_T = 3, MELT_HP =
 export const HEAT_GAIN = { S: 8, M: 12, L: 16, U: 20, bellows: 30, vent: 0 };
 export const BURN_MP = 0.03, FIRE_DR = 0.15, BELLOWS_MP = 0.15, BRAND_T = 8, BRAND_K = 1.5, LAVA_T = 15, LAVA_DR = 0.2;   // คืนมานาเมื่อศัตรูติดไฟตาย · ยืนบนไฟลดดาเมจ · สูบลม · ตีตรา · ร่างลาวา
 const HAMMER_K = 2.6, HAMMER_Z = 0.35, WALL_K = 0.5, WALL_BURN = 0.2, VENT_0 = 0.5, VENT_K = 0.03, BRAND_HIT = 1, BRAND_BOOM = 2, BRAND_R = 3, LAVA_BOOM = 2, LAVA_DPS = 0.4, LAVA_BURN = 0.25;   // ตัวคูณพลังสกิลของท่าใหม่
+// อสูรเพลิง (รีเวิร์กสายจอมเวทไฟ): หอกเพลิง ห่าหอกเพลิง คุกเพลิง ฝนเพลิง มังกรเพลิงสวรรค์ · ค่าที่ปรับบ่อยรวมไว้ตรงนี้
+export const FIRE = {
+  spear: { range: 12, speed: 30, k: 2.4 },
+  volley: { n: 6, range: 12, k: 0.8, form: 0.45, gap: 0.08, slot: [[0.6, -1.7], [1.0, -1.05], [1.25, -0.35], [1.25, 0.35], [1.0, 1.05], [0.6, 1.7]], order: [4, 2, 0, 1, 3, 5] },
+  prison: { range: 10, r: 3, t: 4, hit: 1, dps: 0.6 },
+  rain: { range: 14, r: 5, t: 5, k: 0.9, land: 3, landT: 6, landK: 0.25 },
+  dragon: { len: 16, w: 2.5, k: 4, speed: 40, boom: 4, boomK: 3, land: 3, landT: 5, landK: 0.4, push: 9 },
+};
 const BUG = "#9be04a";                                                                     // สีแมลงฝ่ายเรา (ปรสิต ไข่รัง ราชินี)
 const idOf = a => (a.hero && PATHS[a.hero.nation] ? PATHS[a.hero.nation].id : "");
 const dist = (o, q) => Math.hypot(o.x - q.x, o.y - q.y);
@@ -242,6 +250,45 @@ const CAST = {
     if (!n) return c.fail("ไม่มีศัตรูในระยะ");
     c.ev("roar", p.x, p.y, 9); c.ev("quake", p.x, p.y, 5);
   },
+  /* ---------- อสูรเพลิง (สายจอมเวทไฟ) ---------- */
+  fspear(a, K, c) {                                     // หอกเพลิง: หอกไฟพุ่งตรง ทะลุทุกตัว (ติดไฟจากสถานะประจำสาย)
+    const S = FIRE.spear, p = c.p, t = c.tgt && dist(c.tgt, p) < S.range ? c.tgt : null, dir = t ? Math.atan2(t.y - p.y, t.x - p.x) : c.dir, ux = Math.cos(dir), uy = Math.sin(dir);
+    a.shots.push({ x: p.x + ux * 0.6, y: p.y - 0.4 + uy * 0.6, vx: ux * S.speed, vy: uy * S.speed, life: S.range / S.speed, dmg: c.base * S.k, splash: 0, kind: "fspear", big: 1, pierce: new Set(), cx: a.ctx, hfx: "fhit", hfs: 1 });
+    c.ev("fcast", p.x + ux * 0.5, p.y - 0.4 + uy * 0.5, 1, dir);
+  },
+  fbarrage(a, K, c) {                                   // ห่าหอกเพลิง: หอก 6 เล่มลอยหลังตัว แล้วยิงทีละเล่ม ไล่ศัตรูในระยะเรียงตามความใกล้ (วนซ้ำถ้าศัตรูน้อยกว่าหอก)
+    const V = FIRE.volley, p = c.p, fx = c.fx, fy = c.fy, ts = c.foes(V.range).sort((x, y) => dist(x, p) - dist(y, p));
+    for (let k = 0; k < V.n; k++) {
+      const [b, l] = V.slot[k], ox = -fx * b - fy * l, oy = -fy * b + fx * l, o = V.order[k], tg = ts.length ? ts[o % ts.length] : null, h = V.form + o * V.gap;
+      a.shots.push({ x: p.x + ox, y: p.y - 0.4 + oy, vx: 0, vy: 0, life: 9, dmg: c.base * V.k, splash: 0, kind: "fspear", hold: h, h0: h, ox, oy, ang: c.dir, tg, tx: p.x + fx * V.range, ty: p.y - 0.4 + fy * V.range, cx: a.ctx, hfx: "fhit", hfs: 0.7 });
+    }
+    c.ev("fhalo", p.x - fx * 0.9, p.y - 0.9, 1);
+  },
+  fprison(a, K, c) {                                    // คุกเพลิง: กำแพงไฟวงกลมรอบเป้า ศัตรูในวงหนีไม่ได้ (ดู ZONE.prison) ไฟเผาทุกวินาที
+    const Q = FIRE.prison, p = c.p, t = K.nearest(a, Q.range) || c.tgt, x = t ? t.x : p.x + c.fx * 4, y = t ? t.y : p.y + c.fy * 4, r = Q.r * c.rk;
+    const ids = a.monsters.filter(m => m.hp > 0 && !m.pyl && Math.hypot(m.x - x, m.y - y) < r && !(K.isBoss(m) || iceBig(m)));
+    K.sweep(a, x, y, Q.r, c.base * Q.hit);
+    c.zone("fire", x, y, r, Q.t, c.base * Q.dps, { bz: "prison", ids, cx: a.ctx });
+    a.events.push({ type: "fprison", x, y, size: 1, o: { r: r * 16, t: Q.t } }); K.say(a, x, y - r - 0.6, "คุกเพลิง!", "#ffb070");
+  },
+  frain(a, K, c) {                                      // ฝนเพลิง: วงลูกไฟตก (ใช้วง meteor) แล้วทิ้งพื้นไฟลุก
+    const R = FIRE.rain, p = c.p, t = K.nearest(a, R.range) || c.tgt, x = t ? t.x : p.x + c.fx * 5, y = t ? t.y : p.y + c.fy * 5;
+    c.zone("meteor", x, y, R.r, R.t, c.base * R.k, { cx: a.ctx });
+    c.zone("fire", x, y, R.land, R.landT, c.base * R.landK);
+    K.scorch(a, x, y, R.r, c.base * 2); c.ev("frain", x, y, R.r); c.ev("firestorm", x, y, 2.5);
+  },
+  fdragon(a, K, c) {                                    // มังกรเพลิงสวรรค์: มังกรไฟพุ่งเป็นแนวยาว 16 ช่อง ตัวที่โดนกระเด็นออกข้าง ปลายทางระเบิดวงใหญ่
+    const D = FIRE.dragon, p = c.p, t = c.tgt && dist(c.tgt, p) < D.len ? c.tgt : null, dir = t ? Math.atan2(t.y - p.y, t.x - p.x) : c.dir, ux = Math.cos(dir), uy = Math.sin(dir), cx = a.ctx;
+    const hitS = new Set(), seg = 2, n = Math.round(D.len / seg), base = c.base, w = D.w * c.rk;
+    for (let k = 1; k <= n; k++) a.seq.push({ t: k * seg / D.speed, cx, f: () => {
+      const sx = p.x + ux * k * seg, sy = p.y + uy * k * seg;
+      for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl || hitS.has(m)) continue; const dx = m.x - sx, dy = m.y - sy; if (Math.hypot(dx, dy) > w) continue;
+        hitS.add(m); const side = Math.sign(dx * -uy + dy * ux) || 1; K.hit(a, m, base * D.k, -uy * side, ux * side);
+        if (m.hp > 0 && !m.pvp && !(m.inst || m.beast || K.isBoss(m))) { m.kx = -uy * side * D.push; m.ky = ux * side * D.push; } }
+      if (k === n) { K.sweep(a, sx, sy, D.boom, base * D.boomK); a.zones.push({ type: "fire", x: sx, y: sy, r: D.land, life: D.landT, max: D.landT, dps: base * D.landK, tick: 0 }); K.scorch(a, sx, sy, D.boom, base * 3); a.events.push({ type: "firestorm", x: sx, y: sy, size: D.boom }); a.events.push({ type: "form", x: sx, y: sy, size: 2 }); }
+    } });
+    a.events.push({ type: "fdragon", x: p.x, y: p.y - 0.6, size: 1, ang: dir, o: { len: D.len * 16 } }); K.say(a, p.x, p.y - 2.8, "มังกรเพลิงสวรรค์!", "#ff7a3c");
+  },
   /* ---------- อสูรเพลิง ---------- */
   hammer(a, K, c) {                                     // ค้อนเตาหลอม: ดาเมจกายภาพ (คิดจากค่าพลังแทนสติปัญญา) ทุบวงหน้า กระเด็น ทิ้งเหล็กหลอม 4 วิ
     const p = c.p, pw = c.base * K.power(a, p, 1) / Math.max(1e-9, K.power(a, p, (NAT_PH[p.nation] || [1])[0])), x = p.x + c.fx * 1.4, y = p.y + c.fy * 1.4;
@@ -278,6 +325,11 @@ export const cast = (a, K, c, type) => { const f = CAST[type || c.sk.type]; retu
 
 /* ---------- วงพลังของตำรา (z.bz): ทำงานทุกเฟรมก่อนวงทำดาเมจ · คืน true = ลบวงทิ้ง ---------- */
 const ZONE = {
+  prison(a, K, z) {                                     // คุกเพลิง: ศัตรูที่ติดอยู่ในวงตอนร่ายเดินออกไม่ได้ (ดันกลับเข้าขอบใน) · ตัวที่เดินเข้ามาทีหลังก็ออกไม่ได้
+    for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl || m.pvp) continue; const dx = m.x - z.x, dy = m.y - z.y, d = Math.hypot(dx, dy);
+      if (d < z.r - 0.5 && !(K.isBoss(m) || iceBig(m)) && !z.ids.includes(m)) z.ids.push(m);
+      if (d > z.r - 0.4 && z.ids.includes(m)) { const q = (z.r - 0.4) / (d || 1); m.x = z.x + dx * q; m.y = z.y + dy * q; m.kx = 0; m.ky = 0; } }
+  },
   fog(a, K, z, dt) {                                    // หมอกสุสาน: ทหารกระดูกฟื้นเลือด · ศัตรูฟื้นเลือดไม่ได้
     for (const u of a.allies) if (undead(u) && u.hp < u.max && dist(u, z) < z.r) u.hp = Math.min(u.max, u.hp + u.max * 0.04 * dt);
     for (const m of a.monsters) if (live(m) && dist(m, z) < z.r) { if (m.fogT > a.now && m.hp > m.fogHp) m.hp = m.fogHp; m.fogHp = m.hp; m.fogT = a.now + 0.25; }

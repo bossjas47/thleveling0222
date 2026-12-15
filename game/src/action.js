@@ -85,7 +85,7 @@ const SO = a => soulFx(H(a.bag)), SK = (a, k) => 1 + (SO(a)[k] || 0) / 100;   //
 const SR = (a, id) => Math.max(0, Math.min(5, SO(a).r[id] | 0));                       // ขั้นของจุดในผัง
 const BLD = (a, id, n) => !!a.hero && PATHS[a.hero.nation].id === id && SO(a).core >= n;   // แก่นสายเลือดของเผ่าตัวเองถึงขั้น n
 const BLOOD_SK = { boom: ["necro", 2, 1.25], miasma: ["plague", 2, 1.2], lance: ["ice", 2, 1.2], breath: ["dragon", 3, 1.25], dfire: ["dragon", 3, 1.25] };
-const BLOOD_DOT = { plague: ["miasma", "pandemic", "parasite", "dart"], fire: ["fireball", "flame", "meteor"] };
+const BLOOD_DOT = { plague: ["miasma", "pandemic", "parasite", "dart"], fire: ["fireball", "flame", "meteor", "fspear", "fbarrage", "fprison", "frain", "fdragon"] };
 const bloodSk = (a, type) => { const id = PATHS[a.hero.nation].id, c = SO(a).core, b = BLOOD_SK[type]; return (b && b[0] === id && c >= b[1] ? b[2] : 1) * (c >= 1 && BLOOD_DOT[id] && BLOOD_DOT[id].includes(type) ? 1.15 : 1); };
 const rz = a => 1 + 0.15 * SR(a, "rouse");                                              // ตื่นพลังชาร์จไว
 const upRank = (a, q) => { const l = SR(a, "luck"); return l && q < 5 && a.rand() < 0.03 * l ? q + 1 : q; };
@@ -1085,7 +1085,7 @@ function freeze(m, t) { if (m.pvp || m.pyl) return; m.frozen = Math.max(m.frozen
 // ชุดเครื่องมือที่ส่งให้ตำราเผ่า (book.js) ใช้สร้างผลของท่าใหม่โดยไม่ต้องแก้ไฟล์นี้
 const isBoss = m => !!(m.inst || BOSSY[m.kind] || (m.beast && (m.beast.world || m.beast.dg !== undefined)));
 const TS = { hit, sweep, say, nearest, moveBy, walkable, power, maxHp, addAlly, freeze, M, boss: m => isBoss(m), dual: a => dualPair(a) };   // เครื่องมือของชุดท่าดาบ (sword.js)
-const K = { hit, sweep, addAlly, recruit, fieldUnit, freeze, say, nearest, moveBy, walkable, power, maxHp, isBoss, sumLeft, formOpen };
+const K = { hit, sweep, addAlly, recruit, fieldUnit, freeze, say, nearest, moveBy, walkable, power, maxHp, isBoss, sumLeft, formOpen, scorch };
 // สถานะจากสกิล (หน้าต่างคอมโบ ST_TIME วินาที) · cc = ขยับไม่ได้ (บอส 40% · มีช่วงกันติดซ้ำ · ไม่ใช้กับผู้เล่น)
 function setSt(a, m, cx, dmg) {
   const dK = 1 + SF(a).dur, s = m.st; if (s && s.id === cx.id) s.t = ST_TIME * dK; else m.st = { k: cx.st, t: ST_TIME * dK, id: cx.id, fin: 0 };
@@ -2413,13 +2413,14 @@ export function update(a, dt, input) {
     let m = null;
     for (const q of a.monsters) if (q.hp > 0 && !(s.pierce && s.pierce.has(q)) && Math.hypot(q.x - s.x, q.y - 0.4 - s.y) < (s.pierce ? 0.9 : 0.65)) { m = q; break; }
     a.ctx = s.cx || null;
-    if (m && s.pierce) { s.pierce.add(m); const v = Math.hypot(s.vx, s.vy) || 1; hit(a, m, s.dmg, s.vx / v, s.vy / v); if (s.freeze) { freeze(m, s.freeze); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); } if (s.boom) { sweep(a, m.x, m.y, s.boom, s.dmg * 0.6); a.events.push({ type: "blast", x: m.x, y: m.y, size: s.boom }); } if (s.heal && a.hero) { const mh = maxHp(a, a.hero); a.hero.hp = Math.min(mh, a.hero.hp + Math.round(mh * s.heal)); } m = null; }
+    if (m && s.pierce) { s.pierce.add(m); const v = Math.hypot(s.vx, s.vy) || 1; hit(a, m, s.dmg, s.vx / v, s.vy / v); if (s.hfx) a.events.push({ type: s.hfx, x: m.x, y: m.y - 0.5, size: s.hfs || 1, ang: Math.atan2(s.vy, s.vx) }); if (s.freeze) { freeze(m, s.freeze); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); } if (s.boom) { sweep(a, m.x, m.y, s.boom, s.dmg * 0.6); a.events.push({ type: "blast", x: m.x, y: m.y, size: s.boom }); } if (s.heal && a.hero) { const mh = maxHp(a, a.hero); a.hero.hp = Math.min(mh, a.hero.hp + Math.round(mh * s.heal)); } m = null; }
     if (m) {
       const d = Math.hypot(s.vx, s.vy); if (s.ba) { atkRefund(a, s.ba); s.ba = 0; }
       if (s.stun) { freeze(m, s.stun); a.zones.push({ type: "toxic", x: m.x, y: m.y, r: 1.4, life: 5, max: 5, dps: s.poison || 0, tick: 0 }); a.events.push({ type: "poison", x: m.x, y: m.y, size: 1.4 }); }
       if (s.burn) a.zones.push({ type: "fire", x: m.x, y: m.y, r: 2, life: 4, max: 4, dps: s.burn, tick: 0 });
       if (s.splash) { sweep(a, m.x, m.y, s.splash, s.dmg); a.events.push({ type: "blast", x: m.x, y: m.y, size: s.splash }); } else hit(a, m, s.dmg, s.vx / d, s.vy / d);
       if (s.brk) { boneBreak(a, m, s.brk); a.events.push({ type: "shardhit", x: m.x, y: m.y - 0.5, size: 1 }); }
+      if (s.hfx) a.events.push({ type: s.hfx, x: m.x, y: m.y - 0.5, size: s.hfs || 1, ang: Math.atan2(s.vy, s.vx) });
     }
     else if (s.brk && s.life <= 0) a.events.push({ type: "shardhit", x: s.x, y: s.y, size: 1 });
     a.ctx = null;

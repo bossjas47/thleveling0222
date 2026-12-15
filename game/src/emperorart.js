@@ -117,7 +117,7 @@ const PATH = [
   { coat: ["#1a1410", "#30261c", "#4a3a2a"], acc: "#c8902e", shirt: ["#8a6a48", "#5e4630"], hair: ["#24160c", "#44281a", "#6e4428"], eye: "#ffb028", skin: "#ffb878", crown: ["#7a4a18", "#c8902e", "#f0c24a", "#ffffff"], fur: ["#6a5038", "#a07c56", "#cba478"], extra: "fur" },
   { coat: ["#1c2210", "#34401c", "#52622c"], acc: "#9ae030", shirt: ["#4a4e32", "#34382a"], hair: ["#10140c", "#1e2818", "#384a2c"], eye: "#c8ff3a", skin: "#f0d8a0", crown: ["#1a2010", "#3a4a20", "#9ae030", "#d8ff6a"], extra: "wing" },
   { coat: ["#8aa0bc", "#c8dcf0", "#f4faff"], acc: "#4ab8e8", shirt: ["#24365a", "#182644"], hair: ["#8a96aa", "#c8d0de", "#f4f8ff"], eye: "#6ff0ff", skin: "#f2e0d4", crown: ["#4a8ab8", "#9ad8f4", "#ffffff", "#6ff0ff"] },
-  { coat: ["#060608", "#121218", "#2a2a34"], acc: "#ff4a1a", ember: true, shirt: ["#4a1810", "#30100c"], hair: ["#160a08", "#36120c", "#7a2416"], eye: "#ff5a10", skin: "#ffc48a", crown: ["#8a5010", "#f0b030", "#fff0a0", "#ff6a1a"] },
+  { coat: ["#16161c", "#2a2a34", "#44444f"], acc: "#c8862e", suit: true, shirt: ["#ece6da", "#b8201a"], hair: ["#e8401a", "#ff5020", "#ff7a3a"], eye: "#ff7a1a", skin: "#ffc48a", crown: ["#8a5010", "#f0b030", "#fff0a0", "#ff5a10"] },   // ไฟ: จอมเวทในสูทลายทาง ผมแดงแสกปรกตา เนคไทแดง แหวนทอง
   { coat: ["#3a0a10", "#6a1420", "#9a2430"], acc: "#f0c24a", shirt: ["#16100e", "#0c0808"], hair: ["#120c0a", "#2a1c16", "#4a3428"], eye: "#ffd84a", skin: "#ffc48a", crown: ["#8a6010", "#f0c24a", "#fff2b0", "#e8281e"], extra: "pauldron" },
 ];
 
@@ -133,11 +133,16 @@ function leg(p, x0, hx, fx, top, pant, boot) {
   p.rect(x0 + fx, 30, 3, 2, boot); p.px(x0 + at(26), 26, mix(boot, WHITE, 0.3)); p.px(x0 + fx, 30, mix(boot, WHITE, 0.15));
 }
 
+// สูทลายทาง (สายไฟ): โค้ตกลางทุก 3 คอลัมน์เป็นเส้นลาย P · มือมีแหวนทอง · ผมหน้าม้าแสกปรกตาข้างไกล
+const pin = rows => rows.map(r => [...r].map((ch, x) => ((ch === "C" || ch === "c") && x % 3 === 1 ? "P" : ch)).join(""));
+const SUIT = { BODY: { M: pin(BODY.M).map((r, j) => (j === 10 ? r.replace("s", "G") : r)), F: pin(BODY.F).map((r, j) => (j === 10 ? r.replace("s", "G") : r)) }, SKIRT: { M: pin(SKIRT.M), F: pin(SKIRT.F) } };
+const FRINGE = { M: ["", "", "", "", "", "............hHHo........", "............hHHo........", ".............ho........."], F: ["", "", "", "", "", "............hHHo........", "............hHHo........", ".............hHo........"] };
 function emperorSheet(sex, i) {
   const P = PATH[i], { w, h } = EMP, coat = P.coat.map(hex), hair = P.hair.map(hex), cr = P.crown.map(hex), skin = mix(hex(P.skin), hex("#e8d0c0"), 0.5), eye = hex(P.eye);
   const pal = { o: K, h: hair[0], H: hair[1], L: hair[2], S: skin, s: mix(skin, K, 0.22), k: mix(K, eye, 0.15), E: eye, c: coat[0], C: coat[1], D: coat[2],
     A: mix(hex(P.acc), coat[1], 0.45), a: hex(P.acc), I: hex(P.shirt[0]), i: hex(P.shirt[1]), B: hex("#2a1c14"), G: hex("#f0c24a"), g: cr[0], W: cr[2], J: cr[3], lit: { E: 0.4, a: P.ember ? 0.5 : 0, A: P.ember ? 0.25 : 0 } };
-  const fur = (P.fur || []).map(hex), cpal = { ...pal, G: cr[1], f: fur[0], F: fur[1], U: fur[2], lit: { J: 0.3 } }, pant = hex("#3a3846"), boot = hex("#221e28");
+  pal.P = mix(coat[1], WHITE, 0.4); const BD = P.suit ? SUIT.BODY : BODY, SK = P.suit ? SUIT.SKIRT : SKIRT;
+  const fur = (P.fur || []).map(hex), cpal = { ...pal, G: cr[1], f: fur[0], F: fur[1], U: fur[2], lit: { J: 0.3 } }, pant = hex(P.suit ? "#24242c" : "#3a3846"), boot = hex(P.suit ? "#3a1e14" : "#221e28");
   return paint(w * 3, h, p => {
     for (let f = 0; f < 3; f++) {
       const ox = f * w, y = f === 1 ? -1 : 0, st = [[0, 0], [2, -2], [-2, 2]][f], sw = [0, -1, 1][f];
@@ -145,14 +150,15 @@ function emperorSheet(sex, i) {
       leg(p, ox, 13, 13 + st[1], 16 + y, mix(pant, K, 0.35), mix(boot, K, 0.3));      // ขาไกล
       leg(p, ox, 10, 10 + st[0], 16 + y, pant, boot);                                 // ขาใกล้
       if (sex === "F") stamp(p, HEAD.F.slice(11), ox + Math.min(0, sw), 11 + y, pal);   // ผมยาวด้านหลัง
-      stamp(p, SKIRT[sex], ox, 16 + y, pal, j => Math.round(sw * j / 8));
+      stamp(p, SK[sex], ox, 16 + y, pal, j => Math.round(sw * j / 8));
       if (P.smoke) for (let x = 4; x < 20; x++) {                                     // ชายโค้ตขาดรุ่งริ่งเป็นควัน
         const hx = ox + x + sw, d = (x * 7 + f * 3) % 5;
         if (d < 2) { p.px(hx, 25 + y, coat[0]); p.px(hx, 26 + y, K); }
         p.blend(hx, 26 + y + (d % 2), hex("#3a2a6a"), 0.25);
       }
-      stamp(p, BODY[sex], ox, 8 + y, pal);
+      stamp(p, BD[sex], ox, 8 + y, pal);
       stamp(p, HEAD[sex].slice(0, 11), ox, y, pal);
+      if (P.suit) stamp(p, FRINGE[sex], ox, y, pal);
       stamp(p, CROWN[i], ox + 7, y, cpal);
       if (P.extra) stamp(p, EXTRA[P.extra], ox, 8 + y, cpal);
     }

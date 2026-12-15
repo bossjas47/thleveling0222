@@ -43,6 +43,7 @@ import * as smokeBomb from "../vendor/pixelfx/fx/explosions/smoke-bomb.js";
 
 import * as SWX from "./swordfx.js";
 import { shard as iceShard, shardHalo, shardHit, berg, iceRing } from "./icevolley.js";
+import { spear as fireSpear, fhit, fcast, fhalo, fprison, frain, fdragon } from "./firefx.js";
 
 const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffe066", "#fff6c4", "#ffffff"];
 
@@ -62,6 +63,10 @@ const ACTION = {
   // ภูเขาน้ำแข็งถล่ม: ภาพ 10 พิกเซลต่อช่อง รัศมีวง 150 พิกเซล = size ช่อง (15)
   berg: { mod: berg, lift: 0, fps: 30, k: 0.194 },
   // ลิ่มน้ำแข็ง: วงไอเย็นตอนก่อตัว และแตกกระจายที่เป้า (size 1 = พิกเซลเอฟเฟกต์เท่าพิกเซลตัวละคร)
+  // อสูรเพลิง สายจอมเวทไฟ: 1 พิกเซลเอฟเฟกต์ = 1 พิกเซลเกมที่ size 1 · ฝนเพลิง วงเวทรัศมี 40 พิกเซล = size ช่อง
+  fhit: { mod: fhit, lift: 0, fps: 30, k: 1.82 }, fcast: { mod: fcast, lift: 0, fps: 30, k: 1.82 }, fhalo: { mod: fhalo, lift: 0, fps: 30, k: 1.82 },
+  fprison: { mod: fprison, lift: 0, fps: 30, k: 1.82 }, frain: { mod: frain, lift: 0, fps: 30, k: 0.727 },
+  fdragon: { mod: fdragon, lift: 0, fps: 30, k: 1.82, flipY: true },
   shardhalo: { mod: shardHalo, lift: 0, fps: 30, k: 1.82 }, shardhit: { mod: shardHit, lift: 0, fps: 30, k: 1.82 },
   frost: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0e2a4a", "#2a6a9a", "#5aa8d8", "#a4d8f4", "#f0fbff"] } },
   // อุกกาบาตไฟพุ่งจากซ้ายบนลงจุดนั้น วงกระแทกรัศมี ≈ size
@@ -240,7 +245,8 @@ export function createFxLayer() {
       if (!shade.beds) { shade.beds = SHADE_BED.map(d => new Live(d.mod, d.opts)); shade.wisp = new Live(SHADE_WISP.mod, SHADE_WISP.opts); }
       shade.used = true; return shade;
     },
-    shard(ctl) { return new Live(iceShard, { ctl }); },      // ก้อนน้ำแข็งของลิ่มน้ำแข็ง 1 ก้อน ตัวเกมคุมผ่าน ctl แล้วเรียก tick เอง
+    shard(ctl) { return new Live(iceShard, { ctl }); },
+    fspear(ctl) { return new Live(fireSpear, { ctl }); },      // หอกไฟของหอกเพลิง/ห่าหอกเพลิง คุมผ่าน ctl แบบเดียวกับลิ่มน้ำแข็ง      // ก้อนน้ำแข็งของลิ่มน้ำแข็ง 1 ก้อน ตัวเกมคุมผ่าน ctl แล้วเรียก tick เอง
     blaze() { return fire; },
     // ลูปที่ใช้ร่วมกัน (ดาบปักพื้น · สายฟ้าอัมพาต): คืน Live ที่เดินเองตอน tick ถ้าถูกเรียกในเฟรมนั้น
     loop(key) { const L = loops[key] || (loops[key] = { live: new Live(SWX[key]), used: false }); L.used = true; return L.live; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ

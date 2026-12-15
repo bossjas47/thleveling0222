@@ -380,7 +380,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
   const n = 5, P = PATHS[n], at = type => SK.BOOK[P.skills.findIndex(d => d.type === type)];
   ok(P.id === "fire" && P.skills.length === 4 && P.ults && P.ults.length === 1 && P.book && P.book.v >= 1 && P.book.mana && P.book.pas && P.book.sig, "อสูรเพลิง: ตำราต้องมี 4 ท่า อัลติ 1 ทาง ทางคืนมานาและติดตัว");
   for (const d of [...P.skills, ...P.ults]) ok(TIERS.includes(d.tier) && d.cd > 0 && d.name && d.desc && d.tag && !d.mp, `อสูรเพลิง ${d.name}: ต้องมีขั้นราคามานา เวลาพัก ป้าย และไม่มีค่ามานาแบบเก่า`);
-  ok(P.ults.every(d => d.tier === "U") && P.ults[0].type === "meteor" && P.ults[0].from === 3 && P.ults[0].cd === 60 && P.skills[2].type === "firesol", "พายุไฟจากฟ้าต้องย้ายไปเป็นอัลติแรก ทหารไฟอยู่ช่องเดิม");
+  ok(P.ults.every(d => d.tier === "U") && P.ults[0].type === "fdragon" && P.ults[0].from === 3 && P.skills.map(d => d.type).join() === "fspear,fbarrage,fprison,frain", "อสูรเพลิง: ชุดจอมเวทไฟ หอก ห่าหอก คุก ฝน และอัลติมังกรเพลิง (ย้ายดาวจากช่อง 3)");
   ok(SK.slotsOf(n).join() === "0,1,2,3,9,4", `อสูรเพลิง: ลำดับช่องในหน้าสกิลผิด (${SK.slotsOf(n)})`);
   { const bag = { gold: 0, h: { sv: 2, sl: [3, 2, 4, 5, 6], lvls: 40, mx: { 3: 120 } } }, h = SK.skSync(bag, n);
     ok(h.bk === P.book.v && h.bkN === 1 && h.mx[SK.ULT] === 120 && h.mx[3] === undefined && h.sl.join() === "1,0,0,0,1,0,0,0,0,0", "อสูรเพลิง: เซฟเก่าต้องคืนแต้มครั้งเดียว ดาวชำนาญของพายุไฟจากฟ้าตามไปอัลติ"); }
@@ -411,7 +411,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
       h.ul = k; const d = P.ults[k], info = ACT.slotInfo(a, SK.ULT); ok(info.def === d && info.mp === SK.tierMp("U", p.lvl), `${d.name}: ราคาขั้น U`);
       scene(a, p); a.heat = 0; const mx = mxOf(a, p); a.mp = mx; a.pcd[SK.ULT] = 0; frame(a, { path: SK.ULT });
       ok(a.pcd[SK.ULT] > 0 && near(mx - a.mp, info.mp), `${d.name}: ใช้อัลติไม่ได้ หรือเสียมานาผิด`);
-      if (d.type === "meteor") ok(a.zones.some(z => z.type === "meteor" && z.r === 6 && z.max >= 6) && a.heat === BK.HEAT_GAIN.U, "พายุไฟจากฟ้าต้องวางวงลูกไฟ 6 ช่อง และร้อน +20");
+      if (d.type === "fdragon") ok(a.seq.length > 0 && a.events.some(e => e.type === "fdragon") && a.heat === BK.HEAT_GAIN.U, "มังกรเพลิงสวรรค์ต้องพุ่งเป็นแนว และร้อน +20");
       for (let k = 0; k < 30; k++) frame(a); ok(Number.isFinite(p.hp + a.mp + a.heat) && a.hero, `${d.name}: ค่าเพี้ยน`);
     }
     ACT.leave(a);
@@ -438,10 +438,18 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
   { // ท่าใหม่: ค้อน (กายภาพ กระเด็น เหล็กหลอม) · กำแพงเพลิง (ติดไฟ ไม่ตีซ้ำ) · สูบลมเตา · ตีตราเหล็กร้อน
     const { a, p } = hero(n, 40), h = a.bag.h, mx = mxOf(a, p); a.rand = () => 0.5; for (const i of SK.BOOK) h.sl[i] = 1;
     const cast = i => { a.pcd[i] = 0; a.mp = mxOf(a, p); frame(a, { path: i }); return a.pcd[i] > 0; };
-    let m = scene(a, p); ok(cast(at("hammer")) && m.hp < m.max && m.kx > 3 && a.zones.some(z => z.type === "fire" && near(z.r, 1.8)), `ค้อนเตาหลอมต้องทุบ กระเด็นแรงกว่าตีปกติ และทิ้งเหล็กหลอม (${m.kx})`);
-    h.st = { str: 60, int: 0 }; m = scene(a, p); m.x = p.x + 1.5; let h0 = m.hp; cast(at("hammer")); const dS = h0 - m.hp;
-    h.st = { str: 0, int: 60 }; m = scene(a, p); m.x = p.x + 1.5; h0 = m.hp; cast(at("hammer")); const dI = h0 - m.hp; h.st = { str: 0, int: 0 };
-    ok(dS > dI * 1.3, `ค้อนเตาหลอมต้องแรงตามค่าพลัง ไม่ใช่สติปัญญา (พลัง ${dS} · สติปัญญา ${dI})`);
+    const burning = m => (m.dot && m.dot.t > 0) || (m.st && m.st.k === "burn" && m.st.t > 0);
+    // หอกเพลิง: ทะลุ 2 ตัวในแนว ติดไฟ
+    let m = scene(a, p); m.x = p.x + 4; m.y = p.y; const m2 = mob(a, p.x + 7, p.y, { hp: 9999, max: 9999 }); ok(cast(at("fspear")), "หอกเพลิงต้องร่ายได้");
+    for (let k = 0; k < 20; k++) frame(a); ok(m.hp < m.max && m2.hp < m2.max && burning(m), `หอกเพลิงต้องทะลุทั้งแนวและติดไฟ (${m.hp}/${m.max} ${m2.hp}/${m2.max})`);
+    // ห่าหอกเพลิง: 6 เล่มลอยก่อน แล้วยิงกระจายหลายตัว
+    m = scene(a, p); const n2 = mob(a, p.x - 3, p.y + 2, { hp: 9999, max: 9999 }); ok(cast(at("fbarrage")) && a.shots.filter(s => s.kind === "fspear" && s.hold > 0).length === BK.FIRE.volley.n, "ห่าหอกเพลิงต้องเสกหอก 6 เล่มลอยรอ");
+    for (let k = 0; k < 60; k++) frame(a); ok(m.hp < m.max && n2.hp < n2.max, "ห่าหอกเพลิงต้องยิงไล่หลายตัว");
+    // คุกเพลิง: ตัวในวงเดินออกไม่ได้
+    m = scene(a, p); m.x = p.x + 4; m.y = p.y; ok(cast(at("fprison")) && a.zones.some(z => z.bz === "prison"), "คุกเพลิงต้องวางวงไฟ");
+    const z = a.zones.find(z => z.bz === "prison"); for (let k = 0; k < 20; k++) { m.x += 0.5; frame(a); } ok(Math.hypot(m.x - z.x, m.y - z.y) <= z.r, `คุกเพลิง: ตัวในวงต้องออกไม่ได้ (${Math.hypot(m.x - z.x, m.y - z.y)})`);
+    // ฝนเพลิง: วงลูกไฟตก + พื้นไฟ
+    m = scene(a, p); m.x = p.x + 6; ok(cast(at("frain")) && a.zones.some(z => z.type === "meteor" && z.r === BK.FIRE.rain.r) && a.zones.some(z => z.type === "fire"), "ฝนเพลิงต้องวางวงลูกไฟและพื้นไฟ");
     ACT.leave(a);
   }
   { // ทางคืนมานา: ติดไฟตายคืน 3% (ไม่ติดไฟไม่คืน) · ยืนบนไฟของตัวเองฟื้นมานา 2 เท่า · ติดตัว: ยืนบนไฟรับดาเมจลด 15% ไฟของเราไม่ทำร้ายเรา
@@ -455,6 +463,6 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     ok(near(ACT.heroMods(a, p).taken, tk0 * (1 - BK.FIRE_DR)) && p.hp >= hp0, "ยืนบนไฟของตัวเองต้องรับดาเมจลด 15% และไฟไม่ไหม้เรา");
     ACT.leave(a);
   }
-  console.log("อสูรเพลิง: 4 ท่า อัลติ 1 ทาง เกจความร้อน หลอมละลาย ค้อน ทางคืนมานา ติดตัว ✔");
+  console.log("อสูรเพลิง: 4 ท่า อัลติ 1 ทาง เกจความร้อน หลอมละลาย หอก ห่าหอก คุก ฝนเพลิง ทางคืนมานา ติดตัว ✔");
 }
 console.log("ตำราเผ่า (รอบ 3): ผ่านทั้งหมด ✔");
