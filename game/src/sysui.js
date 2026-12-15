@@ -337,6 +337,7 @@ body #pickhd { height:auto; }
 @media (max-width:520px) { #hmhd { background-position:right 56px center; } #hmttl { padding-right:40px; min-width:0; } #hmttl b, #hmttl span, #hmttl small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .skhd2 { flex-wrap:wrap; } .skhd2 button { flex:1 1 100%; } }
 /* ---------- เมนูผู้กล้า: แถบไอคอนกลมซ้าย + แผงเมนูย่อยเด้งออก ---------- */
 body #hmenu { padding-left:calc(84px + env(safe-area-inset-left)); }
+body #hmenu { background:rgba(6,4,10,.42) !important; border:0 !important; box-shadow:none !important; }
 body #hmbox { display:flex; flex-direction:column; height:100%; }
 body #hmenu.rail #hmbox { display:none; }
 #hmenu.fly #hmbox { filter:brightness(.5); }
