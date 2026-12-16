@@ -151,7 +151,7 @@ export function buildHeroArt(nations) {
   }
   shots.lance = paint(16, 5, p => { p.rect(0, 2, 12, 1, hex("#a4d8f4")); p.tri(10, 0, 16, 2.5, 10, 5, hex("#e0f6ff")); p.rect(2, 1, 8, 3, hex("#5aa8d8"), 0.6); p.px(14, 2, hex("#ffffff")); });
   shots.fireball = paint(13, 9, p => { p.circle(8, 4.5, 4.3, hex("#c8281e")); p.circle(8.5, 4.5, 3.1, hex("#ff8a2a")); p.circle(9, 4.5, 1.8, hex("#ffe26b")); p.px(2, 4, hex("#ff8a2a")); p.px(0, 3, hex("#c8281e")); p.px(3, 6, hex("#c8281e")); p.px(1, 5, hex("#f2561d")); });
-  const dragon = buildBeast("dragon"), dragonK = buildBeast("dragonK"), were = nations.map(n => buildBeast("were", n.color));      // ร่างแปลง: มังกร และอสูร (สีผ้าคาดเอวตามประเทศ)
-  return { heroes, weapons, shots, monsters, dragon, dragonW: BEASTS.dragon[0], dragonH: BEASTS.dragon[1], dragonK, dragonKW: BEASTS.dragonK[0], dragonKH: BEASTS.dragonK[1], were, wereW: BEASTS.were[0], wereH: BEASTS.were[1], wereWhite: were.map(whiteOf) };
+  const dragon = buildBeast("dragon"), dragonK = buildBeast("dragonK"), dragonL = buildBeast("dragonL"), were = nations.map(n => buildBeast("were", n.color));      // ร่างแปลง: มังกร และอสูร (สีผ้าคาดเอวตามประเทศ)
+  return { heroes, weapons, shots, monsters, dragon, dragonW: BEASTS.dragon[0], dragonH: BEASTS.dragon[1], dragonK, dragonKW: BEASTS.dragonK[0], dragonKH: BEASTS.dragonK[1], dragonL, dragonLW: BEASTS.dragonL[0], dragonLH: BEASTS.dragonL[1], were, wereW: BEASTS.were[0], wereH: BEASTS.were[1], wereWhite: were.map(whiteOf) };
 
 }
