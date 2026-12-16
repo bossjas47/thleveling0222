@@ -395,7 +395,7 @@ function draw(c) {
     ents.sort((a, b) => a.y - b.y);
     const walk = Math.floor(performance.now() / 220) % 2;
     for (const e of ents) {
-      if (e.p) { if (e.p === act.hero) { if (act.dashT > 0 || act.sprint) heroTrail(e.p); else if (act.buff.unseal > 0 && Math.hypot(act.hvx || 0, act.hvy || 0) > 0.5) unsealTrail(e.p); if (act.stabGT > act.now) stabGhosts(e.p); if (act.pq) queenBack(e.p); if (act.buff.stealth > 0 || act.buff.vanish > 0) ctx.globalAlpha = 0.35; drawHero(e.p, act); ctx.globalAlpha = 1; } else if (e.p.controlled && e.p.cls) drawHero(e.p, remoteHero(e.p)); else { drawPerson(e.p, walk); if (e.p.life !== undefined || e.p.atk) lifeBar(e.p); if (e.p.champ) { const px = SX(e.p.x), py = SY(e.p.y - 1.25), r = Math.max(3, cam.s / 6); ctx.fillStyle = "#000"; ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = "#ffd24a"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); ctx.fillStyle = sim.nations[e.p.nation].color; ctx.fillRect(px - r / 2, py - r / 2, r, r); } } }
+      if (e.p) { if (e.p === act.hero) { if (act.dashT > 0 || act.sprint) heroTrail(e.p); else if (act.buff.unseal > 0 && Math.hypot(act.hvx || 0, act.hvy || 0) > 0.5) unsealTrail(e.p); if (act.stabGT > act.now) stabGhosts(e.p); if (act.pq) queenBack(e.p); if (act.demp || act.dempFx && act.dempFx.t1 > act.now) empBack(e.p); if (act.buff.stealth > 0 || act.buff.vanish > 0) ctx.globalAlpha = 0.35; drawHero(e.p, act); ctx.globalAlpha = 1; } else if (e.p.controlled && e.p.cls) drawHero(e.p, remoteHero(e.p)); else { drawPerson(e.p, walk); if (e.p.life !== undefined || e.p.atk) lifeBar(e.p); if (e.p.champ) { const px = SX(e.p.x), py = SY(e.p.y - 1.25), r = Math.max(3, cam.s / 6); ctx.fillStyle = "#000"; ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = "#ffd24a"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); ctx.fillStyle = sim.nations[e.p.nation].color; ctx.fillRect(px - r / 2, py - r / 2, r, r); } } }
       else if (e.m) drawMonster(e.m, e.ally);
       else if (e.cv) drawCaravan(e.cv, e.envoy);
       else if (e.ship) drawShip(e.ship, e.q);
@@ -1025,6 +1025,10 @@ function nightFall(N, h) {                                 // ประหาร
   ctx.fillStyle = "#d4c4ff"; ctx.beginPath(); ctx.arc(mx, my, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
   ctx.fillStyle = "#08051a"; ctx.beginPath(); ctx.arc(mx + r * 0.45, my - r * 0.2, r * 0.9, 0, 7); ctx.fill(); ctx.globalAlpha = 1;   // เงาบังให้เป็นเสี้ยว
 }
+function empBack(p) {                                      // ร่างจักรพรรดิอสนี: ร่างวิญญาณยักษ์ลอยเหนือ-หลังฮีโร่ ผุดขึ้นแล้วจางตอนใกล้จบ
+  const E = act.demp || act.dempFx, L = fxl.loop("dmemp"), q = cam.s / 16, u = Math.min(1, (act.now - E.t0) / 0.4), f = act.demp ? 1 : Math.min(1, Math.max(0, (E.t1 - act.now) / 0.6));   // ค้างจนทุบเสร็จแล้วค่อยจาง
+  const z = q * 0.7; ctx.globalAlpha = 0.9 * u * f; ctx.drawImage(L.canvas, Math.round(cam.x + p.x * cam.s - L.ox * z), Math.round(cam.y + (p.y - 0.3 + (1 - u) * 1.5) * cam.s - L.oy * z), Math.round(L.w * z), Math.round(L.h * z)); ctx.globalAlpha = 1;
+}
 function queenBack(p) {                                    // ร่างราชินีวิญญาณ: ยืนด้านหลังฮีโร่ ค่อย ๆ ผุดขึ้น แล้วจางตอนใกล้จบ
   const L = fxl.loop("pqueen"), q = cam.s / 16, Q = act.pq, u = Math.min(1, (act.now - Q.t0) / 0.4), f = Math.min(1, Math.max(0, (Q.t1 - act.now) / 0.4));
   const z = q * 0.85; ctx.globalAlpha = 0.95 * u * f; ctx.drawImage(L.canvas, Math.round(cam.x + p.x * cam.s - L.ox * z), Math.round(cam.y + (p.y - 0.2 + (1 - u) * 2) * cam.s - L.oy * z), Math.round(L.w * z), Math.round(L.h * z)); ctx.globalAlpha = 1;
@@ -1044,7 +1048,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["pneedle", "pswgo", "scross", "swave", "sdag", "sdback", "srun", "sthrust", "schain", "sslash", "sfinal", "slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["dmdash", "dmbolt", "dmbreath", "dmsoul", "pneedle", "pswgo", "scross", "swave", "sdag", "sdback", "srun", "sthrust", "schain", "sslash", "sfinal", "slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -1065,6 +1069,10 @@ function drawAim(p) {                              // ลากปุ่มส�
 // ร่างราชันย์เงา: ตัวใหญ่ขึ้น ไฟเงาลุกท่วมรอบตัว
 function drawHero(p, A) {
   if (A === act && p === act.hero && act.buff.lava > 0) return drawLava(p, A);
+  if (A === act && p === act.hero && act.buff.dblood > 0) {           // ผลึกโลหิต: ตัวใหญ่ขึ้น 25% ค่อย ๆ โตตอนเริ่ม หดตอนหมด (บัฟ 8 วิ)
+    const b = act.buff.dblood, z = 1 + 0.25 * Math.max(0, Math.min(1, (8 - b) / 0.3, b / 0.3)), px = Math.round(cam.x + p.x * cam.s), py = Math.round(cam.y + p.y * cam.s);
+    ctx.save(); ctx.translate(px, py); ctx.scale(z, z); ctx.translate(-px, -py); drawHero0(p, A); ctx.restore(); return;
+  }
   if (!(A === act && p === act.hero && act.buff.monarch > 0)) return drawHero0(p, A);
   const s = cam.s, px = Math.round(cam.x + p.x * s), py = Math.round(cam.y + p.y * s), sa = fxl.shadeAura(), t = performance.now();
   for (let j = 0; j < 3; j++) { const L = sa.beds[j], q = s * (1.9 + 0.15 * Math.sin(t / 240 + j * 2)) / 44; ctx.globalAlpha = 0.75; ctx.drawImage(L.canvas, px - L.ox * q, py - L.oy * q - s * (0.2 + j * 0.35), L.w * q, L.h * q); }
@@ -1235,6 +1243,11 @@ function drawSwordFx() {
     for (let k = 0; k < 3; k++) { ctx.fillStyle = k < m.infS ? (m.infS >= 2 ? "#e8d24a" : "#9be04a") : "rgba(16,24,14,0.7)"; ctx.fillRect(X + (k - 1) * r * 2.6 - r, Y - r, r * 2, r * 2); } }
   if (act.swm && act.swm.m && act.swm.m.hp > 0) put(fxl.loop("pswarm"), act.swm.m.x, act.swm.m.y);   // ฝูงกัดกิน
   if (act.buff.pcoc > 0) put(fxl.loop("pcoc"), act.hero.x, act.hero.y);
+  for (const m of act.monsters) if (m.hp > 0 && m.wfT > act.now) put(fxl.loop("dmwf"), m.x, m.y - 0.3);   // เผ่าปีศาจ: ไฟขาวบนตัวศัตรู
+  for (const u of act.allies) if (u.dmn && u.hp > 0) put(fxl.loop("dmsol"), u.x, u.y);                  // ทหารปีศาจ: ไฟฟ้าแลบ
+  if (act.buff.dblood > 0) put(fxl.loop("dmblood"), act.hero.x, act.hero.y);
+  if (act.demp) { const h = act.hero, E = act.demp, u = Math.min(1, (act.now - E.t0) / 0.5), f = Math.min(1, Math.max(0, (E.t1 - act.now) / 0.5));   // ฟ้ามืดลงรัศมี 12 ช่อง
+    ctx.fillStyle = `rgba(10,8,30,${0.28 * u * f})`; ctx.beginPath(); ctx.ellipse(cam.x + h.x * s, cam.y + h.y * s, 12 * s, 12 * s * 0.55, 0, 0, 7); ctx.fill(); }
   if (act.pq) { const h = act.hero, Q = act.pq, u = Math.min(1, (act.now - Q.t0) / 0.5), f = Math.min(1, Math.max(0, (Q.t1 - act.now) / 0.5)), sz = Math.max(2, s * 0.09);   // ฝูงโปรยเต็มรัศมี 12 ช่อง
     ctx.fillStyle = `rgba(16,28,10,${0.22 * u * f})`; ctx.beginPath(); ctx.ellipse(cam.x + h.x * s, cam.y + h.y * s, 12 * s, 12 * s * 0.55, 0, 0, 7); ctx.fill();
     for (let k = 0; k < 70; k++) { const an = k * 2.399 + act.now * (0.6 + (k % 5) * 0.15) * (k % 2 ? 1 : -1), r = (1.5 + ((k * 37) % 105) / 10) * u, X = cam.x + (h.x + Math.cos(an) * r) * s, Y = cam.y + (h.y - 0.6 + Math.sin(an) * r * 0.55 + Math.sin(act.now * 9 + k) * 0.15) * s;
@@ -4448,6 +4461,10 @@ function frameBody(now) {
     if (act.events.some(e => e.type === "swave")) juice.quake(0.15);
     if (act.events.some(e => e.type === "pqsting" || e.type === "pqrise")) { juice.quake(0.45); hitStop(0.06); }   // ร่างราชินี: ผุด · เหล็กไน
     if (act.events.some(e => e.type === "pburst" || e.type === "pcocout")) juice.quake(0.2);
+    if (act.events.some(e => e.type === "dmslam")) { juice.quake(0.6); hitStop(0.09); }   // เผ่าปีศาจ: ทุบสายฟ้ายักษ์ · ร่างผุด · ประตูนรก · พุ่ง · ฟ้าผ่า
+    if (act.events.some(e => e.type === "dmrise" || e.type === "dmgate")) { juice.quake(0.35); hitStop(0.05); }
+    if (act.events.some(e => e.type === "dmdash" || e.type === "dmbreath")) juice.quake(0.15);
+    if (act.events.some(e => e.type === "dmstrike")) juice.quake(0.08);
     if (act.events.some(e => e.type === "scross")) { juice.quake(0.4); hitStop(0.06); }   // ประหารราตรี: ฟันกากบาททีละเส้น   // พายุกริชเงา: กริชกลับเข้ามือ
     if (act.events.some(e => e.type === "sthrust")) { juice.quake(0.2); hitStop(0.05); }   // ก้าวเงาสังหาร: แทงหลัง   // อำนาจผู้ปกครอง: ฟันปิดท้าย
     if (act.events.some(e => e.type === "lroar")) juice.quake(0.4);

@@ -168,9 +168,9 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     ok(a.crown && (night || ACT.heroMods(a, p).skill > sk0 * 1.09), "มงกุฎเงา: สกิลแรงขึ้น 10%");
     ACT.leave(a);
   }
-  { // ครึ่งคนครึ่งสัตว์: ตีตราเหยื่อ คืนมานาเมื่อเหยื่อตาย · สมุนไพร · สัญชาตญาณ
+  { // เผ่าปีศาจ: สายเลือดปีศาจ (ทหารปีศาจเพิ่มพลัง)
     const { a, p } = hero(2, 40); a.rand = () => 0.5; for (const i of SK.BOOK) lv(a, i);
-    scene(a, p); p.hp = ACT.maxHp(a, p); frame(a); const sp0 = ACT.heroMods(a, p).speed; p.hp = Math.round(ACT.maxHp(a, p) * 0.2); frame(a); ok(ACT.heroMods(a, p).speed > sp0 * 1.2, "สัญชาตญาณ: เลือดต่ำต้องเร็วขึ้น");
+    scene(a, p); frame(a); a.momo = 0; const at0 = ACT.heroMods(a, p).atk; for (let k = 0; k < 2; k++) { const u = ally(a, p.x, p.y + 2); u.dmn = 1; } frame(a); a.momo = 0; ok(ACT.heroMods(a, p).atk > at0 * 1.05, "สายเลือดปีศาจ: ทหารปีศาจต้องเพิ่มพลัง");
     ACT.leave(a);
   }
   { // ชาวแมลง: เปลือกแข็ง (ติดพิษไม่ได้ แมลงลดดาเมจ) · ไข่รังฟัก · ติดเชื้อแพร่และตายแล้วแตกเป็นแมลง
@@ -327,16 +327,16 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     clear(a); a.zones.push({ type: "dark", x: p.x, y: p.y, r: 4, life: 5, max: 5, dps: 0, tick: 99, veil: 1 }); a.calm = 0; a.mp = 0; frame(a, {}, 0.5);
     ok(a.crown && (night ? near(a.mp, base, 1e-6) : near(a.mp, base * 1.5, 1e-3)), `ในม่านราตรีต้องฟื้นมานาเร็วขึ้น 50% (${base} → ${a.mp})`);
     ACT.leave(a); }
-  { // ครึ่งคนครึ่งสัตว์: เหยื่อที่ตีตราตายคืนมานา 10% · ตัวอื่นไม่คืน
+  { // เผ่าปีศาจ: ศัตรูที่ไม่ติดไฟขาวตายไม่คืนมานา
     const { a, p } = hero(2, 40); a.rand = () => 0.5; const mx = SK.mpBase(p.lvl);
-    const o = mob(a, p.x + 2, p.y, { hp: 1, max: 50 }); a.mp = 0; ACT.hit(a, o, 999, 0, 0); ok(a.mp === 0, "ศัตรูที่ไม่ได้ตีตราตายต้องไม่คืนมานา");
+    const o = mob(a, p.x + 2, p.y, { hp: 1, max: 50 }); a.mp = 0; ACT.hit(a, o, 999, 0, 0); ok(a.mp === 0, "ศัตรูที่ไม่ติดไฟขาวตายต้องไม่คืนมานา");
     ACT.leave(a); }
   { // ชาวแมลง: ศัตรูติดเชื้อในระยะ 8 ฟื้นมานาตัวละ 0.3%/วิ สูงสุด 6 ตัว
     const { a, p } = hero(3, 40); a.rand = () => 0.99; const mx = SK.mpBase(p.lvl);
     for (let k = 0; k < 9; k++) mob(a, p.x + 2 + (k % 3), p.y + Math.floor(k / 3), { inf: 1e9 });
     a.infT = 0; a.mp = 0; a.calm = 0; const r0 = SK.manaRegen(a.bag, p.lvl) * 0.2; frame(a, {}, 0.2); ok(near(a.mp - r0, SK.mpBase(p.lvl) * 0.003 * 6, 1e-3), `ติดเชื้อ 9 ตัวต้องคืนมานาเพดาน 6 ตัว (${a.mp - r0} / ${mx * 0.018})`);
     ACT.leave(a); }
-  console.log("ทางคืนมานา: ผู้ปลุกวิญญาณ ชาวเงา ครึ่งคนครึ่งสัตว์ ชาวแมลง ✔");
+  console.log("ทางคืนมานา: ผู้ปลุกวิญญาณ ชาวเงา เผ่าปีศาจ ชาวแมลง ✔");
 }
 
 // ---------- ติดตัวเผ่า: ชาวแมลงติดพิษไม่ได้ (เผ่าอื่นติด) ----------

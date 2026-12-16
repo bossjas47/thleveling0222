@@ -52,6 +52,17 @@ export const SHADOW = {
   guard: { r: 4, nr: 6, t: 4, k: 1.2, wall: 0.3, wr: 6 },                              // ท่าประจำตัวขุนพลผู้พิทักษ์
 };
 const GEN_PAS = SHADOW.pas;
+// เผ่าปีศาจ "จักรพรรดิปีศาจสายฟ้าขาว" · ไฟขาว = เผาต่อเนื่อง ตายขณะติดไฟขาวคืนมานา
+export const DMN = {
+  dash: { len: 7, w: 1, k: 1.5, trail: 2, tick: 0.25, tk: 0.18 },                  // อสนีพุ่งทะลวง: ทางไฟขาวเผาทุก 0.25 วิ
+  breath: { len: 7, arc: 0.5, k: 1.4, n: 3, cr: 5, ck: 0.9 },                       // ลมหายใจอสนี: กรวย แล้วกระโดดต่อ 3 ตัว
+  burn: { t: 4, k: 0.15, tick: 0.5 },                                              // ไฟขาว: ต่อวินาที = แรงท่า × k
+  gate: { r: 4, k: 1.1, n: 3, life: 15, at: 8 },                                   // ประตูนรก
+  blood: { t: 8, r: 8, base: 0.1, per: 0.06, max: 0.5, heal: 0.04, heal0: 0.06 },  // ผลึกโลหิต: ต่อวิญญาณ +6% (สูงสุด +50%) ฟื้นเลือด 4%
+  emp: { t: 5, r: 12, tick: 0.4, n: 3, k: 0.8, slam: 6, sr: 4.5 },                // ร่างจักรพรรดิอสนี
+  pas: { chain: 0.3, sol: 0.03, max: 0.15, mana: 0.02 },                           // สายเลือดปีศาจ
+};
+export const DMN_SOL = "ทหารปีศาจ";
 export const BUG_TINT = "#9be04a"; const BUG = BUG_TINT;                                                                     // สีแมลงฝ่ายเรา (ปรสิต ไข่รัง ราชินี)
 const idOf = a => (a.hero && PATHS[a.hero.nation] ? PATHS[a.hero.nation].id : "");
 const dist = (o, q) => Math.hypot(o.x - q.x, o.y - q.y);
@@ -94,6 +105,30 @@ function plgQueen(a, K, p, dt) {                                  // ร่า�
   const fs = a.monsters.filter(m => live(m) && dist(m, p) < S.r); if (!fs.length) return;
   const t = fs.slice().sort((x, y) => y.hp - x.hp)[0]; K.hit(a, t, Q.pw * S.sting, 0, 0); a.events.push({ type: "pqsting", x: t.x, y: t.y, size: 1 });
   for (const m of fs) if (live(m)) plgUp(a, K, m, Q.pw);
+}
+function dmnFire(a, m, pw) { if (!live(m)) return; const S = DMN.burn, d = m.wfT > a.now ? m.wfD || 0 : 0; m.wfT = a.now + S.t; m.wfD = Math.max(d, pw * S.k); }   // ติดไฟขาว
+function dmnChain(a, K, from, n, pw, seen) {                       // สายฟ้ากระโดดหาตัวใกล้สุดที่ยังไม่โดน · สายเลือดปีศาจ: 30% กระโดดเพิ่มอีก 1
+  const S = DMN.breath; if (a.rand() < DMN.pas.chain) n++; let o = from;
+  for (let j = 0; j < n; j++) {
+    const t = a.monsters.filter(m => live(m) && !seen.includes(m) && dist(m, o) < S.cr).sort((x, y) => dist(x, o) - dist(y, o))[0]; if (!t) break;
+    const fx = o.x, fy = o.y; seen.push(t); o = t;
+    a.seq.push({ t: 0.08 * (j + 1), cx: a.ctx, f: () => { a.events.push({ type: "dmbolt", x: fx, y: fy - 0.6, size: 1, ang: Math.atan2(t.y - fy, t.x - fx), o: { len: Math.max(8, Math.hypot(t.x - fx, t.y - fy) * 16) } }); if (live(t)) { K.hit(a, t, pw * S.ck, 0, 0); dmnFire(a, t, pw); } } });
+  }
+}
+function dmnTick(a, K, p, dt) {
+  const B = DMN.burn; a.wfTk = (a.wfTk || 0) - dt;
+  if (a.wfTk <= 0) { a.wfTk += B.tick; const sv = [a.proc, a.noTxt]; a.proc = true; a.noTxt = true;            // ไฟขาวเผาทุก 0.5 วิ
+    for (const m of a.monsters) if (live(m) && m.wfT > a.now) K.hit(a, m, m.wfD * B.tick, 0, 0); [a.proc, a.noTxt] = sv; }
+  const T = a.dTr; if (T) { if (a.now > T.t1) a.dTr = null; else { T.tk -= dt; if (T.tk <= 0) { T.tk += DMN.dash.tick; const vx = T.x2 - T.x1, vy = T.y2 - T.y1, L2 = vx * vx + vy * vy || 1, sv = a.proc; a.proc = true;
+    for (const m of a.monsters) { if (!live(m)) continue; const u = Math.max(0, Math.min(1, ((m.x - T.x1) * vx + (m.y - T.y1) * vy) / L2)); if (Math.hypot(m.x - T.x1 - vx * u, m.y - T.y1 - vy * u) < 0.9) { K.hit(a, m, T.pw * DMN.dash.tk, 0, 0); dmnFire(a, m, T.pw); } }
+    a.proc = sv; } } }
+  const E = a.demp; if (!E) return; const S = DMN.emp; E.tk -= dt;
+  if (E.tk <= 0 && a.now < E.t1) { E.tk += S.tick; const fs = a.monsters.filter(m => live(m) && dist(m, p) < S.r);      // ฟ้าผ่าทุก 0.4 วิ
+    for (let k = 0; k < S.n && fs.length; k++) { const m = fs.splice(Math.floor(a.rand() * fs.length) % fs.length, 1)[0]; K.hit(a, m, E.pw * S.k, 0, 0); dmnFire(a, m, E.pw); a.events.push({ type: "dmstrike", x: m.x, y: m.y, size: 1 }); dmnChain(a, K, m, 0, E.pw * 0.6, [m]); } }
+  if (a.now < E.t1) return; a.demp = null; a.dempFx = { t0: E.t0, t1: a.now + 0.6 };                                       // จบ: ทุบสายฟ้ายักษ์ใส่ตัวที่เลือดมากสุด
+  const fs = a.monsters.filter(m => live(m) && dist(m, p) < S.r), t = fs.sort((x, y) => y.hp - x.hp)[0], c = t || { x: p.x + (a.face ? a.face.x : 1) * 3, y: p.y };
+  a.events.push({ type: "dmslam", x: c.x, y: c.y, size: 1 });
+  for (const m of a.monsters) if (live(m) && dist(m, c) < S.sr) { K.hit(a, m, E.pw * S.slam * (m === t ? 1 : 0.6), (m.x - c.x) * 0.4, (m.y - c.y) * 0.4); dmnFire(a, m, E.pw); }
 }
 // เอลฟ์น้ำแข็ง (รอบ 3 ชุดหลัง) · ค่าความแรงที่ปรับบ่อยรวมไว้ตรงนี้
 const ICEAGE_K = 1.1, SHATTER_K = 2.5, ICEWALL_T = 0.9;                                    // ยุคน้ำแข็ง: แรงต่อครั้ง · ทุบผลึก: ตัวที่แข็ง · กำแพงน้ำแข็ง: ครึ่งความหนา
@@ -284,7 +319,44 @@ const CAST = {
     c.zone("dark", p.x, p.y, 5, 8, c.base * (0.9 + 0.5 * Math.min(30, us.length)), { bz: "follow" }); c.ev("dark", p.x, p.y, 5); c.ev("soul", p.x, p.y, 3);
     K.say(a, p.x, p.y - 2.8, `พายุราตรี! ${us.length} เงา`, "#c9b2ff");
   },
-  /* ---------- ครึ่งคนครึ่งสัตว์ ---------- */
+  /* ---------- เผ่าปีศาจ ---------- */
+  dmlance(a, K, c) {                                     // อสนีพุ่งทะลวง: พุ่ง 7 ช่องทะลุศัตรู ทิ้งทางไฟขาว 2 วิ
+    const S = DMN.dash, p = c.p, ox = p.x, oy = p.y, ux = Math.cos(c.dir), uy = Math.sin(c.dir); let d = 0;
+    for (let k = 0; k < S.len * 4; k++) { const x = p.x, y = p.y; K.moveBy(a, p, ux * 0.25, uy * 0.25); if (x === p.x && y === p.y) break; d += 0.25; }
+    a.evadeT = Math.max(a.evadeT || 0, a.now + 0.35); a.swing = 0.12; const hs = [];
+    for (const m of a.monsters) { if (!live(m)) continue; const rx = m.x - ox, ry = m.y - oy, u = rx * ux + ry * uy; if (u < -0.4 || u > d + 0.9) continue; if (Math.abs(rx * uy - ry * ux) < S.w + (m.r || 0.3)) hs.push(m); }
+    a.events.push({ type: "dmdash", x: ox, y: oy - 0.6, size: 1, ang: c.dir, o: { len: Math.max(16, d * 16) } });
+    for (let k = 0.6; k <= d; k += 0.9) a.events.push({ type: "dmflame", x: ox + ux * k, y: oy + uy * k, size: 1, o: { dl: k * 0.012 } });   // ไฟขาวตามทาง
+    for (const m of hs) { K.hit(a, m, c.base * S.k, 0, 0); dmnFire(a, m, c.base); a.events.push({ type: "dmzap", x: m.x, y: m.y - 0.5, size: 1 }); }
+    if (hs.length) dmnChain(a, K, hs[hs.length - 1], 0, c.base, hs.slice());
+    a.dTr = { x1: ox, y1: oy, x2: p.x, y2: p.y, t1: a.now + S.trail, tk: S.tick, pw: c.base };
+  },
+  dmbreath(a, K, c) {                                    // ลมหายใจอสนี: สายฟ้าเป็นกรวย 7 ช่อง ติดไฟขาว แล้วกระโดดต่ออีก 3 ตัว
+    const S = DMN.breath, p = c.p, hs = a.monsters.filter(m => live(m) && dist(m, p) < S.len && inArc(m, p, c.dir, S.arc)).sort((x, y) => dist(x, p) - dist(y, p));
+    a.events.push({ type: "dmbreath", x: p.x + Math.cos(c.dir) * 0.5, y: p.y + Math.sin(c.dir) * 0.5 - 0.7, size: 1, ang: c.dir }); a.swing = 0.2;
+    for (const m of hs) { K.hit(a, m, c.base * S.k, Math.cos(c.dir) * 0.5, Math.sin(c.dir) * 0.5); dmnFire(a, m, c.base); a.events.push({ type: "dmzap", x: m.x, y: m.y - 0.5, size: 1 }); }
+    if (hs.length) dmnChain(a, K, hs[hs.length - 1], S.n, c.base, hs.slice());
+  },
+  dmgate(a, K, c) {                                      // ประตูนรก: ประตูเปิดกลางศัตรู คลื่นกระแทก ทหารปีศาจ 3 ตน 15 วิ
+    const S = DMN.gate, p = c.p, t = c.tgt && live(c.tgt) && dist(c.tgt, p) < S.at ? c.tgt : null, x = t ? t.x : p.x + Math.cos(c.dir) * 3, y = t ? t.y : p.y + Math.sin(c.dir) * 3;
+    a.events.push({ type: "dmgate", x, y, size: 1 });
+    for (const m of a.monsters) if (live(m) && Math.hypot(m.x - x, m.y - y) < S.r) { const d = Math.hypot(m.x - x, m.y - y) || 1; K.hit(a, m, c.base * S.k, (m.x - x) / d, (m.y - y) / d); dmnFire(a, m, c.base); }
+    const hp = Math.round(K.maxHp(a, p) * 0.35), dm = 4 + p.lvl * 2 + K.power(a, p) * 0.25;
+    const mk = k => { const an = k * 2.094 + 0.5, u = K.addAlly(a, "demon", DMN_SOL, x + Math.cos(an) * 1.3, y + 0.4 + Math.sin(an) * 0.6, hp, dm, 3.8, S.life); u.dmn = 1;   // ทหารปีศาจเดินออกจากประตูทีละตน (ไม่ใช้ควันอัญเชิญ)
+      const e = a.events[a.events.length - 1]; if (e && e.type === "dark") a.events.pop(); a.events.push({ type: "dmzap", x: u.x, y: u.y - 0.5, size: 1 }); };
+    const N = S.n + (K.BLD && K.BLD(a, "beast", 2) ? 1 : 0); mk(0); for (let k = 1; k < N; k++) a.seq.push({ t: 0.15 * k, cx: a.ctx, f: () => mk(k) });
+  },
+  dmblood(a, K, c) {                                     // ผลึกโลหิต: ดูดวิญญาณทหารปีศาจของเรา + ศพศัตรูรอบตัว · ตัวใหญ่ขึ้น 8 วิ พลังตามจำนวนวิญญาณ ฟื้นเลือด
+    const S = DMN.blood, p = c.p, us = a.allies.filter(u => u.dmn && u.hp > 0), cs = a.corpses.filter(o => dist(o, p) < S.r), n = us.length + cs.length;
+    [...us, ...cs].forEach((o, k) => a.events.push({ type: "dmsoul", x: o.x, y: o.y - 0.5, size: 1, ang: Math.atan2(p.y - 0.5 - (o.y - 0.5), p.x - o.x), o: { len: Math.max(8, dist(o, p) * 16), dl: 0.03 * Math.min(8, k) } }));   // วิญญาณพุ่งเข้าตัว แล้วผลึกผุด
+    for (const u of us) a.allies.splice(a.allies.indexOf(u), 1); for (const o of cs) a.corpses.splice(a.corpses.indexOf(o), 1);
+    a.dbN = n; a.buff.dblood = S.t; const mh = K.maxHp(a, p); p.hp = Math.min(mh, p.hp + mh * (S.heal0 + S.heal * n));
+    a.seq.push({ t: n ? 0.4 : 0, cx: a.ctx, f: () => { const h = a.hero; if (h) a.events.push({ type: "dmbloodin", x: h.x, y: h.y, size: 1 }); } }); K.say(a, p.x, p.y - 2.8, n ? `ผลึกโลหิต! วิญญาณ ${n}` : "ผลึกโลหิต!", "#ff6a7a");
+  },
+  dmemp(a, K, c) {                                   // ร่างจักรพรรดิอสนี: ร่างวิญญาณยักษ์ 5 วิ ฟ้าผ่ารัศมี 12 · จบด้วยทุบสายฟ้ายักษ์
+    const S = DMN.emp, p = c.p; a.demp = { t0: a.now, t1: a.now + S.t, tk: 0.5, pw: c.base }; a.buff.demp = S.t; a.events.push({ type: "dmrise", x: p.x, y: p.y, size: 1 });
+  },
+  /* ---------- ครึ่งคนครึ่งสัตว์ (ชุดเก่า) ---------- */
   prey(a, K, c) {
     const t = c.tgt && dist(c.tgt, c.p) < 9 ? c.tgt : null; if (!t) return c.fail("ไม่มีเป้าหมาย");
     a.prey = t; a.preyT = a.now + 15; K.hit(a, t, c.base, 0, 0); c.ev("crit", t.x, t.y - 0.4, 1.2, c.dir); K.say(a, t.x, t.y - 2.3, "ตีตราเหยื่อ!", "#ffb46a");
@@ -697,18 +769,21 @@ const RACE = {
   },
   beast: {
     tick(a, K, p, dt) {
-      a.lowHp = p.hp < K.maxHp(a, p) * 0.3;
+      let n = 0; for (const u of a.allies) if (u.dmn && u.hp > 0) n++; a.dmnN = n;
       if (a.buff.herb > 0) { const mh = K.maxHp(a, p); p.hp = Math.min(mh, p.hp + mh * 0.25 / 6 * dt); for (const u of a.allies) if (u.hp > 0 && !u.decoy) u.hp = Math.min(u.max, u.hp + u.max * 0.25 / 6 * dt); }
-      if (a.prey && !(a.preyT > a.now && a.prey.hp > 0)) a.prey = null;
+      dmnTick(a, K, p, dt);
     },
-    mods(a, p, m) { if (a.lowHp) { m.speed *= 1.25; m.atk *= 1.15; } if (a.buff.bmoon > 0) m.speed *= 1.3; },   // สัญชาตญาณ · จันทร์เลือด
+    mods(a, p, m) {
+      const b = 1 + Math.min(DMN.pas.max, DMN.pas.sol * (a.dmnN || 0)) + (a.buff.dblood > 0 ? Math.min(DMN.blood.max, DMN.blood.base + DMN.blood.per * (a.dbN || 0)) : 0);   // สายเลือดปีศาจ · ผลึกโลหิต
+      m.atk *= b; m.skill *= b; if (a.buff.bmoon > 0) m.speed *= 1.3;
+    },
     hit(a, K, m, dmg) {
-      if (m === a.prey && a.preyT > a.now) dmg *= 1.25;                     // ตีตราเหยื่อ: เราและฝูงตีแรงขึ้น 25%
+      if (a.byAlly && a.hitU && a.hitU.dmn && !a.proc) dmnFire(a, m, K.power(a, a.hero) * 0.5);   // ทหารปีศาจตีแล้วติดไฟขาว
       if (a.byAlly && !a.proc && a.buff.phowl > 0) dmg *= 1.4;
-      if (!a.byAlly && !a.proc && a.buff.bmoon > 0 && a.hero.hp > 0) { const mh = K.maxHp(a, a.hero); a.hero.hp = Math.min(mh, a.hero.hp + dmg * 0.1); }   // จันทร์เลือด: ดูดเลือด 10%
+      if (!a.byAlly && !a.proc && a.buff.bmoon > 0 && a.hero.hp > 0) { const mh = K.maxHp(a, a.hero); a.hero.hp = Math.min(mh, a.hero.hp + dmg * 0.1); }   // จันทร์เลือด (ชุดเก่า)
       return dmg;
     },
-    kill(a, K, m) { if (m === a.prey && a.preyT > a.now) { a.prey = null; mana(a, 0.1); K.say(a, m.x, m.y - 2.4, "ล่าสำเร็จ!", "#ffb46a"); } },   // ล่าสำเร็จ: คืนมานา 10%
+    kill(a, K, m) { if (m.wfT > a.now && !(a.now - (a.wfMana || -9) < 0.3)) { a.wfMana = a.now; mana(a, DMN.pas.mana); } },   // เถ้าไฟขาว: ศัตรูตายขณะติดไฟขาวคืนมานา 2%
   },
   plague: {
     tick(a, K, p, dt) {
