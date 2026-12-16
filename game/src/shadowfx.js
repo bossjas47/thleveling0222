@@ -172,3 +172,70 @@ export const sthrust = {                                     // กริชเ�
     };
   },
 };
+
+/* ---------------- พายุกริชเงา: กริชเรียวบินออก ปักค้าง (sdag) · ดึงกลับเข้ามือ (sdback) · ประกายแตกตอนทะลุ (sdpop) · ตราใต้เท้า (smark ลูป) ---------------- */
+export const DG = { out: 0.12, hold: 0.45, back: 0.12 };        // ตรงกับ SHADOW.dag.back ใน book.js
+function dagger(p, x, a, ang = 0) {                            // ใบกริชหันขวา ปลายที่ x: ด้ามมืด ใบดำขอบม่วง ปลายขาว
+  p.rect(x - 13, -1, 4, 2, INK, a); p.rect(x - 9, -2.5, 1.5, 5, S[4], a);
+  p.tri(x - 8, -2, x + 1, 0, x - 8, 2, INK, a); p.tri(x - 7.5, -1, x, 0, x - 7.5, 0.4, S[6], a); p.dot(x, 0, PALE, a);
+}
+export const sdag = {                                          // หันตามทิศ · o.len = ระยะที่ปัก (พิกเซล) · o.hit = ปักในตัวศัตรู
+  meta: { name: "Shadow dagger", size: [180, 24], origin: [8, 12], duration: 0.5, loop: false, fps: 30, options: { seed: 321, len: 120 } },
+  create(o) {
+    const L = clamp(o.len || 120, 10, 170), R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, sp = false;
+    return {
+      update(dt) { t += dt; ps.update(dt);
+        if (t < DG.out && R.chance(0.6)) ps.spawn(P.EMBER, L * ease.outQuart(t / DG.out) - R.range(4, 14), R.range(-1, 1), -R.range(10, 30), -R.range(4, 14), R.range(0.15, 0.3), S[4]);
+        if (!sp && t >= DG.out) { sp = true; for (let k = 0; k < (o.hit ? 6 : 3); k++) ps.spawn(P.SPARK, L, 0, -R.range(20, 70), R.range(-40, 40), R.range(0.08, 0.2), R.chance(0.5) ? PALE : S[6]); } },
+      draw(p) {
+        const u = ease.outQuart(clamp(t / DG.out, 0, 1)), x = L * u, a = clamp((DG.hold + 0.03 - t) / 0.04, 0, 1);
+        if (t < DG.out + 0.04) { const tl = Math.max(0, x - 40 * (1 - u * 0.6)); p.beam(tl, 0, x - 8, 0, 2.2, INK, 0.5); p.beam(tl + 6, 0, x - 8, 0, 1, S[4], 0.6); }   // หางควันม่วง
+        if (a > 0) { dagger(p, x, a); if (t < DG.out + 0.03) p.glow(x, 0, 6, S[6], 0.5); }
+        simDraw(p, ps, H, "front");
+      },
+    };
+  },
+};
+export const sdback = {                                        // กริชพุ่งย้อนเข้ามือ: วาดจากจุดปัก (0) ไปมือฮีโร่ (o.len) · หันตามทิศ
+  meta: { name: "Shadow dagger return", size: [340, 24], origin: [8, 12], duration: 0.3, loop: false, fps: 30, options: { seed: 323, len: 120 } },
+  create(o) {
+    const L = clamp(o.len || 120, 10, 330); let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const u = ease.inQuad(clamp(t / DG.back, 0, 1)), x = L * u, f = clamp(1 - (t - DG.back) / 0.12, 0, 1);
+        if (f <= 0) return; const tl = Math.max(0, x - 70);
+        p.glowLine(tl, 0, x, 0, 5, S[4], 0.35 * f); p.beam(tl, 0, x, 0, 2.4 * f + 0.4, INK, 0.7 * f); p.beam(tl + 10, 0, x, 0, 1, S[5], f);
+        if (t < DG.back) dagger(p, x + 6, 1); else p.glow(L, 0, 7, S[6], 0.6 * f);   // ถึงมือ: วาบม่วง
+      },
+    };
+  },
+};
+export const sdpop = {                                         // กริชทะลุตัวขากลับ: ประกายแตก + เศษเงา
+  meta: { name: "Shadow dagger pop", size: [48, 48], origin: [24, 24], duration: 0.3, loop: false, fps: 30, options: { seed: 325 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, sp = false;
+    return {
+      update(dt) { t += dt; ps.update(dt); if (!sp) { sp = true; for (let k = 0; k < 9; k++) { const an = R.range(0, Math.PI * 2), v = R.range(40, 110); ps.spawn(R.chance(0.6) ? P.SPARK : P.EMBER, 0, 0, Math.cos(an) * v, Math.sin(an) * v, R.range(0.08, 0.22), R.chance(0.4) ? PALE : S[5]); } } },
+      draw(p) {
+        const f = clamp(1 - t / 0.12, 0, 1); if (f > 0) { p.glow(0, 0, 9, S[6], 0.6 * f); const r = 3 + 8 * (1 - f); p.beam(-r, -r, r, r, 1.4 * f, PALE, f); p.beam(-r, r, r, -r, 1.4 * f, S[6], f); }
+        simDraw(p, ps, H, "front");
+      },
+    };
+  },
+};
+export const smark = {                                         // (ลูป) ตราเงาใต้เท้า: วงรูนม่วงเล็กหมุนช้า
+  meta: { name: "Shadow mark", size: [36, 16], origin: [18, 8], duration: 2, loop: true, fps: 20, options: { seed: 327 } },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = t / 2 * Math.PI * 2, pl = 0.75 + 0.25 * Math.sin(ph * 2);
+        p.ellipse(0, 0, 11, 3.6, INK, 0.45); p.ring(0, 0, 10, 0.8, S[4], 0.8 * pl);
+        for (let k = 0; k < 6; k++) { const an = ph + k / 6 * Math.PI * 2; p.dot(Math.cos(an) * 7.5, Math.sin(an) * 2.4, k % 2 ? S[6] : S[5], pl); }
+        p.dot(0, 0, S[6], 0.7 * pl);
+      },
+    };
+  },
+};

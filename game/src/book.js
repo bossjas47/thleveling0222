@@ -155,14 +155,18 @@ const CAST = {
       a.events.push({ type: "slink", x: t.x, y: t.y - 0.5, size: 1, ang: Math.atan2(p.y - t.y, p.x - t.x), o: { len: Math.max(10, dist(t, p) * 16), lite: 1 } }); c.ev("soul", t.x, t.y, 1);
       K.say(a, p.x, p.y - 2.8, "ไล่ต่อ!", "#d8b6ff", 2); }
   },
-  sdagger(a, K, c) {                                    // พายุกริชเงา: กริช 7 เล่มเป็นพัด แล้วดึงกลับทะลุศัตรูอีกรอบ · ตัวที่โดนติดตราเงารับดาเมจเพิ่ม 15%
-    const S = SHADOW.dag, p = c.p, pw = strPow(a, K, c), ox = p.x, oy = p.y, got = new Set();
-    for (let k = 0; k < S.n; k++) { const an = c.dir + (k / (S.n - 1) - 0.5) * 2 * S.fan, ux = Math.cos(an), uy = Math.sin(an);
-      for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl || got.has(m)) continue; const rx = m.x - ox, ry = m.y - oy, u = rx * ux + ry * uy; if (u < 0 || u > S.len) continue; if (Math.abs(rx * uy - ry * ux) < S.w + (m.r || 0.3)) got.add(m); }
-      a.events.push({ type: "sspear", x: ox + ux * 0.6, y: oy + uy * 0.6 - 0.8, size: 0.5, ang: an, o: { len: S.len * 16 } }); }
+  sdagger(a, K, c) {                                    // พายุกริชเงา: กริช 7 เล่มเป็นพัด ปักค้าง แล้วดึงกลับเข้ามือทะลุศัตรูอีกรอบ · ตัวที่โดนติดตราเงารับดาเมจเพิ่ม 15%
+    const S = SHADOW.dag, p = c.p, pw = strPow(a, K, c), ox = p.x, oy = p.y, got = new Set(), ends = [];
+    for (let k = 0; k < S.n; k++) { const an = c.dir + (k / (S.n - 1) - 0.5) * 2 * S.fan, ux = Math.cos(an), uy = Math.sin(an); let stop = S.len, hit = 0;
+      for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl) continue; const rx = m.x - ox, ry = m.y - oy, u = rx * ux + ry * uy; if (u < 0 || u > S.len) continue;
+        if (Math.abs(rx * uy - ry * ux) < S.w + (m.r || 0.3)) { got.add(m); if (u < stop) { stop = u; hit = 1; } } }
+      const sx = ox + ux * 0.6, sy = oy + uy * 0.6 - 0.6, L = Math.max(0.6, stop - 0.6 + (hit ? 0.25 : 0));   // กริชปักในตัวตัวแรกที่ขวาง หรือปักพื้นที่ปลายระยะ
+      a.events.push({ type: "sdag", x: sx, y: sy, size: 1.3, ang: an, o: { len: L * 16 / 1.3, hit } }); ends.push({ x: sx + ux * L, y: sy + uy * L }); }
     const fs = [...got]; for (const m of fs) { K.hit(a, m, pw * S.k, 0, 0); m.sdT = a.now + S.mark; }
-    a.seq.push({ t: S.back, cx: a.ctx, f: () => { const P = a.hero; if (!P) return; for (const m of fs) if (m.hp > 0) { K.hit(a, m, pw * S.k, (P.x - m.x) * 0.3, (P.y - m.y) * 0.3); a.events.push({ type: "slash", x: m.x, y: m.y - 0.5, ang: Math.atan2(P.y - m.y, P.x - m.x), size: 1.2 }); } } });
-    K.say(a, p.x, p.y - 2.4, fs.length ? `พายุกริชเงา · ${fs.length} ตัว` : "พายุกริชเงา", "#c9b2ff");
+    a.seq.push({ t: S.back, cx: a.ctx, f: () => { const P = a.hero; if (!P) return; const hx = P.x, hy = P.y - 0.6;
+      for (const e of ends) a.events.push({ type: "sdback", x: e.x, y: e.y, size: 1, ang: Math.atan2(hy - e.y, hx - e.x), o: { len: Math.hypot(hx - e.x, hy - e.y) * 16 } });
+      for (const m of fs) if (m.hp > 0) { K.hit(a, m, pw * S.k, (P.x - m.x) * 0.3, (P.y - m.y) * 0.3); a.events.push({ type: "sdpop", x: m.x, y: m.y - 0.5, size: 1 }); } } });
+    if (fs.length) K.say(a, p.x, p.y - 3.2, `×${fs.length}`, "#c9b2ff");
   },
   sunseal(a, K, c) {                                    // ปลดผนึกราชัน: 10 วิ ค่าพลัง +20% ตีเร็วขึ้น 40% · ตีปกติทุกครั้งที่ 4 ปล่อยคลื่นดาบเงา (unsealWave)
     const p = c.p; a.buff.unseal = SHADOW.seal.t; a.usN = 0; a.usP = strPow(a, K, c); c.ev("sarrive", p.x, p.y, 1.4); c.ev("dark", p.x, p.y, 2.5); K.say(a, p.x, p.y - 2.8, "ปลดผนึกราชัน!", "#ffd86a");

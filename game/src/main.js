@@ -1025,7 +1025,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["srun", "sthrust", "schain", "sslash", "sfinal", "slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["sdag", "sdback", "srun", "sthrust", "schain", "sslash", "sfinal", "slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -1212,7 +1212,7 @@ function drawSwordFx() {
   for (const m of act.monsters) if (m.hp > 0 && m.authT > act.now) put(fxl.loop("sbind"), m.x, m.y - 5 / 16);   // อำนาจผู้ปกครอง: โซ่เงาพันตัว
   for (const u of act.allies) if (u.sbT > act.now && !u.dead) put(fxl.loop("sbuff"), u.x, u.y);   // ทหารที่ได้บัฟสลับวิญญาณ: ไฟวิญญาณม่วง
   if (act.buff.unseal > 0) put(fxl.loop("sbuff"), act.hero.x, act.hero.y);                          // ปลดผนึกราชัน: ไฟเงาท่วมตัว
-  for (const m of act.monsters) if (m.hp > 0 && m.sdT > act.now) put(fxl.loop("lmark"), m.x, m.y - mHeadT(m) - 0.1);   // ตราเงา (พายุกริชเงา)
+  for (const m of act.monsters) if (m.hp > 0 && m.sdT > act.now) put(fxl.loop("smark"), m.x, m.y + 0.05);   // ตราเงาใต้เท้า (พายุกริชเงา)
   if (act.buff.legion > 0) {                                                                     // บัญชาทัพมรณะ: ตรามรณะเหนือเป้า · รอยควันวิญญาณ + ไฟตาของทหารที่บุก
     const T = act.legT; if (T && T.hp > 0) put(fxl.loop("lmark"), T.x, T.y - mHeadT(T) - 0.1);
     const tn = performance.now();
@@ -4405,6 +4405,7 @@ function frameBody(now) {
     if (act.events.some(e => e.type === "rhslam")) { juice.quake(0.45); hitStop(0.07); }   // หัตถ์ราชันทุ่ม: จอสั่น + หยุดภาพแวบ
     if (act.events.some(e => e.type === "sboom")) juice.quake(0.35);
     if (act.events.some(e => e.type === "sfinal")) { juice.quake(0.5); hitStop(0.08); }
+    if (act.events.some(e => e.type === "sdback")) juice.quake(0.15);   // พายุกริชเงา: กริชกลับเข้ามือ
     if (act.events.some(e => e.type === "sthrust")) { juice.quake(0.2); hitStop(0.05); }   // ก้าวเงาสังหาร: แทงหลัง   // อำนาจผู้ปกครอง: ฟันปิดท้าย
     if (act.events.some(e => e.type === "lroar")) juice.quake(0.4);
     for (const e of act.events) if (e.type === "realm") { juice.quake(0.8); hitStop(0.08); realmZ = 2.6; skyZoom = true; }   // อาณาจักรราชันมรณะ: กระทืบพื้น + ถอยกล้องให้เห็นทั้งเขต
