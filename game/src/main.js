@@ -1015,6 +1015,14 @@ function drawMarks(nowMs) {
 }
 const NOBUFF = {};
 // เงาตามตัวตอนแดช/วิ่งเร็ว
+function nightFall(N, h) {                                 // ประหารราตรี: ขอบจอดำลงรอบฮีโร่ + จันทร์เสี้ยวม่วงเหนือหัว แล้วจางหายหลังปิดฉาก
+  const W = cv.width, Hh = cv.height, t = act.now, f = Math.min(1, (t - N.t0) / 0.35) * (t > N.t1 ? Math.max(0, 1 - (t - N.t1) / (N.t2 - N.t1)) : 1); if (f <= 0) return;
+  const X = cam.x + h.x * cam.s, Y = cam.y + (h.y - 0.5) * cam.s, g = ctx.createRadialGradient(X, Y, cam.s * 2.5, X, Y, Math.hypot(W, Hh) * 0.7);
+  g.addColorStop(0, "rgba(6,3,16,0)"); g.addColorStop(0.35, `rgba(6,3,16,${0.55 * f})`); g.addColorStop(1, `rgba(2,1,8,${0.88 * f})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, Hh);
+  const mx = X, my = Y - cam.s * 2.6, r = cam.s * 0.55; ctx.globalAlpha = f; ctx.shadowColor = "#a07ce6"; ctx.shadowBlur = cam.s * 0.5;
+  ctx.fillStyle = "#d4c4ff"; ctx.beginPath(); ctx.arc(mx, my, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = "#08051a"; ctx.beginPath(); ctx.arc(mx + r * 0.45, my - r * 0.2, r * 0.9, 0, 7); ctx.fill(); ctx.globalAlpha = 1;   // เงาบังให้เป็นเสี้ยว
+}
 function stabGhosts(p) {                                   // ก้าวเงาสังหาร: ภาพติดตาเงา 2 ร่างตามเส้นทางที่มุดมา
   const f = (act.stabGT - act.now) / 0.35; act.stabG.forEach((q, k) => { const g = Object.create(p); g.x = q.x; g.y = q.y; ctx.globalAlpha = Math.max(0, f) * (0.18 + 0.14 * k); ctx.filter = "brightness(0.35) sepia(1) hue-rotate(220deg) saturate(3)"; drawHero(g, act); });
   ctx.filter = "none"; ctx.globalAlpha = 1;
@@ -1216,6 +1224,8 @@ function drawSwordFx() {
   let pz = null; for (const m of act.monsters) if (m.hp > 0 && m.pzT > act.now) { pz = pz || fxl.loop("para"); put(pz, m.x, m.y); }
   for (const m of act.monsters) if (m.hp > 0 && m.authT > act.now) put(fxl.loop("sbind"), m.x, m.y - 5 / 16);   // อำนาจผู้ปกครอง: โซ่เงาพันตัว
   for (const u of act.allies) if (u.sbT > act.now && !u.dead) put(fxl.loop("sbuff"), u.x, u.y);   // ทหารที่ได้บัฟสลับวิญญาณ: ไฟวิญญาณม่วง
+  for (const m of act.monsters) if (m.scutT > act.now) put(fxl.loop("scut"), m.x, m.y - 0.5);   // ประหารราตรี: รอยตัดค้าง
+  if (act.sxN && act.now < act.sxN.t2) nightFall(act.sxN, act.hero);
   if (act.buff.unseal > 0) { const h = act.hero, n = (act.usN || 0) % 4; put(fxl.loop("saura"), h.x, h.y);   // ปลดผนึกราชัน: ไฟเงาท่วมตัว + จุดนับ 3 จุดใต้เท้า (ครบ 3 = ครั้งหน้าออกคลื่น)
     for (let k = 0; k < 3; k++) { const on = k < n, X = cam.x + (h.x + (k - 1) * 0.3) * s, Y = cam.y + (h.y + 0.35) * s, r = Math.max(2, s * 0.07) * (n === 3 ? 1.3 + 0.2 * Math.sin(act.now * 18) : 1);
       ctx.fillStyle = on ? (n === 3 ? "#e6d8ff" : "#9b6cf0") : "rgba(40,24,70,0.7)"; ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.fill(); } }

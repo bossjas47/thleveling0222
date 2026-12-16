@@ -171,15 +171,16 @@ const CAST = {
   sunseal(a, K, c) {                                    // ปลดผนึกราชัน: 10 วิ ค่าพลัง +20% ตีเร็วขึ้น 40% · ตีปกติทุกครั้งที่ 4 ปล่อยคลื่นดาบเงา (unsealWave)
     const p = c.p; a.buff.unseal = SHADOW.seal.t; a.usN = 0; a.usP = strPow(a, K, c); a.usOn = 1; c.ev("sbreak", p.x, p.y, 1);   // โซ่ผนึกแตก (ชื่อท่า pathSkill ขึ้นให้แล้ว)
   },
-  sexec(a, K, c) {                                      // ประหารราตรี: จอมืด แล้ววาบฟันศัตรูทีละตัว (สูงสุด 8 ในรัศมี 18) · กลับจุดเดิมฟันกากบาท · ระหว่างร่ายไม่โดนดาเมจ
+  sexec(a, K, c) {                                      // ประหารราตรี: ราตรีมาเยือน แล้ววาบฟันศัตรูทีละตัว (สูงสุด 8 ในรัศมี 18) · กลับจุดเดิมฟันกากบาท รอยตัดแตกพร้อมกัน · ระหว่างร่ายไม่โดนดาเมจ
     const S = SHADOW.exec, p = c.p, fs = foesBy(a, p, S.r).slice(0, S.n); if (!fs.length) return c.fail("ไม่มีศัตรูในระยะ");
     const pw = strPow(a, K, c), ox = p.x, oy = p.y, T = S.dark + fs.length * S.gap + 0.25; a.buff.sexec = T + 0.2;
-    a.events.push({ type: "lroar", x: ox, y: oy, size: 2, o: { r: 120 } }); c.ev("dark", ox, oy, 6); K.say(a, ox, oy - 3, "ประหารราตรี!", "#ffd86a");
+    a.sxN = { t0: a.now, t1: a.now + T, t2: a.now + T + 0.9 };            // ราตรี: มืดลง → ปิดฉาก → จางหาย (main.js วาด)
     fs.forEach((m, k) => a.seq.push({ t: S.dark + k * S.gap, cx: a.ctx, f: () => { const P = a.hero; if (!P || !(m.hp > 0)) return; const d = dist(m, P) || 1, ux = (m.x - P.x) / d, uy = (m.y - P.y) / d, x = m.x + ux * 0.9, y = m.y + uy * 0.9;
-      a.events.push({ type: "slink", x: P.x, y: P.y - 0.6, size: 1, ang: Math.atan2(uy, ux), o: { len: d * 16, lite: 1 } }); if (K.walkable(a, x, y)) { P.x = x; P.y = y; }
-      K.hit(a, m, pw * (K.isBoss(m) ? S.boss : S.k), ux * 2, uy * 2); a.events.push({ type: "slash", x: m.x, y: m.y - 0.5, ang: Math.atan2(uy, ux), size: 2.4 }); } }));
+      a.events.push({ type: "srun", x: P.x, y: P.y - 0.3, size: 1, ang: Math.atan2(uy, ux), o: { len: d * 16 } }); if (K.walkable(a, x, y)) { P.x = x; P.y = y; }
+      K.hit(a, m, pw * (K.isBoss(m) ? S.boss : S.k), ux * 2, uy * 2); a.events.push({ type: "sslash", x: m.x, y: m.y - 0.5, ang: Math.atan2(uy, ux) + (k % 2 ? 0.5 : -0.5), size: 0.9 }); m.scutT = a.now + T - (S.dark + k * S.gap); } }));
     a.seq.push({ t: T, cx: a.ctx, f: () => { const P = a.hero; if (!P) return; P.x = ox; P.y = oy; if (a.onWarp) a.onWarp(); K.sweep(a, ox, oy, S.cross, pw * S.crossK);
-      for (const an of [0.785, -0.785]) a.events.push({ type: "slash", x: ox, y: oy - 0.5, ang: an, size: 4 }); a.events.push({ type: "sboom", x: ox, y: oy, size: 1.6 }); } });
+      for (const an of [0.785, -0.785]) a.events.push({ type: "sfinal", x: ox, y: oy - 0.6, ang: an, size: 1, o: { w: 70 } });
+      for (const m of fs) { m.scutT = 0; a.events.push({ type: "sdpop", x: m.x, y: m.y - 0.5, size: 1.5 }); } } });   // รอยตัดทุกตัวแตกพร้อมกัน
   },
   boneboom(a, K, c) {                                   // ระเบิดศพตอนไม่มีศพ: สั่งทหารกระดูกที่ใกล้ที่สุดระเบิดตัวเอง แรง 2 เท่า
     const p = c.p, u = a.allies.filter(u => undead(u) && dist(u, p) < 7).sort((x, y) => dist(x, p) - dist(y, p))[0]; if (!u) return c.fail("ไม่มีศพหรือทหารกระดูกให้ระเบิด");

@@ -306,3 +306,18 @@ export const sfade = {                                         // บัฟห�
     };
   },
 };
+
+/* ---------------- ประหารราตรี: รอยตัดม่วงค้างบนตัวศัตรู (scut ลูป) ---------------- */
+export const scut = {
+  meta: { name: "Shadow cut mark", size: [36, 36], origin: [18, 18], duration: 0.5, loop: true, fps: 20, options: { seed: 341 } },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const e = 0.75 + 0.25 * Math.sin(t / 0.5 * Math.PI * 2);
+        p.glowLine(-11, 9, 11, -9, 4, S[4], 0.35 * e); p.beam(-11, 9, 11, -9, 2.2, INK, 0.8); p.beam(-10, 8, 10, -8, 1, S[6], e); p.dot(0, 0, PALE, e);
+      },
+    };
+  },
+};
