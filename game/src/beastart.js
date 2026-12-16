@@ -2,6 +2,7 @@
 // วาดเฉพาะเนื้อสีทีละเฟรม แล้วเดินเส้นขอบเข้มรอบรูปให้อัตโนมัติ ทุกตัวหันขวา แสงมาจากซ้ายบน
 import { hex, ramp } from "./grade.js";
 import { paint } from "./art.js";
+import { hex as rawHex } from "../vendor/pixelfx/core/index.js";
 
 const K = hex("#120e18"), SHADOW = hex("#10141c"), WHITE = hex("#f6f2e6"), BONE = ramp(["#4a4638", "#8e8670", "#c4bca2", "#e6e0c8", "#fbf8ea"]);
 // ไล่เฉดก้อนกลมตามทิศแสง
@@ -66,6 +67,58 @@ function dragonArt(p, f, GOLDD, CREAM, WING, EYE = hex("#ff3a1e")) {
     eye(p, 50, 9, EYE); p.line(47, 7.5, 51, 8.5, K);
     p.light(58, 12, hex("#ff8a2a"), 0.7); p.light(59, 13, hex("#ffd24a"), 0.5);                                           // ไอไฟที่ปาก
     wing(0, 0, [WING[2], WING[3]], GOLDD[3]);                                                                            // ปีกใกล้
+}
+
+/* ---------- ร่างมังกรของจักรพรรดิเผ่ามังกร: ราชามังกรเกล็ดแดงเลือด ขอบทองหลอม (ตัวใหญ่กว่ามังกรทั่วไป) ---------- */
+// ใช้สีดิบ (ไม่ผ่าน grade) เพราะ grade ทำแดงจัดให้หม่น · เฟรม 0 ปีกยก เฟรม 1 ปีกตีลง
+const rr = l => l.map(rawHex);
+const KBL = rr(["#1c0307", "#480a12", "#7c111b", "#b01d24", "#e2463a"]), KGD = rr(["#3c2206", "#7e500e", "#c28c1e", "#f2c444", "#fff2a8"]), KMEM = rr(["#22040a", "#4e0a12", "#80141e", "#b42a2a", "#e05a3a"]);
+function dragonKing(p, f) {
+  const k = f ? -0.6 : 1, W = (x, y, dx = 0, dy = 0) => [x + dx, 34 - (34 - y) * k + dy];
+  const wing = (dx, dy, C, edge, far) => {                    // ปีกค้างคาว 3 ซี่: แผงเยื่อสลับเฉด ขอบเว้า ขอบทอง แขนปีกแดงขอบทอง เล็บทองที่ข้อปีก
+    const S0 = [42 + dx, 33 + dy], J = W(29, 4, dx, dy), T = [W(9, 5, dx, dy), W(3, 19, dx, dy), W(10, 30, dx, dy)], E = [33 + dx, 38 + dy];
+    const sc = [W(17, 12, dx, dy), W(13, 24, dx, dy), W(22, 29, dx, dy)];                      // จุดเว้าขอบปีกระหว่างซี่
+    p.poly([J, T[0], sc[0], T[1]], C[1]); p.poly([J, T[1], sc[1], T[2]], C[far ? 1 : 2]); p.poly([J, T[2], sc[2], E, S0], C[1]);
+    if (!far) { p.poly([J, W(20, 9, dx, dy), sc[0]], C[2]); p.poly([J, sc[2], E, S0], C[0]); }
+    for (let n = 0; n < 3; n++) { const a = T[n], b = sc[n], c = n < 2 ? T[n + 1] : E; p.line(a[0], a[1], b[0], b[1], edge[2]); p.line(b[0], b[1], c[0], c[1], edge[2]); }   // ขอบเยื่อทอง
+    for (const t of T) { p.line(J[0], J[1], t[0], t[1], edge[far ? 1 : 3]); p.px(t[0], t[1], edge[4]); }                 // ซี่ปีกทอง
+    p.beam(S0[0], S0[1], J[0], J[1], far ? 2.6 : 3.6, far ? KBL[0] : KBL[2]); p.line(S0[0] - 1, S0[1] - 1.2, J[0] - 1, J[1] - 1, edge[far ? 1 : 3]);   // แขนปีก
+    p.tri(J[0] - 1.2, J[1] + 0.5, J[0] + 0.8, J[1] - 4.5, J[0] + 2, J[1] + 0.5, edge[4]);                                   // เล็บข้อปีก
+  };
+  wing(6, -2, [KMEM[0], KMEM[0], KMEM[1]], [KGD[0], KGD[1], KGD[1], KGD[2], KGD[2]], true);   // ปีกไกล
+  // หาง: โค้งยาว หนามทองตลอดแนว ปลายเป็นใบหอกทอง
+  const tail = [[34, 47], [24, 52], [14, 53], [7, 49], [3, 43]];
+  for (let i = 0; i < tail.length - 1; i++) { const [a, b] = [tail[i], tail[i + 1]], w = 6.5 - i * 1.4; p.beam(a[0], a[1], b[0], b[1], w, KBL[1]); p.beam(a[0] - 0.4, a[1] - 0.7, b[0] - 0.4, b[1] - 0.7, Math.max(1, w - 2.2), KBL[2]); p.line(a[0], a[1] + w / 2 - 0.6, b[0], b[1] + w / 2 - 0.6, KGD[2]); }
+  for (let i = 0; i < tail.length - 1; i++) { const [x, y] = tail[i]; p.tri(x - 2, y - 2.5 + i * 0.4, x - 0.5, y - 6 + i * 0.6, x + 1.5, y - 2.5 + i * 0.4, KGD[3]); }
+  p.poly([[3, 43], [0, 37], [4.5, 39.5], [8, 36.5], [6, 44]], KGD[3]); p.line(1, 38, 5, 42, KGD[4]);
+  // ขาหลัง
+  p.ellipse(30, 47, 7, 6.5, sh(KBL)); limb(p, 30, 51, 32, 58, 4.4, KBL); p.rect(31, 59, 8, 2.4, KBL[1]); for (const x of [32, 35, 38]) p.tri(x, 61, x + 1, 58.5, x + 2.2, 61, KGD[4]);
+  // ลำตัว + เกราะท้องทอง
+  p.ellipse(42, 42, 16.5, 11, sh(KBL));
+  p.ellipse(44, 48, 12, 4.6, KGD[2]); for (let x = 34; x < 56; x += 3.5) p.line(x, 45, x + 0.6, 52, KGD[1]); p.line(32, 45.5, 55, 44.5, KGD[3]);
+  for (let i = 0; i < 9; i++) { const x = 30 + i * 3, y = 32 - Math.sin(i / 8 * 3.1) * 2.2; p.px(x, y + 3, KBL[4]); p.px(x + 1, y + 5, KBL[3]); }   // เกล็ดไฮไลต์หลัง
+  // ขาหน้า
+  limb(p, 51, 46, 53, 58, 5, KBL); p.rect(51, 59, 8, 2.4, KBL[1]); for (const x of [52, 55, 58]) p.tri(x, 61, x + 1, 58.5, x + 2.2, 61, KGD[4]);
+  p.line(48, 44, 50, 52, KGD[2]);
+  // คอหนาโค้งขึ้นหาหัว
+  const neck = [[52, 36], [57, 28], [61, 21], [64, 16]];
+  for (let i = 0; i < neck.length - 1; i++) { const [a, b] = [neck[i], neck[i + 1]], w = 10 - i * 1.6; p.beam(a[0], a[1], b[0], b[1], w, KBL[1]); p.beam(a[0] - 0.8, a[1] - 0.6, b[0] - 0.8, b[1] - 0.6, w - 2.6, KBL[2]); p.line(a[0] + w / 2 - 1, a[1] + 1, b[0] + w / 2 - 1, b[1] + 1, KGD[2]); }
+  for (let i = 0; i < 4; i++) { const x = 57 + i * 2.6, y = 30 - i * 5; p.line(x - 1, y + 1, x + 3, y, KGD[1]); }            // ปล้องคอทอง
+  // หนามสันหลังและคอ: แดงปลายทอง
+  for (let i = 0; i < 6; i++) { const x = 28 + i * 4.2, y = 32 - Math.sin(i / 5 * 3.1) * 2; p.tri(x, y + 1, x + 1.6, y - 5, x + 3.6, y + 1, KBL[3]); p.tri(x + 0.9, y - 2, x + 1.6, y - 5, x + 2.4, y - 2, KGD[3]); }
+  for (let i = 0; i < 4; i++) { const x = 50 + i * 3.2, y = 30 - i * 5.5; p.tri(x, y, x - 2.5, y - 4.5, x + 2.5, y - 2, KBL[3]); p.px(x - 2, y - 4, KGD[4]); }
+  // หัว: กะโหลกยาว จมูกยื่น กรามล่าง ฟัน ตาทองลุกโชน เขาทองคู่ยาวลู่หลัง
+  p.ellipse(66, 14, 6.5, 5.4, sh(KBL));
+  p.poly([[67, 10], [80, 12.5], [81.5, 15.5], [79, 17], [67, 18]], KBL[3]); p.poly([[67, 14.5], [81, 15.2], [79, 17], [67, 18]], KBL[2]); p.line(68, 10.5, 80, 13, KBL[4]); p.px(80, 13.5, KBL[0]);
+  p.poly([[66, 18], [78, 19], [76, 21.5], [67, 22]], KBL[1]); p.line(67, 21.5, 76, 21, KGD[2]);
+  for (const x of [70, 73, 76]) { p.px(x, 18, WHITE); p.px(x + 1, 19, WHITE); }
+  p.poly([[63, 9], [61, 5], [52, 1], [49, 2], [56, 6]], KGD[3]); p.line(62, 8, 51, 2, KGD[1]); p.px(50, 1.5, KGD[4]);        // เขาหลัก
+  p.poly([[66, 8], [66, 4], [60, 0.5], [58, 1.5], [63, 6]], KGD[2]); p.line(65, 6, 60, 1, KGD[4]);
+  p.tri(70, 10, 72, 7, 74, 11, KGD[3]);                                                                                // นอจมูก
+  p.line(60, 16, 57, 20, KGD[3]); p.line(61, 18, 59, 22, KGD[2]);                                                        // ครีบแก้มทอง
+  p.line(66, 11, 71, 12, K); eye(p, 69, 12, rawHex("#ffd23a")); p.px(70, 12, rawHex("#ff7a1a"));
+  p.light(81, 17, rawHex("#ff7a2a"), 0.8); p.light(82, 18, rawHex("#ffd24a"), 0.55); p.light(78, 20, rawHex("#ff4a1a"), 0.4);   // ไฟคุที่ปาก
+  wing(0, 0, KMEM.slice(1), KGD, false);                                                                                // ปีกใกล้
 }
 
 export const BEASTS = {
@@ -243,6 +296,7 @@ export const BEASTS = {
   }],
   // ร่างมังกร: 2 เฟรมกระพือปีก
   dragon: [60, 46, 2, (p, f) => dragonArt(p, f, GOLDD, CREAM, WING)],
+  dragonK: [84, 64, 2, (p, f) => dragonKing(p, f)],
 };
 
 /* ---------- ชุดใหม่: มดสองขา ออร์ก ไฮออร์ก และบอสเกต ---------- */
