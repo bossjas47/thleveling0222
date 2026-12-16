@@ -1457,7 +1457,7 @@ function pathSkill(a, i) {
     case "dfsky": {                                     // ลำแสงทลายฟ้า: รวมพลัง 1 วิ แล้วลำแสงยาว 60 กว้าง 8 กวาด 120 องศาใน 3 วิ · โดนทุก 0.5 วิที่ยังอยู่ในลำแสง · ทุกอย่างที่กวาดผ่านหาย
       const B = DFORM.sky, cx = a.ctx, d0 = dir - B.arc / 2, W = B.arc / B.dur, N = Math.round(B.dur / B.tick), o0 = dMouth(a, p, dir);
       a.rootT = a.now + B.charge + B.dur + 0.2; a.events.push({ type: "dcharge", x: o0.x, y: o0.y, size: 2, o: { t: B.charge } }); say(a, p.x, p.y - 5, "ลำแสงทลายฟ้า!", "#ff3a2a");
-      a.seq.push({ t: B.charge, cx, f: () => { const h = a.hero; if (!h) return; const o = dMouth(a, h, d0); a.events.push({ type: "dsky", x: o.x, y: o.y, size: 3, ang: d0, o: { len: B.len * 16 / 3, spin: W, on: B.dur } }); } });
+      a.seq.push({ t: B.charge, cx, f: () => { const h = a.hero; if (!h) return; const o = dMouth(a, h, d0); a.events.push({ type: "dsky", x: o.x, y: o.y, size: 3, ang: d0, o: { len: B.len * 16 / 3, spin: W, on: B.dur, thick: 1.3 } }); } });
       for (let k = 0; k <= N; k++) a.seq.push({ t: B.charge + k * B.tick, cx, f: () => { const h = a.hero; if (!h) return;
         const A0 = d0 + W * Math.max(0, k - 1) * B.tick, A1 = d0 + W * Math.min(N, k) * B.tick, ua = Math.cos(A1), va = Math.sin(A1);
         for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl) continue; const dx = m.x - h.x, dy = m.y - h.y, r = Math.hypot(dx, dy); if (r > B.len + 0.5) continue;

@@ -7,7 +7,7 @@ const COL = {
 };
 const DECAL = { fire: "28,16,10", frost: "190,232,255", venom: "70,150,30", shock: "60,52,20", dark: "30,14,60", none: "40,30,24" };
 const ZEL = { fire: "fire", meteor: "fire", frost: "frost", toxic: "venom", shock: "shock", dark: "dark" };
-const MAXD = 60; let MAXP = 900;
+const MAXD = 220; let MAXP = 900;
 
 export function createJuice() {
   const P = [], D = [], R = [], B = [];              // อนุภาค รอยบนพื้น วงคลื่น สายฟ้า
@@ -49,6 +49,9 @@ export function createJuice() {
     levelup(x, y) { for (let i = 0; i < 40; i++) { const an = i / 40 * 6.283; part(x + Math.cos(an) * 0.8, y + Math.sin(an) * 0.5, Math.cos(an) * 1.5, -3 - rnd() * 3, 0.7 + rnd() * 0.6, i & 1 ? "#fff2b0" : "#ffd24a", 2, -2, 1); } R.push({ x, y, r: 0.3, to: 3.2, life: 0.5, max: 0.5, col: "#ffe9a0" }); shake = Math.max(shake, 0.3); },
     bolt(x0, y0, x1, y1) { const pts = [[x0, y0]]; for (let i = 1; i < 7; i++) pts.push([x0 + (x1 - x0) * i / 7 + (rnd() - 0.5) * 1.1, y0 + (y1 - y0) * i / 7]); pts.push([x1, y1]); B.push({ pts, life: 0.16 }); },
     hurt() { shake = Math.max(shake, 0.28); },
+    quake(v) { shake = Math.min(1, Math.max(shake, v)); },
+    // รอยไหม้บนพื้นจากลำแสง: ดำแดง มีถ่านคุช่วงแรก เปลวเล็กๆ ลอยขึ้น
+    scorch(x, y, r, life) { D.push({ x, y, r, life, max: life, col: DECAL.fire, el: "fire" }); if (D.length > MAXD) D.shift(); for (let i = 0; i < 3; i++) part(x + (rnd() - 0.5) * r, y + (rnd() - 0.5) * r * 0.6, (rnd() - 0.5) * 0.6, -1.2 - rnd() * 1.6, 0.5 + rnd() * 0.6, i ? "#ff7a2a" : "#ffd24a", 2, -1, 1); },
     // เดินเวลา: สนามธาตุพ่นอนุภาคต่อเนื่อง
     tick(dt, zones) {
       shake = Math.max(0, shake - dt * 2.2); flash = Math.max(0, flash - dt);

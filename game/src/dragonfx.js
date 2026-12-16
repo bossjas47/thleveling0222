@@ -165,7 +165,7 @@ export const dfear = {
 export const dbeam = {
   meta: { name: "Dragon king fire beam", size: [560, 230], origin: [24, 115], duration: 1.4, loop: false, fps: 30, options: { seed: 121, len: 480 } },
   create(o) {
-    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 480, 80, 520), ps = pf(R), lights = new Lights(), S = R.int(0, 999), ON = clamp(o.on ?? 0.8, 0.3, 4), GO = 0.22, WK = 1.35;
+    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 480, 80, 520), ps = pf(R), lights = new Lights(), S = R.int(0, 999), ON = clamp(o.on ?? 0.8, 0.3, 4), GO = 0.22, TH = clamp(o.thick ?? 1, 1, 2), WK = 1.35 * TH;
     lights.add(0, 0, 30, WHITE, 1, 0.15); lights.add(L * 0.5, 0, L * 0.5, GLOW, 0.8, 1.1);
     for (let k = 0; k < 30; k++) { const a = R.range(-1.4, 1.4), v = R.range(150, 340); ps.spawn(P.SPARK, 4, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.12, 0.3)); }
     let t = 0;
@@ -189,8 +189,8 @@ export const dbeam = {
         if (on > 0 && reach > 4) {
           p.glowLine(0, 0, reach, 0, 34 * WK, GLOW, 0.32 * on); p.glowLine(0, 0, reach, 0, 14 * WK, GOLD2, 0.3 * on);
           const seg = 6, n = Math.ceil(reach / seg);                                                 // ลำไฟ: ชั้นขอบแดงดำ → แดง → ส้ม → ทอง → แกนขาว ขอบกระเพื่อมตามสัญญาณรบกวน
-          for (const [wk, c] of [[1.25, D[1]], [1, D[3]], [0.72, D[5]], [0.45, GOLD2], [0.2, WHITE]]) for (let i = 0; i < n; i++) {
-            const x0 = i * seg, x1 = Math.min(reach, x0 + seg), u = x0 / Math.max(1, reach), wob = N(7, i * 3) * 2.2 * u, w = WK * (7 + 12 * Math.min(1, u * 4) * (1 - u * 0.25)) * on * (0.85 + 0.3 * N(11, i * 5 + 1));
+          for (const [wk, c] of TH > 1 ? [[1.45, D[0]], [1.25, D[1]], [1, D[3]], [0.72, D[5]], [0.5, GOLD2], [0.3, WHITE]] : [[1.25, D[1]], [1, D[3]], [0.72, D[5]], [0.45, GOLD2], [0.2, WHITE]]) for (let i = 0; i < n; i++) {
+            const x0 = i * seg, x1 = Math.min(reach, x0 + seg), u = x0 / Math.max(1, reach), wob = N(7, i * 3) * 2.2 * u, w = WK * (7 + 12 * Math.min(1, u * 4) * (1 - u * 0.25)) * on * (0.85 + 0.3 * N(11, i * 5 + 1)) * (wk > 1.4 ? 0.92 + 0.25 * N(17, i * 7 + Math.floor(t * 24)) : 1);
             p.beam(x0, wob, x1, N(7, i * 3 + 3) * 2.2 * u, w * 2 * wk, c, 1);
           }
           for (let i = 1; i < n; i += 2) { const x = i * seg, up = (i >> 1) % 2 ? -1 : 1, h = (6 + 10 * N(5, i)) * on * WK;     // เปลวเลียออกข้างลำ
