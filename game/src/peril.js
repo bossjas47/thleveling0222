@@ -35,6 +35,13 @@ export const GATE_T = [
   { lv: [80, 109],  need: 70,  mobs: 145, zones: 7, elite: 0.15, stones: 460, price: 6700 },   // A
   { lv: [110, 150], need: 100, mobs: 185, zones: 8, elite: 0.18, stones: 570, price: 9800 },   // S
 ];
+// เกตเกินมาตรวัด (S+): แรงค์ 5 ที่พลังเกินเครื่องวัด เปิดเมื่อมีผู้กล้าเลเวล 150 ขึ้นไป · ใช้ตารางของ S แต่แทนค่าตรงนี้
+export const GATE_SP = { lv: [151, 300], need: 150, mobs: 230, zones: 8, elite: 0.22 }, GATE_SP_P = 0.4, GATE_SP_REW = 2;
+export const GATE_MIS_P = 0.12, GATE_MIS_REW = 1.5;   // วัดแรงค์พลาด: แรงค์จริงสูงกว่าที่วัดได้ 1 ขั้น (รู้ตอนเข้าไปแล้ว) · รอดออกมาได้รางวัล ×1.5
+export const GATE_DBL_P = 0.15;     // ดันเจี้ยนซ้อน: ล้มบอสแล้วเจอประตูลับ ข้างในแรงกว่าเกตชั้นนอก 1 แรงค์
+export const DBL = { mobs: 0.3, zones: 3, elite: 0.3, boss: 5, gold: 2, rep: 1.5 };      // boss: คูณจากเลือดมอนรวมของดันชั้นใน (มอน 30%) = บอสลับเลือดราว 1.5 เท่าของบอสเกตปกติแรงค์นั้น
+export const gateT = g => (g.sp ? { ...GATE_T[5], ...GATE_SP } : GATE_T[g.rank]);
+export const gateLabel = g => (g.sp ? "S+" : GATE_RANKS[g.rank]);
 export const GATE_GROW = 0.5;       // เลเวลสูงสุดของช่วง: จำนวนมอน (และหิน) เพิ่มสูงสุด 50%
 export const GATE_RED_P = 0.10;     // โอกาสเป็นเกตแดง ทุกแรงค์
 export const GATE_RED_X = 2;        // เกตแดง: จำนวนมอน เลือดมอน ดาเมจมอน คูณเท่านี้
@@ -45,10 +52,15 @@ export const GATE_MOB_X = 3.3, GATE_BOSS_DMG = 1.1;   // บัฟเกตท�
 export const GATE_HP_K = [1, 1, 1, 0.7, 0.55, 0.45];      // ปรับสมดุล: เลือดมอนเกตแรงค์ B/A/S
 export const GATE_BOSS_K = [1, 1, 1, 0.5, 0.5, 0.5];      // เลือดบอสเกต B–S คูณเพิ่มอีกชั้น
 export const GATE_BOSS_HP = 0.4;   // (เดิม 0.5)   // เลือดบอส = สัดส่วนของเลือดรวมมอนธรรมดาทั้งเกต
-const gfrac = g => { const [a, b] = GATE_T[g.rank].lv; return Math.max(0, Math.min(1, (gateLvl(g) - a) / (b - a))); };
-export const gateLvl = g => { const [a, b] = GATE_T[g.rank].lv; return g.lv || a + (g.id * 7919) % (b - a + 1); };      // เกตเก่าที่ไม่มีเลเวลติดตัว: คิดจากเลขเกต
-export const gateMobs = g => Math.round(GATE_T[g.rank].mobs * (1 + GATE_GROW * gfrac(g)) * (g.red ? GATE_RED_X : 1));
-export const gateNeed = g => GATE_T[g.rank].need;
+const gfrac = g => { const [a, b] = gateT(g).lv; return Math.max(0, Math.min(1, (gateLvl(g) - a) / (b - a))); };
+export const gateLvl = g => { const [a, b] = gateT(g).lv; return g.lv || a + (g.id * 7919) % (b - a + 1); };      // เกตเก่าที่ไม่มีเลเวลติดตัว: คิดจากเลขเกต
+export const gateMobs = g => Math.round(gateT(g).mobs * (1 + GATE_GROW * gfrac(g)) * (g.red ? GATE_RED_X : 1));
+export const gateNeed = g => gateT(g).need;
+// สิ่งที่คนข้างนอกเห็น (ค่าที่วัดได้): เกตแดงดูเป็นเกตธรรมดา · เกตที่วัดพลาดดูต่ำกว่าจริง 1 แรงค์ · sensed = ประสาทสัมผัสจับความผิดปกติได้ (เห็นค่าจริง)
+export function gateShow(g, sensed) {
+  const mis = g.mis && !sensed, r = mis ? g.rank - 1 : g.rank, T = mis ? GATE_T[r] : gateT(g), lvl = mis ? T.lv[1] - (g.id % 4) : gateLvl(g);
+  return { rank: r, label: mis ? GATE_RANKS[r] : gateLabel(g), red: !!g.red && !!sensed, lvl, mobs: mis ? T.mobs : gateMobs(sensed ? g : { ...g, red: 0 }), need: T.need, odd: !!sensed && !!(g.red || g.mis), color: g.em ? "#ff3a8a" : g.red && sensed ? "#ff2a2a" : g.sp ? "#ffffff" : GATE_COLORS[r] };
+}
 /* ---------- หินมานา (รอบ 2) ---------- */
 export const GATE_NODES = 3;        // จำนวนแร่ต่อโซน (หินของเกตแบ่งเท่าๆ กันทุกก้อนแร่)
 export const GATE_MINE_T = 6;       // ผู้กล้าขุดแร่หนึ่งก้อนจนหมดใช้กี่วินาที
@@ -56,15 +68,17 @@ export const GATE_MINE_SOL = 0.5;   // ทหารขุดเร็วเป�
 export const GATE_MINE_CIT = 1 / 3; // ประชาชนขุดเร็วเป็นสัดส่วนของผู้กล้า
 export const GATE_CIT_MAX = 5;      // ส่งประชาชนเข้าเกตได้สูงสุดกี่คน
 export const GATE_CIT_HP = 0.3;     // เลือดประชาชนในเกต = สัดส่วนของเลือดสูงสุดผู้กล้า
-export const gateStones = g => Math.round(GATE_T[g.rank].stones * (1 + GATE_GROW * gfrac(g)) * (g.red ? GATE_RED_X : 1));
+export const gateStones = g => Math.round(gateT(g).stones * (g.sp ? GATE_SP_REW : 1) * (1 + GATE_GROW * gfrac(g)) * (g.red ? GATE_RED_X : 1));
 export const stonePrice = rank => GATE_T[rank].price;
 // บัญชีหินของเกต (เก็บในโลก): กันเข้าออกขุดซ้ำ และให้ปาร์ตี้ใช้กองหินเดียวกัน · เกตที่ปิดแล้วยังขุดต่อได้จนบัญชีหมดอายุ
 const gmRec = (s, P, id) => { const M = P.gm || (P.gm = {}); for (const k in M) if (M[k].t < s.t - 2 * DAY) delete M[k];
   if (M[id]) return M[id]; const g = P.gates.find(q => q.id === id); return g ? (M[id] = { rank: g.rank, total: gateStones(g), mined: 0, t: s.t }) : null; };
 export const gateLeft = (s, g) => { const M = peril(s).gm, r = M && M[g.id]; return r ? r.total - r.mined : gateStones(g); };
-export const gateGold = g => Math.round(100 * dpow(g.rank + 1, 1.5) / 10) * 10 * (g.red ? 2 : 1), gateEss = g => (3 + g.rank * 2) * (g.red ? 2 : 1);
-export const gateRep = g => (30 + g.rank * 40) * (g.red ? 2 : 1), gateGems = g => Math.max(0, g.rank - 1) * (g.red ? 2 : 1) + (g.em ? EM.gems : 0);
-export const gateName = g => `เกต${g.em ? "ฉุกเฉิน" : g.red ? "แดง" : ""}ระดับ ${GATE_RANKS[g.rank]}`;
+const gRew = g => (g.red ? 2 : 1) * (g.mis ? GATE_MIS_REW : 1) * (g.sp ? GATE_SP_REW : 1);      // รางวัลคูณ: แดง · วัดพลาด · เกินมาตรวัด
+export const gateGold = g => Math.round(100 * dpow(g.rank + 1, 1.5) / 10 * gRew(g)) * 10, gateEss = g => Math.round((3 + g.rank * 2) * gRew(g));
+export const gateRep = g => Math.round((30 + g.rank * 40) * gRew(g)), gateGems = g => Math.round(Math.max(0, g.rank - 1) * gRew(g)) + (g.em ? EM.gems : 0);
+export const gateName = g => { const v = gateShow(g, false); return `เกต${g.em ? "ฉุกเฉิน" : ""}ระดับ ${v.label}`; };      // ชื่อที่ทุกคนเห็น (ค่าที่วัดได้ ไม่บอกว่าแดงหรือวัดพลาด)
+export const gateTrue = g => `เกต${g.em ? "ฉุกเฉิน" : g.red ? "แดง" : ""}ระดับ ${gateLabel(g)}`;
 /* ---------- เกตฉุกเฉิน: เซิร์ฟเวอร์เปิดวันละ 2 ครั้ง (สุ่มเวลา 18:00–23:00 น. เวลาไทย) อยู่ 30 นาทีจริง ----------
    ปิดไม่ทัน = ฝูงมอน 20 ตัวบุกเมืองที่ใกล้ที่สุด · เคลียร์ได้: ทองเข้าคลังตามสัดส่วนดาเมจ คนดาเมจสูงสุดได้อุปกรณ์แรงค์ A */
 export const EM = { live: 1800, boss: 1.5, raid: 20, gold: [800, 2000], gems: 3, from: 18 * 60, to: 23 * 60 - 30, win: 10 };
@@ -160,7 +174,12 @@ export function stepPeril(s, api) {
         if (!(x > 4 && y > 4 && x < n - 4 && y < n - 4) || s.bgrid[y * n + x] >= 0 || !gateSpot(s, x, y, nat)) continue;
         if (A.some(q => hyp(q.cx - x, q.cy - y) < terr(q) + 8) || P.gates.some(g => hyp(g.x - x, g.y - y) < 12)) continue;
         const r0 = api.rand(s), rank = Math.min(5, Math.floor(dpow(r0, blood ? 1.05 : 1.5) * (4.5 + th * 0.8 + (blood ? 1.5 : 0))));
-        const g = { id: P.nextId++, x, y, rank, until: s.t + GATE_DAYS * DAY }; if ((r0 * 997) % 1 < GATE_RED_P) g.red = 1; { const [la, lb] = GATE_T[rank].lv; g.lv = la + Math.floor(((r0 * 7877) % 1) * (lb - la + 1)); }      // เกตแดง ~13%: โหดกว่าแรงค์ ออกกลางทางไม่ได้ รางวัลสองเท่า (ไม่สุ่มเพิ่ม ใช้เศษของ r0)
+        const g = { id: P.nextId++, x, y, rank, until: s.t + GATE_DAYS * DAY }; if ((r0 * 997) % 1 < GATE_RED_P) g.red = 1;
+        { const top = s.people.reduce((m, q) => (q.alive && q.cls && s.nations[q.nation] && s.nations[q.nation].player && q.lvl > m ? q.lvl : m), 0);      // ผู้กล้าเลเวลสูงสุดของผู้เล่น
+          if (rank === 5 && top >= GATE_SP.need && (r0 * 4241) % 1 < GATE_SP_P) g.sp = 1;
+          if (rank >= 1 && !g.sp && (r0 * 6151) % 1 < GATE_MIS_P) g.mis = 1;
+          if (rank <= 4 && (r0 * 3511) % 1 < GATE_DBL_P) g.dbl = 1; }
+        { const [la, lb] = gateT(g).lv; g.lv = la + Math.floor(((r0 * 7877) % 1) * (lb - la + 1)); }      // เกตแดง ~13%: โหดกว่าแรงค์ ออกกลางทางไม่ได้ รางวัลสองเท่า (ไม่สุ่มเพิ่ม ใช้เศษของ r0)
         P.gates.push(g);
         for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${gateName(g)} เปิดใกล้${nat.name} เข้าร่างผู้กล้าไปเคลียร์ภายใน ${GATE_DAYS} วัน ไม่อย่างนั้นเกตจะแตก`, x, y, "เกตเปิด", "bad");
         break;
@@ -173,14 +192,14 @@ export function stepPeril(s, api) {
     let near = null, bd = 1e9; for (const q of A) { const d = hyp(q.cx - g.x, q.cy - g.y); if (d < bd) { bd = d; near = q; } }
     if (g.em && near) {                            // เกตฉุกเฉินแตก: ฝูงใหญ่ 20 ตัวบุกเมืองที่ใกล้ที่สุด (ไม่สนว่าเมืองโดนบุกอยู่)
       const blv = Math.round((2 + g.rank * 4) * 2.5); api.spawnBeasts(s, api, near, "highorc", Math.round(EM.raid * 0.4), blv); api.spawnBeasts(s, api, near, "orc", EM.raid - Math.round(EM.raid * 0.4), blv);
-      for (const o of s.nations) if (o.player) api.news(s, o, "raid", `${gateName(g)} แตกแล้ว! มอน ${EM.raid} ตัว (เลเวล ${blv}) กำลังบุก${near.name}`, g.x, g.y, "เกตฉุกเฉินแตก", "bad");
+      for (const o of s.nations) if (o.player) api.news(s, o, "raid", `${gateTrue(g)} แตกแล้ว! มอน ${EM.raid} ตัว (เลเวล ${blv}) กำลังบุก${near.name}`, g.x, g.y, "เกตฉุกเฉินแตก", "bad");
       continue;
     }
     if (!near || s.beasts.filter(b => b.target === near.id && !b.gone).length >= 8) continue;      // เมืองที่โดนบุกหนักอยู่แล้วไม่ซ้ำเติม
     const kind = ["goblin", "ant", "orc", "golem", "highorc", "highorc"][g.rank];
     const gmN = gateMobs(g), cnt = Math.max(1, Math.ceil((5 + g.rank * 3) * (g.red ? 1.5 : 1) * Math.max(0, gmN - (g.kd ? g.kd.length : 0)) / gmN));      // ฝูงที่ออกมา: ตามสัดส่วนมอนที่ยังเหลือในเกต (เหลือน้อยก็ออกน้อย อย่างน้อย 1 ตัว)
     const blv = Math.round((2 + (g.rank + (g.red ? 1 : 0)) * 4) * 2.5); api.spawnBeasts(s, api, near, kind, cnt, blv);      // ฝูงที่บุกเมือง: แรงกว่าเดิม 2.5 เท่า แต่ไม่ใช้เลเวลในเกต (เมืองจะรับไม่ไหว)
-    for (const o of s.nations) if (o.player) api.news(s, o, "raid", `${gateName(g)} แตกแล้ว ฝูง${MONSTERS[kind].name} ${cnt} ตัว (เลเวล ${blv}) กำลังบุก${near.name}`, g.x, g.y, "เกตแตก", "bad");
+    for (const o of s.nations) if (o.player) api.news(s, o, "raid", `${gateTrue(g)} แตกแล้ว ฝูง${MONSTERS[kind].name} ${cnt} ตัว (เลเวล ${blv}) กำลังบุก${near.name}`, g.x, g.y, "เกตแตก", "bad");
   }
 }
 
@@ -244,8 +263,8 @@ export function perilCommand(s, nat, cmd, api) {
     if (g.em && !cmd.party) emReward(s, g, null, nat.id, api);
     nat.gold += gold; nat.ess = (nat.ess || 0) + ess; nat.renown = (nat.renown || 0) + (g.rank + 1) * (g.red ? 2 : 1); nat.gatesWon = (nat.gatesWon || 0) + 1;
     weekAdd(s, nat, "gate", g.rank + 1, api.news);   // จันทร์เลือด: แต้มเกตตามแรงค์
-    for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${nat.name}เคลียร์${gateName(g)} สำเร็จ`, g.x, g.y, "เกตปิดแล้ว", o === nat ? "good" : "");
-    return { ok: true, rank: g.rank, red: g.red, gold, ess };
+    for (const o of s.nations) if (o.player) api.news(s, o, "boss", `${nat.name}เคลียร์${gateTrue(g)} สำเร็จ${g.mis ? " (พลังจริงสูงกว่าที่วัดได้)" : ""}`, g.x, g.y, "เกตปิดแล้ว", o === nat ? "good" : "");
+    return { ok: true, rank: g.rank, red: g.red, mis: g.mis, sp: g.sp, gold, ess };
   }
   if (cmd.type === "towerTop") {
     const f = Math.max(0, Math.min(TOWER_TOP, Math.floor(cmd.floor || 0))); if (f <= (nat.tower || 0)) return { ok: true, floor: nat.tower || 0 };

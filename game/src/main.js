@@ -78,7 +78,7 @@ import { skillIcon, skillImg } from "./skillicons.js";
 import { createLife, persona, moodWhy, family, lifeLog, lineOf, cobble, cityDeco } from "./townlife.js";
 import * as WK from "./weekly.js";
 import * as NE from "./nightev.js";
-import { EM, emDue, emNext } from "./peril.js";
+import { EM, emDue, emNext, gateShow, gateTrue, gateLabel, gateT, DBL } from "./peril.js";
 import * as SS from "./season.js";
 import * as MK from "./market.js";
 import * as CW from "./cwar.js";
@@ -231,7 +231,7 @@ function todoTick() {
   const L = [], nat = sim.nations[me], bs = sim.beasts.filter(b => b.target === me).length, pr = sim.proposals.filter(p => p[1] === me).length, of = sim.offers.filter(o => o.from !== me && (o.to === -1 || o.to === me)).length;
   if (bs) L.push({ t: `สัตว์ร้ายบุกเมือง ${bs} ฝูง`, s: "ดูกองทัพและตั้งรับ", go: "ไป", fn: () => openTab("army") });
   const g = peril(sim).gates.filter(g => Math.hypot(g.x - nat.cx, g.y - nat.cy) < 14).sort((a, b) => a.until - b.until)[0];
-  if (g) L.push({ t: `เกตระดับ ${GATE_RANKS[g.rank]} ใกล้เมือง`, s: `อีก ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม. แตก · เข้าร่างไปเคลียร์`, go: "ดู", fn: () => lookAt(Math.floor(g.x), Math.floor(g.y)) });
+  if (g) L.push({ t: `เกตระดับ ${gateLabel(gFace(g))} ใกล้เมือง`, s: `อีก ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม. แตก · เข้าร่างไปเคลียร์`, go: "ดู", fn: () => lookAt(Math.floor(g.x), Math.floor(g.y)) });
   { const A = sim.realm && sim.realm.ant; if (A && A.open && !A.done) L.push({ t: "เกตจักรพรรดิมดเปิดอยู่", s: `${antHpText()} · เข้าร่างผู้กล้า แล้วเข้าที่เมนูผจญภัย`, go: "เข้าร่าง", fn: () => $("enter").click() }); else if (!A && Date.now() < ANT_AT && ANT_AT - Date.now() < 6 * 3600e3) L.push({ t: "เกตพิเศษ: จักรพรรดิมด", s: `เปิด 21:00 น. คืนนี้ · ${antWait()}`, go: "", fn: () => toast("เกตจักรพรรดิมดเปิด 21:00 น. คืนนี้ เข้าก่อนไม่ได้") }); }
   if (pr) L.push({ t: `ข้อเสนอการทูต ${pr} เรื่อง`, s: "รอคำตอบจากเรา", go: "ดู", fn: () => openTab("diplo") });
   if (of) L.push({ t: `ข้อเสนอค้าขาย ${of} รายการ`, s: "ดูที่คลัง", go: "ดู", fn: () => openTab("trade") });
@@ -544,7 +544,7 @@ function draw(c) {
     if (detail) for (const b of sim.buildings) if (b.type === "port" && vis(b.x, b.y, 4) && !shipsOf(sim, b.nation).some(q => q.st !== "build")) { let w = fishSpot.get(b.id); if (w === undefined) { w = null; for (let r = 2; r < 6 && !w; r++) for (let a = 0; a < 16 && !w; a++) { const x = Math.round(b.x + Math.cos(a * 0.39) * r), y = Math.round(b.y + Math.sin(a * 0.39) * r); if (x >= 0 && y >= 0 && x < n && y < n && world.tile[y * n + x] <= T.WATER) w = [x, y]; } fishSpot.set(b.id, w); }
       if (w) { const k = cam.s / 16, x = SX(w[0] + 0.5 + Math.sin(nowF / 2600 + b.id) * 0.8), y = SY(w[1] + 0.6) + Math.round(Math.sin(nowF / 500 + b.id) * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x - 5 * k, y - 2 * k, 10 * k, 3 * k); ctx.fillStyle = "#8a5a34"; ctx.fillRect(x - 4 * k, y - 1 * k, 8 * k, 1 * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x, y - 8 * k, 1 * k, 6 * k); ctx.fillStyle = "#f4f0e0"; ctx.fillRect(x + 1 * k, y - 8 * k, 3 * k, 4 * k); } }
     if (!act.cave) civic(sim).ruins.forEach(r => { if (vis(r.x, r.y, 4) && explored(r.x, r.y)) put(frontierArt("ruin", r.ready > sim.t ? "#6a6a72" : "#ffe27a"), r.x, r.y, `${r.name}${r.ready > sim.t ? " (ถูกสำรวจแล้ว)" : ""}`, "#e8dcae"); });
-    if (!act.cave) for (const g of peril(sim).gates) if (vis(g.x, g.y, 4) && watched(g.x, g.y)) put(frontierArt("rift", g.em ? "#ff3a8a" : g.red ? "#ff2a2a" : GATE_COLORS[g.rank]), g.x, g.y, `เกต${g.em ? "ฉุกเฉิน" : g.red ? "แดง" : ""} ${GATE_RANKS[g.rank]} Lv.${gateLvl(g)} · ${gLeft(g)}`, g.em ? "#ff3a8a" : g.red ? "#ff2a2a" : GATE_COLORS[g.rank]);
+    if (!act.cave) for (const g of peril(sim).gates) if (vis(g.x, g.y, 4) && watched(g.x, g.y)) { const f = gFace(g), c = gCol(g); put(frontierArt("rift", c), g.x, g.y, `เกต${f.em ? "ฉุกเฉิน" : f.red ? "แดง" : ""} ${gateLabel(f)} Lv.${gateLvl(f)}${f === g && (g.red || g.mis) && !g.em ? " ⚠" : ""} · ${gLeft(g)}`, c); }
     F.dungeons.forEach((d, i) => { if (vis(d.x, d.y, 4) && explored(d.x, d.y)) put(frontierArt("cave", "#c79bff"), d.x, d.y - 1.2, `${d.name} ชั้น ${d.floor}`, "#d8c0ff"); });
   }
   if (squad.length && !act.hero) {                 // วงใต้เท้าหน่วยที่เลือก และกรอบที่กำลังลาก
@@ -1405,15 +1405,24 @@ Object.assign(BOSS_TIP, { antemp: "เร็วและแรงที่สุ
 act.onWild = kd => setTimeout(() => toast(`${MONSTERS[kd].name} ปรากฏกลางลาน! · ${BOSS_TIP[kd]}`, "bad"), 1200);
 act.onMount = mk => { toast(`ได้พาหนะเงา: ${EX.MOUNTS[mk].name} · กดปุ่ม "ขี่พาหนะ" นอกดันได้เลย`, "good"); sfx("build"); saveBag(); };
 const gLeft = g => g.em ? `${Math.max(1, Math.ceil((g.until - sim.t) / 60))} นาที` : `${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม.`;   // เกตฉุกเฉิน: นับเป็นนาทีจริง (1 วินาทีจริง = 1 นาทีเกม)
+// ค่าที่ผู้กล้าเห็นจากข้างนอก: เกตแดงแฝงดูเหมือนเกตธรรมดา · เกตวัดพลาดดูต่ำกว่าจริง 1 แรงค์ · ประสาทสัมผัส (sense) มีโอกาสจับพลังผิดปกติได้ (สุ่มคงที่ต่อเกต)
+const gSensed = g => !!(g.red || g.mis) && !g.em && ((Math.imul(g.id + 1, 2654435761) >>> 0) / 4294967296) < (act.sf || HN.statFx(HN.stEff(HN.H(act.bag)))).sense;
+const gFace = g => { if (g.em || (!g.red && !g.mis) || gSensed(g)) return g; const v = gateShow(g, false); return { ...g, red: 0, mis: 0, rank: v.rank, lv: v.lvl }; };
+const gNm = g => { const f = gFace(g); return f === g && (g.red || g.mis) && !g.em ? `${gateTrue(g)} ⚠พลังผิดปกติ` : gateName(f); };
+const gCol = g => { const f = gFace(g); return f.em ? "#ff3a8a" : f.red ? "#ff2a2a" : f.sp ? "#ffffff" : GATE_COLORS[f.rank]; };
 const gateBoss = g => { const th = WK.themeNow(sim); if (g.rank >= 5) return "demonemp"; if (th && th.boss && g.rank >= 4) return th.boss; return g.rank === 4 ? ["iceemp", "orcmage", "bloodknight", ...DEEP_BOSSES, ...NEW_BOSSES][g.id % 12] : g.rank === 3 && g.id % 2 ? NEW_BOSSES[(g.id >> 1) % 5] : g.rank >= 1 && g.rank <= 2 && g.id % 3 === 0 ? "boss" : "dgboss"; };   // กิจกรรมโลก: บอสประจำธีม
 // เข้าถ้ำเฉพาะตัว: run = รหัสปาร์ตี้ (0 = เข้าคนเดียว)
-function gateLock(g) { const need = gateNeed(g), lv = act.hero ? act.hero.lvl || 1 : 0; if (lv >= need) return false; toast(`${gateName(g)}: ต้องเลเวล ${need} ขึ้นไป (ตอนนี้เลเวล ${lv})`, "bad"); return true; }
+function gateLock(g) { const need = gateNeed(gFace(g)), lv = act.hero ? act.hero.lvl || 1 : 0; if (lv >= need) return false; toast(`${gNm(g)}: ต้องเลเวล ${need} ขึ้นไป (ตอนนี้เลเวล ${lv})`, "bad"); return true; }
+const gBossOf = (g, bk) => ({ kind: bk, name: bk === "dgboss" ? `จ้าวเกตระดับ ${gateLabel(g)}` : `${MONSTERS[bk].name} (เกต ${gateLabel(g)}${bk === "orcmage" ? "+" : ""})`, hp: (bk === "demonemp" ? MONSTERS.bloodknight.hp * 1.25 : DEEP_K[bk] ? MONSTERS.bloodknight.hp * DEEP_K[bk][0] : MONSTERS[bk].hp) * (1 + g.rank * 0.3) * (g.red ? 1.3 : 1), dmg: (bk === "demonemp" ? MONSTERS.bloodknight.dmg * 0.6 : DEEP_K[bk] ? MONSTERS.bloodknight.dmg * DEEP_K[bk][1] : MONSTERS[bk].dmg) * (1 + g.rank * 0.1) * (g.red ? 1.15 : 1) * GATE_BOSS_DMG });
 function enterGate(g, run) {
   if (gateLock(g)) return;
   guideMark("gate");
-  const bk = gateBoss(g), GT = GATE_T[g.rank];
-  enterCave(act, 100 + g.id, g.rank + 1, gateName(g), { tag: "gate", id: g.id, rank: g.rank, red: g.red, em: g.em, run, lvl: gateLvl(g), mobs: gateMobs(g), zones: GT.zones, elite: GT.elite, live: GATE_LIVE, zoneR: GATE_ZONE_R, mobX: GATE_MOB_X * (g.rank === 0 ? 0.88 : 0.9), dead: gateDeadOf(g.id), xhi: GT.lv[1], redX: GATE_RED_X, bossK: GATE_BOSS_HP * (g.em ? EM.boss : 1), stones: gateStones(g), left: gateLeft(sim, g), nodes: GATE_NODES, mineT: GATE_MINE_T, mineS: GATE_MINE_SOL, mineC: GATE_MINE_CIT, kinds: GATE_MOBS[bk] || GATE_SETS[g.id % GATE_SETS.length], boss: { kind: bk, name: bk === "dgboss" ? `จ้าวเกตระดับ ${GATE_RANKS[g.rank]}` : `${MONSTERS[bk].name} (เกต ${GATE_RANKS[g.rank]}${bk === "orcmage" ? "+" : ""})`, hp: (bk === "demonemp" ? MONSTERS.bloodknight.hp * 1.25 : DEEP_K[bk] ? MONSTERS.bloodknight.hp * DEEP_K[bk][0] : MONSTERS[bk].hp) * (1 + g.rank * 0.3) * (g.red ? 1.3 : 1), dmg: (bk === "demonemp" ? MONSTERS.bloodknight.dmg * 0.6 : DEEP_K[bk] ? MONSTERS.bloodknight.dmg * DEEP_K[bk][1] : MONSTERS[bk].dmg) * (1 + g.rank * 0.1) * (g.red ? 1.15 : 1) * GATE_BOSS_DMG } });
-  toast(bk === "dgboss" ? `เกตระดับ ${GATE_RANKS[g.rank]}: จ้าวเกตอยู่ห้องในสุด ระวังวงแดงบนพื้น ออกจากวงก่อนระเบิด` : `เกตระดับ ${GATE_RANKS[g.rank]}: ${MONSTERS[bk].name} รออยู่ห้องในสุด · ${BOSS_TIP[bk]}`);
+  const bk = gateBoss(g), GT = gateT(g), f = gFace(g);
+  enterCave(act, 100 + g.id, g.rank + 1, gateTrue(g), { tag: "gate", id: g.id, rank: g.rank, red: g.red, em: g.em, mis: g.mis, sp: g.sp, dbl: g.dbl, run, lvl: gateLvl(g), mobs: gateMobs(g), zones: GT.zones, elite: GT.elite, live: GATE_LIVE, zoneR: GATE_ZONE_R, mobX: GATE_MOB_X * (g.rank === 0 ? 0.88 : 0.9), dead: gateDeadOf(g.id), xhi: GT.lv[1], redX: GATE_RED_X, bossK: GATE_BOSS_HP * (g.em ? EM.boss : 1), stones: gateStones(g), left: gateLeft(sim, g), nodes: GATE_NODES, mineT: GATE_MINE_T, mineS: GATE_MINE_SOL, mineC: GATE_MINE_CIT, kinds: GATE_MOBS[bk] || GATE_SETS[g.id % GATE_SETS.length], boss: gBossOf(g, bk) });
+  if (g.red && !f.red) toast(`กับดัก! ประตูด้านหลังกลายเป็นสีแดง นี่คือเกตแดงที่พรางตัว · ออกไม่ได้จนกว่าจะล้มบอส`, "bad");
+  if (g.mis && f.mis === 0) toast(`มาตรวัดพลาด! พลังเวทจริงคือแรงค์ ${gateLabel(g)} ไม่ใช่ ${gateLabel(f)} · มอนเลเวล ${gateLvl(g)} · รอดออกไปได้รางวัล ×1.5`, "bad");
+  if (g.sp) toast(`เกตเกินมาตรวัด (S+): ระดับพลังที่เครื่องวัดอ่านไม่ได้ · มอนเลเวล ${gateLvl(g)} พร้อมฆ่าคุณทุกเมื่อ · รางวัล ×2`, "bad");
+  toast(bk === "dgboss" ? `เกตระดับ ${gateLabel(g)}: จ้าวเกตอยู่ห้องในสุด ระวังวงแดงบนพื้น ออกจากวงก่อนระเบิด` : `เกตระดับ ${gateLabel(g)}: ${MONSTERS[bk].name} รออยู่ห้องในสุด · ${BOSS_TIP[bk]}`);
   toast(`หินมานา${GATE_RANKS[g.rank]} เหลือ ${gateLeft(sim, g)}/${gateStones(g)} ก้อน · ยืนนิ่งข้างแร่เพื่อขุด หรือกดปุ่ม "ขุดหิน" สั่งทหารและประชาชน`);
   toast(`มอนเลเวล ${gateLvl(g)} · ${gateMobs(g)} ตัว · ${GT.zones} โซน · เดินถึงโซนไหนมอนโซนนั้นจึงออกมา`);
   { const n = hunJoin(); if (n) toast(`ปาร์ตี้ฮันเตอร์ ${n} คนตามเข้ามา`, "good"); }
@@ -1518,7 +1527,7 @@ function hunterMenu() {
   { const nat = sim.nations[me], stash = (nat.ms || []).reduce((x, n) => x + (n || 0), 0), exs = HU.exOf(sim, me), team = all.filter(q => ids.includes(q.id) && !HU.hBusy(sim, q) && !hunRest(q)), pow = team.reduce((x, q) => x + HU.hPow(q), 0);
     rows.unshift({ html: `<b>${nat.hauto ? "✔ " : ""}ส่งทีมอัตโนมัติ</b><span>ทุกชั่วโมงในเกม ฮันเตอร์ที่ว่างแรงสุด ${HU.HUN_PARTY} คนไปเคลียร์เกตที่โอกาสชนะ ${Math.round(HU.EX_AUTO_P * 100)}% ขึ้นไปเอง</span>`, fn: () => order({ type: "huntAuto", nation: me, on: !nat.hauto }, r => { toast(r.ok ? (r.on ? "เปิดส่งทีมอัตโนมัติ" : "ปิดส่งทีมอัตโนมัติ") : r.error, r.ok ? "good" : "bad"); hunterMenu(); }) });
     rows.unshift({ html: `<b>ส่งปาร์ตี้ไปเคลียร์เกตเอง</b><span>ปาร์ตี้ที่ว่าง ${team.length} คน · พลังรวม ${pow.toFixed(1)} · ใช้ ${HU.EX_TIME * 24} ชม. · กำลังสำรวจ ${exs.length} ทีม</span>`, off: !team.length, fn: () => { const P = peril(sim), busy = new Set((P.ex || []).map(e => e.gate));
-      choose("เลือกเกตให้ทีมสำรวจ", "แพ้แล้วมีโอกาสบาดเจ็บ · ถ้าพลังไม่ถึง 60% ของที่เกตต้องการ มีโอกาสตายจริง · ชนะแล้วหินทั้งเกตเข้าคลังหินของเมือง", P.gates.filter(g => !busy.has(g.id)).sort((a, b) => a.rank - b.rank).map(g => ({ html: `<b style="color:${GATE_COLORS[g.rank]}">${gateName(g)} · ต้องการพลัง ${HU.exNeed(g)}</b><span>โอกาสสำเร็จ ${Math.round(HU.exChance(pow, g) * 100)}% · หิน ${gateLeft(sim, g)} ก้อน${pow < HU.exNeed(g) * 0.6 ? " · <i style=\"color:#ff7a6a\">เสี่ยงตาย</i>" : ""}</span>`, fn: () => order({ type: "expedition", nation: me, gate: g.id, ids: team.map(q => q.id) }, r => { toast(r.ok ? `ทีมออกเดินทางแล้ว โอกาสสำเร็จ ${Math.round(r.chance * 100)}%` : r.error, r.ok ? "good" : "bad"); hunterMenu(); }) })), hunterMenu); } });
+      choose("เลือกเกตให้ทีมสำรวจ", "แพ้แล้วมีโอกาสบาดเจ็บ · ถ้าพลังไม่ถึง 60% ของที่เกตต้องการ มีโอกาสตายจริง · ชนะแล้วหินทั้งเกตเข้าคลังหินของเมือง", P.gates.filter(g => !busy.has(g.id)).sort((a, b) => a.rank - b.rank).map(g => ({ html: `<b style="color:${gCol(g)}">${gNm(g)} · ต้องการพลัง ${HU.exNeed(gFace(g))}</b><span>โอกาสสำเร็จ (ตามค่าที่วัดได้) ${Math.round(HU.exChance(pow, gFace(g)) * 100)}% · หิน ${gateLeft(sim, g)} ก้อน${pow < HU.exNeed(gFace(g)) * 0.6 ? " · <i style=\"color:#ff7a6a\">เสี่ยงตาย</i>" : ""}</span>`, fn: () => order({ type: "expedition", nation: me, gate: g.id, ids: team.map(q => q.id) }, r => { toast(r.ok ? `ทีมออกเดินทางแล้ว โอกาสสำเร็จ ${Math.round(r.chance * 100)}%` : r.error, r.ok ? "good" : "bad"); hunterMenu(); }) })), hunterMenu); } });
     if (stash) rows.unshift({ html: `<b>รับหินมานาจากคลังหิน (${stash} ก้อน)</b><span>${(nat.ms || []).map((n, r) => (n ? `${GATE_RANKS[r]} ${n}` : "")).filter(Boolean).join(" · ")} · เข้ากระเป๋าผู้กล้า</span>`, fn: () => order({ type: "stoneTake", nation: me }, r => { if (r.ok) { const M = stonesOf(); r.ms.forEach((n, k) => { M[k] += n; }); saveBag(); toast(`รับหินมานา ${r.ms.reduce((x, n) => x + n, 0)} ก้อน`, "good"); } else toast(r.error, "bad"); hunterMenu(); }) }); }
   if (act.cave) rows.unshift({ html: `<b>เรียกปาร์ตี้เข้ามาตอนนี้</b><span>อยู่ในเกตแล้ว ${huntersOut(act).length} คน</span>`, fn: () => { const n = hunJoin(); toast(n ? `ฮันเตอร์ ${n} คนเข้ามาแล้ว` : "ไม่มีฮันเตอร์ในปาร์ตี้ที่พร้อม", n ? "good" : "bad"); } });
   choose(`ฮันเตอร์ของเมือง · ปาร์ตี้ ${ids.length}/${HU.HUN_PARTY}`, `ประชาชนผู้ใหญ่ทุกคนคือฮันเตอร์ · ${cnt.map((n, r) => `${HU.H_RANKS[r]} ${n}`).join(" · ")} · แตะเพื่อเลือกเข้าปาร์ตี้ คนในปาร์ตี้ตามเข้าเกตเอง ปิดเกตแล้วได้ประสบการณ์ ล้มในเกตต้องพัก ${HU.HUN_REST} วัน`, rows.length ? rows : [{ html: "<b>ยังไม่มีผู้ใหญ่ในเมือง</b>", off: true }], () => {});
@@ -1726,7 +1735,7 @@ function caveUi() {
   const gz = h && !act.cave ? peril(sim).gates.find(g => Math.hypot(g.x + 0.5 - h.x, g.y + 0.5 - h.y) < 4) : null;
   const rz = h && !act.cave ? civic(sim).ruins.find(r => r.ready <= sim.t && Math.hypot(r.x + 0.5 - h.x, r.y + 0.5 - h.y) < 4) : null;
   if (rz) t = `บุก${rz.name}`;
-  else if (gz) t = `เข้า${gateName(gz)} · มอน Lv.${gateLvl(gz)} ${gateMobs(gz)} ตัว (เหลือ ${gLeft(gz)})`;
+  else if (gz) t = `เข้า${gNm(gz)} · มอน Lv.${gateLvl(gFace(gz))} ${gateMobs(gFace(gz))} ตัว (เหลือ ${gLeft(gz)})`;
   else if (h) { if (act.cave) t = act.cave.won ? "ออกจากถ้ำ (ชนะแล้ว)" : act.cave.gate ? `ออกจากเกต · มอนเหลือ ${act.cave.gate.left}/${act.cave.gate.total}` : "ออกจากถ้ำ"; else { const d = frontier(sim).dungeons.find(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4); if (d) t = `เข้า${d.name} ชั้น ${d.floor}`; else if (PATHS[me].noBirth && !act.swim && (sim.nations[me].callAt || 0) <= sim.t && sim.people.some(p => p.alive && p.nation === me && p.shade && Math.hypot(p.x - h.x, p.y - h.y) > 10)) t = "เรียกกองทัพเงามาที่นี่"; } }
   if (e._t !== t) { e._t = t; e.textContent = t; e.style.display = t ? "block" : "none"; }
 }
@@ -2459,6 +2468,9 @@ act.onBld = (b, dmg) => {
 act.onInst = inst => {                               // ล้มบอสของเกตหรือหอคอย
   if (!inst) return; const h = HN.H(act.bag);
   if (instExtra(inst, h)) { saveBag(); sfx("level"); return; }
+  if (inst.inner) { const f = { id: inst.id, rank: inst.rank }, gold = Math.round(gateGold(f) * DBL.gold), rep = Math.round(gateRep(f) * DBL.rep), gems = gateGems(f) + 1;      // ดันเจี้ยนซ้อน: รางวัลเข้ากระเป๋าตัวเอง (โลกไม่รู้จักดันนี้)
+    act.bag.gold += gold; h.rep += rep; h.gems += gems; h.spb = (h.spb || 0) + 2; h.dbl = (h.dbl || 0) + 1; saveBag(); sfx("level");
+    toast(`ล้มผู้เฝ้าดันเจี้ยนซ้อนสำเร็จ! ทอง +${gold} · แต้มสมาคม +${rep} · อัญมณี +${gems} · ตำราสกิล: แต้มสกิล +2`, "good"); return; }
   // รางวัลเกต (แต้มสมาคม อัญมณี ตำราสกิล) ให้หลังโลกยืนยันว่าปิดเกตได้จริงเท่านั้น: เกตแตกระหว่างอยู่ข้างใน หรือคนอื่นปิดไปก่อน = ไม่ได้
   const gateWon = () => { const H2 = HN.H(act.bag), bk = inst.rank >= 2 ? 2 : 1; H2.gates = (H2.gates || 0) + 1; H2.spb = (H2.spb || 0) + bk; H2.rep += gateRep(inst); H2.gems += gateGems(inst); saveBag(); sfx("level");
     return `แต้มสมาคม +${gateRep(inst)}${gateGems(inst) ? ` · อัญมณี +${gateGems(inst)}` : ""} · ตำราสกิล: แต้มสกิล +${bk}`; };
@@ -2467,9 +2479,24 @@ act.onInst = inst => {                               // ล้มบอสขอ
     order({ type: "runClear", nation: me, id: inst.run }, () => {}); h.rep += 120; toast("ปาร์ตี้ล้มบอสสำเร็จ · แต้มสมาคม +120", "good"); saveBag(); sfx("level"); return; }
   if (inst.tag === "raid") { h.rep += 120; const bit = 1 << Math.max(0, Math.min(7, inst.raid | 0)), first = !((h.rd || 0) & bit); h.rd = (h.rd || 0) | bit; toast(`เรดสำเร็จ! แต้มสมาคม +120 · อุปกรณ์แรงค์ S กำลังเข้ากล่องของ${first ? " · ปราบครั้งแรก: แต้มแผนภูมิวิญญาณ +2" : ""}`, "good"); }
   else if (inst.tag === "ruin") { h.rep += 30; order({ type: "ruinLoot", nation: me, ruin: inst.ruin }, r => toast(r.ok ? `${r.text} · แต้มสมาคม +30` : r.error, r.ok ? "good" : "bad")); }
-  else if (inst.tag === "gate") { { const hs = huntersOut(act).map(u => u.pid); if (hs.length) order({ type: "hunterXp", nation: me, ids: hs, xp: HU.hXpGate(inst.rank, inst.red) }, r => { if (r.ok) toast(`ฮันเตอร์ ${hs.length} คนได้ประสบการณ์ ${r.xp}${r.ups && r.ups.length ? ` · ${r.ups.join(", ")} เลื่อนแรงค์!` : ""}`, "good"); }); } order({ type: "gateClear", nation: me, id: inst.id }, r => toast(r.ok ? `เคลียร์เกต${r.red ? "แดง" : ""}ระดับ ${GATE_RANKS[r.rank]} คลังได้ทอง ${r.gold} แก่นดันเจี้ยน ${r.ess} · ${gateWon()}` : r.error, r.ok ? "good" : "bad")); return; }
+  else if (inst.tag === "gate") { { const hs = huntersOut(act).map(u => u.pid); if (hs.length) order({ type: "hunterXp", nation: me, ids: hs, xp: HU.hXpGate(inst.rank, inst.red) }, r => { if (r.ok) toast(`ฮันเตอร์ ${hs.length} คนได้ประสบการณ์ ${r.xp}${r.ups && r.ups.length ? ` · ${r.ups.join(", ")} เลื่อนแรงค์!` : ""}`, "good"); }); } order({ type: "gateClear", nation: me, id: inst.id }, r => toast(r.ok ? `เคลียร์เกต${r.red ? "แดง" : ""}ระดับ ${r.sp ? "S+" : GATE_RANKS[r.rank]} คลังได้ทอง ${r.gold} แก่นดันเจี้ยน ${r.ess} · ${gateWon()}` : r.error, r.ok ? "good" : "bad"));
+    if (inst.dbl) setTimeout(() => innerOffer(inst), 1800); return; }
   saveBag(); sfx("level");
 };
+// ดันเจี้ยนซ้อน: หลังล้มบอสเกต พบประตูลับ ข้างในแรงกว่า 1 แรงค์ มีบอสลับ · เข้าได้ครั้งเดียวจากในเกตนั้น
+function innerOffer(o) {
+  if (!act.cave || !act.cave.inst || act.cave.inst !== o || !act.hero || act.hero.hp <= 0) return;
+  const r = Math.min(5, o.rank + 1), T = GATE_T[r];
+  choose("พบประตูลับหลังห้องบอส!", `ดันเจี้ยนซ้อน: พลังข้างในราวแรงค์ ${GATE_RANKS[r]} (มอนเลเวล ${T.lv[1]}) · ผู้เฝ้าลับเลือดราว 1.5 เท่าของบอสเกตแรงค์นั้น · ล้มได้ทอง ×${DBL.gold} แต้มสมาคม อัญมณี แต้มสกิล +2 · ออกได้ตลอด แต่ตายข้างในก็คือตาย`,
+    [{ html: "<b>เปิดประตูลับ</b>", fn: () => enterInner(o, r) }, { html: "<b>ไม่เสี่ยง</b>", fn: () => {} }], () => {});
+}
+function enterInner(o, r) {
+  if (!act.cave || act.cave.inst !== o) return;
+  const T = GATE_T[r], bk = gateBoss({ id: o.id + 5, rank: r }), b = gBossOf({ id: o.id, rank: r }, bk);
+  leaveCave(act);       // ออกเกตชั้นนอกก่อน (ส่งหินที่ขุดค้าง พาเงากลับ) แล้วเข้าดันชั้นใน · ออกจากชั้นในกลับมาที่ปากเกตเดิม
+  enterCave(act, 9000 + o.id, r + 1, `ดันเจี้ยนซ้อน (แรงค์ ${GATE_RANKS[r]})`, { tag: "gate", inner: 1, id: o.id, rank: r, lvl: T.lv[1], mobs: Math.round(T.mobs * DBL.mobs), zones: DBL.zones, elite: DBL.elite, live: GATE_LIVE, zoneR: GATE_ZONE_R, mobX: GATE_MOB_X * 0.95, dead: [], xhi: T.lv[1], redX: GATE_RED_X, bossK: GATE_BOSS_HP * DBL.boss, stones: 0, kinds: GATE_MOBS[bk] || GATE_SETS[(o.id + 3) % GATE_SETS.length], boss: { ...b, name: `ผู้เฝ้าประตูลับ · ${b.name}` } });
+  toast(`ดันเจี้ยนซ้อน: มอนเลเวล ${T.lv[1]} · ผู้เฝ้าลับรออยู่ห้องในสุด · ${BOSS_TIP[bk] || "ระวังวงแดงบนพื้น"}`, "bad");
+}
 act.onSlay = (id, cause) => order({ type: "slay", nation: me, person: id, cause });
 // ชดเชยเลเวลจากเซิร์ฟเวอร์ (ครั้งเดียว): ร่างที่สิงอยู่ขึ้นเป็นเลเวลที่ให้ แล้วแจ้งเซิร์ฟเวอร์ว่ารับแล้ว
 let lvGrant = 0, keepLv = 0, keepXp = 0, lvSet = 0, srvTop = 0;      // srvTop: เลเวลสูงสุดที่เซิร์ฟเวอร์เคยรับของผู้เล่นนี้
@@ -3795,7 +3822,7 @@ function openTab(k, s) {
         const d = note(pt.owner === me ? "good" : "", `${ic(pt.kind)}${K.name} · ${explored(pt.x, pt.y) ? (o ? `<i style="background:${o.color}"></i> ${o.name}` : "ยังไม่มีเจ้าของ") : "ยังไม่ได้สำรวจ"}`, `ให้${ic(pt.kind)}${K.amt} ต่อวัน · ห่าง ${dist(pt.x, pt.y)} ช่อง${pt.v > 0 && pt.by >= 0 && explored(pt.x, pt.y) ? ` · ${sim.nations[pt.by].name}กำลังยึด ${Math.round(pt.v)}%` : ""}`); d.appendChild(see(pt.x, pt.y)); }
       { const P = peril(sim), day = Math.floor((sim.t - sim.realm.t0) / CFG.DAY), ps = pillars(sim).length;
         sec("boss", "ภัยของโลก", `เกตแตกแล้วฝูงบุกประเทศที่ใกล้สุด · เกตแรงค์ E–S: เลเวลมอนสุ่มต่อเกต เข้าได้เมื่อผู้กล้าเลเวลถึง`, chip("boss", P.gates.length, "เกตเปิดอยู่"));
-        for (const g of P.gates) { const d = note("bad", `${gateName(g)} · มอนเลเวล ${gateLvl(g)} · ${gateMobs(g)} ตัว · ผู้กล้าเลเวล ${gateNeed(g)}+${gateBoss(g) !== "dgboss" ? ` · บอส ${MONSTERS[gateBoss(g)].name}` : ""}`, `แตกในอีก ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม. · ห่าง ${dist(g.x, g.y)} ช่อง · เคลียร์ได้ทอง ${gateGold(g)} แก่นดันเจี้ยน ${gateEss(g)} แต้มสมาคม ${gateRep(g)}${g.red ? " · เกตแดง: ออกไม่ได้จนกว่าจะล้มบอส" : ""}`); d.appendChild(see(g.x, g.y)); }
+        for (const g of P.gates) { const f = gFace(g), d = note("bad", `${gNm(g)} · มอนเลเวล ${gateLvl(f)} · ${gateMobs(f)} ตัว · ผู้กล้าเลเวล ${gateNeed(f)}+${gateBoss(g) !== "dgboss" ? ` · บอส ${MONSTERS[gateBoss(g)].name}` : ""}`, `แตกในอีก ${Math.max(1, Math.ceil((g.until - sim.t) / 60))} ชม. · ห่าง ${dist(g.x, g.y)} ช่อง · เคลียร์ได้ทอง ${gateGold(f)} แก่นดันเจี้ยน ${gateEss(f)} แต้มสมาคม ${gateRep(f)}${f.red ? " · เกตแดง: ออกไม่ได้จนกว่าจะล้มบอส" : ""}`); d.appendChild(see(g.x, g.y)); }
         note(P.curse > 0 ? "bad" : "", `แผ่นดินต้องสาป: ${P.curse > 0 ? `ลึก ${Math.round(P.curse)} ช่องจากขอบ` : `เริ่มวันที่ ${CURSE_START} (ตอนนี้วันที่ ${day})`}`, `ลามวันละ 0.6 ช่อง เสาชำระทุกต้นในโลกชะลอ 0.1 (ตอนนี้ ${ps} ต้น ครบ 6 หยุด มากกว่านั้นถอย) · สิ่งก่อสร้างในเขตสาปทำให้ราษฎรทุกข์และอาหารเน่า${nat.cursedB ? ` · ของเราโดนอยู่ ${nat.cursedB} แห่ง` : ""} · สัตว์ประหลาดในเขตสาปแกร่งกว่าปกติ`);
         if (nat.plague > sim.t || nat.quar) { const d = note("bad", `โรคระบาด${nat.plague > sim.t ? ` · ติดเชื้อ ${nat.plgN || 0} คน (ป่วย ${nat.sickCount || 0}) · คาดว่าอีก ${Math.ceil((nat.plague - sim.t) / CFG.DAY)} วัน` : "สงบแล้ว"}${nat.quar ? " · กำลังกักโรค" : ""}`, "ติดต่อจากคนใกล้ตัว (บ้านเดียวกัน ที่ทำงาน ยืนใกล้กัน) ฟักเชื้อ 1–2 วัน ป่วย 3–5 วัน หายแล้วมีภูมิ 12 วัน · กักโรค: แพร่ในเมืองเหลือราว 1 ใน 3 คนตายลดครึ่งและไม่ติดข้ามแดน แต่เสียทองวันละ 0.3 ต่อคนและความสุขลดวันละ 2 · กระท่อมหมอขั้น 2 ขึ้นไปลดคนตายเพิ่มอีก"); d.appendChild(btn(nat.quar ? "เลิกกักโรค" : "สั่งกักโรค", () => order({ type: "quarantine", nation: me }, say(r => (r.on ? "เริ่มกักโรคแล้ว" : "เลิกกักโรคแล้ว"))), { on: !!nat.quar })); } }
       { const CV = civic(sim), trip = CV.trips.find(t => t.nation === me);
