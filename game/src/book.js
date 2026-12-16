@@ -274,7 +274,8 @@ const CAST = {
     const B = DRAGON.breath, p = c.p, t = c.tgt && dist(c.tgt, p) < B.len + 1 ? c.tgt : null, dir = t ? Math.atan2(t.y - p.y, t.x - p.x) : c.dir, L = B.len * c.rk;
     K.sweep(a, p.x, p.y, L, c.base * B.k, dir, B.arc);
     for (const m of c.foes(L + 0.5)) if (live(m) && inArc(m, p, dir, B.arc + 0.1)) m.dArm = Math.max(m.dArm || 0, a.now + B.arm);
-    a.events.push({ type: "dbreath", x: p.x, y: p.y - 0.4, size: L * 0.88, ang: dir }, { type: "dblast", x: p.x, y: p.y - 0.4, size: 1, ang: dir, o: { len: L * 16 } });   // ไฟกรวย (fire-breath ย่อขยายตามระยะ) + ชั้นเสริมให้ดุ
+    const mx = p.x + Math.cos(dir) * 0.35, my = p.y - 1.45 + Math.sin(dir) * 0.25;   // พ่นจากปาก (หัวสูงราว 1.5 ช่องจากเท้า)
+    a.events.push({ type: "dbreath", x: mx, y: my, size: L * 0.88, ang: dir }, { type: "dblast", x: mx, y: my, size: 1, ang: dir, o: { len: L * 16 } });   // ไฟกรวย (fire-breath ย่อขยายตามระยะ) + ชั้นเสริมให้ดุ
   },
   dfear(a, K, c) {                                      // ความหวาดกลัวแห่งมังกร: ศัตรูรอบตัวขยับไม่ได้ 1.5 วิ · บอสช้าลง 3 วิ (ง้างท่าช้าลงด้วย)
     const F = DRAGON.fear, p = c.p, R = F.r * c.rk; let n = 0;
