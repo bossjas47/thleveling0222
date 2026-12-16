@@ -1,6 +1,6 @@
 // อาณาจักร: ฤดูกาลและเงื่อนไขชนะ ระดับเมืองกับยศผู้ปกครอง วิทยาการ การอัปเกรดสิ่งก่อสร้าง ขุนนาง การล้อมเมืองและเมืองขึ้น บอสโลก
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง (ให้ผลซ้ำเดิมได้)
-import { dsin, dcos } from "./dmath.js";
+import { dsin, dcos, dpow } from "./dmath.js";
 import { steward } from "./brain.js";
 import { dungeonCleared, hasSiege } from "./frontier.js";
 import { stepGate } from "./saga.js";
@@ -327,17 +327,17 @@ function bossSpot(s, api) {
   return null;
 }
 // พลังบอสโลกตามเลเวลเฉลี่ยของผู้กล้าผู้เล่น: [เลเวล, เลือดเมื่อมีผู้เล่น 1 คน, ตีปกติ] · ทุบพื้น = ตีปกติ x 2.33
-const WBOSS = [[10, 84000, 150], [22, 200000, 310], [39, 480000, 600], [64, 1100000, 1400], [94, 2400000, 2500], [130, 4300000, 4300]];
+const WBOSS = [[10, 118000, 500], [22, 340000, 1050], [39, 864000, 2050], [64, 2200000, 4800], [94, 5040000, 8600], [130, 11800000, 14800]];      // [เลเวล, เลือด, ดาเมจ] · คนเดียวตีราว 5–6 นาที · ยืนนิ่งเสียเลือดราว 15%/วิ
 export function wbossAt(lvl, k) {
   const T = WBOSS; if (lvl <= T[0][0]) return T[0][k] * Math.max(0.5, lvl / T[0][0]);
   for (let i = 1; i < T.length; i++) if (lvl <= T[i][0]) return T[i - 1][k] + (T[i][k] - T[i - 1][k]) * (lvl - T[i - 1][0]) / (T[i][0] - T[i - 1][0]);
-  const L = T[T.length - 1]; return L[k] * lvl / L[0];
+  const L = T[T.length - 1]; return L[k] * dpow(lvl / L[0], k === 1 ? 1.8 : 2);      // เลยเลเวล 130: ดาเมจผู้กล้าโตเร็วกว่าเส้นตรง บอสจึงโตตาม
 }
 export function wbossLvl(s) {
   const top = {}; let sum = 0, n = 0;
   for (const q of s.people) if (q.alive && q.lvl > (top[q.nation] || 0)) top[q.nation] = q.lvl;
   for (const o of s.nations) if (o.player && !o.dormant) { sum += top[o.id] || 1; n++; }
-  return Math.max(5, Math.min(200, Math.round(n ? sum / n : 5)));
+  return Math.max(5, Math.min(300, Math.round(n ? sum / n : 5)));
 }
 function warnWorldBoss(s, api) {
   const R = s.realm; if (R.bossWarn || (R.saga && R.saga.cata && !R.saga.cata.done)) return;
