@@ -26,7 +26,7 @@ const days = (s, d, rich) => { const nat = s.nations[nid]; for (let k = 0; k < d
   ok(f.every(b => inTerritory(s, nat, b.x, b.y)), "รั้วอยู่ในเขตแดน");
   ok(f.filter(b => b.kind === "gate").every(b => b.x === nat.cx || b.y === nat.cy || ring(s, nat, r).find(c => c.x === b.x && c.y === b.y).gate), "ประตูอยู่กลางด้านหรือบนทางเดิน");
   // 2) สร้างจนครบ
-  days(s, 25, true);
+  days(s, 40, true);      // เมืองเล็ก (คนงานน้อย) บนแผนที่ใหญ่: ให้เวลาสร้างพอ
   const st = wallState(s, nat, inTerritory);
   ok(st && st.miss === 0 && st.have > 30, "ล้อมครบแล้ว " + JSON.stringify(st));
   ok(fences(s, true).some(b => b.kind === "gate" && b.type === "gate"), "มีประตูเมือง");

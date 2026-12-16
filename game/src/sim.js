@@ -790,7 +790,7 @@ function daily(s) {
   // ภูเขาที่ถูกลำแสงมังกรทลาย: ครึ่งหนึ่งงอกคืนเมื่อถึงเวลา (ถ้าไม่มีอาคารทับ)
   if (s.realm && s.realm.mtBack && s.realm.mtBack.length) s.realm.mtBack = s.realm.mtBack.filter(([i, t0, due]) => { if (due > s.t) return true; if (s.bgrid[i] < 0 && (tile[i] === T.GRASS || tile[i] === T.FOREST)) { tile[i] = t0; s.dirty.push(i); } return false; });
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
-  for (let k = 0; k < 300; k++) {
+  for (let k = 0, K = Math.round(300 * n * n / (1176 * 1176)); k < K; k++) {      // สุ่มตามพื้นที่แผนที่ (เดิม 300 ที่ 1176) ป่าโตเท่าเดิมต่อพื้นที่
     const x = 1 + Math.floor(rand(s) * (n - 2)), y = 1 + Math.floor(rand(s) * (n - 2)), i = y * n + x;
     if (tile[i] !== T.GRASS || s.bgrid[i] >= 0 || !(s.world.land[i] & 4)) continue;
     if (tile[i - 1] === T.FOREST || tile[i + 1] === T.FOREST || tile[i - n] === T.FOREST || tile[i + n] === T.FOREST) {
