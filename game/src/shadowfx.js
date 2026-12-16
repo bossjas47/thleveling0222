@@ -239,3 +239,70 @@ export const smark = {                                         // (ลูป) �
     };
   },
 };
+
+/* ---------------- ปลดผนึกราชัน: โซ่ 3 วงแตก + คลื่นกระแทก (sbreak) · ไฟเงาท่วมตัว (saura ลูป) · คลื่นดาบเงา (swave) · ผนึกกลับ (sfade) ---------------- */
+export const sbreak = {
+  meta: { name: "Shadow seal break", size: [120, 90], origin: [60, 66], duration: 0.6, loop: false, fps: 30, options: { seed: 331 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, sp = false; const BR = 0.16;   // โซ่รัดอยู่ 0.16 วิ แล้วแตก
+    return {
+      update(dt) { t += dt; ps.update(dt);
+        if (!sp && t >= BR) { sp = true; for (let k = 0; k < 26; k++) { const an = R.range(0, Math.PI * 2), v = R.range(50, 140); ps.spawn(k % 3 ? P.SPARK : P.EMBER, Math.cos(an) * 8, -12 + Math.sin(an) * 8, Math.cos(an) * v, Math.sin(an) * v * 0.7 - 20, R.range(0.15, 0.4), k % 4 ? S[5] : PALE); } } },
+      draw(p) {
+        if (t < BR) { const sq = 1 - 0.25 * ease.inQuad(t / BR), jit = t > BR * 0.6 ? (Math.floor(t * 90) % 2 ? 1 : -1) : 0;   // โซ่รัดแน่นเข้า สั่นก่อนแตก
+          for (const [cy, rx] of [[-4, 10], [-12, 9], [-20, 8]]) { const n = Math.round(rx * 1.4); for (let k = 0; k < n; k++) { const an = k / n * Math.PI * 2 + cy * 0.2; link(p, Math.cos(an) * rx * sq + jit, cy + Math.sin(an) * rx * 0.3, k, 0.9, 0.7); } } }
+        else { const u = clamp((t - BR) / 0.35, 0, 1), r = 8 + 52 * ease.outQuart(u), f = 1 - u;
+          if (f > 0) { p.ellipse(0, 0, r, r * 0.32, INK, 0.35 * f); p.ring(0, 0, r, 2 * f + 0.5, S[5], 0.9 * f); p.ring(0, 0, r * 0.8, 1, S[3], 0.6 * f); }
+          if (t < BR + 0.06) { p.glow(0, -12, 26, PALE, 0.6); p.glow(0, -12, 14, S[6], 0.8); } }
+        simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
+      },
+    };
+  },
+};
+export const saura = {                                         // (ลูป) ไฟเงาดำขอบม่วงลุกท่วมตัว + ประกายตาม่วง
+  meta: { name: "Shadow aura", size: [40, 60], origin: [20, 50], duration: 1, loop: true, fps: 20, options: { seed: 333 } },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = t * Math.PI * 2;
+        p.ellipse(0, 1, 9, 2.6, INK, 0.5);
+        for (let k = 0; k < 9; k++) {                           // ลิ้นไฟ: วนรอบเป็นวงจร ลอยขึ้นแล้วหรี่
+          const u = (t * 1.4 + k / 9) % 1, x = Math.sin(k * 2.3) * 7 * (1 - u * 0.5) + Math.sin(ph + k) * 1.2, y = -2 - u * 30, w = 3.2 * (1 - u) + 0.8, a = (1 - u) * 0.8;
+          p.ellipse(x, y, w, w * 1.6, INK, a * 0.8); p.ellipse(x, y + 1, w * 0.55, w, S[4], a); if (u < 0.3) p.dot(x, y - w, S[6], a);
+        }
+        const e = 0.6 + 0.4 * Math.sin(ph * 2); p.dot(-2, -25, S[7], e); p.dot(2, -25, S[7], e); p.glow(0, -25, 4, S[6], 0.4 * e);   // ตาม่วง
+      },
+    };
+  },
+};
+export const swave = {                                         // คลื่นดาบเงา: พระจันทร์เสี้ยวแกนดำขอบม่วงขาว พุ่ง 6 ช่อง (o.len พิกเซล) แล้วสลายเป็นเศษเงา
+  meta: { name: "Shadow sword wave", size: [140, 64], origin: [10, 32], duration: 0.45, loop: false, fps: 30, options: { seed: 335, len: 96 } },
+  create(o) {
+    const L = clamp(o.len || 96, 16, 120), R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, done = false; const T = 0.22;
+    return {
+      update(dt) { t += dt; ps.update(dt); const x = L * ease.outQuad(clamp(t / T, 0, 1));
+        if (t < T && R.chance(0.8)) ps.spawn(P.EMBER, x - 4, R.range(-14, 14), -R.range(20, 60), R.range(-10, 10), R.range(0.15, 0.3), R.chance(0.3) ? S[6] : S[4]);
+        if (!done && t >= T) { done = true; for (let k = 0; k < 14; k++) ps.spawn(P.EMBER, x, R.range(-14, 14), R.range(10, 50), R.range(-30, 30), R.range(0.15, 0.35), R.chance(0.3) ? S[6] : S[3]); } },
+      draw(p) {
+        const u = clamp(t / T, 0, 1), x = L * ease.outQuad(u), f = clamp(1 - (t - T) / 0.08, 0, 1), sc = 0.7 + 0.3 * ease.outQuad(u);
+        if (f > 0) { const r = 16 * sc;
+          p.glowLine(x - 6, -r, x - 6, r, 6, S[4], 0.35 * f);
+          p.arc(x - r * 0.9, 0, r, 6 * f, -1.15, 1.15, INK, 0.9 * f); p.arc(x - r * 0.9 + 1.5, 0, r, 3 * f, -1.05, 1.05, S[5], f); p.arc(x - r * 0.9 + 3, 0, r, 1.2, -0.9, 0.9, PALE, f);
+          p.beam(Math.max(0, x - 40), 0, x - 10, 0, 2 * f, S[3], 0.5 * f); }
+        simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
+      },
+    };
+  },
+};
+export const sfade = {                                         // บัฟหมด: ไฟเงาดับเป็นควันบางๆ ลอยขึ้น
+  meta: { name: "Shadow fade", size: [50, 70], origin: [25, 56], duration: 0.6, loop: false, fps: 30, options: { seed: 337 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, sp = false;
+    return {
+      update(dt) { t += dt; ps.update(dt); if (!sp) { sp = true; for (let k = 0; k < 12; k++) ps.spawn(P.EMBER, R.range(-7, 7), R.range(-26, 0), R.range(-8, 8), -R.range(15, 40), R.range(0.3, 0.55), R.chance(0.3) ? S[5] : S[3]); } },
+      draw(p) { const f = clamp(1 - t / 0.3, 0, 1); if (f > 0) p.ellipse(0, 1, 9 * (1 + (1 - f)), 2.6, INK, 0.5 * f); simDraw(p, ps, H, "front"); },
+    };
+  },
+};

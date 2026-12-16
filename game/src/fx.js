@@ -94,6 +94,7 @@ const ACTION = {
   ssink: { mod: SHX.ssink, lift: 0, fps: 30, k: 1.82 }, semerge: { mod: SHX.semerge, lift: 0, fps: 30, k: 1.82 }, srun: { mod: SHX.srun, lift: 0, fps: 30, k: 1.82, flipY: true }, sthrust: { mod: SHX.sthrust, lift: 0, fps: 30, k: 1.82, flipY: true },
   schain: { mod: SHX.schain, lift: 0, fps: 30, k: 1.82, flipY: true }, sslash: { mod: SHX.sslash, lift: 0, fps: 30, k: 1.82, flipY: true }, sfinal: { mod: SHX.sfinal, lift: 0, fps: 30, k: 1.82, flipY: true },
   sdag: { mod: SHX.sdag, lift: 0, fps: 30, k: 1.82, flipY: true }, sdback: { mod: SHX.sdback, lift: 0, fps: 30, k: 1.82, flipY: true }, sdpop: { mod: SHX.sdpop, lift: 0, fps: 30, k: 1.82 }, smark: { mod: SHX.smark, lift: 0, fps: 20, k: 1.82 },
+  sbreak: { mod: SHX.sbreak, lift: 0, fps: 30, k: 1.82 }, saura: { mod: SHX.saura, lift: 0, fps: 20, k: 1.82 }, swave: { mod: SHX.swave, lift: 0, fps: 30, k: 1.82, flipY: true }, sfade: { mod: SHX.sfade, lift: 0, fps: 30, k: 1.82 },
   dimcast: { mod: IDF.dimcast, lift: 0, fps: 30, k: 1.82 }, dimopen: { mod: IDF.dimopen, lift: 0, fps: 20, k: 1.82 }, dimbreak: { mod: IDF.dimbreak, lift: 0, fps: 30, k: 1.82 },
   // ดูดเข้าหาตัวผู้ใช้ทุกทิศ วงนอกรัศมี ≈ size
   drain: { mod: implosion, lift: 0, fps: 30, k: 0.43, speed: 1.4, opts: { palette: ["#14040a", "#3a0a1c", "#6a1238", "#a01c50", "#d43a6a", "#ff8aa8", "#ffffff"] } },

@@ -169,7 +169,7 @@ const CAST = {
     if (fs.length) K.say(a, p.x, p.y - 3.2, `×${fs.length}`, "#c9b2ff");
   },
   sunseal(a, K, c) {                                    // ปลดผนึกราชัน: 10 วิ ค่าพลัง +20% ตีเร็วขึ้น 40% · ตีปกติทุกครั้งที่ 4 ปล่อยคลื่นดาบเงา (unsealWave)
-    const p = c.p; a.buff.unseal = SHADOW.seal.t; a.usN = 0; a.usP = strPow(a, K, c); c.ev("sarrive", p.x, p.y, 1.4); c.ev("dark", p.x, p.y, 2.5); K.say(a, p.x, p.y - 2.8, "ปลดผนึกราชัน!", "#ffd86a");
+    const p = c.p; a.buff.unseal = SHADOW.seal.t; a.usN = 0; a.usP = strPow(a, K, c); a.usOn = 1; c.ev("sbreak", p.x, p.y, 1);   // โซ่ผนึกแตก (ชื่อท่า pathSkill ขึ้นให้แล้ว)
   },
   sexec(a, K, c) {                                      // ประหารราตรี: จอมืด แล้ววาบฟันศัตรูทีละตัว (สูงสุด 8 ในรัศมี 18) · กลับจุดเดิมฟันกากบาท · ระหว่างร่ายไม่โดนดาเมจ
     const S = SHADOW.exec, p = c.p, fs = foesBy(a, p, S.r).slice(0, S.n); if (!fs.length) return c.fail("ไม่มีศัตรูในระยะ");
@@ -601,7 +601,8 @@ const RACE = {
   },
   shadow: {
     tick(a, K, p, dt) {
-      a.crown = isNight(clock(a.sim.t).hour) || inVeil(a, p);                 // มงกุฎเงา: กลางคืนหรือในม่านราตรี
+      a.crown = isNight(clock(a.sim.t).hour) || inVeil(a, p);
+      if (a.usOn && !(a.buff.unseal > 0)) { a.usOn = 0; a.events.push({ type: "sfade", x: p.x, y: p.y, size: 1 }); K.say(a, p.x, p.y - 2.6, "ผนึกกลับ", "#9d86d6"); }   // ปลดผนึกราชันหมด                 // มงกุฎเงา: กลางคืนหรือในม่านราตรี
       let n = 0; for (const u of a.allies) if (u.gen !== undefined && u.hp > 0) n++; a.genN = n;
       for (const m of a.monsters) { const q = m.authP; if (!q) continue; const u = Math.min(1, Math.max(0, (a.now - q.t0) / (q.t1 - q.t0))); if (u <= 0) continue; const e = 1 - (1 - u) * (1 - u); m.x = q.x0 + (q.x1 - q.x0) * e; m.y = q.y0 + (q.y1 - q.y0) * e; if (u >= 1) m.authP = null; }   // อำนาจผู้ปกครอง: ศัตรูไถลตามโซ่   // ขุนพลในสนาม (ราชันแห่งเงา)
       if (a.crown) { const mx = manaMax(a.bag, p.lvl); a.mp = Math.min(mx, a.mp + (a.mpCalm ? calmRegen(a.bag, p.lvl) : manaRegen(a.bag, p.lvl)) * 0.5 * dt); }   // ฟื้นมานาเร็วขึ้น 50%
@@ -852,6 +853,6 @@ export const hud = a => { const R = raceOf(a), S = sigOf(a); return (R && R.hud 
 export function unsealWave(a, K, p, dir) {
   if (!(a.buff.unseal > 0) || idOf(a) !== "shadow") return; a.usN = (a.usN || 0) + 1; if (a.usN % SHADOW.seal.every) return;
   const S = SHADOW.seal, ux = Math.cos(dir), uy = Math.sin(dir), sv = [a.ctx, a.proc]; a.ctx = null; a.proc = true;
-  for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl) continue; const rx = m.x - p.x, ry = m.y - p.y, t = rx * ux + ry * uy; if (t < 0 || t > S.len) continue; if (Math.abs(rx * uy - ry * ux) < S.w + (m.r || 0.3)) K.hit(a, m, (a.usP || K.power(a, p, 1)) * S.k, ux * 2, uy * 2); }
-  [a.ctx, a.proc] = sv; a.events.push({ type: "slash", x: p.x + ux * 2.5, y: p.y + uy * 2.5 - 0.5, ang: dir, size: 3.2 }); a.events.push({ type: "sspear", x: p.x + ux * 0.6, y: p.y + uy * 0.6 - 0.8, size: 0.8, ang: dir, o: { len: S.len * 16 } });
+  for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl) continue; const rx = m.x - p.x, ry = m.y - p.y, t = rx * ux + ry * uy; if (t < 0 || t > S.len) continue; if (Math.abs(rx * uy - ry * ux) < S.w + (m.r || 0.3)) { K.hit(a, m, (a.usP || K.power(a, p, 1)) * S.k, ux * 2, uy * 2); a.events.push({ type: "sdpop", x: m.x, y: m.y - 0.5, size: 1 }); } }
+  [a.ctx, a.proc] = sv; a.events.push({ type: "swave", x: p.x + ux * 0.5, y: p.y + uy * 0.5 - 0.6, ang: dir, size: 1.4, o: { len: (S.len - 0.5) * 16 / 1.4 } });
 }
