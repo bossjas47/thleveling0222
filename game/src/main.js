@@ -3600,7 +3600,7 @@ function railDraw() {
 }
 function flyDraw() {
   const f = $("hmfly"), m = $("hmenu"); m.classList.toggle("fly", !!flyTab); m.classList.toggle("rail", railOnly); f.innerHTML = "";
-  if (!flyTab) return;
+  if (!flyTab || !RAIL[flyTab]) { flyTab = null; return; }
   const B = act.bag, h = HN.H(B), L = heroFly(flyTab, B, h), [name, icn] = RAIL[flyTab];
   f.appendChild(el("span", "ar")); { const hd = el("div", "fh", `${ic(icn, 18)}${name}<small>${L.length} เมนู</small>`), x = btn("✕", () => closeHero(), { cls: "fx" }); x.setAttribute("aria-label", "ปิดเมนูผู้กล้า"); hd.appendChild(x); f.appendChild(hd); }
   const list = el("div", "fl"); f.appendChild(list);
@@ -3613,7 +3613,7 @@ function flyDraw() {
 function openHero(tab) {
   if (!act.hero) return;
   const wasOpen = $("hmenu").style.display === "flex";
-  if (tab) { railOnly = false; flyTab = null; } else if (!wasOpen) { railOnly = true; flyTab = heroTab; }
+  if (tab) { railOnly = false; flyTab = null; } else if (!wasOpen) { railOnly = true; flyTab = RAIL[heroTab] ? heroTab : null; }      // หน้าย่อย (รูน ตลาด ร้านตีเหล็ก ...) ไม่ใช่หมวดในแถบข้าง: เปิดแถบเปล่า (เดิมพัง undefined is not iterable)
   if (tab && HPAGE[tab]) heroTab = tab;
   closeSkOv(); guideMark("hunt");
   const B = act.bag, h = HN.H(B), p = act.hero, body = $("hmbody"), same = body._tab === heroTab, top = body.scrollTop;
