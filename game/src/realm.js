@@ -247,7 +247,7 @@ export function dailyRealm(s, api) {
     if (P.id === "beast" && nat.troops > 0) {
       const need = nat.troops * 3;
       if (nat.food >= need) nat.food -= need;
-      else { nat.troops--; api.news(s, nat, "deserter", "อาหารไม่พอเลี้ยงสัตว์ศึก 1 ตัวหนีเข้าป่า", nat.cx, nat.cy, "สัตว์ศึกหนีเข้าป่า", "bad"); }
+      else { nat.troops--; api.news(s, nat, "deserter", "อาหารไม่พอเลี้ยงอสูรศึก 1 ตนหนีกลับนรก", nat.cx, nat.cy, "อสูรศึกหนีกลับนรก", "bad"); }
     }
     nat.glory = glory(s, nat, ctx[nat.id]);
     // ประเทศที่ไม่มีผู้เล่น: แก้แค้นประเทศที่เป็นศัตรู (เคยยกทัพมาตี) เมื่อมีกำลังพอ

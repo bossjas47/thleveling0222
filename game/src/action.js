@@ -161,7 +161,7 @@ export const WILD_UP = [0, 0.6, 0.8, 1];      // มอนในแผนที�
 export const xpNeed = lvl => Math.round(lvl <= 20 ? 60 * Math.pow(lvl, 1.9) : 60 * Math.pow(20, 1.9) * Math.pow(lvl / 20, 1.4));      // เลเวล 20 ขึ้นไปโตช้าลง (เดิมยกกำลัง 1.9 ตลอด ฟาร์มช่วงหลังช้าเกิน)
 // ล่ามอนเลเวลต่ำกว่าเรา 3 ขึ้นไปได้น้อยลงเลเวลละ 25% (ต่ำสุด 10%) · สูงกว่าเราได้เพิ่มเลเวลละ 10% (สูงสุด +50%)
 // XP จากบอส: บอสทั่วไปไม่เกิน 30% ของหลอดเลเวล · บอสโลกได้ตามดาเมจที่ลง (ครบ 10 ล้านได้เต็ม) สูงสุด 15% ของหลอด
-export const MOB_GANG = 4, PACK_K = 0.08, PACK_MAX = 0.4;   // รุมตีพร้อมกันสูงสุด · สัตว์ป่า: ลดดาเมจ 8% ต่อศัตรูในระยะ 3 ช่อง สูงสุด 40%
+export const MOB_GANG = 4, PACK_K = 0.08, PACK_MAX = 0.4;   // รุมตีพร้อมกันสูงสุด · เผ่าปีศาจ (ผิวปีศาจ): ลดดาเมจ 8% ต่อศัตรูในระยะ 3 ช่อง สูงสุด 40%
 export const DG_BOSS_DMG = 0.7;   // บอสในดันทุกแบบ (เกต หอคอย เรด ซาก ผู้เฝ้าถ้ำ) ตีเบาลง 30% · ไม่รวมจักรพรรดิมด
 export const GATE_XP = 0.7;        // มอนธรรมดาในเกตให้ XP และทอง 70% (เกตมีมอนเป็นร้อยตัว ไม่งั้นเคลียร์รอบเดียวขึ้น 2–4 เลเวล) · บอสเกตไม่ลด
 export const MOB_XP = 1.96;      // ประสบการณ์จากมอนทั่วไป ×1.4
@@ -1632,7 +1632,7 @@ function hurtHero(a, m) {
     a.ctrT = a.now + 1.5; dmg = Math.max(1, Math.ceil(dmg * 0.5)); say(a, p.x, p.y - 1.7, "รู้ทัน!", "#ffe08a"); const pw = power(a, p);
     a.seq.push({ t: 0.08, cx: null, f: () => { const h = a.hero; if (!h || m.hp <= 0) return; const dx = m.x - h.x, dy = m.y - h.y, q = Math.hypot(dx, dy) || 1; if (q > 3.2) return; hit(a, m, pw, dx / q, dy / q); a.events.push({ type: "slash", x: m.x, y: m.y - 0.4, ang: Math.atan2(dy, dx), size: 1.2 }); } });
   }
-  if (PATHS[p.nation].id === "beast" && !m.pvp) { let k = 0; for (const o of a.monsters) if (o.hp > 0 && Math.hypot(o.x - p.x, o.y - p.y) < 3) k++; if (k) dmg = Math.max(1, Math.round(dmg * (1 - Math.min(PACK_MAX, PACK_K * k)))); }   // สัญชาตญาณฝูง (สัตว์ป่า): ยิ่งโดนล้อมยิ่งถึก
+  if (PATHS[p.nation].id === "beast" && !m.pvp) { let k = 0; for (const o of a.monsters) if (o.hp > 0 && Math.hypot(o.x - p.x, o.y - p.y) < 3) k++; if (k) dmg = Math.max(1, Math.round(dmg * (1 - Math.min(PACK_MAX, PACK_K * k)))); }   // ผิวปีศาจ (เผ่าปีศาจ): โดนรุมยิ่งทนทาน: ยิ่งโดนล้อมยิ่งถึก
   if (a.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.2));
   if (a.rbRed && a.rbRed.t > a.now) dmg = Math.max(1, Math.ceil(dmg * (1 - a.rbRed.k)));      // หินรูนบอส: ประตูผนึก · ผิวหินผา
   if (a.buff.icearmor > 0) { dmg = Math.ceil(dmg * 0.65); freeze(m, 1.2); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.8 }); }
@@ -1691,7 +1691,7 @@ export function strike(a, raw, by) {
 /* ---------- ทักษะฝึกฝน (รอบ 2): แต้มจากการใช้จริง · ผลตามระดับ · ท่ากดใช้ 3 ท่า (ช่องปุ่ม t0..t2) · ลานทดสอบก่อน Lv3 ---------- */
 const wall = a => (a.wall ? a.wall() : Date.now());                  // นาฬิกาจริงของเครื่อง (โควตาต่อวันตามวันที่จริง) ชุดทดสอบตั้ง a.wall เองได้
 const trL = (a, id) => TRN.trLv(a.bag, id);
-const tameW = (p, m) => m.kind === "wolf" && !m.beast && PATHS[p.nation].id === "beast" && m.hp === m.max;      // หมาป่าที่ไม่ทำร้ายสายสัตว์ป่า ไม่นับเป็นศัตรู (กันนั่งฟาร์มแต้ม)
+const tameW = (p, m) => m.kind === "wolf" && !m.beast && PATHS[p.nation].id === "beast" && m.hp === m.max;      // หมาป่าที่หวาดกลัวเผ่าปีศาจ ไม่นับเป็นศัตรู (กันนั่งฟาร์มแต้ม)
 const foes = (a, p, r) => a.monsters.some(m => m.hp > 0 && !m.pyl && !m.still && !tameW(p, m) && Math.hypot(m.x - p.x, m.y - p.y) < r);   // มีศัตรูอยู่ในระยะ r ช่อง
 const heavy = m => !!(m.inst || m.beast || m.pvp || m.pyl || m.still || m.trb || m.wild || BOSSY[m.kind]);           // ผลัก ยก หรือชนกระเด็นไม่ได้
 function trG(a, id, n) {                                               // ได้แต้มฝึก · เลเวลขึ้นหรือแต้มครบรอสอบ แจ้งบนจอและผ่าน onTrain
@@ -2779,7 +2779,7 @@ export function update(a, dt, input) {
     if (m.skT > 0) m.skT -= dt;
     if (m.kind === "highorc" && d < 3.2 && d > 1.2 && !(m.cleaveT > 0) && !m.wind) { m.cleaveT = 5; m.wind = 0.6; a.hazards.push({ x: tx, y: ty, r: 1.5, t: 0.6, max: 0.6, dmg: m.dmg * 1.4, m, col: TELE.dmg }); say(a, m.x, m.y - 1.8, "ฟาด!", "#ff8a6a"); }
     if (m.cleaveT > 0) m.cleaveT -= dt;
-    const tame = m.kind === "wolf" && !b && PATHS[p.nation].id === "beast" && m.hp === m.max;   // หมาป่าไม่ทำร้ายสายสัตว์ป่า เว้นแต่โดนตีก่อน
+    const tame = m.kind === "wolf" && !b && PATHS[p.nation].id === "beast" && m.hp === m.max;   // หมาป่าหวาดกลัวเผ่าปีศาจ เว้นแต่โดนตีก่อน
     if (m.wind > 0) {                                   // ง้างก่อนตี หลบออกนอกระยะทัน · ความว่องไว: ศัตรูที่ง้างใส่เราง้างนานขึ้น
       if (!tu) m.hitH = a.now;                          // กำลังง้างใส่จักรพรรดิ: ลูกน้องรีบมาช่วยก่อน
       m.wind -= tu ? dt : dt / (1 + SF(a).react);
