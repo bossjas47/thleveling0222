@@ -4339,8 +4339,8 @@ let skyFx = null, skyZoom = false;
 function skyTick(dt) {
   const f = skyFx; f.t += dt; if (f.t > f.on + 0.4) { skyFx = null; return; }
   if (f.t > f.on) return; juice.quake(0.62);
-  while (f.nx <= f.t) { const a = f.a0 + f.spin * f.nx, c = Math.cos(a), sn = Math.sin(a); f.nx += 0.2;
-    for (let d = 2; d <= Math.min(f.len, 34); d += 3.2) juice.scorch(f.x + c * d + (Math.random() - 0.5) * 0.6, f.y + sn * d + (Math.random() - 0.5) * 0.6, 1.3 + Math.random() * 0.6, 18 + Math.random() * 6); }
+  while (f.nx <= f.t) { const a = f.a0 + f.spin * f.nx, c = Math.cos(a), sn = Math.sin(a); f.nx += 0.25;
+    juice.scorch(f.x + c * 3, f.y + sn * 3, a + (Math.random() - 0.5) * 0.04, Math.min(f.len, 36) * (0.8 + Math.random() * 0.2), 20 + Math.random() * 6); }
 }
 function frameBody(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now; frameDt = dt;
