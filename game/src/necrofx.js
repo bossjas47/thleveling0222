@@ -22,35 +22,67 @@ export const SOULPAL = ["#170a2a", "#2c1050", "#481a80", "#6a28b4", "#8e46de", "
 
 /* ---------------- หอกวิญญาณ: หัวหอกไฟม่วงพุ่งไปตามแนว หางไฟยาว ระเบิดเล็กที่ปลาย ---------------- */
 export const sspear = {
-  meta: { name: "Soul spear", size: [560, 90], origin: [20, 45], duration: 1.1, loop: false, fps: 30, options: { seed: 171, len: 320 } },
+  meta: { name: "Soul spear", size: [600, 130], origin: [24, 65], duration: 1.3, loop: false, fps: 30, options: { seed: 171, len: 320 } },
   create(o) {
-    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 320, 60, 520), V = 720, T = L / V, ps = pf(R), N0 = R.int(0, 999), lights = new Lights(); let t = 0, done = false;
-    lights.add(0, 0, 18, LILAC, 0.9, 0.12);
+    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 320, 60, 540), V = 720, T = L / V, ps = pf(R), N0 = R.int(0, 999), lights = new Lights(), K = 1.5; let t = 0, done = false;
+    lights.add(0, 0, 24, LILAC, 0.9, 0.12);
     return {
       update(dt) {
         t += dt; ps.update(dt); lights.update(dt);
         if (t < T) { const x = V * t;
-          for (let k = 0; k < 6; k++) ps.spawn(P.FIRE, x - R.range(0, 18), R.range(-2, 2), -R.range(60, 160), R.range(-30, 30), R.range(0.15, 0.3), 0, R.range(2, 4.5), 0, R.chance(0.08) ? PF.SMOKES : 0);
-          for (let k = 0; k < 3; k++) ps.spawn(P.SPARK, x, R.range(-3, 3), -R.range(80, 260), R.range(-60, 60), R.range(0.12, 0.3)); }
-        else if (!done) { done = true; for (let k = 0; k < 24; k++) { const a = R.range(0, TAU), v = R.range(40, 170); ps.spawn(k % 3 ? P.SPARK : P.FIRE, L, 0, Math.cos(a) * v, Math.sin(a) * v * 0.6, R.range(0.2, 0.45), 0, R.range(2, 5)); } }
+          for (let k = 0; k < 8; k++) ps.spawn(P.FIRE, x - R.range(0, 26), R.range(-3, 3), -R.range(60, 170), R.range(-40, 40), R.range(0.15, 0.32), 0, R.range(3, 6.5), 0, R.chance(0.1) ? PF.SMOKES : 0);
+          for (let k = 0; k < 4; k++) ps.spawn(P.SPARK, x, R.range(-4, 4), -R.range(80, 260), R.range(-70, 70), R.range(0.12, 0.3)); }
+        else if (!done) { done = true;                                                              // ระเบิดปลายทาง: ไฟวิญญาณ ประกาย ควันดำก้อนใหญ่
+          for (let k = 0; k < 36; k++) { const a = R.range(0, TAU), v = R.range(50, 210); ps.spawn(k % 3 ? P.SPARK : P.FIRE, L, 0, Math.cos(a) * v, Math.sin(a) * v * 0.6, R.range(0.25, 0.55), 0, R.range(3, 7)); }
+          for (let k = 0; k < 16; k++) { const a = R.range(0, TAU), v = R.range(15, 60); ps.spawn(P.SMOKE, L + Math.cos(a) * 6, Math.sin(a) * 4, Math.cos(a) * v, Math.sin(a) * v * 0.5 - 18, R.range(0.5, 0.9), k % 3 ? "#140c1e" : "#2a1840", R.range(6, 11)); } }
       },
       draw(p) {
-        const N = nz(t, N0), x = Math.min(L, V * t), tail = Math.max(0, x - 150), fade = t < T ? 1 : clamp(1 - (t - T) / 0.3, 0, 1);
+        const N = nz(t, N0), x = Math.min(L, V * t), tail = Math.max(0, x - 170), fade = t < T ? 1 : clamp(1 - (t - T) / 0.3, 0, 1);
         simDraw(p, ps, H, "back");
         if (fade > 0 && x > 4) {
-          p.glowLine(tail, 0, x, 0, 16, GLOW, 0.35 * fade);
+          p.glowLine(tail, 0, x, 0, 24, GLOW, 0.4 * fade);
           const seg = 6, n = Math.ceil((x - tail) / seg);                                            // หางไฟ: กว้างที่หัว เรียวลงไปทางหาง ขอบสั่น
-          for (const [wk, c] of [[1.3, S[2]], [1, S[4]], [0.62, S[6]], [0.28, PALE]]) for (let i = 0; i < n; i++) {
-            const x0 = tail + i * seg, x1 = Math.min(x, x0 + seg), u = (x1 - tail) / Math.max(1, x - tail), w = (1.5 + 5 * u * u) * wk * fade * (0.85 + 0.3 * N(15, i * 3 + Math.floor(t * 20)));
-            if (w > 0.4) p.beam(x0, N(9, i) * 1.2 * (1 - u), x1, N(9, i + 1) * 1.2 * (1 - u), w * 2, c, 1);
+          for (const [wk, c] of [[1.35, S[1]], [1.15, S[3]], [0.85, S[5]], [0.5, S[7]], [0.22, PALE]]) for (let i = 0; i < n; i++) {
+            const x0 = tail + i * seg, x1 = Math.min(x, x0 + seg), u = (x1 - tail) / Math.max(1, x - tail), w = K * (1.5 + 5 * u * u) * wk * fade * (0.85 + 0.3 * N(15, i * 3 + Math.floor(t * 20)));
+            if (w > 0.4) p.beam(x0, N(9, i) * 1.8 * (1 - u), x1, N(9, i + 1) * 1.8 * (1 - u), w * 2, c, 1);
           }
         }
-        if (t < T) {                                                                                  // หัวหอก: ใบหอกยาวแหลม ขอบม่วงเข้ม ใจกลางขาว
-          p.poly([[x + 18, 0], [x - 4, -6], [x - 10, 0], [x - 4, 6]], S[3]); p.poly([[x + 15, 0], [x - 3, -4], [x - 7, 0], [x - 3, 4]], S[6]); p.poly([[x + 11, 0], [x - 1, -1.5], [x - 4, 0], [x - 1, 1.5]], PALE);
-          p.glow(x + 4, 0, 16, LILAC, 0.6); p.beam(x - 26, 0, x - 8, 0, 3, S[5], 1);
-        } else { const f = (t - T) / 0.25; if (f < 1) { flare(p, L, 0, 22 * (1 - f), 1 - f, RAMP); band(p, L, 0, 4 + 22 * ease.outCubic(f), 1, Math.max(1, 3 * (1 - f)), 1 - f, RAMP); } }
-        const f0 = t / 0.1; if (f0 < 1) flare(p, 2, 0, 14 * (1 - f0), 1 - f0, RAMP);
+        if (t < T) {                                                                                  // หัวหอก (ใหญ่ 1.5 เท่า) + หัวกะโหลกวิญญาณ 3 หัวลอยวนรอบ
+          const sk = k => { const a = t * 12 + k * TAU / 3, sx = x - 10 + Math.cos(a) * 18, sy = Math.sin(a) * 14; return [sx, sy, Math.sin(a)]; };
+          for (let k = 0; k < 3; k++) { const [sx, sy, z] = sk(k); if (z < 0) skull(p, sx, sy, 0.75, 1.4); }
+          p.glow(x + 6, 0, 26, LILAC, 0.7);
+          p.poly([[x + 27, 0], [x - 6, -9], [x - 15, 0], [x - 6, 9]], S[2]); p.poly([[x + 24, 0], [x - 5, -7], [x - 12, 0], [x - 5, 7]], S[4]);
+          p.poly([[x + 20, 0], [x - 3, -4.5], [x - 9, 0], [x - 3, 4.5]], S[6]); p.poly([[x + 15, 0], [x - 1, -2], [x - 5, 0], [x - 1, 2]], PALE);
+          p.beam(x - 40, 0, x - 12, 0, 4.5, S[5], 1); p.beam(x - 40, 0, x - 12, 0, 2, S[7], 1);
+          for (let k = 0; k < 3; k++) { const [sx, sy, z] = sk(k); if (z >= 0) skull(p, sx, sy, 1, 1.6); }
+        } else { const f = (t - T) / 0.35; if (f < 1) { flare(p, L, 0, 34 * (1 - f), 1 - f, RAMP); band(p, L, 0, 6 + 34 * ease.outCubic(f), 0.8, Math.max(1, 4 * (1 - f)), 1.1 - f, RAMP); solid(p, L, 0, 8 * (1 - f), PALE); } }
+        const f0 = t / 0.1; if (f0 < 1) flare(p, 2, 0, 20 * (1 - f0), 1 - f0, RAMP);
         simDraw(p, ps, H, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+// หัวกะโหลกวิญญาณเล็ก ๆ (กว้าง ~7 พิกเซล): กะโหลกม่วงอ่อน เบ้าตาดำมีแสงม่วง ขากรรไกร
+function skull(p, x, y, al, k = 1) {
+  p.glow(x, y, 8 * k, S[5], 0.4 * al);
+  p.circle(x, y - 0.5 * k, 4.2 * k, S[1], al); p.circle(x, y - 0.8 * k, 3.5 * k, LILAC, al); p.rect(x - 2.4 * k, y + 1.6 * k, 4.8 * k, 2.4 * k, LILAC, al); p.rect(x - 2.4 * k, y + 3.6 * k, 4.8 * k, 0.8 * k, S[1], al);
+  for (const s of [-1, 1]) { p.rect(x + s * 1.6 * k - 0.9 * k, y - 1.2 * k, 1.8 * k, 1.8 * k, S[0], al); p.dot(x + s * 1.6 * k, y - 0.4 * k, S[6], al); }
+  p.dot(x, y + 1 * k, S[2], al); for (const s of [-1, 0, 1]) p.dot(x + s * 1.2 * k, y + 3 * k, S[2], al);
+}
+// ศัตรูลุกเป็นทหารวิญญาณ: เสาควันม่วงพุ่งขึ้นจากพื้น วงรูนเล็ก วิญญาณหัวกะโหลกลอยขึ้น
+export const srise = {
+  meta: { name: "Soul rise", size: [80, 120], origin: [40, 100], duration: 1.1, loop: false, fps: 30, options: { seed: 241 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, acc = 0;
+    for (let k = 0; k < 14; k++) { const a = R.range(0, TAU), v = R.range(20, 60); ps.spawn(P.SMOKE, Math.cos(a) * 5, Math.sin(a) * 2, Math.cos(a) * v * 0.4, -R.range(30, 80), R.range(0.5, 0.9), k % 2 ? "#2a1840" : "#140c1e", R.range(4, 7)); }
+    return {
+      update(dt) { t += dt; ps.update(dt); if (t < 0.6) { acc += dt * 60; while (acc >= 1) { acc--; ps.spawn(P.FIRE, R.range(-6, 6), R.range(-2, 2), R.range(-10, 10), -R.range(60, 140), R.range(0.25, 0.45), 0, R.range(2.5, 5)); if (R.chance(0.4)) ps.spawn(P.EMBER, R.range(-10, 10), R.range(-20, 0), 0, -R.range(30, 70), R.range(0.5, 0.9), R.chance(0.5) ? LILAC : S[5]); } } },
+      draw(p) {
+        const u = clamp(t / 0.3, 0, 1), on = clamp(1 - (t - 0.6) / 0.4, 0, 1);
+        band(p, 0, 0, 4 + 14 * ease.outCubic(u), 0.4, 1, on, [S[3], S[5], S[7]]);
+        simDraw(p, ps, H, "back");
+        const sy = -20 - 50 * ease.outCubic(clamp(t / 0.9, 0, 1)); skull(p, 0, sy, on, 1.5);
+        simDraw(p, ps, H, "front");
       },
     };
   },

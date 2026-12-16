@@ -520,7 +520,7 @@ const RACE = {
     kill(a, K, m) {                                     // เก็บหนี้วิญญาณ: ตายในระยะ 6 คืนมานา 2% · หอกวิญญาณ/บัญชาทัพ: ลุกเป็นทหารทันที
       const p = a.hero, d = dist(m, p), c = a.corpses[a.corpses.length - 1], mine = c && c.x === m.x && c.y === m.y, take = () => { if (mine) a.corpses.pop(); }, nm = (MONSTERS[m.kind] || MONSTERS.skeleton).name;
       if (d < 6) mana(a, 0.02);
-      if (mine && (m.spearT > a.now || (a.buff.legion > 0 && d < K.NECRO.legion.r)) && K.sumLeft(a, "undead") > 0) { take(); K.soulRise(a, c); a.events.push({ type: "soul", x: m.x, y: m.y, size: 1.2 }); return; }
+      if (mine && (m.spearT > a.now || (a.buff.legion > 0 && d < K.NECRO.legion.r)) && K.sumLeft(a, "undead") > 0) { take(); K.soulRise(a, c); a.events.push({ type: "srise", x: m.x, y: m.y, size: 1 }); return; }
       if (m.debt > a.now) { m.debt = 0; take(); mana(a, 0.08);
         if (K.sumLeft(a, "undead") > 0) { const u = K.recruit(a, "undead", m, 1.3, `ทหารชั้นยอด${nm}`, "undead"); u.src.elite = true; }
         K.say(a, m.x, m.y - 2, "ชำระหนี้!", "#c79bff"); a.events.push({ type: "soul", x: m.x, y: m.y, size: 1.5 }); return; }
