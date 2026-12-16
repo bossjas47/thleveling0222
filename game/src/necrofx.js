@@ -1,7 +1,7 @@
 // ผู้ปลุกวิญญาณ (รอบ 7 · ราชันแห่งความตาย): เอฟเฟกต์ pixelfx โทนไฟวิญญาณม่วงดำ → ม่วง → ม่วงอ่อน → ขาวอมฟ้า
 // หน่วยเป็นพิกเซลของตัวละคร (ช่อง = 16) · fx.js ใช้ k 1.82 ที่ size 1 ให้ 1 พิกเซลเอฟเฟกต์ = 1 พิกเซลเกม
 //   sspear  = หอกไฟวิญญาณพุ่งทะลุแนว (หันตามทิศ, o.len พิกเซล)
-//   rhgrab  = มือวิญญาณโปร่งแสงคว้าศัตรูจากด้านบน แล้วยกขึ้น · rhslam = ทุ่มลงพื้น (กระแทก 0.45 วิหลังคว้า)
+//   rhgrab  = กรงเล็บโครงกระดูกผุดจากรอยแยกใต้เป้า กำแล้วยกขึ้น · rhslam = ทุ่มลงพื้น (กระแทก 0.45 วิหลังคว้า)
 //   sburst  = ระเบิดควันดำ ถ่านวิญญาณ (สลับวิญญาณ)
 //   lroar   = คลื่นคำสั่งบุกสีม่วงแผ่จากตัว (บัญชาทัพ · ตัวเกมขยาย size เท่า)
 //   realm   = อาณาเขตราชันมรณะบนพื้น วงรูนหมุน ไฟวิญญาณลุกขอบวง (o.r พิกเซล, o.t วินาที · size 3)
@@ -89,49 +89,76 @@ export const srise = {
 };
 
 /* ---------------- หัตถ์ราชัน: มือวิญญาณคว้าแล้วยก · ทุ่มลงพื้น ---------------- */
-function ghostHand(p, y, k, al) {                     // มือหงายคว่ำลงจากด้านบน นิ้ว 5 นิ้วงุ้มเข้าหาเป้า (k: 0 กาง → 1 กำ)
+export const RH = { lift: 20, at: 0.45 };                     // ยกสูงสุด (พิกเซลเกม) · เวลาทุ่ม — main.js ใช้ยกตัวศัตรูให้ตรงกับมือ
+export const rhLift = t => -RH.lift * ease.inOutQuad(clamp((t - 0.16) / 0.27, 0, 1));
+// กระดูกหนึ่งท่อน: ขอบดำ เนื้อกระดูกม่วงอ่อน ไฮไลต์ด้านบน
+function bone(p, x0, y0, x1, y1, w, al) { p.beam(x0, y0, x1, y1, w + 1.6, S[0], al); p.beam(x0, y0, x1, y1, w, S[5], al); p.beam(x0, y0 - 0.4, x1, y1 - 0.4, Math.max(0.8, w * 0.45), S[7], al); }
+function knob(p, x, y, r, al) { p.circle(x, y, r + 0.8, S[0], al); p.circle(x, y, r, S[6], al); p.dot(x - 0.4, y - 0.4, PALE, al); }
+// กรงเล็บโครงกระดูกผุดจากรอยแยกใต้เป้า: ฝ่ามืออยู่ใต้เท้า นิ้วงอขึ้นโอบตัว ปลายเล็บแหลมงุ้มเข้า (k: 0 กาง → 1 กำ)
+function boneClaw(p, py, k, al, rise) {
   if (al <= 0) return;
-  const palmY = y - 26;
-  p.glow(0, palmY, 26, GLOW, 0.35 * al);
-  p.ellipse(0, palmY, 13, 7, S[2], al * 0.9); p.ellipse(0, palmY, 11, 5.5, S[4], al * 0.85); p.ellipse(-2, palmY - 2, 5, 2.5, S[6], al * 0.8);
-  p.beam(0, palmY - 6, 2, palmY - 40, 12, S[2], al * 0.55); p.beam(0, palmY - 6, 2, palmY - 40, 7, S[4], al * 0.45);           // ข้อมือจางขึ้นไปบนฟ้า
-  for (const [fx, fl] of [[-2, 0.8], [-1, 1], [0, 1.08], [1, 1], [2, 0.8]]) {
-    const sx = fx * 4.5, sy = palmY + 4, spread = 1 - k, ex = fx * (6 + 9 * spread) * 0.9, ey = palmY + 6 + 16 * fl, tx = fx * (1.5 + 6 * spread), ty = ey + 6 * fl;
-    p.beam(sx, sy, ex, ey, 3.6, S[2], al); p.beam(sx, sy, ex, ey, 2.2, S[5], al); p.beam(ex, ey, tx, ty, 2.4, S[3], al); p.dot(tx, ty, PALE, al);
+  const Z = 1.45, pal = py + 3;
+  p.glow(0, pal - 14, 34, GLOW, 0.4 * al);
+  for (const s of [-1, 1]) bone(p, s * 3, 7, s * 4, pal + 2, 3, al * rise);                    // กระดูกแขนสองท่อนโผล่จากรอยแยก
+  // นิ้ว: [ข้าง, ฐาน x, ความยาว] — สองนิ้วซ้าย (นิ้วโป้ง+นิ้วชี้) สามนิ้วขวา · นิ้วชี้ขึ้นเกือบตรง กางเล็กน้อย แล้วงุ้มเข้าหาหัวเป้า
+  for (const [s, bx, L] of [[-1, -10, 0.85], [-1, -6, 1.05], [1, 4.5, 1.1], [1, 8, 1], [1, 11, 0.8]]) {
+    const sp = 1 - k;
+    let x = bx, y = pal - 1, an = -Math.PI / 2 + s * (0.12 + 0.5 * sp);
+    const seg = [6.5 * L * Z, 5.5 * L * Z, 4 * L * Z], bend = -s * (0.05 + 0.42 * k);
+    for (let j = 0; j < 3; j++) {
+      const nx = x + Math.cos(an) * seg[j] * rise, ny = y + Math.sin(an) * seg[j] * rise;
+      bone(p, x, y, nx, ny, 2.6 - j * 0.5, al); knob(p, x, y, 1.5 - j * 0.3, al);
+      x = nx; y = ny; an += bend;
+    }
+    an += bend * 0.8; const tx = x + Math.cos(an) * 5 * rise, ty = y + Math.sin(an) * 5 * rise;   // เล็บแหลมงุ้ม
+    p.beam(x, y, tx, ty, 2.2, S[0], al); p.beam(x, y, tx, ty, 1.1, PALE, al); p.dot(tx, ty, WHITE, al);
   }
+  p.ellipse(0, pal, 13, 3.6, S[0], al); p.ellipse(0, pal - 0.6, 11, 2.6, S[4], al); p.ellipse(-3, pal - 1.3, 5, 1, S[7], al);   // ฝ่ามือใต้เท้า
+}
+function rift(p, w, al) {                                       // รอยแยกดำบนพื้น ขอบไฟวิญญาณ
+  if (al <= 0) return;
+  p.ellipse(0, 0, w + 3, 3.4, S[3], al * 0.8); p.ellipse(0, 0, w, 2.4, S[0], al); p.ellipse(0, -0.6, w * 0.6, 1, S[1], al);
+  for (const [dx, ex, ey] of [[-1, -w - 7, 2], [1, w + 8, -1.5], [-0.5, -w - 3, -2.5], [0.6, w + 4, 2.5]]) p.line(dx * w, 0, ex, ey, S[1], al);
 }
 export const rhgrab = {
-  meta: { name: "Ruler's hand grab", size: [70, 110], origin: [35, 92], duration: 0.55, loop: false, fps: 30, options: { seed: 181 } },
+  meta: { name: "Ruler's hand grab", size: [80, 110], origin: [40, 92], duration: 0.55, loop: false, fps: 30, options: { seed: 181 } },
   create(o) {
     const R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, acc = 0;
+    for (let n = 0; n < 10; n++) { const a = R.range(Math.PI, TAU); ps.spawn(P.GRIT, R.range(-5, 5), 0, Math.cos(a) * R.range(20, 60), -R.range(40, 90), R.range(0.3, 0.5), R.chance(0.5) ? "#3a3040" : "#5a4a60"); }
     return {
-      update(dt) { t += dt; ps.update(dt); acc += dt * 30; while (acc >= 1) { acc--; ps.spawn(P.EMBER, R.range(-12, 12), R.range(-36, -8), R.range(-10, 10), -R.range(20, 50), R.range(0.3, 0.6), R.chance(0.5) ? LILAC : S[5]); } },
+      update(dt) { t += dt; ps.update(dt); acc += dt * 40; while (acc >= 1) { acc--; ps.spawn(P.EMBER, R.range(-12, 12), R.range(-6, 2) + rhLift(t), R.range(-10, 10), -R.range(20, 60), R.range(0.3, 0.6), R.chance(0.5) ? LILAC : S[5]); } },
       draw(p) {
-        const a = clamp(t / 0.1, 0, 1) * (t < 0.45 ? 1 : clamp(1 - (t - 0.45) / 0.1, 0, 1)), k = ease.outCubic(clamp((t - 0.05) / 0.25, 0, 1)), lift = -10 * ease.inOutQuad(clamp((t - 0.2) / 0.25, 0, 1));
-        p.ellipse(0, 0, 12, 3.5, SMK, 0.45 * a);                                                     // เงาบนพื้นของเป้าที่ถูกยก
-        simDraw(p, ps, H, "back"); ghostHand(p, lift, k, a);
-        if (k > 0.6) p.glow(0, lift - 8, 14, LILAC, 0.45 * a);
+        const a = clamp(t / 0.06, 0, 1) * (t < 0.45 ? 1 : clamp(1 - (t - 0.45) / 0.08, 0, 1)), rise = ease.outBack(clamp(t / 0.14, 0, 1)), k = ease.outCubic(clamp((t - 0.1) / 0.14, 0, 1)), ly = rhLift(t);
+        rift(p, 8 + 6 * ease.outCubic(clamp(t / 0.1, 0, 1)), a);
+        p.ellipse(0, 1, 13 * (1 + ly / 60), 3, SMK, 0.45 * a);                                    // เงาเป้า เล็กลงเมื่อลอยสูง
+        simDraw(p, ps, H, "back"); boneClaw(p, ly, k, a, rise);
+        if (t < 0.08) p.glow(0, -6, 20, LILAC, 0.7 * (1 - t / 0.08));
         simDraw(p, ps, H, "front");
       },
     };
   },
 };
 export const rhslam = {
-  meta: { name: "Ruler's hand slam", size: [110, 70], origin: [55, 48], duration: 0.7, loop: false, fps: 30, options: { seed: 191 } },
+  meta: { name: "Ruler's hand slam", size: [160, 90], origin: [80, 60], duration: 0.9, loop: false, fps: 30, options: { seed: 191 } },
   create(o) {
     const R = new Rng(seedOf(o.seed)), ps = pf(R);
-    for (let k = 0; k < 18; k++) { const a = R.range(Math.PI, TAU), v = R.range(40, 140); ps.spawn(P.GRIT, R.range(-6, 6), 0, Math.cos(a) * v, Math.sin(a) * v * 0.7, R.range(0.3, 0.6), R.chance(0.5) ? "#3a3040" : "#5a4a60"); }
-    for (let k = 0; k < 14; k++) { const a = R.range(0, TAU), v = R.range(30, 90); ps.spawn(P.SMOKE, Math.cos(a) * 6, Math.sin(a) * 2, Math.cos(a) * v, Math.sin(a) * v * 0.3 - 10, R.range(0.4, 0.7), "#2a1e36", R.range(3, 6)); }
-    for (let k = 0; k < 16; k++) { const a = R.range(0, TAU), v = R.range(60, 180); ps.spawn(P.SPARK, 0, -2, Math.cos(a) * v, Math.sin(a) * v * 0.5 - 50, R.range(0.15, 0.35)); }
+    for (let k = 0; k < 26; k++) { const a = R.range(Math.PI * 1.05, TAU * 0.98), v = R.range(50, 170); ps.spawn(P.GRIT, R.range(-6, 6), 0, Math.cos(a) * v, Math.sin(a) * v * 0.8, R.range(0.35, 0.7), R.chance(0.5) ? "#3a3040" : "#5a4a60"); }
+    for (let k = 0; k < 8; k++) { const a = R.range(Math.PI * 1.1, TAU * 0.9), v = R.range(40, 110); ps.spawn(P.GRIT, R.range(-4, 4), -1, Math.cos(a) * v, Math.sin(a) * v - 30, R.range(0.5, 0.8), "#2a2030"); }
+    for (let k = 0; k < 22; k++) { const a = R.range(0, TAU), v = R.range(40, 110); ps.spawn(P.SMOKE, Math.cos(a) * 8, Math.sin(a) * 2.5, Math.cos(a) * v, Math.sin(a) * v * 0.3 - 8, R.range(0.5, 0.85), k % 3 ? "#3a3040" : "#241a30", R.range(4, 8)); }
+    for (let k = 0; k < 20; k++) { const a = R.range(0, TAU), v = R.range(70, 200); ps.spawn(P.SPARK, 0, -2, Math.cos(a) * v, Math.sin(a) * v * 0.5 - 60, R.range(0.15, 0.35)); }
+    const cracks = []; for (let n = 0; n < 7; n++) { const an = n / 7 * TAU + R.range(-0.3, 0.3), L = R.range(20, 34); cracks.push([an, L, R.range(-0.4, 0.4)]); }
     let t = 0;
     return {
       update(dt) { t += dt; ps.update(dt); },
       draw(p) {
-        const u = clamp(t / 0.4, 0, 1), cr = clamp(1 - (t - 0.2) / 0.5, 0, 1);
-        for (const [dx, dy, ex] of [[-1, 0.2, -22], [1, 0.3, 24], [-0.6, -0.2, -14], [0.7, -0.15, 16]]) p.line(dx * 3, dy * 2, ex * ease.outCubic(u), dy * 9, S[1], cr);   // รอยร้าวบนพื้น
-        band(p, 0, 0, 6 + 34 * ease.outCubic(u), 0.35, Math.max(1, 3 * (1 - u)), 1.1 - u, RAMP);
+        const u = clamp(t / 0.35, 0, 1), cr = clamp(1 - (t - 0.45) / 0.45, 0, 1);
+        p.ellipse(0, 0, 16, 5, S[0], 0.7 * cr);                                                      // หลุมยุบ
+        for (const [an, L, kk] of cracks) { const e = L * ease.outExpo(clamp(t / 0.12, 0, 1)), mx = Math.cos(an) * e * 0.55, my = Math.sin(an) * e * 0.55 * 0.4, ex = Math.cos(an + kk) * e, ey = Math.sin(an + kk) * e * 0.4;
+          p.line(0, 0, mx, my, S[0], cr); p.line(mx, my, ex, ey, S[0], cr); if (t < 0.3) p.line(mx, my - 0.5, ex, ey - 0.5, S[5], cr * (1 - t / 0.3)); }       // รอยร้าวแตกแขนง ไฟวิญญาณลอดรอย
+        band(p, 0, 0, 8 + 60 * ease.outCubic(u), 0.4, Math.max(1, 5 * (1 - u)), 1.15 - u, RAMP);    // คลื่นกระแทกหลัก
+        if (t > 0.05) { const u2 = clamp((t - 0.05) / 0.35, 0, 1); band(p, 0, 0, 6 + 40 * ease.outCubic(u2), 0.4, Math.max(1, 3 * (1 - u2)), 1 - u2, RAMP); }
         simDraw(p, ps, H, "back");
-        const f = t / 0.12; if (f < 1) flare(p, 0, -3, 18 * (1 - f), 1 - f, RAMP);
+        const f = t / 0.1; if (f < 1) { flare(p, 0, -4, 28 * (1 - f), 1 - f, RAMP); p.glow(0, -4, 40, PALE, 0.6 * (1 - f)); }
         simDraw(p, ps, H, "front");
       },
     };

@@ -11,6 +11,7 @@ import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { groundRGB } from "./g5ground.js";
 import { groundTile } from "./townground.js";
 import { skyAt, haloCanvas, flameFrame, torchPost, torchSpots } from "./nightfx.js";
+import * as NFX from "./necrofx.js";
 import { createSim, step, clock, ageYears, isNight, command, serializeSim, restoreInto, bflag, wishable, PRIO_GROUPS, PRIO_NAMES, PRIO_STOP, PRIO_STOP_NAME, prioOf, inTerritory } from "./sim.js";
 import { shortfall, buyTotal, feastWait, waitText } from "./treasury.js";
 import { wallOn, wallState } from "./wall.js";
@@ -1230,6 +1231,7 @@ function drawMonster(m, ally) {
   if (m.lunge > 0) ctx.translate(m.dirX * 3 * k, 0);
   const st = !ally && m.st && m.st.t > 0 ? m.st.k : null;
   if (st === "air" && m.cc > 0) ctx.translate(0, -8 * k); else if (st === "down" && m.cc > 0) ctx.scale(1, 0.6);   // ลอย / ล้ม
+  if (m.rhT > 0) { const t = NFX.RH.at - (m.rhT - act.now); if (t >= 0 && t < NFX.RH.at) ctx.translate(0, NFX.rhLift(t) * s / 16); else if (t >= NFX.RH.at && t < NFX.RH.at + 0.14) ctx.scale(1 + 0.25 * (1 - (t - NFX.RH.at) / 0.14), 1 - 0.3 * (1 - (t - NFX.RH.at) / 0.14)); }   // หัตถ์ราชัน: ถูกยกตามกรงเล็บ แล้วแบนตอนทุ่ม
   const sa = (ally || m.gd) && m.tint === "shadow" ? fxl.shadeAura() : null;
   if (sa) { const L = sa.beds[m.id % 3], q = Math.max(w * 1.25, s * 1.1) / 44; ctx.globalAlpha = 0.9; ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q + 1.5 * k, L.w * q, L.h * q); ctx.globalAlpha = 1; }   // ไฟฟ้าห่อตัว (ข้างหลัง)
   if (m.dirX < 0) ctx.scale(-1, 1);
@@ -4376,6 +4378,7 @@ function frameBody(now) {
     }
     for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, ANGLED.has(e.type) ? e.ang || 0 : 0, e.o || null);
     for (const e of act.events) burnFrom(e);
+    if (act.events.some(e => e.type === "rhslam")) { juice.quake(0.45); hitStop(0.07); }   // หัตถ์ราชันทุ่ม: จอสั่น + หยุดภาพแวบ
     for (const e of act.events) if (e.type === "dsky") { const g = act.hero || e; skyFx = { x: g.x, y: g.y, a0: e.ang || 0, spin: e.o.spin || 0, on: e.o.on || 3, len: Math.min(60, (e.o.len || 320) * 3 / 16), t: 0, nx: 0 }; juice.quake(0.9); skyZoom = true; }
     flushBurn(); flushRaze();
     act.events.length = 0;
