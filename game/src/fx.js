@@ -45,6 +45,7 @@ import * as SWX from "./swordfx.js";
 import { shard as iceShard, shardHalo, shardHit, berg, iceRing } from "./icevolley.js";
 import * as FFX from "./firefx.js";
 import * as IDF from "./icedimfx.js";
+import * as SHX from "./shadowfx.js";
 const { spear: fireSpear, fhit, fcast, fhalo, fprison, frain, fdragon, fdrop, faura } = FFX;
 import * as NFX from "./necrofx.js";
 import * as DFX from "./dragonfx.js";
@@ -90,6 +91,7 @@ const ACTION = {
   nova: { mod: frostNova, lift: 0, fps: 24, k: 0.28, speed: 2.2, skip: 0.35, end: 2.6 },
   // โลงน้ำแข็งนิรันดร์: โลงร้าวแล้วแตกตอนหลุด
   tombbreak: { mod: shardHit, lift: 0, fps: 30, k: 1.82 },
+  schain: { mod: SHX.schain, lift: 0, fps: 30, k: 1.82, flipY: true }, sslash: { mod: SHX.sslash, lift: 0, fps: 30, k: 1.82, flipY: true }, sfinal: { mod: SHX.sfinal, lift: 0, fps: 30, k: 1.82, flipY: true },
   dimcast: { mod: IDF.dimcast, lift: 0, fps: 30, k: 1.82 }, dimopen: { mod: IDF.dimopen, lift: 0, fps: 20, k: 1.82 }, dimbreak: { mod: IDF.dimbreak, lift: 0, fps: 30, k: 1.82 },
   // ดูดเข้าหาตัวผู้ใช้ทุกทิศ วงนอกรัศมี ≈ size
   drain: { mod: implosion, lift: 0, fps: 30, k: 0.43, speed: 1.4, opts: { palette: ["#14040a", "#3a0a1c", "#6a1238", "#a01c50", "#d43a6a", "#ff8aa8", "#ffffff"] } },
@@ -258,7 +260,7 @@ export function createFxLayer() {
     blaze() { return fire; },
     houseFire(q, id) { return house[Math.min(2, Math.floor(q * 3))]; },        // q = ความแรงไฟ 0..1
     // ลูปที่ใช้ร่วมกัน (ดาบปักพื้น · สายฟ้าอัมพาต): คืน Live ที่เดินเองตอน tick ถ้าถูกเรียกในเฟรมนั้น
-    loop(key) { const L = loops[key] || (loops[key] = { live: new Live(SWX[key] || FFX[key] || NFX[key]), used: false }); L.used = true; return L.live; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
+    loop(key) { const L = loops[key] || (loops[key] = { live: new Live(SWX[key] || FFX[key] || NFX[key] || SHX[key]), used: false }); L.used = true; return L.live; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
     burst(x, y) { if (bursts.length < (this.cap < 40 ? 5 : 12)) bursts.push({ x, y, live: new Live(poof) }); },
     bursts, actions, cap: 40, slow: 1,             // cap/slow: ตัวคุมความลื่นปรับตอนเครื่องตามไม่ทัน
     // เอฟเฟกต์ต่อสู้: scale = พิกเซลจอต่อพิกเซลเอฟเฟกต์ (คูณกับขนาดช่อง), ang = หมุนตามทิศที่ฟัน

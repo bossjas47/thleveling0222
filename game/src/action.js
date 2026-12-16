@@ -767,7 +767,7 @@ export function hit(a, m, dmg, kx, ky) {
   { const kb = (m.elite ? 2 : 5) * ((cx && cx.kb) || (LG && LG.kb) ? (!m.inst && !BOSSY[m.kind] && !m.beast ? 2.4 : 1) : 1) * (a.byAlly ? 1 : 1 + hm.F.kb); m.kx = kx * kb; m.ky = ky * kb; }
   for (const o of a.monsters) if (o !== m && !o.pvp && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) < (p.lvl <= 3 ? 3.5 : 7)) o.alert = 6;     // ตีตัวหนึ่ง ทั้งฝูงรู้ตัว
   const crowd = a.byAlly && a.allies.length > 12;      // ทหารเยอะ: ตัวเลขและประกายจากทหารแสดงบางส่วน ไม่ให้จอรกและเครื่องหน่วง
-  if (!crowd || (crit && a.texts.length < 40) || a.texts.length < 14) say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), crit ? "#ffd24a" : "#ffffff", crit ? 2 : 1);
+  if (!a.noTxt && (!crowd || (crit && a.texts.length < 40) || a.texts.length < 14)) say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), crit ? "#ffd24a" : "#ffffff", crit ? 2 : 1);
   if (!crowd || a.rand() < 12 / a.allies.length) a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx), crit, el: a.el, own: !a.byAlly });
   if (m.hp > 0) return;
   if (a.ss && !a.form && !a.byAlly) SW.ssKill(a, m, TS);

@@ -1021,7 +1021,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["schain", "sslash", "sfinal", "slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -1205,6 +1205,7 @@ function drawSwordFx() {
   const s = cam.s, q = s / 16, put = (L, x, y) => ctx.drawImage(L.canvas, Math.round(cam.x + x * s - L.ox * q), Math.round(cam.y + y * s - L.oy * q), Math.round(L.w * q), Math.round(L.h * q));
   const pl = act.ss && act.ss.pl; if (pl && act.hero) put(fxl.loop("planted"), pl.x, pl.y + 0.15);
   let pz = null; for (const m of act.monsters) if (m.hp > 0 && m.pzT > act.now) { pz = pz || fxl.loop("para"); put(pz, m.x, m.y); }
+  for (const m of act.monsters) if (m.hp > 0 && m.authT > act.now) put(fxl.loop("sbind"), m.x, m.y - 5 / 16);   // อำนาจผู้ปกครอง: โซ่เงาพันตัว
   for (const u of act.allies) if (u.sbT > act.now && !u.dead) put(fxl.loop("sbuff"), u.x, u.y);   // ทหารที่ได้บัฟสลับวิญญาณ: ไฟวิญญาณม่วง
   if (act.buff.unseal > 0) put(fxl.loop("sbuff"), act.hero.x, act.hero.y);                          // ปลดผนึกราชัน: ไฟเงาท่วมตัว
   for (const m of act.monsters) if (m.hp > 0 && m.sdT > act.now) put(fxl.loop("lmark"), m.x, m.y - mHeadT(m) - 0.1);   // ตราเงา (พายุกริชเงา)
@@ -1247,6 +1248,7 @@ function drawMonster(m, ally) {
   if (m.lunge > 0) ctx.translate(m.dirX * 3 * k, 0);
   const st = !ally && m.st && m.st.t > 0 ? m.st.k : null;
   if (st === "air" && m.cc > 0) ctx.translate(0, -8 * k); else if (st === "down" && m.cc > 0) ctx.scale(1, 0.6);   // ลอย / ล้ม
+  if (m.authT > act.now && !ally) ctx.translate(0, (-5 + Math.sin(act.now * 30) * 0.6) * s / 16);   // อำนาจผู้ปกครอง: ลอยค้างในโซ่ สั่นนิดๆ
   if (m.rhT > 0) { const t = NFX.RH.at - (m.rhT - act.now); if (t >= 0 && t < NFX.RH.at) ctx.translate(0, NFX.rhLift(t) * s / 16); else if (t >= NFX.RH.at && t < NFX.RH.at + 0.14) ctx.scale(1 + 0.25 * (1 - (t - NFX.RH.at) / 0.14), 1 - 0.3 * (1 - (t - NFX.RH.at) / 0.14)); }   // หัตถ์ราชัน: ถูกยกตามกรงเล็บ แล้วแบนตอนทุ่ม
   const sa = (ally || m.gd) && m.tint === "shadow" ? fxl.shadeAura() : null;
   if (sa) { const L = sa.beds[m.id % 3], q = Math.max(w * 1.25, s * 1.1) / 44; ctx.globalAlpha = 0.9; ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q + 1.5 * k, L.w * q, L.h * q); ctx.globalAlpha = 1; }   // ไฟฟ้าห่อตัว (ข้างหลัง)
@@ -4397,6 +4399,7 @@ function frameBody(now) {
     for (const e of act.events) burnFrom(e);
     if (act.events.some(e => e.type === "rhslam")) { juice.quake(0.45); hitStop(0.07); }   // หัตถ์ราชันทุ่ม: จอสั่น + หยุดภาพแวบ
     if (act.events.some(e => e.type === "sboom")) juice.quake(0.35);
+    if (act.events.some(e => e.type === "sfinal")) { juice.quake(0.5); hitStop(0.08); }   // อำนาจผู้ปกครอง: ฟันปิดท้าย
     if (act.events.some(e => e.type === "lroar")) juice.quake(0.4);
     for (const e of act.events) if (e.type === "realm") { juice.quake(0.8); hitStop(0.08); realmZ = 2.6; skyZoom = true; }   // อาณาจักรราชันมรณะ: กระทืบพื้น + ถอยกล้องให้เห็นทั้งเขต
       else if (e.type === "dimopen") { juice.quake(0.7); hitStop(0.08); realmZ = 2; skyZoom = true; }   // มิติน้ำแข็งเปิด

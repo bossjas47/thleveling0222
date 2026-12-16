@@ -34,8 +34,8 @@ pass("ขุนพล 5 ตน · ผู้พิทักษ์ · ราชั
 const dummy = (a, x, y, o) => mob(a, x, y, { dmg: 500, cd: 0, ...o });
 { // อำนาจผู้ปกครอง: ดึงมาตรึงหน้า ตีเราไม่ได้ รัวดาบ 8 ครั้ง
   const { a, p } = arena(false), ms = [dummy(a, p.x + 8, p.y), dummy(a, p.x + 6, p.y + 1), dummy(a, p.x + 9, p.y - 1)], far = dummy(a, p.x - 9, p.y);
-  ok(cast(a, at("rauth")), "อำนาจผู้ปกครองต้องใช้ได้"); ok(ms.every(m => Math.hypot(m.x - p.x, m.y - p.y) < 2.6 && m.cc > 1) && Math.hypot(far.x - p.x, far.y - p.y) > 5, "ดึงศัตรูหน้ามาตรึงตรงหน้า");
-  const h0 = p.hp, before = ms.map(m => m.hp); for (let k = 0; k < 36; k++) frame(a); far.x = 999;
+  ok(cast(a, at("rauth")), "อำนาจผู้ปกครองต้องใช้ได้"); for (let k = 0; k < 9; k++) frame(a); ok(ms.every(m => Math.hypot(m.x - p.x, m.y - p.y) < 2.8 && m.cc > 1 && m.authT > a.now) && Math.max(...ms.map(m => m.y)) - Math.min(...ms.map(m => m.y)) > 2 && Math.hypot(far.x - p.x, far.y - p.y) > 5, "ดึงศัตรูหน้ามาตรึงตรงหน้า");
+  const before = ms.map(m => m.hp); for (let k = 0; k < 45; k++) frame(a); far.x = 999;
   ok(ms.every((m, k) => before[k] - m.hp > 0), "รัวดาบโดนทุกตัว"); ACT.leave(a); }
 pass("อำนาจผู้ปกครอง");
 { // ก้าวเงาสังหาร: โผล่หลัง คริ · ฆ่าได้พักเสร็จ

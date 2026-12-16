@@ -33,7 +33,7 @@ export const DRAGON = {
 };
 // ชาวเงา (รอบ 4 ชุดหลัง · ราชันแห่งเงา): ท่าตีเองทั้งชุด แรงตามค่าพลัง (กายภาพ) · ค่าที่ปรับบ่อยรวมไว้ตรงนี้
 export const SHADOW = {
-  auth: { len: 10, arc: 0.6, n: 3, at: 1.4, hold: 1.2, boss: 0.6, bossPull: 3, hits: 8, gap: 0.15, k: 4 },   // อำนาจผู้ปกครอง: ดึงมาตรึง รัวดาบ 8 ครั้ง รวม 4 เท่า
+  auth: { len: 10, arc: 0.6, n: 3, at: 1.5, lat: 1.2, out: 0.1, slide: 0.15, hold: 1.4, boss: 0.8, bossPull: 3, hits: 8, t0: 0.3, gap0: 0.16, gap1: 0.08, k: 2.8, fin: 1.2 },   // อำนาจผู้ปกครอง: โซ่พุ่ง 0.1 กระชาก 0.15 · รัวดาบ 7 ครั้ง (รวม 2.8) เร่งขึ้นเรื่อยๆ + ฟันปิดท้าย 1.2 (รวม 4 เท่า)
   stab: { r: 8, k: 2.5 },                                                                // ก้าวเงาสังหาร: แทงหลังคริแน่นอน · ฆ่าได้พักเสร็จทันที
   dag: { n: 7, fan: 0.6, len: 8, w: 0.7, k: 1.2, back: 0.45, mark: 6, markK: 1.15 },   // พายุกริชเงา: ไป-กลับ · ตราเงารับดาเมจเพิ่ม
   seal: { t: 10, atk: 1.2, spd: 1.4, every: 4, len: 6, w: 1, k: 1.5 },                 // ปลดผนึกราชัน
@@ -124,14 +124,22 @@ const CAST = {
     K.say(a, p.x, p.y - 3, "อาณาจักรราชันมรณะ!", "#c9a8ff");
   },
   /* ---------- ชาวเงา: ราชันแห่งเงา (ตีเอง แรงตามค่าพลัง) ---------- */
-  rauth(a, K, c) {                                      // อำนาจผู้ปกครอง: ดึงศัตรูในกรวยหน้ามาตรึงตรงหน้า (ตีเราไม่ได้) แล้วรัวดาบเงา 8 ครั้ง
+  rauth(a, K, c) {                                      // อำนาจผู้ปกครอง: โซ่เงาดึงศัตรูในกรวยหน้ามาตรึงเรียงแถวตรงหน้า (ตีเราไม่ได้) แล้วรัวดาบเงา 7 ครั้ง + ฟันปิดท้าย
     const S = SHADOW.auth, p = c.p, pw = strPow(a, K, c), fs = c.foes(S.len).filter(m => inArc(m, p, c.dir, S.arc)).sort((x, y) => dist(x, p) - dist(y, p)).slice(0, S.n); if (!fs.length) return c.fail("ไม่มีศัตรูอยู่หน้า");
-    const ux = Math.cos(c.dir), uy = Math.sin(c.dir);
-    fs.forEach((m, k) => { const lat = (k - (fs.length - 1) / 2) * 0.9, gx = p.x + ux * S.at - uy * lat, gy = p.y + uy * S.at + ux * lat, boss = K.isBoss(m);
-      if (!m.pvp) { let dx = gx - m.x, dy = gy - m.y; const d = Math.hypot(dx, dy); if (boss && d > S.bossPull) { dx *= S.bossPull / d; dy *= S.bossPull / d; } if (K.walkable(a, m.x + dx, m.y + dy)) { m.x += dx; m.y += dy; } m.cc = Math.max(m.cc || 0, boss ? S.boss : S.hold); m.wind = 0; m.authT = a.now + S.hold; }
-      a.events.push({ type: "slink", x: m.x, y: m.y - 0.6, size: 1, ang: Math.atan2(p.y - m.y, p.x - m.x), o: { len: Math.max(8, dist(m, p) * 16), lite: 1 } }); });
-    for (let k = 0; k < S.hits; k++) a.seq.push({ t: 0.12 + k * S.gap, cx: a.ctx, f: () => { for (const m of fs) { if (!(m.hp > 0)) continue; K.hit(a, m, pw * S.k / S.hits, ux * 0.6, uy * 0.6); if (a.events.length < 60) a.events.push({ type: "slash", x: m.x, y: m.y - 0.5, ang: c.dir + (k % 2 ? 0.9 : -0.9), size: 1.4 }); } } });
-    c.ev("dark", p.x + ux * S.at, p.y + uy * S.at, 1.6); K.say(a, p.x, p.y - 2.6, "อำนาจผู้ปกครอง!", "#c9b2ff");
+    const ux = Math.cos(c.dir), uy = Math.sin(c.dir), hp0 = new Map(), T = S.out + S.slide;
+    fs.forEach((m, k) => { const lat = (k - (fs.length - 1) / 2) * S.lat, boss = K.isBoss(m); let gx = p.x + ux * S.at - uy * lat, gy = p.y + uy * S.at + ux * lat;
+      a.events.push({ type: "schain", x: p.x, y: p.y - 0.4, size: 0.8, ang: Math.atan2(m.y - p.y, m.x - p.x), o: { len: Math.max(8, dist(m, p) * 16 - 6) } });
+      if (!m.pvp) { const dx = gx - m.x, dy = gy - m.y, d = Math.hypot(dx, dy); if (boss && d > S.bossPull) { gx = m.x + dx * S.bossPull / d; gy = m.y + dy * S.bossPull / d; }
+        if (!K.walkable(a, gx, gy)) { gx = m.x; gy = m.y; } m.authP = { x0: m.x, y0: m.y, x1: gx, y1: gy, t0: a.now + S.out, t1: a.now + T };   // ไถลเข้ามาจริง (RACE.shadow.tick)
+        m.cc = Math.max(m.cc || 0, T + (boss ? S.boss : S.hold)); m.wind = 0; m.authT = a.now + T + (boss ? S.boss : S.hold); }
+      hp0.set(m, m.hp); });
+    let t = T + 0.05; const ts = []; for (let k = 0; k < S.hits - 1; k++) { ts.push(t); t += S.gap0 + (S.gap1 - S.gap0) * k / (S.hits - 2); }   // จังหวะรัวเร่งขึ้น
+    ts.forEach((tk, k) => a.seq.push({ t: tk, cx: a.ctx, f: () => { a.noTxt = true;
+      for (const m of fs) { if (!(m.hp > 0)) continue; K.hit(a, m, pw * S.k / (S.hits - 1), ux * 0.4, uy * 0.4); if (a.events.length < 60) a.events.push({ type: "sslash", x: m.x, y: m.y - 0.6, size: 0.55 + 0.03 * k, ang: c.dir + (k % 2 ? 2.2 : -0.9) + (k % 3) * 0.3 }); }
+      a.noTxt = false; const P = a.hero; if (P) K.say(a, P.x, P.y - 3.2, `×${k + 1}`, "#c9b2ff"); } }));
+    a.seq.push({ t, cx: a.ctx, f: () => { for (const m of fs) { if (!(m.hp > 0) && !hp0.has(m)) continue; if (m.hp > 0) K.hit(a, m, pw * S.fin, ux * 3, uy * 3); m.authT = 0; m.cc = Math.min(m.cc || 0, 0.3);
+        const tot = Math.round(hp0.get(m) - Math.max(0, m.hp)); if (tot > 0) K.say(a, m.x, m.y - 1.6, `${tot}!`, "#e8d8ff", 2); }
+      const P = a.hero, cx = fs.reduce((s, m) => s + m.x, 0) / fs.length, cy = fs.reduce((s, m) => s + m.y, 0) / fs.length; a.events.push({ type: "sfinal", x: cx, y: cy - 0.6, size: 1, ang: c.dir + Math.PI / 2 + 0.25, o: { w: 40 + fs.length * 14 } }); if (P) K.say(a, P.x, P.y - 3.2, "×8", "#ffd86a"); } });
   },
   sstab(a, K, c) {                                      // ก้าวเงาสังหาร: โผล่หลังเป้าแล้วแทง คริแน่นอน · ฆ่าได้ท่านี้พักเสร็จทันที · ไม่มีศัตรูรอบตัว: ก้าวผ่านเงาประชาชนกลับเมือง
     const S = SHADOW.stab, p = c.p, t = c.tgt && dist(c.tgt, p) < S.r ? c.tgt : foesBy(a, p, S.r)[0];
@@ -586,7 +594,8 @@ const RACE = {
   shadow: {
     tick(a, K, p, dt) {
       a.crown = isNight(clock(a.sim.t).hour) || inVeil(a, p);                 // มงกุฎเงา: กลางคืนหรือในม่านราตรี
-      let n = 0; for (const u of a.allies) if (u.gen !== undefined && u.hp > 0) n++; a.genN = n;   // ขุนพลในสนาม (ราชันแห่งเงา)
+      let n = 0; for (const u of a.allies) if (u.gen !== undefined && u.hp > 0) n++; a.genN = n;
+      for (const m of a.monsters) { const q = m.authP; if (!q) continue; const u = Math.min(1, Math.max(0, (a.now - q.t0) / (q.t1 - q.t0))); if (u <= 0) continue; const e = 1 - (1 - u) * (1 - u); m.x = q.x0 + (q.x1 - q.x0) * e; m.y = q.y0 + (q.y1 - q.y0) * e; if (u >= 1) m.authP = null; }   // อำนาจผู้ปกครอง: ศัตรูไถลตามโซ่   // ขุนพลในสนาม (ราชันแห่งเงา)
       if (a.crown) { const mx = manaMax(a.bag, p.lvl); a.mp = Math.min(mx, a.mp + (a.mpCalm ? calmRegen(a.bag, p.lvl) : manaRegen(a.bag, p.lvl)) * 0.5 * dt); }   // ฟื้นมานาเร็วขึ้น 50%
       a.devCk = (a.devCk || 0) - dt; if (a.devCk > 0) return; a.devCk = 0.5;
       a.army.forEach((u, k) => { if (!u.devT || a.now < u.devT) return; u.devT = 0; if (!u.in || u.dead) return; u.in = false;     // เงาที่ถูกกลืนหรือสลายเป็นพายุกลับมาเอง
