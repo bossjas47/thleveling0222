@@ -75,11 +75,11 @@ export const sslash = {
     return {
       update(dt) { t += dt; ps.update(dt); if (!sp && t > 0.04) { sp = true; for (let k = 0; k < 8; k++) ps.spawn(P.SPARK, R.range(-6, 18), R.range(-8, 8), R.range(30, 110), R.range(-50, 50), R.range(0.1, 0.25), R.chance(0.5) ? EDGE : S[5]); } },
       draw(p) {
-        const u = ease.outQuart(clamp(t / 0.09, 0, 1)), f = clamp(1 - (t - 0.08) / 0.18, 0, 1), a0 = -1.25, a1 = a0 + 2.5 * u;
-        if (f > 0) {
-          p.arc(-8, 0, 30, 9 * f, a0, a1, INK, 0.75 * f); p.arc(-8, 0, 30, 6 * f, a0, a1, S[3], 0.9 * f);
-          p.arc(-8, 0, 31.5, 2.6 * f, a0 + 0.2, a1, S[6], f); p.arc(-8, 0, 32.5, 1.1, a0 + 0.4, a1 - 0.1, PALE, f);
-          p.glow(18, 0, 16, S[5], 0.45 * f);
+        const u = ease.outCubic(clamp(t / 0.1, 0, 1)), v = ease.inQuad(clamp((t - 0.05) / 0.16, 0, 1)), f = clamp(1 - (t - 0.12) / 0.12, 0, 1), A = -1.25, a1 = A + 2.5 * u, a0 = A + 2.5 * v;   // หัวกวาดนำ หางตามไล่จนหมด
+        if (f > 0 && a1 - a0 > 0.04) { const hd = Math.max(a0, a1 - 0.5);
+          p.arc(-8, 0, 30, 7 * f, a0, a1, INK, 0.7 * f); p.arc(-8, 0, 30, 4.5 * f, a0, a1, S[3], 0.9 * f);
+          p.arc(-8, 0, 31.5, 2.2 * f, Math.max(a0, a1 - 1.4), a1, S[6], f); p.arc(-8, 0, 32.5, 1.1, hd, a1, PALE, f);
+          if (t < 0.11) p.glow(-8 + Math.cos(a1) * 31, Math.sin(a1) * 31, 7, S[6], 0.6);   // ประกายที่ปลายดาบ
         }
         simDraw(p, ps, H, "front");
       },

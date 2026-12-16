@@ -1026,7 +1026,7 @@ function nightFall(N, h) {                                 // ประหาร
   ctx.fillStyle = "#08051a"; ctx.beginPath(); ctx.arc(mx + r * 0.45, my - r * 0.2, r * 0.9, 0, 7); ctx.fill(); ctx.globalAlpha = 1;   // เงาบังให้เป็นเสี้ยว
 }
 function stabGhosts(p) {                                   // ก้าวเงาสังหาร: ภาพติดตาเงา 2 ร่างตามเส้นทางที่มุดมา
-  const f = (act.stabGT - act.now) / 0.35; act.stabG.forEach((q, k) => { const g = Object.create(p); g.x = q.x; g.y = q.y; ctx.globalAlpha = Math.max(0, f) * (0.18 + 0.14 * k); ctx.filter = "brightness(0.35) sepia(1) hue-rotate(220deg) saturate(3)"; drawHero(g, act); });
+  const f = (act.stabGT - act.now) / (act.stabGD || 0.35) * (act.stabGD ? 1.6 : 1); act.stabG.forEach((q, k) => { const g = Object.create(p); g.x = q.x; g.y = q.y; ctx.globalAlpha = Math.max(0, f) * (0.18 + 0.14 * k); ctx.filter = "brightness(0.35) sepia(1) hue-rotate(220deg) saturate(3)"; drawHero(g, act); });
   ctx.filter = "none"; ctx.globalAlpha = 1;
 }
 function unsealTrail(p) {                                  // ปลดผนึกราชัน: เงาทิ้งภาพติดตาเวลาเดิน

@@ -135,11 +135,14 @@ const CAST = {
       hp0.set(m, m.hp); });
     let t = T + 0.05; const ts = []; for (let k = 0; k < S.hits - 1; k++) { ts.push(t); t += S.gap0 + (S.gap1 - S.gap0) * k / (S.hits - 2); }   // จังหวะรัวเร่งขึ้น
     ts.forEach((tk, k) => a.seq.push({ t: tk, cx: a.ctx, f: () => { a.noTxt = true;
-      for (const m of fs) { if (!(m.hp > 0)) continue; K.hit(a, m, pw * S.k / (S.hits - 1), ux * 0.4, uy * 0.4); if (a.events.length < 60) a.events.push({ type: "sslash", x: m.x, y: m.y - 0.6, size: 0.55 + 0.03 * k, ang: c.dir + (k % 2 ? 2.2 : -0.9) + (k % 3) * 0.3 }); }
-      a.noTxt = false; const P = a.hero; if (P) K.say(a, P.x, P.y - 3.2, `×${k + 1}`, "#c9b2ff"); } }));
+      const al = fs.filter(m => m.hp > 0);   /* ร่างเงาของราชันวาบฟันสลับข้าง */ for (const m of al) { K.hit(a, m, pw * S.k / (S.hits - 1), ux * 0.4, uy * 0.4); if (a.events.length < 60) a.events.push({ type: "sdpop", x: m.x, y: m.y - 0.6, size: 0.6 }); }
+      a.noTxt = false; const P = a.hero;
+      if (al.length && P) { const gx = al.reduce((q, m) => q + m.x, 0) / al.length, gy = al.reduce((q, m) => q + m.y, 0) / al.length, sd = k % 2 ? 1 : -1, sp = (al.length - 1) * S.lat / 2 + 0.6;   // ดาบเดียวกวาดผ่านทั้งแถว สลับมุม
+        a.events.push({ type: "sslash", x: gx, y: gy - 0.6, size: 0.55 + 0.12 * al.length + 0.03 * k, ang: c.dir + Math.PI / 2 + sd * (0.5 + (k % 3) * 0.25) + (sd > 0 ? Math.PI : 0) });
+        a.stabG = [{ x: gx - ux * 1.1 - uy * sd * sp, y: gy - uy * 1.1 + ux * sd * sp }]; a.stabGT = a.now + 0.14; a.stabGD = 0.14; a.swing = 0.1; } if (P) K.say(a, P.x, P.y - 3.2, `×${k + 1}`, "#c9b2ff"); } }));
     a.seq.push({ t, cx: a.ctx, f: () => { for (const m of fs) { if (!(m.hp > 0) && !hp0.has(m)) continue; if (m.hp > 0) K.hit(a, m, pw * S.fin, ux * 3, uy * 3); m.authT = 0; m.cc = Math.min(m.cc || 0, 0.3);
         const tot = Math.round(hp0.get(m) - Math.max(0, m.hp)); if (tot > 0) K.say(a, m.x, m.y - 1.6, `${tot}!`, "#e8d8ff", 2); }
-      const P = a.hero, cx = fs.reduce((s, m) => s + m.x, 0) / fs.length, cy = fs.reduce((s, m) => s + m.y, 0) / fs.length; a.events.push({ type: "sfinal", x: cx, y: cy - 0.6, size: 1, ang: c.dir + Math.PI / 2 + 0.25, o: { w: 40 + fs.length * 14 } }); if (P) K.say(a, P.x, P.y - 3.2, "×8", "#ffd86a"); } });
+      const P = a.hero, cx = fs.reduce((s, m) => s + m.x, 0) / fs.length, cy = fs.reduce((s, m) => s + m.y, 0) / fs.length; a.events.push({ type: "scross", x: cx, y: cy - 0.6, size: 0.9 + 0.2 * fs.length, ang: c.dir + Math.PI / 2 + 0.35 }); if (P) K.say(a, P.x, P.y - 3.2, "×8", "#ffd86a"); } });
   },
   sstab(a, K, c) {                                      // ก้าวเงาสังหาร: โผล่หลังเป้าแล้วแทง คริแน่นอน · ฆ่าได้ท่านี้พักเสร็จทันที · ไม่มีศัตรูรอบตัว: ก้าวผ่านเงาประชาชนกลับเมือง
     const S = SHADOW.stab, p = c.p, t = c.tgt && dist(c.tgt, p) < S.r ? c.tgt : foesBy(a, p, S.r)[0];
@@ -177,7 +180,7 @@ const CAST = {
     a.sxN = { t0: a.now, t1: a.now + T, t2: a.now + T + 0.9, x: ox, y: oy };            // ราตรี: มืดลง → ปิดฉาก → จางหาย (main.js วาด)
     fs.forEach((m, k) => a.seq.push({ t: S.dark + k * S.gap, cx: a.ctx, f: () => { const P = a.hero; if (!P || !(m.hp > 0)) return; const d = dist(m, P) || 1, ux = (m.x - P.x) / d, uy = (m.y - P.y) / d, x = m.x + ux * 0.9, y = m.y + uy * 0.9;
       a.events.push({ type: "srun", x: P.x, y: P.y - 0.3, size: 1, ang: Math.atan2(uy, ux), o: { len: d * 16, fast: 1 } });
-      a.stabG = [0.25, 0.5, 0.75].map(q => ({ x: P.x + (x - P.x) * q, y: P.y + (y - P.y) * q })); a.stabGT = a.now + 0.22; a.swing = 0.14;   // ร่างติดตาระหว่างทาง + ค้างท่าฟัน
+      a.stabG = [0.25, 0.5, 0.75].map(q => ({ x: P.x + (x - P.x) * q, y: P.y + (y - P.y) * q })); a.stabGT = a.now + 0.22; a.stabGD = 0.22; a.swing = 0.14;   // ร่างติดตาระหว่างทาง + ค้างท่าฟัน
       if (K.walkable(a, x, y)) { P.x = x; P.y = y; }
       K.hit(a, m, pw * (K.isBoss(m) ? S.boss : S.k), ux * 2, uy * 2); a.events.push({ type: "sslash", x: m.x, y: m.y - 0.5, ang: Math.atan2(uy, ux) + (k % 2 ? 0.5 : -0.5), size: 0.9 }); m.scutT = a.now + T - (S.dark + k * S.gap); m.scutA = Math.atan2(uy, ux) + (k % 2 ? 0.5 : -0.5); } }));
     a.seq.push({ t: T, cx: a.ctx, f: () => { const P = a.hero; if (!P) return; P.x = ox; P.y = oy; if (a.onWarp) a.onWarp(); K.sweep(a, ox, oy, S.cross, pw * S.crossK);
