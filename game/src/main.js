@@ -467,8 +467,8 @@ function draw(c) {
     for (const b of fxl.bursts) put(b.live, b.x + 0.5, b.y + 0.9, 0.45);
     for (const id of sim.realm.fires || []) {       // อาคารที่กำลังไหม้ (fire.js): เปลวไฟโตตามความแรง ไฟแรงมีเปลวที่สองบนหลังคา
       const b = sim.buildings[id]; if (!b || !b.fire || !vis(b.x, b.y, 3) || (b.nation !== me && !watched(b.x, b.y))) continue;
-      const L = fxl.blaze().live, q = b.fire.hp / FIRE.max; used.add(L);
-      put(L, b.x + 0.7, b.y + 0.35, 0.26 + q * 0.22); if (q > 0.5) put(L, b.x + 0.2, b.y + 0.05, 0.2 + q * 0.15);
+      const q = Math.min(1, b.fire.hp / FIRE.max), L = fxl.houseFire(q, id); used.add(L);
+      put(L, b.x + 0.5, b.y + 0.55, 0.7 + q * 0.25);                                 // ไฟไหม้หลังคา (gonna5 house-fire): โตตามความแรงไฟ
     }
     for (const f of fxl.actions) {                // เอฟเฟกต์ต่อสู้ หมุนตามทิศที่ฟัน
       const q = f.scale * s / 16, L = f.live;
@@ -2338,7 +2338,26 @@ tapBtn("bMount", () => { if (!act.hero || act.cave || !EX.mountOf(act.bag) || (a
 act.onSkill = nm => { toast(`ปลดล็อก "${nm}" แล้ว · เรียนได้ที่เมนู > สกิล (จุดแดงบนปุ่ม = เรียน/อัปได้)`, "good"); saveBag(); sfx("level"); };
 // เผาป่า ถล่มภูเขา ทำลายสิ่งก่อสร้าง: ส่งเป็นคำสั่งโลก (เซิร์ฟเวอร์จำกัดความถี่ ทุกคนเห็นแผนที่เปลี่ยนเหมือนกัน)
 let burnAt = 0, crushAt = 0;
-act.onBurn = (x, y, r) => { const t = performance.now(); if (t - burnAt < 1300 || me < 0 || act.cave) return; burnAt = t; order({ type: "burn", nation: me, x: +x.toFixed(1), y: +y.toFixed(1), r: Math.min(7, +r.toFixed(1)) }, () => {}); };
+// เผาป่าและบ้าน: ทุกท่าที่มีไฟ (ดูจากเอฟเฟกต์ไฟที่ท่าปล่อยออกมา) จดวงไหม้ไว้ แล้วส่งรวมทีเดียวทุก 0.6 วิ (วงที่ซ้อนกันรวมเป็นวงเดียว)
+// บ้านของประเทศอื่นติดไฟเฉพาะตอนสั่งบุก (act.order === "attack") · บ้านเราไม่ไหม้ · ไฟลามและคนดับไฟเป็นของ fire.js
+const burnQ = [];
+act.onBurn = (x, y, r) => { if (me < 0 || act.cave || !(r > 0)) return; for (const q of burnQ) if (Math.hypot(q[0] - x, q[1] - y) + r <= q[2] + 0.3) return; burnQ.push([x, y, Math.min(7, r)]); };
+const flushBurn = () => {
+  const t = performance.now(); if (!burnQ.length || t - burnAt < 600) return; burnAt = t;
+  const pts = burnQ.splice(0, 12).map(q => [+q[0].toFixed(1), +q[1].toFixed(1), +q[2].toFixed(1)]); if (burnQ.length > 24) burnQ.length = 24;
+  order({ type: "burn", nation: me, pts, raze: act.order === "attack" ? 1 : 0 }, () => {});
+};
+// เอฟเฟกต์ไฟ → วงไหม้บนพื้น: [แบบ, ยกจากพื้น (ช่อง), ความยาว/รัศมี]  ("c" วงกลม · "v" กรวย · "l" แนวยาว)
+const FIRE_EV = {
+  firestorm: e => ["c", 0, e.size || 1], fhit: () => ["c", 0, 1], fdrop: () => ["c", 0, 1.2], frain: e => ["c", 0, e.size || 3], fprison: e => ["c", 0, ((e.o && e.o.r) || 48) / 16], dflame: e => ["c", 0, e.size || 2],
+  flame: e => ["v", 0.4, e.size || 4], kbreath: e => ["v", 0.4, e.size || 4], dblast: e => ["v", 1.45, ((e.o && e.o.len) || 160) / 16],
+  fdragon: e => ["l", 0.6, ((e.o && e.o.len) || 256) / 16], dheaven: e => ["l", 0.6, ((e.o && e.o.len) || 387) * 0.62 / 16],
+};
+function burnFrom(e) {
+  const f = FIRE_EV[e.type]; if (!f || !act.hero) return; const [k, lift, R] = f(e), x = e.x, y = e.y + lift, ux = Math.cos(e.ang || 0), uy = Math.sin(e.ang || 0);
+  if (k === "c") return act.onBurn(x, y, R);
+  for (let d = k === "v" ? R * 0.3 : 2; d <= R; d += k === "v" ? R * 0.33 : 3) act.onBurn(x + ux * d, y + uy * d, k === "v" ? Math.max(1, d * 0.5) : 1.6);
+}
 act.onCrush = (x, y, r) => { const t = performance.now(); if (t - crushAt < 8200 || me < 0 || act.cave) return; crushAt = t; order({ type: "crush", nation: me, x: +x.toFixed(1), y: +y.toFixed(1), r: Math.min(9.5, +r.toFixed(1)) }, q => { if (q.ok && q.n) toast(`ภูผาถล่ม ${q.n} ช่อง`, "good"); }); };
 act.onRaze = (b, dmg) => { if (me < 0 || !b || b.nation === me) return; order({ type: "heroRaze", nation: me, id: b.id, dmg: Math.round(dmg) }, r => { if (r.ok && r.razed) toast(`ตี${r.razed}พังแล้ว (เจ้าของซ่อมฟรีได้)`, "good"); }); };
 // ทหารที่รวมพลล้ม: รวมแล้วแจ้งโลกทีละไม่เกิน 5
@@ -4335,6 +4354,8 @@ function frameBody(now) {
       else if (e.type === "quake" || e.type === "firestorm") juice.blast(e.x, e.y, 1.6, e.type === "quake" ? null : "fire");
     }
     for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, ANGLED.has(e.type) ? e.ang || 0 : 0, e.o || null);
+    for (const e of act.events) burnFrom(e);
+    flushBurn();
     act.events.length = 0;
     const h = act.hero;
     if (h) { const sf = specFocus() || h, tx = cv.width / 2 - sf.x * cam.s, ty = cv.height / 2 - (sf.y - 0.6) * cam.s; cam.x += (tx - cam.x) * Math.min(1, dt * 8); cam.y += (ty - cam.y) * Math.min(1, dt * 8); renderHud(); }
@@ -4356,7 +4377,7 @@ function frameBody(now) {
     else if (e.type === "siege") { fxl.spawn("hit", e.x + 0.5, e.y + 0.4, 0.7, 0); fxl.spawn("blast", e.x + 0.5, e.y + 0.6, 0.5); }
     else if (e.type === "season") seasonReset();
     else if (e.type === "win" && started) { const w = sim.nations[e.nation]; sfx(e.nation === me ? "level" : "horn"); if (!act.hero) choose(e.nation === me ? "คุณชนะฤดูกาลนี้" : `${w.name}ชนะฤดูกาลนี้`, `${sim.realm.winner.how} · โลกใหม่จะเริ่มในอีก 1 วันในเกม ทุกประเทศเริ่มต้นใหม่พร้อมกัน ของในกระเป๋าผู้ปกครองยังอยู่`, [{ html: "<b>รับทราบ</b>", fn: () => {} }]); }
-    else if (e.type === "fire") for (let i = 0; i < 3; i++) fxl.spawn("blast", e.x + 0.5 + (i - 1) * 0.5, e.y + 0.6, 0.9);
+    else if (e.type === "fire") fxl.spawn("tfire", e.x + 0.5, e.y + 0.75, 0.55);      // ป่าที่โดนเผา: เปลวลุกแล้วมอด (housefire.js)
     else if (e.type === "news" && e.item.nation === me && started) { showNews(e.item); sfx(e.item.key === "raid" || e.item.key === "war" || e.item.key === "boss" ? "horn" : e.item.tone === "bad" ? "bad" : "good"); }
   }
   sim.events.length = 0;

@@ -9,7 +9,7 @@ import { T, passable, buildable } from "./world.js";
 import { steward, nextBuild, dailyBrain } from "./brain.js";
 import { dailyClimate, skyWalk } from "./climate.js";
 import { tread, dailyPaths } from "./paths.js";
-import { stepFires, stepFirefighter, dailyFire, hourlyFire } from "./fire.js";
+import { stepFires, stepFirefighter, dailyFire, hourlyFire, startFire, isFlammable, fireName } from "./fire.js";
 import { goAway, comeBack, awayCount } from "./away.js";
 import { dailyForest, plantSpot, plant, FOREST } from "./forest.js";
 import { dailyWall } from "./wall.js";
@@ -1008,20 +1008,27 @@ export function command(s, cmd) {
       kill(s, p, "ถูกผู้บุกรุกสังหาร");
       return { ok: true };
     }
-    case "burn":                                     // จักรพรรดิเพลิง/มังกรเผาป่า (ป่าไหม้เป็นทุ่งโล่ง งอกคืนเองช้า ๆ) · มังกรถล่มภูเขาเป็นที่ราบ
+    case "burn":                                     // สกิลที่มีไฟเผาป่า (ป่าไหม้เป็นทุ่งโล่ง งอกคืนเองช้า ๆ) · raze = สั่งบุกอยู่: บ้านไม้ของประเทศอื่นในวงติดไฟ (fire.js ลาม ดับ ไหม้วอด) · มังกรถล่มภูเขาเป็นที่ราบ
     case "crush": {
       const h = s.people.find(q => q.nation === nat.id && q.controlled && q.alive);
-      if (!h || !num(cmd.x) || !num(cmd.y)) return fail("ต้องอยู่ในร่างจักรพรรดิ");
-      if (hyp(cmd.x - h.x, cmd.y - h.y) > 16) return fail("อยู่ไกลเกินไป");
-      const burn = cmd.type === "burn", r = Math.max(0.5, Math.min(burn ? 7 : 9.5, num(cmd.r) ? cmd.r : 0)), n = s.world.n, tile = s.world.tile;
-      let k = 0;
-      for (let y = Math.max(1, Math.floor(cmd.y - r)); y <= Math.min(n - 2, Math.ceil(cmd.y + r)); y++) for (let x = Math.max(1, Math.floor(cmd.x - r)); x <= Math.min(n - 2, Math.ceil(cmd.x + r)); x++) {
-        const i = y * n + x; if (hyp(x + 0.5 - cmd.x, y + 0.5 - cmd.y) > r || s.bgrid[i] >= 0) continue;
-        if (burn ? tile[i] !== T.FOREST : tile[i] < T.MOUNT) continue;
-        tile[i] = T.GRASS; s.forestHp[i] = CFG.FOREST_HP; s.dirty.push(i); k++;
-        if (k % 5 === 1) s.events.push({ type: burn ? "fire" : "crush", x, y });
+      if (!h) return fail("ต้องอยู่ในร่างจักรพรรดิ");
+      const burn = cmd.type === "burn", n = s.world.n, tile = s.world.tile;
+      const pts = (burn && Array.isArray(cmd.pts) ? cmd.pts.slice(0, 12) : [[cmd.x, cmd.y, cmd.r]]).filter(q => Array.isArray(q) && num(q[0]) && num(q[1]) && hyp(q[0] - h.x, q[1] - h.y) <= 16);
+      if (!pts.length) return fail("อยู่ไกลเกินไป");
+      let k = 0, lit = 0;
+      for (const [cx, cy, cr] of pts) {
+        const r = Math.max(0.5, Math.min(burn ? 7 : 9.5, num(cr) ? cr : 0));
+        for (let y = Math.max(1, Math.floor(cy - r)); y <= Math.min(n - 2, Math.ceil(cy + r)); y++) for (let x = Math.max(1, Math.floor(cx - r)); x <= Math.min(n - 2, Math.ceil(cx + r)); x++) {
+          const i = y * n + x; if (hyp(x + 0.5 - cx, y + 0.5 - cy) > r || s.bgrid[i] >= 0) continue;
+          if (burn ? tile[i] !== T.FOREST : tile[i] < T.MOUNT) continue;
+          tile[i] = T.GRASS; s.forestHp[i] = CFG.FOREST_HP; s.dirty.push(i); k++;
+          if (!burn ? k % 5 === 1 : k % 2 === 1) s.events.push({ type: burn ? "fire" : "crush", x, y });
+        }
+        if (burn && cmd.raze) for (const b of s.buildings) if (b.nation !== nat.id && isFlammable(b) && !b.fire && hyp(b.x + 0.5 - cx, b.y + 0.5 - cy) < r + 0.6 && startFire(s, b)) {
+          lit++; const o = s.nations[b.nation]; if (o) news(s, o, "fire", `${fireName(b)}ถูกเผาโดยจักรพรรดิ${nat.name}!`, b.x, b.y, "ถูกเผา", "bad");
+        }
       }
-      return { ok: true, n: k };
+      return { ok: true, n: k, lit };
     }
     case "heroRally": {                              // รวมพล: ทหารประจำสายออกไปสู้ข้างจักรพรรดิ (จำนวนไม่เกินที่มีในค่าย)
       if (!s.people.some(q => q.nation === nat.id && q.controlled && q.alive)) return fail("ต้องอยู่ในร่างจักรพรรดิ");

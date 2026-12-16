@@ -46,6 +46,7 @@ import { shard as iceShard, shardHalo, shardHit, berg, iceRing } from "./icevoll
 import * as FFX from "./firefx.js";
 const { spear: fireSpear, fhit, fcast, fhalo, fprison, frain, fdragon, fdrop, faura } = FFX;
 import * as DFX from "./dragonfx.js";
+import { housefire, treefire } from "./housefire.js";
 
 const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffe066", "#fff6c4", "#ffffff"];
 
@@ -70,7 +71,7 @@ const ACTION = {
   fprison: { mod: fprison, lift: 0, fps: 30, k: 1.82 }, frain: { mod: frain, lift: 0, fps: 30, k: 0.727 },
   fdragon: { mod: fdragon, lift: 0, fps: 30, k: 1.82, flipY: true },
   dclawx: { mod: DFX.dclawx, lift: -6, fps: 30, k: 1.82, flipY: true }, dfear: { mod: DFX.dfear, lift: 0, fps: 30, k: 1.82 }, dsclaw: { mod: DFX.dsclaw, lift: 0, fps: 30, k: 1.82 },   // เผ่ามังกร (dragonfx.js)
-  dheaven: { mod: DFX.dheaven, lift: 0, fps: 30, k: 1.82, flipY: true }, dblast: { mod: DFX.dblast, lift: 0, fps: 30, k: 1.82, flipY: true }, dbreath: { mod: fireBreath, lift: 0, fps: 30, k: 0.24, end: 0.85, fadeIn: 0.1, opts: { palette: DFX.BLOODPAL, spread: 0.42 } }, fdrop: { mod: fdrop, lift: 0, fps: 30, k: 1.82 },
+  dheaven: { mod: DFX.dheaven, lift: 0, fps: 30, k: 1.82, flipY: true }, tfire: { mod: treefire, lift: 0, fps: 30, k: 1.82 }, dblast: { mod: DFX.dblast, lift: 0, fps: 30, k: 1.82, flipY: true }, dbreath: { mod: fireBreath, lift: 0, fps: 30, k: 0.24, end: 0.85, fadeIn: 0.1, opts: { palette: DFX.BLOODPAL, spread: 0.42 } }, fdrop: { mod: fdrop, lift: 0, fps: 30, k: 1.82 },
   shardhalo: { mod: shardHalo, lift: 0, fps: 30, k: 1.82 }, shardhit: { mod: shardHit, lift: 0, fps: 30, k: 1.82 },
   frost: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0e2a4a", "#2a6a9a", "#5aa8d8", "#a4d8f4", "#f0fbff"] } },
   // อุกกาบาตไฟพุ่งจากซ้ายบนลงจุดนั้น วงกระแทกรัศมี ≈ size
@@ -221,7 +222,7 @@ const SHADE_WISP = { mod: spiritFlame, opts: { palette: ["#020814", "#06142e", "
 
 export function createFxLayer() {
   const ambient = AMBIENT.map(a => a && { ...a, live: new Live(a.mod) });
-  const fire = { live: new Live(campfire), scale: 0.5 };
+  const fire = { live: new Live(campfire), scale: 0.5 }, house = [16, 21, 26].map((height, i) => new Live(housefire, { height, seed: 5 + i * 7 }));   // ไฟไหม้อาคาร 3 ขนาด (gonna5 house-fire)
   const weather = { snow: new Live(snow, {}, true), leaves: new Live(leaves, {}, true), fireflies: new Live(fireflies, {}, true) };
   const bursts = [], actions = [], auras = [], auraUsed = new Set(), shade = { beds: null, wisp: null, used: false }, loops = {};
   return {
@@ -252,6 +253,7 @@ export function createFxLayer() {
     shard(ctl) { return new Live(iceShard, { ctl }); },
     fspear(ctl) { return new Live(fireSpear, { ctl }); },      // หอกไฟของหอกเพลิง/ห่าหอกเพลิง คุมผ่าน ctl แบบเดียวกับลิ่มน้ำแข็ง      // ก้อนน้ำแข็งของลิ่มน้ำแข็ง 1 ก้อน ตัวเกมคุมผ่าน ctl แล้วเรียก tick เอง
     blaze() { return fire; },
+    houseFire(q, id) { return house[Math.min(2, Math.floor(q * 3))]; },        // q = ความแรงไฟ 0..1
     // ลูปที่ใช้ร่วมกัน (ดาบปักพื้น · สายฟ้าอัมพาต): คืน Live ที่เดินเองตอน tick ถ้าถูกเรียกในเฟรมนั้น
     loop(key) { const L = loops[key] || (loops[key] = { live: new Live(SWX[key] || FFX[key]), used: false }); L.used = true; return L.live; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
     burst(x, y) { if (bursts.length < (this.cap < 40 ? 5 : 12)) bursts.push({ x, y, live: new Live(poof) }); },
