@@ -1100,8 +1100,8 @@ console.log("ผ่าน");
     const F = HN.statFx(HN.stEff(h4)), F30 = HN.statFx(HN.stEff({ lvls: 0, st: { agi: 30 } })); ok(F.move > F30.move * 3 && F.move < 0.4 && F.dodge > 0 && F.aspd > 0, "ความคล่องตัวต้องเร่งและหลบได้ โดยไม่เกินเพดาน");
     ok(HN.mods(b4, "sword").speed > 1.15, "ความเร็วจากค่าสถานะไม่เข้า");
     const b5 = { gold: 0, items: [], eq: {}, h: { lvls: 20, st: { str: 30, vit: 0, agi: 30, int: 0, per: 0 } } }, h5 = HN.H(b5);
-    ok(h5.stv === 4 && h5.stNw === 1 && h5.bonus === 20 && h5.st.str === 0 && h5.st.agi === 0, "ผู้เล่นเดิมต้องรีเซ็ตแต้มและได้คืน 1 ใน 3");
-    const mg = HN.mods({ gold: 0, items: [], eq: {}, h: { stv: 4, lvls: 40, st: { str: 0, vit: 0, agi: 0, int: 100, per: 0 } } }, "mage"); ok(Math.abs(mg.mag - 0.008 * (50 + 150)) < 1e-9 && Math.abs(mg.phys - 0.4) < 1e-9 && mg.skill === 1, "สติปัญญาต้องเข้าดาเมจเวท");
+    ok(h5.stv === 5 && h5.stNw === 1 && h5.bonus === 20 && h5.st.str === 0 && h5.st.agi === 0, "ผู้เล่นเดิมต้องรีเซ็ตแต้มและได้คืน 1 ใน 3");
+    const mg = HN.mods({ gold: 0, items: [], eq: {}, h: { stv: 4, lvls: 40, st: { str: 0, vit: 0, agi: 0, int: 100, per: 0 } } }, "mage"); ok(Math.abs(mg.mag - 0.008 * 150) < 1e-9 && Math.abs(mg.phys - 0.4) < 1e-9 && mg.skill === 1, "สติปัญญาต้องเข้าดาเมจเวท");
   }
   console.log("ความยากของการเติบโต: ผ่าน");
 }
