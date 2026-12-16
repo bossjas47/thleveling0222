@@ -176,7 +176,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
   { // ชาวแมลง: เปลือกแข็ง (ติดพิษไม่ได้ แมลงลดดาเมจ) · ไข่รังฟัก · ติดเชื้อแพร่และตายแล้วแตกเป็นแมลง
     const { a, p } = hero(3, 40); a.rand = () => 0.01; for (const i of SK.BOOK) lv(a, i);
     scene(a, p); const t0 = ACT.heroMods(a, p).taken; for (let k = 0; k < 20; k++) ally(a, p.x, p.y + 2, "#9be04a"); frame(a); ok(near(ACT.heroMods(a, p).taken, t0 * 0.88, 1e-3), "เปลือกแข็ง: แมลง 12 ตัวขึ้นไปลดดาเมจ 12%");
-    clear(a); const m = mob(a, p.x + 2, p.y), o = mob(a, p.x + 3, p.y); ok(cast(a, p, at(3, "miasma")) && m.inf > a.now, "หมอกพิษต้องทำให้ติดเชื้อ"); frame(a, {}, 1.05); ok(o.inf > a.now, "เชื้อต้องแพร่ให้ตัวข้าง ๆ");
+    clear(a); const m = mob(a, p.x + 2, p.y), o = mob(a, p.x + 3, p.y); ok(cast(a, p, at(3, "pspike")) && m.inf > a.now, "เข็มพิษต้องทำให้ติดเชื้อ"); frame(a, {}, 1.05); ok(o.inf > a.now, "เชื้อต้องแพร่ให้ตัวข้าง ๆ");
     m.hp = 1; m.max = 50; const n0 = a.allies.length; ACT.hit(a, m, 999, 0, 0); ok(a.allies.length > n0 && a.allies.some(u => u.name === "แมลงเชื้อ"), "ติดเชื้อตายแล้วต้องแตกเป็นแมลงฝ่ายเรา");
     ACT.leave(a);
   }

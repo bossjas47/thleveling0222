@@ -46,6 +46,7 @@ import { shard as iceShard, shardHalo, shardHit, berg, iceRing } from "./icevoll
 import * as FFX from "./firefx.js";
 import * as IDF from "./icedimfx.js";
 import * as SHX from "./shadowfx.js";
+import * as PLX from "./plaguefx.js";
 const { spear: fireSpear, fhit, fcast, fhalo, fprison, frain, fdragon, fdrop, faura } = FFX;
 import * as NFX from "./necrofx.js";
 import * as DFX from "./dragonfx.js";
@@ -92,6 +93,8 @@ const ACTION = {
   // โลงน้ำแข็งนิรันดร์: โลงร้าวแล้วแตกตอนหลุด
   tombbreak: { mod: shardHit, lift: 0, fps: 30, k: 1.82 },
   ssink: { mod: SHX.ssink, lift: 0, fps: 30, k: 1.82 }, semerge: { mod: SHX.semerge, lift: 0, fps: 30, k: 1.82 }, srun: { mod: SHX.srun, lift: 0, fps: 30, k: 1.82, flipY: true }, sthrust: { mod: SHX.sthrust, lift: 0, fps: 30, k: 1.82, flipY: true },
+  pneedle: { mod: PLX.pneedle, lift: 0, fps: 30, k: 1.82, flipY: true }, pswgo: { mod: PLX.pswgo, lift: 0, fps: 30, k: 1.82, flipY: true }, pevpulse: { mod: PLX.pevpulse, lift: 0, fps: 30, k: 1.82 }, pevo: { mod: PLX.pevo, lift: 0, fps: 30, k: 1.82 }, pburst: { mod: PLX.pburst, lift: 0, fps: 30, k: 1.82 },
+  pcocin: { mod: PLX.pcocin, lift: 0, fps: 30, k: 1.82 }, pcocout: { mod: PLX.pcocout, lift: 0, fps: 30, k: 1.82 }, pqrise: { mod: PLX.pqrise, lift: 0, fps: 30, k: 1.82 }, pqsting: { mod: PLX.pqsting, lift: 0, fps: 30, k: 1.82 },
   schain: { mod: SHX.schain, lift: 0, fps: 30, k: 1.82, flipY: true }, sslash: { mod: SHX.sslash, lift: 0, fps: 30, k: 1.82, flipY: true }, sfinal: { mod: SHX.sfinal, lift: 0, fps: 30, k: 1.82, flipY: true },
   sdag: { mod: SHX.sdag, lift: 0, fps: 30, k: 1.82, flipY: true }, sdback: { mod: SHX.sdback, lift: 0, fps: 30, k: 1.82, flipY: true }, sdpop: { mod: SHX.sdpop, lift: 0, fps: 30, k: 1.82 }, smark: { mod: SHX.smark, lift: 0, fps: 20, k: 1.82 },
   sbreak: { mod: SHX.sbreak, lift: 0, fps: 30, k: 1.82 }, saura: { mod: SHX.saura, lift: 0, fps: 20, k: 1.82 }, swave: { mod: SHX.swave, lift: 0, fps: 30, k: 1.82, flipY: true }, sfade: { mod: SHX.sfade, lift: 0, fps: 30, k: 1.82 }, scut: { mod: SHX.scut, lift: 0, fps: 20, k: 1.82 }, scross: { mod: SHX.scross, lift: 0, fps: 30, k: 1.82, flipY: true },
@@ -263,7 +266,7 @@ export function createFxLayer() {
     blaze() { return fire; },
     houseFire(q, id) { return house[Math.min(2, Math.floor(q * 3))]; },        // q = ความแรงไฟ 0..1
     // ลูปที่ใช้ร่วมกัน (ดาบปักพื้น · สายฟ้าอัมพาต): คืน Live ที่เดินเองตอน tick ถ้าถูกเรียกในเฟรมนั้น
-    loop(key) { const L = loops[key] || (loops[key] = { live: new Live(SWX[key] || FFX[key] || NFX[key] || SHX[key]), used: false }); L.used = true; return L.live; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
+    loop(key) { const L = loops[key] || (loops[key] = { live: new Live(SWX[key] || FFX[key] || NFX[key] || SHX[key] || PLX[key]), used: false }); L.used = true; return L.live; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
     burst(x, y) { if (bursts.length < (this.cap < 40 ? 5 : 12)) bursts.push({ x, y, live: new Live(poof) }); },
     bursts, actions, cap: 40, slow: 1,             // cap/slow: ตัวคุมความลื่นปรับตอนเครื่องตามไม่ทัน
     // เอฟเฟกต์ต่อสู้: scale = พิกเซลจอต่อพิกเซลเอฟเฟกต์ (คูณกับขนาดช่อง), ang = หมุนตามทิศที่ฟัน

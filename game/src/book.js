@@ -32,6 +32,16 @@ export const DRAGON = {
   ult: { len: 15, w: 2.6, k: 1.6, n: 3, rise: 0.7, sweep: 1.2, arc: 0.5, land: 2.4, landT: 5, landK: 0.35 },   // มังกรผู้ทำลายสวรรค์: ปรากฏ 0.7 วิ แล้วพ่นกวาดแนวยาว 15 ช่อง 3 รอบ
 };
 // ชาวเงา (รอบ 4 ชุดหลัง · ราชันแห่งเงา): ท่าตีเองทั้งชุด แรงตามค่าพลัง (กายภาพ) · ค่าที่ปรับบ่อยรวมไว้ตรงนี้
+// ชาวแมลง (รอบ 2 · ราชินีแห่งฝูง): เชื้อมี 3 ขั้น (1 เสียเลือด · 2 เกราะผุ +25% · 3 ร่างแตกเป็นแมลง) · พิษสะสม 0–5 ชั้นเพิ่มดาเมจเชื้อ
+export const PLG = {
+  inf: 8, dot: 0.12, vn: 0.2, vnMax: 5, s2: 1.25,
+  spike: { n: 5, fan: 0.45, len: 7, w: 0.55, k: 1.6 },
+  swarm: { r: 7, jump: 6, n: 4, bite: 1.5, tick: 0.25, k: 0.38 },
+  evo: { r: 8, k: 0.8, burst: 2.6, br: 2.4 },
+  coc: { t: 5, dr: 0.4, heal: 0.15, r: 3, k: 1.6 },
+  queen: { r: 12, t: 6, tick: 0.5, k: 0.3, fear: 0.7, sting: 6 },
+  pas: { bug: 0.02, max: 0.2, fear: 0.1 },
+};
 export const SHADOW = {
   auth: { len: 10, arc: 0.6, n: 3, at: 1.5, lat: 1.2, out: 0.1, slide: 0.15, hold: 1.4, boss: 0.8, bossPull: 3, hits: 8, t0: 0.3, gap0: 0.16, gap1: 0.08, k: 2.8, fin: 1.2 },   // อำนาจผู้ปกครอง: โซ่พุ่ง 0.1 กระชาก 0.15 · รัวดาบ 7 ครั้ง (รวม 2.8) เร่งขึ้นเรื่อยๆ + ฟันปิดท้าย 1.2 (รวม 4 เท่า)
   stab: { r: 8, k: 2.5 },                                                                // ก้าวเงาสังหาร: แทงหลังคริแน่นอน · ฆ่าได้พักเสร็จทันที
@@ -42,7 +52,7 @@ export const SHADOW = {
   guard: { r: 4, nr: 6, t: 4, k: 1.2, wall: 0.3, wr: 6 },                              // ท่าประจำตัวขุนพลผู้พิทักษ์
 };
 const GEN_PAS = SHADOW.pas;
-const BUG = "#9be04a";                                                                     // สีแมลงฝ่ายเรา (ปรสิต ไข่รัง ราชินี)
+export const BUG_TINT = "#9be04a"; const BUG = BUG_TINT;                                                                     // สีแมลงฝ่ายเรา (ปรสิต ไข่รัง ราชินี)
 const idOf = a => (a.hero && PATHS[a.hero.nation] ? PATHS[a.hero.nation].id : "");
 const dist = (o, q) => Math.hypot(o.x - q.x, o.y - q.y);
 const live = m => m.hp > 0 && !m.pvp && !m.pyl;
@@ -58,6 +68,33 @@ const strPow = (a, K, c) => c.base * K.power(a, c.p, 1) / Math.max(1e-9, K.power
 const foesBy = (a, p, r) => a.monsters.filter(m => m.hp > 0 && !m.pyl && dist(m, p) < r).sort((x, y) => dist(x, p) - dist(y, p));
 const bug = (a, K, x, y, life, name) => { const p = a.hero, u = K.addAlly(a, "slime", name || "แมลงกัด", x, y, 40 + p.lvl * 10, 5 + p.lvl * 2 + K.power(a, p) * 0.15, 3.8, life, BUG); return u; };
 const infect = (a, m, t) => { if (live(m)) m.inf = Math.max(m.inf || 0, a.now + t); };
+function plgInf(a, m, st) { if (!live(m)) return; m.inf = Math.max(m.inf || 0, a.now + PLG.inf); m.infS = Math.max(m.infS || 1, st); }   // ติดเชื้อขั้นอย่างน้อย st
+function plgUp(a, K, m, pw) {                                     // เชื้อวิวัฒน์ 1 ขั้น · ถึงขั้น 3: ร่างแตก ดาเมจรอบตัว แพร่ขั้น 1 ให้ตัวข้าง ๆ ฟักแมลง แล้วกลับเป็นขั้น 1
+  const S = PLG.evo; m.inf = Math.max(m.inf || 0, a.now + PLG.inf); m.infS = Math.min(3, (m.infS || 1) + 1);
+  K.hit(a, m, pw * S.k * m.infS, 0, 0); a.events.push({ type: "pevo", x: m.x, y: m.y - 0.5, size: 1, o: { st: m.infS } });
+  if (m.infS < 3 || !(m.hp > 0)) return; m.infS = 1;
+  K.hit(a, m, pw * S.burst, 0, 0); for (const o of a.monsters) if (o !== m && live(o) && dist(o, m) < S.br) { K.hit(a, o, pw * S.burst * 0.4, 0, 0); plgInf(a, o, 1); }
+  a.events.push({ type: "pburst", x: m.x, y: m.y - 0.4, size: 1 }); if (m.hp > 0 && a.allies.length < 60) bug(a, K, m.x + 0.6, m.y, 20, "แมลงเชื้อ");
+}
+function plgSwarm(a, K, p, dt) {                                  // ฝูงกัดกิน: กัดทุก 0.25 วิ (พิษสะสมทุก 2 ครั้ง) · ครบเวลาแล้วกระโดดหาตัวติดเชื้อตัวต่อไป
+  const S = PLG.swarm, W = a.swm; let m = W.m;
+  if (live(m)) { W.x = m.x; W.y = m.y; W.tk -= dt; if (W.tk <= 0) { W.tk += S.tick; W.n = (W.n || 0) + 1; const sv = [a.noTxt, a.proc]; a.noTxt = W.n % 2 === 0; a.proc = true; K.hit(a, m, W.pw * S.k, 0, 0); [a.noTxt, a.proc] = sv; plgInf(a, m, 1); if (W.n % 2 === 0) m.vn = Math.min(PLG.vnMax, (m.vn || 0) + 1); } }
+  W.bt -= dt; if (W.bt > 0 && live(m)) return;
+  const nx = W.j + 1 < S.n ? a.monsters.filter(o => live(o) && o.inf > a.now && !W.seen.includes(o) && dist(o, W) < S.jump).sort((x, y) => dist(x, W) - dist(y, W))[0] : null;
+  if (!nx) { a.events.push({ type: "pswgo", x: W.x, y: W.y - 0.8, size: 1, ang: Math.atan2(p.y - W.y, p.x - W.x), o: { len: dist(W, p) * 16, back: 1 } }); a.swm = null; return; }   // ฝูงกลับมาหาราชินี
+  a.events.push({ type: "pswgo", x: W.x, y: W.y - 0.8, size: 1, ang: Math.atan2(nx.y - W.y, nx.x - W.x), o: { len: dist(nx, W) * 16 } });
+  W.m = nx; W.j++; W.bt = S.bite; W.tk = 0.12; W.seen.push(nx);
+}
+function plgQueen(a, K, p, dt) {                                  // ร่างราชินีวิญญาณ: ฝูงโปรยทุก 0.5 วิ · จบด้วยเหล็กไน
+  const S = PLG.queen, Q = a.pq; Q.tk -= dt;
+  if (Q.tk <= 0) { Q.tk += S.tick; const sv = [a.proc, a.noTxt]; a.proc = true;
+    for (const m of a.monsters) if (live(m) && dist(m, p) < S.r) { K.hit(a, m, Q.pw * S.k, 0, 0); plgInf(a, m, 2); m.fearT = Math.max(m.fearT || 0, a.now + 0.6); m.slow = Math.max(m.slow || 0, 0.6); }
+    [a.proc, a.noTxt] = sv; }
+  if (a.now < Q.t1) return; a.pq = null;
+  const fs = a.monsters.filter(m => live(m) && dist(m, p) < S.r); if (!fs.length) return;
+  const t = fs.slice().sort((x, y) => y.hp - x.hp)[0]; K.hit(a, t, Q.pw * S.sting, 0, 0); a.events.push({ type: "pqsting", x: t.x, y: t.y, size: 1 });
+  for (const m of fs) if (live(m)) plgUp(a, K, m, Q.pw);
+}
 // เอลฟ์น้ำแข็ง (รอบ 3 ชุดหลัง) · ค่าความแรงที่ปรับบ่อยรวมไว้ตรงนี้
 const ICEAGE_K = 1.1, SHATTER_K = 2.5, ICEWALL_T = 0.9;                                    // ยุคน้ำแข็ง: แรงต่อครั้ง · ทุบผลึก: ตัวที่แข็ง · กำแพงน้ำแข็ง: ครึ่งความหนา
 const ICE_GROUND = { [T.TUNDRA]: 1, [T.SNOW]: 1 };                                          // พื้นที่นับเป็นหิมะ/น้ำแข็ง (เลือดเย็น)
@@ -281,9 +318,33 @@ const CAST = {
     for (let k = 0; k < 5; k++) a.seq.push({ t: 0.4 * k, cx: a.ctx, f: () => { const h = a.hero; if (!h) return; K.sweep(a, h.x, h.y, 2.4 * c.rk, c.base * 0.75); a.events.push({ type: "slash", x: h.x, y: h.y - 0.4, ang: k * 1.3, size: 2.4 }, { type: "slash", x: h.x, y: h.y - 0.4, ang: k * 1.3 + Math.PI, size: 2.4 }); } });
   },
   /* ---------- ชาวแมลง ---------- */
-  acid(a, K, c) {
-    const p = c.p, R = 5 * c.rk; for (const m of c.foes(5.4)) { let da = Math.atan2(m.y - p.y, m.x - p.x) - c.dir; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.6 && !m.pvp) m.acidT = a.now + 8; }
-    K.sweep(a, p.x, p.y, R, c.base * 2, c.dir, 0.6); for (let k = 1; k <= 3; k++) c.ev("poison", p.x + c.fx * k * 1.5, p.y + c.fy * k * 1.5, 0.6 + k * 0.3);
+  pspike(a, K, c) {                                     // เข็มพิษไคติน: เข็ม 5 เล่มเป็นพัด ปักตัวแรกที่ขวาง ติดเชื้อ + พิษสะสม 1 ชั้น
+    const S = PLG.spike, p = c.p; a.plgP = c.base; let n = 0;
+    for (let k = 0; k < S.n; k++) { const an = c.dir + (k / (S.n - 1) - 0.5) * 2 * S.fan, ux = Math.cos(an), uy = Math.sin(an); let t = null, best = S.len;
+      for (const m of a.monsters) { if (!live(m)) continue; const rx = m.x - p.x, ry = m.y - p.y, u = rx * ux + ry * uy; if (u < 0 || u > best) continue; if (Math.abs(rx * uy - ry * ux) < S.w + (m.r || 0.3)) { best = u; t = m; } }
+      a.events.push({ type: "pneedle", x: p.x + ux * 0.5, y: p.y + uy * 0.5 - 0.6, size: 1, ang: an, o: { len: Math.max(1, best - 0.5) * 16, hit: t ? 1 : 0, dl: Math.abs(k - (S.n - 1) / 2) * 0.02 } });
+      if (t) { K.hit(a, t, c.base * S.k, ux * 0.6, uy * 0.6); plgInf(a, t, 1); t.vn = Math.min(PLG.vnMax, (t.vn || 0) + 1); n++; } }
+    a.swing = 0.14;
+  },
+  pswarm(a, K, c) {                                     // ฝูงกัดกิน: ฝูงแมลงรุมกัดเป้า 1.5 วิ แล้วกระโดดหาตัวติดเชื้อตัวต่อไป (สูงสุด 4 ตัว)
+    const S = PLG.swarm, p = c.p, t = c.tgt && live(c.tgt) && dist(c.tgt, p) < S.r ? c.tgt : foesBy(a, p, S.r)[0]; if (!t) return c.fail("ไม่มีศัตรูในระยะ");
+    a.plgP = c.base; a.swm = { m: t, j: 0, bt: S.bite, tk: 0, seen: [t], x: t.x, y: t.y, pw: c.base };
+    a.events.push({ type: "pswgo", x: p.x, y: p.y - 0.8, size: 1, ang: Math.atan2(t.y - p.y, t.x - p.x), o: { len: dist(t, p) * 16 } }); plgInf(a, t, 1);
+  },
+  pevolve(a, K, c) {                                    // เชื้อวิวัฒน์: เชื้อทุกตัวในระยะขึ้น 1 ขั้น · ขั้น 3 ร่างแตกเป็นแมลง
+    const S = PLG.evo, p = c.p, fs = a.monsters.filter(m => live(m) && m.inf > a.now && dist(m, p) < S.r); a.plgP = c.base;
+    if (!fs.length) { const ns = a.monsters.filter(m => live(m) && dist(m, p) < S.r); if (!ns.length) return c.fail("ไม่มีศัตรูในระยะ");   // ยังไม่มีใครติดเชื้อ: ปล่อยเชื้อขั้น 1 ทั้งวงแทน
+      a.events.push({ type: "pevpulse", x: p.x, y: p.y, size: 1 }); for (const m of ns) { plgInf(a, m, 1); K.hit(a, m, c.base * S.k, 0, 0); a.events.push({ type: "pevo", x: m.x, y: m.y - 0.5, size: 1, o: { st: 1 } }); } return; }
+    a.events.push({ type: "pevpulse", x: p.x, y: p.y, size: 1 });
+    fs.forEach((m, k) => a.seq.push({ t: 0.05 + dist(m, p) * 0.03, cx: a.ctx, f: () => { if (!live(m)) return; plgUp(a, K, m, c.base); } }));   // คลื่นวิวัฒน์ไล่จากตัวเราออกไป
+  },
+  pcocoon(a, K, c) {                                    // รังไคตินฟื้นคืน: 5 วิ ลดดาเมจ 40% ฟื้นเลือด 15% คนตีติดเชื้อ · เปลือกแตกสาดกรดรอบตัว
+    const p = c.p; a.buff.pcoc = PLG.coc.t; a.pcocOn = 1; a.plgP = c.base; a.events.push({ type: "pcocin", x: p.x, y: p.y, size: 1 });
+  },
+  pqueen(a, K, c) {                                     // ร่างราชินีวิญญาณ: 6 วิ ฝูงโปรยรัศมี 12 ทุกตัวติดเชื้อขั้น 2 และตื่นกลัว · จบ: เหล็กไนแทงตัวแรงสุด เชื้อทุกตัววิวัฒน์ +1
+    const S = PLG.queen, p = c.p; a.plgP = c.base; a.pq = { t1: a.now + S.t, tk: 0, pw: c.base, t0: a.now }; a.buff.pqueen = S.t;
+    for (const m of a.monsters) if (live(m) && dist(m, p) < S.r) { plgInf(a, m, 2); m.fearT = a.now + S.t; }
+    a.events.push({ type: "pqrise", x: p.x, y: p.y, size: 1 });
   },
   egg(a, K, c) { const t = c.tgt && dist(c.tgt, c.p) < 5 ? c.tgt : null, x = t ? t.x : c.p.x + c.fx * 1.6, y = t ? t.y : c.p.y + c.fy * 1.6; c.zone("toxic", x, y, 0.9, 2, 0, { tick: 99, bz: "egg", pw: c.base }); c.ev("summon", x, y, 0.8); },
   chitin(a, K, c) { a.buff.chitin = 5; c.ev("form", c.p.x, c.p.y, 1.5); K.say(a, c.p.x, c.p.y - 2.2, "เปลือกไคติน", "#c8ff9a"); },
@@ -652,17 +713,28 @@ const RACE = {
   plague: {
     tick(a, K, p, dt) {
       let n = 0; for (const u of a.allies) if (isBug(u) && u.hp > 0) n++; a.bugN = n;
+      if (a.swm) plgSwarm(a, K, p, dt);
+      if (a.pq) plgQueen(a, K, p, dt);
+      if (a.buff.pcoc > 0) p.hp = Math.min(K.maxHp(a, p), p.hp + K.maxHp(a, p) * PLG.coc.heal / PLG.coc.t * dt);   // รังไคติน: ฟื้นเลือด
+      else if (a.pcocOn) { a.pcocOn = 0; const S = PLG.coc, pw = a.plgP || K.power(a, p);                            // เปลือกแตก: สาดกรดรอบตัว
+        for (const m of a.monsters) if (live(m) && dist(m, p) < S.r) { K.hit(a, m, pw * S.k, (m.x - p.x) * 0.5, (m.y - p.y) * 0.5); plgInf(a, m, 1); }
+        a.events.push({ type: "pcocout", x: p.x, y: p.y, size: 1 }); }
       for (const u of a.allies) if (u.queen && u.hp > 0 && (u.eggT -= dt) <= 0) { u.eggT = 2;            // ราชินีรัง: วางไข่ทุก 2 วิ ศัตรูรอบตัวติดเชื้อ
         if (a.allies.length < 60) bug(a, K, u.x + (a.rand() - 0.5) * 2, u.y + (a.rand() - 0.5) * 2, 15);
         for (const m of a.monsters) if (live(m) && dist(m, u) < 4) infect(a, m, 6); }
       a.infT = (a.infT || 0) - dt; if (a.infT > 0) return; a.infT = 1;        // ทุก 1 วิ: เชื้อแพร่ให้ตัวข้าง ๆ · สายใยรัง ฟื้นมานา
       const I = a.monsters.filter(m => live(m) && m.inf > a.now);
+      for (const m of a.monsters) if (m.infS && !(m.inf > a.now)) { m.infS = 0; m.vn = 0; }               // เชื้อหมดเวลา: ขั้นกับพิษสะสมหาย
+      if (I.length) { const sv = [a.proc, a.noTxt], pw = a.plgP || K.power(a, p); a.proc = true;                   // ขั้น 1+: เสียเลือดทุก 1 วิ แรงขึ้นตามพิษสะสม
+        for (const m of I) K.hit(a, m, pw * PLG.dot * (1 + PLG.vn * (m.vn || 0)), 0, 0); [a.proc, a.noTxt] = sv; }
       for (const m of I) for (const o of a.monsters) if (o !== m && live(o) && !(o.inf > a.now) && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) < 3 && a.rand() < 0.35) { infect(a, o, 6); if (a.events.length < 60) a.events.push({ type: "toxic", x: o.x, y: o.y, size: 0.6 }); }
       const k = Math.min(6, I.filter(m => dist(m, p) < 8).length); if (k) mana(a, 0.003 * k);
     },
-    mods(a, p, m) { if (a.bugN) m.taken *= 1 - 0.01 * Math.min(12, a.bugN); if (a.buff.chitin > 0) m.taken *= 0.6; },   // เปลือกแข็ง · เปลือกไคติน
-    hurt(a, K, m, dmg) { const p = a.hero; if (m && a.buff.chitin > 0 && m.id !== undefined && m.hp > 0 && !m.pvp && dist(m, p) < 2.6) m.dot = { t: 4, tk: 1, d: Math.max(1, K.power(a, p) * 0.3) }; return dmg; },
-    hit(a, K, m, dmg) { return m.acidT > a.now ? dmg * 1.4 : dmg; },          // ถุยกรด: เกราะลด โดนแรงขึ้น
+    mods(a, p, m) { if (a.bugN) { m.taken *= 1 - 0.01 * Math.min(12, a.bugN); const b = 1 + Math.min(PLG.pas.max, PLG.pas.bug * a.bugN); m.atk *= b; m.skill *= b; }   // เปลือกแข็ง · ราชินีแห่งรัง
+      if (a.buff.pcoc > 0) m.taken *= 1 - PLG.coc.dr; },                                                                                // รังไคติน
+    hurt(a, K, m, dmg) { if (!m || m.id === undefined) return dmg; if (a.buff.pcoc > 0 && live(m)) plgInf(a, m, 1);                      // รังไคติน: คนตีติดเชื้อ
+      return dmg * (m.inf > a.now ? 1 - PLG.pas.fear : 1) * (m.fearT > a.now ? PLG.queen.fear : 1); },                                 // ติดเชื้อ = หวาดกลัว ตีเบาลง
+    hit(a, K, m, dmg) { return (m.infS >= 2 && m.inf > a.now && !a.proc) || m.acidT > a.now ? dmg * PLG.s2 : dmg; },                  // ขั้น 2: เกราะผุ
     kill(a, K, m) { if (m.inf > a.now && a.allies.length < 60) bug(a, K, m.x, m.y, 20, "แมลงเชื้อ"); },   // ติดเชื้อตายแล้วแตกเป็นแมลงฝ่ายเรา
     noPoison: true,                                                            // เปลือกแข็ง: ติดพิษไม่ได้
   },
