@@ -136,7 +136,26 @@ function bossFollow(rid, m) {
   if (!cv || cv[0] !== rid || cv.length < 5) return; const dx = cv[3] - m.x, dy = cv[4] - m.y, L = Math.hypot(dx, dy);
   if (L > 6) { m.x = cv[3]; m.y = cv[4]; } else { m.x += dx * 0.2; m.y += dy * 0.2; }      // ไกลมาก (เพิ่งเข้าห้อง) วางทันที · ใกล้ค่อยเลื่อนตาม
 }
-const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec ? [act.cave.inst.run || act.cave.inst.arid, +p.x.toFixed(2), +p.y.toFixed(2), ...bossOut()] : undefined, al: alPack(p), au: auPack(), ev: evTake(), wp: act.wp && act.wp.until > act.now ? act.wp.id : undefined });
+// มอนในโซนดันปาร์ตี้: คุมทีละตัวแบบเดียวกับบอส · ตัวที่เราเห็นใกล้ตัว (20 ช่อง สูงสุด 30 ตัว) ถ้ายังไม่มีใครคุม เราคุมแล้วส่งตำแหน่ง · มีคนคุมอยู่แล้วเดินตามคนนั้น · คุมพร้อมกันให้เลขประเทศน้อยกว่าคุม
+const mobOwn = { rid: 0, own: new Set(), out: [] };
+function mobCasters(rid) {
+  const C = new Map(); for (const q of sim.people) if (q.controlled && q.alive && q.nation !== me && q.rh && q.rh.cv && q.rh.cv[0] === rid && Array.isArray(q.rh.mp)) { const M = q.rh.mp;
+    for (let i = 0; i + 2 < M.length; i += 3) { const c = C.get(M[i]); if (!c || q.nation < c.n) C.set(M[i], { n: q.nation, x: M[i + 1], y: M[i + 2] }); } }
+  return C;
+}
+function mobDrive(rid) {
+  if (mobOwn.rid !== rid) { mobOwn.rid = rid; mobOwn.own.clear(); }
+  const h = act.hero; if (!h) { mobOwn.out = []; return; } const C = mobCasters(rid), own = new Set(), out = [];
+  const near = act.monsters.filter(m => m.ck !== undefined && !m.inst && m.hp > 0).map(m => [m, Math.hypot(m.x - h.x, m.y - h.y)]).sort((p, q) => p[1] - q[1]);
+  for (const [m, d] of near) {
+    if (!m.seenAt) m.seenAt = performance.now(); const c = C.get(m.ck), mine = out.length < 30 && d < 20 && (!c ? performance.now() - m.seenAt > 1000 : mobOwn.own.has(m.ck) && me < c.n);      // เพิ่งเห็นตัวนี้: รอ 1 วิ ดูก่อนว่ามีใครคุมอยู่ไหม
+    if (mine) { own.add(m.ck); out.push(m.ck, +m.x.toFixed(2), +m.y.toFixed(2)); continue; }
+    if (c) { const dx = c.x - m.x, dy = c.y - m.y; if (dx * dx + dy * dy > 36) { m.x = c.x; m.y = c.y; } else { m.x += dx * 0.2; m.y += dy * 0.2; } }      // คนอื่นคุม: เดินตาม (ไกลมากวางทันที)
+  }
+  mobOwn.own = own; mobOwn.out = out;
+}
+function mobOut() { const C = act.cave, rid = C && C.inst && C.inst.run; return rid && mobOwn.rid === rid && mobOwn.out.length ? mobOwn.out : undefined; }
+const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec ? [act.cave.inst.run || act.cave.inst.arid, +p.x.toFixed(2), +p.y.toFixed(2), ...bossOut()] : undefined, al: alPack(p), au: auPack(), ev: evTake(), mp: mobOut(), wp: act.wp && act.wp.until > act.now ? act.wp.id : undefined });
 // เอฟเฟกต์สกิลให้ผู้เล่นอื่นเห็น: เก็บเหตุการณ์ที่มีภาพ (ไม่รวมฟัน/โดน/ตาย) ส่งไปกับสถานะผู้กล้ารอบถัดไป · ไม่ส่งตอนอยู่ถ้ำคนเดียว
 const EV_SKIP = new Set(["hit", "slash", "poof", "levelup", "dark", "summon", "rally", "form", "dash", "dsky"]);
 let evOut = [];
@@ -1735,7 +1754,7 @@ function partyTick(now) {                           // ทุกเฟรมใ�
   const el = $("bParty"), box = $("raid"), C = act.cave, rid = C && C.inst && C.inst.run, run = rid ? runs(sim).find(r => r.id === rid) : null;
   const open = !C && act.hero ? openRuns().filter(r => r.leader !== me || !r.members.includes(me)) : [];
   el.style.display = open.length ? "block" : "none"; if (open.length && el._n !== open.length) { el._n = open.length; el.innerHTML = `${ic("people", 26)}<b class="bd">${open.length}</b>`; }
-  let text = ""; if (!rid) party.drv = 0;      // ออกจากห้อง/ตาย: เลิกคุมบอส กลับเข้ามาใหม่ต้องตามคนที่คุมอยู่
+  let text = ""; if (!rid) { party.drv = 0; mobOwn.rid = 0; mobOwn.own.clear(); mobOwn.out = []; }      // ออกจากห้อง/ตาย: เลิกคุมบอส กลับเข้ามาใหม่ต้องตามคนที่คุมอยู่
   if (rid && C.inst.tag === "event") {               // บอสโลก: เลือดจริงอยู่ที่เซิร์ฟเวอร์ ตัวในเครื่องห้ามตายเอง · ห้องหายเกิน 4 วินาที = พาออก
     const bm = act.monsters.find(q => q.inst); if (bm) bm.lock = run && run.done ? 0 : 1;
     if (!run) { party.miss = (party.miss || 0) + 1; if (party.miss > 240) { party.miss = 0; party.last = null; party.pend = party.unack = 0; leaveCave(act); toast("ห้องบอสโลกปิดแล้ว เข้าใหม่ได้จากเมนูผจญภัย", "bad"); return; } } else party.miss = 0;
@@ -1753,7 +1772,7 @@ function partyTick(now) {                           // ทุกเฟรมใ�
       else party.last = m.hp;
       if (party.pend >= 1 && now - party.at > 300) { const d = Math.min(ev ? EVENT_HIT : 1e9, Math.round(party.pend)); party.at = now; party.pend -= d; party.unack += d; order({ type: "runHit", nation: me, id: rid, dmg: d }, () => { party.unack = Math.max(0, party.unack - d); }); }
     }
-    if (!run.done) mobSync(run, rid, now);
+    if (!run.done) { mobSync(run, rid, now); mobDrive(rid); }
     text = `ปาร์ตี้ ${run.members.length} คน · ` + run.members.map(k => `${sim.nations[k].name} ${Math.round(run.by[k] || 0)}`).join(" · ");
     if (run.tag === "raid" && act.hero) {            // เรด: ผนึก แท็งก์ ฮีล
       act.raidSeal = run.members.length < RAID_MIN;
