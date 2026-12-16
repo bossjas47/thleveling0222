@@ -67,6 +67,21 @@ export function createJuice() {
       D.push({ x, y, r: 0, life, max: life, el: "scar", img: sc, hot: hc, bx, by, iw: W / Q, ih: H / Q }); if (D.length > MAXD) D.shift();
       for (let i = 0; i < 6; i++) { const d = rnd() * len; part(x + c * d, y + sn * d, (rnd() - 0.5) * 0.6, -1.2 - rnd() * 1.6, 0.5 + rnd() * 0.6, i & 1 ? "#ff7a2a" : "#ffd24a", 2, -1, 1); }
     },
+    // รอยไหม้วงกลม (อาณาจักรยุบตัว): พื้นดำจางตรงกลาง ขอบวงไหม้เข้ม รอยร้าวแผ่ออก · ขอบไฟวิญญาณม่วงคุ 6 วิแรก
+    burnRing(x, y, r, life) {
+      const Q = 6, W = Math.ceil((r * 2 + 2) * Q), H = Math.ceil((r * 1.6 + 2) * Q), bx = x - r - 1, by = y - r * 0.8 - 1;
+      const mk = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d"); return [cv, g, g.createImageData(W, H)]; };
+      const [sc, sg, si] = mk(), [hc, hg, hi] = mk(), ph = rnd() * 6.283, cr = Array.from({ length: 9 }, (_, i) => i / 9 * 6.283 + rnd() * 0.4);
+      for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+        const dx = bx + (px + 0.5) / Q - x, dy = (by + (py + 0.5) / Q - y) / 0.8, d = Math.hypot(dx, dy) / r, an = Math.atan2(dy, dx); if (d > 1.04) continue;
+        const k = (py * W + px) * 4, edge = Math.abs(d - 0.97 - 0.02 * Math.sin(an * 7 + ph)) < 0.035;
+        let crack = false; if (d > 0.15 && d < 0.95) for (const c of cr) { let da = an - c - 0.08 * Math.sin(d * 9 + c); da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) * d * r < 0.07) { crack = true; break; } }
+        if (edge || crack) { si.data[k] = 18; si.data[k + 1] = 8; si.data[k + 2] = 24; si.data[k + 3] = 190; if (edge || d < 0.5) { hi.data[k] = 190; hi.data[k + 1] = 110; hi.data[k + 2] = 255; hi.data[k + 3] = 200; } }
+        else if (d < 0.97) { si.data[k] = 14; si.data[k + 1] = 8; si.data[k + 2] = 18; si.data[k + 3] = (d < 0.3 ? 120 : 70) | 0; }
+      }
+      sg.putImageData(si, 0, 0); hg.putImageData(hi, 0, 0);
+      D.push({ x, y, r: 0, life, max: life, el: "scar", img: sc, hot: hc, bx, by, iw: W / Q, ih: H / Q }); if (D.length > MAXD) D.shift();
+    },
     // เดินเวลา: สนามธาตุพ่นอนุภาคต่อเนื่อง
     tick(dt, zones) {
       shake = Math.max(0, shake - dt * 2.2); flash = Math.max(0, flash - dt);

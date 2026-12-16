@@ -327,39 +327,87 @@ export const lfury = {
 };
 
 /* ---------------- อาณาจักรราชันมรณะ: วงรูนบนพื้น ไฟวิญญาณลุกตามขอบ ม่านมืดจาง ๆ ข้างใน ---------------- */
+// มือโครงกระดูกเล็กโผล่จากพื้นในเขต: งอกขึ้น กำ แล้วจมกลับ (u 0→1)
+function miniHand(p, x, y, u, al) {
+  const Z = 1.2, up = Z * (u < 0.25 ? ease.outBack(u / 0.25) : u > 0.75 ? 1 - ease.inCubic((u - 0.75) / 0.25) : 1), k = clamp((u - 0.3) / 0.25, 0, 1), h = 6 * up;
+  if (h <= 0.3) return;
+  p.ellipse(x, y, 8, 2.4, S[0], al * 0.9);
+  bone(p, x, y, x, y - h, 2.6, al);
+  for (const [s, L] of [[-1.5, 0.8], [-0.5, 1], [0.5, 1], [1.5, 0.85]]) { const an = -Math.PI / 2 + s * 0.5 * (1 - k * 0.6), mx = x + Math.cos(an) * 5 * L * up, my = y - h + Math.sin(an) * 5 * L * up, a2 = an - s * 0.8 * k, ex = mx + Math.cos(a2) * 4 * L * up, ey = my + Math.sin(a2) * 4 * L * up;
+    p.beam(x, y - h, mx, my, 1.8, S[6], al); p.beam(mx, my, ex, ey, 1.4, S[6], al); p.dot(ex, ey, PALE, al); }
+}
+// อาณาเขตราชันมรณะ: เปิดตัวด้วยแสงวาบ คลื่นควันดำ วงรูนหนาเรืองแสง · ข้างในมืดแบบม่านความตาย หมอกดำลอยต่ำ · ขอบเป็นกำแพงไฟวิญญาณ · มือโครงกระดูกโผล่เป็นระยะ
 export const realm = {
-  meta: { name: "Death monarch realm", size: [360, 300], origin: [180, 150], duration: 15.6, loop: false, fps: 20, options: { seed: 221, r: 160, t: 15 } },
+  meta: { name: "Death monarch realm", size: [360, 300], origin: [180, 160], duration: 15.6, loop: false, fps: 20, options: { seed: 221, r: 160, t: 15 } },
   create(o) {
-    const R = new Rng(seedOf(o.seed)), RR = clamp(o.r ?? 160, 20, 175), T = clamp(o.t ?? 15, 1, 30), ps = pf(R); let t = 0, acc = 0;
+    const R = new Rng(seedOf(o.seed)), RR = clamp(o.r ?? 160, 20, 172), T = clamp(o.t ?? 15, 1, 30), ps = pf(R); let t = 0, acc = 0, hacc = 0;
+    const puffs = Array.from({ length: 70 }, (_, i) => ({ a: i / 70 * TAU + R.range(-0.04, 0.04), k: R.range(0.85, 1.05), s: R.range(7, 13), c: R.chance(0.35), d: R.range(0, 0.1) }));
+    const fog = Array.from({ length: 16 }, () => ({ a: R.range(0, TAU), r: R.range(0.1, 0.8), s: R.range(14, 26), v: R.range(-0.15, 0.15), ph: R.range(0, TAU) }));
+    const tongues = Array.from({ length: 64 }, (_, i) => ({ a: i / 64 * TAU, ph: R.range(0, TAU), h: R.range(18, 32), w: R.range(3.5, 6) }));
+    const hands = [];
     return {
       update(dt) {
         t += dt; ps.update(dt);
-        if (t < T) { acc += dt * 40; while (acc >= 1) { acc--; const a = R.range(0, TAU), x = Math.cos(a) * RR, y = Math.sin(a) * RR * 0.8;      // ไฟวิญญาณลุกขึ้นจากขอบวง และวิญญาณลอยขึ้นจากข้างใน
-          ps.spawn(P.FIRE, x, y, R.range(-6, 6), -R.range(20, 45), R.range(0.3, 0.6), 0, R.range(1.5, 3)); if (R.chance(0.35)) { const r2 = R.range(0, RR * 0.85); ps.spawn(P.EMBER, Math.cos(a) * r2, Math.sin(a) * r2 * 0.8, 0, -R.range(10, 25), R.range(0.8, 1.4), R.chance(0.5) ? LILAC : S[5]); } } }
+        if (t < T) { acc += dt * 70; while (acc >= 1) { acc--; const a = R.range(0, TAU), x = Math.cos(a) * RR, y = Math.sin(a) * RR * 0.8;      // ไฟวิญญาณลุกจากขอบ วิญญาณลอยจากข้างใน
+          ps.spawn(P.FIRE, x, y, R.range(-6, 6), -R.range(35, 70), R.range(0.35, 0.7), 0, R.range(2.5, 5)); if (R.chance(0.3)) { const r2 = R.range(0, RR * 0.85); ps.spawn(P.EMBER, Math.cos(a) * r2, Math.sin(a) * r2 * 0.8, 0, -R.range(10, 25), R.range(0.8, 1.4), R.chance(0.5) ? LILAC : S[5]); } }
+          if (t > 0.8) { hacc += dt * 2.5; while (hacc >= 1) { hacc--; const a = R.range(0, TAU), r2 = Math.sqrt(R.next()) * RR * 0.82; hands.push({ x: Math.cos(a) * r2, y: Math.sin(a) * r2 * 0.8, t0: t, d: R.range(0.9, 1.4) }); } } }
+        for (let i = hands.length - 1; i >= 0; i--) if (t - hands[i].t0 > hands[i].d) hands.splice(i, 1);
       },
       draw(p) {
-        const on = clamp(t / 0.5, 0, 1) * (t < T ? 1 : clamp(1 - (t - T) / 0.5, 0, 1)), grow = ease.outCubic(clamp(t / 0.6, 0, 1)), r = RR * grow;
+        const on = clamp(t / 0.3, 0, 1) * (t < T ? 1 : clamp(1 - (t - T) / 0.4, 0, 1)), grow = ease.outCubic(clamp(t / 0.55, 0, 1)), r = RR * grow;
         if (on <= 0) return;
-        for (let y = -r * 0.8; y <= r * 0.8; y += 2) { const w = Math.sqrt(Math.max(0, r * r - (y / 0.8) * (y / 0.8))); for (let x = -w; x <= w; x += 2) if (((x + y) / 2 & 1) === 0) p.blend(x, y, SMK, 0.28 * on); }   // ม่านมืดจาง ๆ ข้างในวง (ลายตาราง)
-        band(p, 0, 0, r, 0.8, 1.5, on, [S[3], S[4], S[6]]);                                                              // ขอบวงคู่ + วงในหมุนสวนทาง มีรูนจุดเรียงรอบ
-        for (const [rr, sp, n, c] of [[r - 4, 0.25, 24, S[6]], [r * 0.62, -0.4, 14, S[5]]]) { for (let i = 0; i < n; i++) { const a = i / n * TAU + t * sp, x = Math.cos(a) * rr, y = Math.sin(a) * rr * 0.8; p.dot(x, y, i % 3 ? c : PALE, on); if (i % 2 === 0) p.dot(x + Math.cos(a + 1.6) * 1.5, y + Math.sin(a + 1.6) * 1.2, c, on * 0.7); } }
-        for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + t * 0.25, b = a + TAU / 3; p.line(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.5, Math.cos(b) * r * 0.62, Math.sin(b) * r * 0.5, S[4], on * 0.6); }   // ดาวหกแฉกกลางวง
-        const pl = 0.5 + 0.5 * Math.sin(t * 4); band(p, 0, 0, r * 0.62, 0.8, 1, on * (0.5 + 0.3 * pl), [S[3], S[4], S[5]]);
+        const ry = r * 0.8, dk = 0.42 * on;                                                                   // ม่านความตาย: มืดทั้งเขต (โปร่งจริง)
+        for (let y = Math.ceil(-ry); y <= ry; y++) { const w = Math.sqrt(Math.max(0, r * r - (y / 0.8) * (y / 0.8))); for (let x = Math.ceil(-w); x <= w; x++) p.blend(x, y, SMK, dk); }
+        for (const f of fog) { const an = f.a + t * f.v, x = Math.cos(an) * f.r * r, y = Math.sin(an) * f.r * r * 0.8 + Math.sin(t + f.ph) * 2; p.disc(x, y, f.s * (0.8 + 0.2 * Math.sin(t * 0.7 + f.ph)), hex("#0a0610"), 0.22 * on); }   // หมอกดำลอยต่ำ
+        // วงรูน: ขอบหนาเรืองแสง วงในหมุนสวนทาง รูนสี่เหลี่ยม ดาวหกแฉกเส้นหนา
+        p.glow(0, 0, r * 0.7, S[3], 0.12 * on);
+        band(p, 0, 0, r, 0.8, 3, on, [S[2], S[4], S[6]]); band(p, 0, 0, r - 7, 0.8, 1.2, on * 0.8, [S[3], S[5], S[6]]);
+        for (const [rr, sp, n, c] of [[r - 3.5, 0.2, 36, S[6]], [r * 0.62, -0.35, 18, S[6]]]) for (let i = 0; i < n; i++) { const an = i / n * TAU + t * sp, x = Math.cos(an) * rr, y = Math.sin(an) * rr * 0.8; if (i % 3 === 0) p.rect(x - 1.5, y - 1, 3, 2, PALE, on); else p.rect(x - 1, y - 0.5, 2, 1, c, on); }
+        const pl = 0.5 + 0.5 * Math.sin(t * 3);
+        for (let k = 0; k < 6; k++) { const an = k / 6 * TAU + t * 0.2, bn = an + TAU / 3, x0 = Math.cos(an) * r * 0.62, y0 = Math.sin(an) * r * 0.62 * 0.8, x1 = Math.cos(bn) * r * 0.62, y1 = Math.sin(bn) * r * 0.62 * 0.8;
+          p.beam(x0, y0, x1, y1, 3, S[3], on * 0.5); p.beam(x0, y0, x1, y1, 1.4, S[5 + (pl > 0.5 ? 1 : 0)], on * 0.9); }
+        band(p, 0, 0, r * 0.62, 0.8, 2, on * (0.6 + 0.3 * pl), [S[3], S[5], S[7]]);
+        for (const h of hands) miniHand(p, h.x, h.y, (t - h.t0) / h.d, on);
+        if (t < 0.9) {                                                                                         // เปิดตัว: คลื่นควันดำ + แสงวาบ
+          for (const q of puffs) { const uq = ease.outCubic(clamp((t - q.d) / 0.6, 0, 1)), rq = 10 + (RR - 10) * uq, fa = clamp(1 - (t - 0.45) / 0.45, 0, 1), sz = q.s * (0.5 + 0.7 * uq);
+            p.disc(Math.cos(q.a) * rq * q.k, Math.sin(q.a) * rq * q.k * 0.8, sz, q.c ? hex("#241634") : SMK, 0.65 * fa); }
+          const u = clamp(t / 0.5, 0, 1); band(p, 0, 0, 10 + (RR + 6) * ease.outCubic(u), 0.8, Math.max(1, 6 * (1 - u)), 1.2 - u, RAMP);
+          const f = t / 0.15; if (f < 1) { flare(p, 0, -6, 46 * (1 - f), 1 - f, RAMP); solid(p, 0, -6, 12 * (1 - f), PALE); p.glow(0, -6, 70, PALE, 0.6 * (1 - f)); }
+        }
+        // กำแพงไฟวิญญาณรอบขอบ (ลิ้นไฟสั่นตาม noise)
+        const wh = on * clamp((t - 0.2) / 0.4, 0, 1);
+        if (wh > 0) for (const g of tongues) { const an = g.a, x = Math.cos(an) * r, y = Math.sin(an) * r * 0.8, h = g.h * wh * (0.7 + 0.5 * noise(t * 3 + g.ph, 7)), sw = Math.sin(t * 6 + g.ph) * 2;
+          p.tri(x - g.w, y, x + g.w, y, x + sw, y - h, S[3], 0.75 * on); p.tri(x - g.w * 0.55, y, x + g.w * 0.55, y, x + sw * 0.7, y - h * 0.62, S[5], 0.9 * on); p.tri(x - g.w * 0.25, y, x + g.w * 0.25, y, x + sw * 0.5, y - h * 0.3, S[7], on); }
         simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
       },
     };
   },
 };
+// อาณาเขตยุบตัว: กำแพงไฟวิ่งเข้ากลางเร็ว ๆ → ระเบิดใหญ่ แสงวาบ คลื่นกระแทกหนา หัวกะโหลกควันยักษ์ ประกาย เศษหิน ควัน
 export const realmend = {
-  meta: { name: "Death monarch realm collapse", size: [360, 300], origin: [180, 150], duration: 1.1, loop: false, fps: 30, options: { seed: 231, r: 160 } },
+  meta: { name: "Death monarch realm collapse", size: [360, 300], origin: [180, 170], duration: 1.6, loop: false, fps: 30, options: { seed: 231, r: 160 } },
   create(o) {
-    const R = new Rng(seedOf(o.seed)), RR = clamp(o.r ?? 160, 20, 175), ps = pf(R); let t = 0, boom = false;
+    const R = new Rng(seedOf(o.seed)), RR = clamp(o.r ?? 160, 20, 165), ps = pf(R), IN = 0.3; let t = 0, boom = false;
+    const tongues = Array.from({ length: 48 }, (_, i) => ({ a: i / 48 * TAU, ph: R.range(0, TAU), h: R.range(10, 18) }));
     return {
       update(dt) { t += dt; ps.update(dt);
-        if (!boom && t >= 0.35) { boom = true; for (let k = 0; k < 40; k++) { const a = R.range(0, TAU), v = R.range(60, 220); ps.spawn(k % 3 ? P.SPARK : P.FIRE, 0, 0, Math.cos(a) * v, Math.sin(a) * v * 0.8, R.range(0.25, 0.6), 0, R.range(2, 5)); } } },
+        if (!boom && t >= IN) { boom = true;
+          for (let k = 0; k < 60; k++) { const a = R.range(0, TAU), v = R.range(80, 260); ps.spawn(k % 3 ? P.SPARK : P.FIRE, 0, -6, Math.cos(a) * v, Math.sin(a) * v * 0.7 - 30, R.range(0.25, 0.65), 0, R.range(3, 6)); }
+          for (let k = 0; k < 40; k++) { const a = R.range(0, TAU), v = R.range(40, 150); ps.spawn(P.SMOKE, Math.cos(a) * 10, Math.sin(a) * 6 - 6, Math.cos(a) * v, Math.sin(a) * v * 0.5 - 20, R.range(0.7, 1.2), k % 3 ? "#1a1024" : "#2e1a44", R.range(8, 14)); }
+          for (let k = 0; k < 24; k++) { const a = R.range(Math.PI, TAU), v = R.range(70, 200); ps.spawn(P.GRIT, R.range(-8, 8), 0, Math.cos(a) * v, Math.sin(a) * v * 0.8, R.range(0.4, 0.8), R.chance(0.5) ? "#3a3040" : "#5a4a60"); } } },
       draw(p) {
-        if (t < 0.35) { const u = ease.inCubic(t / 0.35), r = RR * (1 - u); band(p, 0, 0, r, 0.8, 2, 1, RAMP); p.glow(0, 0, 10 + 20 * u, LILAC, 0.6 * u); }
-        else { const u = clamp((t - 0.35) / 0.6, 0, 1); band(p, 0, 0, 6 + RR * ease.outCubic(u), 0.8, Math.max(1, 4 * (1 - u)), 1.1 - u, RAMP); const f = (t - 0.35) / 0.15; if (f < 1) { flare(p, 0, 0, 40 * (1 - f), 1 - f, RAMP); solid(p, 0, 0, 10 * (1 - f), PALE); } }
+        if (t < IN) { const u = ease.inCubic(t / IN), r = RR * (1 - u);
+          band(p, 0, 0, r, 0.8, 3, 1, RAMP);
+          for (const g of tongues) { const x = Math.cos(g.a) * r, y = Math.sin(g.a) * r * 0.8, h = g.h * (1 + u) * (0.7 + 0.5 * noise(t * 8 + g.ph, 3)); p.tri(x - 4, y, x + 4, y, x, y - h, S[4], 0.85); p.tri(x - 2, y, x + 2, y, x, y - h * 0.6, S[6], 1); }
+          p.glow(0, -6, 14 + 40 * u, LILAC, 0.7 * u); p.circle(0, -6, 4 + 8 * u, S[0], 1); p.circle(0, -6, 2 + 6 * u, S[6], 1); }
+        else { const e = t - IN, u = clamp(e / 0.6, 0, 1);
+          p.ellipse(0, 0, 40 * (1 - u * 0.4), 12, S[0], 0.7 * (1 - u));
+          band(p, 0, 0, 10 + (RR + 4) * ease.outCubic(u), 0.8, Math.max(1, 9 * (1 - u)), 1.25 - u, RAMP);
+          if (e > 0.06) { const u2 = clamp((e - 0.06) / 0.55, 0, 1); band(p, 0, 0, 8 + RR * 0.7 * ease.outCubic(u2), 0.8, Math.max(1, 5 * (1 - u2)), 1.1 - u2, RAMP); }
+          simDraw(p, ps, H, "back");
+          const f = e / 0.16; if (f < 1) { flare(p, 0, -8, 70 * (1 - f), 1 - f, RAMP); solid(p, 0, -8, 18 * (1 - f), PALE); p.glow(0, -8, 110, PALE, 0.7 * (1 - f)); }
+          const su = clamp((e - 0.05) / 1.1, 0, 1); if (su > 0 && su < 1) { const sy = -30 - 60 * ease.outCubic(su), sa = Math.min(1, (1 - su) * 2); p.disc(0, sy + 8, 30, SMK, 0.5 * sa); skull(p, 0, sy, sa, 6); }
+          simDraw(p, ps, H, "front"); return; }
         simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
       },
     };

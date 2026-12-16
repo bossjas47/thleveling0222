@@ -4354,7 +4354,7 @@ let heroAt = 0, bagAt = 0, soloSaved = 0, lootAt = 0;
 // วัตถุดิบที่เก็บจากมอน (เหล็ก แก่นดันเจี้ยน) ส่งเข้าคลังประเทศเป็นรอบ ๆ
 function flushLoot() { const L = act.loot; if (!L || me < 0 || !(L.iron >= 1 || L.ess >= 1)) return; const i = Math.min(BL.LOOT_IRON, L.iron), e = Math.min(BL.LOOT_ESS, L.ess); L.iron -= i; L.ess -= e; order({ type: "loot", nation: me, iron: i, ess: e }, () => {}); }
 // ลำแสงทลายฟ้า (ฝั่งภาพ): จอสั่นตลอดการกวาด และทิ้งรอยไหม้เป็นแนวโค้งตามทางที่ลำแสงผ่าน
-let skyFx = null, skyZoom = false;
+let skyFx = null, skyZoom = false, realmZ = 0;
 function skyTick(dt) {
   const f = skyFx; f.t += dt; if (f.t > f.on + 0.4) { skyFx = null; return; }
   if (f.t > f.on) return; juice.quake(0.62);
@@ -4391,15 +4391,18 @@ function frameBody(now) {
     }
     for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, ANGLED.has(e.type) ? e.ang || 0 : 0, e.o || null);
     for (const e of act.events) burnFrom(e);
-    if (act.events.some(e => e.type === "rhslam")) { juice.quake(0.45); hitStop(0.07); }
+    if (act.events.some(e => e.type === "rhslam")) { juice.quake(0.45); hitStop(0.07); }   // หัตถ์ราชันทุ่ม: จอสั่น + หยุดภาพแวบ
     if (act.events.some(e => e.type === "sboom")) juice.quake(0.35);
-    if (act.events.some(e => e.type === "lroar")) juice.quake(0.4);   // หัตถ์ราชันทุ่ม: จอสั่น + หยุดภาพแวบ
+    if (act.events.some(e => e.type === "lroar")) juice.quake(0.4);
+    for (const e of act.events) if (e.type === "realm") { juice.quake(0.8); hitStop(0.08); realmZ = 2.6; skyZoom = true; }   // อาณาจักรราชันมรณะ: กระทืบพื้น + ถอยกล้องให้เห็นทั้งเขต
+      else if (e.type === "realmend") { juice.quake(1); hitStop(0.12); juice.burnRing(e.x, e.y, (e.o && e.o.r || 160) * 1.5 / 16, 12); }
     for (const e of act.events) if (e.type === "dsky") { const g = act.hero || e; skyFx = { x: g.x, y: g.y, a0: e.ang || 0, spin: e.o.spin || 0, on: e.o.on || 3, len: Math.min(60, (e.o.len || 320) * 3 / 16), t: 0, nx: 0 }; juice.quake(0.9); skyZoom = true; }
     flushBurn(); flushRaze();
     act.events.length = 0;
     const h = act.hero;
     if (skyFx) skyTick(dt);
-    if (skyZoom) { const zt = viewPx * dpr * (skyFx ? 0.7 : 1); if (!skyFx && Math.abs(cam.s - zt) < 0.05) { skyZoom = false; cam.s = zt; } else { const ns = cam.s + (zt - cam.s) * Math.min(1, dt * (skyFx ? 3 : 1.5)); cam.x = cv.width / 2 - (cv.width / 2 - cam.x) * ns / cam.s; cam.y = cv.height / 2 - (cv.height / 2 - cam.y) * ns / cam.s; cam.s = ns; } }      // ลำแสงทลายฟ้า: ดึงกล้องถอยออกให้เห็นแนวทำลาย แล้วค่อยคืน
+    realmZ = Math.max(0, realmZ - dt);
+    if (skyZoom) { const zt = viewPx * dpr * (skyFx ? 0.7 : realmZ > 0 ? 0.68 : 1); if (!skyFx && !realmZ && Math.abs(cam.s - zt) < 0.05) { skyZoom = false; cam.s = zt; } else { const ns = cam.s + (zt - cam.s) * Math.min(1, dt * (skyFx || realmZ ? 3 : 1.5)); cam.x = cv.width / 2 - (cv.width / 2 - cam.x) * ns / cam.s; cam.y = cv.height / 2 - (cv.height / 2 - cam.y) * ns / cam.s; cam.s = ns; } }      // ลำแสงทลายฟ้า: ดึงกล้องถอยออกให้เห็นแนวทำลาย แล้วค่อยคืน
     if (h) { const sf = specFocus() || h, tx = cv.width / 2 - sf.x * cam.s, ty = cv.height / 2 - (sf.y - 0.6) * cam.s; cam.x += (tx - cam.x) * Math.min(1, dt * 8); cam.y += (ty - cam.y) * Math.min(1, dt * 8); renderHud(); }
   }
   caveUi();

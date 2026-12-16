@@ -104,7 +104,7 @@ const CAST = {
     c.zone("dark", p.x, p.y, S.r * c.rk, S.t, c.base * 0.15, { slow: true, realm: 1 });
     for (const [k, kind, nm] of [[0, "abyssknight", "อัศวิน"], [1, "rockbear", "สัตว์อสูร"], [2, "archmage", "จอมเวท"]]) {
       const an = c.dir + (k - 1) * 1.2, x = p.x + Math.cos(an) * 2.2, y = p.y + Math.sin(an) * 2.2;
-      const u = K.addAlly(a, MONSTERS[kind] ? kind : "skeleton", `แม่ทัพวิญญาณ${nm}`, K.walkable(a, x, y) ? x : p.x, K.walkable(a, x, y) ? y : p.y, Math.round(mh * 2.5), pw * 1.1, 4, S.t, "undead"); u.cmd = true; a.events.push({ type: "summon", x: u.x, y: u.y, size: 1.6 });
+      const u = K.addAlly(a, MONSTERS[kind] ? kind : "skeleton", `แม่ทัพวิญญาณ${nm}`, K.walkable(a, x, y) ? x : p.x, K.walkable(a, x, y) ? y : p.y, Math.round(mh * 2.5), pw * 1.1, 4, S.t, "undead"); u.cmd = true; a.events.push({ type: "sarrive", x: u.x, y: u.y, size: 1.8 });   // แม่ทัพลุกจากประตูเงา
     }
     a.events.push({ type: "realm", x: p.x, y: p.y, size: 1.5, o: { r: S.r * c.rk * 16 / 1.5, t: S.t } });
     for (const u of a.army) if (u.sum === "undead" && u.dead) u.deadAt = -999;                 // ทหารที่สลายอยู่ฟื้นทันที
