@@ -58,7 +58,7 @@ const SHAPE = {
   roach: "bug", miasma: "cloud", parasite: "spore", pandemic: "burst", golem: "golem", icering: "spikes", lance: "shard", blizzard: "cloud", bridge: "flake",
   fireball: "fireball", flame: "flame", fspear: "fspear", fbarrage: "fspear", fprison: "fprison", frain: "meteor", fdragon: "fdragon", thorns: "spikes", meteor: "meteor", breath: "flame", tail: "swoosh", roar: "waves", scales: "shield",
   dfire: "fireball", gust: "wing", dive: "dive", crush: "mountain",
-  dking: "claw", dbreath: "flame", dfear: "dfear", dsclaw: "sclaw", dheaven: "dhead", dclaw: "claw", dwing: "wing", dboil: "drop", dgold: "shield", dsky: "meteor", dheart: "heart", dtail: "swoosh", droar: "waves",   // ตำราเผ่ามังกร (รอบ 3)
+  dking: "claw", dbreath: "flame", dfear: "dfear", dsclaw: "dhead", dheaven: "dhead", dclaw: "claw", dwing: "wing", dboil: "drop", dgold: "shield", dsky: "meteor", dheart: "heart", dtail: "swoosh", droar: "waves",   // ตำราเผ่ามังกร (รอบ 3)
   spin: "swoosh", dash: "dash", slam: "burst", guard: "shield", punch: "fist", volley: "dart", blast: "burst", heal: "heart", blink: "swap",
   // ตำราเผ่า (รอบ 3)
   bonearmor: "shield", debt: "soul", soulchain: "swoosh", bonerush: "skull", gravefog: "cloud", debtnight: "gate", veil: "eye", pin: "spikes", devour: "soul", twin: "swap", recall: "waves", nightstorm: "burst",

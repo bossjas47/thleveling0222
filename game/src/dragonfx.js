@@ -165,7 +165,7 @@ export const dfear = {
 export const dbeam = {
   meta: { name: "Dragon king fire beam", size: [560, 230], origin: [24, 115], duration: 1.4, loop: false, fps: 30, options: { seed: 121, len: 480 } },
   create(o) {
-    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 480, 80, 520), ps = pf(R), lights = new Lights(), S = R.int(0, 999), ON = 0.8, GO = 0.22, WK = 1.35;
+    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 480, 80, 520), ps = pf(R), lights = new Lights(), S = R.int(0, 999), ON = clamp(o.on ?? 0.8, 0.3, 4), GO = 0.22, WK = 1.35;
     lights.add(0, 0, 30, WHITE, 1, 0.15); lights.add(L * 0.5, 0, L * 0.5, GLOW, 0.8, 1.1);
     for (let k = 0; k < 30; k++) { const a = R.range(-1.4, 1.4), v = R.range(150, 340); ps.spawn(P.SPARK, 4, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.12, 0.3)); }
     let t = 0;
@@ -203,6 +203,17 @@ export const dbeam = {
         simDraw(p, ps, H, "front"); lights.draw(p);
       },
     };
+  },
+};
+
+// ลำไฟหมุนของคำรามราชามังกร: ลำไฟเดียวกับท่าที่สาม แต่ค้างนาน (o.on วิ) · ตัวเกมหมุนทั้งภาพตาม o.spin
+export const dspin = { meta: { ...dbeam.meta, name: "Dragon king spinning beam", duration: 3.4, options: { seed: 131, len: 467, on: 2.5 } }, create: o => dbeam.create({ ...o, on: o.on ?? 2.5 }) };
+// คลื่นคำราม: วงกระแทกแดง-ทองหลายชั้นแผ่ออกจากตัวถึงขอบรัศมี (o.r พิกเซล · ตัวเกมขยายภาพ 4 เท่าให้ถึง 35 ช่อง)
+export const droar = {
+  meta: { name: "Dragon king roar wave", size: [300, 300], origin: [150, 150], duration: 1.2, loop: false, fps: 30, options: { seed: 141, r: 140 } },
+  draw(p, t, o) {                                   // ตัวเกมขยาย 4 เท่า: ใช้แต่เส้นวงบาง ๆ ไม่มีก้อนแสงหรือฝุ่น (ขยายแล้วเป็นก้อนสี่เหลี่ยม)
+    const RR = clamp(o.r ?? 140, 40, 145);
+    for (const [dl, th, kk] of [[0, 2, 1.1], [0.12, 1.5, 0.9], [0.26, 1, 0.75]]) { const u = (t - dl) / 0.85; if (u > 0 && u < 1) band(p, 0, 0, 8 + (RR - 8) * ease.outCubic(u), 1, th, kk - u * 0.6, [D[3], D[5], D[7]]); }
   },
 };
 

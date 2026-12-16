@@ -28,7 +28,7 @@ export const DRAGON = {
   claw: { range: 5, dash: 3, r: 2.6, arc: 0.85, k: 0.9, n: 3, gap: 0.12 },               // กรงเล็บราชามังกร: พุ่งเข้าหาไม่เกิน 3 ช่อง ตะปบ 3 รอย
   breath: { len: 10, arc: 0.55, k: 2.2, arm: 5 },                                        // ลมหายใจทำลายล้าง: กรวยยาว 10 · เกราะหลอม 5 วิ (+15% จาก RACE.dragon.hit)
   fear: { r: 6, t: 1.5, boss: 3, beam: { at: 0.5, len: 30, w: 1.9, k: 1.8, go: 0.22 } },   // ลำไฟจากปากหลังร่าย 0.5 วิ ยาว 30 ช่อง (1 ช่อง = 1 เมตร)                                                       // ความหวาดกลัวแห่งมังกร: ขยับไม่ได้ 1.5 วิ · บอสช้าลง 3 วิ
-  spirit: { range: 10, r: 4, k: 3.2, delay: 0.45, down: 0.6 },                           // กรงเล็บวิญญาณมังกร: ตะปบลงจากฟ้าหลังง้าง 0.45 วิ
+  roar: { r: 35, t: 3, boss: 1.5, pvp: 1.5, beam: { at: 0.35, spin: 2.5, len: 35, w: 2.3, k: 2.4, n: 50 } },                           // กรงเล็บวิญญาณมังกร: ตะปบลงจากฟ้าหลังง้าง 0.45 วิ
   ult: { len: 15, w: 2.6, k: 1.6, n: 3, rise: 0.7, sweep: 1.2, arc: 0.5, land: 2.4, landT: 5, landK: 0.35 },   // มังกรผู้ทำลายสวรรค์: ปรากฏ 0.7 วิ แล้วพ่นกวาดแนวยาว 15 ช่อง 3 รอบ
 };
 const BUG = "#9be04a";                                                                     // สีแมลงฝ่ายเรา (ปรสิต ไข่รัง ราชินี)
@@ -293,13 +293,21 @@ const CAST = {
       if (k === N) K.sweep(a, sx, sy, 2.5, base * Bm.k * 0.5);
     } });
   },
-  dsclaw(a, K, c) {                                     // กรงเล็บวิญญาณมังกร: กรงเล็บยักษ์ตะปบลงจากฟ้า วงกว้าง ศัตรูทั่วไปล้ม
-    const S = DRAGON.spirit, p = c.p, t = K.nearest(a, S.range) || c.tgt, x = t ? t.x : p.x + c.fx * 4, y = t ? t.y : p.y + c.fy * 4, R = S.r * c.rk, base = c.base;
-    a.events.push({ type: "dsclaw", x, y, size: 1, o: { r: R * 16 } });
-    a.seq.push({ t: S.delay, cx: a.ctx, f: () => {
-      K.sweep(a, x, y, R, base * S.k);
-      for (const m of a.monsters) if (live(m) && dist(m, { x, y }) < R && !(m.beast || m.inst || K.isBoss(m))) { m.cc = Math.max(m.cc || 0, S.down); m.wind = 0; }
-      a.events.push({ type: "quake", x, y, size: R * 0.6 });
+  dsclaw(a, K, c) {                                     // คำรามราชามังกร: สลายอสูรอัญเชิญทั้งหมดในรัศมี 35 · ศัตรูสตั้น 3 วิ (บอส 1.5 · ผู้เล่น 1.5) · ยืนนิ่งยิงลำไฟยาว 35 หมุนรอบตัว 1 รอบ
+    const S = DRAGON.roar, p = c.p, R = S.r * c.rk, Bm = S.beam, base = c.base, cx = a.ctx, hitS = new Set(), ox = p.x, oy = p.y;
+    const gone = K.roarSums(a, p.x, p.y, R); let n = 0;
+    for (const m of c.foes(S.r)) { if (m.pvp) { m.pvpRoar = [+p.x.toFixed(1), +p.y.toFixed(1), R]; n++; continue; }
+      const big = m.beast || m.inst || K.isBoss(m); m.cc = Math.max(m.cc || 0, big ? S.boss : S.t); m.wind = 0; m.kx = m.ky = 0; m.dFear = a.now + (big ? S.boss : S.t); n++; }
+    a.rootT = a.now + Bm.at + Bm.spin + 0.1;                                  // ยืนนิ่งจนลำไฟหมุนครบรอบ
+    a.events.push({ type: "dfear", x: p.x, y: p.y, size: 1, o: { r: 130 } }, { type: "droar", x: p.x, y: p.y, size: 4, o: { r: 140 } });
+    K.say(a, p.x, p.y - 2.6, gone ? `คำรามราชามังกร! สลายอสูร ${gone} ตน` : "คำรามราชามังกร!", "#ff4a3a");
+    const t0 = K.nearest(a, Bm.len) || c.tgt, d0 = t0 ? Math.atan2(t0.y - oy, t0.x - ox) : c.dir, W = Math.PI * 2 / Bm.spin;
+    a.seq.push({ t: Bm.at, cx, f: () => { a.events.push({ type: "dspin", x: ox + Math.cos(d0) * 0.35, y: oy - 1.45 + Math.sin(d0) * 0.25, size: 1.2, ang: d0, o: { len: Bm.len * 16 / 1.2, spin: W, on: Bm.spin } }); } });
+    for (let k = 1; k <= Bm.n; k++) a.seq.push({ t: Bm.at + Bm.spin * k / Bm.n, cx, f: () => {     // ลำไฟกวาดผ่านส่วนโค้งช่วงนี้: โดนตัวละครั้งเดียว
+      const A0 = d0 + Math.PI * 2 * (k - 1) / Bm.n, A1 = d0 + Math.PI * 2 * k / Bm.n, ux = Math.cos(A1), uy = Math.sin(A1);
+      for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl || hitS.has(m)) continue; const dx = m.x - ox, dy = m.y - oy, r = Math.hypot(dx, dy); if (r > Bm.len + 0.5) continue;
+        let da = Math.atan2(dy, dx) - A0; da -= Math.floor(da / (Math.PI * 2)) * Math.PI * 2;
+        if (da > A1 - A0 && !(dx * ux + dy * uy > 0 && Math.abs(dx * -uy + dy * ux) < Bm.w)) continue; hitS.add(m); K.hit(a, m, base * Bm.k, dx / (r || 1), dy / (r || 1)); }
     } });
   },
   dheaven(a, K, c) {                                    // อัลติ มังกรผู้ทำลายสวรรค์: ร่างวิญญาณมังกรยักษ์ปรากฏ แล้วพ่นลมหายใจกวาดแนวยาว 3 รอบ (ซ้าย→ขวา) เกราะหลอมทุกตัวที่โดน

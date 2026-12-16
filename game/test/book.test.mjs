@@ -365,10 +365,18 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     clear(a); const c1 = mob(a, p.x + 4, p.y, { hp: 1e7, max: 1e7 }), px0 = p.x;
     ok(cast(at("dking")) && p.x > px0 + 1, "กรงเล็บราชามังกร: ต้องพุ่งเข้าหาเป้า"); for (let k = 0; k < 20; k++) frame(a);
     ok(c1.hp < c1.max, "กรงเล็บราชามังกร: ต้องตะปบโดน");
-    // กรงเล็บวิญญาณ: ตะปบลงหลังง้าง วงกว้าง ตัวทั่วไปล้ม
-    clear(a); const v1 = mob(a, p.x + 5, p.y, { hp: 1e7, max: 1e7 }), v2 = mob(a, p.x + 5, p.y + 3, { hp: 1e7, max: 1e7 });
-    ok(cast(at("dsclaw")) && a.seq.length === 1, "กรงเล็บวิญญาณ: ต้องง้างก่อนตะปบ"); const v0 = v1.hp, w0 = v2.hp; for (let k = 0; k < 20; k++) frame(a);
-    ok(v0 - v1.hp > 100 && w0 - v2.hp > 100, `กรงเล็บวิญญาณมังกร: วงกว้างต้องโดนทั้งสองตัว (${v0 - v1.hp}, ${w0 - v2.hp})`);
+    // คำรามราชามังกร: สลายอสูรอัญเชิญ (ลูกน้องเรา · เงาล้มรอฟื้น · ลูกน้องบอส) สตั้น 3 วิ (บอส 1.5) แล้วลำไฟหมุนรอบตัวยาว 35
+    clear(a); const ring = [[30, 0], [0, -20], [-25, 5], [8, 24]].map(([dx, dy]) => mob(a, p.x + dx, p.y + dy, { hp: 1e7, max: 1e7 })), out = mob(a, p.x + 38, p.y, { hp: 1e7, max: 1e7 }), bs = mob(a, p.x + 6, p.y, { kind: "dgboss", hp: 1e7, max: 1e7 });
+    const minion = mob(a, p.x - 4, p.y, { lord: bs.id }); const tmp = { id: a.nextId++, kind: "wolf", name: "หมาป่า", x: p.x + 1, y: p.y, hp: 50, max: 50, dmg: 1, speed: 3, life: 20, cd: 0, flash: 0, dirX: 1 };
+    const sh = { sum: "shadow", kind: "skeleton", name: "เงา", max: 50, dmg: 1, speed: 3 }; a.army.push(sh); const shU = { ...tmp, id: a.nextId++, life: Infinity, src: sh }; a.allies.push(tmp, shU);
+    ok(cast(at("dsclaw")) && ring.every(m => m.cc >= 2.9) && bs.cc <= 1.5 && bs.cc > 1 && !(minion.hp > 0) && !a.allies.includes(tmp) && !a.allies.includes(shU) && sh.dead && a.army.includes(sh) && a.rootT > a.now + 2.5, "คำรามราชามังกร: สตั้นทั้งวง บอสสั้นลง สลายอสูรอัญเชิญ เงาล้มรอฟื้น ยืนนิ่ง");
+    ok(ring.every(m => m.hp === m.max), "คำรามราชามังกร: ลำไฟยังไม่ยิงทันที"); const px1 = p.x;
+    for (let k = 0; k < 85; k++) frame(a, { mx: 1 }); const px2 = p.x; for (let k = 0; k < 15; k++) frame(a);
+    ok(ring.every(m => m.max - m.hp > 100) && out.hp === out.max && px2 === px1, `คำรามราชามังกร: ลำไฟหมุนโดนทุกทิศในระยะ 35 ไม่เกิน และยืนนิ่ง (${ring.map(m => m.max - m.hp | 0)} · ${out.max - out.hp})`);
+    // โดนคำรามของผู้เล่นอื่น (ผ่านเน็ต): สตั้น 1.5 วิ ขยับไม่ได้ · อสูรอัญเชิญของเราในวงสลาย
+    clear(a); a.rootT = 0; const tw = { id: a.nextId++, kind: "wolf", name: "หมาป่า", x: p.x + 1, y: p.y, hp: 50, max: 50, dmg: 1, speed: 3, life: 20, cd: 0, flash: 0, dirX: 1 }; a.allies.push(tw);
+    ACT.roarStun(a, p.x + 20, p.y, 35, 1.5); const sx = p.x; for (let k = 0; k < 40; k++) frame(a, { mx: 1 });
+    ok(a.stunT > a.now - 0.3 && p.x === sx && !a.allies.includes(tw), "คำรามราชามังกร (ผู้เล่นโดน): สตั้นขยับไม่ได้ อสูรอัญเชิญสลาย"); for (let k = 0; k < 15; k++) frame(a, { mx: 1 }); ok(p.x > sx, "คำรามราชามังกร (ผู้เล่นโดน): หมด 1.5 วิแล้วเดินได้");
     // อัลติ: ปรากฏแล้วกวาดแนวยาว โดนตัวไกล 12 ช่อง ทิ้งเพลิง
     clear(a); let m = mob(a, p.x + 12, p.y, { hp: 1e7, max: 1e7 }); const o = mob(a, p.x + 6, p.y + 1, { kind: "dgboss", hp: 1e7, max: 1e7 });
     ok(cast(SK.ULT) && a.events.some(e => e.type === "dheaven") && m.hp === m.max, "มังกรผู้ทำลายสวรรค์: ต้องปรากฏก่อนพ่น");

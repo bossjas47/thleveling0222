@@ -612,7 +612,7 @@ function guards(a, p) {
     have.add(m.gd); n++; }
   for (const q of shades.values()) {
     if (n >= GUARD_MAX) break;
-    if (have.has(q.id) || Math.hypot(q.x - p.x, q.y - p.y) > GUARD_R || !ok(q) || !inTerritory(S, S.nations[q.nation], p.x, p.y)) continue;
+    if (have.has(q.id) || (a.gdOff && a.gdOff[q.id] > a.now) || Math.hypot(q.x - p.x, q.y - p.y) > GUARD_R || !ok(q) || !inTerritory(S, S.nations[q.nation], p.x, p.y)) continue;
     const kind = q.shade ? (MONSTERS[q.shade] ? q.shade : "skeleton") : "troop" + q.nation, def = MONSTERS[kind], L = Math.max(1, q.lvl || 1), bk = BOSSY[kind] ? 0.4 : 1, el = q.elite ? 1 : 0;
     const hp = Math.round(def.hp * HARD_HP * (1 + 0.4 * (L - 1)) * lvHp(L) * (el ? 2.4 : 1) * bk);
     a.monsters.push({ id: 300000 + q.id, kind, lvl: L, x: q.x, y: q.y, hp, max: hp, elite: !!el, dmg: def.dmg * HARD_DMG * mDmgL(L) * (el ? 1.5 : 1) * (BOSSY[kind] ? 0.6 : 1), cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, gd: q.id, tint: q.shade ? "shadow" : undefined, title: q.name });
@@ -1085,7 +1085,7 @@ function freeze(m, t) { if (m.pvp || m.pyl) return; m.frozen = Math.max(m.frozen
 // ชุดเครื่องมือที่ส่งให้ตำราเผ่า (book.js) ใช้สร้างผลของท่าใหม่โดยไม่ต้องแก้ไฟล์นี้
 const isBoss = m => !!(m.inst || BOSSY[m.kind] || (m.beast && (m.beast.world || m.beast.dg !== undefined)));
 const TS = { hit, sweep, say, nearest, moveBy, walkable, power, maxHp, addAlly, freeze, M, boss: m => isBoss(m), dual: a => dualPair(a) };   // เครื่องมือของชุดท่าดาบ (sword.js)
-const K = { hit, sweep, addAlly, recruit, fieldUnit, freeze, say, nearest, moveBy, walkable, power, maxHp, isBoss, sumLeft, formOpen, scorch };
+const K = { roarSums, hit, sweep, addAlly, recruit, fieldUnit, freeze, say, nearest, moveBy, walkable, power, maxHp, isBoss, sumLeft, formOpen, scorch };
 // สถานะจากสกิล (หน้าต่างคอมโบ ST_TIME วินาที) · cc = ขยับไม่ได้ (บอส 40% · มีช่วงกันติดซ้ำ · ไม่ใช้กับผู้เล่น)
 function setSt(a, m, cx, dmg) {
   const dK = 1 + SF(a).dur, s = m.st; if (s && s.id === cx.id) s.t = ST_TIME * dK; else m.st = { k: cx.st, t: ST_TIME * dK, id: cx.id, fin: 0 };
@@ -1466,6 +1466,26 @@ function hurtAlly(a, u, m) {
   if (BK.miss(a, m)) return;                           // ม่านราตรี: ศัตรูในม่านตีพลาด
   u.hp -= Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) / allyDef(a, u) * (u.grdT > a.now ? 0.5 : 1))); u.flash = 0.14;
   if (u.hp > 0) return;
+  allyFall(a, u);
+}
+// พวกพ้องล้ม (โดนตี หรือถูกสลายด้วยคำรามราชามังกร): เงากลับเข้าร่างรอฟื้น · ตัวอื่นหายไป
+// คำรามราชามังกร: สลายอสูรอัญเชิญในวง · ลูกน้องอัญเชิญของเรา (เงาล้มแล้วฟื้นด้วยมานาตามปกติ) · ลูกน้องที่บอสเรียกมา · ทหารเงาของเมืองศัตรู (กลับเมือง 12 วิ แล้วค่อยออกมาใหม่)
+const isSum = u => !!(u.src || u.gen !== undefined || (u.life < 1e8 && !u.troop && !u.hun && !u.miner && !u.decoy));
+export function roarSums(a, x, y, r) {
+  let n = 0;
+  for (const u of a.allies.slice()) if (u.hp > 0 && isSum(u) && Math.hypot(u.x - x, u.y - y) < r) { u.hp = 0; allyFall(a, u); n++; }
+  for (let i = a.monsters.length - 1; i >= 0; i--) { const m = a.monsters[i]; if (!(m.hp > 0) || m.pvp || Math.hypot(m.x - x, m.y - y) >= r) continue;
+    if (m.lord) { m.hp = 0; if (a.events.length < 60) a.events.push({ type: "dark", x: m.x, y: m.y }); n++; }
+    else if (m.gd && m.tint === "shadow") { a.monsters.splice(i, 1); (a.gdOff || (a.gdOff = {}))[m.gd] = a.now + 12; if (a.events.length < 60) a.events.push({ type: "dark", x: m.x, y: m.y }); n++; } }
+  return n;
+}
+// โดนคำรามราชามังกรของผู้เล่นอื่น: อยู่ในวงสตั้น t วิ · อสูรอัญเชิญของเราในวงสลาย
+export function roarStun(a, x, y, r, t) {
+  const p = a.hero; if (!p || ![x, y, r, t].every(Number.isFinite)) return; r = Math.min(40, r); t = Math.min(3, Math.max(0, t));
+  if (Math.hypot(p.x - x, p.y - y) < r) { a.stunT = a.now + t; say(a, p.x, p.y - 2.4, "ขยับไม่ได้! (คำรามราชามังกร)", "#ff6a5a", 1.5); }
+  roarSums(a, x, y, r);
+}
+export function allyFall(a, u) {
   if (!u.rev && !u.decoy && SR(a, "rally") && a.rand() < 0.1 * SR(a, "rally")) { u.rev = 1; u.hp = Math.round(u.max * 0.5); say(a, u.x, u.y - 0.8, "ลุกขึ้นสู้!", "#ffe08a"); return; }   // ไม่ทิ้งกัน
   if (a.buff.domain > 0 && u.tint === "shadow" && u.src) { const c = Math.ceil(reviveCost(u.src) / 2); if (a.mp >= c) { a.mp -= c; u.hp = u.max; say(a, u.x, u.y - 0.8, "ฟื้นคืน", "#b9a8ff"); return; } }   // อาณาเขตราตรี: ฟื้นทันทีด้วยมานาครึ่งราคา
   a.events.push({ type: "dark", x: u.x, y: u.y });
@@ -2281,6 +2301,7 @@ export function update(a, dt, input) {
   const p = a.hero;
   if (!p) return;
   if (!p.alive) { a.fallen = { id: p.id, name: p.name, lvl: p.lvl, by: null }; leave(a); return; }   // ตายจากเหตุอื่น เช่น อดอาหารหรือแก่
+  if (a.stunT > a.now) input = { mx: 0, my: 0, path: -1, wsk: 0, trk: -1, aim: input.aim };   // สตั้นจากคำรามราชามังกรของผู้เล่นอื่น: ขยับ ตี ร่ายไม่ได้
   if (a.tomb) {                                      // ติดโลงน้ำแข็งของผู้เล่นอื่น: ขยับ/ตี/ร่ายไม่ได้ · กดปุ่มรัวดิ้นหลุด · เสียเลือดทุก 0.5 วิ · หลุดแล้วโลงแตก
     if (a.tomb > a.now) {
       const pr = !!(input.attack || input.skill || input.potion || input.dash || input.awake || input.path >= 0 || input.wsk > 0), tap = Math.min(10, input.mashN | 0) + (pr && !a.tombK ? 1 : 0);   // mashN = จำนวนครั้งที่แตะปุ่มดิ้นบนจอ (แตะเร็วจนไม่ทันเฟรมก็นับ)
@@ -2344,7 +2365,7 @@ export function update(a, dt, input) {
   if (a.cave && TRN.trWet(a)) a.swim = a.cave.tile[(p.y | 0) * a.cave.n + (p.x | 0)] <= T.WATER;   // ลานทดสอบว่ายน้ำ
   if (a.swim) { input = TRN.swimIn(a.bag, input); a.mounted = false; if (a.form === "beast") a.form = null; }
   const len = Math.hypot(input.mx, input.my);
-  a.moving = len > 0.15 && !(a.lockT > 0);          // ท่ารัวและวาร์ป: ยืนนิ่งจนจบท่า
+  a.moving = len > 0.15 && !(a.lockT > 0) && !(a.rootT > a.now);          // ท่ารัวและวาร์ป: ยืนนิ่งจนจบท่า
   if (a.med && (len > 0.15 || a.swim || input.attack || input.dash || input.charge || input.art || input.alt || input.skill || input.path >= 0 || input.wsk > 0 || (input.trk >= 0 && input.trk !== 2))) medStop(a);   // สมาธิหลุดเมื่อขยับหรือใช้ท่า
   const rk = TRN.RUN_LV[trL(a, "run")] || TRN.RUN_LV[1], chased = !!input.sprint && a.monsters.some(m => m.hp > 0 && m.chT !== undefined && a.now - m.chT < 1 && Math.hypot(m.x - p.x, m.y - p.y) < SIGHT + 6), rfree = rk.free && a.calm >= MP_CALM && !chased;   // วิ่ง (ทักษะฝึกฝน): Lv2 กินมานาน้อยลง · Lv3 นอกการต่อสู้ไม่กินมานา
   if (a.st === undefined) a.st = BD.FAT.max;

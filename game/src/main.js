@@ -63,7 +63,7 @@ import { createTerrain, CH } from "./terrain.js";
 import { createFxLayer } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
 import * as SW from "./sword.js";
-import { addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, shadeField, escort, special, slotInfo, brInfo, cloaked, soRefresh, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, breakBone, shove, iceSlow, tombHit, tombCut, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
+import { roarStun, addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, shadeField, escort, special, slotInfo, brInfo, cloaked, soRefresh, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, breakBone, shove, iceSlow, tombHit, tombCut, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
 import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded, MOOD_BASE } from "./society.js";
 import { LOY, loyOf, tribOf, garrOf, loyWhy, loyName, townLoy, townPays, loyFactors } from "./loyalty.js";
 import { DIP, repOf, repName, trading, whyOf, offersTo, offerFrom, denounced } from "./diplo.js";
@@ -1019,7 +1019,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -2351,11 +2351,12 @@ const flushBurn = () => {
 const FIRE_EV = {
   firestorm: e => ["c", 0, e.size || 1], fhit: () => ["c", 0, 1], fdrop: () => ["c", 0, 1.2], frain: e => ["c", 0, e.size || 3], fprison: e => ["c", 0, ((e.o && e.o.r) || 48) / 16], dflame: e => ["c", 0, e.size || 2],
   flame: e => ["v", 0.4, e.size || 4], kbreath: e => ["v", 0.4, e.size || 4], dblast: e => ["v", 1.45, ((e.o && e.o.len) || 160) / 16],
-  fdragon: e => ["l", 0.6, ((e.o && e.o.len) || 256) / 16], dbeam: e => ["l", 1.45, ((e.o && e.o.len) || 480) / 16], dheaven: e => ["l", 0.6, ((e.o && e.o.len) || 387) * 0.62 / 16],
+  fdragon: e => ["l", 0.6, ((e.o && e.o.len) || 256) / 16], dbeam: e => ["l", 1.45, ((e.o && e.o.len) || 480) / 16], dspin: () => ["s", 1.45, 15], dheaven: e => ["l", 0.6, ((e.o && e.o.len) || 387) * 0.62 / 16],
 };
 function burnFrom(e) {
   const f = FIRE_EV[e.type]; if (!f || !act.hero) return; const [k, lift, R] = f(e), x = e.x, y = e.y + lift, ux = Math.cos(e.ang || 0), uy = Math.sin(e.ang || 0);
   if (k === "c") return act.onBurn(x, y, R);
+  if (k === "s") { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; for (const d of [4, 9, 14]) act.onBurn(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.6); } return; }   // ลำไฟหมุนรอบตัว: เผาเป็นแฉกรอบตัว
   for (let d = k === "v" ? R * 0.3 : 2; d <= R; d += k === "v" ? R * 0.33 : 3) act.onBurn(x + ux * d, y + uy * d, k === "v" ? Math.max(1, d * 0.5) : 1.6);
 }
 act.onCrush = (x, y, r) => { const t = performance.now(); if (t - crushAt < 8200 || me < 0 || act.cave) return; crushAt = t; order({ type: "crush", nation: me, x: +x.toFixed(1), y: +y.toFixed(1), r: Math.min(9.5, +r.toFixed(1)) }, q => { if (q.ok && q.n) toast(`ภูผาถล่ม ${q.n} ช่อง`, "good"); }); };
@@ -4498,7 +4499,7 @@ function duelMsg(m) {
 }
 act.onDuelLose = () => { if (net && duel) net.duel({ type: "duelEnd", id: duel.id }); };
 const rhCave = p => !!(p.rh && (p.rh.ic || p.rh.cv));       // ผู้เล่นคนนั้นอยู่ในถ้ำ (ic) หรือดันเจี้ยนปาร์ตี้ (cv)
-const pvpFx = m => { for (let i = 0; i < (m.brk || 0); i++) breakBone(act); if (m.kb) shove(act, m.kb[0], m.kb[1]); if (m.ice) iceSlow(act); if (m.tomb) tombHit(act, m.tomb[0], m.tomb[1], m.tomb[2], m.tomb[3]); if (m.cut) tombCut(act, m.cut); };      // ผลพิเศษจากสกิลของผู้เล่นอื่น
+const pvpFx = m => { for (let i = 0; i < (m.brk || 0); i++) breakBone(act); if (m.kb) shove(act, m.kb[0], m.kb[1]); if (m.ice) iceSlow(act); if (m.tomb) tombHit(act, m.tomb[0], m.tomb[1], m.tomb[2], m.tomb[3]); if (m.cut) tombCut(act, m.cut); if (m.roar) roarStun(act, m.roar[0], m.roar[1], m.roar[2], 1.5); };      // ผลพิเศษจากสกิลของผู้เล่นอื่น
 function syncRivals() {
   const h = act.hero, now = performance.now();
   if (act.cave) {
@@ -4507,7 +4508,7 @@ function syncRivals() {
     if (!p) { for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1); }
     else { if (!m) { m = { id: 100000 + p.id, kind: "rival", lvl: p.lvl, x: 0, y: 0, hp: 1, max: 1, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pvp: p.id }; act.monsters.push(m); }
       m.x = p.rh.cv[1]; m.y = p.rh.cv[2]; m.max = p.rh.max || 100; m.hp = Math.max(1, p.rh.hp || 1); m.lvl = p.lvl;
-      if (now < duel.t0) { m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = null; } else if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = null; } }
+      if (now < duel.t0) { m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = m.pvpRoar = null; } else if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut || m.pvpRoar) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined, roar: m.pvpRoar || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = m.pvpRoar = null; } }
     if (duel && now > duel.t0 && !duel.go) { duel.go = 1; toast("เริ่มดวล!", "good"); sfx("level"); }
     return;
   }
@@ -4522,7 +4523,7 @@ function syncRivals() {
     const m = act.monsters[i]; if (!m.pvp) continue;
     const p = sim.people.find(q => q.id === m.pvp);
     if (!p || !p.alive || !p.controlled || rhCave(p) || allied(sim, me, p.nation) || Math.hypot(p.x - h.x, p.y - h.y) > 30) { act.monsters.splice(i, 1); continue; }
-    if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = null; }
+    if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut || m.pvpRoar) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined, roar: m.pvpRoar || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = m.pvpRoar = null; }
   }
 }
 function startNet(room, name, pin) {

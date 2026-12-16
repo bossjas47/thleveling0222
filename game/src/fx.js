@@ -71,7 +71,7 @@ const ACTION = {
   fprison: { mod: fprison, lift: 0, fps: 30, k: 1.82 }, frain: { mod: frain, lift: 0, fps: 30, k: 0.727 },
   fdragon: { mod: fdragon, lift: 0, fps: 30, k: 1.82, flipY: true },
   dclawx: { mod: DFX.dclawx, lift: -6, fps: 30, k: 1.82, flipY: true }, dfear: { mod: DFX.dfear, lift: 0, fps: 30, k: 1.82 }, dsclaw: { mod: DFX.dsclaw, lift: 0, fps: 30, k: 1.82 },   // เผ่ามังกร (dragonfx.js)
-  dheaven: { mod: DFX.dheaven, lift: 0, fps: 30, k: 1.82, flipY: true }, tfire: { mod: treefire, lift: 0, fps: 30, k: 1.82 }, dbeam: { mod: DFX.dbeam, lift: 0, fps: 30, k: 1.82, flipY: true }, dblast: { mod: DFX.dblast, lift: 0, fps: 30, k: 1.82, flipY: true }, dbreath: { mod: fireBreath, lift: 0, fps: 30, k: 0.24, end: 0.85, fadeIn: 0.1, opts: { palette: DFX.BLOODPAL, spread: 0.42 } }, fdrop: { mod: fdrop, lift: 0, fps: 30, k: 1.82 },
+  dheaven: { mod: DFX.dheaven, lift: 0, fps: 30, k: 1.82, flipY: true }, tfire: { mod: treefire, lift: 0, fps: 30, k: 1.82 }, dbeam: { mod: DFX.dbeam, lift: 0, fps: 30, k: 1.82, flipY: true }, dspin: { mod: DFX.dspin, lift: 0, fps: 30, k: 1.82 }, droar: { mod: DFX.droar, lift: 0, fps: 30, k: 1.82 }, dblast: { mod: DFX.dblast, lift: 0, fps: 30, k: 1.82, flipY: true }, dbreath: { mod: fireBreath, lift: 0, fps: 30, k: 0.24, end: 0.85, fadeIn: 0.1, opts: { palette: DFX.BLOODPAL, spread: 0.42 } }, fdrop: { mod: fdrop, lift: 0, fps: 30, k: 1.82 },
   shardhalo: { mod: shardHalo, lift: 0, fps: 30, k: 1.82 }, shardhit: { mod: shardHit, lift: 0, fps: 30, k: 1.82 },
   frost: { mod: poof, lift: 0, fps: 30, opts: { palette: ["#0e2a4a", "#2a6a9a", "#5aa8d8", "#a4d8f4", "#f0fbff"] } },
   // อุกกาบาตไฟพุ่งจากซ้ายบนลงจุดนั้น วงกระแทกรัศมี ≈ size
@@ -263,7 +263,7 @@ export function createFxLayer() {
       const d = ACTION[kind];
       if (!d || actions.length >= this.cap) return;
       const live = new Live(d.mod, o ? { ...d.opts, ...o } : d.opts).pace(d); live.oy -= d.lift || 0; live.ox += d.dx || 0;
-      actions.push({ x, y, scale: scale * (d.k || 1), ang, live, fps: d.fps, fy: !!d.flipY && Math.cos(ang) < 0 });   // fy = หันซ้ายแล้วพลิกบนลงล่าง ภาพไม่กลับหัว
+      actions.push({ x, y, scale: scale * (d.k || 1), ang, live, fps: d.fps, fy: !!d.flipY && Math.cos(ang) < 0, spin: (o && o.spin) || 0 });   // spin = หมุนต่อเนื่อง (เรเดียน/วิ) เช่นลำไฟหมุนรอบตัว   // fy = หันซ้ายแล้วพลิกบนลงล่าง ภาพไม่กลับหัว
     },
     weatherFor(season, night) { return season === 3 ? weather.snow : season === 2 ? weather.leaves : season === 1 && night ? weather.fireflies : null; },
     tick(dt, used, w) {
@@ -273,7 +273,7 @@ export function createFxLayer() {
       for (const k in loops) if (loops[k].used) { loops[k].live.tick(dt, 20); loops[k].used = false; }
       if (shade.used) { for (const l of shade.beds) l.tick(dt, 15); shade.wisp.tick(dt, 15); shade.used = false; }
       if (w) w.tick(dt, 12);
-      for (let i = actions.length - 1; i >= 0; i--) { actions[i].live.tick(dt, actions[i].fps * this.slow); if (actions[i].live.fx.done()) actions.splice(i, 1); }
+      for (let i = actions.length - 1; i >= 0; i--) { actions[i].ang += actions[i].spin * dt; actions[i].live.tick(dt, actions[i].fps * this.slow); if (actions[i].live.fx.done()) actions.splice(i, 1); }
       for (let i = bursts.length - 1; i >= 0; i--) { bursts[i].live.tick(dt, 30); if (bursts[i].live.fx.done()) bursts.splice(i, 1); }
     },
   };
