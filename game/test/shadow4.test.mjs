@@ -1,10 +1,9 @@
-// ชาวเงา รอบ 4 "ราชันขุนพลเงา": ขุนพล 5 ตน (มีผู้พิทักษ์) · คำสั่งราชัน สวมเงาขุนพล แปรขบวนเงา บูชาเงา · อัลติราตรีแห่งขุนพล · สายเลือดขุนพล
+// ชาวเงา รอบ 4 "ราชันแห่งเงา": ท่าตีเองแรงตามค่าพลัง (อำนาจผู้ปกครอง ก้าวเงาสังหาร พายุกริชเงา ปลดผนึกราชัน · อัลติประหารราตรี) · ขุนพล 5 ตน (มีผู้พิทักษ์) · ผูกเงาศพละ 3 ครั้ง
 import { generateWorld, T } from "../src/world.js";
 import { createSim } from "../src/sim.js";
 import { PATHS } from "../src/config.js";
 import * as ACT from "../src/action.js";
 import * as SK from "../src/skills.js";
-import { SHADOW } from "../src/book.js";
 import { H } from "../src/hunter.js";
 
 const ok = (c, m) => { if (!c) throw new Error(m); };
@@ -29,62 +28,42 @@ const sold = (a, x, y) => { const src = { sum: "shadow", kind: "orc", name: "เ
 
 ok(ACT.GEN_MAX === 5 && ACT.GEN_DOWN === 20 && ACT.genRole("golem") === "guard" && ACT.GEN_ROLE.guard, "ขุนพลสูงสุด 5 ตน ฟื้น 20 วิ มีบทบาทผู้พิทักษ์");
 { const { a, p } = arena(); ok(gens(a).length === 5, `ขุนพลต้องออกมาครบ 5 ตน (${gens(a).length})`);
-  frame(a); const sk0 = ACT.heroMods(a, p).skill; a.allies.splice(a.allies.indexOf(gens(a)[0]), 1); frame(a); ok(Math.abs(sk0 / ACT.heroMods(a, p).skill - 1.25 / 1.2) < 0.01, "สายเลือดขุนพล: ตนละ +5%");
+  const at0 = ACT.heroMods(a, p).atk; a.allies.splice(a.allies.indexOf(gens(a)[0]), 1); frame(a); ok(Math.abs(at0 / ACT.heroMods(a, p).atk - 1.2 / 1.16) < 0.01, "ราชันแห่งเงา: ขุนพลตนละ +4% ค่าพลัง");
   ACT.leave(a); }
-pass("ขุนพล 5 ตน · ผู้พิทักษ์ · สายเลือดขุนพล");
-
-{ // คำสั่งราชัน: ขุนพลวาร์ปไปหาเป้าและใช้ท่าทันที
-  const { a, p } = arena(); const m = mob(a, p.x + 12, p.y); for (const u of gens(a)) u.mvT = 9;
-  ok(cast(a, at("gcmd")), "คำสั่งราชันต้องใช้ได้"); ok(gens(a).every(u => Math.hypot(u.x - m.x, u.y - m.y) < 7 && u.mvT > 3), "ขุนพลทุกตนต้องไปหาเป้าและใช้ท่า");
-  ok(m.hp < m.max && m.tnU && m.tnU.gen !== undefined, "เป้าโดนท่าขุนพล และโดนผู้พิทักษ์ยั่ว"); ACT.leave(a); }
-{ const { a, p } = arena(false); const m = mob(a, p.x + 8, p.y), u = sold(a, p.x - 1, p.y); ok(cast(a, at("gcmd")) && u.tm === m && u.spB, "ไม่มีขุนพล: ทหารเงาบุกเป้า"); ACT.leave(a); }
-pass("คำสั่งราชัน");
-
-{ // สวมเงาขุนพล
-  const { a, p } = arena(); const m = mob(a, p.x + 1.2, p.y), m2 = mob(a, p.x + 3, p.y);
-  const g = gens(a).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0], gi = g.gen, role = ACT.gensOf(a.bag)[gi].role;
-  ok(cast(a, at("gwear")) && a.wear && a.wear.i === gi && !gens(a).some(u => u.gen === gi), "สวมเงา: ขุนพลหายจากสนาม");
-  a.genAt = 0; frame(a); ok(!gens(a).some(u => u.gen === gi), "ระหว่างสวม ขุนพลไม่ออกมาเอง");
-  a.wear.role = "knight"; const h0 = m2.hp; a.ctx = null; ACT.hit(a, m, 1000, 0, 0); ok(m2.hp < h0, "สวมอัศวิน: ฟันทะลุแนวโดนตัวหลัง");
-  a.wear.role = "guard"; const t0 = ACT.heroMods(a, p).taken; a.wear.role = "beast"; const t1 = ACT.heroMods(a, p).taken; ok(Math.abs(t0 / t1 - 0.6) < 0.01, "สวมผู้พิทักษ์: รับดาเมจ −40%");
-  a.wear.role = role; a.monsters.length = 0; a.now += SHADOW.wear.t + 0.1; frame(a); a.genAt = 0; frame(a);
-  ok(!a.wear && gens(a).some(u => u.gen === gi), "หมดเวลา ขุนพลกลับออกมา"); ACT.leave(a); }
-pass("สวมเงาขุนพล");
-
-{ // แปรขบวนเงา
-  const { a, p } = arena(); const m = mob(a, p.x + 10, p.y); ok(cast(a, at("gform")), "แปรขบวนต้องใช้ได้");
-  const G = ACT.gensOf(a.bag), pos = r => gens(a).filter(u => G[u.gen].role === r);
-  ok(gens(a).every(u => u.frmT > a.now && Math.hypot(u.x - m.x, u.y - m.y) < 6.5), "ขุนพลทุกตนจัดขบวนรอบเป้าและได้ลดดาเมจ");
-  ok(pos("mage").every(u => u.x < pos("guard")[0].x) && pos("guard").every(u => u.x < m.x), "ผู้พิทักษ์ยืนหน้า จอมเวทยืนหลัง");
-  ACT.leave(a); }
-pass("แปรขบวนเงา");
-
-{ // บูชาเงา
-  const { a, p } = arena(); for (let k = 0; k < 4; k++) sold(a, p.x + (k % 2 ? 1 : -1), p.y + k * 0.5); for (const u of gens(a)) u.hp = 1;
-  const sk0 = ACT.heroMods(a, p).skill; ok(cast(a, at("gsac")), "บูชาเงาต้องใช้ได้");
-  ok(!a.allies.some(u => u.src && u.gen === undefined) && Math.abs(a.gsac.k - 0.4) < 1e-9 && gens(a).every(u => u.hp === u.max), "ทหาร 4 ตนสลาย ขุนพล +40% เลือดเต็ม");
-  ok(Math.abs(ACT.heroMods(a, p).skill / sk0 - 1.12) < 0.01, "ราชัน +3% ต่อทหาร");
-  const m = mob(a, p.x + 5, p.y), g = gens(a)[0]; a.byAlly = true; a.hitU = g; ACT.hit(a, m, 100, 0, 0); const d1 = m.max - m.hp; a.gsac.k = 0; m.hp = m.max; ACT.hit(a, m, 100, 0, 0); const d0 = m.max - m.hp; a.byAlly = false; a.hitU = null;
-  ok(Math.abs(d1 / d0 - 1.4) < 0.05, `ขุนพลตีแรงขึ้นตามบูชา (${(d1 / d0).toFixed(2)})`);
-  a.monsters.length = 0; a.now += 21; for (let k = 0; k < 20; k++) frame(a); ok(a.allies.filter(u => u.src && u.gen === undefined).length === 4, "ทหารที่สลายกลับมาเอง"); ACT.leave(a); }
-pass("บูชาเงา");
-
-{ // ราตรีแห่งขุนพล
-  const { a, p } = arena(); const g0 = gens(a)[0], gi = g0.gen; g0.hp = 0; a.allies.splice(a.allies.indexOf(g0), 1); a.genAt = 0; frame(a); ok(!gens(a).some(u => u.gen === gi), "ขุนพลล้มยังไม่ฟื้น");
-  ok(cast(a, SK.ULT), "ราตรีแห่งขุนพลต้องใช้ได้"); frame(a);
-  ok(a.buff.gnight > 19 && gens(a).length === 5 && gens(a).every(u => u.sc > 1.5), "ขุนพลที่ล้มฟื้นทันที ตัวใหญ่ขึ้น");
-  const m = mob(a, p.x + 3, p.y), g = gens(a)[0]; a.byAlly = true; a.hitU = g; ACT.hit(a, m, 100, 0, 0); const d1 = m.max - m.hp; a.buff.gnight = 0; m.hp = m.max; ACT.hit(a, m, 100, 0, 0); const d0 = m.max - m.hp; a.byAlly = false; a.hitU = null;
-  ok(Math.abs(d1 / d0 - 2) < 0.05, "ราตรี: ขุนพลแรง 2 เท่า"); a.buff.gnight = 20;
-  const kn = gens(a).find(u => ACT.gensOf(a.bag)[u.gen].role === "knight"); a.monsters.length = 0; const ms = [-2, 0, 2].map(dy => mob(a, kn.x + 3, kn.y + dy)); kn.mvT = 0; kn.tm = ms[1]; kn.rt = 2;
-  for (let k = 0; k < 4; k++) frame(a); ok(ms.filter(m => m.hp < m.max).length >= 2, "ราตรี: อัศวินฟันหลายแนว");
-  ACT.leave(a); }
-{ const { a, p } = arena(false); ok(cast(a, SK.ULT) && a.allies.filter(u => u.tgen).length === 2, "ไม่มีขุนพล: เรียกขุนพลชั่วคราว 2 ตน");
-  const m = mob(a, p.x + 3, p.y); for (const u of a.allies) u.mvT = 0; for (let k = 0; k < 30; k++) frame(a); ok(m.hp < m.max, "ขุนพลชั่วคราวใช้ท่าได้"); ACT.leave(a); }
-pass("ราตรีแห่งขุนพล");
+pass("ขุนพล 5 ตน · ผู้พิทักษ์ · ราชันแห่งเงา");
+const dummy = (a, x, y, o) => mob(a, x, y, { dmg: 500, cd: 0, ...o });
+{ // อำนาจผู้ปกครอง: ดึงมาตรึงหน้า ตีเราไม่ได้ รัวดาบ 8 ครั้ง
+  const { a, p } = arena(false), ms = [dummy(a, p.x + 8, p.y), dummy(a, p.x + 6, p.y + 1), dummy(a, p.x + 9, p.y - 1)], far = dummy(a, p.x - 9, p.y);
+  ok(cast(a, at("rauth")), "อำนาจผู้ปกครองต้องใช้ได้"); ok(ms.every(m => Math.hypot(m.x - p.x, m.y - p.y) < 2.6 && m.cc > 1) && Math.hypot(far.x - p.x, far.y - p.y) > 5, "ดึงศัตรูหน้ามาตรึงตรงหน้า");
+  const h0 = p.hp, before = ms.map(m => m.hp); for (let k = 0; k < 36; k++) frame(a); far.x = 999;
+  ok(ms.every((m, k) => before[k] - m.hp > 0), "รัวดาบโดนทุกตัว"); ACT.leave(a); }
+pass("อำนาจผู้ปกครอง");
+{ // ก้าวเงาสังหาร: โผล่หลัง คริ · ฆ่าได้พักเสร็จ
+  const { a, p } = arena(false), m = mob(a, p.x + 6, p.y); ok(cast(a, at("sstab")) && p.x > m.x && m.hp < m.max, "โผล่หลังเป้าแล้วแทง");
+  const w = mob(a, p.x + 3, p.y, { hp: 1, max: 100 }); a.monsters.splice(a.monsters.indexOf(m), 1); cast(a, at("sstab")); ok(!(w.hp > 0), "แทงตาย"); frame(a); frame(a); ok(!(a.pcd[at("sstab")] > 0), "ฆ่าได้ ท่าพักเสร็จทันที"); ACT.leave(a); }
+pass("ก้าวเงาสังหาร");
+{ // พายุกริชเงา: ไปกลับ 2 รอบ · ตราเงา +15%
+  const { a, p } = arena(false), ms = [mob(a, p.x + 4, p.y), mob(a, p.x + 6, p.y + 2)]; ok(cast(a, at("sdagger")) && ms.every(m => m.sdT > a.now), "กริชโดนและติดตรา");
+  const d1 = ms[0].max - ms[0].hp; for (let k = 0; k < 20; k++) frame(a); ok(ms[0].max - ms[0].hp > d1 * 1.6, "กริชกลับมาโดนอีกรอบ");
+  const m = ms[0]; m.hp = m.max; a.ctx = null; ACT.hit(a, m, 1000, 0, 0); const a1 = m.max - m.hp; m.sdT = 0; m.hp = m.max; ACT.hit(a, m, 1000, 0, 0); ok(Math.abs(a1 / (m.max - m.hp) - 1.15) < 0.05, "ตราเงา: รับดาเมจ +15%"); ACT.leave(a); }
+pass("พายุกริชเงา");
+{ // ปลดผนึกราชัน
+  const { a, p } = arena(false), at0 = ACT.heroMods(a, p).atk; ok(cast(a, at("sunseal")) && Math.abs(ACT.heroMods(a, p).atk / at0 - 1.2) < 0.01, "ค่าพลัง +20%");
+  const m = mob(a, p.x + 1, p.y), far = mob(a, p.x + 5, p.y); let n = 0; for (let k = 0; k < 300 && far.hp === far.max; k++) { frame(a, { attack: true }); } ok(far.hp < far.max, "ตีปกติครบ 4 ครั้งปล่อยคลื่นดาบโดนตัวไกล"); ACT.leave(a); }
+pass("ปลดผนึกราชัน");
+{ // ประหารราตรี
+  const { a, p } = arena(false), ox = p.x, oy = p.y, ms = [3, 6, 9, 12].map(d => dummy(a, ox + d, oy + (d % 2))); ok(cast(a, SK.ULT), "ประหารราตรีต้องใช้ได้");
+  const h0 = p.hp; for (let k = 0; k < 40; k++) frame(a); ok(ms.every(m => m.hp < m.max), "ฟันครบทุกตัว"); ok(p.hp >= h0 && Math.hypot(p.x - ox, p.y - oy) < 0.01, "ไม่โดนดาเมจ แล้วกลับจุดเดิม"); ACT.leave(a); }
+{ const { a, p } = arena(false); ok(!cast(a, SK.ULT), "ไม่มีศัตรู ใช้ไม่ได้"); ACT.leave(a); }
+pass("ประหารราตรี");
+{ // ท่าของเราฆ่าได้ ทหารเงาที่ล้มฟื้นทันที
+  const { a, p } = arena(false), src = { sum: "shadow", kind: "orc", name: "เงา", max: 400, dmg: 3, speed: 3, tint: "shadow", lvl0: 1, dead: true, deadAt: a.now }; a.army.push(src);
+  mob(a, p.x + 3, p.y, { hp: 1, max: 100, still: 0 }); cast(a, at("sstab")); frame(a); ok(!src.dead && a.allies.some(u => u.src === src), "ฆ่าด้วยท่า ทหารเงาที่ล้มฟื้น"); ACT.leave(a); }
+pass("ราชันแห่งเงา: ฆ่าแล้วเงาฟื้น");
 { // ผูกเงาได้ศพละ 3 ครั้ง
   const { a, p } = arena(false); a.rand = () => 0.99; const c = { x: p.x + 1, y: p.y, kind: "orc", lvl: 200, max: 100, dmg: 3, t: 99 }; a.corpses.push(c);
   for (let k = 1; k <= 3; k++) { a.rzCd = 0; a.mp = 1e5; frame(a, { raise: true }); ok(c.tries === k && a.corpses.includes(c) === (k < 3), `ครั้งที่ ${k}: ศพ${k < 3 ? "ยังอยู่" : "สลาย"}`); }
   ok(!a.army.length, "ไม่ติดเลยต้องไม่ได้เงา"); a.rand = () => 0.01; const b = { x: p.x + 1, y: p.y, kind: "orc", lvl: 1, max: 100, dmg: 3, t: 99, tries: 2 }; a.corpses.push(b); a.rzCd = 0; frame(a, { raise: true });
   ok(a.army.length === 1 && !a.corpses.includes(b), "ครั้งสุดท้ายติดก็ได้เงา"); ACT.leave(a); }
 pass("ผูกเงาศพละ 3 ครั้ง");
-console.log("ชาวเงา รอบ 4 ราชันขุนพลเงา: ผ่านทั้งหมด ✔");
+console.log("ชาวเงา รอบ 4 ราชันแห่งเงา: ผ่านทั้งหมด ✔");

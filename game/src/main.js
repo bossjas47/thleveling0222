@@ -1206,9 +1206,8 @@ function drawSwordFx() {
   const pl = act.ss && act.ss.pl; if (pl && act.hero) put(fxl.loop("planted"), pl.x, pl.y + 0.15);
   let pz = null; for (const m of act.monsters) if (m.hp > 0 && m.pzT > act.now) { pz = pz || fxl.loop("para"); put(pz, m.x, m.y); }
   for (const u of act.allies) if (u.sbT > act.now && !u.dead) put(fxl.loop("sbuff"), u.x, u.y);   // ทหารที่ได้บัฟสลับวิญญาณ: ไฟวิญญาณม่วง
-  if (act.wear && act.wear.t > act.now) put(fxl.loop("sbuff"), act.hero.x, act.hero.y);           // สวมเงาขุนพล: ไฟเงาท่วมตัวราชัน
-  { const gb = act.buff.gnight > 0, gs = act.gsac && act.gsac.t > act.now;                          // ราตรีแห่งขุนพล: ไฟเงา · บูชาเงา: ไฟตา
-    if (gb || gs) for (const u of act.allies) if ((u.gen !== undefined || u.tgen) && u.hp > 0) { if (gb) put(fxl.loop("sbuff"), u.x, u.y); if (gs) put(fxl.loop("lfury"), u.x, u.y - mHeadT(u) * 0.8); } }
+  if (act.buff.unseal > 0) put(fxl.loop("sbuff"), act.hero.x, act.hero.y);                          // ปลดผนึกราชัน: ไฟเงาท่วมตัว
+  for (const m of act.monsters) if (m.hp > 0 && m.sdT > act.now) put(fxl.loop("lmark"), m.x, m.y - mHeadT(m) - 0.1);   // ตราเงา (พายุกริชเงา)
   if (act.buff.legion > 0) {                                                                     // บัญชาทัพมรณะ: ตรามรณะเหนือเป้า · รอยควันวิญญาณ + ไฟตาของทหารที่บุก
     const T = act.legT; if (T && T.hp > 0) put(fxl.loop("lmark"), T.x, T.y - mHeadT(T) - 0.1);
     const tn = performance.now();

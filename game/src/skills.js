@@ -137,7 +137,7 @@ export const BR_CAT = {
   support: [["mp", "cd"], ["wave", "ward"], ["heal", "mul"]],
 };
 export const CAT_NAME = { blast: "สกิลโจมตี", summon: "สกิลอัญเชิญ", buff: "สกิลเสริมพลัง", control: "สกิลควบคุม", support: "สกิลฟื้นฟู" };
-const T_CAT = { gcmd: "buff", gwear: "buff", gform: "support", gsac: "buff", gnight: "summon", soulspear: "blast", rhand: "control", soulswap: "support", legion: "buff", deathrealm: "summon", none: "buff", raise: "summon", extract: "summon", knight: "summon", pack: "summon", roach: "summon", golem: "summon", firesol: "summon", shspike: "control",
+const T_CAT = { rauth: "control", sstab: "blast", sdagger: "blast", sunseal: "buff", sexec: "blast", soulspear: "blast", rhand: "control", soulswap: "support", legion: "buff", deathrealm: "summon", none: "buff", raise: "summon", extract: "summon", knight: "summon", pack: "summon", roach: "summon", golem: "summon", firesol: "summon", shspike: "control",
   dwing: "control", dboil: "buff", dgold: "support", dheart: "buff", droar: "control",   // ตำราเผ่ามังกร (รอบ 3) · dclaw dsky dtail = สกิลโจมตี
   hunt: "buff", frenzy: "buff", thorns: "buff", scales: "buff", domain: "buff", bridge: "buff", guard: "buff",
   howl: "control", roar: "control", parasite: "control", heal: "support",

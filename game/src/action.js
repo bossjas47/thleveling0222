@@ -420,7 +420,7 @@ export function leaveCave(a) { a.seq.length = 0; a.dim = null;
   for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
   a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0; a.cave = null; a.trial = null;
 }
-export function leave(a) { a.wear = a.gsac = null; if (a.bag) a.bag.dw = 0; if (a.hero && a.wcls) a.hero.cls = a.base; a.wcls = a.base = a.ctx = null; a.seq.length = 0; if (a.cave) leaveCave(a); a.hero = null; a.texts.length = 0; a.allies.length = 0; a.zones.length = 0; a.dim = null; a.hazards.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
+export function leave(a) { if (a.bag) a.bag.dw = 0; if (a.hero && a.wcls) a.hero.cls = a.base; a.wcls = a.base = a.ctx = null; a.seq.length = 0; if (a.cave) leaveCave(a); a.hero = null; a.texts.length = 0; a.allies.length = 0; a.zones.length = 0; a.dim = null; a.hazards.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
 
 function walkable(a, x, y, hero) {
   const w = a.cave || a.sim.world, n = w.n;
@@ -473,7 +473,7 @@ function genSync(a, p) {
     const g = G[i], u = a.allies.find(x => x.gen === i);
     if (u) { const st = genStats(a, g); if (u.max !== st.max) { const f = u.hp / u.max; u.max = st.max; u.hp = Math.max(1, Math.round(st.max * f)); } u.dmg = st.dmg; continue; }
     if (a.genLive && a.genLive[i]) { a.genLive[i] = 0; a.genDown[i] = a.now + GEN_DOWN; say(a, p.x, p.y - 2.2, `ขุนพล${g.name}ล้ม · ฟื้นใน ${GEN_DOWN} วินาที`, "#a89ad8"); }
-    if (a.genDown[i] > a.now || (a.wear && a.wear.i === i)) continue;
+    if (a.genDown[i] > a.now) continue;
     const st = genStats(a, g), an = i * 2.1, x = walkable(a, p.x + Math.cos(an) * 1.6, p.y + Math.sin(an) * 1.6) ? p.x + Math.cos(an) * 1.6 : p.x, y = x === p.x ? p.y : p.y + Math.sin(an) * 1.6;
     const al = addAlly(a, g.kind, `ขุนพล${g.name}`, x, y, st.max, st.dmg, st.speed, 1e9, "shadow"); al.gen = i; al.mvT = 2; if (a.genHp && a.genHp[i] > 0) { al.hp = Math.max(1, Math.round(st.max * Math.min(1, a.genHp[i]))); a.genHp[i] = 0; } (a.genLive ||= {})[i] = 1; evA(a, "soul", x, y, 1.5);
   }
@@ -1231,6 +1231,7 @@ function attack(a) {
     a.bldHint = a.now; say(a, p.x, p.y - 1.6, "ไม่ตีบ้านคนอื่น (สั่งทหาร \"บุก\" ก่อนถ้าจะโจมตี)", "#ffd27a");
   }
   a.combo = (a.combo || 0) + 1;
+  if (tgt && a.buff.unseal > 0) BK.unsealWave(a, K, p, dir);                                          // ปลดผนึกราชัน (ชาวเงา): คลื่นดาบเงาทุกครั้งที่ 4
   let fin = false;                                                                                  // ตีปกติเป็นชุด: จังหวะสุดท้ายแรง กว้าง ผลักศัตรู (ถือสองมือใช้ชุด 6 ของตัวเอง)
   const dw = !a.form && dualOn(a);
   if (!a.form && !dw) { a.ac = a.now - a.acT < BL.COMBO_GAP ? a.ac + 1 : 1; a.acT = a.now; if (a.ac >= BL.comboLen(p.cls)) { a.ac = 0; fin = true; } }

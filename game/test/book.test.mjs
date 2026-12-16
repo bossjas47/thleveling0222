@@ -23,7 +23,7 @@ const TIERS = ["S", "M", "L", "U"];
     ok(SK.slotsOf(n).join() === "0,1,2,3,9,4", `${P.race}: ลำดับช่องในหน้าสกิลผิด (${SK.slotsOf(n)})`);
   }
   for (let n = 4; n < 7; n++) { const P = PATHS[n]; if (P.book) continue; ok(P.skills.length === 4 && !P.ults && !P.book && SK.slotsOf(n).join() === "0,1,2,3,4", `${P.race}: เผ่าที่ยังไม่ได้ตำราใหม่ต้องมี 4 ท่าเดิม`); }
-  ok(PATHS[1].raise.name === "ผูกเงา" && PATHS[1].raise.type === "extract" && PATHS[1].skills[0].type === "gcmd" && PATHS[0].raise.type === "raise" && PATHS[1].ults[0].name === "ราตรีแห่งขุนพล" && PATHS[1].ults[0].type === "gnight", "เปลี่ยนชื่อท่าของชาวเงาไม่ครบ");
+  ok(PATHS[1].raise.name === "ผูกเงา" && PATHS[1].raise.type === "extract" && PATHS[1].skills[0].type === "rauth" && PATHS[0].raise.type === "raise" && PATHS[1].ults[0].name === "ประหารราตรี" && PATHS[1].ults[0].type === "sexec", "เปลี่ยนชื่อท่าของชาวเงาไม่ครบ");
   ok(PATHS[2].form.fury && PATHS[2].form.skills.length === 4 && PATHS[2].form.skills.every(d => d.fu > 0), "ร่างอสูรต้องมี 4 ท่าที่ใช้ความคลั่ง");
   console.log("ข้อมูลตำรา 4 เผ่า: 4 ท่า อัลติ 1 ทาง ขั้นราคาครบ · 3 เผ่าหลังยังเป็น 4 ท่า ✔");
 }

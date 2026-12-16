@@ -31,17 +31,17 @@ export const DRAGON = {
   roar: { r: 35, t: 3, boss: 1.5, pvp: 1.5, beam: { at: 0.35, spin: 2.5, len: 35, w: 2.3, k: 2.4, n: 50 } },                           // กรงเล็บวิญญาณมังกร: ตะปบลงจากฟ้าหลังง้าง 0.45 วิ
   ult: { len: 15, w: 2.6, k: 1.6, n: 3, rise: 0.7, sweep: 1.2, arc: 0.5, land: 2.4, landT: 5, landK: 0.35 },   // มังกรผู้ทำลายสวรรค์: ปรากฏ 0.7 วิ แล้วพ่นกวาดแนวยาว 15 ช่อง 3 รอบ
 };
-// ราชันขุนพลเงา (รอบ 4) · ค่าที่ปรับบ่อยรวมไว้ตรงนี้ (ผลของท่าอยู่ใน book.js)
+// ชาวเงา (รอบ 4 ชุดหลัง · ราชันแห่งเงา): ท่าตีเองทั้งชุด แรงตามค่าพลัง (กายภาพ) · ค่าที่ปรับบ่อยรวมไว้ตรงนี้
 export const SHADOW = {
-  cmd: { r: 16, k: 1.3, t: 4 },                                                         // คำสั่งราชัน: ระยะ · ไม่มีขุนพล ทหารเงาเร็วขึ้น 30% 4 วิ
-  wear: { t: 8, knight: 0.3, pierce: 0.5, len: 3, boom: 0.4, br: 1.8, leech: 0.08, stun: 0.15, guard: 0.4, soldier: 0.5 },   // สวมเงาขุนพล (ทหารธรรมดาได้ผลครึ่งเดียว)
-  form: { t: 5, dr: 0.4, n: 12, r: 16 },                                                // แปรขบวนเงา
-  sac: { r: 8, per: 0.1, max: 1, hero: 0.03, heroMax: 0.3, t: 15, back: 20 },           // บูชาเงา
-  night: { t: 20, sc: 1.8, k: 2, temp: 2 },                                             // ราตรีแห่งขุนพล
-  pas: 0.05,                                                                             // สายเลือดขุนพล: ต่อขุนพล 1 ตนในสนาม
-  guard: { r: 4, nr: 6, t: 4, k: 1.2, wall: 0.3, wr: 6 },                              // ท่าผู้พิทักษ์ · กำแพงเงาตอนราตรี
+  auth: { len: 10, arc: 0.6, n: 3, at: 1.4, hold: 1.2, boss: 0.6, bossPull: 3, hits: 8, gap: 0.15, k: 4 },   // อำนาจผู้ปกครอง: ดึงมาตรึง รัวดาบ 8 ครั้ง รวม 4 เท่า
+  stab: { r: 8, k: 2.5 },                                                                // ก้าวเงาสังหาร: แทงหลังคริแน่นอน · ฆ่าได้พักเสร็จทันที
+  dag: { n: 7, fan: 0.6, len: 8, w: 0.7, k: 1.2, back: 0.45, mark: 6, markK: 1.15 },   // พายุกริชเงา: ไป-กลับ · ตราเงารับดาเมจเพิ่ม
+  seal: { t: 10, atk: 1.2, spd: 1.4, every: 4, len: 6, w: 1, k: 1.5 },                 // ปลดผนึกราชัน
+  exec: { r: 18, n: 8, k: 4, boss: 6, dark: 0.5, gap: 0.14, cross: 4, crossK: 2 },     // ประหารราตรี
+  pas: 0.04,                                                                             // ราชันแห่งเงา: ต่อขุนพล 1 ตนในสนาม
+  guard: { r: 4, nr: 6, t: 4, k: 1.2, wall: 0.3, wr: 6 },                              // ท่าประจำตัวขุนพลผู้พิทักษ์
 };
-const WEAR = SHADOW.wear, GUARD = SHADOW.guard, GEN_PAS = SHADOW.pas, NIGHT_K = SHADOW.night.k;
+const GEN_PAS = SHADOW.pas;
 const BUG = "#9be04a";                                                                     // สีแมลงฝ่ายเรา (ปรสิต ไข่รัง ราชินี)
 const idOf = a => (a.hero && PATHS[a.hero.nation] ? PATHS[a.hero.nation].id : "");
 const dist = (o, q) => Math.hypot(o.x - q.x, o.y - q.y);
@@ -54,7 +54,7 @@ export const inVeil = (a, o) => a.zones.some(z => z.veil && dist(o, z) < z.r);
 const isBug = u => u.kind === "roach" || u.tint === BUG;
 const undead = u => u.tint === "undead" && u.hp > 0;
 const shade = u => u.src && u.src.sum === "shadow" && u.hp > 0;
-const gensIn = a => a.allies.filter(u => (u.gen !== undefined || u.tgen) && u.hp > 0);     // ขุนพลเงาในสนาม (รวมขุนพลชั่วคราวจากราตรีแห่งขุนพล)
+const strPow = (a, K, c) => c.base * K.power(a, c.p, 1) / Math.max(1e-9, K.power(a, c.p, (NAT_PH[c.p.nation] || [1])[0]));   // แรงท่าคิดจากค่าพลัง (กายภาพ) แทนสติปัญญา
 const foesBy = (a, p, r) => a.monsters.filter(m => m.hp > 0 && !m.pyl && dist(m, p) < r).sort((x, y) => dist(x, p) - dist(y, p));
 const bug = (a, K, x, y, life, name) => { const p = a.hero, u = K.addAlly(a, "slime", name || "แมลงกัด", x, y, 40 + p.lvl * 10, 5 + p.lvl * 2 + K.power(a, p) * 0.15, 3.8, life, BUG); return u; };
 const infect = (a, m, t) => { if (live(m)) m.inf = Math.max(m.inf || 0, a.now + t); };
@@ -123,58 +123,47 @@ const CAST = {
     for (const u of a.army) if (u.sum === "undead" && u.dead) u.deadAt = -999;                 // ทหารที่สลายอยู่ฟื้นทันที
     K.say(a, p.x, p.y - 3, "อาณาจักรราชันมรณะ!", "#c9a8ff");
   },
-  /* ---------- ชาวเงา: ราชันขุนพลเงา ---------- */
-  gcmd(a, K, c) {                                       // คำสั่งราชัน: ขุนพลทุกตนก้าวผ่านเงาไปหาเป้า แล้วใช้ท่าประจำตัวทันที · ไม่มีขุนพล: ทหารเงาบุกเป้าเร็วขึ้น
-    const S = K.SHADOW.cmd, p = c.p, t = c.tgt && dist(c.tgt, p) < S.r ? c.tgt : foesBy(a, p, S.r)[0]; if (!t) return c.fail("ไม่มีเป้าหมาย");
-    const gs = gensIn(a);
-    if (!gs.length) { const us = a.allies.filter(u => shade(u) && !u.decoy && dist(u, p) < S.r); if (!us.length) return c.fail("ยังไม่มีขุนพลหรือทหารเงาในสนาม");
-      for (const u of us) { u.tm = t; u.rt = S.t; u.spB = { k: S.k, t: a.now + S.t }; } c.ev("dark", t.x, t.y, 1.6); K.say(a, p.x, p.y - 2.4, "บุก!", "#c9b2ff"); return; }
-    gs.forEach((u, k) => {
-      if (dist(u, t) > 2.5) { const an = Math.atan2(u.y - t.y, u.x - t.x) + (k - (gs.length - 1) / 2) * 0.5, x = t.x + Math.cos(an) * 1.4, y = t.y + Math.sin(an) * 1.4;
-        c.ev("dark", u.x, u.y, 1.2); if (K.walkable(a, x, y)) { u.x = x; u.y = y; } else { u.x = t.x; u.y = t.y; } c.ev("sarrive", u.x, u.y, 0.8); }
-      u.tm = t; u.rt = 2; u.mvT = 0; if (!K.genMove(a, u, t)) u.mvT = 0;
-    });
-    K.say(a, p.x, p.y - 2.4, "คำสั่งราชัน!", "#ffd86a");
+  /* ---------- ชาวเงา: ราชันแห่งเงา (ตีเอง แรงตามค่าพลัง) ---------- */
+  rauth(a, K, c) {                                      // อำนาจผู้ปกครอง: ดึงศัตรูในกรวยหน้ามาตรึงตรงหน้า (ตีเราไม่ได้) แล้วรัวดาบเงา 8 ครั้ง
+    const S = SHADOW.auth, p = c.p, pw = strPow(a, K, c), fs = c.foes(S.len).filter(m => inArc(m, p, c.dir, S.arc)).sort((x, y) => dist(x, p) - dist(y, p)).slice(0, S.n); if (!fs.length) return c.fail("ไม่มีศัตรูอยู่หน้า");
+    const ux = Math.cos(c.dir), uy = Math.sin(c.dir);
+    fs.forEach((m, k) => { const lat = (k - (fs.length - 1) / 2) * 0.9, gx = p.x + ux * S.at - uy * lat, gy = p.y + uy * S.at + ux * lat, boss = K.isBoss(m);
+      if (!m.pvp) { let dx = gx - m.x, dy = gy - m.y; const d = Math.hypot(dx, dy); if (boss && d > S.bossPull) { dx *= S.bossPull / d; dy *= S.bossPull / d; } if (K.walkable(a, m.x + dx, m.y + dy)) { m.x += dx; m.y += dy; } m.cc = Math.max(m.cc || 0, boss ? S.boss : S.hold); m.wind = 0; m.authT = a.now + S.hold; }
+      a.events.push({ type: "slink", x: m.x, y: m.y - 0.6, size: 1, ang: Math.atan2(p.y - m.y, p.x - m.x), o: { len: Math.max(8, dist(m, p) * 16), lite: 1 } }); });
+    for (let k = 0; k < S.hits; k++) a.seq.push({ t: 0.12 + k * S.gap, cx: a.ctx, f: () => { for (const m of fs) { if (!(m.hp > 0)) continue; K.hit(a, m, pw * S.k / S.hits, ux * 0.6, uy * 0.6); if (a.events.length < 60) a.events.push({ type: "slash", x: m.x, y: m.y - 0.5, ang: c.dir + (k % 2 ? 0.9 : -0.9), size: 1.4 }); } } });
+    c.ev("dark", p.x + ux * S.at, p.y + uy * S.at, 1.6); K.say(a, p.x, p.y - 2.6, "อำนาจผู้ปกครอง!", "#c9b2ff");
   },
-  gwear(a, K, c) {                                      // สวมเงาขุนพล: หลอมขุนพลที่ใกล้ที่สุดเข้าร่าง 8 วิ ได้พลังตามบทบาท · ไม่มีขุนพล: สวมทหารเงาธรรมดา (ผลครึ่งเดียว แบบอัศวิน)
-    const S = K.SHADOW.wear, p = c.p; if (a.wear && a.wear.t > a.now) return c.fail("กำลังสวมเงาอยู่");
-    const gs = gensIn(a).filter(u => u.gen !== undefined).sort((x, y) => dist(x, p) - dist(y, p)), u = gs[0] || a.allies.filter(o => shade(o) && !o.decoy).sort((x, y) => dist(x, p) - dist(y, p))[0];
-    if (!u) return c.fail("ยังไม่มีขุนพลหรือทหารเงาในสนาม");
-    a.allies.splice(a.allies.indexOf(u), 1); c.ev("dark", u.x, u.y, 1.2);
-    if (u.gen !== undefined) { const G = K.gensOf(a.bag)[u.gen]; (a.genHp ||= {})[u.gen] = u.hp / u.max; if (a.genLive) a.genLive[u.gen] = 0; a.wear = { i: u.gen, role: G ? G.role : "knight", k: 1, t: a.now + S.t, nm: G ? G.name : "" }; }
-    else { u.src.in = true; u.src.devT = a.now + S.t; a.wear = { i: -1, role: "knight", k: S.soldier, t: a.now + S.t, nm: "" }; }
-    const dx = p.x - u.x, dy = p.y - u.y; a.events.push({ type: "slink", x: u.x, y: u.y - 0.6, size: 1, ang: Math.atan2(dy, dx), o: { len: Math.hypot(dx, dy) * 16 } });
-    c.ev("sarrive", p.x, p.y, 1.2); K.say(a, p.x, p.y - 2.6, `สวมเงา${a.wear.nm ? "ขุนพล" + a.wear.nm : "ทหาร"}!`, "#ffd86a");
-  },
-  gform(a, K, c) {                                      // แปรขบวนเงา: ขุนพล (และทหารเงา 12 ตน) วาร์ปจัดขบวนรอบเป้า ลดดาเมจ 40% 5 วิ · ไม่มีศัตรู: ก้าวผ่านเงากลับเมือง
-    const S = K.SHADOW.form, p = c.p, t = c.tgt && dist(c.tgt, p) < S.r ? c.tgt : foesBy(a, p, S.r)[0];
+  sstab(a, K, c) {                                      // ก้าวเงาสังหาร: โผล่หลังเป้าแล้วแทง คริแน่นอน · ฆ่าได้ท่านี้พักเสร็จทันที · ไม่มีศัตรูรอบตัว: ก้าวผ่านเงาประชาชนกลับเมือง
+    const S = SHADOW.stab, p = c.p, t = c.tgt && dist(c.tgt, p) < S.r ? c.tgt : foesBy(a, p, S.r)[0];
     if (!t) { const r = K.shadeHome(a); if (r === true) return; return c.fail(r || "ไม่มีศัตรูในระยะ"); }
-    const gs = gensIn(a), us = a.allies.filter(u => shade(u) && !u.decoy && u.gen === undefined && !u.tgen && dist(u, p) < 30).sort((x, y) => dist(x, t) - dist(y, t)).slice(0, S.n);
-    if (!gs.length && !us.length) return c.fail("ยังไม่มีขุนพลหรือทหารเงาในสนาม");
-    const d = dist(p, t) || 1, hx = (p.x - t.x) / d, hy = (p.y - t.y) / d, side = [0, 0, 0, 0];    // ทิศจากเป้ามาหาราชัน: หน้า = ฝั่งราชัน
-    const put = (u, x, y) => { if (!K.walkable(a, x, y)) { x = t.x + hx; y = t.y + hy; if (!K.walkable(a, x, y)) { x = t.x; y = t.y; } } if (a.events.length < 50) c.ev("dark", u.x, u.y, 1); u.x = x; u.y = y; u.frmT = a.now + S.t; u.tm = t; u.rt = 2; if (a.events.length < 50) c.ev("sarrive", x, y, 0.7); };
-    for (const u of gs) { const rl = u.tgen || (K.gensOf(a.bag)[u.gen] || {}).role || "knight", j = { guard: 0, knight: 0, mage: 1, beast: 2 }[rl], n = side[j]++, lat = ((n & 1) ? -1 : 1) * Math.ceil(n / 2) * 1.2;
-      if (j === 0) put(u, t.x + hx * 1.5 - hy * lat, t.y + hy * 1.5 + hx * lat);                  // ผู้พิทักษ์ อัศวิน: ยืนหน้า
-      else if (j === 1) put(u, t.x + hx * 5 - hy * lat, t.y + hy * 5 + hx * lat);                  // จอมเวท: ยืนหลัง
-      else { const sd = n & 1 ? -1 : 1; put(u, t.x - hy * 1.8 * sd - hx * 0.6 * Math.ceil((n + 1) / 2), t.y + hx * 1.8 * sd - hy * 0.6 * Math.ceil((n + 1) / 2)); } }   // อสูร: อ้อมข้าง
-    us.forEach((u, k) => { const an = Math.atan2(hy, hx) + Math.PI * (0.35 + 1.3 * (k + 0.5) / us.length); put(u, t.x + Math.cos(an) * 1.4, t.y + Math.sin(an) * 1.4); });   // ทหารธรรมดา: ล้อมด้านหลังเป้า
-    c.ev("dark", t.x, t.y, 2.4); K.say(a, p.x, p.y - 2.4, "แปรขบวน!", "#c9b2ff");
+    const d = dist(t, p) || 1, ux = (t.x - p.x) / d, uy = (t.y - p.y) / d; c.ev("dark", p.x, p.y, 1.2);
+    let x = t.x + ux * 1, y = t.y + uy * 1; if (!K.walkable(a, x, y)) { x = t.x - ux * 0.8; y = t.y - uy * 0.8; } if (K.walkable(a, x, y)) { p.x = x; p.y = y; } if (a.onWarp) a.onWarp();
+    a.face.x = -ux; a.face.y = -uy; c.ev("sarrive", p.x, p.y, 0.8);
+    const sv = a.ctx; a.ctx = { ...(sv || {}), crit: 1 }; K.hit(a, t, strPow(a, K, c) * S.k, -ux * 3, -uy * 3); a.ctx = sv;
+    a.events.push({ type: "slash", x: t.x, y: t.y - 0.5, ang: Math.atan2(-uy, -ux), size: 2 });
+    if (!(t.hp > 0)) { const i = c.i; a.seq.push({ t: 0.02, cx: null, f: () => { a.pcd[i] = 0; } }); K.say(a, p.x, p.y - 2.4, "สังหาร! ก้าวต่อได้", "#ffd86a"); } else K.say(a, p.x, p.y - 2.4, "ก้าวเงาสังหาร", "#c9b2ff");
   },
-  gsac(a, K, c) {                                       // บูชาเงา: สลายทหารเงาธรรมดารอบตัว ขุนพลแรงขึ้น 10%/ตน (สูงสุด 100%) ราชัน 3%/ตน (สูงสุด 30%) 15 วิ ขุนพลฟื้นเลือดเต็ม · ทหารกลับมาเองใน 20 วิ
-    const S = K.SHADOW.sac, p = c.p, us = a.allies.filter(u => shade(u) && !u.decoy && u.gen === undefined && !u.tgen && dist(u, p) < S.r); if (!us.length) return c.fail("ไม่มีทหารเงารอบตัว");
-    const gs = gensIn(a), to = gs[0] || p;
-    us.forEach((u, k) => { a.allies.splice(a.allies.indexOf(u), 1); u.src.in = true; u.src.devT = a.now + S.back; if (k < 10) { const q = gs.length ? gs[k % gs.length] : p, dx = q.x - u.x, dy = q.y - u.y; a.events.push({ type: "slink", x: u.x, y: u.y - 0.5, size: 1, ang: Math.atan2(dy, dx), o: { len: Math.hypot(dx, dy) * 16, lite: 1 } }); c.ev("soul", u.x, u.y, 1); } });
-    a.gsac = { k: Math.min(S.max, S.per * us.length), h: Math.min(S.heroMax, S.hero * us.length), t: a.now + S.t, n: us.length };
-    for (const u of gs) { u.hp = u.max; c.ev("sarrive", u.x, u.y, 1); }
-    c.ev("dark", to.x, to.y, 2); K.say(a, p.x, p.y - 2.6, `บูชาเงา ${us.length} ตน · ขุนพล +${Math.round(a.gsac.k * 100)}%`, "#ffd86a");
+  sdagger(a, K, c) {                                    // พายุกริชเงา: กริช 7 เล่มเป็นพัด แล้วดึงกลับทะลุศัตรูอีกรอบ · ตัวที่โดนติดตราเงารับดาเมจเพิ่ม 15%
+    const S = SHADOW.dag, p = c.p, pw = strPow(a, K, c), ox = p.x, oy = p.y, got = new Set();
+    for (let k = 0; k < S.n; k++) { const an = c.dir + (k / (S.n - 1) - 0.5) * 2 * S.fan, ux = Math.cos(an), uy = Math.sin(an);
+      for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl || got.has(m)) continue; const rx = m.x - ox, ry = m.y - oy, u = rx * ux + ry * uy; if (u < 0 || u > S.len) continue; if (Math.abs(rx * uy - ry * ux) < S.w + (m.r || 0.3)) got.add(m); }
+      a.events.push({ type: "sspear", x: ox + ux * 0.6, y: oy + uy * 0.6 - 0.8, size: 0.5, ang: an, o: { len: S.len * 16 } }); }
+    const fs = [...got]; for (const m of fs) { K.hit(a, m, pw * S.k, 0, 0); m.sdT = a.now + S.mark; }
+    a.seq.push({ t: S.back, cx: a.ctx, f: () => { const P = a.hero; if (!P) return; for (const m of fs) if (m.hp > 0) { K.hit(a, m, pw * S.k, (P.x - m.x) * 0.3, (P.y - m.y) * 0.3); a.events.push({ type: "slash", x: m.x, y: m.y - 0.5, ang: Math.atan2(P.y - m.y, P.x - m.x), size: 1.2 }); } } });
+    K.say(a, p.x, p.y - 2.4, fs.length ? `พายุกริชเงา · ${fs.length} ตัว` : "พายุกริชเงา", "#c9b2ff");
   },
-  gnight(a, K, c) {                                     // ราตรีแห่งขุนพล: 20 วิ ขุนพลที่ล้มฟื้นทันที ตัวใหญ่ แรง 2 เท่า ท่าประจำตัวอัปเกรด · ไม่มีขุนพลสักตน: เรียกขุนพลเงาชั่วคราว 2 ตน
-    const S = K.SHADOW.night, p = c.p; a.buff.gnight = S.t; a.genDown = {}; a.genAt = 0; K.genSync(a, p);
-    if (!K.gensOf(a.bag).length) { const mh = K.maxHp(a, p), pw = K.power(a, p);
-      for (const [k, kind, role, nm] of [[0, "abyssknight", "knight", "อัศวิน"], [1, "archmage", "mage", "จอมเวท"]].slice(0, S.temp)) { const an = c.dir + (k ? 1 : -1) * 1.3, x = p.x + Math.cos(an) * 2, y = p.y + Math.sin(an) * 2, ok = K.walkable(a, x, y);
-        const u = K.addAlly(a, MONSTERS[kind] ? kind : "skeleton", `ขุนพลเงา${nm}`, ok ? x : p.x, ok ? y : p.y, Math.round(mh * 2), pw * 1.2, 4, S.t, "shadow"); u.tgen = role; u.mvT = 0; } }
-    for (const u of gensIn(a)) { u.hp = u.max; u.mvT = 0; u.sc = S.sc; c.ev("sarrive", u.x, u.y, 1.6); }
-    a.events.push({ type: "lroar", x: p.x, y: p.y, size: 2, o: { r: 120 } }); c.ev("dark", p.x, p.y, 6); K.say(a, p.x, p.y - 3, "ราตรีแห่งขุนพล!", "#ffd86a");
+  sunseal(a, K, c) {                                    // ปลดผนึกราชัน: 10 วิ ค่าพลัง +20% ตีเร็วขึ้น 40% · ตีปกติทุกครั้งที่ 4 ปล่อยคลื่นดาบเงา (unsealWave)
+    const p = c.p; a.buff.unseal = SHADOW.seal.t; a.usN = 0; a.usP = strPow(a, K, c); c.ev("sarrive", p.x, p.y, 1.4); c.ev("dark", p.x, p.y, 2.5); K.say(a, p.x, p.y - 2.8, "ปลดผนึกราชัน!", "#ffd86a");
+  },
+  sexec(a, K, c) {                                      // ประหารราตรี: จอมืด แล้ววาบฟันศัตรูทีละตัว (สูงสุด 8 ในรัศมี 18) · กลับจุดเดิมฟันกากบาท · ระหว่างร่ายไม่โดนดาเมจ
+    const S = SHADOW.exec, p = c.p, fs = foesBy(a, p, S.r).slice(0, S.n); if (!fs.length) return c.fail("ไม่มีศัตรูในระยะ");
+    const pw = strPow(a, K, c), ox = p.x, oy = p.y, T = S.dark + fs.length * S.gap + 0.25; a.buff.sexec = T + 0.2;
+    a.events.push({ type: "lroar", x: ox, y: oy, size: 2, o: { r: 120 } }); c.ev("dark", ox, oy, 6); K.say(a, ox, oy - 3, "ประหารราตรี!", "#ffd86a");
+    fs.forEach((m, k) => a.seq.push({ t: S.dark + k * S.gap, cx: a.ctx, f: () => { const P = a.hero; if (!P || !(m.hp > 0)) return; const d = dist(m, P) || 1, ux = (m.x - P.x) / d, uy = (m.y - P.y) / d, x = m.x + ux * 0.9, y = m.y + uy * 0.9;
+      a.events.push({ type: "slink", x: P.x, y: P.y - 0.6, size: 1, ang: Math.atan2(uy, ux), o: { len: d * 16, lite: 1 } }); if (K.walkable(a, x, y)) { P.x = x; P.y = y; }
+      K.hit(a, m, pw * (K.isBoss(m) ? S.boss : S.k), ux * 2, uy * 2); a.events.push({ type: "slash", x: m.x, y: m.y - 0.5, ang: Math.atan2(uy, ux), size: 2.4 }); } }));
+    a.seq.push({ t: T, cx: a.ctx, f: () => { const P = a.hero; if (!P) return; P.x = ox; P.y = oy; if (a.onWarp) a.onWarp(); K.sweep(a, ox, oy, S.cross, pw * S.crossK);
+      for (const an of [0.785, -0.785]) a.events.push({ type: "slash", x: ox, y: oy - 0.5, ang: an, size: 4 }); a.events.push({ type: "sboom", x: ox, y: oy, size: 1.6 }); } });
   },
   boneboom(a, K, c) {                                   // ระเบิดศพตอนไม่มีศพ: สั่งทหารกระดูกที่ใกล้ที่สุดระเบิดตัวเอง แรง 2 เท่า
     const p = c.p, u = a.allies.filter(u => undead(u) && dist(u, p) < 7).sort((x, y) => dist(x, p) - dist(y, p))[0]; if (!u) return c.fail("ไม่มีศพหรือทหารกระดูกให้ระเบิด");
@@ -597,9 +586,7 @@ const RACE = {
   shadow: {
     tick(a, K, p, dt) {
       a.crown = isNight(clock(a.sim.t).hour) || inVeil(a, p);                 // มงกุฎเงา: กลางคืนหรือในม่านราตรี
-      let n = 0; const nt = a.buff.gnight > 0; for (const u of a.allies) if (u.gen !== undefined || u.tgen) { if (u.hp > 0 && u.gen !== undefined) n++; u.sc = nt ? K.SHADOW.night.sc : undefined; } a.genN = n;   // ขุนพลในสนาม (สายเลือดขุนพล) · ร่างใหญ่ตอนราตรี
-      if (a.wear && !(a.wear.t > a.now)) { a.wear = null; a.genAt = 0; if (a.events.length < 60) a.events.push({ type: "sarrive", x: p.x, y: p.y, size: 1 }); K.say(a, p.x, p.y - 2.4, "เงาขุนพลออกจากร่าง", "#b9a8ff"); }
-      if (a.gsac && !(a.gsac.t > a.now)) a.gsac = null;
+      let n = 0; for (const u of a.allies) if (u.gen !== undefined && u.hp > 0) n++; a.genN = n;   // ขุนพลในสนาม (ราชันแห่งเงา)
       if (a.crown) { const mx = manaMax(a.bag, p.lvl); a.mp = Math.min(mx, a.mp + (a.mpCalm ? calmRegen(a.bag, p.lvl) : manaRegen(a.bag, p.lvl)) * 0.5 * dt); }   // ฟื้นมานาเร็วขึ้น 50%
       a.devCk = (a.devCk || 0) - dt; if (a.devCk > 0) return; a.devCk = 0.5;
       a.army.forEach((u, k) => { if (!u.devT || a.now < u.devT) return; u.devT = 0; if (!u.in || u.dead) return; u.in = false;     // เงาที่ถูกกลืนหรือสลายเป็นพายุกลับมาเอง
@@ -607,23 +594,20 @@ const RACE = {
     },
     mods(a, p, m) {
       if (a.crown) m.skill *= 1.1;
-      const n = a.genN || 0, sac = a.gsac && a.gsac.t > a.now ? a.gsac.h : 0, k = (1 + GEN_PAS * n) * (1 + sac); m.skill *= k; m.atk *= k;   // สายเลือดขุนพล · บูชาเงา
-      if (a.wear && a.wear.t > a.now && a.wear.role === "guard") m.taken *= 1 - WEAR.guard * a.wear.k;        // สวมเงาผู้พิทักษ์
-      if (a.gwallT > a.now && a.gwallU && a.gwallU.hp > 0 && dist(a.gwallU, p) < GUARD.wr) m.taken *= 1 - GUARD.wall;   // กำแพงเงา (ผู้พิทักษ์ตอนราตรีแห่งขุนพล)
+      m.atk *= 1 + GEN_PAS * (a.genN || 0);                                                            // ราชันแห่งเงา: ขุนพลในสนามตนละ +4% ค่าพลัง
+      if (a.buff.unseal > 0) { m.atk *= SHADOW.seal.atk; m.atkSpd *= SHADOW.seal.spd; }                     // ปลดผนึกราชัน
+      if (a.buff.sexec > 0) m.taken = 0;                                                                     // ประหารราตรี: ไม่โดนดาเมจระหว่างร่าย
     },
     allySpd: (a, u) => (a.crown && u.tint === "shadow" ? 1.15 : 1),
     hit(a, K, m, dmg) {
-      if (a.proc) return dmg;
-      if (a.byAlly) { const u = a.hitU; if (inVeil(a, m)) dmg *= 1.3; if (u && (u.gen !== undefined || u.tgen)) { if (a.gsac && a.gsac.t > a.now) dmg *= 1 + a.gsac.k; if (a.buff.gnight > 0) dmg *= NIGHT_K; } return dmg; }
-      const W = a.wear; if (!W || !(W.t > a.now) || !(m.hp > 0)) return dmg;                                   // สวมเงาขุนพล: ผลต่อการตีของราชัน
-      const p = a.hero, k = W.k, proc = (o, d) => { const sv = [a.proc, a.byAlly, a.hitU]; a.proc = true; a.byAlly = false; a.hitU = null; K.hit(a, o, d, 0, 0); [a.proc, a.byAlly, a.hitU] = sv; };
-      if (W.role === "knight") { dmg *= 1 + WEAR.knight * k; const q = dist(m, p) || 1, ux = (m.x - p.x) / q, uy = (m.y - p.y) / q;     // ฟันทะลุแนว 3 ช่องหลังเป้า
-        for (const o of a.monsters) { if (o === m || !live(o)) continue; const rx = o.x - m.x, ry = o.y - m.y, t = rx * ux + ry * uy; if (t > 0 && t < WEAR.len && Math.abs(rx * uy - ry * ux) < 0.9) proc(o, dmg * WEAR.pierce); } }
-      else if (W.role === "mage") { if (!(a.wearBoom > a.now)) { a.wearBoom = a.now + 0.25; for (const o of a.monsters) if (o !== m && live(o) && dist(o, m) < WEAR.br) proc(o, dmg * WEAR.boom * k); if (a.events.length < 50) a.events.push({ type: "dark", x: m.x, y: m.y, size: WEAR.br }); } }   // ตีแล้วระเบิดเป็นวง
-      else if (W.role === "beast") { const mh = K.maxHp(a, p); p.hp = Math.min(mh, p.hp + dmg * WEAR.leech * k); if (!m.pvp && a.rand() < WEAR.stun * k) { m.cc = Math.max(m.cc || 0, K.isBoss(m) ? 0.4 : 1); m.wind = 0; } }   // ดูดเลือด มีโอกาสมึน
-      return dmg;
+      if (m.sdT > a.now) dmg *= SHADOW.dag.markK;                                                          // ตราเงา (พายุกริชเงา)
+      return a.byAlly && !a.proc && inVeil(a, m) ? dmg * 1.3 : dmg;                                        // ทหารเงาที่สู้อยู่ในม่านราตรีแรงขึ้น 30%
     },
-    kill(a) { if (a.byAlly) mana(a, 0.01); },                                // เงากลืนกิน: ทหารเงาฆ่าศัตรูคืนมานา 1%
+    kill(a, K, m) {
+      if (a.byAlly) { mana(a, 0.01); return; }                                // เงากลืนกิน: ทหารเงาฆ่าศัตรูคืนมานา 1%
+      if (!a.ctx || a.proc) return; const u = a.army.find(o => o.sum === "shadow" && o.dead), p = a.hero; if (!u || !p) return;   // ราชันแห่งเงา: ท่าของเราฆ่าได้ ทหารเงาที่ล้มอยู่ฟื้นทันที 1 ตน
+      u.dead = false; u.deadAt = undefined; if (u.in) return; const al = K.fieldUnit(a, u, m.x, m.y); if (a.events.length < 60) a.events.push({ type: "sarrive", x: al.x, y: al.y, size: 0.8 });
+    },
   },
   beast: {
     tick(a, K, p, dt) {
@@ -846,3 +830,11 @@ export function onCast(a, K, i, def) { const R = raceOf(a), S = sigOf(a); if (R 
 // ท่าในตำราและอัลติไม่ใช้มานาตอนนี้ไหม (หลอมละลาย) · ข้อความต่อท้ายหลอดมานาบนจอ (ความร้อน)
 export const freeCast = a => { const R = raceOf(a); return !!(R && R.free && R.free(a)); };
 export const hud = a => { const R = raceOf(a), S = sigOf(a); return (R && R.hud ? R.hud(a) : "") + (S && S.hud ? S.hud(a) : ""); };
+
+// ปลดผนึกราชัน: ตีปกติทุกครั้งที่ 4 ปล่อยคลื่นดาบเงาตัดแนวหน้า (action.js เรียกจากการตีปกติ)
+export function unsealWave(a, K, p, dir) {
+  if (!(a.buff.unseal > 0) || idOf(a) !== "shadow") return; a.usN = (a.usN || 0) + 1; if (a.usN % SHADOW.seal.every) return;
+  const S = SHADOW.seal, ux = Math.cos(dir), uy = Math.sin(dir), sv = [a.ctx, a.proc]; a.ctx = null; a.proc = true;
+  for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl) continue; const rx = m.x - p.x, ry = m.y - p.y, t = rx * ux + ry * uy; if (t < 0 || t > S.len) continue; if (Math.abs(rx * uy - ry * ux) < S.w + (m.r || 0.3)) K.hit(a, m, (a.usP || K.power(a, p, 1)) * S.k, ux * 2, uy * 2); }
+  [a.ctx, a.proc] = sv; a.events.push({ type: "slash", x: p.x + ux * 2.5, y: p.y + uy * 2.5 - 0.5, ang: dir, size: 3.2 }); a.events.push({ type: "sspear", x: p.x + ux * 0.6, y: p.y + uy * 0.6 - 0.8, size: 0.8, ang: dir, o: { len: S.len * 16 } });
+}
