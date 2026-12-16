@@ -1,11 +1,12 @@
 // กำแพงเมืองอัตโนมัติ: เปิด/ปิด · วางเป็นแนวรอบเมือง · ประตูกลางด้าน · ซ่อมเอง · เมืองโตแล้วขยายแนว · AI ระดับ 3 เปิดเอง
 import { createSim, step, command, inTerritory } from "../src/sim.js";
 import { generateWorld } from "../src/world.js";
+import { peril } from "../src/peril.js";
 import { CFG } from "../src/config.js";
 import { WALL, wallOn, wallState, wallWant, ring, wallMax } from "../src/wall.js";
 let fails = 0; const ok = (c, t) => { if (!c) { fails++; console.log("FAIL", t); } };
 const W = generateWorld(), orig = Uint8Array.from(W.tile);
-const fresh = () => { W.tile.set(orig); const s = createSim(W); for (let i = 0; i < 2 * CFG.DAY; i++) step(s); return s; };
+const fresh = () => { W.tile.set(orig); const s = createSim(W); peril(s).nextGate = 1e15; for (let i = 0; i < 2 * CFG.DAY; i++) step(s); return s; };      // ปิดเกต: เกตแตกฆ่าช่างสร้างกำแพงจนเทสวัดอะไรไม่ได้
 const nid = 2;
 const fences = (s, auto) => s.buildings.filter(b => b.nation === nid && !b.gone && (b.kind === "palisade" || b.kind === "gate") && (!auto || b.auto));
 // คนทั้งเมืองช่วยสร้าง: เร่งให้ไซต์รั้วเสร็จ

@@ -191,7 +191,7 @@ function landing(stopAt) {
   ok(shipsOf(s, A).filter(q => q.kind === "warship").length === 1, "AI ไม่ต่อเรือรบเกิน 1 ลำ");
   // B ล้อมรั้ว แล้ว A แค้น B
   const bx = b.cx + 3, by = b.cy + 3; let fence = null;
-  for (let r = 3; r < 14 && !fence; r++) for (let d = -r; d <= r && !fence; d++) { rich(b); if (command(s, { type: "build", nation: B, kind: "palisade", x: b.cx + d, y: b.cy + r }).ok) { fence = s.buildings[s.buildings.length - 1]; fence.type = "palisade"; fence.progress = 0; } }
+  for (let r = 3; r < 14 && !fence; r++) for (let d = -r; d <= r && !fence; d++) for (const [fx, fy] of [[d, r], [d, -r], [r, d], [-r, d]]) { if (fence) break; rich(b); if (command(s, { type: "build", nation: B, kind: "palisade", x: b.cx + fx, y: b.cy + fy }).ok) { fence = s.buildings[s.buildings.length - 1]; fence.type = "palisade"; fence.progress = 0; } }
   ok(fence, "B มีรั้ว");
   relate(s, A, B, -70 - relOf(s, A, B)); let sea = false, landArmy = false;
   run(s, 14 * DAY, () => { feedAI(); b.online = true; if (relOf(s, A, B) > -60) relate(s, A, B, -70 - relOf(s, A, B)); if (ws.task && ws.task.k === "land") sea = true; if (s.beasts.some(q => q.from === A && q.ship === undefined && !q.cat)) landArmy = true; return sea && ws.st === "land"; });

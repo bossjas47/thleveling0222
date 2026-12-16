@@ -19,6 +19,7 @@ import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand } from "./region.js";
 import { grand, stepGrand, dailyGrand, grandCommand } from "./grand.js";
 import { peril, stepPeril, dailyPeril, perilCommand, emOpen } from "./peril.js";
+import { stepMeteor, meteorCommand } from "./meteor.js";
 import { dailySiege, siegeCommand } from "./siege.js";
 import { stepCivic, dailyCivic, civicCommand, civicWalk } from "./civic.js";
 import { wound as woundP } from "./war.js";
@@ -76,6 +77,10 @@ const hyp = (x, y) => Math.sqrt(x * x + y * y);   // ไม่ใช้ Math.hyp
 export function createSim(world, opt = {}) {
   const n = world.n;
   if (!world.base) world.base = world.tile.slice();     // ชนิดพื้นตอนสร้างโลก ใช้ตอนเริ่มฤดูกาลใหม่
+  if (!world.land) {                                   // สรุปค่าพื้นที่ระบบเมืองใช้เป็นไบต์เดียว (bit1 = ตั้งเมืองได้ · bit2 = ชื้นปลูกป่าได้ · bit4 = ชื้นมาก) เซิร์ฟเวอร์จะได้ทิ้งตาราง elev/temp/moist ไปประหยัดหน่วยความจำ
+    const L = world.land = new Uint8Array(n * n), E = world.elev, H = world.temp, M = world.moist;
+    for (let i = 0; i < n * n; i++) L[i] = (E[i] > CFG.SEA + 0.02 && E[i] < 0.62 && H[i] > 0.24 ? 1 : 0) | (M[i] > 0.3 ? 2 : 0) | (M[i] > 0.5 ? 4 : 0);
+  }
   const s = {
     world, t: opt.t || 6 * 60, rng: opt.rng || world.seed ^ 0x51f15e, nextId: opt.nextId || 1,
     people: [], buildings: [], nations: [], log: [], dirty: [], events: [], news: [], beasts: [],
@@ -116,7 +121,7 @@ export function awaken(s, nat) {
   const woods = (cx, cy) => { let c = 0; for (let y = cy - 15; y <= cy + 15; y += 3) for (let x = cx - 15; x <= cx + 15; x += 3) if (w.tile[y * n + x] === T.FOREST) c++; return c; };
   for (const gap of [330, 280, 230, 180, 130, 90, 60, 0]) {          // เมืองผู้เล่นเกิดห่างกันให้มากที่สุดเท่าที่แผ่นดินเอื้อ และต้องมีป่าใกล้พอให้ตัดไม้
     for (let y = 40; y < n - 40; y += 5) for (let x = 40; x < n - 40; x += 5) {
-      const i = y * n + x; if (!(w.elev[i] > SEA + 0.02 && w.elev[i] < 0.62 && w.temp[i] > 0.24) || !ok(x, y) || (gap > 0 && woods(x, y) < 8)) continue;
+      const i = y * n + x; if (!(w.land[i] & 1) || !ok(x, y) || (gap > 0 && woods(x, y) < 8)) continue;
       if (awake.some(o => hyp(o.cx - x, o.cy - y) < gap) || marks.some(m => hyp(m.x - x, m.y - y) < 14)) continue;
       cand.push(i);
     }
@@ -475,13 +480,13 @@ function buildJob(s, p, nat, forced) {
     if (i >= 0) { nat.wood -= BUILD.camp.wood; nat.gold -= BUILD.camp.gold; sites = [startSite(s, nat, "camp", i % n, (i / n) | 0)]; }
   }
   if (!sites.length && !wishWait && nat.autoBuild && !(nat.bjNo > s.t) && steward(nat) && nat.pop >= 9) {            // AI ดูแลเมือง: สร้างสิ่งที่จำเป็นถัดไปเอง (ข้ามชนิดที่ผู้เล่นห้าม)
-    const want = nextBuild(s, nat, k => bflag(nat, k) < 0), def = want && BUILD[want], keep = nat.player ? 30 : 20;
+    const want = nextBuild(s, nat, k => bflag(nat, k) < 0 || (nat.noSpot && nat.noSpot[k] > s.t)), def = want && BUILD[want], keep = nat.player ? 30 : 20;
     if (def && ((nat.wood >= def.wood + keep && nat.stone >= (def.stone || 0) && nat.gold >= (def.gold || 0) + (nat.player && def.gold ? 40 : 0)) || aiCanBuy(nat, def))) {     // ไม้/หินไม่พอแต่ทองเหลือเฟือ: ซื้อส่วนที่ขาด
       const i = autoSpot(s, nat, want);
       if (i >= 0) { if (lacks(nat, def)) buyShort(nat, def); pay(nat, def); sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; }
       else if (want === "port") nat.noPort = true;   // ไม่มีชายฝั่งในเขตแดน เลิกหา
       else if (want === "shipyard") nat.noYard = true;
-      else nat.bjNo = s.t + 20;                      // หาที่วางไม่เจอ: พัก 20 นาทีเกมก่อนหาใหม่
+      else { nat.bjNo = s.t + 20; (nat.noSpot = nat.noSpot || {})[want] = s.t + 2 * CFG.DAY; }   // หาที่วางไม่เจอ: ข้ามชนิดนี้ 2 วัน ไม่ให้ขวางชนิดถัดไป: พัก 20 นาทีเกมก่อนหาใหม่
     }
   }
   if (!sites.length || (!forced && nat.jc.build >= sites.length * [1, 2, 4][prioOf(nat, "build")])) return false;      // คนต่อไซต์ตามความสำคัญงานก่อสร้าง
@@ -787,7 +792,7 @@ function daily(s) {
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
   for (let k = 0; k < 300; k++) {
     const x = 1 + Math.floor(rand(s) * (n - 2)), y = 1 + Math.floor(rand(s) * (n - 2)), i = y * n + x;
-    if (tile[i] !== T.GRASS || s.bgrid[i] >= 0 || s.world.moist[i] <= 0.5) continue;
+    if (tile[i] !== T.GRASS || s.bgrid[i] >= 0 || !(s.world.land[i] & 4)) continue;
     if (tile[i - 1] === T.FOREST || tile[i + 1] === T.FOREST || tile[i - n] === T.FOREST || tile[i + n] === T.FOREST) {
       tile[i] = T.FOREST; s.forestHp[i] = CFG.FOREST_HP; s.dirty.push(i);
     }
@@ -837,7 +842,7 @@ export function step(s) {
   if (s.t % NAVAL.every === 0) stepNavy(s, API);     // เรือ (naval.js)      // โรคระบาดรายคน (plague.js)
   if (s.t % 20 === 0) stepFauna(s);
   if (s.t % 30 === 0) stepArmy(s);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepHunters(s, API); stepGrand(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepMeteor(s, API); stepHunters(s, API); stepGrand(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -1097,7 +1102,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return armyCommand(s, nat, cmd, API) || navalCommand(s, nat, cmd, API) || hunterCommand(s, nat, cmd, API) || runeCommand(s, nat, cmd) || seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || requestCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return armyCommand(s, nat, cmd, API) || meteorCommand(s, nat, cmd, API) || navalCommand(s, nat, cmd, API) || hunterCommand(s, nat, cmd, API) || runeCommand(s, nat, cmd) || seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || requestCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 const BEAST_EL = { fire: 1, frost: 1, venom: 1, shock: 1, dark: 1 };

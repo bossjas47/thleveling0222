@@ -73,5 +73,5 @@ export function dailyForest(s, api) {
 /** ที่ปลูกต้นกล้าใกล้ p: แถวนอกเขตแดนก่อน (ไม่แย่งที่สร้างเมือง) · -1 = ไม่มี */
 export function plantSpot(s, nat, ringSearch) {
   const T0 = terr(nat);
-  return ringSearch(s, nat.cx, nat.cy, T0 + 1, T0 + FOREST.reach, (i, x, y) => (x + y) % 2 === 0 && plantable(s, i) && s.world.moist[i] > 0.3);
+  return ringSearch(s, nat.cx, nat.cy, T0 + 1, T0 + FOREST.reach, (i, x, y) => (x + y) % 2 === 0 && plantable(s, i) && (s.world.land[i] & 2));
 }

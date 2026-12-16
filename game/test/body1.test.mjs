@@ -6,7 +6,9 @@ import { createSim } from "../src/sim.js";
 import { generateWorld } from "../src/world.js";
 let fails = 0; const ok = (c, t) => { if (!c) { fails++; console.log("FAIL", t); } };
 const s = createSim(generateWorld()), inp = (o = {}) => ({ mx: 0, my: 0, attack: false, skill: false, potion: false, path: -1, ...o });
-const mk = (fat = true) => { const a = ACT.createAction(s); const p = s.people.find(q => q.alive && q.nation === 5); p.cls = "sword"; p.lvl = 30; p.xp = 0; a.onSlay = () => {}; ACT.enter(a, p); a.fat = fat; a.monsters.length = 0; return a; };
+const mk = (fat = true) => { const a = ACT.createAction(s); const p = s.people.find(q => q.alive && q.nation === 5); p.cls = "sword"; p.lvl = 30; p.xp = 0; a.onSlay = () => {}; ACT.enter(a, p); { const n = s.world.n, T = s.world.tile, open = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 24; dx++) { const t = T[(y + dy) * n + x + dx]; if (!(t >= 2 && t <= 8)) return false; } return true; };   // ยืนบนพื้นโล่ง (เดินขวาได้ 24 ช่อง) ไม่ขึ้นกับแผนที่
+    for (let r = 0, done = false; r < 200 && !done; r += 3) for (let k = 0; k < 24 && !done; k++) { const x = Math.round(p.x + Math.cos(k * 0.2618) * r), y = Math.round(p.y + Math.sin(k * 0.2618) * r); if (open(x, y)) { p.x = x + 0.5; p.y = y + 0.5; done = true; } } }
+  a.fat = fat; a.monsters.length = 0; return a; };
 // ค่าใช้และพละกำลัง
 { const bag = { h: { st: { str: 0 } } }; ok(BD.fatCost(bag, "atk") === 4 / 3 && BD.fatCost(bag, "dash") === 3, "ค่าใช้พื้นฐาน"); bag.h.st.str = 100; ok(Math.abs(BD.fatCost(bag, "dash") - 2.4) < 1e-9, "พละกำลัง 100 ลด 20%"); bag.h.st.str = 999; ok(BD.fatCost(bag, "dash") === 1.5, "ลดสูงสุด 50%"); }
 // ตีแล้วหลอดลด · หมดแล้วตีช้าลงครึ่ง · ยืนนิ่ง 1 วิแล้วฟื้น 25/วิ

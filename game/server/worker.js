@@ -5,6 +5,8 @@ import { DurableObject } from "cloudflare:workers";
 import STATIC from "./static.gen.js";
 import { CFG, NATIONS, CLASSES, ANT_AT } from "../src/config.js";
 import { generateWorld } from "../src/world.js";
+import { wsNear, wsById, WS_USE, WS_CD } from "../src/waystone.js";
+import { meteors, MET } from "../src/meteor.js";
 import { RANKS, RANK_MAX, gearUp, cleanFx, offOK } from "../src/gear.js";
 import { legOf } from "../src/legend.js";
 import { MAT_DAY, LOOT_IRON, LOOT_ESS, salvageAll } from "../src/blade.js";
@@ -27,7 +29,7 @@ const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหล�
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["draft", "raze", "discharge", "volunteer", "shipBuild", "shipAuto", "shipSend", "shipRecall", "shipLand", "shipBombard", "shipGuard", "wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "cwDeclare", "cwPush", "cwHit", "runTaunt", "runHeal", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss", "gateMine", "gateKill", "minerLoss", "hunterXp", "expedition", "huntAuto", "stoneTake", "runeGift", "runeTake",
+const ALLOWED = new Set(["draft", "raze", "metClaim", "discharge", "volunteer", "shipBuild", "shipAuto", "shipSend", "shipRecall", "shipLand", "shipBombard", "shipGuard", "wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "cwDeclare", "cwPush", "cwHit", "runTaunt", "runHeal", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss", "gateMine", "gateKill", "minerLoss", "hunterXp", "expedition", "huntAuto", "stoneTake", "runeGift", "runeTake",
   "tax", "smith", "trade", "auto", "feast", "deposit", "loot", "salvage", "make", "zone", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft", "cityUp", "reqGive", "assault", "townSpec", "champion", "muster", "arm", "stance", "patrol", "unpatrol", "rally", "post", "mount", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "road", "route", "routeEnd", "sellLux", "law", "expedition", "ruinLoot", "guardSlay", "runMob", "vGift", "vTribute", "vGarrison", "tradePact", "tradeEnd", "demand", "dipAnswer", "denounce"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
@@ -88,6 +90,7 @@ export class World extends DurableObject {
         this.lastReal = this.lastSeen = Date.now();
         await this.save();
       }
+      world.elev = world.temp = world.moist = null;   // เซิร์ฟเวอร์ไม่ได้วาดพื้น ใช้แค่ world.land (สร้างใน createSim แล้ว) · คืนหน่วยความจำ ~30 MB
     })();
   }
   // แก้ข้อมูลผู้เล่นครั้งเดียวหลังอัปเดต (จดไว้ใน meta.mig ไม่ทำซ้ำ)
@@ -221,10 +224,17 @@ export class World extends DurableObject {
   }
 
   // ค่าที่เครื่องผู้เล่นรายงานเกี่ยวกับร่างที่สิง: รับเฉพาะตัวเลข อยู่ในช่วงที่เป็นไปได้ เลเวลขึ้นได้ทีละขั้น ตำแหน่งกระโดดไกลไม่ได้
+  // วาร์ปศิลาเดินทาง: ยอมให้ร่างย้ายไกลทันทีเมื่อเดิมยืนที่ศิลา และปลายทางคือศิลาที่บอก (wp) หรือเมืองหลวงตัวเอง (wp 0) · พักตามศิลา
+  wsJump(h, p, c, now) {
+    if (!Number.isInteger(h.wp) || now - (c.wsAt || 0) < (WS_CD - 3) * 1000 || !wsNear(this.sim.world, p.x, p.y, WS_USE + 2)) return false;
+    const N = this.sim.nations[p.nation], st = h.wp ? wsById(this.sim.world, h.wp) : N && { x: N.cx, y: N.cy + 2 };
+    if (!st || Math.hypot(h.x - st.x - 0.5, h.y - st.y - 0.5) > 4) return false;
+    c.wsAt = now; return true;
+  }
   cleanHero(h, p, c) {
     const o = {}, now = Date.now();
     if (num(h.x) && num(h.y)) {                      // กระโดดไกลเกินจริงถูกทิ้ง (ยอมตามเมื่อค้างเกิน 2 วินาที กันร่างค้างหลังเน็ตสะดุด)
-      if (Math.abs(h.x - p.x) + Math.abs(h.y - p.y) < 14 || (c.miss = (c.miss || 0) + 1) > 20) { o.x = h.x; o.y = h.y; c.miss = 0; }
+      if (Math.abs(h.x - p.x) + Math.abs(h.y - p.y) < 14 || this.wsJump(h, p, c, now) || (c.miss = (c.miss || 0) + 1) > 20) { o.x = h.x; o.y = h.y; c.miss = 0; }
     }
     if (num(h.max)) o.max = clamp(Math.round(h.max), 1, 200000);
     if (num(h.hp)) o.hp = clamp(Math.round(h.hp), 0, o.max || 200000);
@@ -317,6 +327,7 @@ export class World extends DurableObject {
     if (cmd.type === "huntAuto") cmd.on = !!cmd.on;
     if (cmd.type === "runeGift") { cmd.id = String(cmd.id || "").slice(0, 20); cmd.target = cmd.target | 0; }
     if (cmd.type === "gateKill") { if (!hero) return false; cmd.id = Math.floor(Number(cmd.id) || 0); if (!Array.isArray(cmd.ck) || !cmd.ck.length) return false; cmd.ck = cmd.ck.slice(0, 400).map(x => clamp(Math.floor(Number(x) || 0), 0, 4000)); }
+    if (cmd.type === "metClaim") { cmd.id = Math.floor(Number(cmd.id) || 0); const m = meteors(this.sim).list.find(q => q.id === cmd.id); if (!hero || !m || Math.hypot(hero.x - m.x - 0.5, hero.y - m.y - 0.5) > MET.reach + 2) return false; }   // ต้องยืนที่หลุมดาวตกจริง
     if (cmd.type === "minerLoss") { if (!hero) return false; cmd.pid = Math.floor(Number(cmd.pid) || 0); }
     if (cmd.type === "heroLoss") { if (!hero) return false; cmd.n = clamp(Math.floor(Number(cmd.n) || 0), 0, 5); if (cmd.n < 1) return false; }
     if (cmd.type === "pylon") { if (!hero) return false; cmd.k = clamp(Math.round(Number(cmd.k) || 0), 0, 2); cmd.dmg = clamp(Math.round(Number(cmd.dmg) || 0), 0, 150 + 80 * lvl); if (cmd.dmg < 1) return false; }

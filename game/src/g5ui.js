@@ -45,7 +45,7 @@ h2, .sec, #sheettitle { color:#e8c25a !important; letter-spacing:0; }
   #flag { padding:4px 10px 4px 6px !important; } #res { flex:0 1 auto !important; padding:4px; -webkit-mask-image:none !important; mask-image:none !important; }
   #date { margin-left:auto; padding:4px 10px; min-height:44px; } header.ui #snd { width:44px !important; height:44px !important; }
   #res > * { background:#1b1e23 !important; border:2px solid #15171b !important; border-radius:0 !important; }
-  #alerts { background:none !important; border:0 !important; padding:6px 6px 0 !important; }
+  #alerts { background:none !important; border:0 !important; padding:6px 6px 0 !important; } header.ui > #alerts { pointer-events:none; } #alerts > * { pointer-events:auto; }   /* แถบแจ้งเตือนโปร่งใสเต็มความกว้าง: ให้คลิกทะลุไปปุ่มด้านบน (ถ้ำ/ศิลา/ปกครอง) ได้ */
   #wrap.hero #alerts { padding-left:256px !important; padding-right:300px !important; }
   #ctl.ui[style*="block"] { position:absolute; left:50%; bottom:6px; transform:translateX(-50%); width:min(840px, calc(100% - 500px)); min-width:620px;
     display:flex !important; flex-direction:column-reverse; background:none !important; border:0 !important; box-shadow:none !important; z-index:4; pointer-events:none; }

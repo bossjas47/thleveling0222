@@ -19,6 +19,8 @@ import { roadOn } from "./airoads.js";
 import { buildSprites, TOOL, DECOR, villagerFrame, VIL } from "./sprites.js";
 import { gearIc, heldSprite, frontierArt, catapultArt } from "./gearart.js";
 import { frontier, POINT_KINDS, DUNGEON_FLOORS, townLimit, threat } from "./frontier.js";
+import { waystones, wsNear, wsWarp, WS_FIND, WS_USE } from "./waystone.js";
+import { meteors, MET } from "./meteor.js";
 import { TOWN_SPECS, lifeMax, gearIt, NPC_SLOTS } from "./war.js";
 import { gradeRGB } from "./grade.js";
 import * as HN from "./hunter.js";
@@ -119,7 +121,7 @@ const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
-const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec ? [act.cave.inst.run || act.cave.inst.arid, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p), au: auPack(), ev: evTake() });
+const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec ? [act.cave.inst.run || act.cave.inst.arid, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p), au: auPack(), ev: evTake(), wp: act.wp && act.wp.until > act.now ? act.wp.id : undefined });
 // เอฟเฟกต์สกิลให้ผู้เล่นอื่นเห็น: เก็บเหตุการณ์ที่มีภาพ (ไม่รวมฟัน/โดน/ตาย) ส่งไปกับสถานะผู้กล้ารอบถัดไป · ไม่ส่งตอนอยู่ถ้ำคนเดียว
 const EV_SKIP = new Set(["hit", "slash", "poof", "levelup", "dark", "summon", "rally", "form", "dash", "dsky"]);
 let evOut = [];
@@ -567,6 +569,12 @@ function draw(c) {
     } }
     if (detail) for (const b of sim.buildings) if (b.type === "port" && vis(b.x, b.y, 4) && !shipsOf(sim, b.nation).some(q => q.st !== "build")) { let w = fishSpot.get(b.id); if (w === undefined) { w = null; for (let r = 2; r < 6 && !w; r++) for (let a = 0; a < 16 && !w; a++) { const x = Math.round(b.x + Math.cos(a * 0.39) * r), y = Math.round(b.y + Math.sin(a * 0.39) * r); if (x >= 0 && y >= 0 && x < n && y < n && world.tile[y * n + x] <= T.WATER) w = [x, y]; } fishSpot.set(b.id, w); }
       if (w) { const k = cam.s / 16, x = SX(w[0] + 0.5 + Math.sin(nowF / 2600 + b.id) * 0.8), y = SY(w[1] + 0.6) + Math.round(Math.sin(nowF / 500 + b.id) * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x - 5 * k, y - 2 * k, 10 * k, 3 * k); ctx.fillStyle = "#8a5a34"; ctx.fillRect(x - 4 * k, y - 1 * k, 8 * k, 1 * k); ctx.fillStyle = "#14120c"; ctx.fillRect(x, y - 8 * k, 1 * k, 6 * k); ctx.fillStyle = "#f4f0e0"; ctx.fillRect(x + 1 * k, y - 8 * k, 3 * k, 4 * k); } }
+    if (!act.cave) { const seenW = HN.H(act.bag).ws || []; for (const w of waystones(world)) if (vis(w.x, w.y, 4) && explored(w.x, w.y)) { const k = seenW.includes(w.id); put(frontierArt("waystone", k ? "#7fe0ff" : "#8a8f9a"), w.x, w.y, k ? w.name : `${w.name} (ยังไม่ค้นพบ)`, "#bfefff"); } }
+    if (!act.cave) for (const m of meteors(sim).list) if (vis(m.x, m.y, 6) && m.by < 0) {         // ดาวตก: ก่อนตกเป็นวงเตือนกะพริบ · ตกแล้วเป็นหลุมมีหินเรือง
+      if (sim.t < m.land) { const px = SX(m.x + 0.5), py = SY(m.y + 0.5), R = MET.reach * cam.s; ctx.save(); ctx.globalAlpha = 0.25 + 0.15 * Math.sin(nowF / 200); ctx.fillStyle = "#ff8a3a"; ctx.beginPath(); ctx.arc(px, py, R, 0, 6.283); ctx.fill(); ctx.globalAlpha = 0.9; ctx.strokeStyle = "#ffd27a"; ctx.lineWidth = 2 * dpr; ctx.setLineDash([6 * dpr, 5 * dpr]); ctx.stroke(); ctx.restore();
+        ctx.save(); ctx.font = `bold ${Math.round(12 * dpr)}px system-ui`; ctx.textAlign = "center"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#000"; const tx = `ดาวตกในอีก ${Math.ceil((m.land - sim.t) / 60)} ชม.`; ctx.strokeText(tx, px, py - R - 4 * dpr); ctx.fillStyle = "#ffd27a"; ctx.fillText(tx, px, py - R - 4 * dpr); ctx.restore(); }
+      else put(frontierArt("meteor", "#7fd0ff"), m.x, m.y - 0.3, `ดาวตก · เหลือ ${Math.max(0, Math.ceil((m.land + MET.stay - sim.t) / 60))} ชม.`, "#bfe8ff");
+    }
     if (!act.cave) civic(sim).ruins.forEach(r => { if (vis(r.x, r.y, 4) && explored(r.x, r.y)) put(frontierArt("ruin", r.ready > sim.t ? "#6a6a72" : "#ffe27a"), r.x, r.y, `${r.name}${r.ready > sim.t ? " (ถูกสำรวจแล้ว)" : ""}`, "#e8dcae"); });
     if (!act.cave) for (const g of peril(sim).gates) if (vis(g.x, g.y, 4) && watched(g.x, g.y)) { const f = gFace(g), c = gCol(g); put(frontierArt("rift", c), g.x, g.y, `เกต${f.em ? "ฉุกเฉิน" : f.red ? "แดง" : ""} ${gateLabel(f)} Lv.${gateLvl(f)}${f === g && (g.red || g.mis) && !g.em ? " ⚠" : ""} · ${gLeft(g)}`, c); }
     F.dungeons.forEach((d, i) => { if (vis(d.x, d.y, 4) && explored(d.x, d.y)) put(frontierArt("cave", "#c79bff"), d.x, d.y - 1.2, `${d.name} ชั้น ${d.floor}`, "#d8c0ff"); });
@@ -1751,6 +1759,17 @@ function partyTick(now) {                           // ทุกเฟรมใ�
     else { box.style.left = "58px"; box.style.top = Math.round(H.bottom - st.top + 4) + "px"; box.style.right = "8px"; box.style.width = "auto"; }
   }
 }
+const metHere = h => meteors(sim).list.find(m => m.by < 0 && Math.hypot(m.x + 0.5 - h.x, m.y + 0.5 - h.y) < MET.reach) || null;
+// เมนูศิลาเดินทาง: กลับเมืองหลวง หรือไปศิลาที่ค้นพบแล้ว (เรียงใกล้ไปไกล)
+function wsMenu() {
+  const h = act.hero; if (!h) return; const here = wsNear(world, h.x, h.y, WS_USE), seen = new Set(HN.H(act.bag).ws || []), N = me >= 0 ? sim.nations[me] : null;
+  const go = to => { const r = wsWarp(act, world, to, act.now); if (r !== true) return toast(r, "bad"); sfx("skill"); toast(to.id ? `วาร์ปไป${to.name}แล้ว` : "วาร์ปกลับเมืองหลวงแล้ว"); };
+  const items = []; if (N && !N.dormant) items.push({ html: `<b>${ic("home", 20)} กลับเมืองหลวง</b><span>${N.name}</span>`, fn: () => go({ id: 0, name: N.name, x: N.cx, y: N.cy + 2 }) });
+  for (const w of waystones(world).filter(w => seen.has(w.id) && w !== here).sort((p, q) => Math.hypot(p.x - h.x, p.y - h.y) - Math.hypot(q.x - h.x, q.y - h.y)))
+    items.push({ html: `<b>${w.name}</b><span>ห่าง ${Math.round(Math.hypot(w.x - h.x, w.y - h.y))} ช่อง</span>`, fn: () => go(w) });
+  const all = waystones(world).length;
+  choose(`${here ? here.name : "ศิลาเดินทาง"} · ค้นพบ ${seen.size}/${all}`, items.length > 1 || !N ? "เลือกปลายทาง · พวกพ้องตามไปด้วย · พัก 30 วินาที · มีศัตรูใกล้วาร์ปไม่ได้" : "ยังไม่ค้นพบศิลาอื่น เดินสำรวจให้เจอศิลาก่อน (มีจุดบนแผนที่ย่อ)", items);
+}
 let claiming = false; const e_cave_text = () => document.getElementById("cave").textContent || "";
 function caveUi() {
   const e = $("cave"), h = act.hero; let t = "";
@@ -1758,11 +1777,12 @@ function caveUi() {
     const nat = sim.nations[me];
     if (nat.inbox && nat.inbox.length && !claiming) { claiming = true; order({ type: "claim", nation: me }, r => { claiming = false; if (r.ok && r.items && r.items.length) { for (const it of r.items) act.bag.items.push(it); saveBag(); toast(`ได้รับของเข้ากระเป๋า: ${r.items.map(it => it.name).join(" · ")}`, "good"); } }); }
   }
+  if (h && !act.cave) { const w = wsNear(world, h.x, h.y, WS_FIND), H = HN.H(act.bag); if (w && !(H.ws || (H.ws = [])).includes(w.id)) { H.ws.push(w.id); saveBag(); toast(`ค้นพบ${w.name} · วาร์ปมาที่นี่ได้จากศิลาเดินทางทุกแท่น`, "good"); sfx("skill"); } }
   const gz = h && !act.cave ? peril(sim).gates.find(g => Math.hypot(g.x + 0.5 - h.x, g.y + 0.5 - h.y) < 4) : null;
   const rz = h && !act.cave ? civic(sim).ruins.find(r => r.ready <= sim.t && Math.hypot(r.x + 0.5 - h.x, r.y + 0.5 - h.y) < 4) : null;
   if (rz) t = `บุก${rz.name}`;
   else if (gz) t = `เข้า${gNm(gz)} · มอน Lv.${gateLvl(gFace(gz))} ${gateMobs(gFace(gz))} ตัว (เหลือ ${gLeft(gz)})`;
-  else if (h) { if (act.cave) t = act.cave.won ? "ออกจากถ้ำ (ชนะแล้ว)" : act.cave.gate ? (innerHeight <= 430 ? `ออกจากเกต ${act.cave.gate.left}/${act.cave.gate.total}` : `ออกจากเกต · มอนเหลือ ${act.cave.gate.left}/${act.cave.gate.total}`) : "ออกจากถ้ำ"; else { const d = frontier(sim).dungeons.find(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4); if (d) t = `เข้า${d.name} ชั้น ${d.floor}`; else if (PATHS[me].noBirth && !act.swim && (sim.nations[me].callAt || 0) <= sim.t && sim.people.some(p => p.alive && p.nation === me && p.shade && Math.hypot(p.x - h.x, p.y - h.y) > 10)) t = "เรียกกองทัพเงามาที่นี่"; } }
+  else if (h) { if (act.cave) t = act.cave.won ? "ออกจากถ้ำ (ชนะแล้ว)" : act.cave.gate ? (innerHeight <= 430 ? `ออกจากเกต ${act.cave.gate.left}/${act.cave.gate.total}` : `ออกจากเกต · มอนเหลือ ${act.cave.gate.left}/${act.cave.gate.total}`) : "ออกจากถ้ำ"; else { const d = frontier(sim).dungeons.find(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4); if (d) t = `เข้า${d.name} ชั้น ${d.floor}`; else if (metHere(h)) t = sim.t < metHere(h).land ? `ดาวตกในอีก ${Math.ceil((metHere(h).land - sim.t) / 60)} ชม. · ถอยออกไป` : "เก็บดาวตก"; else if (wsNear(world, h.x, h.y, WS_USE)) t = "ศิลาเดินทาง · วาร์ป"; else if (PATHS[me].noBirth && !act.swim && (sim.nations[me].callAt || 0) <= sim.t && sim.people.some(p => p.alive && p.nation === me && p.shade && Math.hypot(p.x - h.x, p.y - h.y) > 10)) t = "เรียกกองทัพเงามาที่นี่"; } }
   if (e._t !== t) { e._t = t; e.textContent = t; e.style.display = t ? "block" : "none"; }
 }
 document.getElementById("mine").onclick = () => mineMenu();
@@ -1780,6 +1800,8 @@ document.getElementById("cave").onclick = () => {
     if (gateLock(g)) return; partyAsk("gate", g.id, () => enterGate(g, 0));
   } else {
     const F = frontier(sim), i = F.dungeons.findIndex(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4);
+    if (i < 0 && e_cave_text() === "เก็บดาวตก") { const m = metHere(h); if (m) order({ type: "metClaim", nation: me, id: m.id }, r => { if (r.ok) { toast(`เก็บดาวตกได้! ทอง +${r.gold.toLocaleString()} · ${r.item} ส่งเข้าคลัง`, "good"); sfx("skill"); } else toast(r.error || "เก็บไม่ได้", "bad"); }); return; }
+    if (i < 0 && e_cave_text().startsWith("ศิลาเดินทาง")) return wsMenu();
     if (i < 0) {                                     // เรียกกองทัพเงา
       if (e_cave_text().startsWith("เรียกกองทัพเงา")) return order({ type: "shadeCall", nation: me, x: Math.floor(h.x), y: Math.floor(h.y) }, r => toast(r.ok ? `เงา ${r.n} ตนมาถึงแล้ว จะเข้าตีผู้บุกรุกที่อยู่ใกล้ เรียกได้อีกครั้งในครึ่งวัน` : r.error, r.ok ? "good" : "bad"));
       return;
@@ -4419,6 +4441,8 @@ function drawMini(now) {
   g.putImageData(img, 0, 0);
   const P = (x, y) => [(x - x0) / k, (y - y0) / k], dot = (x, y, r, col) => { g.fillStyle = "#000"; g.fillRect(Math.round(x - r - 1), Math.round(y - r - 1), r * 2 + 2, r * 2 + 2); g.fillStyle = col; g.fillRect(Math.round(x - r), Math.round(y - r), r * 2, r * 2); };
   for (const o of sim.nations) if (o.id !== me && !o.dormant && explored(o.cx, o.cy)) { const [x, y] = P(o.cx + 0.5, o.cy + 0.5); if (x > 2 && y > 2 && x < MINI - 2 && y < MINI - 2) dot(x, y, 2, NATIONS[o.id].color); }
+  for (const m of meteors(sim).list) if (m.by < 0) { const [x, y] = P(m.x + 0.5, m.y + 0.5); if (x > 2 && y > 2 && x < MINI - 2 && y < MINI - 2) dot(x, y, 2, sim.t < m.land ? (now % 600 < 300 ? "#ff8a3a" : "#ffd27a") : "#7fd0ff"); }      // ดาวตก
+  { const seenW = HN.H(act.bag).ws || []; for (const s of waystones(w)) if (explored(s.x, s.y)) { const [x, y] = P(s.x + 0.5, s.y + 0.5); if (x > 2 && y > 2 && x < MINI - 2 && y < MINI - 2) dot(x, y, 1, seenW.includes(s.id) ? "#7fe0ff" : "#7a7f8a"); } }      // ศิลาเดินทาง: ฟ้า = ค้นพบแล้ว
   { const wb = sim.beasts.find(b => b.world && b.dg === undefined && !b.gone && !b.gate) || sim.realm.bossWarn; if (wb) { let [bx, by] = P(wb.x + 0.5, wb.y + 0.5); if (bx < 5 || by < 5 || bx > MINI - 5 || by > MINI - 5) { const dx = bx - MINI / 2, dy = by - MINI / 2, q = (MINI / 2 - 6) / Math.max(Math.abs(dx), Math.abs(dy)); bx = MINI / 2 + dx * q; by = MINI / 2 + dy * q; } dot(bx, by, 3, "#ff5a4a"); } }      // เรดบอสโลก (หรือจุดที่กำลังจะเกิด) หมุดแดง
   let [hx, hy] = P(nat.cx + 0.5, nat.cy + 0.5); const out = hx < 5 || hy < 5 || hx > MINI - 5 || hy > MINI - 5;
   if (out) { const cx = MINI / 2, cy = MINI / 2, dx = hx - cx, dy = hy - cy, s = (MINI / 2 - 6) / Math.max(Math.abs(dx), Math.abs(dy)); hx = cx + dx * s; hy = cy + dy * s; }      // บ้านอยู่นอกกรอบ: ปักหมุดไว้ที่ขอบตามทิศ

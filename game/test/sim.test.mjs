@@ -185,7 +185,7 @@ console.log("ผ่าน");
     // ไปยืนนอกเขตแดนแล้วกดทุกสกิลวนไป
     for (let d = 34; d < 90 && Math.hypot(p.x - nat.cx, p.y - nat.cy) < 33; d++) for (let an = 0; an < 6.28; an += 0.3) { const x = nat.cx + Math.cos(an) * d, y = nat.cy + Math.sin(an) * d, t = s.world.tile[(y | 0) * s.world.n + (x | 0)]; if (t >= 2 && t <= 8) { p.x = x; p.y = y; break; } }
     for (let i = 0; i < 60 * 90 && a.hero; i++) {
-      const near = a.monsters.find(m => Math.hypot(m.x - p.x, m.y - p.y) < 8);
+      const near = a.monsters.find(m => Math.hypot(m.x - p.x, m.y - p.y) < 30);
       const before = a.pcd.slice();
       update(a, 1 / 60, { mx: near ? Math.sign(near.x - p.x) : 0, my: near ? Math.sign(near.y - p.y) : 0, attack: true, skill: false, potion: p.hp < 40, path: Math.floor(i / 20) % 4 }); if (i % 600 === 0) a.mp = 999;
       if (a.hero && a.pcd.some((v, k) => v > before[k])) used++;

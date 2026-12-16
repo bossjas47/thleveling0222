@@ -8,7 +8,7 @@ const s = createSim(generateWorld()), nid = 5, nat = s.nations[nid], days = d =>
 days(3); command(s, { type: "join", nation: nid, online: true });
 for (const b of s.buildings) if (b && b.nation === nid && b.type === "camp") b.type = "store";        // เริ่มจากไม่มีค่าย
 ok(!command(s, { type: "draft", nation: nid, k: 1 }).ok, "ไม่มีค่าย เกณฑ์ไม่ได้");
-const b = s.buildings.find(q => q && q.nation === nid && q.type === "store"); b.type = "camp"; b.lv = 1; b.broken = false;
+const b = s.buildings.find(q => q && q.nation === nid && q.type === "store") || s.buildings.find(q => q && q.nation === nid && (q.type === "market" || q.type === "farm")); b.type = "camp"; b.lv = 1; b.broken = false;
 ok(armyCap(s, nat) === ARMY.cap[1], "ค่ายขั้น 1 รับได้ " + armyCap(s, nat));
 nat.gold = 5000; nat.food = 5000; nat.volunteer = false;
 let r = command(s, { type: "draft", nation: nid, k: 30 }); const lim = Math.min(ARMY.cap[1], Math.floor(nat.adults * ARMY.maxShare));
