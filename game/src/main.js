@@ -1020,7 +1020,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -1204,6 +1204,7 @@ function drawSwordFx() {
   const s = cam.s, q = s / 16, put = (L, x, y) => ctx.drawImage(L.canvas, Math.round(cam.x + x * s - L.ox * q), Math.round(cam.y + y * s - L.oy * q), Math.round(L.w * q), Math.round(L.h * q));
   const pl = act.ss && act.ss.pl; if (pl && act.hero) put(fxl.loop("planted"), pl.x, pl.y + 0.15);
   let pz = null; for (const m of act.monsters) if (m.hp > 0 && m.pzT > act.now) { pz = pz || fxl.loop("para"); put(pz, m.x, m.y); }
+  for (const u of act.allies) if (u.sbT > act.now && !u.dead) put(fxl.loop("sbuff"), u.x, u.y);   // ทหารที่ได้บัฟสลับวิญญาณ: ไฟวิญญาณม่วง
   for (const m of act.monsters) if (m.hp > 0) { if (m.kbT > act.now && m.bleed > 0) put(fxl.loop("kburn"), m.x, m.y); if (m.fearT > act.now) put(fxl.loop("kfear"), m.x, m.y); }   // ไฟมังกร / กลัวมังกร
   if (act.ss && act.ss.kw >= 80) put(fxl.loop("kaura"), act.hero.x, act.hero.y);
   for (const m of act.monsters) if (m.hp > 0) { if (m.abT > act.now && m.bleed > 0) put(fxl.loop("aburn"), m.x, m.y); if (m.amT > act.now && m.am > 0) put(fxl.loop("amark" + Math.min(5, m.am)), m.x, m.y); }   // เพลิงทำลาย / ตราทำลาย (เขี้ยวอันทาเรส)   // โทสะมังกรใกล้เต็ม
@@ -4378,7 +4379,8 @@ function frameBody(now) {
     }
     for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, ANGLED.has(e.type) ? e.ang || 0 : 0, e.o || null);
     for (const e of act.events) burnFrom(e);
-    if (act.events.some(e => e.type === "rhslam")) { juice.quake(0.45); hitStop(0.07); }   // หัตถ์ราชันทุ่ม: จอสั่น + หยุดภาพแวบ
+    if (act.events.some(e => e.type === "rhslam")) { juice.quake(0.45); hitStop(0.07); }
+    if (act.events.some(e => e.type === "sboom")) juice.quake(0.35);   // หัตถ์ราชันทุ่ม: จอสั่น + หยุดภาพแวบ
     for (const e of act.events) if (e.type === "dsky") { const g = act.hero || e; skyFx = { x: g.x, y: g.y, a0: e.ang || 0, spin: e.o.spin || 0, on: e.o.on || 3, len: Math.min(60, (e.o.len || 320) * 3 / 16), t: 0, nx: 0 }; juice.quake(0.9); skyZoom = true; }
     flushBurn(); flushRaze();
     act.events.length = 0;

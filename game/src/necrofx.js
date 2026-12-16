@@ -2,7 +2,7 @@
 // หน่วยเป็นพิกเซลของตัวละคร (ช่อง = 16) · fx.js ใช้ k 1.82 ที่ size 1 ให้ 1 พิกเซลเอฟเฟกต์ = 1 พิกเซลเกม
 //   sspear  = หอกไฟวิญญาณพุ่งทะลุแนว (หันตามทิศ, o.len พิกเซล)
 //   rhgrab  = กรงเล็บโครงกระดูกผุดจากรอยแยกใต้เป้า กำแล้วยกขึ้น · rhslam = ทุ่มลงพื้น (กระแทก 0.45 วิหลังคว้า)
-//   sburst  = ระเบิดควันดำ ถ่านวิญญาณ (สลับวิญญาณ)
+//   sboom/sarrive/slink/sbuff = สลับวิญญาณ: ระเบิดจุดเดิม · เงาโผล่จุดใหม่ · เส้นเชื่อม · ไฟวิญญาณบนทหารที่ได้บัฟ
 //   lroar   = คลื่นคำสั่งบุกสีม่วงแผ่จากตัว (บัญชาทัพ · ตัวเกมขยาย size เท่า)
 //   realm   = อาณาเขตราชันมรณะบนพื้น วงรูนหมุน ไฟวิญญาณลุกขอบวง (o.r พิกเซล, o.t วินาที · size 3)
 //   realmend = อาณาเขตยุบตัวเข้ากลางแล้วระเบิด
@@ -165,29 +165,107 @@ export const rhslam = {
   },
 };
 
-/* ---------------- สลับวิญญาณ: ระเบิดควันดำ ถ่านวิญญาณลอยขึ้น ---------------- */
-export const sburst = {
-  meta: { name: "Soul swap burst", size: [110, 110], origin: [55, 70], duration: 0.9, loop: false, fps: 30, options: { seed: 201 } },
+/* ---------------- สลับวิญญาณ: ระเบิดจุดเดิม · เงาโผล่จุดใหม่ · เส้นวิญญาณเชื่อม · ไฟวิญญาณบนทหารที่ได้บัฟ ---------------- */
+export const SW = { boom: 0.12 };                                // ควันดำยุบตัวก่อนระเบิด (วิ) — book.js หน่วงดาเมจเท่ากัน
+// จุดเดิม: ควันดำม้วนยุบเข้ากลาง ขอบม่วง → ระเบิด แสงวาบ คลื่นกระแทก ประกาย ควันหัวกะโหลกลอยขึ้น
+export const sboom = {
+  meta: { name: "Soul swap blast", size: [140, 130], origin: [70, 92], duration: 1.15, loop: false, fps: 30, options: { seed: 203 } },
   create(o) {
-    const R = new Rng(seedOf(o.seed)), ps = pf(R);
-    for (let k = 0; k < 22; k++) { const a = R.range(0, TAU), v = R.range(20, 80); ps.spawn(P.SMOKE, Math.cos(a) * 5, Math.sin(a) * 3 - 8, Math.cos(a) * v, Math.sin(a) * v * 0.6 - 20, R.range(0.45, 0.8), k % 3 ? "#1a1024" : "#2e1a44", R.range(4, 8)); }
-    for (let k = 0; k < 24; k++) { const a = R.range(0, TAU), v = R.range(50, 150); ps.spawn(k % 2 ? P.FIRE : P.SPARK, 0, -8, Math.cos(a) * v, Math.sin(a) * v * 0.6 - 30, R.range(0.2, 0.45), 0, R.range(2, 4)); }
-    let t = 0, acc = 0;
+    const R = new Rng(seedOf(o.seed)), ps = pf(R), B = SW.boom; let t = 0, fired = false;
+    const curl = Array.from({ length: 12 }, (_, i) => ({ a: i / 12 * TAU, r: R.range(14, 22), s: R.range(3, 5) }));
     return {
-      update(dt) { t += dt; ps.update(dt); if (t < 0.5) { acc += dt * 30; while (acc >= 1) { acc--; ps.spawn(P.EMBER, R.range(-14, 14), R.range(-10, 4), R.range(-8, 8), -R.range(30, 70), R.range(0.4, 0.8), R.chance(0.5) ? LILAC : S[5]); } } },
+      update(dt) {
+        t += dt; ps.update(dt);
+        if (!fired && t >= B) { fired = true;
+          for (let k = 0; k < 26; k++) { const a = R.range(0, TAU), v = R.range(30, 100); ps.spawn(P.SMOKE, Math.cos(a) * 6, Math.sin(a) * 3 - 8, Math.cos(a) * v, Math.sin(a) * v * 0.5 - 18, R.range(0.55, 0.95), k % 3 ? "#1a1024" : "#2e1a44", R.range(5, 9)); }
+          for (let k = 0; k < 34; k++) { const a = R.range(0, TAU), v = R.range(70, 190); ps.spawn(k % 2 ? P.FIRE : P.SPARK, 0, -8, Math.cos(a) * v, Math.sin(a) * v * 0.55 - 40, R.range(0.2, 0.45), 0, R.range(2, 4.5)); }
+          for (let k = 0; k < 14; k++) { const a = R.range(Math.PI, TAU), v = R.range(50, 130); ps.spawn(P.GRIT, R.range(-5, 5), 0, Math.cos(a) * v, Math.sin(a) * v * 0.8, R.range(0.35, 0.6), R.chance(0.5) ? "#3a3040" : "#5a4a60"); }
+        }
+        if (fired && t < B + 0.5 && R.chance(0.6)) ps.spawn(P.EMBER, R.range(-16, 16), R.range(-14, 2), R.range(-8, 8), -R.range(30, 70), R.range(0.4, 0.8), R.chance(0.5) ? LILAC : S[5]);
+      },
       draw(p) {
-        const u = clamp(t / 0.35, 0, 1);
-        p.ellipse(0, 0, 18 * (1 - u * 0.3), 5, SMK, 0.6 * (1 - u));
-        band(p, 0, -6, 6 + 30 * ease.outCubic(u), 0.6, Math.max(1, 3 * (1 - u)), 1.1 - u, RAMP);
+        if (t < B) {                                                                                  // ควันม้วนเข้ากลาง
+          const u = t / B;
+          p.glow(0, -8, 22, S[4], 0.3 + 0.4 * u);
+          for (const c of curl) { const r = c.r * (1 - 0.75 * u), an = c.a + u * 2.5; p.disc(Math.cos(an) * r, -8 + Math.sin(an) * r * 0.55, c.s, SMK, 0.85); p.dot(Math.cos(an) * (r + c.s * 0.6), -8 + Math.sin(an) * r * 0.55 - c.s * 0.5, S[5], 0.9); }
+          p.circle(0, -8, 3 + 3 * u, S[0], 1); p.circle(0, -8, 1.5 + 2 * u, S[6], 1);
+          return;
+        }
+        const e = t - B, u = clamp(e / 0.4, 0, 1);
+        p.ellipse(0, 0, 20, 5.5, S[0], 0.6 * (1 - u));
+        band(p, 0, 0, 8 + 50 * ease.outCubic(u), 0.4, Math.max(1, 4 * (1 - u)), 1.15 - u, RAMP);
+        band(p, 0, -8, 4 + 30 * ease.outCubic(u), 0.7, Math.max(1, 2.5 * (1 - u)), 1 - u, RAMP);
         simDraw(p, ps, H, "back");
-        const f = t / 0.12; if (f < 1) { flare(p, 0, -8, 20 * (1 - f), 1 - f, RAMP); solid(p, 0, -8, 6 * (1 - f), PALE); }
+        const f = e / 0.1; if (f < 1) { flare(p, 0, -8, 30 * (1 - f), 1 - f, RAMP); solid(p, 0, -8, 9 * (1 - f), PALE); p.glow(0, -8, 44, PALE, 0.55 * (1 - f)); }
+        const su = clamp((e - 0.08) / 0.85, 0, 1); if (su > 0 && su < 1) skull(p, 0, -18 - 34 * ease.outCubic(su), Math.min(1, (1 - su) * 2.2), 1.9);   // หัวกะโหลกควันลอยขึ้น
         simDraw(p, ps, H, "front");
       },
     };
   },
 };
+// จุดใหม่: เสาเงาดำพุ่งขึ้นจากพื้นแล้วแตกออก ราชันก้าวออกมา วงรูนเล็กหมุนใต้เท้า
+export const sarrive = {
+  meta: { name: "Soul swap arrive", size: [90, 120], origin: [45, 100], duration: 0.9, loop: false, fps: 30, options: { seed: 207 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, burst = false;
+    return {
+      update(dt) { t += dt; ps.update(dt);
+        if (!burst && t > 0.16) { burst = true; for (let k = 0; k < 16; k++) { const a = R.range(0, TAU), v = R.range(30, 80); ps.spawn(P.SMOKE, Math.cos(a) * 4, -R.range(4, 30), Math.cos(a) * v, Math.sin(a) * v * 0.4 - 10, R.range(0.35, 0.65), k % 2 ? "#1a1024" : "#0e0a14", R.range(3, 6)); } }
+        if (t < 0.6 && R.chance(0.7)) ps.spawn(P.EMBER, R.range(-12, 12), R.range(-4, 2), R.range(-6, 6), -R.range(30, 80), R.range(0.4, 0.7), R.chance(0.5) ? LILAC : S[5]);
+      },
+      draw(p) {
+        const ra = clamp(t / 0.1, 0, 1) * clamp(1 - (t - 0.55) / 0.3, 0, 1), rr = 15 * ease.outBack(clamp(t / 0.15, 0, 1)), sp = t * 3;
+        if (ra > 0) {                                                                                   // วงรูนใต้เท้า
+          p.ellipse(0, 0, rr + 2, (rr + 2) * 0.4, S[2], ra * 0.5);
+          for (let k = 0; k < 24; k++) { const an = k / 24 * TAU + sp; if (k % 3 !== 1) p.dot(Math.cos(an) * rr, Math.sin(an) * rr * 0.4, S[6], ra); }
+          for (let k = 0; k < 6; k++) { const an = k / 6 * TAU - sp * 1.4, x = Math.cos(an) * rr * 0.62, y = Math.sin(an) * rr * 0.62 * 0.4; p.rect(x - 1, y - 0.5, 2, 1, LILAC, ra); }
+          p.ellipse(0, 0, rr * 0.35, rr * 0.14, S[5], ra * 0.6);
+        }
+        const pu = clamp(t / 0.12, 0, 1), pd = clamp((t - 0.14) / 0.2, 0, 1), ph = 46 * ease.outExpo(pu), pw = 9 * (1 - pd);   // เสาเงา
+        if (pw > 0.3) { p.beam(0, 0, 0, -ph, pw + 3, S[2], 0.8); p.beam(0, 0, 0, -ph, pw, S[0], 0.95); p.beam(-pw * 0.3, 0, -pw * 0.3, -ph * 0.9, Math.max(0.8, pw * 0.2), S[5], 0.9); p.glow(0, -ph * 0.5, 22, S[4], 0.35 * (1 - pd)); }
+        simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
+        if (t > 0.14 && t < 0.24) p.glow(0, -16, 26, LILAC, 0.6 * (1 - (t - 0.14) / 0.1));
+      },
+    };
+  },
+};
+// เส้นวิญญาณเชื่อมสองจุด (หันตามทิศ, o.len พิกเซล): ลำแสงม่วงวาบ วิญญาณสองดวงวิ่งสวนกัน ราชัน (ม่วงขาว) ↔ ทหาร (ฟ้าวิญญาณ)
+const TEAL = [hex("#0c2a2e"), hex("#1f6a6a"), hex("#48c8c0"), hex("#b8fff4")];
+export const slink = {
+  meta: { name: "Soul swap link", size: [720, 60], origin: [20, 30], duration: 0.5, loop: false, fps: 30, options: { seed: 211, len: 200 } },
+  create(o) {
+    const L = clamp(o.len || 200, 16, 680), R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0;
+    const orb = (p, x, cs, dir) => { for (let k = 6; k > 0; k--) p.disc(x - dir * k * 4, Math.sin(k + t * 30) * 0.8, 3.2 - k * 0.4, cs[1], 0.35 * (1 - k / 7)); p.glow(x, 0, 14, cs[2], 0.55); p.circle(x, 0, 4, cs[1], 1); p.circle(x, 0, 2.8, cs[2], 1); p.circle(x - dir * 0.6, -0.6, 1.4, cs[3], 1); };
+    return {
+      update(dt) { t += dt; ps.update(dt); if (t < 0.25) for (let k = 0; k < 3; k++) ps.spawn(P.EMBER, R.range(0, L), R.range(-3, 3), R.range(-6, 6), -R.range(10, 40), R.range(0.25, 0.5), R.chance(0.5) ? LILAC : S[5]); },
+      draw(p) {
+        const a = clamp(1 - (t - 0.12) / 0.3, 0, 1), w = 1 + 3 * clamp(1 - t / 0.2, 0, 1);
+        if (a > 0) { p.beam(0, 0, L, 0, w + 3, S[2], a * 0.5); p.beam(0, 0, L, 0, w, S[5], a * 0.8); p.beam(0, 0, L, 0, Math.max(0.8, w * 0.35), PALE, a); }
+        for (let x = 0; x < L; x += 9) { const j = noise(x * 0.2 + t * 20, 5) * 6 - 3; p.dot(x, j, S[6], a * 0.8); }   // ไฟวิญญาณสั่นตามเส้น
+        const u = ease.inOutQuad(clamp(t / 0.3, 0, 1)), ov = clamp(1 - (t - 0.3) / 0.12, 0, 1);
+        if (ov > 0) { orb(p, L * u, [S[0], S[4], S[6], PALE], 1); orb(p, L * (1 - u), TEAL, -1); }
+        simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
+      },
+    };
+  },
+};
+// ทหารที่ได้บัฟ (ลูป): เปลวไฟวิญญาณม่วงเลียรอบเท้าและตัว ถ่านลอยขึ้น
+export const sbuff = {
+  meta: { name: "Soul swap buff", size: [44, 60], origin: [22, 52], duration: 1, loop: true, fps: 20, options: { seed: 213 } },
+  create() {
+    const R = new Rng(213), fl = Array.from({ length: 7 }, (_, i) => ({ x: (i - 3) * 3.2 + R.range(-0.8, 0.8), o: R.range(0, 1), h: R.range(6, 12) })), em = Array.from({ length: 8 }, (_, i) => ({ x: R.range(-10, 10), o: i / 8, s: R.range(22, 34) }));
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        p.ellipse(0, 0, 12, 3, S[3], 0.45);
+        for (const f of fl) { const ph = (t + f.o) % 1, h = f.h * (0.7 + 0.3 * Math.sin(ph * TAU)), y0 = 0.5; p.tri(f.x - 1.8, y0, f.x + 1.8, y0, f.x + Math.sin(ph * TAU) * 1.2, y0 - h, S[4], 0.85); p.tri(f.x - 0.9, y0, f.x + 0.9, y0, f.x + Math.sin(ph * TAU) * 0.8, y0 - h * 0.6, S[6], 0.9); }
+        for (const e of em) { const u = (t + e.o) % 1; p.dot(e.x + Math.sin(u * 7 + e.o * 9) * 2, -u * e.s, u < 0.5 ? LILAC : S[5], 1 - u); }
+      },
+    };
+  },
+};
 
-/* ---------------- บัญชาทัพ: คลื่นคำสั่งบุกสีม่วงแผ่จากตัว (เส้นวงบาง เพราะตัวเกมขยาย) ---------------- */
 export const lroar = {
   meta: { name: "Legion command wave", size: [300, 300], origin: [150, 150], duration: 1.1, loop: false, fps: 30, options: { seed: 211, r: 130 } },
   draw(p, t, o) {

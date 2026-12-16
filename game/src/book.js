@@ -84,11 +84,12 @@ const CAST = {
     const S = K.NECRO.swap, p = c.p, mine = a.allies.filter(u => undead(u) && dist(u, p) < S.r); if (!mine.length) return c.fail("ไม่มีทหารวิญญาณในระยะ 40 ช่อง");
     const ref = c.tgt || a.monsters.filter(m => m.hp > 0 && !m.pyl).sort((x, y) => dist(x, p) - dist(y, p))[0];
     const u = ref ? mine.sort((x, y) => dist(x, ref) - dist(y, ref))[0] : mine.sort((x, y) => dist(y, p) - dist(x, p))[0];
-    const ox = p.x, oy = p.y; K.sweep(a, ox, oy, S.boom, c.base * S.k); c.ev("sburst", ox, oy, 1.4);
+    const ox = p.x, oy = p.y, dmg = c.base * S.k; a.seq.push({ t: 0.12, cx: a.ctx, f: () => K.sweep(a, ox, oy, S.boom, dmg) }); c.ev("sboom", ox, oy, 1.4);   // ควันยุบ 0.12 วิ แล้วระเบิด (necrofx SW.boom)
     p.x = u.x; p.y = u.y; u.x = ox; u.y = oy; if (a.onWarp) a.onWarp();
     if (ref) { const dx = ref.x - p.x, dy = ref.y - p.y, q = Math.hypot(dx, dy) || 1; a.face.x = dx / q; a.face.y = dy / q; }
     for (const w of a.allies) if (undead(w) && dist(w, p) < S.br) w.sbT = a.now + S.t;
-    c.ev("sburst", p.x, p.y, 1); K.say(a, p.x, p.y - 2.4, "สลับวิญญาณ", "#c9a8ff");
+    const lx = p.x - ox, ly = p.y - oy; a.events.push({ type: "slink", x: ox, y: oy - 0.6, size: 1, ang: Math.atan2(ly, lx), o: { len: Math.hypot(lx, ly) * 16 } });
+    c.ev("sarrive", p.x, p.y, 1); K.say(a, p.x, p.y - 2.4, "สลับวิญญาณ", "#c9a8ff");
   },
   legion(a, K, c) {                                     // บัญชาทัพมรณะ: ทหารในระยะ 20 พุ่งใส่เป้าหมาย เร็วและแรงขึ้น 50% · ศัตรูที่ตายระหว่างนี้ลุกเป็นทหารทันที
     const S = K.NECRO.legion, p = c.p, t = c.tgt || a.monsters.filter(m => m.hp > 0 && !m.pyl && dist(m, p) < S.r).sort((x, y) => dist(x, p) - dist(y, p))[0]; if (!t) return c.fail("ไม่มีเป้าหมาย");
