@@ -109,3 +109,66 @@ export const sfinal = {
     };
   },
 };
+
+/* ---------------- ก้าวเงาสังหาร: จมลงเงา · เงาวิ่งเลียดพื้น · ผุดขึ้นหลังเป้า · กริชเงาแทงทะลุ ---------------- */
+export const ssink = {                                       // วงเงาใต้เท้าแผ่ออกแล้วหดหาย ร่างจมลง (หมอกดำพุ่งขึ้นเล็กน้อย)
+  meta: { name: "Shadow sink", size: [60, 50], origin: [30, 38], duration: 0.35, loop: false, fps: 30, options: { seed: 311 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, sp = false;
+    return {
+      update(dt) { t += dt; ps.update(dt); if (!sp) { sp = true; for (let k = 0; k < 7; k++) ps.spawn(P.EMBER, R.range(-8, 8), R.range(-2, 1), R.range(-10, 10), -R.range(20, 50), R.range(0.15, 0.3), R.chance(0.5) ? S[4] : S[3]); } },
+      draw(p) {
+        const g = t < 0.08 ? ease.outQuad(t / 0.08) : 1 - ease.inQuad(clamp((t - 0.08) / 0.24, 0, 1)), r = 11 * g;
+        if (r > 0.5) { p.ellipse(0, 0, r, r * 0.32, INK, 0.9); p.ellipse(0, 0, r * 0.7, r * 0.2, S[0], 1); p.ring(0, 0, r, 1, S[4], 0.5 * g); }
+        const hgt = 18 * (1 - clamp(t / 0.14, 0, 1)); if (hgt > 1) p.rect(-4, -hgt, 8, hgt, INK, 0.75);          // ร่างเงาจมลง
+        simDraw(p, ps, H, "front");
+      },
+    };
+  },
+};
+export const srun = {                                        // เส้นเงาวิ่งเลียดพื้นจากจุดเดิมไปจุดโผล่ (หันตามทิศ, o.len พิกเซล)
+  meta: { name: "Shadow run", size: [300, 24], origin: [6, 12], duration: 0.3, loop: false, fps: 30, options: { seed: 313, len: 100 } },
+  create(o) {
+    const L = clamp(o.len || 100, 8, 290); let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const head = L * ease.outQuad(clamp(t / 0.08, 0, 1)), tail = L * ease.inQuad(clamp((t - 0.04) / 0.2, 0, 1));
+        if (head - tail < 1) return;
+        p.beam(tail, 0, head, 0, 5, INK, 0.75); p.beam(tail, 0, head, 0, 2.4, S[3], 0.9); p.beam(Math.max(tail, head - 14), 0, head, 0, 1, S[6], 1);
+        for (let x = tail; x < head; x += 6) p.dot(x, Math.sin(x * 0.7 + t * 40) * 1.6, S[4], 0.8);
+      },
+    };
+  },
+};
+export const semerge = {                                     // ผุดขึ้นจากวงเงาหลังเป้า: วงแผ่ เงาพุ่งขึ้นแล้วกลายเป็นร่าง
+  meta: { name: "Shadow emerge", size: [60, 60], origin: [30, 46], duration: 0.4, loop: false, fps: 30, options: { seed: 315 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, sp = false;
+    return {
+      update(dt) { t += dt; ps.update(dt); if (!sp) { sp = true; for (let k = 0; k < 10; k++) ps.spawn(P.EMBER, R.range(-6, 6), R.range(-20, 0), R.range(-14, 14), -R.range(30, 70), R.range(0.15, 0.35), R.chance(0.4) ? S[6] : S[4]); } },
+      draw(p) {
+        const g = clamp(1 - (t - 0.12) / 0.28, 0, 1), r = 12 * ease.outQuad(clamp(t / 0.08, 0, 1));
+        if (g > 0) { p.ellipse(0, 0, r, r * 0.32, INK, 0.9 * g); p.ring(0, 0, r, 1, S[5], 0.6 * g); }
+        const hgt = 22 * clamp(1 - (t - 0.05) / 0.15, 0, 1) * clamp(t / 0.05, 0, 1); if (hgt > 1) { p.rect(-4, -hgt, 8, hgt, INK, 0.7); p.rect(-1, -hgt, 2, hgt, S[5], 0.6); }
+        simDraw(p, ps, H, "front");
+      },
+    };
+  },
+};
+export const sthrust = {                                     // กริชเงาแทงทะลุ: เส้นตรงดำม่วง ปลายขาวพุ่งออกหน้าเป้า เศษเงาปลิวตามแนวแทง
+  meta: { name: "Shadow thrust", size: [120, 50], origin: [40, 25], duration: 0.4, loop: false, fps: 30, options: { seed: 317 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, sp = false;
+    return {
+      update(dt) { t += dt; ps.update(dt); if (!sp && t > 0.03) { sp = true; for (let k = 0; k < 14; k++) ps.spawn(R.chance(0.6) ? P.SPARK : P.EMBER, R.range(10, 30), R.range(-3, 3), R.range(80, 220), R.range(-50, 50), R.range(0.1, 0.3), R.chance(0.4) ? PALE : R.chance(0.5) ? S[6] : S[4]); } },
+      draw(p) {
+        const u = ease.outExpo(clamp(t / 0.06, 0, 1)), f = clamp(1 - (t - 0.08) / 0.22, 0, 1), x0 = -30, x1 = -30 + 85 * u;
+        if (t < 0.05) p.glow(0, 0, 22, PALE, 0.55);
+        if (f > 0) { p.glowLine(x0, 0, x1, 0, 7, S[4], 0.5 * f); p.beam(x0, 0, x1, 0, 6 * f + 1, INK, 0.85 * f); p.beam(x0 + 6, 0, x1, 0, 3 * f + 0.6, S[5], f); p.beam(x1 - 18, 0, x1, 0, 1.2, PALE, f);
+          p.tri(x1, -3 * f - 1, x1 + 8, 0, x1, 3 * f + 1, S[7], f); }
+        simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
+      },
+    };
+  },
+};

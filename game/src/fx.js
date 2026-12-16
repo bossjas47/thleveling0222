@@ -91,6 +91,7 @@ const ACTION = {
   nova: { mod: frostNova, lift: 0, fps: 24, k: 0.28, speed: 2.2, skip: 0.35, end: 2.6 },
   // โลงน้ำแข็งนิรันดร์: โลงร้าวแล้วแตกตอนหลุด
   tombbreak: { mod: shardHit, lift: 0, fps: 30, k: 1.82 },
+  ssink: { mod: SHX.ssink, lift: 0, fps: 30, k: 1.82 }, semerge: { mod: SHX.semerge, lift: 0, fps: 30, k: 1.82 }, srun: { mod: SHX.srun, lift: 0, fps: 30, k: 1.82, flipY: true }, sthrust: { mod: SHX.sthrust, lift: 0, fps: 30, k: 1.82, flipY: true },
   schain: { mod: SHX.schain, lift: 0, fps: 30, k: 1.82, flipY: true }, sslash: { mod: SHX.sslash, lift: 0, fps: 30, k: 1.82, flipY: true }, sfinal: { mod: SHX.sfinal, lift: 0, fps: 30, k: 1.82, flipY: true },
   dimcast: { mod: IDF.dimcast, lift: 0, fps: 30, k: 1.82 }, dimopen: { mod: IDF.dimopen, lift: 0, fps: 20, k: 1.82 }, dimbreak: { mod: IDF.dimbreak, lift: 0, fps: 30, k: 1.82 },
   // ดูดเข้าหาตัวผู้ใช้ทุกทิศ วงนอกรัศมี ≈ size

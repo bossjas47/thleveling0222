@@ -395,7 +395,7 @@ function draw(c) {
     ents.sort((a, b) => a.y - b.y);
     const walk = Math.floor(performance.now() / 220) % 2;
     for (const e of ents) {
-      if (e.p) { if (e.p === act.hero) { if (act.dashT > 0 || act.sprint) heroTrail(e.p); if (act.buff.stealth > 0 || act.buff.vanish > 0) ctx.globalAlpha = 0.35; drawHero(e.p, act); ctx.globalAlpha = 1; } else if (e.p.controlled && e.p.cls) drawHero(e.p, remoteHero(e.p)); else { drawPerson(e.p, walk); if (e.p.life !== undefined || e.p.atk) lifeBar(e.p); if (e.p.champ) { const px = SX(e.p.x), py = SY(e.p.y - 1.25), r = Math.max(3, cam.s / 6); ctx.fillStyle = "#000"; ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = "#ffd24a"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); ctx.fillStyle = sim.nations[e.p.nation].color; ctx.fillRect(px - r / 2, py - r / 2, r, r); } } }
+      if (e.p) { if (e.p === act.hero) { if (act.dashT > 0 || act.sprint) heroTrail(e.p); if (act.stabGT > act.now) stabGhosts(e.p); if (act.buff.stealth > 0 || act.buff.vanish > 0) ctx.globalAlpha = 0.35; drawHero(e.p, act); ctx.globalAlpha = 1; } else if (e.p.controlled && e.p.cls) drawHero(e.p, remoteHero(e.p)); else { drawPerson(e.p, walk); if (e.p.life !== undefined || e.p.atk) lifeBar(e.p); if (e.p.champ) { const px = SX(e.p.x), py = SY(e.p.y - 1.25), r = Math.max(3, cam.s / 6); ctx.fillStyle = "#000"; ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = "#ffd24a"; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); ctx.fillStyle = sim.nations[e.p.nation].color; ctx.fillRect(px - r / 2, py - r / 2, r, r); } } }
       else if (e.m) drawMonster(e.m, e.ally);
       else if (e.cv) drawCaravan(e.cv, e.envoy);
       else if (e.ship) drawShip(e.ship, e.q);
@@ -1015,13 +1015,17 @@ function drawMarks(nowMs) {
 }
 const NOBUFF = {};
 // เงาตามตัวตอนแดช/วิ่งเร็ว
+function stabGhosts(p) {                                   // ก้าวเงาสังหาร: ภาพติดตาเงา 2 ร่างตามเส้นทางที่มุดมา
+  const f = (act.stabGT - act.now) / 0.35; act.stabG.forEach((q, k) => { const g = Object.create(p); g.x = q.x; g.y = q.y; ctx.globalAlpha = Math.max(0, f) * (0.18 + 0.14 * k); ctx.filter = "brightness(0.35) sepia(1) hue-rotate(220deg) saturate(3)"; drawHero(g, act); });
+  ctx.filter = "none"; ctx.globalAlpha = 1;
+}
 function heroTrail(p) {
   const dash = act.dashT > 0, vx = dash ? act.dashV.x / 30 : act.face.x * 0.35, vy = dash ? act.dashV.y / 30 : act.face.y * 0.35;
   for (let k = dash ? 3 : 2; k >= 1; k--) { const g = Object.create(p); g.x = p.x - vx * k; g.y = p.y - vy * k; ctx.globalAlpha = (dash ? 0.3 : 0.16) / k; drawHero(g, act); }
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["schain", "sslash", "sfinal", "slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["srun", "sthrust", "schain", "sslash", "sfinal", "slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -2614,6 +2618,7 @@ function skBtn(b, inf, pal, lockT, canUp) {
   setT(b, "st", (lock ? "L" : "") + (lock && !canUp && /^(ลว|อว|ล็อก)/.test(lockT || "") ? "V" : "") + (!lock && (inf.fu ? inf.fu > (act.fury || 0) : inf.mp > act.mp || inf.lack) ? "M" : "") + (inf.on || inf.chg ? "O" : "") + (inf.fu ? "F" : ""), v => { b.classList.toggle("lock", v.includes("L")); b.classList.toggle("lv", v.includes("V")); b.classList.toggle("nomp", v.includes("M")); b.classList.toggle("on", v.includes("O")); b.classList.toggle("fu", v.includes("F")); });
   setT(b, "mpv", lock || !(inf.fu || inf.mp || (def && (def.blood || def.heat))) ? "" : String(inf.fu || inf.mp || def.blood || def.heat), v => { mp.textContent = v; mp.style.display = v ? "" : "none"; });
   setT(b, "upv", canUp ? 1 : 0, v => { up.style.display = v ? "block" : "none"; });
+  setT(b, "srs", def && def.type === "sstab" && act.stabRT > act.now ? 1 : 0, v => b.classList.toggle("sreset", !!v));   // ก้าวเงาสังหาร: ฆ่าได้ กดต่อได้ทันที
 }
 function renderHud() {
   const p = act.hero; if (!p) return;
@@ -4399,7 +4404,8 @@ function frameBody(now) {
     for (const e of act.events) burnFrom(e);
     if (act.events.some(e => e.type === "rhslam")) { juice.quake(0.45); hitStop(0.07); }   // หัตถ์ราชันทุ่ม: จอสั่น + หยุดภาพแวบ
     if (act.events.some(e => e.type === "sboom")) juice.quake(0.35);
-    if (act.events.some(e => e.type === "sfinal")) { juice.quake(0.5); hitStop(0.08); }   // อำนาจผู้ปกครอง: ฟันปิดท้าย
+    if (act.events.some(e => e.type === "sfinal")) { juice.quake(0.5); hitStop(0.08); }
+    if (act.events.some(e => e.type === "sthrust")) { juice.quake(0.2); hitStop(0.05); }   // ก้าวเงาสังหาร: แทงหลัง   // อำนาจผู้ปกครอง: ฟันปิดท้าย
     if (act.events.some(e => e.type === "lroar")) juice.quake(0.4);
     for (const e of act.events) if (e.type === "realm") { juice.quake(0.8); hitStop(0.08); realmZ = 2.6; skyZoom = true; }   // อาณาจักรราชันมรณะ: กระทืบพื้น + ถอยกล้องให้เห็นทั้งเขต
       else if (e.type === "dimopen") { juice.quake(0.7); hitStop(0.08); realmZ = 2; skyZoom = true; }   // มิติน้ำแข็งเปิด

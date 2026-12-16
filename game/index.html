@@ -102,6 +102,7 @@
   #pad .sk .mp { position:absolute; right:-5px; bottom:-3px; min-width:20px; padding:0 4px; height:16px; border-radius:8px; background:#1d4fa8; color:#e3edff; font:700 12px/16px system-ui,sans-serif; border:1px solid #000; pointer-events:none; }
   #pad .sk .up { position:absolute; left:-2px; top:-2px; width:13px; height:13px; border-radius:50%; background:#e0432e; font-size:0; text-decoration:none; display:none; border:1px solid #000; box-shadow:0 0 0 1px #ffd0c8; pointer-events:none; }   /* จุดแดงกะพริบ = อัปสกิลได้ (ไปอัปที่เมนู) */
   @keyframes uppulse { to { transform:scale(1.25); } }
+  .sreset { box-shadow:0 0 0 3px #b47cf6, 0 0 12px #8e46de; animation:sres .22s ease-in-out infinite alternate; } @keyframes sres { to { box-shadow:0 0 0 5px #d8b6ff, 0 0 18px #b47cf6; } }
   #pad .sk.lock .ico, #pad .sk.lock .nm { filter:grayscale(1) brightness(.6); } #pad .sk.lock .cdt { font-size:12px; } #pad .sk.lock .mp { display:none; }
   #pad .sk.nomp .ico { filter:saturate(.25) brightness(.65); } #pad .sk.nomp .mp { background:#8a2020; }
   #pad .sk.w { --c1:var(--a2); --c2:#b07a30; }                                                          /* ช่องนี้เป็นท่าอาวุธ */

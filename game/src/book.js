@@ -144,12 +144,16 @@ const CAST = {
   sstab(a, K, c) {                                      // ก้าวเงาสังหาร: โผล่หลังเป้าแล้วแทง คริแน่นอน · ฆ่าได้ท่านี้พักเสร็จทันที · ไม่มีศัตรูรอบตัว: ก้าวผ่านเงาประชาชนกลับเมือง
     const S = SHADOW.stab, p = c.p, t = c.tgt && dist(c.tgt, p) < S.r ? c.tgt : foesBy(a, p, S.r)[0];
     if (!t) { const r = K.shadeHome(a); if (r === true) return; return c.fail(r || "ไม่มีศัตรูในระยะ"); }
-    const d = dist(t, p) || 1, ux = (t.x - p.x) / d, uy = (t.y - p.y) / d; c.ev("dark", p.x, p.y, 1.2);
+    const d = dist(t, p) || 1, ux = (t.x - p.x) / d, uy = (t.y - p.y) / d, ox = p.x, oy = p.y; c.ev("ssink", ox, oy, 1);
     let x = t.x + ux * 1, y = t.y + uy * 1; if (!K.walkable(a, x, y)) { x = t.x - ux * 0.8; y = t.y - uy * 0.8; } if (K.walkable(a, x, y)) { p.x = x; p.y = y; } if (a.onWarp) a.onWarp();
-    a.face.x = -ux; a.face.y = -uy; c.ev("sarrive", p.x, p.y, 0.8);
+    a.events.push({ type: "srun", x: ox, y: oy, size: 1, ang: Math.atan2(p.y - oy, p.x - ox), o: { len: Math.hypot(p.x - ox, p.y - oy) * 16 } }); c.ev("semerge", p.x, p.y, 1);
+    a.stabG = [{ x: ox + (p.x - ox) * 0.35, y: oy + (p.y - oy) * 0.35 }, { x: ox + (p.x - ox) * 0.7, y: oy + (p.y - oy) * 0.7 }]; a.stabGT = a.now + 0.35;   // ภาพติดตา (main.js)
+    a.face.x = -ux; a.face.y = -uy;
     const sv = a.ctx; a.ctx = { ...(sv || {}), crit: 1 }; K.hit(a, t, strPow(a, K, c) * S.k, -ux * 3, -uy * 3); a.ctx = sv;
-    a.events.push({ type: "slash", x: t.x, y: t.y - 0.5, ang: Math.atan2(-uy, -ux), size: 2 });
-    if (!(t.hp > 0)) { const i = c.i; a.seq.push({ t: 0.02, cx: null, f: () => { a.pcd[i] = 0; } }); K.say(a, p.x, p.y - 2.4, "สังหาร! ก้าวต่อได้", "#ffd86a"); } else K.say(a, p.x, p.y - 2.4, "ก้าวเงาสังหาร", "#c9b2ff");
+    a.events.push({ type: "sthrust", x: t.x + ux * 0.5, y: t.y - 0.5 + uy * 0.5, size: 1, ang: Math.atan2(-uy, -ux) });
+    if (!(t.hp > 0)) { const i = c.i; a.seq.push({ t: 0.02, cx: null, f: () => { a.pcd[i] = 0; } }); a.stabRT = a.now + 1.5;   // ฆ่าได้: พักเสร็จทันที ปุ่มกะพริบ
+      a.events.push({ type: "slink", x: t.x, y: t.y - 0.5, size: 1, ang: Math.atan2(p.y - t.y, p.x - t.x), o: { len: Math.max(10, dist(t, p) * 16), lite: 1 } }); c.ev("soul", t.x, t.y, 1);
+      K.say(a, p.x, p.y - 2.8, "ไล่ต่อ!", "#d8b6ff", 2); }
   },
   sdagger(a, K, c) {                                    // พายุกริชเงา: กริช 7 เล่มเป็นพัด แล้วดึงกลับทะลุศัตรูอีกรอบ · ตัวที่โดนติดตราเงารับดาเมจเพิ่ม 15%
     const S = SHADOW.dag, p = c.p, pw = strPow(a, K, c), ox = p.x, oy = p.y, got = new Set();
