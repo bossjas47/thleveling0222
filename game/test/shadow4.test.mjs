@@ -81,4 +81,10 @@ pass("บูชาเงา");
 { const { a, p } = arena(false); ok(cast(a, SK.ULT) && a.allies.filter(u => u.tgen).length === 2, "ไม่มีขุนพล: เรียกขุนพลชั่วคราว 2 ตน");
   const m = mob(a, p.x + 3, p.y); for (const u of a.allies) u.mvT = 0; for (let k = 0; k < 30; k++) frame(a); ok(m.hp < m.max, "ขุนพลชั่วคราวใช้ท่าได้"); ACT.leave(a); }
 pass("ราตรีแห่งขุนพล");
+{ // ผูกเงาได้ศพละ 3 ครั้ง
+  const { a, p } = arena(false); a.rand = () => 0.99; const c = { x: p.x + 1, y: p.y, kind: "orc", lvl: 200, max: 100, dmg: 3, t: 99 }; a.corpses.push(c);
+  for (let k = 1; k <= 3; k++) { a.rzCd = 0; a.mp = 1e5; frame(a, { raise: true }); ok(c.tries === k && a.corpses.includes(c) === (k < 3), `ครั้งที่ ${k}: ศพ${k < 3 ? "ยังอยู่" : "สลาย"}`); }
+  ok(!a.army.length, "ไม่ติดเลยต้องไม่ได้เงา"); a.rand = () => 0.01; const b = { x: p.x + 1, y: p.y, kind: "orc", lvl: 1, max: 100, dmg: 3, t: 99, tries: 2 }; a.corpses.push(b); a.rzCd = 0; frame(a, { raise: true });
+  ok(a.army.length === 1 && !a.corpses.includes(b), "ครั้งสุดท้ายติดก็ได้เงา"); ACT.leave(a); }
+pass("ผูกเงาศพละ 3 ครั้ง");
 console.log("ชาวเงา รอบ 4 ราชันขุนพลเงา: ผ่านทั้งหมด ✔");

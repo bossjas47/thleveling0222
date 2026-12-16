@@ -926,6 +926,7 @@ export const SHADE_FIELD = 12, SHADE_FIELD_MAX = 100; // เงาออกส�
 export const shadeField = a => Math.min(SHADE_FIELD_MAX, Math.max(SHADE_FIELD, a && a.hero ? a.hero.lvl || 1 : 0));
 export const shadesOut = a => a.allies.filter(u => u.src && u.src.sum === "shadow").length;
 // เพดานความแรงต่อเงาหนึ่งตน เทียบกับตัวจักรพรรดิ (ปรับลดเพราะเงาไม่จำกัดจำนวน) · ค่ามานาฟื้นเงาอัตโนมัติ
+export const EXTRACT_TRY = 3;                                                   // ผูกเงาได้ศพละกี่ครั้ง
 export const SHADE_HP = 1.5, SHADE_DMG = 1.2, SHADE_REVIVE_T = 6, SHADE_KEEP = 0.2;
 export const reviveCost = u => Math.round(5 + (u.lv || 1) * 0.15);
 // เงาเลเวลขึ้นตามจักรพรรดิ: เลเวลเงา = เลเวลตอนสกัด หรือเลเวลร่าง − 5 แล้วแต่อันไหนสูงกว่า
@@ -1352,7 +1353,10 @@ function pathSkill(a, i, sk0) {
       const cs = want(p.x, p.y, 5); if (!cs.length) return fail(near(p.x, p.y, 5).length ? "ศพรอบตัวเป็นชนิดที่ตั้งไว้ว่าไม่ผูก" : "ไม่มีเงาให้ผูก");
       for (const c of cs) {
         const base = Math.max(0.05, Math.min(0.95, 0.85 - 0.15 * (c.lvl - p.lvl) + 0.02 * L + (brSum(a.bag, p.nation).s_cap ? 0.15 : 0))), ch = c.boss ? Math.max(0.25, base * 0.6) : base;   // ยิ่งเก่งกว่าเรายิ่งติดยาก · บอสอย่างน้อย 25%
-        if (a.rand() > ch) { if (c.boss) { say(a, c.x, c.y - 0.8, `ผูกเงาบอสไม่สำเร็จ (โอกาส ${Math.round(ch * 100)}%) ศพยังอยู่ ลองใหม่ได้`, "#b9a8ff"); continue; } a.corpses.splice(a.corpses.indexOf(c), 1); say(a, c.x, c.y - 0.8, "ผูกเงาไม่สำเร็จ", "#8a86a8"); continue; }
+        if (a.rand() > ch) { c.tries = (c.tries || 0) + 1; const left = EXTRACT_TRY - c.tries;     // ผูกเงาได้ศพละ 3 ครั้ง ไม่ติดครบ 3 ครั้ง เงาสลายถาวร
+          if (left > 0) say(a, c.x, c.y - 0.8, `ผูกเงาไม่สำเร็จ (โอกาส ${Math.round(ch * 100)}%) เหลืออีก ${left} ครั้ง`, "#b9a8ff");
+          else { a.corpses.splice(a.corpses.indexOf(c), 1); say(a, c.x, c.y - 0.8, "ผูกเงาไม่สำเร็จครบ 3 ครั้ง เงาสลายไปแล้ว", "#8a86a8"); ev("dark", c.x, c.y, 1); }
+          continue; }
         a.corpses.splice(a.corpses.indexOf(c), 1);
         if (!c.boss && !c.elite && BLD(a, "shadow", 3) && a.rand() < 0.15) { c.elite = true; say(a, c.x, c.y - 1.5, "เงาซ้อนเงา: ได้เงาขั้นสูง", "#c9b2ff"); }
         if (c.boss && !SHADE_MOUNT[c.kind] && genMake(a, c)) continue;          // ศพบอส: กลายเป็นขุนพลเงา (ถ้ายังมีที่ว่าง)
