@@ -1019,7 +1019,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -2351,7 +2351,7 @@ const flushBurn = () => {
 const FIRE_EV = {
   firestorm: e => ["c", 0, e.size || 1], fhit: () => ["c", 0, 1], fdrop: () => ["c", 0, 1.2], frain: e => ["c", 0, e.size || 3], fprison: e => ["c", 0, ((e.o && e.o.r) || 48) / 16], dflame: e => ["c", 0, e.size || 2],
   flame: e => ["v", 0.4, e.size || 4], kbreath: e => ["v", 0.4, e.size || 4], dblast: e => ["v", 1.45, ((e.o && e.o.len) || 160) / 16],
-  fdragon: e => ["l", 0.6, ((e.o && e.o.len) || 256) / 16], dheaven: e => ["l", 0.6, ((e.o && e.o.len) || 387) * 0.62 / 16],
+  fdragon: e => ["l", 0.6, ((e.o && e.o.len) || 256) / 16], dbeam: e => ["l", 1.45, ((e.o && e.o.len) || 480) / 16], dheaven: e => ["l", 0.6, ((e.o && e.o.len) || 387) * 0.62 / 16],
 };
 function burnFrom(e) {
   const f = FIRE_EV[e.type]; if (!f || !act.hero) return; const [k, lift, R] = f(e), x = e.x, y = e.y + lift, ux = Math.cos(e.ang || 0), uy = Math.sin(e.ang || 0);

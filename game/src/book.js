@@ -27,7 +27,7 @@ export const FIRE = {
 export const DRAGON = {
   claw: { range: 5, dash: 3, r: 2.6, arc: 0.85, k: 0.9, n: 3, gap: 0.12 },               // กรงเล็บราชามังกร: พุ่งเข้าหาไม่เกิน 3 ช่อง ตะปบ 3 รอย
   breath: { len: 10, arc: 0.55, k: 2.2, arm: 5 },                                        // ลมหายใจทำลายล้าง: กรวยยาว 10 · เกราะหลอม 5 วิ (+15% จาก RACE.dragon.hit)
-  fear: { r: 6, t: 1.5, boss: 3 },                                                       // ความหวาดกลัวแห่งมังกร: ขยับไม่ได้ 1.5 วิ · บอสช้าลง 3 วิ
+  fear: { r: 6, t: 1.5, boss: 3, beam: { at: 0.5, len: 30, w: 1.4, k: 1.8, go: 0.22 } },   // ลำไฟจากปากหลังร่าย 0.5 วิ ยาว 30 ช่อง (1 ช่อง = 1 เมตร)                                                       // ความหวาดกลัวแห่งมังกร: ขยับไม่ได้ 1.5 วิ · บอสช้าลง 3 วิ
   spirit: { range: 10, r: 4, k: 3.2, delay: 0.45, down: 0.6 },                           // กรงเล็บวิญญาณมังกร: ตะปบลงจากฟ้าหลังง้าง 0.45 วิ
   ult: { len: 15, w: 2.6, k: 1.6, n: 3, rise: 0.7, sweep: 1.2, arc: 0.5, land: 2.4, landT: 5, landK: 0.35 },   // มังกรผู้ทำลายสวรรค์: ปรากฏ 0.7 วิ แล้วพ่นกวาดแนวยาว 15 ช่อง 3 รอบ
 };
@@ -277,12 +277,21 @@ const CAST = {
     const mx = p.x + Math.cos(dir) * 0.35, my = p.y - 1.45 + Math.sin(dir) * 0.25;   // พ่นจากปาก (หัวสูงราว 1.5 ช่องจากเท้า)
     a.events.push({ type: "dbreath", x: mx, y: my, size: L * 0.88, ang: dir }, { type: "dblast", x: mx, y: my, size: 1, ang: dir, o: { len: L * 16 } });   // ไฟกรวย (fire-breath ย่อขยายตามระยะ) + ชั้นเสริมให้ดุ
   },
-  dfear(a, K, c) {                                      // ความหวาดกลัวแห่งมังกร: ศัตรูรอบตัวขยับไม่ได้ 1.5 วิ · บอสช้าลง 3 วิ (ง้างท่าช้าลงด้วย)
+  dfear(a, K, c) {                                      // ความหวาดกลัวแห่งมังกร: ศัตรูรอบตัวขยับไม่ได้ 1.5 วิ · บอสช้าลง 3 วิ · แล้วยิงลำไฟยาว 30 ช่อง (ง้างท่าช้าลงด้วย)
     const F = DRAGON.fear, p = c.p, R = F.r * c.rk; let n = 0;
     for (const m of c.foes(R)) { if (m.pvp || !(m.hp > 0)) continue; n++;
       if (m.beast || m.inst || K.isBoss(m)) { m.slow = Math.max(m.slow || 0, F.boss); m.dWind = a.dWind = Math.max(a.dWind || 0, a.now + F.boss); }
       else { m.cc = Math.max(m.cc || 0, F.t); m.wind = 0; m.kx = m.ky = 0; m.dFear = a.now + F.t; } }
     a.events.push({ type: "dfear", x: p.x, y: p.y, size: 1, o: { r: R * 16 } }); K.say(a, p.x, p.y - 2.6, n ? "ก้มหัวลง!" : "ความหวาดกลัวแห่งมังกร", "#ff4a3a");
+    // แล้วยิงลำไฟออกจากปากเป็นทางยาว: เล็งตัวที่ใกล้สุดในระยะ (หรือทางที่หัน) · ลำไฟพุ่งถึงปลายใน 0.22 วิ ตัวที่โดนรับดาเมจครั้งเดียว
+    const Bm = F.beam, t = K.nearest(a, Bm.len) || c.tgt, dir = t ? Math.atan2(t.y - p.y, t.x - p.x) : c.dir, ux = Math.cos(dir), uy = Math.sin(dir), cx = a.ctx, base = c.base, hitS = new Set(), seg = 2, N = Math.round(Bm.len / seg);
+    a.seq.push({ t: Bm.at, cx, f: () => { const h = a.hero; if (!h) return; a.dbx = h.x; a.dby = h.y; a.events.push({ type: "dbeam", x: h.x + ux * 0.35, y: h.y - 1.45 + uy * 0.25, size: 1, ang: dir, o: { len: Bm.len * 16 } }); } });
+    for (let k = 1; k <= N; k++) a.seq.push({ t: Bm.at + Bm.go * k / N, cx, f: () => {
+      const ox = a.dbx ?? p.x, oy = a.dby ?? p.y, sx = ox + ux * k * seg, sy = oy + uy * k * seg;
+      for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl || hitS.has(m)) continue; const dx = m.x - ox, dy = m.y - oy, al = dx * ux + dy * uy;
+        if (al < (k - 1) * seg - 0.5 || al > k * seg + 0.5 || Math.abs(dx * -uy + dy * ux) > Bm.w) continue; hitS.add(m); K.hit(a, m, base * Bm.k, ux, uy); }
+      if (k === N) K.sweep(a, sx, sy, 2.5, base * Bm.k * 0.5);
+    } });
   },
   dsclaw(a, K, c) {                                     // กรงเล็บวิญญาณมังกร: กรงเล็บยักษ์ตะปบลงจากฟ้า วงกว้าง ศัตรูทั่วไปล้ม
     const S = DRAGON.spirit, p = c.p, t = K.nearest(a, S.range) || c.tgt, x = t ? t.x : p.x + c.fx * 4, y = t ? t.y : p.y + c.fy * 4, R = S.r * c.rk, base = c.base;

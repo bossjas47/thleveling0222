@@ -15,7 +15,7 @@ const SPK = [H[1], H[2], H[3], H[6]], GLOW = mix(D[4], D[6], 0.45), GOLD = D[6],
 const seedOf = s => s + Math.floor(Math.random() * 1e6);
 const nz = (t, s) => (rate, seed = 0, off = 0) => noise(t * rate + off, seed + s);
 const pf = (R) => new Particles({ rng: R, sparks: SPK, haze: H[4] });
-const RAMP = [H[7], H[5], H[3], H[1]];
+const RAMP = [H[7], H[5], H[3], H[1]], SHADE0 = hex("#24040a");
 export const BLOODPAL = ["#3a0710", "#6c0e1a", "#a8161f", "#dc2a24", "#f4602a", "#ffaa36", "#ffdf78", "#fff3c0", "#ffffff"];
 
 // รอยกรงเล็บโค้ง เรียวหัวท้าย: ขอบดำแดง → แดง → ทอง → แกนขาว (k = ความสด 1 → 0)
@@ -115,25 +115,91 @@ function dragonEye(p, x, y, w, open, k) {
   p.dot(x + w * 0.35, y - h * 0.4, WHITE, k);
   for (const s of [-1, 1]) p.line(x - w - 3, y + s * 0.5, x - w * 0.6, y, D[2], k), p.line(x + w * 0.6, y, x + w + 3, y + s * 0.5, D[2], k);
 }
+// เงาหัวมังกรหันหน้าเข้าหาจอ อยู่หลังดวงตา (x, y = ระดับตา) · sc สเกล · k ความทึบ 0..1 · jaw อ้าปาก 0..1
+function shadowHead(p, x, y, sc, k, jaw, t) {
+  if (k <= 0) return;
+  const P2 = (dx, dy) => [x + dx * sc, y + dy * sc], al = Math.min(1, k * 1.25);
+  p.glow(x, y + 4 * sc, 46 * sc, BLOOD, 0.45 * k);
+  for (const s of [-1, 1]) {                                                               // เขาโค้งออกข้างและขึ้นบน
+    gash(p, curve(...P2(s * 12, -14), ...P2(s * 40, -46), -0.22 * s, 12), 7 * sc, 0.45, 1);
+    gash(p, curve(...P2(s * 18, -6), ...P2(s * 38, -16), -0.15 * s, 8), 4 * sc, 0.35, 1);
+  }
+  const head = [P2(0, -22), P2(14, -18), P2(24, -6), P2(22, 6), P2(14, 14), P2(10, 26), P2(5, 34), P2(-5, 34), P2(-10, 26), P2(-14, 14), P2(-22, 6), P2(-24, -6), P2(-14, -18)];
+  p.poly(head.map(([a, b]) => [a + (a - x) * 0.06, b + (b - y) * 0.06]), GOLD, al * 0.9);              // ขอบทองหลอม
+  p.poly(head, SHADE0, al); p.poly([P2(0, -20), P2(12, -15), P2(6, 6), P2(-6, 6), P2(-12, -15)], D[1], al);
+  for (const s of [-1, 1]) { p.poly([P2(s * 6, -8), P2(s * 18, -10), P2(s * 14, -3)], D[2], al); p.line(...P2(s * 22, 4), ...P2(s * 30, 10), GOLD, al); p.line(...P2(s * 20, 10), ...P2(s * 27, 18), D[4], al); }   // คิ้วโหนก หนวดเครา
+  const jy = 22 + jaw * 8;                                                                   // ปาก: เขี้ยวบนล่าง แสงไฟในคอ
+  if (jaw > 0.05) { p.poly([P2(-8, 22), P2(8, 22), P2(5, jy + 4), P2(-5, jy + 4)], VOID, al); p.glow(...P2(0, 24 + jaw * 4), 10 * sc * jaw, GOLD, 0.8 * jaw * k); solid(p, ...P2(0, 25 + jaw * 3), 2.5 * sc * jaw, GOLD2); }
+  for (const fx of [-6, -2.5, 2.5, 6]) { p.tri(...P2(fx - 1.2, 21), ...P2(fx + 1.2, 21), ...P2(fx, 25), WHITE, al); p.tri(...P2(fx - 1, jy + 3), ...P2(fx + 1, jy + 3), ...P2(fx, jy), GOLD2, al); }
+  for (const s of [-1, 1]) p.dot(...P2(s * 3, 30), GOLD, al * (0.6 + 0.4 * Math.sin(t * 20)));   // รูจมูกเรือง
+}
 export const dfear = {
-  meta: { name: "Dragon king dread", size: [240, 160], origin: [120, 96], duration: 1.4, loop: false, fps: 30, options: { seed: 91, r: 96 } },
+  meta: { name: "Dragon king dread", size: [300, 240], origin: [150, 170], duration: 1.6, loop: false, fps: 30, options: { seed: 91, r: 96 } },
   create(o) {
-    const R = new Rng(seedOf(o.seed)), RR = clamp(o.r ?? 96, 40, 112), ps = pf(R), lights = new Lights();
-    lights.add(0, -34, 26, GLOW, 0.8, 0.9);
-    const streaks = Array.from({ length: 18 }, (_, i) => ({ a: i / 18 * TAU + R.range(-0.15, 0.15), d: R.range(0.35, 0.95), dl: R.range(0, 0.35), h: R.range(8, 16) }));
-        for (let k = 0; k < 14; k++) { const a = R.range(0, TAU), d = R.range(0.3, 1) * RR; ps.spawn(P.EMBER, Math.cos(a) * d, Math.sin(a) * d * 0.5, 0, R.range(20, 50), R.range(0.5, 0.9), BLOOD, 1, R.range(0, 0.3)); }
+    const R = new Rng(seedOf(o.seed)), RR = clamp(o.r ?? 96, 40, 130), ps = pf(R), lights = new Lights(), EY = -46;
+    lights.add(0, EY, 40, GLOW, 0.9, 1.1); lights.add(0, 0, RR, BLOOD, 0.6, 0.9);
+    const streaks = Array.from({ length: 26 }, (_, i) => ({ a: i / 26 * TAU + R.range(-0.12, 0.12), d: R.range(0.3, 1), dl: R.range(0.05, 0.4), h: R.range(12, 26) }));
+    for (let k = 0; k < 18; k++) { const a = R.range(0, TAU), d = R.range(0.3, 1) * RR; ps.spawn(P.EMBER, Math.cos(a) * d, Math.sin(a) * d * 0.5, 0, R.range(20, 50), R.range(0.5, 0.9), BLOOD, 1, R.range(0, 0.3)); }
+    for (let k = 0; k < 34; k++) { const a = R.range(0, TAU), v = R.range(90, 200); ps.spawn(P.DUST, Math.cos(a) * 10, Math.sin(a) * 5, Math.cos(a) * v, Math.sin(a) * v * 0.5, R.range(0.4, 0.8), 0, R.range(3, 6), R.range(0, 0.1)); }   // ฝุ่นปลิวตามคลื่น
     let t = 0;
     return {
       update(dt) { t += dt; ps.update(dt); lights.update(dt); },
       draw(p) {
-        const end = clamp(1 - (t - 1.05) / 0.35, 0, 1);
-        floorLight(p, 0, 0, RR * 0.7, RR * 0.35, BLOOD, 0.35 * end * clamp(t / 0.15, 0, 1));          // แสงแดงเลือดแผ่บนพื้น
-        for (const [dl, th, kk] of [[0, 8, 1.2], [0.16, 5, 1], [0.32, 3, 0.8]]) { const u = (t - dl) / 0.6; if (u > 0 && u < 1) band(p, 0, 0, RR * ease.outCubic(u), 0.5, Math.max(1, th * (1 - u)), kk - u * 0.8, [D[1], D[2], D[3], D[5]]); }
+        const end = clamp(1 - (t - 1.25) / 0.35, 0, 1), on = clamp(t / 0.15, 0, 1);
+        floorLight(p, 0, 0, RR * 0.8, RR * 0.4, BLOOD, 0.5 * end * on);
+        for (const [dl, th, kk] of [[0, 12, 1.3], [0.12, 8, 1.1], [0.26, 5, 0.9]]) { const u = (t - dl) / 0.55; if (u > 0 && u < 1) band(p, 0, 0, RR * ease.outCubic(u), 0.5, Math.max(1.5, th * (1 - u)), kk - u * 0.8, [D[1], D[3], D[5], D[7]]); }
         simDraw(p, ps, H, "back");
-        for (const s of streaks) { const u = (t - s.dl) / 0.45; if (u <= 0 || u >= 1) continue; const x = Math.cos(s.a) * s.d * RR, y = Math.sin(s.a) * s.d * RR * 0.5, top = y - s.h * (1 - ease.inQuad(u)) - 6;   // แรงกดดันทิ่มลงพื้น
-          p.line(x, top - 6, x, y, D[2], 1 - u); p.line(x, top, x, y, BLOOD, 1 - u * 0.6); p.dot(x, y, GOLD, 1 - u); }
-        const open = t < 0.25 ? ease.outBack(clamp(t / 0.25, 0, 1)) : t < 0.95 ? 1 : clamp(1 - (t - 0.95) / 0.15, 0, 1);
-        dragonEye(p, 0, -40 + Math.sin(t * 6) * 0.6, 16, open, end > 0 ? 1 : 0);
+        for (const s of streaks) { const u = (t - s.dl) / 0.4; if (u <= 0 || u >= 1) continue; const x = Math.cos(s.a) * s.d * RR, y = Math.sin(s.a) * s.d * RR * 0.5, top = y - s.h * (1 - ease.inQuad(u)) - 6;   // แรงกดดันทิ่มลงพื้น
+          p.beam(x, top - 8, x, y, 2, D[2], 1 - u); p.line(x, top, x, y, BLOOD, 1 - u * 0.5); p.dot(x, y, GOLD2, 1 - u); }
+        const head = t < 0.3 ? ease.outCubic(clamp(t / 0.3, 0, 1)) : end, open = t < 0.28 ? ease.outBack(clamp((t - 0.05) / 0.23, 0, 1)) : t < 1.2 ? 1 : clamp(1 - (t - 1.2) / 0.15, 0, 1);
+        const jaw = clamp((t - 0.45) / 0.12, 0, 1) * clamp((1.15 - t) / 0.2, 0, 1);              // อ้าปากตอนราชามังกรพ่นไฟ
+        shadowHead(p, 0, EY - 4 + (1 - head) * 10, 1.0, head, jaw, t);
+        dragonEye(p, 0, EY + Math.sin(t * 6) * 0.6, 17, open, end > 0 ? 1 : 0);
+        simDraw(p, ps, H, "front"); lights.draw(p);
+      },
+    };
+  },
+};
+
+/* ---------------- ลำไฟมังกร (หลังความหวาดกลัว): ยิงจากปากเป็นทางยาว ดุ (o.len = ยาวเป็นพิกเซล) ---------------- */
+export const dbeam = {
+  meta: { name: "Dragon king fire beam", size: [560, 170], origin: [24, 85], duration: 1.4, loop: false, fps: 30, options: { seed: 121, len: 480 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 480, 80, 520), ps = pf(R), lights = new Lights(), S = R.int(0, 999), ON = 0.8, GO = 0.22;
+    lights.add(0, 0, 30, WHITE, 1, 0.15); lights.add(L * 0.5, 0, L * 0.5, GLOW, 0.8, 1.1);
+    for (let k = 0; k < 30; k++) { const a = R.range(-1.4, 1.4), v = R.range(150, 340); ps.spawn(P.SPARK, 4, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.12, 0.3)); }
+    let t = 0;
+    const reachAt = tt => L * ease.outQuart(clamp(tt / GO, 0, 1));
+    return {
+      update(dt) {
+        t += dt; ps.update(dt); lights.update(dt);
+        if (t < ON) {
+          const reach = reachAt(t);
+          for (let k = 0; k < 10; k++) { const d = R.range(0.05, 1) * reach, side = R.chance(0.5) ? 1 : -1, v = R.range(30, 110);           // ไฟพลุ่งออกข้างตลอดลำ
+            ps.spawn(P.FIRE, d, R.range(-4, 4), R.range(40, 140), side * v * 0.6 - 10, R.range(0.18, 0.36), 0, R.range(3, 7) * (0.6 + 0.6 * d / L), 0, R.chance(0.05) ? PF.SMOKES : 0); }
+          for (let k = 0; k < 4; k++) { const v = R.range(380, 620), a = R.range(-0.12, 0.12); ps.spawn(P.SPARK, R.range(0, reach * 0.8), R.range(-3, 3), Math.cos(a) * v, Math.sin(a) * v, R.range(0.15, 0.35)); }
+          if (t > GO * 0.8) for (let k = 0; k < 4; k++) { const a = R.range(0, TAU), v = R.range(40, 160); ps.spawn(P.FIRE, reach, 0, Math.cos(a) * v + 30, Math.sin(a) * v * 0.7, R.range(0.25, 0.45), 0, R.range(6, 11), 0, R.chance(0.1) ? PF.SMOKES | PF.BIG : 0); }   // ระเบิดที่ปลายลำ
+          if (R.chance(dt * 40)) ps.spawn(P.EMBER, R.range(0, reach), R.range(-6, 6), R.range(-10, 40), -R.range(30, 90), R.range(0.6, 1.2), R.chance(0.5) ? GOLD : BLOOD);
+        }
+      },
+      draw(p) {
+        const N = nz(t, S), on = t < ON ? clamp(t / 0.04, 0, 1) : clamp(1 - (t - ON) / 0.25, 0, 1), reach = reachAt(t), burn = clamp(1 - (t - ON) / 0.6, 0, 1);
+        floorLight(p, reach * 0.5, 10, reach * 0.52, 22, GLOW, 0.6 * burn);
+        simDraw(p, ps, H, "back");
+        if (on > 0 && reach > 4) {
+          p.glowLine(0, 0, reach, 0, 34, GLOW, 0.32 * on); p.glowLine(0, 0, reach, 0, 14, GOLD2, 0.3 * on);
+          const seg = 6, n = Math.ceil(reach / seg);                                                 // ลำไฟ: ชั้นขอบแดงดำ → แดง → ส้ม → ทอง → แกนขาว ขอบกระเพื่อมตามสัญญาณรบกวน
+          for (const [wk, c] of [[1.25, D[1]], [1, D[3]], [0.72, D[5]], [0.45, GOLD2], [0.2, WHITE]]) for (let i = 0; i < n; i++) {
+            const x0 = i * seg, x1 = Math.min(reach, x0 + seg), u = x0 / Math.max(1, reach), wob = N(7, i * 3) * 2.2 * u, w = (7 + 12 * Math.min(1, u * 4) * (1 - u * 0.25)) * on * (0.85 + 0.3 * N(11, i * 5 + 1));
+            p.beam(x0, wob, x1, N(7, i * 3 + 3) * 2.2 * u, w * 2 * wk, c, 1);
+          }
+          for (let i = 1; i < n; i += 2) { const x = i * seg, up = (i >> 1) % 2 ? -1 : 1, h = (6 + 10 * N(5, i)) * on;     // เปลวเลียออกข้างลำ
+            flameBlade(p, x, up * 9, 0.5, up * 0.85, h * 1.3, 3, -4, N, S + i, H, LAYERS, 0.5, 1.2); }
+          solid(p, 3, 0, 5 * on, WHITE); p.glow(3, 0, 18, GOLD2, 0.6 * on);
+          if (t > GO * 0.7) { const q = 10 + 4 * N(13, 9); p.circle(reach, 0, q * on + 2, D[3]); p.circle(reach, 0, q * on, D[5]); p.circle(reach, 0, q * 0.55 * on, GOLD2); }   // ลูกไฟที่ปลายลำ
+        }
+        for (const [dl, R0] of [[0, 10], [0.06, 18]]) { const u = (t - dl) / 0.3; if (u > 0 && u < 1) band(p, 8 + 34 * ease.outCubic(u), 0, R0 * (0.4 + 0.6 * ease.outCubic(u)), 2.2, Math.max(1, 3 * (1 - u)), 1.15 - u, RAMP); }
+        const f = t / 0.12; if (f < 1) flare(p, 4, 0, 26 * (1 - f), 1 - f, RAMP);
         simDraw(p, ps, H, "front"); lights.draw(p);
       },
     };

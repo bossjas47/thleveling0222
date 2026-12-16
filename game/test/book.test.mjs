@@ -356,6 +356,11 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     clear(a); const s1 = mob(a, p.x + 2, p.y + 1), bo = mob(a, p.x - 2, p.y, { kind: "dgboss", hp: 1e7, max: 1e7 });
     ok(cast(at("dfear")) && s1.cc >= 1.4 && !(bo.cc > 1) && bo.slow > 2, "ความหวาดกลัวแห่งมังกร: ตัวทั่วไปขยับไม่ได้ บอสช้าลงแทน");
     { const x0 = s1.x, y0 = s1.y; for (let k = 0; k < 10; k++) frame(a); ok(s1.x === x0 && s1.y === y0, "ความหวาดกลัว: ระหว่างนั้นต้องขยับไม่ได้"); }
+    // แล้วยิงลำไฟจากปาก ยาว 30 ช่อง: หลังร่าย 0.5 วิ ตัวไกล 25 ช่องตามแนวต้องโดน ตัวนอกแนวไม่โดน
+    clear(a); a.face.x = 1; a.face.y = 0; a.aim = null; const far = mob(a, p.x + 25, p.y, { hp: 1e7, max: 1e7 }), off = mob(a, p.x + 5, p.y - 26, { hp: 1e7, max: 1e7 });   // เล็งตัวที่ใกล้สุด: ตัวนอกแนวอยู่ไกลกว่า
+    ok(cast(at("dfear")) && far.hp === far.max, "ลำไฟมังกร: ต้องยังไม่ยิงทันทีที่ร่าย");
+    for (let k = 0; k < 30; k++) frame(a);
+    ok(far.max - far.hp > 100 && off.hp === off.max, `ลำไฟมังกร: ตัวไกล 25 ช่องในแนวต้องโดน ตัวนอกแนวไม่โดน (${far.max - far.hp}, ${off.max - off.hp})`);
     // กรงเล็บราชามังกร: พุ่งเข้าหา แล้วตะปบ 3 รอย
     clear(a); const c1 = mob(a, p.x + 4, p.y, { hp: 1e7, max: 1e7 }), px0 = p.x;
     ok(cast(at("dking")) && p.x > px0 + 1, "กรงเล็บราชามังกร: ต้องพุ่งเข้าหาเป้า"); for (let k = 0; k < 20; k++) frame(a);
