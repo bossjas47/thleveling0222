@@ -33,6 +33,7 @@ export function wsWarp(a, w, to, now) {
   if (a.cave) return "ใช้ในถ้ำหรือเกตไม่ได้";
   const here = wsNear(w, p.x, p.y, WS_USE); if (!here) return "ต้องยืนที่ศิลาเดินทาง";
   if ((a.wsAt || 0) > now) return `ศิลายังไม่พร้อม รออีก ${Math.ceil(a.wsAt - now)} วินาที`;
+  if (a.monsters.some(m => m.pvp && hyp(m.x - p.x, m.y - p.y) < WS_SAFE)) return "มีผู้เล่นศัตรูอยู่ใกล้ วาร์ปไม่ได้";      // ผู้เล่นศัตรูหรือทหารอัญเชิญของเขา (พันธมิตรไม่อยู่ในรายการนี้)
   if (a.monsters.some(m => !m.pvp && m.hp > 0 && hyp(m.x - p.x, m.y - p.y) < WS_SAFE)) return "มีศัตรูอยู่ใกล้ วาร์ปไม่ได้";
   const st = to.id ? wsById(w, to.id) : to; if (!st || st === here) return "ไม่มีศิลาปลายทาง";
   const x = st.x + 0.5, y = st.y + (to.id ? 1.6 : 0.5);

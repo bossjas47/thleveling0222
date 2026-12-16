@@ -20,7 +20,8 @@ const mk = () => ({ hero: { x: A.x + 0.5, y: A.y + 1.5, hp: 100 }, allies: [{ x:
   ok(typeof wsWarp(a, W, { id: A.id }, a.now + 5) === "string", "ยังพักอยู่ วาร์ปซ้ำไม่ได้");
   ok(wsWarp(a, W, { id: A.id }, a.now + WS_CD + 1) === true, "พักครบแล้ววาร์ปกลับได้"); }
 { const a = mk(); a.monsters.push({ x: a.hero.x + 4, y: a.hero.y, hp: 10 }); ok(/ศัตรู/.test(wsWarp(a, W, { id: B.id }, 100)), "มีศัตรูใกล้ วาร์ปไม่ได้");
-  a.monsters[0].pvp = 7; ok(wsWarp(a, W, { id: B.id }, 100) === true, "ตัวแทนผู้เล่นอื่นไม่นับเป็นศัตรูกันวาร์ป"); }
+  a.monsters[0].pvp = 7; ok(/ผู้เล่นศัตรู/.test(wsWarp(a, W, { id: B.id }, 100)), "ผู้เล่นศัตรูอยู่ใกล้ วาร์ปไม่ได้");
+  a.monsters[0].x += 20; ok(wsWarp(a, W, { id: B.id }, 100) === true, "ผู้เล่นศัตรูอยู่ไกล วาร์ปได้"); }
 { const a = mk(); a.cave = {}; ok(typeof wsWarp(a, W, { id: B.id }, 100) === "string", "ในถ้ำวาร์ปไม่ได้"); }
 { const a = mk(); a.hero.x += 20; ok(/ต้องยืน/.test(wsWarp(a, W, { id: B.id }, 100)), "ไม่ได้ยืนที่ศิลา วาร์ปไม่ได้"); }
 { const a = mk(), N = s.nations[0]; ok(wsWarp(a, W, { id: 0, x: N.cx, y: N.cy + 2 }, 100) === true && Math.hypot(a.hero.x - N.cx, a.hero.y - N.cy - 2.5) < 1, "กลับเมืองหลวงได้"); }

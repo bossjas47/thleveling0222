@@ -1768,7 +1768,7 @@ function wsMenu() {
   for (const w of waystones(world).filter(w => seen.has(w.id) && w !== here).sort((p, q) => Math.hypot(p.x - h.x, p.y - h.y) - Math.hypot(q.x - h.x, q.y - h.y)))
     items.push({ html: `<b>${w.name}</b><span>ห่าง ${Math.round(Math.hypot(w.x - h.x, w.y - h.y))} ช่อง</span>`, fn: () => go(w) });
   const all = waystones(world).length;
-  choose(`${here ? here.name : "ศิลาเดินทาง"} · ค้นพบ ${seen.size}/${all}`, items.length > 1 || !N ? "เลือกปลายทาง · พวกพ้องตามไปด้วย · พัก 30 วินาที · มีศัตรูใกล้วาร์ปไม่ได้" : "ยังไม่ค้นพบศิลาอื่น เดินสำรวจให้เจอศิลาก่อน (มีจุดบนแผนที่ย่อ)", items);
+  choose(`${here ? here.name : "ศิลาเดินทาง"} · ค้นพบ ${seen.size}/${all}`, items.length > 1 || !N ? "เลือกปลายทาง · พวกพ้องตามไปด้วย · พัก 30 วินาที · มีมอนหรือผู้เล่นศัตรูใกล้วาร์ปไม่ได้" : "ยังไม่ค้นพบศิลาอื่น เดินสำรวจให้เจอศิลาก่อน (มีจุดบนแผนที่ย่อ)", items);
 }
 let claiming = false; const e_cave_text = () => document.getElementById("cave").textContent || "";
 function caveUi() {
