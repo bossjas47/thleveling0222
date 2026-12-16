@@ -178,22 +178,23 @@ export const sthrust = {                                     // กริชเ�
 
 /* ---------------- พายุกริชเงา: กริชเรียวบินออก ปักค้าง (sdag) · ดึงกลับเข้ามือ (sdback) · ประกายแตกตอนทะลุ (sdpop) · ตราใต้เท้า (smark ลูป) ---------------- */
 export const DG = { out: 0.12, hold: 0.45, back: 0.12 };        // ตรงกับ SHADOW.dag.back ใน book.js
-function dagger(p, x, a, ang = 0) {                            // ใบกริชหันขวา ปลายที่ x: ด้ามมืด ใบดำขอบม่วง ปลายขาว
-  p.rect(x - 13, -1, 4, 2, INK, a); p.rect(x - 9, -2.5, 1.5, 5, S[4], a);
-  p.tri(x - 8, -2, x + 1, 0, x - 8, 2, INK, a); p.tri(x - 7.5, -1, x, 0, x - 7.5, 0.4, S[6], a); p.dot(x, 0, PALE, a);
+function dagger(p, x, a, ang = 0, y = 0) {                     // ใบกริชหันขวา ปลายที่ (x, y): ด้ามมืด ใบดำขอบม่วง ปลายขาว
+  p.rect(x - 13, y - 1, 4, 2, INK, a); p.rect(x - 9, y - 2.5, 1.5, 5, S[4], a);
+  p.tri(x - 8, y - 2, x + 1, y, x - 8, y + 2, INK, a); p.tri(x - 7.5, y - 1, x, y, x - 7.5, y + 0.4, S[6], a); p.dot(x, y, PALE, a);
 }
 export const sdag = {                                          // หันตามทิศ · o.len = ระยะที่ปัก (พิกเซล) · o.hit = ปักในตัวศัตรู
   meta: { name: "Shadow dagger", size: [180, 24], origin: [8, 12], duration: 0.5, loop: false, fps: 30, options: { seed: 321, len: 120 } },
   create(o) {
-    const L = clamp(o.len || 120, 10, 170), R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0, sp = false;
+    const L = clamp(o.len || 120, 10, 170), R = new Rng(seedOf(o.seed)), ps = pf(R), DL = o.dl || 0; let t = -DL, T0 = 0, sp = false;   // o.dl = หน่วงก่อนปล่อย (ปล่อยไล่กันเป็นพัด)
     return {
-      update(dt) { t += dt; ps.update(dt);
+      update(dt) { t += dt; T0 += dt; ps.update(dt); if (t < 0) return;
         if (t < DG.out && R.chance(0.6)) ps.spawn(P.EMBER, L * ease.outQuart(t / DG.out) - R.range(4, 14), R.range(-1, 1), -R.range(10, 30), -R.range(4, 14), R.range(0.15, 0.3), S[4]);
         if (!sp && t >= DG.out) { sp = true; for (let k = 0; k < (o.hit ? 6 : 3); k++) ps.spawn(P.SPARK, L, 0, -R.range(20, 70), R.range(-40, 40), R.range(0.08, 0.2), R.chance(0.5) ? PALE : S[6]); } },
       draw(p) {
-        const u = ease.outQuart(clamp(t / DG.out, 0, 1)), x = L * u, a = clamp((DG.hold + 0.03 - t) / 0.04, 0, 1);
-        if (t < DG.out + 0.04) { const tl = Math.max(0, x - 40 * (1 - u * 0.6)); p.beam(tl, 0, x - 8, 0, 2.2, INK, 0.5); p.beam(tl + 6, 0, x - 8, 0, 1, S[4], 0.6); }   // หางควันม่วง
-        if (a > 0) { dagger(p, x, a); if (t < DG.out + 0.03) p.glow(x, 0, 6, S[6], 0.5); }
+        if (t < 0) return;
+        const u = ease.outQuart(clamp(t / DG.out, 0, 1)), x = L * u, a = clamp((DG.hold + 0.03 - T0) / 0.04, 0, 1), wb = Math.sin(u * Math.PI) * 2.5 * (o.wb || 1);   // ส่ายเป็นโค้งเล็กน้อยระหว่างบิน
+        if (t < DG.out + 0.04) { const tl = Math.max(0, x - 40 * (1 - u * 0.6)); p.beam(tl, wb * 0.4, x - 8, wb, 2.2, INK, 0.5); p.beam(tl + 6, wb * 0.4, x - 8, wb, 1, S[4], 0.6); }   // หางควันม่วง
+        if (a > 0) { const dy = t < DG.out ? wb : 0; dagger(p, x, a, 0, dy); if (t < DG.out + 0.03) p.glow(x, dy, 6, S[6], 0.5); }
         simDraw(p, ps, H, "front");
       },
     };
@@ -202,10 +203,11 @@ export const sdag = {                                          // หันต�
 export const sdback = {                                        // กริชพุ่งย้อนเข้ามือ: วาดจากจุดปัก (0) ไปมือฮีโร่ (o.len) · หันตามทิศ
   meta: { name: "Shadow dagger return", size: [340, 24], origin: [8, 12], duration: 0.3, loop: false, fps: 30, options: { seed: 323, len: 120 } },
   create(o) {
-    const L = clamp(o.len || 120, 10, 330); let t = 0;
+    const L = clamp(o.len || 120, 10, 330); let t = -(o.dl || 0);
     return {
       update(dt) { t += dt; },
       draw(p) {
+        if (t < 0) { dagger(p, 6, 1); return; }                // ยังปักรอ: กริชสั่นเตรียมดึง
         const u = ease.inQuad(clamp(t / DG.back, 0, 1)), x = L * u, f = clamp(1 - (t - DG.back) / 0.12, 0, 1);
         if (f <= 0) return; const tl = Math.max(0, x - 70);
         p.glowLine(tl, 0, x, 0, 5, S[4], 0.35 * f); p.beam(tl, 0, x, 0, 2.4 * f + 0.4, INK, 0.7 * f); p.beam(tl + 10, 0, x, 0, 1, S[5], f);
@@ -290,9 +292,10 @@ export const swave = {                                         // คลื่�
         if (!done && t >= T) { done = true; for (let k = 0; k < 14; k++) ps.spawn(P.EMBER, x, R.range(-14, 14), R.range(10, 50), R.range(-30, 30), R.range(0.15, 0.35), R.chance(0.3) ? S[6] : S[3]); } },
       draw(p) {
         const u = clamp(t / T, 0, 1), x = L * ease.outQuad(u), f = clamp(1 - (t - T) / 0.08, 0, 1), sc = 0.7 + 0.3 * ease.outQuad(u);
-        if (f > 0) { const r = 16 * sc;
+        if (f > 0) { const r = 16 * sc, op = 0.6 + 0.55 * ease.outQuad(u);   // เสี้ยวคลี่กว้างขึ้นระหว่างพุ่ง
+          for (const [lag, al] of [[0.3, 0.25], [0.15, 0.45]]) { const xl = L * ease.outQuad(clamp(t / T - lag, 0, 1)); if (xl > 2) p.arc(xl - r * 0.9 + 1.5, 0, r, 2.5 * f, -op * 0.85, op * 0.85, S[4], al * f); }   // ภาพติดตาเสี้ยวด้านหลัง
           p.glowLine(x - 6, -r, x - 6, r, 6, S[4], 0.35 * f);
-          p.arc(x - r * 0.9, 0, r, 6 * f, -1.15, 1.15, INK, 0.9 * f); p.arc(x - r * 0.9 + 1.5, 0, r, 3 * f, -1.05, 1.05, S[5], f); p.arc(x - r * 0.9 + 3, 0, r, 1.2, -0.9, 0.9, PALE, f);
+          p.arc(x - r * 0.9, 0, r, 6 * f, -op, op, INK, 0.9 * f); p.arc(x - r * 0.9 + 1.5, 0, r, 3 * f, -op * 0.92, op * 0.92, S[5], f); p.arc(x - r * 0.9 + 3, 0, r, 1.2, -op * 0.78, op * 0.78, PALE, f);
           p.beam(Math.max(0, x - 40), 0, x - 10, 0, 2 * f, S[3], 0.5 * f); }
         simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
       },

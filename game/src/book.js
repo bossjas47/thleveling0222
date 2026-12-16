@@ -149,8 +149,8 @@ const CAST = {
     if (!t) { const r = K.shadeHome(a); if (r === true) return; return c.fail(r || "ไม่มีศัตรูในระยะ"); }
     const d = dist(t, p) || 1, ux = (t.x - p.x) / d, uy = (t.y - p.y) / d, ox = p.x, oy = p.y; c.ev("ssink", ox, oy, 1);
     let x = t.x + ux * 1, y = t.y + uy * 1; if (!K.walkable(a, x, y)) { x = t.x - ux * 0.8; y = t.y - uy * 0.8; } if (K.walkable(a, x, y)) { p.x = x; p.y = y; } if (a.onWarp) a.onWarp();
-    a.events.push({ type: "srun", x: ox, y: oy, size: 1, ang: Math.atan2(p.y - oy, p.x - ox), o: { len: Math.hypot(p.x - ox, p.y - oy) * 16 } }); c.ev("semerge", p.x, p.y, 1);
-    a.stabG = [{ x: ox + (p.x - ox) * 0.35, y: oy + (p.y - oy) * 0.35 }, { x: ox + (p.x - ox) * 0.7, y: oy + (p.y - oy) * 0.7 }]; a.stabGT = a.now + 0.35;   // ภาพติดตา (main.js)
+    a.events.push({ type: "srun", x: ox, y: oy, size: 1, ang: Math.atan2(p.y - oy, p.x - ox), o: { len: Math.hypot(p.x - ox, p.y - oy) * 16, fast: 1 } }); c.ev("semerge", p.x, p.y, 1);
+    a.stabG = [0.2, 0.4, 0.6, 0.8].map(q => ({ x: ox + (p.x - ox) * q, y: oy + (p.y - oy) * q })); a.stabGT = a.now + 0.3; a.stabGD = 0.3; a.swing = 0.16;   // ภาพติดตา (main.js)
     a.face.x = -ux; a.face.y = -uy;
     const sv = a.ctx; a.ctx = { ...(sv || {}), crit: 1 }; K.hit(a, t, strPow(a, K, c) * S.k, -ux * 3, -uy * 3); a.ctx = sv;
     a.events.push({ type: "sthrust", x: t.x + ux * 0.5, y: t.y - 0.5 + uy * 0.5, size: 1, ang: Math.atan2(-uy, -ux) });
@@ -159,15 +159,15 @@ const CAST = {
       K.say(a, p.x, p.y - 2.8, "ไล่ต่อ!", "#d8b6ff", 2); }
   },
   sdagger(a, K, c) {                                    // พายุกริชเงา: กริช 7 เล่มเป็นพัด ปักค้าง แล้วดึงกลับเข้ามือทะลุศัตรูอีกรอบ · ตัวที่โดนติดตราเงารับดาเมจเพิ่ม 15%
-    const S = SHADOW.dag, p = c.p, pw = strPow(a, K, c), ox = p.x, oy = p.y, got = new Set(), ends = [];
+    const S = SHADOW.dag, p = c.p, pw = strPow(a, K, c), ox = p.x, oy = p.y, got = new Set(), ends = []; a.swing = 0.16;
     for (let k = 0; k < S.n; k++) { const an = c.dir + (k / (S.n - 1) - 0.5) * 2 * S.fan, ux = Math.cos(an), uy = Math.sin(an); let stop = S.len, hit = 0;
       for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl) continue; const rx = m.x - ox, ry = m.y - oy, u = rx * ux + ry * uy; if (u < 0 || u > S.len) continue;
         if (Math.abs(rx * uy - ry * ux) < S.w + (m.r || 0.3)) { got.add(m); if (u < stop) { stop = u; hit = 1; } } }
       const sx = ox + ux * 0.6, sy = oy + uy * 0.6 - 0.6, L = Math.max(0.6, stop - 0.6 + (hit ? 0.25 : 0));   // กริชปักในตัวตัวแรกที่ขวาง หรือปักพื้นที่ปลายระยะ
-      a.events.push({ type: "sdag", x: sx, y: sy, size: 1.3, ang: an, o: { len: L * 16 / 1.3, hit } }); ends.push({ x: sx + ux * L, y: sy + uy * L }); }
+      a.events.push({ type: "sdag", x: sx, y: sy, size: 1.3, ang: an, o: { len: L * 16 / 1.3, hit, dl: Math.abs(k - (S.n - 1) / 2) * 0.018, wb: k % 2 ? 1 : -1 } }); ends.push({ x: sx + ux * L, y: sy + uy * L }); }
     const fs = [...got]; for (const m of fs) { K.hit(a, m, pw * S.k, 0, 0); m.sdT = a.now + S.mark; }
     a.seq.push({ t: S.back, cx: a.ctx, f: () => { const P = a.hero; if (!P) return; const hx = P.x, hy = P.y - 0.6;
-      for (const e of ends) a.events.push({ type: "sdback", x: e.x, y: e.y, size: 1, ang: Math.atan2(hy - e.y, hx - e.x), o: { len: Math.hypot(hx - e.x, hy - e.y) * 16 } });
+      ends.forEach((e, k) => a.events.push({ type: "sdback", x: e.x, y: e.y, size: 1, ang: Math.atan2(hy - e.y, hx - e.x), o: { len: Math.hypot(hx - e.x, hy - e.y) * 16, dl: (k % 3) * 0.02 } })); a.swing = 0.16;
       for (const m of fs) if (m.hp > 0) { K.hit(a, m, pw * S.k, (P.x - m.x) * 0.3, (P.y - m.y) * 0.3); a.events.push({ type: "sdpop", x: m.x, y: m.y - 0.5, size: 1 }); } } });
     if (fs.length) K.say(a, p.x, p.y - 3.2, `×${fs.length}`, "#c9b2ff");
   },
