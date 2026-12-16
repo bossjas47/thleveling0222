@@ -1128,7 +1128,7 @@ export function serializeSim(s, orig) {
   const tiles = [], tile = s.world.tile, fh = s.forestHp;
   for (let i = 0; i < tile.length; i++) if (tile[i] !== orig[i] || fh[i] !== CFG.FOREST_HP) tiles.push(i, tile[i], fh[i]);
   return {
-    t: s.t, rng: s.rng, nextId: s.nextId, people: s.people, buildings: s.buildings,
+    n: s.world.n, t: s.t, rng: s.rng, nextId: s.nextId, people: s.people, buildings: s.buildings,
     nations: s.nations.map(n => ({ ...n, capital: n.capital.id })), log: s.log.slice(-60), news: s.news,
     beasts: s.beasts.map(b => ({ ...b, wrapped: false })), tiles,
     market: s.market, offers: s.offers, caravans: s.caravans, nextDeal: s.nextDeal, pacts: s.pacts, proposals: s.proposals, envoys: s.envoys, rel: s.rel, realm: s.realm,

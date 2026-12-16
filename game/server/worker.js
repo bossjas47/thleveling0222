@@ -327,7 +327,7 @@ export class World extends DurableObject {
     if (cmd.type === "huntAuto") cmd.on = !!cmd.on;
     if (cmd.type === "runeGift") { cmd.id = String(cmd.id || "").slice(0, 20); cmd.target = cmd.target | 0; }
     if (cmd.type === "gateKill") { if (!hero) return false; cmd.id = Math.floor(Number(cmd.id) || 0); if (!Array.isArray(cmd.ck) || !cmd.ck.length) return false; cmd.ck = cmd.ck.slice(0, 400).map(x => clamp(Math.floor(Number(x) || 0), 0, 4000)); }
-    if (cmd.type === "metClaim") { cmd.id = Math.floor(Number(cmd.id) || 0); const m = meteors(this.sim).list.find(q => q.id === cmd.id); if (!hero || !m || Math.hypot(hero.x - m.x - 0.5, hero.y - m.y - 0.5) > MET.reach + 2) return false; }   // ต้องยืนที่หลุมดาวตกจริง
+    if (cmd.type === "metClaim") { cmd.id = Math.floor(Number(cmd.id) || 0); const m = meteors(this.sim).list.find(q => q.id === cmd.id); if (!hero || !m || Math.hypot(hero.x - m.x - 0.5, hero.y - m.y - 0.5) > MET.reach + 2) return false; cmd.lvl = lvl; }   // ต้องยืนที่หลุมดาวตกจริง
     if (cmd.type === "minerLoss") { if (!hero) return false; cmd.pid = Math.floor(Number(cmd.pid) || 0); }
     if (cmd.type === "heroLoss") { if (!hero) return false; cmd.n = clamp(Math.floor(Number(cmd.n) || 0), 0, 5); if (cmd.n < 1) return false; }
     if (cmd.type === "pylon") { if (!hero) return false; cmd.k = clamp(Math.round(Number(cmd.k) || 0), 0, 2); cmd.dmg = clamp(Math.round(Number(cmd.dmg) || 0), 0, 150 + 80 * lvl); if (cmd.dmg < 1) return false; }

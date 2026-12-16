@@ -51,8 +51,8 @@ export function meteorCommand(s, nat, cmd, api) {
   if (!m || m.by >= 0) return fail("ดาวตกนี้มีคนเก็บไปแล้ว");
   if (!metLanded(s, m)) return fail("ดาวยังไม่ตก");
   const hero = s.people.find(q => q.nation === nat.id && q.controlled && q.alive); if (!hero) return fail("ต้องสิงร่างผู้กล้าก่อน");
-  const lvl = Math.max(1, hero.lvl || 1), gold = MET.gold[0] + MET.gold[1] * lvl; let k = 0;
-  const rnd = () => hash(m.id * 7717 + nat.id, s.t + 29, ++k);
+  const lvl = Math.max(1, Math.min(300, Math.floor(Number(cmd.lvl) || hero.lvl || 1))), gold = MET.gold[0] + MET.gold[1] * lvl; let k = 0;      // cmd.lvl = เลเวลที่เซิร์ฟเวอร์ใส่ให้ (worker vet) ทุกเครื่องได้ผลเท่ากัน
+  const rnd = () => hash(m.id * 7717 + nat.id, 29, ++k);
   const it = makeGear(rnd, s.nextId++, [0, 1, 2, 3, 4, 12][Math.floor(rnd() * 6)], rnd() < 0.25 ? 4 : 3, lvl, 4);
   m.by = nat.id; nat.gold += gold; if (!nat.inbox) nat.inbox = []; nat.inbox.push(it);
   for (const o of s.nations) if (o.player) api.news(s, o, "boss", o === nat ? `เก็บดาวตกได้! ทอง +${gold.toLocaleString()} และ${it.name}` : `${nat.name}เก็บดาวตกไปแล้ว`, m.x, m.y, "ดาวตก", o === nat ? "good" : undefined);

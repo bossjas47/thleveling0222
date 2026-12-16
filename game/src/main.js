@@ -1800,7 +1800,7 @@ document.getElementById("cave").onclick = () => {
     if (gateLock(g)) return; partyAsk("gate", g.id, () => enterGate(g, 0));
   } else {
     const F = frontier(sim), i = F.dungeons.findIndex(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4);
-    if (i < 0 && e_cave_text() === "เก็บดาวตก") { const m = metHere(h); if (m) order({ type: "metClaim", nation: me, id: m.id }, r => { if (r.ok) { toast(`เก็บดาวตกได้! ทอง +${r.gold.toLocaleString()} · ${r.item} ส่งเข้าคลัง`, "good"); sfx("skill"); } else toast(r.error || "เก็บไม่ได้", "bad"); }); return; }
+    if (i < 0 && e_cave_text() === "เก็บดาวตก") { const m = metHere(h); if (m) order({ type: "metClaim", nation: me, id: m.id, lvl: act.hero.lvl }, r => { if (r.ok) { toast(`เก็บดาวตกได้! ทอง +${r.gold.toLocaleString()} · ${r.item} ส่งเข้าคลัง`, "good"); sfx("skill"); } else toast(r.error || "เก็บไม่ได้", "bad"); }); return; }
     if (i < 0 && e_cave_text().startsWith("ศิลาเดินทาง")) return wsMenu();
     if (i < 0) {                                     // เรียกกองทัพเงา
       if (e_cave_text().startsWith("เรียกกองทัพเงา")) return order({ type: "shadeCall", nation: me, x: Math.floor(h.x), y: Math.floor(h.y) }, r => toast(r.ok ? `เงา ${r.n} ตนมาถึงแล้ว จะเข้าตีผู้บุกรุกที่อยู่ใกล้ เรียกได้อีกครั้งในครึ่งวัน` : r.error, r.ok ? "good" : "bad"));
@@ -4739,6 +4739,7 @@ function startNet(room, name, pin) {
   const beastAt = new Map();
   net = createNet(sim, {
     init(m, first) {
+      if (m.snap && m.snap.n && m.snap.n !== n) { location.reload(); return; }      // เซิร์ฟเวอร์เป็นแผนที่ขนาดใหม่แต่หน้านี้ยังเป็นโค้ดเก่า: โหลดหน้าใหม่
       if (m.save && m.save.fog) fog.srv = m.save.fog;
       if (m.grant) lvGrant = m.grant;
       if (m.top > 0) srvTop = m.top;
