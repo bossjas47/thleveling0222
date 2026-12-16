@@ -1287,7 +1287,7 @@ console.log("ผ่าน");
   a.onRaise = (c, u) => { const r = command(s, { type: "raise", nation: 1, kind: c.kind, lvl: c.lvl, sk: 10 }); if (r.ok) ACT.shadeLink(a, u, r.id); else ACT.shadeDrop(a, u); };
   a.corpses.push({ x: body.x + 1, y: body.y, kind: "skeleton", lvl: 1, max: 100, dmg: 5, t: 30 });
   a.bag.h.sl[1] = 1; a.mp = 999; a.rand = () => 0.01;
-  ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 0 }); ACT.shadeSync(a);
+  a.rzCd = 0; ACT.raiseBtn(a); ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ACT.shadeSync(a);
   const mine = a.army.filter(u => u.pid !== undefined), ids = new Set(mine.map(u => u.pid));
   ok(a.army.length === n0 + 1 && ids.size === mine.length, `สกัดแล้วต้องได้ทหารเพิ่ม 1 ไม่ซ้ำ (${n0} → ${a.army.length}, ซ้ำ ${mine.length - ids.size})`);
   ok(a.army[a.army.length - 1].pid !== undefined || mine.length === n0 + 1, "เงาที่สกัดได้ต้องเป็นประชาชนด้วย");
@@ -1580,18 +1580,18 @@ console.log("ผ่าน");
     B.hp = 1; for (let i = 0; i < 90 && B.hp > 0; i++) { p.x = B.x; p.y = B.y + 1; a.face.x = 0; a.face.y = -1; ACT.update(a, 1 / 30, { mx: 0, my: 0, attack: true }); }
     ok(a.corpses.some(c => c.kind === kd && c.boss), `${kd} ล้มแล้วต้องเหลือศพบอส`); ok(!a.cave.won, "ล้มบอสสัตว์ยักษ์ยังไม่นับชนะดัน (ต้องล้มผู้เฝ้า)"); ACT.leave(a); }
   { const { a, p } = hero(1, 80); a.corpses.push({ x: p.x + 1, y: p.y, kind: "redwyrm", lvl: 60, max: 9e4, dmg: 300, t: 30, boss: true }); a.rand = () => 0.01;
-    ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 0 }); const mt = EX.mountOf(a.bag);
+    a.rzCd = 0; a.mp = 999; ACT.raiseBtn(a); ACT.update(a, 1 / 30, { mx: 0, my: 0 }); const mt = EX.mountOf(a.bag);
     ok(mt && mt.kind === "shwyrm" && mt.own.includes("shwyrm") && a.mountN === 1, "สายเงาสกัดมังกรแล้วต้องได้พาหนะเงา");
     ok(EX.mountDef(a.bag).climb && EX.mountDef(a.bag).swim && !EX.mountBuy(a.bag, "shbear"), "มังกรเงาบินข้ามน้ำและเขา · พาหนะเงาซื้อไม่ได้");
     a.bag.gold = 1e6; ok(EX.mountBuy(a.bag, "wolf") && mt.own.length === 2, "ซื้อพาหนะธรรมดาเพิ่มได้");
     a.corpses.push({ x: p.x + 1, y: p.y, kind: "rockbear", lvl: 60, max: 9e4, dmg: 300, t: 30, boss: true }); a.pcd[0] = 0; a.skillCd = 0; a.mp = 999;
-    for (let i = 0; i < 30 && !mt.own.includes("shbear"); i++) { a.pcd[0] = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 0 }); }
+    for (let i = 0; i < 30 && !mt.own.includes("shbear"); i++) { a.rzCd = 0; a.mp = 999; ACT.raiseBtn(a); ACT.update(a, 1 / 30, { mx: 0, my: 0 }); }
     ok(mt.own.includes("shbear") && mt.kind === "shbear" && a.mountN === 2, "สกัดหมีแล้วต้องได้พาหนะหมีเงา");
     a.corpses.push({ x: p.x + 1, y: p.y, kind: "rockbear", lvl: 60, max: 9e4, dmg: 300, t: 30, boss: true });
-    for (let i = 0; i < 30 && a.corpses.length; i++) { a.pcd[0] = 0; ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 0 }); } ok(a.mountN === 2 && mt.own.length === 3, "ได้ชนิดซ้ำไม่เพิ่มพาหนะ");
+    for (let i = 0; i < 30 && a.corpses.length; i++) { a.rzCd = 0; a.mp = 999; ACT.raiseBtn(a); ACT.update(a, 1 / 30, { mx: 0, my: 0 }); } ok(a.mountN === 2 && mt.own.length === 3, "ได้ชนิดซ้ำไม่เพิ่มพาหนะ");
     a.mounted = true; ACT.update(a, 1 / 30, { mx: 1, my: 0 }); ok(a.ride && a.ride.art === "rockbear", "ขี่พาหนะเงาได้"); ACT.leave(a); }
   { const { a, p } = hero(0, 80); a.corpses.push({ x: p.x + 1, y: p.y, kind: "redwyrm", lvl: 60, max: 9e4, dmg: 300, t: 30, boss: true }); a.rand = () => 0.01;
-    for (let i = 0; i < 5; i++) ACT.update(a, 1 / 30, { mx: 0, my: 0, path: 0 }); ok(!EX.mountOf(a.bag), "สายอื่นปลุกศพมังกรไม่ได้พาหนะ"); ACT.leave(a); }
+    for (let i = 0; i < 5; i++) a.rzCd = 0; a.mp = 999; ACT.raiseBtn(a); ACT.update(a, 1 / 30, { mx: 0, my: 0 }); ok(!EX.mountOf(a.bag), "สายอื่นปลุกศพมังกรไม่ได้พาหนะ"); ACT.leave(a); }
   console.log("ดันเจี้ยนลานกว้าง 67×67 · บอสมังกร/หมีสุ่มชั้น 70–200 · สายเงาสกัดเป็นพาหนะ: ผ่าน");
 }
 // ---------- PvP: ทหารเงาตีผู้บุกรุกที่เป็นผู้เล่น · สกิลสายโดนผู้เล่น · ดาเมจต่อครั้งพอให้หลอดลดเห็นได้ ----------
