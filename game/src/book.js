@@ -26,7 +26,7 @@ export const FIRE = {
 // เผ่ามังกร (รอบ 4 · ราชามังกร) · ค่าที่ปรับบ่อยรวมไว้ตรงนี้
 export const DRAGON = {
   claw: { range: 5, dash: 3, r: 2.6, arc: 0.85, k: 0.9, n: 3, gap: 0.12 },               // กรงเล็บราชามังกร: พุ่งเข้าหาไม่เกิน 3 ช่อง ตะปบ 3 รอย
-  breath: { len: 6.5, arc: 0.55, k: 2.2, arm: 5 },                                       // ลมหายใจทำลายล้าง: กรวยยาว 6.5 · เกราะหลอม 5 วิ (+15% จาก RACE.dragon.hit)
+  breath: { len: 10, arc: 0.55, k: 2.2, arm: 5 },                                        // ลมหายใจทำลายล้าง: กรวยยาว 10 · เกราะหลอม 5 วิ (+15% จาก RACE.dragon.hit)
   fear: { r: 6, t: 1.5, boss: 3 },                                                       // ความหวาดกลัวแห่งมังกร: ขยับไม่ได้ 1.5 วิ · บอสช้าลง 3 วิ
   spirit: { range: 10, r: 4, k: 3.2, delay: 0.45, down: 0.6 },                           // กรงเล็บวิญญาณมังกร: ตะปบลงจากฟ้าหลังง้าง 0.45 วิ
   ult: { len: 15, w: 2.6, k: 1.6, n: 3, rise: 0.7, sweep: 1.2, arc: 0.5, land: 2.4, landT: 5, landK: 0.35 },   // มังกรผู้ทำลายสวรรค์: ปรากฏ 0.7 วิ แล้วพ่นกวาดแนวยาว 15 ช่อง 3 รอบ
@@ -274,7 +274,7 @@ const CAST = {
     const B = DRAGON.breath, p = c.p, t = c.tgt && dist(c.tgt, p) < B.len + 1 ? c.tgt : null, dir = t ? Math.atan2(t.y - p.y, t.x - p.x) : c.dir, L = B.len * c.rk;
     K.sweep(a, p.x, p.y, L, c.base * B.k, dir, B.arc);
     for (const m of c.foes(L + 0.5)) if (live(m) && inArc(m, p, dir, B.arc + 0.1)) m.dArm = Math.max(m.dArm || 0, a.now + B.arm);
-    a.events.push({ type: "dbreath", x: p.x, y: p.y - 0.4, size: L, ang: dir });
+    a.events.push({ type: "dbreath", x: p.x, y: p.y - 0.4, size: L * 0.88, ang: dir }, { type: "dblast", x: p.x, y: p.y - 0.4, size: 1, ang: dir, o: { len: L * 16 } });   // ไฟกรวย (fire-breath ย่อขยายตามระยะ) + ชั้นเสริมให้ดุ
   },
   dfear(a, K, c) {                                      // ความหวาดกลัวแห่งมังกร: ศัตรูรอบตัวขยับไม่ได้ 1.5 วิ · บอสช้าลง 3 วิ (ง้างท่าช้าลงด้วย)
     const F = DRAGON.fear, p = c.p, R = F.r * c.rk; let n = 0;
