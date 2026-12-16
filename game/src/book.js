@@ -21,7 +21,7 @@ export const FIRE = {
   volley: { n: 6, range: 12, k: 0.8, form: 0.45, gap: 0.08, slot: [[0.6, -1.7], [1.0, -1.05], [1.25, -0.35], [1.25, 0.35], [1.0, 1.05], [0.6, 1.7]], order: [4, 2, 0, 1, 3, 5] },
   prison: { range: 10, r: 3, t: 4, hit: 1, dps: 0.6 },
   rain: { range: 14, r: 5, t: 5, k: 0.9, land: 3, landT: 6, landK: 0.25 },
-  dragon: { len: 16, w: 2.5, k: 4, speed: 32, boom: 4, boomK: 3, land: 3, landT: 5, landK: 0.4, push: 9 },
+  dragon: { len: 25, w: 2, k: 2.5, pull: 36, tick: 0.05, dur: 0.8, boom: 5, boomK: 3.5, land: 3, landT: 5, landK: 0.4 },   // ลำแสงยาว 25 กว้าง 4 (ครึ่งกว้าง w) ลาก 36 ช่อง/วิ นาน 0.8 วิ แล้วระเบิดรัศมี 5
 };
 // เผ่ามังกร (รอบ 4 · ราชามังกร) · ค่าที่ปรับบ่อยรวมไว้ตรงนี้
 export const DRAGON = {
@@ -599,15 +599,18 @@ const CAST = {
     c.zone("fire", x, y, R.land, R.landT, c.base * R.landK);
     K.scorch(a, x, y, R.r, c.base * 2); c.ev("frain", x, y, R.r);
   },
-  fdragon(a, K, c) {                                    // มังกรเพลิงสวรรค์: มังกรไฟพุ่งเป็นแนวยาว 16 ช่อง ตัวที่โดนกระเด็นออกข้าง ปลายทางระเบิดวงใหญ่
+  fdragon(a, K, c) {                                    // มังกรเพลิงสวรรค์: ลำแสงไฟยาว 25 ช่อง กว้าง 4 ลากทุกตัวในลำ (บอสด้วย) ไปกองที่ปลายลำ แล้วระเบิดใหญ่รัศมี 5
     const D = FIRE.dragon, p = c.p, t = c.tgt && dist(c.tgt, p) < D.len ? c.tgt : null, dir = t ? Math.atan2(t.y - p.y, t.x - p.x) : c.dir, ux = Math.cos(dir), uy = Math.sin(dir), cx = a.ctx;
-    const hitS = new Set(), seg = 2, n = Math.round(D.len / seg), base = c.base, w = D.w * c.rk;
-    for (let k = 1; k <= n; k++) a.seq.push({ t: k * seg / D.speed, cx, f: () => {
-      const sx = p.x + ux * k * seg, sy = p.y + uy * k * seg;
-      for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl || hitS.has(m)) continue; const dx = m.x - sx, dy = m.y - sy; if (Math.hypot(dx, dy) > w) continue;
-        hitS.add(m); const side = Math.sign(dx * -uy + dy * ux) || 1; K.hit(a, m, base * D.k, -uy * side, ux * side);
-        if (m.hp > 0 && !m.pvp && !(m.inst || m.beast || K.isBoss(m))) { m.kx = -uy * side * D.push; m.ky = ux * side * D.push; } }
-      if (k === n) { K.sweep(a, sx, sy, D.boom, base * D.boomK); a.zones.push({ type: "fire", x: sx, y: sy, r: D.land, life: D.landT, max: D.landT, dps: base * D.landK, tick: 0 }); K.scorch(a, sx, sy, D.boom, base * 3); a.events.push({ type: "firestorm", x: sx, y: sy, size: D.boom }); a.events.push({ type: "form", x: sx, y: sy, size: 2 }); }
+    const ox = p.x, oy = p.y, ex = ox + ux * D.len, ey = oy + uy * D.len, hitS = new Set(), base = c.base, w = D.w * c.rk, n = Math.round(D.dur / D.tick);
+    for (let k = 1; k <= n; k++) a.seq.push({ t: k * D.tick, cx, f: () => {
+      for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl) continue; const dx = m.x - ox, dy = m.y - oy, al = dx * ux + dy * uy, lat = dy * ux - dx * uy;
+        if (al < -0.5 || al > D.len + 0.5 || Math.abs(lat) > w) continue;
+        if (!hitS.has(m)) { hitS.add(m); K.hit(a, m, base * D.k, ux, uy); }
+        if (m.hp > 0 && !m.pvp) { const na = Math.min(D.len, al + D.pull * D.tick), nl = lat * 0.7; K.moveBy(a, m, ox + ux * na - uy * nl - m.x, oy + uy * na + ux * nl - m.y); m.kx = m.ky = 0; } }
+    } });
+    a.seq.push({ t: D.dur + 0.1, cx, f: () => {
+      K.sweep(a, ex, ey, D.boom, base * D.boomK); a.zones.push({ type: "fire", x: ex, y: ey, r: D.land, life: D.landT, max: D.landT, dps: base * D.landK, tick: 0 });
+      K.scorch(a, ex, ey, D.boom, base * 3); a.events.push({ type: "firestorm", x: ex, y: ey, size: D.boom }); a.events.push({ type: "form", x: ex, y: ey, size: 2 });
     } });
     a.events.push({ type: "fdragon", x: p.x, y: p.y - 0.6, size: 1, ang: dir, o: { len: D.len * 16 } }); K.say(a, p.x, p.y - 2.8, "มังกรเพลิงสวรรค์!", "#ff7a3c");
   },

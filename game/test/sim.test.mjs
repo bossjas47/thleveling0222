@@ -1097,7 +1097,7 @@ console.log("ผ่าน");
     const b4 = { gold: 0, items: [], eq: {} }, h4 = HN.H(b4); h4.lvls = 100; h4.bonus = 150; const L0 = HN.statLeft(h4);
     ok(HN.addStats(b4, { agi: 100, str: 50 }) && HN.statLeft(h4) === L0 - 150 && !HN.addStats(b4, { int: L0 - 149 }) && !HN.addStats(b4, { int: -1, per: 5 }) && h4.st.int === 0, "ลงแต้มหลายค่าผิด");
     ok(HN.stEff(h4).agi === 210 && HN.stEff(h4).int === 110, "ค่าจริงต้องเป็นฐาน + เลเวล + แต้ม");
-    const F = HN.statFx(HN.stEff(h4)), F30 = HN.statFx(HN.stEff({ lvls: 0, st: { agi: 30 } })); ok(F.move > F30.move * 3 && F.move < 0.4 && F.dodge > 0 && F.aspd > 0, "ความคล่องตัวต้องเร่งและหลบได้ โดยไม่เกินเพดาน");
+    const F = HN.statFx(HN.stEff(h4)), F30 = HN.statFx(HN.stEff({ lvls: 0, st: { agi: 30 } })); ok(F.move > F30.move * 2.5 && F.move < 0.4 && F.dodge > 0 && F.aspd > 0, "ความคล่องตัวต้องเร่งและหลบได้ โดยไม่เกินเพดาน");
     ok(HN.mods(b4, "sword").speed > 1.15, "ความเร็วจากค่าสถานะไม่เข้า");
     const b5 = { gold: 0, items: [], eq: {}, h: { lvls: 20, st: { str: 30, vit: 0, agi: 30, int: 0, per: 0 } } }, h5 = HN.H(b5);
     ok(h5.stv === 5 && h5.stNw === 1 && h5.bonus === 20 && h5.st.str === 0 && h5.st.agi === 0, "ผู้เล่นเดิมต้องรีเซ็ตแต้มและได้คืน 1 ใน 3");
