@@ -122,14 +122,13 @@ let net = null;                          // โหมดหลายคน: ต�
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
 // บอสในดันปาร์ตี้: ให้คนเดียวคุมการเดินของบอส (เลขประเทศน้อยสุดที่อยู่ในห้อง) แล้วส่งตำแหน่งให้คนอื่น · เดิมต่างคนต่างเดินบอสเอง ตายแล้วเข้าใหม่เห็นบอสคนละที่
-// คนคุมบอส: ถ้ามีคนในห้องส่งตำแหน่งบอสอยู่แล้ว ตามคนนั้น (คนเพิ่งตายแล้วกลับเข้ามาไม่แย่งคุม ไม่งั้นบอสเด้งกลับจุดเกิด) · ไม่มีใครคุม = คนเลขประเทศน้อยสุดในห้องเริ่มคุม · ชนกันให้เลขน้อยกว่าคุม
+// คนคุมบอส: ถ้ามีคนในห้องส่งตำแหน่งบอสอยู่แล้ว ตามคนนั้น (คนเพิ่งตายแล้วกลับเข้ามา/เดินมาถึงทีหลังไม่แย่งคุม ไม่งั้นบอสเด้งกลับจุดเกิด) · ไม่มีใครคุม = คนที่เจอบอสเริ่มคุม · เริ่มพร้อมกันให้เลขประเทศน้อยกว่าคุม
 function bossCasters(rid) { return sim.people.filter(q => q.controlled && q.alive && q.nation !== me && q.rh && q.rh.cv && q.rh.cv[0] === rid && q.rh.cv.length >= 5); }
 function bossDriver(rid) {
   const cs = bossCasters(rid);
   if (party.drv === rid) { const lo = cs.find(q => q.nation < me); if (!lo) return me; party.drv = 0; return lo.nation; }
   if (cs.length) return cs.reduce((a, q) => (q.nation < a.nation ? q : a)).nation;
-  let lo = me; for (const q of sim.people) if (q.controlled && q.alive && q.nation !== me && q.rh && q.rh.cv && q.rh.cv[0] === rid && q.nation < lo) lo = q.nation;
-  if (lo === me) party.drv = rid; return lo;
+  party.drv = rid; return me;      // ยังไม่มีใครคุม: เราเจอบอสก่อน เราคุม (คนมาทีหลังตามเรา ไม่ดึงบอสกลับจุดเกิด)
 }
 function bossOut() { const C = act.cave, rid = C && C.inst && C.inst.run; if (!rid || party.drv !== rid) return []; const m = act.monsters.find(q => q.inst && q.hp > 0); return m ? [+m.x.toFixed(2), +m.y.toFixed(2)] : []; }
 function bossFollow(rid, m) {
@@ -1742,6 +1741,7 @@ function partyTick(now) {                           // ทุกเฟรมใ�
     if (!run) { party.miss = (party.miss || 0) + 1; if (party.miss > 240) { party.miss = 0; party.last = null; party.pend = party.unack = 0; leaveCave(act); toast("ห้องบอสโลกปิดแล้ว เข้าใหม่ได้จากเมนูผจญภัย", "bad"); return; } } else party.miss = 0;
   }
   if (run) {
+    if (!run.done && sim.t - run.at > 60 && now - (party.ka || 0) > 5000) { party.ka = now; order({ type: "runHit", nation: me, id: rid, dmg: 0 }, () => {}); }      // ยังอยู่ในห้อง: ต่ออายุห้อง (เดิมไม่มีใครตีอะไร 4 ชม.เกม ห้องหาย เพื่อนที่ตายกลับเข้ามาเจอบอสเลือดเต็มคนละห้อง)
     const m = act.monsters.find(q => q.inst);
     if (m) {
       if (m.hp > 0) bossFollow(rid, m);
@@ -4922,4 +4922,4 @@ function weekClaim(t, prev) {
 }
 $("bWeek").onclick = () => weekOpen();
 initAdmin({ act, sim: () => sim, net: () => net, me: () => me, DAY: CFG.DAY, full: p => { p.hp = maxHp(act, p); act.mp = SK.manaMax(act.bag, p.lvl); }, getSpeed: () => speed, setSpeed: v => { speed = v; }, toast, save: saveBag, gate: g => enterGate(g) });
-window.__game = { EX, HN, sim, cam, juice, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, gate: enterGate, duelPick, duelWatch, duelLive, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; }, order, enterRaid, joinRun, openRuns };
+window.__game = { EX, HN, sim, cam, juice, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, gate: enterGate, duelPick, duelWatch, duelLive, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; }, order, enterRaid, joinRun, openRuns, partyAsk, enterGate, hurt: n => strike(act, n), kill: m => finish(act, m) };
