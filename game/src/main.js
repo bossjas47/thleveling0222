@@ -61,7 +61,7 @@ import { ZONES, ZONE_SIDE, zoneCount } from "./zone.js";
 import { GOODS, GOOD_IDS, TAXES, SMITH, SHOP, price, capacity, hasMarket, feastCost, BANK_K, nameOf as dealName } from "./economy.js";
 import { ECO } from "./art.js";
 import { createTerrain, CH } from "./terrain.js";
-import { createFxLayer } from "./fx.js";
+import { createFxLayer, fxKnown } from "./fx.js";
 import { WSK, WS_REQ, SWAP_CD, STATUS, PATH_ST, CHAIN_K, COMBO_K, wskDef } from "./wskill.js";
 import * as SW from "./sword.js";
 import { roarStun, addHunters, huntersOut, addMiners, minersOut, minersHome, createAction, enter, leave, shadeField, escort, special, slotInfo, brInfo, cloaked, soRefresh, wslot, wdef, swGauge, swapWeapon, rally, disband, troopsOut, rallyCap, ORDERS, strike, breakBone, shove, iceSlow, tombHit, tombCut, enterCave, leaveCave, finish, update as actUpdate, maxHp, xpNeed, SLOTS, KINDS, RARITY, itemText, itemScore, slotOf, equip, unequip, sellPrice, eqStat, gift as giftItems, giftT, shadeLink, shadeDrop, shadeSync, SHADE_FIELD, trInfo, trialText } from "./action.js";
@@ -119,7 +119,31 @@ const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
-const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec ? [act.cave.inst.run || act.cave.inst.arid, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p), au: auPack() });
+const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec ? [act.cave.inst.run || act.cave.inst.arid, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p), au: auPack(), ev: evTake() });
+// เอฟเฟกต์สกิลให้ผู้เล่นอื่นเห็น: เก็บเหตุการณ์ที่มีภาพ (ไม่รวมฟัน/โดน/ตาย) ส่งไปกับสถานะผู้กล้ารอบถัดไป · ไม่ส่งตอนอยู่ถ้ำคนเดียว
+const EV_SKIP = new Set(["hit", "slash", "poof", "levelup", "dark", "summon", "rally", "form", "dash", "dsky"]);
+let evOut = [];
+const evRoom = () => !act.cave || !!(act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec);
+function evShare() {
+  if (!act.hero || !evRoom()) return;
+  for (const e of act.events) {
+    if (evOut.length >= 12 || EV_SKIP.has(e.type) || !fxKnown(e.type) || !Number.isFinite(e.x) || !Number.isFinite(e.y)) continue;
+    let o; if (e.o) { o = {}; let ok = true, n = 0; for (const k in e.o) { const v = e.o[k]; if (typeof v === "number" && Number.isFinite(v) || typeof v === "boolean") { if (++n <= 8) o[k] = typeof v === "number" ? +v.toFixed(2) : v; } else { ok = false; break; } } if (!ok) continue; }   // o ที่มีตัวคุมหรือวัตถุซ้อน: ส่งไม่ได้
+    evOut.push([e.type, +e.x.toFixed(2), +e.y.toFixed(2), +(e.size || 1).toFixed(2), +(e.ang || 0).toFixed(2), o]);
+  }
+}
+const evTake = () => { if (!evOut.length) return undefined; const r = evOut; evOut = []; return r; };
+function remoteFx() {                                  // วาดเอฟเฟกต์สกิลของผู้เล่นอื่นที่อยู่ที่เดียวกับเรา (โลก หรือถ้ำปาร์ตี้เดียวกัน)
+  const h = act.hero, rid = act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid);
+  if (act.cave && !rid) return;
+  const vx = h ? h.x : (cv.width / 2 - cam.x) / cam.s, vy = h ? h.y : (cv.height / 2 - cam.y) / cam.s;
+  for (const q of sim.people) {
+    if (!q.controlled || !q.alive || q.nation === me || !q.rh || !Array.isArray(q.rh.ev) || q._ev === q.rh) continue;
+    q._ev = q.rh;
+    if (rid ? !(q.rh.cv && q.rh.cv[0] === rid) : (q.rh.cv || q.rh.ic)) continue;
+    for (const [t, x, y, size, ang, o] of q.rh.ev) if (fxKnown(t) && Math.hypot(x - vx, y - vy) < 45) fxl.spawn(t, x, y, (size || 1) * 0.55, ANGLED.has(t) ? ang || 0 : 0, o || null);
+  }
+}
 // ออร่าปาร์ตี้จากแผนภูมิวิญญาณ (ทัพปาร์ตี้ คุ้มกัน) ส่งให้เพื่อนรอบตัว
 const auPack = () => { const r = SOUL.soulFx(HN.H(act.bag)).r, A = Math.min(2, r.aura | 0), E = Math.min(2, r.escort | 0); return A || E ? [A, E] : undefined; };
 // รับออร่าจากเพื่อนที่อยู่ใกล้ (พันธมิตรบนแผนที่ หรือปาร์ตี้เดียวกันในดันเจี้ยน) · ไม่ซ้อนกัน เอาค่าสูงสุด
@@ -4502,6 +4526,7 @@ function frameBody(now) {
       else if (e.type === "dimbreak") { juice.quake(1); hitStop(0.12); fxl.stopKind("dimopen"); }
       else if (e.type === "realmend") { juice.quake(1); hitStop(0.12); fxl.stopKind("realm"); juice.burnRing(e.x, e.y, (e.o && e.o.r || 160) * 1.5 / 16, 12); }
     for (const e of act.events) if (e.type === "dsky") { const g = act.hero || e; skyFx = { x: g.x, y: g.y, a0: e.ang || 0, spin: e.o.spin || 0, on: e.o.on || 3, len: Math.min(60, (e.o.len || 320) * 3 / 16), t: 0, nx: 0 }; juice.quake(0.9); skyZoom = true; }
+    if (net) { evShare(); remoteFx(); }
     flushBurn(); flushRaze();
     act.events.length = 0;
     const h = act.hero;

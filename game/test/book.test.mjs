@@ -449,7 +449,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     frame(a, {}, 1e-4);
     a.mp = 0; a.bag.gold += 500; frame(a, {}, 1e-4); ok(a.mp < 0.01, "ทองที่ไม่ได้มาจากศัตรูที่ล้มต้องไม่คืนมานา");
     clear(a); a.form = "dragon"; a.mp = 0; const mh = ACT.maxHp(a, p); p.hp = mh; for (let k = 0; k < 30; k++) frame(a);
-    ok(a.form === "dragon" && a.mp === 0 && p.hp < mh * 0.995 && p.hp > mh * 0.985, `ร่างมังกรมานาหมดต้องอยู่ต่อด้วยเลือดราว 1%/วิ (${((1 - p.hp / mh) * 100).toFixed(2)}%)`);
+    ok(a.form === "dragon" && a.mp === 0 && p.hp < mh * 0.99 && p.hp > mh * 0.978, `ร่างมังกรมานาหมดต้องอยู่ต่อด้วยเลือดราว 1.5%/วิ (${((1 - p.hp / mh) * 100).toFixed(2)}%)`);
     p.hp = Math.floor(mh * 0.15); frame(a); ok(!a.form && p.hp > 0 && a.texts.some(t => t.text === "มานาหมด คืนร่างมนุษย์"), "เลือดเหลือ 15% ต้องคืนร่างมนุษย์");
     ACT.leave(a); }
 

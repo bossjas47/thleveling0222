@@ -233,6 +233,7 @@ const BLUE = ["#020814", "#06142e", "#0a2a5a", "#1450a0", "#2a8ae0", "#5ac8ff", 
 const SHADE_BED = [3, 8, 21].map(seed => ({ mod: shadowFlames, opts: { palette: BLUE, seed } }));
 const SHADE_WISP = { mod: spiritFlame, opts: { palette: ["#020814", "#06142e", "#0a2a5a", "#1450a0", "#2a8ae0", "#5ac8ff", "#b0ecff", "#e8faff", "#ffffff"] } };
 
+export const fxKnown = t => Object.hasOwn(ACTION, t);   // ชนิดเอฟเฟกต์ที่วาดได้ (ใช้คัดว่าจะส่งให้ผู้เล่นอื่นเห็น)
 export function createFxLayer() {
   const ambient = AMBIENT.map(a => a && { ...a, live: new Live(a.mod) });
   const fire = { live: new Live(campfire), scale: 0.5 }, house = [16, 21, 26].map((height, i) => new Live(housefire, { height, seed: 5 + i * 7 }));   // ไฟไหม้อาคาร 3 ขนาด (gonna5 house-fire)

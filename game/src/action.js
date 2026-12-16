@@ -1137,7 +1137,7 @@ function freeze(m, t) { if (m.pvp || m.pyl) return; m.frozen = Math.max(m.frozen
 // ชุดเครื่องมือที่ส่งให้ตำราเผ่า (book.js) ใช้สร้างผลของท่าใหม่โดยไม่ต้องแก้ไฟล์นี้
 const isBoss = m => !!(m.inst || BOSSY[m.kind] || (m.beast && (m.beast.world || m.beast.dg !== undefined)));
 const TS = { hit, sweep, say, nearest, moveBy, walkable, power, maxHp, addAlly, freeze, M, boss: m => isBoss(m), dual: a => dualPair(a) };   // เครื่องมือของชุดท่าดาบ (sword.js)
-const K = { BLD: (a, id, n) => BLD(a, id, n), SHADOW: BK.SHADOW, gensOf, genMove, genSync, shadeHome, soulRise, NECRO, roarSums, hit, sweep, addAlly, recruit, fieldUnit, freeze, say, nearest, moveBy, walkable, power, maxHp, isBoss, sumLeft, formOpen, scorch };
+const K = { mpMax: (a, p) => manaMax(a.bag, p.lvl), BLD: (a, id, n) => BLD(a, id, n), SHADOW: BK.SHADOW, gensOf, genMove, genSync, shadeHome, soulRise, NECRO, roarSums, hit, sweep, addAlly, recruit, fieldUnit, freeze, say, nearest, moveBy, walkable, power, maxHp, isBoss, sumLeft, formOpen, scorch };
 // สถานะจากสกิล (หน้าต่างคอมโบ ST_TIME วินาที) · cc = ขยับไม่ได้ (บอส 40% · มีช่วงกันติดซ้ำ · ไม่ใช้กับผู้เล่น)
 function setSt(a, m, cx, dmg) {
   const dK = 1 + SF(a).dur, s = m.st; if (s && s.id === cx.id) s.t = ST_TIME * dK; else m.st = { k: cx.st, t: ST_TIME * dK, id: cx.id, fin: 0 };
@@ -1202,7 +1202,7 @@ function beamHit(a, ox, oy, ux, uy, len, w, dmg, done) {
 }
 const razeLine = (a, ox, oy, ux, uy, len, r, step) => { if (!a.onScour || a.cave) return; for (let d = step / 2; d <= len; d += step) a.onScour(ox + ux * d, oy + uy * d, r); };
 // ตีปกติโดนศัตรู: คืนมานาตามความถี่การตี (ร่างแปลงไม่ได้คืน)
-function atkRefund(a, cd) { const p = a.hero; if (!p) return; a.mp = Math.min(manaMax(a.bag, p.lvl), a.mp + atkMp(p.lvl, cd)); }
+function atkRefund(a, cd) { const p = a.hero; if (!p || a.form === "dragon") return; a.mp = Math.min(manaMax(a.bag, p.lvl), a.mp + atkMp(p.lvl, cd)); }
 // อาวุธตำนาน: ระยะ/มุมของตีปกติ · หอกแทงทะลุแถว · ธนูสายฟ้าเด้ง
 const legK = (k, LG) => (!LG ? k : { ...k, range: k.range * (1 + (LG.range || 0)), arc: k.arc ? k.arc * (1 + (LG.arc || 0)) : k.arc });
 function legAtk(a, p, LG, k, dir, pw, tgt) {
@@ -2438,7 +2438,7 @@ export function update(a, dt, input) {
   a.syncT = (a.syncT || 0) - dt; if (a.syncT <= 0) { a.syncT = 5; shadeSync(a); }
   a.formCd -= dt; a.stored = a.fell = 0; for (const u of a.army) { if (u.in && !u.dead) a.stored++; if (u.dead) a.fell++; }
   { const mx = manaMax(a.bag, p.lvl);                // มานา: ระหว่างสู้ฟื้นช้า · ไม่ตีไม่โดนตี 4 วิ (จิตสงบ 2 วิ) ฟื้น 8% ของหลอดต่อวิ · ร่างมังกรกินมานาต่อเนื่อง
-    if (a.form === "dragon") { const d = 2 * (1 - dragonLv(a.bag) / 200) * (1 - 0.15 * SR(a, "rouse")) * (BLD(a, "dragon", 1) ? 0.85 : 1) * dt; if (!BK.drain(a, K, p, d) && (a.mp -= d) <= 0) { a.mp = 0; a.form = null; a.formCd = 2; say(a, p.x, p.y - 2.4, "มานาหมด คืนร่างมนุษย์", "#7fb8ff"); a.events.push({ type: "form", x: p.x, y: p.y, size: 1.5 }); } }
+    if (a.form === "dragon") { const d = mx * (0.03 - 0.01 * (dragonLv(a.bag) - 1) / 99) * (1 - 0.15 * SR(a, "rouse")) * (BLD(a, "dragon", 1) ? 0.85 : 1) * dt; if (!BK.drain(a, K, p, d) && (a.mp -= d) <= 0) { a.mp = 0; a.form = null; a.formCd = 2; say(a, p.x, p.y - 2.4, "มานาหมด คืนร่างมนุษย์", "#7fb8ff"); a.events.push({ type: "form", x: p.x, y: p.y, size: 1.5 }); } }   // กินมานา 3% ของหลอดต่อวิ (เลเวลมังกร 100 เหลือ 2%)
     else { const kc = SR(a, "kCalm"), calm = a.calm >= (kc ? 2 : MP_CALM); a.mpCalm = calm;
       a.mp = Math.min(mx, a.mp + (calm ? calmRegen(a.bag, p.lvl) : manaRegen(a.bag, p.lvl) * (kc ? 1.5 : 1)) * (a.wk && a.wk.mp ? 2 : 1) * (a.med ? TRN.MED_LV[a.med].k : 1) * dt); }      // สมาธิ: ฟื้น 2–3 เท่า
     if (a.mp > mx) a.mp = mx;

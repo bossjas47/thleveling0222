@@ -859,7 +859,7 @@ const RACE = {
     drain(a, K, p, d) {                                                        // ร่างมังกรกินมานา d: หัวใจมังกรเฒ่าไม่กิน · มานาหมดกินเลือดแทน (มานา 2/วิ = เลือด 1%/วิ)
       if (a.buff.dheart > 0) return true;
       if (a.mp > d) return false;
-      const mh = K.maxHp(a, p), hp = mh * 0.005 * d; if (p.hp - hp < mh * 0.15) return false;   // เลือดเหลือ 15%: คืนร่างตามปกติ
+      const mh = K.maxHp(a, p), hp = mh * 0.5 * d / Math.max(1, K.mpMax(a, p)); if (p.hp - hp < mh * 0.15) return false;   // เลือดเหลือ 15%: คืนร่างตามปกติ · มานาหมด: กินเลือดครึ่งหนึ่งของอัตรามานา (3%/วิ → 1.5%/วิ)
       a.mp = 0; p.hp -= hp; if (!(a.dHpSay > a.now)) { a.dHpSay = a.now + 5; K.say(a, p.x, p.y - 2.4, "มานาหมด ใช้เลือดแทน", "#ff8a8a"); }
       return true;
     },
