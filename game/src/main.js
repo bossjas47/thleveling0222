@@ -1307,6 +1307,8 @@ function drawMonster(m, ally) {
   if (m.rhT > 0) { const t = NFX.RH.at - (m.rhT - act.now); if (t >= 0 && t < NFX.RH.at) ctx.translate(0, NFX.rhLift(t) * s / 16); else if (t >= NFX.RH.at && t < NFX.RH.at + 0.14) ctx.scale(1 + 0.25 * (1 - (t - NFX.RH.at) / 0.14), 1 - 0.3 * (1 - (t - NFX.RH.at) / 0.14)); }   // หัตถ์ราชัน: ถูกยกตามกรงเล็บ แล้วแบนตอนทุ่ม
   const sa = (ally || m.gd) && m.tint === "shadow" ? fxl.shadeAura() : null;
   if (sa) { const L = sa.beds[m.id % 3], q = Math.max(w * 1.25, s * 1.1) / 44; ctx.globalAlpha = 0.9; ctx.drawImage(L.canvas, -L.ox * q, -L.oy * q + 1.5 * k, L.w * q, L.h * q); ctx.globalAlpha = 1; }   // ไฟฟ้าห่อตัว (ข้างหลัง)
+  if (m.rage && !ally) { const q = 0.55 + 0.25 * Math.sin(performance.now() / 120), g = ctx.createRadialGradient(0, -h * 0.45, 0, 0, -h * 0.45, Math.max(w, h) * 0.75);      // เฟสคลั่ง: ไอแดงเต้นรอบตัวบอส
+    g.addColorStop(0, `rgba(255,40,20,${0.45 * q})`); g.addColorStop(1, "rgba(255,40,20,0)"); ctx.fillStyle = g; ctx.fillRect(-w, -h * 1.2, w * 2, h * 1.5); }
   if (m.dirX < 0) ctx.scale(-1, 1);
   ctx.drawImage(m.flash > 0 ? A.white : m.tint === "shadow" ? A.shadow : A.img, m.frozen > 0 ? 0 : f * A.w, 0, A.w, A.h, -w / 2, -h, w, h);
   if (m.frozen > 0) { ctx.fillStyle = "rgba(160,220,255,.55)"; ctx.fillRect(-w / 2, -h, w, h); }
