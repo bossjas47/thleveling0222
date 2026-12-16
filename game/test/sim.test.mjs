@@ -1716,7 +1716,7 @@ console.log("ผ่าน");
       ok(a.allies.filter(u => u.gen !== undefined).length === 3, "ปล่อยเงาแล้วขุนพลต้องกลับออกมา"); }
     // ไม่มีศัตรู ไกลเมือง มีประชาชนเงา → กลับเมือง
     const cit = s.people.find(q => q.alive && q.nation === 1 && !q.controlled && q !== p); cit.shade = "skeleton"; cit.x = N1.cx + 2; cit.y = N1.cy + 2;
-    p.x = L0.x; p.y = L0.y; cast(a, 1); ok(Math.hypot(p.x - N1.cx, p.y - N1.cy) < 6, "ไม่มีศัตรูรอบตัว ก้าวเงาสังหารก้าวกลับเมือง");
+    p.x = L0.x; p.y = L0.y; cast(a, 1); ok(Math.hypot(p.x - L0.x, p.y - L0.y) < 1, "กดครั้งแรกต้องยังไม่กลับเมือง (กันกดพลาด)"); cast(a, 1); ok(Math.hypot(p.x - N1.cx, p.y - N1.cy) < 6, "ไม่มีศัตรูรอบตัว กดซ้ำใน 2 วิ ก้าวเงาสังหารก้าวกลับเมือง");
     ACT.leave(a); }
   { const { a, p } = hero(0, 40); a.rand = () => 0.01; a.corpses.push({ x: p.x + 1, y: p.y, kind: "bloodknight", lvl: 40, max: 9e4, dmg: 300, t: 30, boss: true }); cast(a, 0); ok(!ACT.gensOf(a.bag).length, "สายอื่นไม่ได้ขุนพลเงา"); ACT.leave(a); }
   console.log("ชุด 2: ขุนพลเงา ท่าเฉพาะ ฟื้น/ปลด · ประหารราตรี · ก้าวเงากลับเมือง: ผ่าน");

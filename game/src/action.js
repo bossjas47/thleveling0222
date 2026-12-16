@@ -1380,7 +1380,7 @@ function pathSkill(a, i, sk0) {
     }
     case "swap": {                                      // ก้าวเงา: โผล่ที่ทหารเงาที่ใกล้ศัตรูที่สุด · ไม่มีศัตรูรอบตัว = กลับเมืองผ่านเงาประชาชน
       const danger = a.monsters.some(m => m.hp > 0 && !m.pyl && Math.hypot(m.x - p.x, m.y - p.y) < 12);
-      if (!danger) { const r = shadeHome(a); if (r === true) break; if (r) return fail(r); }
+      if (!danger) { if (!(a.homeArm > a.now)) { a.homeArm = a.now + 2; return fail("ไม่มีศัตรูรอบตัว · กดอีกครั้งเพื่อก้าวเงากลับเมือง"); } a.homeArm = 0; const r = shadeHome(a); if (r === true) break; if (r) return fail(r); }
       const mine = a.allies.filter(u => u.tint === "shadow" && u.hp > 0);
       if (!mine.length) return fail("ยังไม่มีทหารเงาในสนามให้ก้าวไปหา");
       const ref = tgt || a.monsters.filter(m => m.hp > 0 && !m.pyl).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0] || p; let best = mine[0], bd = 1e9;
