@@ -1625,9 +1625,9 @@ function oreBar() {                                  // ปุ่มขุดห
   const now = performance.now(); if (O.pend >= 1 && now - oreAt > 1000) { oreAt = now; const n = O.pend; O.pend = 0; act.onOre(act.cave.inst, n); }
   const left = O.nodes.reduce((x, q) => x + q.n, 0), cit = minersOut(act), carry = cit.reduce((x, u) => x + (u.carry || 0), 0);
   if (left <= 0 && !carry && !(O.pend >= 1)) { if (b.style.display !== "none") b.style.display = "none"; return; }      // หินหมดแล้ว: ซ่อน (เดิมค้างเป็นกล่องถูกตัดครึ่งใต้ปุ่มออก)
-  const t = `${act.mining ? "กำลังขุด… " : ""}ขุดหิน${GATE_RANKS[O.rank]} · ได้ ${O.got + O.pend}${carry ? ` (+${carry} ประชาชนถือ)` : ""} · เหลือ ${left}${act.mineOrd ? ` · ทหาร: ${act.mineOrd === "mine" ? "ขุด" : "คุ้มกัน"}` : ""}${cit.length ? ` · ประชาชน ${cit.length}` : ""}`;
+  const sm = innerHeight <= 430, t = sm ? `⛏ ${act.mining ? "ขุดอยู่… " : ""}ได้ ${O.got + O.pend} · เหลือ ${left}` : `${act.mining ? "กำลังขุด… " : ""}ขุดหิน${GATE_RANKS[O.rank]} · ได้ ${O.got + O.pend}${carry ? ` (+${carry} ประชาชนถือ)` : ""} · เหลือ ${left}${act.mineOrd ? ` · ทหาร: ${act.mineOrd === "mine" ? "ขุด" : "คุ้มกัน"}` : ""}${cit.length ? ` · ประชาชน ${cit.length}` : ""}`;
   if (b._t !== t) { b._t = t; b.textContent = t; }
-  const top = c.offsetTop + c.offsetHeight + 4 + "px", k = `${top}|${c.offsetLeft}|${c.offsetWidth}`; if (b._k !== k || b.style.display !== "block") { b._k = k; b.style.display = "block"; b.style.top = top; b.style.left = c.offsetLeft + "px"; b.style.width = Math.max(150, c.offsetWidth) + "px"; }
+  const top = c.offsetTop + c.offsetHeight + 4 + "px", k = `${top}|${c.offsetLeft}|${c.offsetWidth}`; if (b._k !== k || b.style.display !== "block") { b._k = k; b.style.display = "block"; b.style.top = top; b.style.left = c.offsetLeft + "px"; b.style.width = (sm ? c.offsetWidth : Math.max(150, c.offsetWidth)) + "px"; }
 }
 function mineMenu() {
   const O = act.cave && act.cave.ore; if (!O || !act.hero) return;
@@ -1738,7 +1738,7 @@ function caveUi() {
   const rz = h && !act.cave ? civic(sim).ruins.find(r => r.ready <= sim.t && Math.hypot(r.x + 0.5 - h.x, r.y + 0.5 - h.y) < 4) : null;
   if (rz) t = `บุก${rz.name}`;
   else if (gz) t = `เข้า${gNm(gz)} · มอน Lv.${gateLvl(gFace(gz))} ${gateMobs(gFace(gz))} ตัว (เหลือ ${gLeft(gz)})`;
-  else if (h) { if (act.cave) t = act.cave.won ? "ออกจากถ้ำ (ชนะแล้ว)" : act.cave.gate ? `ออกจากเกต · มอนเหลือ ${act.cave.gate.left}/${act.cave.gate.total}` : "ออกจากถ้ำ"; else { const d = frontier(sim).dungeons.find(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4); if (d) t = `เข้า${d.name} ชั้น ${d.floor}`; else if (PATHS[me].noBirth && !act.swim && (sim.nations[me].callAt || 0) <= sim.t && sim.people.some(p => p.alive && p.nation === me && p.shade && Math.hypot(p.x - h.x, p.y - h.y) > 10)) t = "เรียกกองทัพเงามาที่นี่"; } }
+  else if (h) { if (act.cave) t = act.cave.won ? "ออกจากถ้ำ (ชนะแล้ว)" : act.cave.gate ? (innerHeight <= 430 ? `ออกจากเกต ${act.cave.gate.left}/${act.cave.gate.total}` : `ออกจากเกต · มอนเหลือ ${act.cave.gate.left}/${act.cave.gate.total}`) : "ออกจากถ้ำ"; else { const d = frontier(sim).dungeons.find(d => Math.hypot(d.x + 0.5 - h.x, d.y + 0.5 - h.y) < 4); if (d) t = `เข้า${d.name} ชั้น ${d.floor}`; else if (PATHS[me].noBirth && !act.swim && (sim.nations[me].callAt || 0) <= sim.t && sim.people.some(p => p.alive && p.nation === me && p.shade && Math.hypot(p.x - h.x, p.y - h.y) > 10)) t = "เรียกกองทัพเงามาที่นี่"; } }
   if (e._t !== t) { e._t = t; e.textContent = t; e.style.display = t ? "block" : "none"; }
 }
 document.getElementById("mine").onclick = () => mineMenu();
