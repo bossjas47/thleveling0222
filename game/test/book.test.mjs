@@ -23,7 +23,7 @@ const TIERS = ["S", "M", "L", "U"];
     ok(SK.slotsOf(n).join() === "0,1,2,3,9,4", `${P.race}: ลำดับช่องในหน้าสกิลผิด (${SK.slotsOf(n)})`);
   }
   for (let n = 4; n < 7; n++) { const P = PATHS[n]; if (P.book) continue; ok(P.skills.length === 4 && !P.ults && !P.book && SK.slotsOf(n).join() === "0,1,2,3,4", `${P.race}: เผ่าที่ยังไม่ได้ตำราใหม่ต้องมี 4 ท่าเดิม`); }
-  ok(PATHS[1].raise.name === "ผูกเงา" && PATHS[1].raise.type === "extract" && PATHS[1].skills[0].type === "none" && PATHS[0].raise.type === "raise" && PATHS[1].ults[0].name === "บัลลังก์ราตรี" && PATHS[1].ults[0].type === "domain", "เปลี่ยนชื่อท่าของชาวเงาไม่ครบ");
+  ok(PATHS[1].raise.name === "ผูกเงา" && PATHS[1].raise.type === "extract" && PATHS[1].skills[0].type === "gcmd" && PATHS[0].raise.type === "raise" && PATHS[1].ults[0].name === "ราตรีแห่งขุนพล" && PATHS[1].ults[0].type === "gnight", "เปลี่ยนชื่อท่าของชาวเงาไม่ครบ");
   ok(PATHS[2].form.fury && PATHS[2].form.skills.length === 4 && PATHS[2].form.skills.every(d => d.fu > 0), "ร่างอสูรต้องมี 4 ท่าที่ใช้ความคลั่ง");
   console.log("ข้อมูลตำรา 4 เผ่า: 4 ท่า อัลติ 1 ทาง ขั้นราคาครบ · 3 เผ่าหลังยังเป็น 4 ท่า ✔");
 }
@@ -156,17 +156,14 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
       while (a.now < a.realm.t - 0.1) frame(a); m.x = a.realm.x + 5; m.y = a.realm.y; const h0 = m.hp; for (let k = 0; k < 10; k++) frame(a); ok(a.realm.done && m.hp < h0 - a.realm.pw * 3, "อาณาจักรหมดเวลาต้องยุบตัวระเบิด"); }
     ACT.leave(a);
   }
-  { // ชาวเงา: ปุ่มผูกเงาแยก (ช่อง 1 ว่าง)
+  { // ชาวเงา: ปุ่มผูกเงาแยก
     const { a, p } = hero(1, 40); a.rand = () => 0.01; for (const i of SK.BOOK) lv(a, i);
     clear(a); a.corpses.push({ x: p.x + 1, y: p.y, kind: "orc", lvl: 1, max: 100, dmg: 3, t: 30 }); a.mp = mxOf(a, p); a.rzCd = 0;
     frame(a, { raise: true }); ok(a.army.some(u => u.sum === "shadow") && a.rzCd > 0, "ชาวเงา: ปุ่มแยกต้องผูกเงาได้");
-    a.pcd[0] = 0; a.mp = mxOf(a, p); frame(a, { path: 0 }); ok(!(a.pcd[0] > 0), "ช่อง 1 ของชาวเงาว่าง ต้องใช้ไม่ได้");
     ACT.leave(a);
   }
-  { // ชาวเงา: ม่านราตรีทำให้ศัตรูตีพลาดและนับเป็นกลางคืน · กลืนเงา · เงาจำแลงร่ายซ้ำ
+  { // ชาวเงา: มงกุฎเงา (กลางคืน/ในม่าน) ยังทำงาน
     const { a, p } = hero(1, 40); a.rand = () => 0.01; for (const i of SK.BOOK) lv(a, i);
-    scene(a, p); ok(cast(a, p, at(1, "veil")) && a.zones.some(z => z.veil), "ม่านราตรีต้องวางวง");
-    frame(a); ok(a.crown && ACT.heroMods(a, p).skill > 0, "อยู่ในม่านราตรีต้องได้มงกุฎเงา");
     scene(a, p); frame(a); const night = a.crown, sk0 = ACT.heroMods(a, p).skill; a.zones.push({ type: "dark", x: p.x, y: p.y, r: 4, life: 5, max: 5, dps: 0, tick: 99, veil: 1 }); frame(a);
     ok(a.crown && (night || ACT.heroMods(a, p).skill > sk0 * 1.09), "มงกุฎเงา: สกิลแรงขึ้น 10%");
     ACT.leave(a);

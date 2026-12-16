@@ -420,7 +420,7 @@ export function leaveCave(a) { a.seq.length = 0; a.dim = null;
   for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
   a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0; a.cave = null; a.trial = null;
 }
-export function leave(a) { if (a.bag) a.bag.dw = 0; if (a.hero && a.wcls) a.hero.cls = a.base; a.wcls = a.base = a.ctx = null; a.seq.length = 0; if (a.cave) leaveCave(a); a.hero = null; a.texts.length = 0; a.allies.length = 0; a.zones.length = 0; a.dim = null; a.hazards.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
+export function leave(a) { a.wear = a.gsac = null; if (a.bag) a.bag.dw = 0; if (a.hero && a.wcls) a.hero.cls = a.base; a.wcls = a.base = a.ctx = null; a.seq.length = 0; if (a.cave) leaveCave(a); a.hero = null; a.texts.length = 0; a.allies.length = 0; a.zones.length = 0; a.dim = null; a.hazards.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
 
 function walkable(a, x, y, hero) {
   const w = a.cave || a.sim.world, n = w.n;
@@ -446,16 +446,17 @@ function moveBy(a, o, dx, dy, wildOnly) {
 const say = (a, x, y, text, color, big) => a.texts.push({ x, y, text, color, t: 0, big });      // big: 1 = ตัวเลขความเสียหาย (เด้ง) 2 = คริ (ใหญ่และเด้งแรง)
 
 // ---------- ขุนพลเงา: ศพบอสที่สกัดได้กลายเป็นขุนพลมีชื่อ สูงสุด 3 ตน เลเวลตามราชันย์ มีท่าเฉพาะตัว ----------
-export const GEN_MAX = 3, GEN_DOWN = 30;
+export const GEN_MAX = 5, GEN_DOWN = 20;
 const evA = (a, type, x, y, size) => { if (a.events.length < 60) a.events.push({ type, x, y, size }); };
-const GEN_MAGE = { orcmage: 1, archmage: 1, iceemp: 1, iceelf: 1, wraith: 1, nagaking: 1 }, GEN_BEAST = { spiderq: 1, wolf: 1, hound: 1, ant: 1, magmatitan: 1, golem: 1, spider: 1, naga: 1, dragon: 1 };
+const GEN_GUARD = { golem: 1, magmatitan: 1, eldertreant: 1, minotaur: 1, rockbear: 1 }, GEN_MAGE = { orcmage: 1, archmage: 1, iceemp: 1, iceelf: 1, wraith: 1, nagaking: 1 }, GEN_BEAST = { spiderq: 1, wolf: 1, hound: 1, ant: 1, spider: 1, naga: 1, dragon: 1 };
 export const GEN_ROLE = {
   knight: { title: "ขุนพลอัศวินเงา", move: "ฟันทลายแนว", cd: 8, desc: "พุ่งฟันทะลุแนวศัตรู 5 ช่อง แรง 300%", ai: "ดวลตัวแข็ง: เลือกหัวหน้าฝูงและบอสก่อน ไม่สนโควตารุม" },
   mage: { title: "ขุนพลจอมเวทเงา", move: "ฝนดาวเงา", cd: 10, desc: "ดาวเงาตกใส่กลุ่มศัตรู รัศมี 2.8 แรง 250%", ai: "ถล่มกลุ่ม: ยืนหลังตีไกล ใช้ท่าลงจุดที่ศัตรูรวมกันมากสุด" },
   beast: { title: "ขุนพลอสูรเงา", move: "คำรามสะท้านวิญญาณ", cd: 12, desc: "ศัตรูรอบตัวรัศมี 3.5 มึน 1.5 วินาที แรง 150%", ai: "คุ้มกันและขัดท่า: ไล่ตัวที่ตีจักรพรรดิ คำรามเมื่อศัตรูง้างท่าหรือรวมกัน 2 ตัวขึ้นไป" },
+  guard: { title: "ขุนพลผู้พิทักษ์เงา", move: "ปราการเงา", cd: 9, desc: "ยั่วศัตรูรอบตัวรัศมี 4 ให้หันมาตีตัวเอง 4 วินาที รับดาเมจครึ่งเดียว แรง 120%", ai: "แนวหน้า: ยืนขวางหน้าราชัน ดึงศัตรูมาตีตัวเองแทนพวกที่บอบบาง" },
 };
 const GEN_NAMES = ["นิลกาฬ", "ราตรีกาล", "อัสดง", "ทมิฬ", "จันทร์ดับ", "เมฆาดำ", "วายุมืด", "อนธการ", "สุริยคราส", "ศิลาดำ", "เงาพิรุณ", "กาฬปักษ์"];
-export const genRole = kind => (GEN_MAGE[kind] ? "mage" : GEN_BEAST[kind] ? "beast" : "knight");
+export const genRole = kind => (GEN_GUARD[kind] ? "guard" : GEN_MAGE[kind] ? "mage" : GEN_BEAST[kind] ? "beast" : "knight");
 export const gensOf = bag => { const h = H(bag); if (!Array.isArray(h.gens)) h.gens = []; return h.gens; };
 function genMake(a, c) {
   const p = a.hero, G = gensOf(a.bag); if (G.length >= GEN_MAX || !PATHS[p.nation] || PATHS[p.nation].id !== "shadow") return false;
@@ -472,7 +473,7 @@ function genSync(a, p) {
     const g = G[i], u = a.allies.find(x => x.gen === i);
     if (u) { const st = genStats(a, g); if (u.max !== st.max) { const f = u.hp / u.max; u.max = st.max; u.hp = Math.max(1, Math.round(st.max * f)); } u.dmg = st.dmg; continue; }
     if (a.genLive && a.genLive[i]) { a.genLive[i] = 0; a.genDown[i] = a.now + GEN_DOWN; say(a, p.x, p.y - 2.2, `ขุนพล${g.name}ล้ม · ฟื้นใน ${GEN_DOWN} วินาที`, "#a89ad8"); }
-    if (a.genDown[i] > a.now) continue;
+    if (a.genDown[i] > a.now || (a.wear && a.wear.i === i)) continue;
     const st = genStats(a, g), an = i * 2.1, x = walkable(a, p.x + Math.cos(an) * 1.6, p.y + Math.sin(an) * 1.6) ? p.x + Math.cos(an) * 1.6 : p.x, y = x === p.x ? p.y : p.y + Math.sin(an) * 1.6;
     const al = addAlly(a, g.kind, `ขุนพล${g.name}`, x, y, st.max, st.dmg, st.speed, 1e9, "shadow"); al.gen = i; al.mvT = 2; if (a.genHp && a.genHp[i] > 0) { al.hp = Math.max(1, Math.round(st.max * Math.min(1, a.genHp[i]))); a.genHp[i] = 0; } (a.genLive ||= {})[i] = 1; evA(a, "soul", x, y, 1.5);
   }
@@ -480,18 +481,27 @@ function genSync(a, p) {
 export function genRelease(a, i) { const G = gensOf(a.bag); if (!G[i]) return false; G.splice(i, 1); for (let j = a.allies.length - 1; j >= 0; j--) { const u = a.allies[j]; if (u.gen === i) a.allies.splice(j, 1); else if (u.gen > i) u.gen--; } a.genLive = {}; a.genDown = {}; for (const u of a.allies) if (u.gen !== undefined) a.genLive[u.gen] = 1; return true; }
 // ท่าเฉพาะของขุนพล (คืน true = ใช้ท่าแล้ว เฟรมนี้ไม่ต้องเดิน/ตีปกติ)
 function genMove(a, u, tm) {
-  const g = gensOf(a.bag)[u.gen]; if (!g) return false; const R = GEN_ROLE[g.role] || GEN_ROLE.knight, d = Math.hypot(tm.x - u.x, tm.y - u.y);
+  const g = u.tgen ? { role: u.tgen } : gensOf(a.bag)[u.gen]; if (!g) return false; const R = GEN_ROLE[g.role] || GEN_ROLE.knight, d = Math.hypot(tm.x - u.x, tm.y - u.y), NT = a.buff.gnight > 0;   // NT = ราตรีแห่งขุนพล: ท่าอัปเกรด
   const blow = (m, k) => { a.byAlly = true; a.hitU = u; hit(a, m, u.dmg * k, 0, 0); a.byAlly = false; a.hitU = null; };
-  if (g.role === "beast" && d <= 3.5) {             // นิสัยอสูร: คำรามเมื่อขัดท่าได้ (ศัตรูกำลังง้าง) หรือศัตรูรวมกัน 2 ตัวขึ้นไป · มีศัตรูตัวเดียวในสนามก็ใช้เลย
-    let n = 0, all = 0, cut = false; for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl) continue; const q = Math.hypot(m.x - u.x, m.y - u.y); if (q < 3.5) { n++; if (m.wind > 0.1 || m.hold > 0) cut = true; } if (q < 9) all++; }
+  const BR = NT ? 6 : 3.5, live = m => m.hp > 0 && !m.pyl;
+  if (g.role === "beast" && d <= BR) {             // นิสัยอสูร: คำรามเมื่อขัดท่าได้ (ศัตรูกำลังง้าง) หรือศัตรูรวมกัน 2 ตัวขึ้นไป · มีศัตรูตัวเดียวในสนามก็ใช้เลย
+    let n = 0, all = 0, cut = false; for (const m of a.monsters) { if (!live(m)) continue; const q = Math.hypot(m.x - u.x, m.y - u.y); if (q < BR) { n++; if (m.wind > 0.1 || m.hold > 0) cut = true; } if (q < 9) all++; }
     if (n < 2 && !cut && all > 1) return false; if (cut) say(a, u.x, u.y - 2.6, "ขัดท่า!", "#ffe08a"); }
   if (g.role === "mage" && d <= 9) {                // นิสัยจอมเวท: ลงท่าที่จุดศัตรูรวมกันมากสุดในระยะ
-    let cn = 0; for (const o of a.monsters) { if (!(o.hp > 0) || o.pyl || Math.hypot(o.x - u.x, o.y - u.y) > 9) continue; let k = 0; for (const q of a.monsters) if (q.hp > 0 && Math.abs(q.x - o.x) + Math.abs(q.y - o.y) < 3.2) k++; if (k > cn) { cn = k; tm = o; } } }
-  if (g.role === "mage") { if (d > 9) return false; for (const m of a.monsters) if (m.hp > 0 && !m.pyl && Math.hypot(m.x - tm.x, m.y - tm.y) < 2.8) blow(m, 2.5); evA(a, "dark", tm.x, tm.y, 2.8); evA(a, "blast", tm.x, tm.y, 2.4); }
-  else if (g.role === "beast") { if (d > 3.5) return false; for (const m of a.monsters) if (m.hp > 0 && !m.pyl && Math.hypot(m.x - u.x, m.y - u.y) < 3.5) { blow(m, 1.5); if (!m.pvp) { m.cc = Math.max(m.cc || 0, 1.5 * (BOSSY[m.kind] || m.beast || m.inst ? 0.4 : 1)); m.wind = 0; } } evA(a, "roar", u.x, u.y, 3); }
-  else { if (d > 6) return false; const ux = (tm.x - u.x) / (d || 1), uy = (tm.y - u.y) / (d || 1), L = Math.min(5, d + 1.5), sx = u.x, sy = u.y;
-    for (const m of a.monsters) { if (m.hp <= 0 || m.pyl) continue; const rx = m.x - sx, ry = m.y - sy, t = rx * ux + ry * uy; if (t < -0.3 || t > L + 0.3) continue; if (Math.abs(rx * uy - ry * ux) < 1.1) blow(m, 3); }
-    moveBy(a, u, ux * L, uy * L); evA(a, "dark", sx, sy, 1.2); a.events.push({ type: "slash", x: u.x, y: u.y - 0.4, ang: Math.atan2(uy, ux), size: 2.2 }); }
+    let cn = 0; for (const o of a.monsters) { if (!live(o) || Math.hypot(o.x - u.x, o.y - u.y) > 9) continue; let k = 0; for (const q of a.monsters) if (q.hp > 0 && Math.abs(q.x - o.x) + Math.abs(q.y - o.y) < 3.2) k++; if (k > cn) { cn = k; tm = o; } } }
+  if (g.role === "guard") { const G = BK.SHADOW.guard, r = NT ? G.nr : G.r; if (d > r) return false;      // ผู้พิทักษ์: ยั่วศัตรูรอบตัวมาตีตัวเอง · ราตรี: วงกว้างขึ้น และกางกำแพงเงาให้ราชัน
+    for (const m of a.monsters) if (live(m) && Math.hypot(m.x - u.x, m.y - u.y) < r) { blow(m, G.k); if (!m.pvp) { m.tnU = u; m.tnT = a.now + G.t; } }
+    u.grdT = a.now + G.t; if (NT) { a.gwallT = a.now + G.t; a.gwallU = u; } evA(a, "roar", u.x, u.y, r * 0.8); evA(a, "dark", u.x, u.y, r * 0.6); }
+  else if (g.role === "mage") { if (d > 9) return false;
+    const star = (x, y) => { for (const m of a.monsters) if (live(m) && Math.hypot(m.x - x, m.y - y) < 2.8) blow(m, 2.5); evA(a, "dark", x, y, 2.8); evA(a, "blast", x, y, 2.4); };
+    star(tm.x, tm.y); if (NT) { const cx = tm.x, cy = tm.y; for (let k = 0; k < 4; k++) { const an = a.rand() * 6.283, q = 1.5 + a.rand() * 2.5, x = cx + Math.cos(an) * q, y = cy + Math.sin(an) * q; a.seq.push({ t: 0.18 * (k + 1), cx: null, f: () => { if (a.allies.includes(u)) star(x, y); } }); } } }   // ราตรี: ดาวเงาตกเป็นฝน
+  else if (g.role === "beast") { if (d > BR) return false; const st = NT ? 2.5 : 1.5;
+    for (const m of a.monsters) if (live(m) && Math.hypot(m.x - u.x, m.y - u.y) < BR) { blow(m, 1.5); if (!m.pvp) { m.cc = Math.max(m.cc || 0, st * (BOSSY[m.kind] || m.beast || m.inst ? 0.4 : 1)); m.wind = 0; } } evA(a, "roar", u.x, u.y, BR * 0.85); }
+  else { if (d > 6) return false; const a0 = Math.atan2(tm.y - u.y, tm.x - u.x), L = Math.min(5, d + 1.5), sx = u.x, sy = u.y, got = new Set();     // อัศวิน: ฟันทะลุแนว · ราตรี: 3 แนวเป็นพัด
+    for (const da of NT ? [-0.35, 0, 0.35] : [0]) { const ux = Math.cos(a0 + da), uy = Math.sin(a0 + da);
+      for (const m of a.monsters) { if (!live(m) || got.has(m)) continue; const rx = m.x - sx, ry = m.y - sy, t = rx * ux + ry * uy; if (t < -0.3 || t > L + 0.3) continue; if (Math.abs(rx * uy - ry * ux) < 1.1) { got.add(m); blow(m, 3); } }
+      if (da) a.events.push({ type: "slash", x: sx + ux * L * 0.6, y: sy + uy * L * 0.6 - 0.4, ang: a0 + da, size: 2 }); }
+    moveBy(a, u, Math.cos(a0) * L, Math.sin(a0) * L); evA(a, "dark", sx, sy, 1.2); a.events.push({ type: "slash", x: u.x, y: u.y - 0.4, ang: a0, size: 2.2 }); }
   u.mvT = R.cd; u.lunge = 0.3; say(a, u.x, u.y - 2.2, R.move, "#ffd86a"); return true;
 }
 // ก้าวเงากลับเมือง: ต้องมีประชาชนเงาอยู่ในเมือง และไม่อยู่ในถ้ำ (คืน true = ไปแล้ว · ข้อความ = ไปไม่ได้ · null = ไม่เข้าเงื่อนไข ใช้ก้าวไปหาทหารแทน)
@@ -1123,7 +1133,7 @@ function freeze(m, t) { if (m.pvp || m.pyl) return; m.frozen = Math.max(m.frozen
 // ชุดเครื่องมือที่ส่งให้ตำราเผ่า (book.js) ใช้สร้างผลของท่าใหม่โดยไม่ต้องแก้ไฟล์นี้
 const isBoss = m => !!(m.inst || BOSSY[m.kind] || (m.beast && (m.beast.world || m.beast.dg !== undefined)));
 const TS = { hit, sweep, say, nearest, moveBy, walkable, power, maxHp, addAlly, freeze, M, boss: m => isBoss(m), dual: a => dualPair(a) };   // เครื่องมือของชุดท่าดาบ (sword.js)
-const K = { soulRise, NECRO, roarSums, hit, sweep, addAlly, recruit, fieldUnit, freeze, say, nearest, moveBy, walkable, power, maxHp, isBoss, sumLeft, formOpen, scorch };
+const K = { SHADOW: BK.SHADOW, gensOf, genMove, genSync, shadeHome, soulRise, NECRO, roarSums, hit, sweep, addAlly, recruit, fieldUnit, freeze, say, nearest, moveBy, walkable, power, maxHp, isBoss, sumLeft, formOpen, scorch };
 // สถานะจากสกิล (หน้าต่างคอมโบ ST_TIME วินาที) · cc = ขยับไม่ได้ (บอส 40% · มีช่วงกันติดซ้ำ · ไม่ใช้กับผู้เล่น)
 function setSt(a, m, cx, dmg) {
   const dK = 1 + SF(a).dur, s = m.st; if (s && s.id === cx.id) s.t = ST_TIME * dK; else m.st = { k: cx.st, t: ST_TIME * dK, id: cx.id, fin: 0 };
@@ -1550,7 +1560,7 @@ export function slotInfo(a, i) {
 }
 function hurtAlly(a, u, m) {
   if (BK.miss(a, m)) return;                           // ม่านราตรี: ศัตรูในม่านตีพลาด
-  u.hp -= Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) / allyDef(a, u) * (u.grdT > a.now ? 0.5 : 1))); u.flash = 0.14;
+  u.hp -= Math.max(1, Math.round(m.dmg * (0.85 + a.rand() * 0.3) / allyDef(a, u) * (u.grdT > a.now ? 0.5 : 1) * (u.frmT > a.now ? 1 - BK.SHADOW.form.dr : 1))); u.flash = 0.14;
   if (u.hp > 0) return;
   allyFall(a, u);
 }
@@ -2618,7 +2628,7 @@ export function update(a, dt, input) {
     if (tm !== u.tm) { if (u.tm && u.tm.fr === F) u.tm.aN--; if (tm) { u.slot = tm.aN++; u.ta = Math.atan2(u.y - tm.y, u.x - tm.x) + (u.slot & 1 ? -1 : 1) * ((u.slot + 1) >> 1) * 0.75 * spr; } u.tm = tm; }   // จองที่รุม: ตัวที่มาทีหลังอ้อมไปคนละมุม
     if ((mend || front) && Math.hypot(u.x - p.x, u.y - p.y) < 6) { near++; if (mend && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * 0.02 * mend * dt); }
     if (!tm && !u.ret && bl.length) { let bb = 10; for (const b of bl) { const d = Math.hypot(b.x + 0.5 - u.x, b.y + 0.5 - u.y); if (d < bb) { bb = d; tb = b; } } }
-    if (u.gen !== undefined) { u.mvT = (u.mvT === undefined ? 2 : u.mvT) - dt * (a.buff.monarch > 0 ? 2 : 1); if (tm && u.mvT <= 0 && genMove(a, u, tm)) continue; }
+    if (u.gen !== undefined || u.tgen) { u.mvT = (u.mvT === undefined ? 2 : u.mvT) - dt * (a.buff.monarch > 0 ? 2 : 1); if (tm && u.mvT <= 0 && genMove(a, u, tm)) continue; }
     if (u.hun && tm && (u.sT = (u.sT === undefined ? 2 + (u.id % 4) : u.sT) - dt) <= 0) hunSkill(a, u, tm, p);      // ฮันเตอร์: สกิลประจำสาย
     if (u.ro === 1 && (u.hT = (u.hT || 0) - dt) <= 0) supHeal(a, u);           // สนับสนุน: ฮีลพวกที่เลือดน้อยสุดในระยะ
     let zh = null; for (const z of a.hazards) if (Math.hypot(z.x - u.x, z.y - u.y) < z.r + 0.3) { zh = z; break; }      // ยืนอยู่ในวงเตือนของบอส: วิ่งออกก่อน
