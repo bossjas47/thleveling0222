@@ -1089,7 +1089,7 @@ console.log("ผ่าน");
     { const ex = SK.MP_INT * HN.stEff(h).int; ok(SK.mpBase(1) === 140 && SK.mpBase(11) === 170 && SK.manaMax(bag, 1) === 140 + ex && SK.manaMax(bag, 11) === 170 + ex, "มานาสูงสุดผิด"); }
     const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50, as: { 0: 3, 3: 2 }, books: 2, rs: { 3: ["nova"] }, runes: {} } }; SK.skSync(old);
     ok(old.h.spb === 8 && old.h.books === 0 && old.h.rs[4][0] === "nova" && !old.h.rs[3].length && SK.skPts(old) === 1 + 9 + 8, "แปลงความก้าวหน้าเดิมเป็นแต้มสกิลผิด");
-    ok(SK.sumCap(old, "shadow") === Infinity && SK.sumCap(old, "undead") === 3 && SK.crushR(49) === 0 && SK.crushR(100) === 9 && SK.dragonMul(1) === 1.25, "เพดานอัญเชิญหรือร่างมังกรผิด"); }
+    ok(SK.sumCap(old, "shadow") === Infinity && SK.sumCap(old, "undead") === 12 && SK.crushR(49) === 0 && SK.crushR(100) === 9 && SK.dragonMul(1) === 1.25, "เพดานอัญเชิญหรือร่างมังกรผิด"); }
   { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; h2.bonus = 180; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk === 1 && Math.abs(m.phys - 0.008 * (10 + 60 + 180)) < 1e-9, `พละกำลัง 250 ต้องได้กายภาพ +200% (${m.phys})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
   let k = 1; for (let i = 0; i <= HN.FATIGUE; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
   { // ค่าสถานะแบบต้นฉบับ: ฐาน 10 + เลเวล + แต้มที่ลง · ไม่มีลดทอนหรือขีดทะลุ · ย้ายข้อมูลเก่าคืนแต้ม 1 ใน 3
