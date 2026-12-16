@@ -951,10 +951,27 @@ export function shadeDrop(a, u) {
   if (!u || u.pid !== undefined || sumLeft(a, "shadow") >= 0) return false;
   const i = a.army.indexOf(u); if (i >= 0) a.army.splice(i, 1); for (let j = a.allies.length - 1; j >= 0; j--) if (a.allies[j].src === u) a.allies.splice(j, 1); return true;
 }
-function recruit(a, sum, c, k, name, tint) {          // ลูกน้องจากศพ: แรงตามตอนมีชีวิต แต่ไม่เกินเพดานเทียบกับตัวจักรพรรดิ (กันบอสโลกกลายเป็นลูกน้อง)
+// ผู้ปลุกวิญญาณ: ค่าคงที่ของชุดราชันแห่งความตาย
+export const NECRO = { raiseR: 8, raiseCd: 2, raiseMp: 0.02, cmdK: 1.5, reviveT: 20, revMp: 0.01, perSol: 0.01, solMax: 0.3, solR: 15,
+  spear: { len: 20, w: 1.0, k: 3.2, v: 45 }, hand: { len: 10, arc: 0.6, n: 10, k: 3, cc: 1, boss: 0.4, at: 0.45 }, swap: { r: 40, boom: 3, k: 1.5, buff: 0.3, t: 5, br: 6 },
+  legion: { r: 20, t: 8, k: 0.5 }, realm: { r: 15, t: 15, k: 0.5, end: 5 } };
+// ศพลุกเป็นทหารวิญญาณแรงเต็ม (ศพบอส = แม่ทัพ แรง 1.5 เท่า เพดานสูงขึ้นตาม)
+function soulRise(a, c) {
+  const nm = (MONSTERS[c.kind] || MONSTERS.skeleton).name;
+  return recruit(a, "undead", c, 1, c.boss ? `แม่ทัพวิญญาณ${nm}` : `ทหารวิญญาณ${nm}`, "undead", c.boss ? NECRO.cmdK : 1);
+}
+// ปุ่มปลุกศพแยก (ผู้ปลุกวิญญาณ/ชาวเงา): พัก 2 วิ กินมานา 2% ของหลอด
+export function raiseBtn(a) {
+  const p = a.hero; if (!p || a.form) return false; const P = PATHS[p.nation]; if (!P || !P.raise || a.rzCd > 0) return false;
+  const cost = Math.max(3, Math.round(manaMax(a.bag, p.lvl) * NECRO.raiseMp)); if (a.mp < cost) { if (!(a.mpSay > a.now)) { a.mpSay = a.now + 1.2; say(a, p.x, p.y - 2.3, "มานาไม่พอ", "#7fb8ff"); } return false; }
+  if (!pathSkill(a, 0, P.raise)) return false;
+  a.mp -= cost; a.rzCd = P.raise.cd || NECRO.raiseCd; return true;
+}
+function recruit(a, sum, c, k, name, tint, boost = 1) {          // ลูกน้องจากศพ: แรงตามตอนมีชีวิต แต่ไม่เกินเพดานเทียบกับตัวจักรพรรดิ (กันบอสโลกกลายเป็นลูกน้อง)
   const p = a.hero, def = MONSTERS[c.kind] || MONSTERS.skeleton;
   const u = { sum, kind: MONSTERS[c.kind] ? c.kind : "skeleton", name, max: Math.round(Math.min(maxHp(a, p) * 1.5, c.max * k)), dmg: Math.min(power(a, p) * 0.8, c.dmg * k), speed: (def.speed || 2.5) + 1, tint };
   if (sum === "shadow") { u.lvl0 = c.lvl || 1; u.elite = !!c.elite; const st = shadeStats(a, u.kind, u.lvl0, u.elite); u.lv = st.lv; u.max = Math.round(Math.min(maxHp(a, p) * SHADE_HP, Math.max(u.max, st.max))); u.dmg = Math.min(power(a, p) * SHADE_DMG, Math.max(u.dmg, st.dmg)); }
+  if (boost !== 1) { u.max = Math.round(u.max * boost); u.dmg *= boost; u.cmd = true; }
   a.army.push(u); if (sum === "shadow" && shadesOut(a) >= shadeField(a)) { u.in = true; return { src: u }; }      // สนามเต็ม: เงาใหม่เข้าร่างไปก่อน
   return fieldUnit(a, u, c.x, c.y);
 }
@@ -1085,7 +1102,7 @@ function freeze(m, t) { if (m.pvp || m.pyl) return; m.frozen = Math.max(m.frozen
 // ชุดเครื่องมือที่ส่งให้ตำราเผ่า (book.js) ใช้สร้างผลของท่าใหม่โดยไม่ต้องแก้ไฟล์นี้
 const isBoss = m => !!(m.inst || BOSSY[m.kind] || (m.beast && (m.beast.world || m.beast.dg !== undefined)));
 const TS = { hit, sweep, say, nearest, moveBy, walkable, power, maxHp, addAlly, freeze, M, boss: m => isBoss(m), dual: a => dualPair(a) };   // เครื่องมือของชุดท่าดาบ (sword.js)
-const K = { roarSums, hit, sweep, addAlly, recruit, fieldUnit, freeze, say, nearest, moveBy, walkable, power, maxHp, isBoss, sumLeft, formOpen, scorch };
+const K = { soulRise, NECRO, roarSums, hit, sweep, addAlly, recruit, fieldUnit, freeze, say, nearest, moveBy, walkable, power, maxHp, isBoss, sumLeft, formOpen, scorch };
 // สถานะจากสกิล (หน้าต่างคอมโบ ST_TIME วินาที) · cc = ขยับไม่ได้ (บอส 40% · มีช่วงกันติดซ้ำ · ไม่ใช้กับผู้เล่น)
 function setSt(a, m, cx, dmg) {
   const dK = 1 + SF(a).dur, s = m.st; if (s && s.id === cx.id) s.t = ST_TIME * dK; else m.st = { k: cx.st, t: ST_TIME * dK, id: cx.id, fin: 0 };
@@ -1260,8 +1277,8 @@ function skill(a) {
 }
 
 // สกิลประจำสาย ช่อง i = 0..3 (ร่างอสูร/ร่างมังกรใช้ชุดสกิลของร่าง ระดับร่วมกับช่องเดียวกัน) คืน false ถ้าใช้ไม่สำเร็จ (ไม่เสียมานาและไม่ติดพัก)
-function pathSkill(a, i) {
-  const p = a.hero, sk = skDef(p.nation, i, a.form, H(a.bag).ul), L = skLv(a.bag, i), lvl = p.lvl; if (!sk) return false;
+function pathSkill(a, i, sk0) {
+  const p = a.hero, sk = sk0 || skDef(p.nation, i, a.form, H(a.bag).ul), L = sk0 ? Math.max(1, skLv(a.bag, i)) : skLv(a.bag, i), lvl = p.lvl; if (!sk) return false;
   const base = power(a, p, (NAT_PH[p.nation] || [1, 1])[a.form ? 1 : 0]) * skillPower(a.sim.nations[p.nation], i) * skPow(L) * M(a, p).skill * mxPow(a.bag, i) * bloodSk(a, sk.type);
   const rk = (a.ctx && a.ctx.rk) || 1, bm = (a.ctx && a.ctx.bm) || {};
   const tgt = nearest(a, 9);
@@ -1278,15 +1295,16 @@ function pathSkill(a, i) {
   a.swing = 0.3; a.calm = 0;
   switch (sk.type) {
     /* ---------- เนโครแมนเซอร์ ---------- */
-    case "raise": {
-      const cs = want(p.x, p.y, 6); if (!cs.length) return fail(near(p.x, p.y, 6).length ? "ศพรอบตัวเป็นชนิดที่ตั้งไว้ว่าไม่ปลุก" : "ไม่มีศพให้ปลุก");
+    case "raise": {                                     // ปุ่มปลุกวิญญาณ (ปุ่มแยก): ศพในระยะ 8 ลุกเป็นทหารวิญญาณ แรงเต็ม · ศพบอสเป็นแม่ทัพ แรง 1.5 เท่า
+      const R = NECRO.raiseR, cs = want(p.x, p.y, R); if (!cs.length) return fail(near(p.x, p.y, R).length ? "ศพรอบตัวเป็นชนิดที่ตั้งไว้ว่าไม่ปลุก" : "ไม่มีศพให้ปลุก");
       let n = 0;
       for (const c of cs) {
-        if (sumLeft(a, "undead") <= 0) { say(a, c.x, c.y - 0.8, "ปลุกได้เต็มจำนวนแล้ว อัปสกิลเพื่อเพิ่ม", "#b9b4d8"); break; }
-        a.corpses.splice(a.corpses.indexOf(c), 1); recruit(a, "undead", c, 0.85, `ศพคืนชีพ${(MONSTERS[c.kind] || MONSTERS.skeleton).name}`, "undead"); ev("summon", c.x, c.y, 1); n++;
+        if (sumLeft(a, "undead") <= 0) { say(a, c.x, c.y - 0.8, "กองทัพเต็ม (เพิ่ม 1 ตนทุก 5 เลเวล)", "#b9b4d8"); break; }
+        a.corpses.splice(a.corpses.indexOf(c), 1); soulRise(a, c); ev("summon", c.x, c.y, 1); n++;
       }
       if (!n) return false; BK.mana(a, 0.01 * n); break;
     }
+    case "none": return fail("ช่องนี้ยังว่าง รอท่าใหม่");
     case "drain": { a.dealt = 0; sweep(a, p.x, p.y, 3.4, base * 1.5); const heal = Math.round(a.dealt * 0.5); if (heal) { p.hp = Math.min(maxHp(a, p), p.hp + heal); say(a, p.x, p.y - 1.2, `+${heal}`, "#c79bff"); } ev("drain", p.x, p.y, 3); break; }
     case "boom": {
       const cs = near(p.x, p.y, 7).slice(0, 6 + Math.floor(L / 2)); if (!cs.length) { if (!BK.cast(a, K, c(), "boneboom")) return false; break; }   // ไม่มีศพ: ทหารกระดูกระเบิดตัวเอง
@@ -1532,7 +1550,7 @@ export function allyFall(a, u) {
   if (a.buff.domain > 0 && u.tint === "shadow" && u.src) { const c = Math.ceil(reviveCost(u.src) / 2); if (a.mp >= c) { a.mp -= c; u.hp = u.max; say(a, u.x, u.y - 0.8, "ฟื้นคืน", "#b9a8ff"); return; } }   // อาณาเขตราตรี: ฟื้นทันทีด้วยมานาครึ่งราคา
   a.events.push({ type: "dark", x: u.x, y: u.y });
   if (u.boom && a.hero) { const c = a.ctx, by = a.byAlly; a.ctx = null; a.byAlly = true; sweep(a, u.x, u.y, 2.2, power(a, a.hero) * 2); a.byAlly = by; a.ctx = c; if (a.events.length < 60) a.events.push({ type: "blast", x: u.x, y: u.y, size: 2.2 }); }   // แขนงระเบิดวิญญาณ
-  if (u.src) { if (u.src.sum === "shadow") { if (!a.army.includes(u.src)) a.army.push(u.src); u.src.dead = true; u.src.deadAt = a.now; say(a, u.x, u.y - 0.8, "เงาล้ม (ฟื้นเองด้วยมานา)", "#8a86a8"); } else { const k = a.army.indexOf(u.src); if (k >= 0) a.army.splice(k, 1); if (u.src.sum === "undead") say(a, u.x, u.y - 0.8, "สลายไปตลอดกาล", "#9a9a9a"); } }
+  if (u.src) { if (u.src.sum === "shadow") { if (!a.army.includes(u.src)) a.army.push(u.src); u.src.dead = true; u.src.deadAt = a.now; say(a, u.x, u.y - 0.8, "เงาล้ม (ฟื้นเองด้วยมานา)", "#8a86a8"); } else if (u.src.sum === "undead") { if (!a.army.includes(u.src)) a.army.push(u.src); u.src.dead = true; u.src.deadAt = a.now; if (a.realm && a.realm.t > a.now && Math.hypot(u.x - a.realm.x, u.y - a.realm.y) < a.realm.r) u.src.deadAt = -999; say(a, u.x, u.y - 0.8, "สลายเป็นควัน (กลับมาใน 20 วิ)", "#a89ac8"); a.events.push({ type: "dark", x: u.x, y: u.y, size: 0.8 }); } else { const k = a.army.indexOf(u.src); if (k >= 0) a.army.splice(k, 1); } }
   if (u.so) { const gone = !!u.troop || (u.src && u.src.sum !== "shadow"); if (a.texts.length < 30) say(a, u.x, u.y - 1.4, u.so.rk === "general" ? `แม่ทัพ${u.so.nm}ล้มแล้ว!` : `${u.so.nm}: ฝากด้วย...`, "#c8c0b0"); SOL.onFall(a.bag, a.army, u.so, gone); soRefresh(a); if (a.onSoul) a.onSoul(); }      // ทหารมีตัวตน: เพื่อนขวัญตก
   if (u.hun && a.onHunter) a.onHunter(u);              // ฮันเตอร์ล้มในเกต: บาดเจ็บ ต้องพัก (ไม่ตายจริง)
   if (u.miner && a.onMiner) a.onMiner(u);              // ประชาชนที่ส่งเข้าเกตตายจริง หินที่ถืออยู่หาย
@@ -2382,6 +2400,11 @@ export function update(a, dt, input) {
     a.mpotCd = (a.mpotCd || 0) - dt;
     if (input.mana && a.mpotCd > 0 && (a.bag.mpots || 0) > 0) { if (!(a.potSay > a.now)) { a.potSay = a.now + 1.2; say(a, p.x, p.y - 1.8, `ยามานาพักอีก ${Math.ceil(a.mpotCd)} วิ`, "#7fb8ff"); } }
     else if (input.mana && (a.bag.mpots || 0) > 0 && a.mp < mx && instMod(a) !== "nopot") { a.bag.mpots--; a.mpotCd = MPOT_CD; const amt = Math.round(mx * MPOT_K); a.mp = Math.min(mx, a.mp + amt); say(a, p.x, p.y - 1.8, `+${amt} มานา`, "#7fb8ff"); a.events.push({ type: "heal", x: p.x, y: p.y, size: 1 }); }   // ยามานา: ฟื้น 40% ของหลอด พัก 20 วิ (แยกจากยาเลือด)
+    if (PATHS[p.nation] && PATHS[p.nation].id === "necro") {     // กองทัพไม่มีวันตาย: ทหารวิญญาณที่สลายกลับมาเองใน 20 วิ หักมานา 1% ต่อตน (ในอาณาจักรราชันมรณะ ฟื้นทันทีฟรี)
+      a.rvT = (a.rvT || 0) - dt;
+      if (a.rvT <= 0) { a.rvT = 0.25; const inR = a.realm && a.realm.t > a.now, u = a.army.find(u => u.sum === "undead" && u.dead && (u.deadAt === -999 || a.now - (u.deadAt === undefined ? -99 : u.deadAt) >= NECRO.reviveT));
+        if (u) { const free = u.deadAt === -999 && inR, c = free ? 0 : Math.max(1, Math.round(mx * NECRO.revMp)); if (a.mp >= c) { a.mp -= c; u.dead = false; u.deadAt = undefined;
+          const an = a.rand() * 6.283, o = inR ? a.realm : p; let x = o.x + Math.cos(an) * 1.6, y = o.y + Math.sin(an) * 1.6; if (!walkable(a, x, y)) { x = p.x; y = p.y; } const al = fieldUnit(a, u, x, y); a.events.push({ type: "soul", x: al.x, y: al.y, size: 1 }); if (a.texts.length < 30) say(a, al.x, al.y - 1, free ? "ฟื้นทันที" : `ฟื้น -${c} มานา`, "#b9a8ff"); } } } }
     if (PATHS[p.nation] && PATHS[p.nation].id === "shadow") {     // เงาที่ล้มฟื้นเองทีละตน (ทุก 0.5 วิ) หักมานาตามเลเวลเงา · ใช้เฉพาะมานาส่วนที่เกิน 20% ของหลอด
       a.rvT = (a.rvT || 0) - dt;
       if (a.rvT <= 0) { a.rvT = 0.5; const u = a.army.find(u => u.sum === "shadow" && u.dead && !(a.now - (u.deadAt === undefined ? -99 : u.deadAt) < SHADE_REVIVE_T));
@@ -2392,7 +2415,7 @@ export function update(a, dt, input) {
   if (a.ss || SW.ssKey(a)) { const sk = SW.ssKey(a); if (sk && !a.ss) SW.ssGauge(a); const j = SW.ssTick(a, dt, sk ? wcdOf(a, sk) : [0, 0, 0, 0], TS); if (j) wcast(a, j); }   // ชุดท่าดาบ: เกจ คำสาบาน ปล่อยชาร์จเมื่อเต็ม
   BK.tick(a, K, p, dt);                                // ตำราเผ่า: ความคลั่ง ติดตัวเผ่า ผลต่อเนื่องของท่าใหม่
   for (let i = a.corpses.length - 1; i >= 0; i--) if ((a.corpses[i].t -= dt) <= 0) a.corpses.splice(i, 1);
-  a.dashCd = (a.dashCd || 0) - dt; a.atkCd -= dt; a.chgCd -= dt; a.secCd -= dt; a.artCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt; if (a.second > 0) a.second -= dt; if (a.tcd) for (let i = 0; i < 3; i++) a.tcd[i] -= dt; a.brCd = (a.brCd || 0) - dt;
+  a.dashCd = (a.dashCd || 0) - dt; a.rzCd = (a.rzCd || 0) - dt; a.atkCd -= dt; a.chgCd -= dt; a.secCd -= dt; a.artCd -= dt; a.skillCd -= dt; a.swing -= dt; a.guard -= dt; a.calm += dt; a.hurt -= dt; if (a.second > 0) a.second -= dt; if (a.tcd) for (let i = 0; i < 3; i++) a.tcd[i] -= dt; a.brCd = (a.brCd || 0) - dt;
   a.soT = (a.soT === undefined ? 6 : a.soT) - dt; if (a.soT <= 0 && a.hero) { a.soT = 9 + a.rand() * 9; const us = a.allies.filter(u => u.so && u.hp > 0 && Math.hypot(u.x - a.hero.x, u.y - a.hero.y) < 9); if (us.length && a.texts.length < 20) { const u = us[Math.floor(a.rand() * us.length)]; say(a, u.x, u.y - 1.7, SOL.quip(u.so, a.rand()), "#e8e0c8"); } }      // ทหารพูดตามนิสัยเป็นระยะ
   if (a.buff.domain > 0 && a.hero) reveal(a, a.hero.x, a.hero.y, 9, 1);      // อาณาเขตราตรี: มอนล่องหนในเขตถูกเผยตัวตลอด
   if (a.rbCloak && a.hero) { const D = BR.BRUNES.stalker, L = BR.brLv(a.bag, "stalker"); a.mp = Math.min(a.mp, a.rbMp === undefined ? a.mp : a.rbMp) - BR.brDrain(L) * dt; a.rbMp = a.mp; if (a.mp <= 0 || !(a.buff.vanish > 0) || BR.brOf(a.bag).eq !== "stalker") { a.mp = Math.max(0, a.mp); a.rbCloak = 0; a.buff.vanish = 0; a.brCd = BR.brCd("stalker", L); say(a, a.hero.x, a.hero.y - 2.3, "ม่านพรางคลาย", D.col); } else a.buff.vanish = Math.max(a.buff.vanish, 0.5); }      // หินรูนล่องหน: กินมานาต่อวินาทีจนหมดหรือลงมือตี
@@ -2442,7 +2465,7 @@ export function update(a, dt, input) {
   if (input.attack && a.atkCd <= 0 && !(a.chg > 0)) attack(a);
   if (input.art) weaponArt(a);
   if (input.awake && a.rage >= 100 && !(a.buff.awake > 0)) { a.rage = 0; a.buff.awake = AWAKE_TIME; say(a, p.x, p.y - 2.4, "ตื่นพลัง!", "#ffe9a0"); a.events.push({ type: "levelup", x: p.x, y: p.y }); awakeBurst(a, p); }
-  if (input.alt) special(a);
+  if (input.alt) special(a); if (input.raise) raiseBtn(a);
   if (input.skill) tryCast(a, CLS);
   if (input.path >= 0 && input.path < SL_N && input.path !== CLS) tryCast(a, input.path);   // ช่อง 0..3 · 5..8 = ตำรา · 9 = อัลติ
   if (input.wsk > 0 && input.wsk < 5) wcast(a, input.wsk);

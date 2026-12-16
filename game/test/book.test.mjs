@@ -23,7 +23,7 @@ const TIERS = ["S", "M", "L", "U"];
     ok(SK.slotsOf(n).join() === "0,1,2,3,9,4", `${P.race}: ลำดับช่องในหน้าสกิลผิด (${SK.slotsOf(n)})`);
   }
   for (let n = 4; n < 7; n++) { const P = PATHS[n]; if (P.book) continue; ok(P.skills.length === 4 && !P.ults && !P.book && SK.slotsOf(n).join() === "0,1,2,3,4", `${P.race}: เผ่าที่ยังไม่ได้ตำราใหม่ต้องมี 4 ท่าเดิม`); }
-  ok(PATHS[1].skills[0].name === "ผูกเงา" && PATHS[1].ults[0].name === "บัลลังก์ราตรี" && PATHS[1].ults[0].type === "domain", "เปลี่ยนชื่อท่าของชาวเงาไม่ครบ");
+  ok(PATHS[1].raise.name === "ผูกเงา" && PATHS[1].raise.type === "extract" && PATHS[1].skills[0].type === "none" && PATHS[0].raise.type === "raise" && PATHS[1].ults[0].name === "บัลลังก์ราตรี" && PATHS[1].ults[0].type === "domain", "เปลี่ยนชื่อท่าของชาวเงาไม่ครบ");
   ok(PATHS[2].form.fury && PATHS[2].form.skills.length === 4 && PATHS[2].form.skills.every(d => d.fu > 0), "ร่างอสูรต้องมี 4 ท่าที่ใช้ความคลั่ง");
   console.log("ข้อมูลตำรา 4 เผ่า: 4 ท่า อัลติ 1 ทาง ขั้นราคาครบ · 3 เผ่าหลังยังเป็น 4 ท่า ✔");
 }
@@ -49,7 +49,7 @@ const TIERS = ["S", "M", "L", "U"];
   }
   { const bag = old(), h = SK.skSync(bag, 2); ok(h.mx[3] === 120 && h.mx[SK.ULT] === undefined, "สัตว์ป่าไม่มีท่าย้ายไปเป็นอัลติ ดาวชำนาญต้องอยู่ที่เดิม"); }
   { const bag = old(), h = SK.skSync(bag, 7); ok(h.sl.slice(0, 5).join() === "3,2,3,3,6" && h.bk === undefined && !h.bkN, "เผ่าที่ยังไม่ได้ตำราใหม่ต้องไม่ถูกคืนแต้ม"); }   // 7 = เผ่าที่ไม่มีตำรา
-  { const bag = { gold: 0, h: {} }, h = SK.skSync(bag, 0); ok(h.bk === 1 && !h.bkN && h.sl.join() === "1,0,0,0,1,0,0,0,0,0", "ตัวละครใหม่ไม่ต้องแจ้งคืนแต้ม"); }
+  { const bag = { gold: 0, h: {} }, h = SK.skSync(bag, 0); ok(h.bk === PATHS[0].book.v && !h.bkN && h.sl.join() === "1,0,0,0,1,0,0,0,0,0", "ตัวละครใหม่ไม่ต้องแจ้งคืนแต้ม"); }
   // ช่องที่เผ่านั้นไม่มี อัปไม่ได้
   { const bag = { gold: 0, h: { lvls: 60 } }; SK.skSync(bag, 7); ok(SK.skWhy(bag, 5, 7) === "ไม่มีสกิลนี้" && SK.skWhy(bag, SK.ULT, 7) === "ไม่มีสกิลนี้" && !SK.skUp(bag, 6, 7) && SK.skWhy(bag, 11, 0) === "ไม่มีสกิลนี้", "อัปช่องที่ไม่มีได้"); }
   console.log("เซฟเก่า h.sl 5 ช่องใช้ต่อได้ สกิลอาชีพอยู่ช่อง 4 · คืนแต้มฟรีครั้งเดียวเมื่อตำราใหม่มาถึง ✔");
@@ -88,6 +88,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     const P = PATHS[n], { a, p } = hero(n, 1), h = a.bag.h; a.rand = () => 0.01;
     for (let b = 0; b < P.skills.length; b++) {
       const i = SK.BOOK[b], req = SK.SK_REQ[i], d = P.skills[b];
+      if (d.type === "none") continue;                 // ช่องว่างรอท่าใหม่
       h.sl = [1, 0, 0, 0, 1, 0, 0, 0, 0, 0];
       if (req > 1) { h.lvls = req - 2; ok(SK.skWhy(a.bag, i, n) === `ปลดที่เลเวลจักรพรรดิ ${req}` && !SK.skUp(a.bag, i, n), `${d.name}: ต้องยังอัปไม่ได้ก่อนเลเวล ${req}`); }
       h.lvls = req - 1; p.lvl = req; ok(SK.skWhy(a.bag, i, n) === "" && SK.skUp(a.bag, i, n), `${d.name}: ถึงเลเวล ${req} ต้องอัปได้`);
@@ -110,13 +111,56 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
   const cast = (a, p, i) => { a.pcd[i] = 0; a.mp = mxOf(a, p); frame(a, { path: i }); return a.pcd[i] > 0; };
   const lv = (a, i, L = 1) => { a.bag.h.sl[i] = L; };
   const at = (n, type) => SK.BOOK[PATHS[n].skills.findIndex(d => d.type === type)];      // ช่องของท่าตามชนิด
-  { // ผู้ปลุกวิญญาณ: เกราะกระดูก ทวงหนี้ ระเบิดศพตอนไม่มีศพ โล่กระดูก
-    const { a, p } = hero(0, 40); a.rand = () => 0.5; for (const i of SK.BOOK) lv(a, i);
-    scene(a, p); ok(cast(a, p, at(0, "bonearmor")) && a.shield > 0 && a.shieldT > a.now, "เกราะกระดูกต้องให้โล่");
-    scene(a, p); a.corpses.length = 0; const n0 = a.allies.filter(u => u.tint === "undead").length; ok(cast(a, p, at(0, "boom")) && a.allies.filter(u => u.tint === "undead").length === n0 - 1, "ไม่มีศพ: ระเบิดศพต้องสั่งทหารกระดูกระเบิดตัวเอง");
-    scene(a, p); for (let k = 0; k < 4; k++) ally(a, p.x + 0.5, p.y + 0.5, "undead"); a.shield = 0; p.hp = ACT.maxHp(a, p); const h0 = p.hp; ACT.strike(a, 400, "ทดสอบ"); const lost = h0 - p.hp;
-    const raw = Math.max(1, Math.round(Math.max(400 * 0.25, 400 * ACT.PVP_K - (a.bag.armor + ACT.eqStat(a, "def")) * 0.3)));
-    ok(lost < raw && lost >= Math.floor(raw * 0.85), `โล่กระดูก: ทหารกระดูกต้องรับดาเมจแทน 3%/ตน (เสีย ${lost} จาก ${raw})`);
+  { // ผู้ปลุกวิญญาณ (ราชันแห่งความตาย): ปุ่มปลุกศพแยก หอกวิญญาณ หัตถ์ราชัน สลับวิญญาณ บัญชาทัพ อาณาจักร · ทหารฟื้นเอง · ทหารรอบตัวเพิ่มแรง
+    const { a, p } = hero(0, 40); a.rand = () => 0.5; for (const i of SK.BOOK) lv(a, i); lv(a, SK.ULT); const N = ACT.NECRO;
+    const corpse = (x, y, o = {}) => a.corpses.push({ x, y, kind: "orc", lvl: 1, max: 300, dmg: 5, t: 30, ...o });
+    // ปุ่มปลุกศพ: ศพในระยะ 8 ลุกเป็นทหารแรงเต็ม · ศพบอสเป็นแม่ทัพ 1.5 เท่า · พัก 2 วิ เสียมานา 2%
+    clear(a); corpse(p.x + 7, p.y); corpse(p.x + 1, p.y, { boss: true }); corpse(p.x + 12, p.y); a.mp = mxOf(a, p); a.rzCd = 0; const mp0 = a.mp;
+    frame(a, { raise: true });
+    const us = a.army.filter(u => u.sum === "undead"), cmd = us.find(u => u.cmd);
+    ok(us.length === 2 && a.corpses.length === 1 && a.rzCd > 1.5 && near(mp0 - a.mp, Math.max(3, Math.round(mxOf(a, p) * N.raiseMp)), 1), `ปุ่มปลุกศพ: ต้องปลุกศพในระยะ 8 เท่านั้น พัก 2 วิ เสียมานา 2% (${us.length} ${a.corpses.length} ${a.rzCd})`);
+    ok(cmd && cmd.max > us.find(u => !u.cmd).max * 1.4 && cmd.name.startsWith("แม่ทัพวิญญาณ"), "ศพบอสต้องเป็นแม่ทัพวิญญาณแรง 1.5 เท่า");
+    corpse(p.x + 1, p.y + 1); frame(a, { raise: true }); ok(a.corpses.length === 2, "ปุ่มปลุกศพต้องติดพัก 2 วิ");
+    ok(SK.sumCap(a.bag, "undead") >= 10 + Math.floor(40 / 5), `กองทัพต้องได้ 10 ตน +1 ทุก 5 เลเวล (${SK.sumCap(a.bag, "undead")})`);
+    // ทหารล้ม: สลายเป็นควัน กลับมาเองใน 20 วิ หักมานา
+    { const al = a.allies.find(u => u.src && u.src.sum === "undead"); al.hp = 0; ACT.allyFall(a, al); const src = al.src;
+      ok(src.dead && a.army.includes(src), "ทหารวิญญาณล้มต้องไม่หายถาวร");
+      a.mp = mxOf(a, p); for (let k = 0; k < 30 * 19; k++) frame(a); ok(src.dead, "ยังไม่ครบ 20 วิ ต้องยังไม่ฟื้น");
+      for (let k = 0; k < 30 * 2; k++) frame(a); ok(!src.dead && a.allies.some(u => u.src === src), "ครบ 20 วิ ทหารต้องฟื้นกลับมา"); }
+    // ติดตัว: ทหารในระยะ 15 เพิ่มแรงเรา 1%/ตน
+    { clear(a); const m = mob(a, p.x + 2, p.y); a.solN = 0; a.solCk = 9; let h0 = m.hp; ACT.hit(a, m, 1000, 0, 0); const d0 = h0 - m.hp;
+      a.solN = 10; h0 = m.hp; ACT.hit(a, m, 1000, 0, 0); const d1 = h0 - m.hp; ok(d1 > d0 * 1.07 && d1 < d0 * 1.13, `ทหาร 10 ตนต้องเพิ่มแรง 10% (${d0} → ${d1})`);
+      a.solN = 50; h0 = m.hp; ACT.hit(a, m, 1000, 0, 0); ok(h0 - m.hp < d0 * 1.32, "เพิ่มแรงจากทหารสูงสุด 30%"); }
+    // หอกวิญญาณ: ทะลุแนว ตัวที่ตายลุกเป็นทหารทันที · ตัวนอกแนวไม่โดน
+    { clear(a); a.face.x = 1; a.face.y = 0; const w = mob(a, p.x + 11, p.y, { hp: 5, max: 5 }), far = mob(a, p.x + 18, p.y + 0.3), off = mob(a, p.x + 3, p.y + 9.6);
+      ok(cast(a, p, at(0, "soulspear")), "หอกวิญญาณต้องใช้ได้"); for (let k = 0; k < 30; k++) frame(a);
+      ok(far.hp < far.max && off.hp === off.max, "หอกต้องทะลุแนวยาวและไม่โดนตัวนอกแนว");
+      ok(!(w.hp > 0) && a.army.some(u => u.sum === "undead" && u.kind === "orc" && !u.cmd), "ตัวที่ตายเพราะหอกต้องลุกเป็นทหารทันที"); }
+    // หัตถ์ราชัน: ยกแล้วทุ่ม ดาเมจหลัง 0.45 วิ สตั้น
+    { clear(a); a.face.x = 1; a.face.y = 0; const m = mob(a, p.x + 5, p.y), back = mob(a, p.x - 5, p.y);
+      ok(cast(a, p, at(0, "rhand")), "หัตถ์ราชันต้องใช้ได้"); const pre = m.max - m.hp;      // (ไม่นับดาเมจคอมโบต่อท่าที่อาจเกิดตอนร่าย)
+      for (let k = 0; k < 16; k++) frame(a); ok(m.max - m.hp > pre * 4 && m.cc > 0.5 && back.hp === back.max, "หัตถ์ราชัน: ทุ่มแล้วต้องเสียเลือดและติดสตั้น ข้างหลังไม่โดน"); }
+    // สลับวิญญาณ: สลับที่กับทหารที่ใกล้ศัตรูที่สุด · ทหารรอบจุดใหม่ได้บัฟ
+    { clear(a); const m = mob(a, p.x + 30, p.y), u = ally(a, p.x + 28, p.y, "undead"), u2 = ally(a, p.x - 5, p.y, "undead"); const ox = p.x, oy = p.y;
+      ok(cast(a, p, at(0, "soulswap")), "สลับวิญญาณต้องใช้ได้"); ok(near(p.x, ox + 28, 0.01) && near(u.x, ox, 1) && near(u.y, oy, 1), "ต้องสลับที่กับทหารที่ใกล้ศัตรูที่สุด");
+      ok(u2.sbT === undefined || u2.sbT <= a.now, "ทหารไกลจุดใหม่ไม่ได้บัฟ"); p.x = ox; p.y = oy; }
+    // บัญชาทัพมรณะ: ทหารพุ่งใส่เป้าหมาย แรงขึ้น · ศัตรูที่ตายระหว่างนี้ลุกเป็นทหาร
+    { clear(a); const m = mob(a, p.x + 4, p.y), w = mob(a, p.x + 3, p.y + 1, { hp: 5, max: 5 }), u = ally(a, p.x - 2, p.y, "undead");
+      ok(cast(a, p, at(0, "legion")) && a.buff.legion > 0 && u.tm && u.spB.k === 1.5, "บัญชาทัพต้องสั่งทหารบุกและเร่งความเร็ว");
+      const n0 = a.army.length; ACT.hit(a, w, 1e5, 0, 0); ok(a.army.length === n0 + 1, "ศัตรูที่ตายระหว่างบัญชาทัพต้องลุกเป็นทหาร"); }
+    // อาณาจักรราชันมรณะ: แม่ทัพ 3 ตน · ทหารที่สลายฟื้นทันที · หมดเวลายุบตัวระเบิด
+    { clear(a); const m = mob(a, p.x + 10, p.y), u = { sum: "undead", kind: "orc", name: "ทหารทดสอบ", max: 400, dmg: 3, speed: 3, tint: "undead", dead: true, deadAt: a.now };
+      a.army.push(u); a.mp = mxOf(a, p); a.pcd[SK.ULT] = 0; frame(a, { path: SK.ULT });
+      ok(a.realm && a.allies.filter(x => x.cmd && x.name.startsWith("แม่ทัพวิญญาณ")).length === 3, "อาณาจักรต้องเรียกแม่ทัพวิญญาณ 3 ตน");
+      for (let k = 0; k < 10; k++) frame(a); ok(!u.dead, "ในอาณาจักร ทหารที่สลายต้องฟื้นทันที");
+      while (a.now < a.realm.t - 0.1) frame(a); m.x = a.realm.x + 5; m.y = a.realm.y; const h0 = m.hp; for (let k = 0; k < 10; k++) frame(a); ok(a.realm.done && m.hp < h0 - a.realm.pw * 3, "อาณาจักรหมดเวลาต้องยุบตัวระเบิด"); }
+    ACT.leave(a);
+  }
+  { // ชาวเงา: ปุ่มผูกเงาแยก (ช่อง 1 ว่าง)
+    const { a, p } = hero(1, 40); a.rand = () => 0.01; for (const i of SK.BOOK) lv(a, i);
+    clear(a); a.corpses.push({ x: p.x + 1, y: p.y, kind: "orc", lvl: 1, max: 100, dmg: 3, t: 30 }); a.mp = mxOf(a, p); a.rzCd = 0;
+    frame(a, { raise: true }); ok(a.army.some(u => u.sum === "shadow") && a.rzCd > 0, "ชาวเงา: ปุ่มแยกต้องผูกเงาได้");
+    a.pcd[0] = 0; a.mp = mxOf(a, p); frame(a, { path: 0 }); ok(!(a.pcd[0] > 0), "ช่อง 1 ของชาวเงาว่าง ต้องใช้ไม่ได้");
     ACT.leave(a);
   }
   { // ชาวเงา: ม่านราตรีทำให้ศัตรูตีพลาดและนับเป็นกลางคืน · กลืนเงา · เงาจำแลงร่ายซ้ำ
@@ -198,9 +242,9 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
   const d3 = dmg(boss, "p2", 3); ok(d3 === d1, "ท่าอื่นต้องไม่ถูกต้าน");
   const g1 = dmg(grunt, "p1", 4); a.now += 1; const g2 = dmg(grunt, "p1", 5); ok(g1 === g2, "ศัตรูทั่วไปต้องไม่ต้านท่าซ้ำ");
   a.now += 11; const d4 = dmg(boss, "p1", 6); ok(d4 === d1, "พ้น 10 วินาทีแล้วต้องกลับมาแรงเต็ม");
-  // ผ่านการร่ายจริง: คำสาปเหี่ยวเฉาสองครั้งติดกันใส่บอส
+  // ผ่านการร่ายจริง: หัตถ์ราชันสองครั้งติดกันใส่บอส (รอทุ่มเสร็จ)
   clear(a); const b2 = mob(a, p.x + 1, p.y, { kind: "dgboss", hp: 1e8, max: 1e8 }); a.bag.h.sl[1] = 1;
-  const real = () => { a.pcd[1] = 0; a.mp = mxOf(a, p); const h0 = b2.hp; frame(a, { path: 1 }); return h0 - b2.hp; };
+  const real = () => { a.pcd[1] = 0; a.mp = mxOf(a, p); const h0 = b2.hp; frame(a, { path: 1 }); for (let k = 0; k < 16; k++) frame(a); return h0 - b2.hp; };
   const r1 = real(); a.now += 2; const r2 = real(); ok(r1 > 0 && Math.abs(r2 / r1 - BK.RESIST_K) < 0.02 && b2.rsI > a.now, `ร่ายจริงซ้ำใส่บอสต้องถูกต้าน (${r1} → ${r2})`);
   ACT.leave(a);
   console.log("บอสต้านท่าซ้ำ 20% ภายใน 10 วินาที มีไอคอนบอก ✔");

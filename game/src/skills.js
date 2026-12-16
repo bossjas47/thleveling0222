@@ -137,7 +137,7 @@ export const BR_CAT = {
   support: [["mp", "cd"], ["wave", "ward"], ["heal", "mul"]],
 };
 export const CAT_NAME = { blast: "สกิลโจมตี", summon: "สกิลอัญเชิญ", buff: "สกิลเสริมพลัง", control: "สกิลควบคุม", support: "สกิลฟื้นฟู" };
-const T_CAT = { raise: "summon", extract: "summon", knight: "summon", pack: "summon", roach: "summon", golem: "summon", firesol: "summon", shspike: "control",
+const T_CAT = { soulspear: "blast", rhand: "control", soulswap: "support", legion: "buff", deathrealm: "summon", none: "buff", raise: "summon", extract: "summon", knight: "summon", pack: "summon", roach: "summon", golem: "summon", firesol: "summon", shspike: "control",
   dwing: "control", dboil: "buff", dgold: "support", dheart: "buff", droar: "control",   // ตำราเผ่ามังกร (รอบ 3) · dclaw dsky dtail = สกิลโจมตี
   hunt: "buff", frenzy: "buff", thorns: "buff", scales: "buff", domain: "buff", bridge: "buff", guard: "buff",
   howl: "control", roar: "control", parasite: "control", heal: "support",
@@ -226,7 +226,7 @@ export const intSum = (bag, per, max) => Math.min(max, Math.floor(eff(H(bag).st.
 export function sumCap(bag, sum) {
   const L = skLv(bag, sumSlot(sum));
   const more = (brSum(bag, SUMS[sum]).s_cap ? 2 : 0) + intSum(bag, 25, 4);      // สติปัญญา: ทุก 25 แต้ม +1 ตน (สูงสุด +4)
-  return sum === "shadow" ? Infinity : sum === "undead" ? 2 + L + more : sum === "golem" ? 1 + Math.floor(L / 2) + more : sum === "roach" ? 2 + L + more : sum === "fire" ? 2 + Math.floor(L / 2) + more : 0;
+  return sum === "shadow" ? Infinity : sum === "undead" ? 10 + Math.floor(empLv(H(bag)) / 5) + more : sum === "golem" ? 1 + Math.floor(L / 2) + more : sum === "roach" ? 2 + L + more : sum === "fire" ? 2 + Math.floor(L / 2) + more : 0;
 }
 
 // ร่างมังกร: อัปด้วยทองทีละขั้น ถึงขั้น 100

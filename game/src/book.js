@@ -69,6 +69,46 @@ const lava = (a, x, y, r) => {                          // ร่างลาว
 /* ---------- ท่าในตำรา: c = { p, sk, i, L, lvl, base, tgt, dir, fx, fy, rk, bm, zone, fail, ev, foes, knock, near, want } · คืน false = ใช้ไม่สำเร็จ (ไม่เสียมานา ไม่ติดพัก) ---------- */
 const CAST = {
   /* ---------- ผู้ปลุกวิญญาณ ---------- */
+  soulspear(a, K, c) {                                  // หอกวิญญาณ: ทะลุแนว 20 ช่อง · ตัวที่ตายเพราะหอกลุกเป็นทหารทันที (ดู RACE.necro.kill)
+    const S = K.NECRO.spear, p = c.p, ux = Math.cos(c.dir), uy = Math.sin(c.dir), len = S.len * c.rk, hitL = [];
+    for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl) continue; const dx = m.x - p.x, dy = m.y - p.y, u = dx * ux + dy * uy; if (u < -0.3 || u > len) continue; if (Math.abs(-dx * uy + dy * ux) < S.w + (m.r || 0.3)) hitL.push([u, m]); }
+    c.ev("sspear", p.x + ux * 0.6, p.y + uy * 0.6 - 0.9, 1, c.dir); a.events[a.events.length - 1].o = { len: len * 16 / 0.55 / 1.82 };
+    for (const [u, m] of hitL) a.seq.push({ t: Math.max(0.03, u / S.v), cx: a.ctx, f: () => { if (!(m.hp > 0)) return; m.spearT = a.now + 0.1; K.hit(a, m, c.base * S.k, ux * 4, uy * 4); a.events.push({ type: "soul", x: m.x, y: m.y, size: 0.7 }); } });
+  },
+  rhand(a, K, c) {                                      // หัตถ์ราชัน: คว้าศัตรูในกรวยหน้า ยกลอยแล้วทุ่มลงพื้น
+    const S = K.NECRO.hand, p = c.p, fs = c.foes(S.len).filter(m => inArc(m, p, c.dir, S.arc)).sort((x, y) => dist(x, p) - dist(y, p)).slice(0, S.n); if (!fs.length) return c.fail("ไม่มีศัตรูอยู่หน้า");
+    for (const m of fs) { if (!m.pvp) { m.cc = Math.max(m.cc || 0, S.at + 0.05); m.wind = 0; } m.rhT = a.now + S.at; a.events.push({ type: "rhgrab", x: m.x, y: m.y, size: 1 }); }
+    c.ev("rhand", p.x, p.y - 0.8, 1, c.dir);
+    a.seq.push({ t: S.at, cx: a.ctx, f: () => { for (const m of fs) { if (!(m.hp > 0)) continue; K.hit(a, m, c.base * S.k, 0, 0); if (!m.pvp) { m.cc = Math.max(m.cc || 0, K.isBoss(m) ? S.boss : S.cc); m.wind = 0; } a.events.push({ type: "rhslam", x: m.x, y: m.y, size: 1 }); } K.say(a, p.x, p.y - 2.4, "หัตถ์ราชัน!", "#c9a8ff"); } });
+  },
+  soulswap(a, K, c) {                                   // สลับวิญญาณ: สลับที่กับทหารที่ใกล้ศัตรูที่สุด ระเบิดควันที่จุดเดิม ทหารรอบจุดใหม่แรงขึ้น
+    const S = K.NECRO.swap, p = c.p, mine = a.allies.filter(u => undead(u) && dist(u, p) < S.r); if (!mine.length) return c.fail("ไม่มีทหารวิญญาณในระยะ 40 ช่อง");
+    const ref = c.tgt || a.monsters.filter(m => m.hp > 0 && !m.pyl).sort((x, y) => dist(x, p) - dist(y, p))[0];
+    const u = ref ? mine.sort((x, y) => dist(x, ref) - dist(y, ref))[0] : mine.sort((x, y) => dist(y, p) - dist(x, p))[0];
+    const ox = p.x, oy = p.y; K.sweep(a, ox, oy, S.boom, c.base * S.k); c.ev("sburst", ox, oy, 1.4);
+    p.x = u.x; p.y = u.y; u.x = ox; u.y = oy; if (a.onWarp) a.onWarp();
+    if (ref) { const dx = ref.x - p.x, dy = ref.y - p.y, q = Math.hypot(dx, dy) || 1; a.face.x = dx / q; a.face.y = dy / q; }
+    for (const w of a.allies) if (undead(w) && dist(w, p) < S.br) w.sbT = a.now + S.t;
+    c.ev("sburst", p.x, p.y, 1); K.say(a, p.x, p.y - 2.4, "สลับวิญญาณ", "#c9a8ff");
+  },
+  legion(a, K, c) {                                     // บัญชาทัพมรณะ: ทหารในระยะ 20 พุ่งใส่เป้าหมาย เร็วและแรงขึ้น 50% · ศัตรูที่ตายระหว่างนี้ลุกเป็นทหารทันที
+    const S = K.NECRO.legion, p = c.p, t = c.tgt || a.monsters.filter(m => m.hp > 0 && !m.pyl && dist(m, p) < S.r).sort((x, y) => dist(x, p) - dist(y, p))[0]; if (!t) return c.fail("ไม่มีเป้าหมาย");
+    const us = a.allies.filter(u => undead(u) && dist(u, p) < S.r); if (!us.length) return c.fail("ไม่มีทหารวิญญาณในระยะ 20 ช่อง");
+    a.buff.legion = S.t; for (const u of us) { u.tm = t; u.rt = S.t; u.spB = { k: 1 + S.k, t: a.now + S.t }; }
+    c.ev("droar", p.x, p.y, 1.6); a.events[a.events.length - 1].o = { r: 130 }; K.say(a, p.x, p.y - 2.6, "บุก!", "#c9a8ff");
+  },
+  deathrealm(a, K, c) {                                 // อาณาจักรราชันมรณะ: เขต 15 ช่อง 15 วิ · แม่ทัพวิญญาณ 3 ตน · หมดเวลายุบตัวระเบิด
+    const S = K.NECRO.realm, p = c.p, mh = K.maxHp(a, p), pw = K.power(a, p);
+    a.realm = { x: p.x, y: p.y, r: S.r * c.rk, t: a.now + S.t, pw: c.base, done: false };
+    c.zone("dark", p.x, p.y, S.r * c.rk, S.t, c.base * 0.15, { slow: true, realm: 1 });
+    for (const [k, kind, nm] of [[0, "abyssknight", "อัศวิน"], [1, "rockbear", "สัตว์อสูร"], [2, "archmage", "จอมเวท"]]) {
+      const an = c.dir + (k - 1) * 1.2, x = p.x + Math.cos(an) * 2.2, y = p.y + Math.sin(an) * 2.2;
+      const u = K.addAlly(a, MONSTERS[kind] ? kind : "skeleton", `แม่ทัพวิญญาณ${nm}`, K.walkable(a, x, y) ? x : p.x, K.walkable(a, x, y) ? y : p.y, Math.round(mh * 2.5), pw * 1.1, 4, S.t, "undead"); u.cmd = true; a.events.push({ type: "summon", x: u.x, y: u.y, size: 1.6 });
+    }
+    c.ev("realm", p.x, p.y, 1); a.events[a.events.length - 1].o = { r: S.r * c.rk, t: S.t };
+    for (const u of a.army) if (u.sum === "undead" && u.dead) u.deadAt = -999;                 // ทหารที่สลายอยู่ฟื้นทันที
+    K.say(a, p.x, p.y - 3, "อาณาจักรราชันมรณะ!", "#c9a8ff");
+  },
   boneboom(a, K, c) {                                   // ระเบิดศพตอนไม่มีศพ: สั่งทหารกระดูกที่ใกล้ที่สุดระเบิดตัวเอง แรง 2 เท่า
     const p = c.p, u = a.allies.filter(u => undead(u) && dist(u, p) < 7).sort((x, y) => dist(x, p) - dist(y, p))[0]; if (!u) return c.fail("ไม่มีศพหรือทหารกระดูกให้ระเบิด");
     if (u.src) { const k = a.army.indexOf(u.src); if (k >= 0) a.army.splice(k, 1); } a.allies.splice(a.allies.indexOf(u), 1);
@@ -467,23 +507,24 @@ export const zone = (a, K, z, dt) => { const f = ZONE[z.bz]; return f ? !!f(a, K
 /* ---------- กติกาเผ่า: ทางคืนมานา (mana) ติดตัว (pas) และผลต่อเนื่องของท่า ---------- */
 const RACE = {
   necro: {
-    hurt(a, K, m, dmg) {                                // โล่กระดูก: ทหารกระดูกในระยะ 6 รับดาเมจแทนตนละ 3% (สูงสุด 15%)
-      const p = a.hero, us = a.allies.filter(u => undead(u) && u.hp > 1 && dist(u, p) < 6).slice(0, 5); if (!us.length) return dmg;
-      const s = Math.floor(dmg * 0.03 * us.length); if (s < 1) return dmg; for (const u of us) { u.hp = Math.max(1, u.hp - s / us.length); u.flash = 0.14; } return dmg - s;
+    tick(a, K, p, dt) {                                 // นับทหารรอบตัว (ติดตัว) · อาณาจักรหมดเวลา: ยุบตัวระเบิด
+      a.solCk = (a.solCk || 0) - dt; if (a.solCk <= 0) { a.solCk = 0.5; a.solN = a.allies.filter(u => undead(u) && dist(u, p) < K.NECRO.solR).length; }
+      const R = a.realm; if (R && !R.done && a.now >= R.t) { R.done = true; K.sweep(a, R.x, R.y, R.r, R.pw * K.NECRO.realm.end); a.events.push({ type: "realmend", x: R.x, y: R.y, size: 1, o: { r: R.r } }); K.say(a, R.x, R.y - 2.5, "อาณาจักรยุบตัว!", "#c9a8ff"); }
     },
     hit(a, K, m, dmg) {
       if (m.chainT > a.now && !a.proc) { a.proc = true; for (const o of a.monsters) if (o !== m && o.chainT > a.now && o.chainG === m.chainG && o.hp > 0) K.hit(a, o, dmg * 0.3, 0, 0); a.proc = false; }   // โซ่วิญญาณ
-      if (a.byAlly && !a.proc) dmg *= (a.buff.dnight > 0 ? 1.5 : 1) * (a.buff.bonerush > 0 ? 1.2 : 1);
+      if (a.byAlly && !a.proc) { const u = a.hitU, R = a.realm, N = K.NECRO;
+        dmg *= (a.buff.dnight > 0 ? 1.5 : 1) * (a.buff.bonerush > 0 ? 1.2 : 1) * (a.buff.legion > 0 && u && u.tint === "undead" ? 1 + N.legion.k : 1) * (u && u.sbT > a.now ? 1 + N.swap.buff : 1) * (u && R && R.t > a.now && dist(u, R) < R.r ? 1 + N.realm.k : 1); }
+      else if (!a.proc) dmg *= 1 + Math.min(K.NECRO.solMax, K.NECRO.perSol * (a.solN || 0));      // ทหารรอบตัวเพิ่มแรงเรา
       return dmg;
     },
-    kill(a, K, m) {                                     // เก็บหนี้วิญญาณ: ตายในระยะ 6 คืนมานา 2% · ทวงหนี้ · รัตติกาลทวงหนี้
-      const p = a.hero, d = dist(m, p), c = a.corpses[a.corpses.length - 1], take = () => { if (c && c.x === m.x && c.y === m.y) a.corpses.pop(); }, nm = (MONSTERS[m.kind] || MONSTERS.skeleton).name;
+    kill(a, K, m) {                                     // เก็บหนี้วิญญาณ: ตายในระยะ 6 คืนมานา 2% · หอกวิญญาณ/บัญชาทัพ: ลุกเป็นทหารทันที
+      const p = a.hero, d = dist(m, p), c = a.corpses[a.corpses.length - 1], mine = c && c.x === m.x && c.y === m.y, take = () => { if (mine) a.corpses.pop(); }, nm = (MONSTERS[m.kind] || MONSTERS.skeleton).name;
       if (d < 6) mana(a, 0.02);
+      if (mine && (m.spearT > a.now || (a.buff.legion > 0 && d < K.NECRO.legion.r)) && K.sumLeft(a, "undead") > 0) { take(); K.soulRise(a, c); a.events.push({ type: "soul", x: m.x, y: m.y, size: 1.2 }); return; }
       if (m.debt > a.now) { m.debt = 0; take(); mana(a, 0.08);
         if (K.sumLeft(a, "undead") > 0) { const u = K.recruit(a, "undead", m, 1.3, `ทหารชั้นยอด${nm}`, "undead"); u.src.elite = true; }
-        else K.addAlly(a, MONSTERS[m.kind] ? m.kind : "skeleton", `ทหารชั้นยอด${nm}`, m.x, m.y, Math.round(Math.min(m.max * 1.3, K.maxHp(a, p) * 4)), Math.min(m.dmg * 1.3, K.power(a, p) * 2.5), 4, 30, "undead");
         K.say(a, m.x, m.y - 2, "ชำระหนี้!", "#c79bff"); a.events.push({ type: "soul", x: m.x, y: m.y, size: 1.5 }); return; }
-      if (a.buff.dnight > 0 && d < 12 && a.allies.length < 60) { take(); K.addAlly(a, MONSTERS[m.kind] ? m.kind : "skeleton", `ศพลุก${nm}`, m.x, m.y, Math.round(Math.min(m.max, K.maxHp(a, p) * 3)), Math.min(m.dmg, K.power(a, p) * 2), 3.6, 20, "undead"); }
     },
   },
   shadow: {

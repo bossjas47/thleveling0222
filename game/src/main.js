@@ -85,7 +85,7 @@ import * as BL from "./blade.js";
 import { openSoul, soulOpen } from "./soului.js";
 import { openStat, statOpen } from "./statui.js";
 import * as SOUL from "./soul.js";
-import { artInfo, formMp, secMp, artMp, dashDist, heroMods, DASH_MP, gensOf, genRelease, GEN_ROLE, GEN_MAX, genStats } from "./action.js";
+import { NECRO, artInfo, formMp, secMp, artMp, dashDist, heroMods, DASH_MP, gensOf, genRelease, GEN_ROLE, GEN_MAX, genStats } from "./action.js";
 import { setOrder, ORDER_TH, ORDER_KEYS, ORDER_DESC, fireUp } from "./action.js";
 import * as LD from "./loadout.js";
 import * as BK from "./book.js";
@@ -110,7 +110,7 @@ for (let i = 0; i < n * n; i++) {
 const terrain = createTerrain(world, art, spr.decor, decorOf);
 let frameNo = 0;
 const act = createAction(sim), hart = buildHeroArt(NATIONS), EA = buildEmperorArt();
-const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, mana: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false, charge: false, art: false, trk: -1, rune: false }, keys = new Set();
+const input = { mx: 0, my: 0, attack: false, skill: false, potion: false, mana: false, awake: false, path: -1, alt: false, aim: null, wsk: 0, swap: false, charge: false, art: false, trk: -1, rune: false, raise: false }, keys = new Set();
 let stick = null;                        // จอยสติ๊กลอย: { id, x0, y0, x, y, run } หน่วยพิกเซลจอ
 let padCfg = PD.loadPad(), keyCfg = PD.loadKeys(), keyOf = PD.keyMap(keyCfg), shiftOn = false, shiftAt = 0, runTold = false;      // ผังปุ่มและคีย์ที่ตั้งเอง (จำในเครื่อง)
 const fxl = createFxLayer();
@@ -2504,6 +2504,7 @@ const canCharge = () => !!(act.hero && BL.CHARGE[act.hero.cls] && !act.form);
   b.addEventListener("contextmenu", e => e.preventDefault()); }
 function useSp() { if (!act.hero) return; const P = PATHS[act.hero.nation]; if (P.form && !SK.formOpen(act.bag, act.hero.nation)) return toast(`${P.form.name}ปลดที่เลเวลจักรพรรดิ ${SK.formReq(act.hero.nation)}`); input.alt = true; }
 $("bSp").addEventListener("pointerdown", e => { e.preventDefault(); useSp(); });
+$("bRz").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) input.raise = true; });          // ปุ่มปลุกศพแยก (ผู้ปลุกวิญญาณ/ชาวเงา)
 tapBtn("bPot", () => { input.potion = true; });
 $("bDash").addEventListener("pointerdown", e => { e.preventDefault(); if (act.hero) input.dash = true; });          // แดช
 tapBtn("bMp", () => { input.mana = true; });
@@ -2543,7 +2544,7 @@ window.addEventListener("keydown", e => {            // ตอนตั้งค
 const KEYDO = {
   chg: () => { if (canCharge()) input.charge = true; },
   s0: () => useRef(refAt(0), mouseAim()), s1: () => useRef(refAt(1), mouseAim()), s2: () => useRef(refAt(2), mouseAim()), s3: () => useRef(refAt(3), mouseAim()), ult: () => useRef(refAt(4), mouseAim()),
-  set: swapSet, sp: useSp, dash: () => { input.dash = true; }, pot: () => { input.potion = true; }, mpot: () => { input.mana = true; }, art: () => { input.art = true; input.aim = mouseAim(); },
+  set: swapSet, sp: useSp, rz: () => { input.raise = true; }, dash: () => { input.dash = true; }, pot: () => { input.potion = true; }, mpot: () => { input.mana = true; }, art: () => { input.art = true; input.aim = mouseAim(); },
   cls: () => useRef("c", mouseAim()), w1: () => useRef("w1", mouseAim()), w2: () => useRef("w2", mouseAim()), w3: () => useRef("w3", mouseAim()), w4: () => useRef("w4", mouseAim()),
   t0: () => useRef("t0", mouseAim()), t1: () => useRef("t1", mouseAim()), t2: () => useRef("t2", mouseAim()),
   rally: () => rallyNow(), awk: () => {}, mount: () => $("bMount").click(), menu: () => { if ($("hmenu").style.display === "flex") closeHero(); else openHero(); },
@@ -2628,6 +2629,9 @@ function renderHud() {
     else if (P.form) { inf = { def: { type: P.id === "dragon" ? "wing" : "paw", name: act.form ? "คืนร่าง" : P.form.name }, open: SK.formOpen(B, p.nation), cd: act.formCd, mp: act.form ? 0 : formMp(act, P), on: !!act.form }; lockT = `ลว.${SK.formReq(p.nation)}`; }
     setT(b, "show", inf ? "block" : "none", v => { b.style.display = v; });
     if (inf) skBtn(b, inf, p.nation, lockT, false); }
+  { const b = $("bRz"), R = !act.form && PATHS[p.nation].raise;                                           // ปุ่มปลุกศพแยก: พัก 2 วิ มานา 2%
+    setT(b, "show", R ? "block" : "none", v => { b.style.display = v; });
+    if (R) skBtn(b, { def: { type: R.type, name: R.name, btn: R.type === "raise" ? "ปลุกศพ" : "ผูกเงา" }, open: true, cd: Math.max(0, act.rzCd || 0), mp: Math.max(3, Math.round(SK.manaMax(act.bag, p.lvl) * NECRO.raiseMp)) }, p.nation, "", false); }
   setT($("bAtk"), "ic", act.form || "h", v => { $("bAtk").querySelector(".ico").style.backgroundImage = `url(${skillIcon(v === "h" ? "sword" : "claw", v === "h" ? 7 : p.nation)})`; });
   setT($("bPot"), "n", act.bag.potions, v => { $("potn").textContent = v; $("bPot").classList.toggle("lock", !v); });
   { const on = !!(act.hero && act.tomb > act.now), b = $("bAtk"); setT(b, "mash", on, v => { b.classList.toggle("mash", v); if (!v) { input.mashN = 0; b.classList.remove("hit"); } });      // ติดโลงน้ำแข็ง: ปุ่มตีกลายเป็นปุ่มดิ้น
@@ -4350,7 +4354,7 @@ function frameBody(now) {
   weekTick(now);
   if (net) net.smooth(now);                        // ร่างผู้เล่นอื่นเลื่อนลื่นทุกเฟรม
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
-    input.sprint = shiftOn || !!(stick && stick.run); actUpdate(act, stopT > 0 ? (stopT -= dt, dt * 0.08) : dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = false; input.path = -1; input.wsk = 0; input.trk = -1; input.rune = false; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
+    input.sprint = shiftOn || !!(stick && stick.run); actUpdate(act, stopT > 0 ? (stopT -= dt, dt * 0.08) : dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = input.raise = false; input.path = -1; input.wsk = 0; input.trk = -1; input.rune = false; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
     else if (net && duel) { net.duel({ type: "duelEnd", id: duel.id }); duel = null; }      // ออกจากร่างกลางการดวล: ยอมแพ้
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
