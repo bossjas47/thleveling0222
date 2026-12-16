@@ -1019,7 +1019,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -2342,6 +2342,14 @@ let burnAt = 0, crushAt = 0;
 // บ้านไม้ของประเทศอื่นติดไฟได้ตลอด (ไม่ต้องสั่งบุก) · บ้านเราไม่ไหม้ · ไฟลามและคนดับไฟเป็นของ fire.js
 const burnQ = [];
 act.onBurn = (x, y, r) => { if (me < 0 || act.cave || !(r > 0)) return; for (const q of burnQ) if (Math.hypot(q[0] - x, q[1] - y) + r <= q[2] + 0.3) return; burnQ.push([x, y, Math.min(7, r)]); };
+// ร่างราชันย์มังกร: ลำแสงทลายภูมิประเทศ (ป่า ภูเขา อาคารประเทศอื่นพังเป็นซาก) ส่งเป็นชุดเหมือนเผา
+const razeQ = []; let razeAt = 0;
+act.onScour = (x, y, r) => { if (me < 0 || act.cave || !(r > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return; for (const q of razeQ) if (Math.hypot(q[0] - x, q[1] - y) + r <= q[2] + 0.3) return; razeQ.push([x, y, Math.min(9.5, r)]); };
+const flushRaze = () => {
+  const t = performance.now(); if (!razeQ.length || t - razeAt < 500) return; razeAt = t;
+  const pts = razeQ.splice(0, 12).map(q => [+q[0].toFixed(1), +q[1].toFixed(1), +q[2].toFixed(1)]); if (razeQ.length > 96) razeQ.length = 96;
+  order({ type: "raze", nation: me, pts }, () => {});
+};
 const flushBurn = () => {
   const t = performance.now(); if (!burnQ.length || t - burnAt < 600) return; burnAt = t;
   const pts = burnQ.splice(0, 12).map(q => [+q[0].toFixed(1), +q[1].toFixed(1), +q[2].toFixed(1)]); if (burnQ.length > 24) burnQ.length = 24;
@@ -3225,7 +3233,7 @@ const HPAGE = {
       body.appendChild(hmH(`แปลงร่าง <i>${P.form.name}</i>`, open ? `แตะปุ่มแปลงร่าง (ปุ่มกลมด้านบนปุ่มสกิล) หรือกด T · ${P.form.tier ? `ใช้มานา ${formMp(act, P)}` : "ไม่ใช้มานา"} · ในร่างนี้ปุ่มสกิลเปลี่ยนเป็นชุดด้านล่าง (ใช้ระดับร่วมกับช่องเดียวกัน)` : `ปลดที่เลเวลจักรพรรดิ ${SK.formReq(p.nation)}`));
       if (P.id === "dragon") {
         const dl = SK.dragonLv(B), c = SK.dragonCost(dl, B), R = SK.crushR(dl);
-        body.appendChild(hmCard(skillIcon("wing", 6), 6, "ระดับร่างมังกร", `<span class="lv">${dl}/${SK.DRAGON_MAX}</span>`, `ในร่างมังกรโจมตี ×${SK.dragonMul(dl).toFixed(2)} รับความเสียหายครึ่งเดียว แต่มานาค่อย ๆ ลด · ${R ? `ถล่มภูผาทำลายภูเขากว้าง ${R.toFixed(1)} ช่อง` : "ระดับ 50 ถล่มภูผาเริ่มทลายภูเขาได้"} · ระดับ 100 ทลายทั้งเทือก`, goBtn(dl >= SK.DRAGON_MAX ? "สูงสุด" : `อัป ${c} ทอง`, () => { if (SK.dragonUp(B)) { sfx("level"); saveBag(); } openHero(); }, "", dl >= SK.DRAGON_MAX || B.gold < c)));
+        body.appendChild(hmCard(skillIcon("wing", 6), 6, "ระดับร่างมังกร", `<span class="lv">${dl}/${SK.DRAGON_MAX}</span>`, `ในร่างมังกรโจมตี ×${SK.dragonMul(dl).toFixed(2)} รับความเสียหายครึ่งเดียว แต่มานาค่อย ๆ ลด · ลำแสงเพลิงทลายภูเขาได้ตั้งแต่ขั้นแรก · ขั้นสูงตัวใหญ่ขึ้นและกินมานาน้อยลง`, goBtn(dl >= SK.DRAGON_MAX ? "สูงสุด" : `อัป ${c} ทอง`, () => { if (SK.dragonUp(B)) { sfx("level"); saveBag(); } openHero(); }, "", dl >= SK.DRAGON_MAX || B.gold < c)));
       }
       P.form.skills.forEach((d, i) => body.appendChild(hmCard(skillIcon(d.type, p.nation), p.nation, d.name, `<span class="lv">ท่า ${i + 1} · ระดับ ${SK.skLv(B, SK.BOOK[i])}</span>`, `${d.desc || ""}<br><i>${d.fu ? `ความคลั่ง ${d.fu}` : `มานา ${SK.skMp(d, Math.max(1, SK.skLv(B, SK.BOOK[i])), p.lvl)}${d.tier ? ` (${SK.TIER_TH[d.tier]})` : ""}`} · พัก ${d.cd} วิ</i>`, null)));
     }
@@ -4040,7 +4048,7 @@ function renderCard(force) {
       : b.type === "farm" ? `พืชโต ${Math.floor(b.growth)}%${b.worker ? " · มีคนดูแล" : " · ว่าง"}` : b.type === "camp" ? `${PATHS[b.nation].unit.building} · มี${PATHS[b.nation].unit.name} ${nat.troops} หน่วย · หน่วยถัดไป ${Math.floor(b.progress / PATHS[b.nation].unit.every * 100)}%` : BUILD[b.kind].desc + (["quarry", "mine", "smith", "healer", "market"].includes(b.type) ? (b.on > sim.t - 60 ? " · มีคนประจำ กำลังผลิต" : " · ไม่มีคนประจำ หยุดผลิต (กลางคืนและช่วงพัก)") : b.type === "house" ? ` · อยู่ ${sim.people.filter(q => q.home === b.id).length}/${houseCap(b)} คน` : "");
     const mineB = b.nation === me, upg = mineB && UPGRADABLE[b.type] && lv(b) < 3, c = upg ? upCost(b) : null;
     html = head(nat.color, name, `ของ${nat.name}`) + `<dl>${st("สถานะ", detail, null, true)}
-      ${b.broken ? st("สภาพ", `${b.ruin === "fire" ? "ซากไฟไหม้" : "พัง"} · หยุดทำงานจนกว่าจะซ่อม (ซ่อมฟรี)`, "hold", true) : ""}${b.fire ? st("สภาพ", `ไฟไหม้! ความแรง ${b.fire.hp} · ชาวบ้านกำลังดับ · อีก ${Math.ceil(b.fire.burn / 60)} ชั่วโมงจะไหม้วอด`, "hold", true) : ""}
+      ${b.broken ? st("สภาพ", `${b.ruin === "fire" ? "ซากไฟไหม้" : b.ruin === "dragon" ? "ซากจากลำแสงมังกร" : "พัง"} · หยุดทำงานจนกว่าจะซ่อม (${b.ruin === "dragon" ? "ใช้ไม้ 50" : "ซ่อมฟรี"})`, "hold", true) : ""}${b.fire ? st("สภาพ", `ไฟไหม้! ความแรง ${b.fire.hp} · ชาวบ้านกำลังดับ · อีก ${Math.ceil(b.fire.burn / 60)} ชั่วโมงจะไหม้วอด`, "hold", true) : ""}
       ${UPGRADABLE[b.type] ? st("ระดับ", `${stars(lv(b))} ${lv(b)}/3`, "up") + st("ความทนทาน", b.broken ? "พัง" : b.hp === undefined ? "สมบูรณ์" : `${Math.round(b.hp)}/${bldMaxHp(nat, b)}`, "hold") : ""}
       ${upg ? st("ระดับถัดไป", UPTEXT[b.type], null, true) + `<div class="wide" title="ค่าอัปเกรด"><dt>ค่าอัปเกรด</dt><dd class="cost">${costChips(c)}</dd></div>` : ""}${mineB && (b.type === "port" || b.type === "shipyard") ? shipRows(nat, st) : ""}</dl>`;
     let why = "";
@@ -4062,7 +4070,7 @@ function renderCard(force) {
     if (mineB && b.type === "workshop") acts.push({ lab: "โรงช่างผลิต" }, { seg: Object.keys(MAKES).map(k => ({ label: MAKES[k], icon: "build", pressed: (b.make || "cloth") === k, fn: () => order({ type: "make", nation: me, building: b.id, make: k }, r => { toast(r.ok ? `เปลี่ยนเป็นผลิต${r.name}แล้ว` : r.error, r.ok ? "good" : "bad"); renderCard(true); }) })) });
     if (mineB && b.town) acts.push({ lab: "เมืองรองผลิต" }, { seg: Object.keys(TOWN_SPECS).map(k => ({ label: `${TOWN_SPECS[k].name} ${TOWN_SPECS[k].amt * lv(b)}/วัน`, icon: k, pressed: b.spec === k, fn: () => order({ type: "townSpec", nation: me, building: b.id, spec: k }, r => { toast(r.ok ? `เมืองรองเน้น${TOWN_SPECS[k].name} คาราวานจะขนของกลับเมืองหลวงทุกวัน` : r.error, r.ok ? "good" : "bad"); renderCard(true); }) })) });
     if (mineB && (b.type === "port" || b.type === "shipyard")) shipActs(b, acts);
-    if (mineB && (b.broken || b.hp !== undefined)) acts.push({ label: b.broken ? "ซ่อม (ฟรี)" : "ซ่อมให้เต็ม (ฟรี)", icon: "build", cls: "go main", fn: () => order({ type: "repair", nation: me, building: b.id }, r => { toast(r.ok ? "ซ่อมเสร็จ กลับมาใช้งานได้แล้ว" : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); renderCard(); }) });
+    if (mineB && (b.broken || b.hp !== undefined)) acts.push({ label: b.broken ? (b.ruin === "dragon" ? "ซ่อม (ไม้ 50)" : "ซ่อม (ฟรี)") : "ซ่อมให้เต็ม (ฟรี)", icon: "build", cls: "go main", fn: () => order({ type: "repair", nation: me, building: b.id }, r => { toast(r.ok ? "ซ่อมเสร็จ กลับมาใช้งานได้แล้ว" : r.error, r.ok ? "good" : "bad"); if (r.ok) sfx("build"); renderCard(); }) });
     if (mineB) acts.push({ label: "รื้อ", icon: "demolish", cls: "bad sm", fn: () => choose(`รื้อ${name}?`, "ได้ของคืนครึ่งราคา", [{ html: "<b>รื้อเลย</b>", cls: "bad", fn: () => order({ type: "demolish", nation: me, building: b.id }, r => { toast(r.ok ? "รื้อแล้ว" : r.error, r.ok ? "good" : "bad"); sel = null; renderCard(); }) }], () => {}) });
     html += `<div class="acts" data-key="b${b.id}:${lv(b)}:${b.type === "camp" && mineB ? (sim.nations[me].sol || 0) + "v" + (sim.nations[me].volunteer !== false) + draftRoom(sim, sim.nations[me]) : ""}:${mineB && (b.type === "port" || b.type === "shipyard") ? shipsOf(sim, me).map(q => q.id + q.st + q.auto + (q.guard || 0)).join(",") + sim.nations[me].troops + ((sim.nations[me].iron || 0) >= 20) + (sim.nations[me].wood >= 50) + (sim.nations[me].wood >= 120) : ""}:${b.spec || ""}${b.make || ""}:${why}:${b.broken ? 1 : 0}${b.hp !== undefined ? 1 : 0}"></div>`;
   } else {
@@ -4356,7 +4364,7 @@ function frameBody(now) {
     }
     for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, ANGLED.has(e.type) ? e.ang || 0 : 0, e.o || null);
     for (const e of act.events) burnFrom(e);
-    flushBurn();
+    flushBurn(); flushRaze();
     act.events.length = 0;
     const h = act.hero;
     if (h) { const sf = specFocus() || h, tx = cv.width / 2 - sf.x * cam.s, ty = cv.height / 2 - (sf.y - 0.6) * cam.s; cam.x += (tx - cam.x) * Math.min(1, dt * 8); cam.y += (ty - cam.y) * Math.min(1, dt * 8); renderHud(); }

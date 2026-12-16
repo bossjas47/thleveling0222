@@ -5,6 +5,7 @@ import { PATHS } from "../src/config.js";
 import * as SK from "../src/skills.js";
 import * as LD from "../src/loadout.js";
 import * as ACT from "../src/action.js";
+const { DFORM } = ACT;
 delete ACT.NAT_AOE[4]; delete ACT.NAT_K[4]; delete ACT.NAT_K[3]; delete ACT.NAT_K[6]; for (const k of Object.keys(ACT.NAT_HERO)) delete ACT.NAT_HERO[k]; for (const k of Object.keys(ACT.NAT_ALLY)) delete ACT.NAT_ALLY[k]; const SIG0 = { ...BK.SIG }; for (const k of Object.keys(BK.SIG)) delete BK.SIG[k];      // ชุดนี้ตรวจอัตราส่วนของท่าเดิม กลไกประจำเผ่า (รอบ 6) ตรวจแยกท้ายไฟล์   // ตัวคูณสมดุลรายเผ่าปิดไว้ในชุดนี้: ชุดนี้ตรวจอัตราส่วนของท่า ไม่ใช่ค่าสมดุล
 import * as BK from "../src/book.js";
 
@@ -382,6 +383,21 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
     ok(cast(SK.ULT) && a.events.some(e => e.type === "dheaven") && m.hp === m.max, "มังกรผู้ทำลายสวรรค์: ต้องปรากฏก่อนพ่น");
     for (let k = 0; k < 60; k++) frame(a); ok(m.hp < m.max && o.hp < o.max && m.dArm > a.now && a.zones.some(z => z.type === "fire"), "มังกรผู้ทำลายสวรรค์: ต้องกวาดโดนตัวไกลและบอส เกราะหลอม ทิ้งเพลิง");
     a.form = "dragon"; ok([5, 6, 7, 8].every(i => !ACT.slotInfo(a, i)), "ร่างมังกรมี 4 ท่า ช่อง 5-8 ต้องว่าง");
+    // ร่างราชันย์มังกร: โจมตีปกติเป็นลำไฟ 8 ช่อง · ท่า 1–4 ไฟและลำแสง · ท่า 2–4 ส่งคำสั่งทลายภูมิประเทศ
+    { const fs = at2 => SK.BOOK[at2], rz = []; a.onScour = (x, y, r) => rz.push([x, y, r]);
+      clear(a); a.form = "dragon"; a.atkCd = 0; const b1 = mob(a, p.x + 6, p.y, { hp: 1e7, max: 1e7 }), b2 = mob(a, p.x + 10, p.y, { hp: 1e7, max: 1e7 }); a.face.x = 1; a.face.y = 0;
+      frame(a, { attack: true }); ok(b1.hp < b1.max && b2.hp === b2.max && b1.dArm > a.now && a.events.some(e => e.type === "dfbeam"), "ร่างราชันย์มังกร: ตีปกติเป็นลำไฟ 8 ช่อง ทะลุ เกราะหลอม");
+      clear(a); a.form = "dragon"; const t3 = [[5, 0], [0, 7], [-9, 0]].map(([dx, dy]) => mob(a, p.x + dx, p.y + dy, { hp: 1e7, max: 1e7 }));
+      ok(cast(fs(0)), "ลำแสงเพลิงไล่ล่า: ต้องร่ายได้"); for (let k = 0; k < 15; k++) frame(a); ok(t3.every(m => m.hp < m.max), "ลำแสงเพลิงไล่ล่า: ล็อก 3 เป้าคนละทิศ");
+      clear(a); a.form = "dragon"; rz.length = 0; a.face.x = 1; a.face.y = 0; const far = mob(a, p.x + 32, p.y + 1.5, { hp: 1e7, max: 1e7 }), px0 = p.x;
+      ok(cast(fs(1)) && far.hp === far.max, "ลมหายใจกลืนขุนเขา: ต้องรวมไฟก่อน"); for (let k = 0; k < 35; k++) frame(a, { mx: 1 });
+      ok(far.max - far.hp > 100 && rz.length >= 8 && rz.some(q => q[0] > px0 + 30) && p.x === px0, `ลมหายใจกลืนขุนเขา: ลำแสง 40 ช่องโดน ส่งคำสั่งทลายตลอดแนว ยืนนิ่ง (${rz.length} ${far.max - far.hp | 0} ${p.x - px0} ${Math.max(...rz.map(q => q[0])) - px0})`);
+      clear(a); a.form = "dragon"; rz.length = 0; const r4 = [[6, 0], [-4, 8], [0, -10]].map(([dx, dy]) => mob(a, p.x + dx, p.y + dy, { hp: 1e7, max: 1e7 }));
+      ok(cast(fs(2)), "ฝนลำแสงเพลิง: ต้องร่ายได้"); for (let k = 0; k < 90; k++) frame(a); ok(r4.every(m => m.hp < m.max) && rz.length === DFORM.rain.n, `ฝนลำแสงเพลิง: ลำแสง 12 ลำลงทั่ววง เล็งศัตรู (${r4.map(m => m.max - m.hp | 0)} · ${rz.length})`);
+      clear(a); a.form = "dragon"; rz.length = 0; a.face.x = 1; a.face.y = 0; const s5 = [[32, 0], [15, -26], [15, 26], [-25, 0]].map(([dx, dy]) => mob(a, p.x + dx, p.y + dy, { hp: 1e7, max: 1e7 }));
+      ok(cast(fs(3)), "ลำแสงทลายฟ้า: ต้องร่ายได้"); for (let k = 0; k < 140; k++) frame(a);
+      ok(s5.slice(0, 3).every(m => m.hp < m.max) && s5[3].hp === s5[3].max && rz.length > 30, `ลำแสงทลายฟ้า: กวาด 120 องศาข้างหน้า ไม่โดนข้างหลัง (${s5.map(m => m.max - m.hp | 0)} · ${rz.length})`);
+      a.onScour = null; }
     ACT.leave(a);
   }
 

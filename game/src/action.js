@@ -1129,7 +1129,26 @@ function field(a, p) {
   else if (el === "shock") { const wet = near(T.WATER) || weatherOf(a.sim) === "acid"; if (wet) { sweep(a, x, y, 4, pw * 0.5); say(a, x, y - 1.6, "ไฟฟ้าลัดน้ำ", "#ffe45c"); } a.zones.push({ type: "shock", x, y, r: wet ? 4 : 2, life: 1.2, max: 1.2, dps: 0, tick: 9, env: 1 }); }
   else if (el === "dark") a.zones.push({ type: "dark", x, y, r: 2.4, life: 5, max: 5, dps: pw * 0.15, tick: 0, slow: 1, env: 1 });
 }
-const FORM_ATK = { beast: { kind: "melee", range: 1.9, arc: 1.2, cd: 0.3 }, dragon: { kind: "melee", range: 3, arc: 1.0, cd: 0.55 } };
+const FORM_ATK = { beast: { kind: "melee", range: 1.9, arc: 1.2, cd: 0.3 }, dragon: { kind: "beam", range: 8, arc: 1.0, cd: 0.55 } };
+// ร่างราชันย์มังกร (คนผสมมังกร): เน้นไฟและลำแสง · fk = ไฟแรงขึ้น 20% (ติดตัว) · ตัวที่โดนเกราะหลอม 5 วิ · ท่า 2–4 ทลายภูมิประเทศ (คำสั่ง raze: ป่า ภูเขา อาคารประเทศอื่นพังเป็นซาก)
+export const DFORM = {
+  fk: 1.2, arm: 5, atk: { len: 8, w: 1.1, k: 1 },
+  bolt: { len: 15, n: 3, gap: 0.12, w: 1.2, k: 1.5 },
+  swallow: { charge: 0.8, len: 40, w: 2.5, k: 6, rz: 3 },
+  rain: { up: 0.4, n: 12, dur: 2, r: 15, pr: 2.5, k: 2 },
+  sky: { charge: 1, len: 60, w: 4, arc: 2.094, dur: 3, tick: 0.5, k: 4, rz: 4 },
+};
+// ปากของร่างราชันย์มังกร (ภาพ beastart dragonL สูง 78 ปากที่ (37, 24) · ตัวเกมวาดใหญ่ 1.15 + ขั้นร่าง × 0.004 เท่า) · ลำแสงออกจากตรงนี้
+const dScale = a => (1.15 + dragonLv(a.bag) * 0.004) * (a.buff.dheart > 0 ? 1.3 : 1);
+export function dMouth(a, h, d) { const q = dScale(a) / 16, sx = Math.cos(d) < 0 ? -1 : 1; return { x: h.x + sx * 7 * q + Math.cos(d) * 0.3, y: h.y - 54 * q - 0.4 + Math.sin(d) * 0.2 }; }
+// ลำแสงตรง: โดนทุกตัวในแนว (ครั้งเดียวต่อชุด done) และเกราะหลอม
+function beamHit(a, ox, oy, ux, uy, len, w, dmg, done) {
+  let n = 0;
+  for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl || (done && done.has(m))) continue; const dx = m.x - ox, dy = m.y - oy, al = dx * ux + dy * uy;
+    if (al < -0.6 || al > len + 0.5 || Math.abs(dx * -uy + dy * ux) > w) continue; if (done) done.add(m); hit(a, m, dmg, ux, uy); if (m.hp > 0) m.dArm = Math.max(m.dArm || 0, a.now + DFORM.arm); n++; }
+  return n;
+}
+const razeLine = (a, ox, oy, ux, uy, len, r, step) => { if (!a.onScour || a.cave) return; for (let d = step / 2; d <= len; d += step) a.onScour(ox + ux * d, oy + uy * d, r); };
 // ตีปกติโดนศัตรู: คืนมานาตามความถี่การตี (ร่างแปลงไม่ได้คืน)
 function atkRefund(a, cd) { const p = a.hero; if (!p) return; a.mp = Math.min(manaMax(a.bag, p.lvl), a.mp + atkMp(p.lvl, cd)); }
 // อาวุธตำนาน: ระยะ/มุมของตีปกติ · หอกแทงทะลุแถว · ธนูสายฟ้าเด้ง
@@ -1173,7 +1192,10 @@ function attack(a) {
   const ps = !eh && !a.form && a.rand() < hm0.F.stc ? PATH_ST[p.nation] : null, hv = fin && MS(a, "str", 0);   // ประสาทสัมผัส: ติดสถานะประจำสาย · หมัดหนัก: จังหวะสุดท้ายทำให้ล้ม
   const acx = fin || eh || ps ? { id: ++a.castN, kb: fin ? 1 : 0, st: eh ? E.st : ps || (hv ? "down" : undefined), cc: eh ? E.cc : hv ? 0.5 : 0, dot: eh ? 1 : 0 } : null;
   a.ctx = acx;
-  if (k.kind === "shot") { shoot(a, dir, pw, c, p.cls, acx); a.shots[a.shots.length - 1].ba = k.cd; if (fin) { shoot(a, dir + 0.16, pw * 0.5, c, p.cls, acx); shoot(a, dir - 0.16, pw * 0.5, c, p.cls, acx); } }
+  if (k.kind === "beam") {                         // ร่างราชันย์มังกร: โจมตีปกติเป็นลำไฟสั้นจากปาก ทะลุทุกตัวในแนว
+    const D = DFORM.atk, ux = Math.cos(dir), uy = Math.sin(dir), o = dMouth(a, p, dir);
+    beamHit(a, p.x, p.y, ux, uy, D.len, D.w, pw * D.k * DFORM.fk, null); a.events.push({ type: "dfbeam", x: o.x, y: o.y, size: 0.45, ang: dir, o: { len: D.len * 16 / 0.45, on: 0.25 } });
+  } else if (k.kind === "shot") { shoot(a, dir, pw, c, p.cls, acx); a.shots[a.shots.length - 1].ba = k.cd; if (fin) { shoot(a, dir + 0.16, pw * 0.5, c, p.cls, acx); shoot(a, dir - 0.16, pw * 0.5, c, p.cls, acx); } }
   else { const R = fin ? k.range * 1.15 : k.range; if (sweep(a, p.x, p.y, R, pw, dir, fin ? k.arc * 1.4 : k.arc) && !a.form) atkRefund(a, k.cd); a.events.push({ type: "slash", x: p.x + a.face.x * 0.8, y: p.y - 0.4 + a.face.y * 0.8, ang: dir, size: R }); }
   a.ctx = null;
   if (!a.form) SW.ssBasic(a, pw, dir, TS, (ang, dmg, rng, st) => { a.ctx = { id: ++a.castN, st, cc: 0, dot: st ? 1 : 0 }; wshot(a, ang, dmg, { r: rng, pierce: 1 }, "wave"); a.ctx = null; });
@@ -1407,21 +1429,41 @@ function pathSkill(a, i) {
     case "roar": { reveal(a, p.x, p.y, 9 * rk); for (const m of a.monsters) if (Math.hypot(m.x - p.x, m.y - p.y) < 7 * rk && (m.lvl <= p.lvl + 1 && m.kind !== "boss")) m.fear = 4; ev("roar", p.x, p.y, 6); break; }
     case "scales": a.buff.scales = 10; ev("form", p.x, p.y, 1.5); break;
     /* ---------- มังกร: ร่างมังกร ---------- */
-    case "dfire": {
-      const R = 8 + L * 0.3; sweep(a, p.x, p.y, R, base * 2.6, dir, 0.55);
-      for (let k = 1; k <= 4; k++) zone("fire", p.x + fx * k * 2, p.y + fy * k * 2, 1.8, 5, base * 0.35);
-      ev("flame", p.x, p.y - 0.8, R, dir); scorch(a, p.x + fx * R * 0.5, p.y + fy * R * 0.5, R * 0.5, base * 3); break;
+    /* ---------- เผ่ามังกร: ร่างราชันย์มังกร (ไฟและลำแสง) ---------- */
+    case "dfbolt": {                                    // ลำแสงเพลิงไล่ล่า: ยิงลำไฟ 3 ลำติดกัน ล็อกศัตรู 3 ตัวที่ใกล้สุด
+      const B = DFORM.bolt, cx = a.ctx, ts = a.monsters.filter(m => m.hp > 0 && !m.pyl && !cloaked(a, m) && Math.hypot(m.x - p.x, m.y - p.y) < B.len).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y)).slice(0, B.n);
+      for (let k = 0; k < B.n; k++) a.seq.push({ t: k * B.gap, cx, f: () => { const h = a.hero; if (!h) return; const t = ts.length ? ts[k % ts.length] : null, d = t && t.hp > 0 ? Math.atan2(t.y - h.y, t.x - h.x) : dir + (k - 1) * 0.15, ux = Math.cos(d), uy = Math.sin(d), o = dMouth(a, h, d);
+        beamHit(a, h.x, h.y, ux, uy, B.len, B.w, base * B.k * DFORM.fk, new Set()); a.events.push({ type: "dbeam", x: o.x, y: o.y, size: 0.6, ang: d, o: { len: B.len * 16 / 0.6 } }); } });
+      break;
     }
-    case "gust": sweep(a, p.x, p.y, 6, base * 1.5); for (const m of foes(6.5)) { knock(m, 13); freeze(m, 1); } ev("roar", p.x, p.y, 6); break;
-    case "dive": {
-      const tx = tgt ? tgt.x : p.x + fx * 5, ty = tgt ? tgt.y : p.y + fy * 5; ev("form", p.x, p.y, 1.5);
-      if (walkable(a, tx - fx * 0.6, ty - fy * 0.6, true)) { p.x = tx - fx * 0.6; p.y = ty - fy * 0.6; }
-      sweep(a, p.x, p.y, 4, base * 3); for (const m of foes(4.5)) knock(m, 8); ev("quake", p.x, p.y, 4); break;
+    case "dfswallow": {                                 // ลมหายใจกลืนขุนเขา: รวมไฟในปาก 0.8 วิ แล้วยิงลำแสงมหึมายาว 40 กว้าง 5 · ภูเขา ป่า อาคารประเทศอื่นในแนวหาย
+      const B = DFORM.swallow, cx = a.ctx, d = dir, ux = Math.cos(d), uy = Math.sin(d), o0 = dMouth(a, p, d);
+      a.rootT = a.now + B.charge + 0.4; a.events.push({ type: "dcharge", x: o0.x, y: o0.y, size: 1, o: { t: B.charge } }); say(a, p.x, p.y - 5, "ลมหายใจกลืนขุนเขา!", "#ff5a3a");
+      a.seq.push({ t: B.charge, cx, f: () => { const h = a.hero; if (!h) return; const o = dMouth(a, h, d);
+        a.events.push({ type: "dbeam", x: o.x, y: o.y, size: 2, ang: d, o: { len: B.len * 16 / 2 } }); beamHit(a, h.x, h.y, ux, uy, B.len, B.w, base * B.k * DFORM.fk, new Set()); razeLine(a, h.x, h.y, ux, uy, B.len, B.rz, 4); } });
+      break;
     }
-    case "crush": {
-      const R = crushR(dragonLv(a.bag)); sweep(a, p.x, p.y, 5, base * 3.5); ev("quake", p.x, p.y, Math.max(5, R));
-      if (R > 0 && !a.cave) { if (a.onCrush) a.onCrush(p.x, p.y, R); say(a, p.x, p.y - 3, "ภูผาถล่ม!", "#ffb46a"); }
-      else if (!R) say(a, p.x, p.y - 3, "อัปร่างมังกรถึงขั้น 50 จึงทำลายภูเขาได้", "#b9b4d8");
+    case "dfrain": {                                    // ฝนลำแสงเพลิง: บินขึ้น แล้วลำแสง 12 ลำดิ่งลงทั่ววงรัศมี 15 (เล็งศัตรูก่อน) · แต่ละจุดเป็นหลุม
+      // 3 ใน 4 ลำเล็งศัตรูวนไปทีละตัว ที่เหลือลงสุ่มในวง
+      const B = DFORM.rain, cx = a.ctx; a.rootT = a.now + B.up + B.dur; ev("form", p.x, p.y, 1.5); say(a, p.x, p.y - 5, "ฝนลำแสงเพลิง!", "#ff5a3a");
+      for (let k = 0; k < B.n; k++) a.seq.push({ t: B.up + B.dur * k / B.n, cx, f: () => { const h = a.hero; if (!h) return;
+        const live = a.monsters.filter(m => m.hp > 0 && !m.pyl && Math.hypot(m.x - h.x, m.y - h.y) < B.r); let x, y;
+        if (live.length && k % 4 !== 3) { const m = live[(k - (k >> 2) + Math.floor(a.rand() * 2)) % live.length]; x = m.x; y = m.y; } else { const an = a.rand() * Math.PI * 2, r = Math.sqrt(a.rand()) * B.r; x = h.x + Math.cos(an) * r; y = h.y + Math.sin(an) * r; }
+        a.events.push({ type: "dpillar", x, y, size: 1 }); sweep(a, x, y, B.pr, base * B.k * DFORM.fk);
+        for (const m of a.monsters) if (m.hp > 0 && Math.hypot(m.x - x, m.y - y) < B.pr) m.dArm = Math.max(m.dArm || 0, a.now + DFORM.arm);
+        if (a.onScour && !a.cave) a.onScour(x, y, B.pr); } });
+      break;
+    }
+    case "dfsky": {                                     // ลำแสงทลายฟ้า: รวมพลัง 1 วิ แล้วลำแสงยาว 60 กว้าง 8 กวาด 120 องศาใน 3 วิ · โดนทุก 0.5 วิที่ยังอยู่ในลำแสง · ทุกอย่างที่กวาดผ่านหาย
+      const B = DFORM.sky, cx = a.ctx, d0 = dir - B.arc / 2, W = B.arc / B.dur, N = Math.round(B.dur / B.tick), o0 = dMouth(a, p, dir);
+      a.rootT = a.now + B.charge + B.dur + 0.2; a.events.push({ type: "dcharge", x: o0.x, y: o0.y, size: 2, o: { t: B.charge } }); say(a, p.x, p.y - 5, "ลำแสงทลายฟ้า!", "#ff3a2a");
+      a.seq.push({ t: B.charge, cx, f: () => { const h = a.hero; if (!h) return; const o = dMouth(a, h, d0); a.events.push({ type: "dsky", x: o.x, y: o.y, size: 3, ang: d0, o: { len: B.len * 16 / 3, spin: W, on: B.dur } }); } });
+      for (let k = 0; k <= N; k++) a.seq.push({ t: B.charge + k * B.tick, cx, f: () => { const h = a.hero; if (!h) return;
+        const A0 = d0 + W * Math.max(0, k - 1) * B.tick, A1 = d0 + W * Math.min(N, k) * B.tick, ua = Math.cos(A1), va = Math.sin(A1);
+        for (const m of a.monsters) { if (!(m.hp > 0) || m.pyl) continue; const dx = m.x - h.x, dy = m.y - h.y, r = Math.hypot(dx, dy); if (r > B.len + 0.5) continue;
+          let da = Math.atan2(dy, dx) - A0; da = Math.atan2(Math.sin(da), Math.cos(da)); const near = dx * ua + dy * va > 0 && Math.abs(dx * -va + dy * ua) < B.w;
+          if (!near && !(da >= -0.05 && da <= A1 - A0 + 0.05)) continue; hit(a, m, base * B.k * DFORM.fk, dx / (r || 1), dy / (r || 1)); if (m.hp > 0) m.dArm = Math.max(m.dArm || 0, a.now + DFORM.arm); }
+        razeLine(a, h.x, h.y, ua, va, B.len, B.rz, 6); } });
       break;
     }
     default: if (!BK.cast(a, K, c())) return false; break;   // ท่าใหม่ในตำราเผ่า (book.js)

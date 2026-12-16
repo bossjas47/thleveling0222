@@ -4,6 +4,7 @@ import { terr } from "./terr.js";
 import { runeCommand } from "./bossrune.js";
 import { hunterCommand, stepHunters, inheritRank, hRank } from "./hunters.js";
 import { frontier, stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
+export const RAZE = { reach: 64, r: 9.5, back: 0.5, days: 15, maxBack: 20000, wood: 50 };   // ลำแสงเพลิงร่างราชันย์มังกร: ระยะจากตัว · รัศมีต่อจุด · ภูเขางอกคืน 50% ใน 15–30 วัน · ซ่อมซากใช้ไม้ 50
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 import { steward, nextBuild, dailyBrain } from "./brain.js";
@@ -781,6 +782,8 @@ function daily(s) {
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
+  // ภูเขาที่ถูกลำแสงมังกรทลาย: ครึ่งหนึ่งงอกคืนเมื่อถึงเวลา (ถ้าไม่มีอาคารทับ)
+  if (s.realm && s.realm.mtBack && s.realm.mtBack.length) s.realm.mtBack = s.realm.mtBack.filter(([i, t0, due]) => { if (due > s.t) return true; if (s.bgrid[i] < 0 && (tile[i] === T.GRASS || tile[i] === T.FOREST)) { tile[i] = t0; s.dirty.push(i); } return false; });
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
   for (let k = 0; k < 300; k++) {
     const x = 1 + Math.floor(rand(s) * (n - 2)), y = 1 + Math.floor(rand(s) * (n - 2)), i = y * n + x;
@@ -1007,6 +1010,33 @@ export function command(s, cmd) {
       if (hyp(p.x - h.x, p.y - h.y) > 40) return fail("อยู่ไกลเกินไป");
       kill(s, p, "ถูกผู้บุกรุกสังหาร");
       return { ok: true };
+    }
+    case "raze": {                                   // ร่างราชันย์มังกร: ลำแสงเพลิงทำลายล้าง · ป่าไหม้ ภูเขาหาย (ครึ่งหนึ่งงอกคืนช้า ๆ) · อาคารประเทศอื่นพังเป็นซากทันที (ซ่อมเสียไม้ RAZE.wood)
+      const h = s.people.find(q => q.nation === nat.id && q.controlled && q.alive);
+      if (!h) return fail("ต้องอยู่ในร่างจักรพรรดิ");
+      if (PATHS[nat.id].id !== "dragon") return fail("เฉพาะเผ่ามังกร");
+      const n = s.world.n, tile = s.world.tile, R = s.realm || (s.realm = {}), back = R.mtBack || (R.mtBack = []);
+      const pts = (Array.isArray(cmd.pts) ? cmd.pts.slice(0, 12) : []).filter(q => Array.isArray(q) && num(q[0]) && num(q[1]) && hyp(q[0] - h.x, q[1] - h.y) <= RAZE.reach);
+      if (!pts.length) return fail("อยู่ไกลเกินไป");
+      let k = 0, ru = 0;
+      for (const [cx, cy, cr] of pts) {
+        const r = Math.max(0.5, Math.min(RAZE.r, num(cr) ? cr : 0));
+        for (let y = Math.max(1, Math.floor(cy - r)); y <= Math.min(n - 2, Math.ceil(cy + r)); y++) for (let x = Math.max(1, Math.floor(cx - r)); x <= Math.min(n - 2, Math.ceil(cx + r)); x++) {
+          const i = y * n + x; if (hyp(x + 0.5 - cx, y + 0.5 - cy) > r || s.bgrid[i] >= 0) continue;
+          const t0 = tile[i]; if (t0 !== T.FOREST && t0 < T.MOUNT) continue;
+          if (t0 >= T.MOUNT && rand(s) < RAZE.back && back.length < RAZE.maxBack) back.push([i, t0, s.t + Math.floor(CFG.DAY * (RAZE.days + rand(s) * RAZE.days))]);   // ภูเขาครึ่งหนึ่งงอกคืน
+          tile[i] = T.GRASS; s.forestHp[i] = CFG.FOREST_HP; s.dirty.push(i); k++;
+          if (k % 3 === 1) s.events.push({ type: t0 === T.FOREST ? "fire" : "crush", x, y });
+        }
+        for (const b of s.buildings) {
+          if (b.nation === nat.id || b.broken || b.gone || b.type === "gone" || b.type === "capital" || hyp(b.x + 0.5 - cx, b.y + 0.5 - cy) >= r + 0.6) continue;
+          const o = s.nations[b.nation]; if (!o) continue;
+          if (b.fire) { const F = s.realm.fires; if (Array.isArray(F)) { const j = F.indexOf(b.id); if (j >= 0) F.splice(j, 1); } delete b.fire; }
+          wreck(s, API, o, b); b.ruin = "dragon"; ru++;
+          news(s, o, "fire", `${fireName(b)}ถูกลำแสงเพลิงของจักรพรรดิ${nat.name}ทลายเป็นซาก! (ซ่อมใช้ไม้ ${RAZE.wood})`, b.x, b.y, "ถูกทลาย", "bad");
+        }
+      }
+      return { ok: true, n: k, ruin: ru };
     }
     case "burn":                                     // สกิลที่มีไฟเผาป่า (ป่าไหม้เป็นทุ่งโล่ง งอกคืนเองช้า ๆ) · บ้านไม้ของประเทศอื่นในวงติดไฟ (ไม่ต้องสั่งบุก) (fire.js ลาม ดับ ไหม้วอด) · มังกรถล่มภูเขาเป็นที่ราบ
     case "crush": {

@@ -217,6 +217,49 @@ export const droar = {
   },
 };
 
+// รวมไฟในปากก่อนยิงลำแสง: ประกายไฟถูกดูดเข้าหาจุดกลาง ลูกไฟโตขึ้น วงแสงหดเข้า (o.t = เวลารวมพลัง)
+export const dcharge = {
+  meta: { name: "Dragon lord charge", size: [140, 140], origin: [70, 70], duration: 1.3, loop: false, fps: 30, options: { seed: 151, t: 0.8 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), T = clamp(o.t ?? 0.8, 0.2, 1.2), ps = pf(R); let t = 0, acc = 0;
+    return {
+      update(dt) { t += dt; ps.update(dt); if (t < T) { acc += dt * 70; while (acc >= 1) { acc--; const a = R.range(0, TAU), r = R.range(40, 62), v = r / R.range(0.25, 0.4); ps.spawn(R.chance(0.6) ? P.SPARK : P.EMBER, Math.cos(a) * r, Math.sin(a) * r, -Math.cos(a) * v, -Math.sin(a) * v, R.range(0.25, 0.4), R.chance(0.5) ? GOLD : BLOOD); } } },
+      draw(p) {
+        const u = clamp(t / T, 0, 1), out = t > T ? clamp(1 - (t - T) / 0.15, 0, 1) : 1, rr = (3 + 13 * ease.inQuad(u)) * out;
+        p.glow(0, 0, 18 + 30 * u, GLOW, 0.5 * u * out);
+        for (const q of [0, 0.33, 0.66]) { const v = (u * 2 + q) % 1; if (out > 0 && u < 1) band(p, 0, 0, 56 * (1 - v), 1, 1, (0.9 - v * 0.6) * u, [D[3], D[5], D[7]]); }
+        simDraw(p, ps, H, "back");
+        if (rr > 0.5) { p.circle(0, 0, rr + 2, D[3]); p.circle(0, 0, rr, D[5]); p.circle(0, 0, rr * 0.65, GOLD2); solid(p, 0, 0, rr * 0.35, WHITE); }
+        simDraw(p, ps, H, "front");
+      },
+    };
+  },
+};
+// เสาลำแสงเพลิงดิ่งจากฟ้าลงพื้น: ลำแสงพุ่งลง 0.1 วิ ค้าง แล้วหด · กระแทกพื้นเป็นวง ไฟกระจาย รอยไหม้
+export const dpillar = {
+  meta: { name: "Dragon lord sky pillar", size: [80, 280], origin: [40, 262], duration: 1, loop: false, fps: 30, options: { seed: 161 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = pf(R), N0 = R.int(0, 999); let t = 0, boom = false;
+    return {
+      update(dt) { t += dt; ps.update(dt);
+        if (!boom && t >= 0.1) { boom = true; for (let k = 0; k < 26; k++) { const a = R.range(0, TAU), v = R.range(50, 160); ps.spawn(P.FIRE, Math.cos(a) * 4, Math.sin(a) * 2, Math.cos(a) * v, Math.sin(a) * v * 0.45 - 40, R.range(0.3, 0.55), 0, R.range(3, 7), 0, R.chance(0.3) ? PF.SMOKES : 0); }
+          for (let k = 0; k < 20; k++) { const a = R.range(0, TAU), v = R.range(100, 260); ps.spawn(P.SPARK, 0, 0, Math.cos(a) * v, Math.sin(a) * v * 0.5 - 90, R.range(0.2, 0.45)); } } },
+      draw(p) {
+        const N = nz(t, N0), down = clamp(t / 0.1, 0, 1), hold = t < 0.45 ? 1 : clamp(1 - (t - 0.45) / 0.2, 0, 1), y0 = -262, y1 = y0 + 262 * ease.outQuart(down), burn = clamp(1 - (t - 0.1) / 0.8, 0, 1);
+        floorLight(p, 0, 0, 34, 12, GLOW, 0.8 * burn);
+        if (t >= 0.1) { const u = (t - 0.1) / 0.35; if (u < 1) band(p, 0, 0, 6 + 30 * ease.outCubic(u), 0.4, Math.max(1, 4 * (1 - u)), 1.1 - u, RAMP); }
+        simDraw(p, ps, H, "back");
+        if (hold > 0) { const w = (9 + 2 * N(14, 1)) * hold;
+          p.glowLine(0, y0, 0, y1, w * 3, GLOW, 0.3 * hold);
+          for (const [wk, c] of [[1.3, D[1]], [1, D[3]], [0.7, D[5]], [0.42, GOLD2], [0.18, WHITE]]) p.beam(N(9, 2) * 1.5, y0, 0, y1, w * 2 * wk, c, 1);
+          if (t > 0.08) { solid(p, 0, -2, 7 * hold, WHITE); p.glow(0, -2, 26, GOLD2, 0.7 * hold); } }
+        const f = (t - 0.1) / 0.12; if (f > 0 && f < 1) flare(p, 0, -3, 30 * (1 - f), 1 - f, RAMP);
+        simDraw(p, ps, H, "front");
+      },
+    };
+  },
+};
+
 /* ---------------- กรงเล็บวิญญาณมังกร: กรงเล็บยักษ์โปร่งแสงตะปบลงจากฟ้า ---------------- */
 // กรงเล็บหันลง (นิ้วโค้งลงพื้น) ปลายที่ (x, y) · al = ความทึบ · spread = นิ้วกาง 0..1
 function ghostClaw(p, x, y, sc, al, spread, t) {

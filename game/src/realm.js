@@ -292,8 +292,9 @@ export function wreck(s, api, nat, b) {
   recountCap(s, nat); nat.troops = Math.min(nat.troops, troopCap(s, nat));
   s.events.push({ type: "fire", x: b.x, y: b.y });
 }
-export function mendB(s, nat, b) {              // ซ่อมฟรี เต็มหลอดทันที
+export function mendB(s, nat, b) {              // ซ่อมเต็มหลอดทันที: ฟรี ยกเว้นซากจากลำแสงมังกร (ไม้ 50)
   if (!b || b.nation !== nat.id || b.type === "gone" || (!b.broken && b.hp === undefined)) return false;
+  if (b.ruin === "dragon") { if ((nat.wood || 0) < 50) return false; nat.wood -= 50; }   // ซากจากลำแสงมังกร: ซ่อมใช้ไม้ 50
   delete b.broken; delete b.hp; delete b.ruin; delete b.fire; recountCap(s, nat); s.events.push({ type: "build", x: b.x, y: b.y }); return true;
 }
 export function raze(s, api, nat, b) {
