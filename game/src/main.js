@@ -1019,7 +1019,9 @@ function nightFall(N, h) {                                 // ประหาร
   const W = cv.width, Hh = cv.height, t = act.now, f = Math.min(1, (t - N.t0) / 0.35) * (t > N.t1 ? Math.max(0, 1 - (t - N.t1) / (N.t2 - N.t1)) : 1); if (f <= 0) return;
   const X = cam.x + h.x * cam.s, Y = cam.y + (h.y - 0.5) * cam.s, g = ctx.createRadialGradient(X, Y, cam.s * 2.5, X, Y, Math.hypot(W, Hh) * 0.7);
   g.addColorStop(0, "rgba(6,3,16,0)"); g.addColorStop(0.35, `rgba(6,3,16,${0.55 * f})`); g.addColorStop(1, `rgba(2,1,8,${0.88 * f})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, Hh);
-  const mx = X, my = Y - cam.s * 2.6, r = cam.s * 0.55; ctx.globalAlpha = f; ctx.shadowColor = "#a07ce6"; ctx.shadowBlur = cam.s * 0.5;
+  const pr = Math.min(1, (t - N.t0) / Math.max(0.1, N.t1 - N.t0)), fl = t > N.t1 && t < N.t1 + 0.12 ? 1 - (t - N.t1) / 0.12 : 0;   // จันทร์ค้างเหนือจุดร่าย ค่อยๆ โต วาบตอนปิดฉาก
+  const mx = cam.x + N.x * cam.s, my = cam.y + (N.y - 3.1) * cam.s, r = cam.s * (0.4 + 0.35 * pr) * (1 + 0.25 * fl);
+  if (fl > 0) { const fg = ctx.createRadialGradient(mx, my, 0, mx, my, r * 5); fg.addColorStop(0, `rgba(230,220,255,${0.7 * fl})`); fg.addColorStop(1, "rgba(160,124,230,0)"); ctx.fillStyle = fg; ctx.fillRect(mx - r * 5, my - r * 5, r * 10, r * 10); } ctx.globalAlpha = f; ctx.shadowColor = "#a07ce6"; ctx.shadowBlur = cam.s * 0.5;
   ctx.fillStyle = "#d4c4ff"; ctx.beginPath(); ctx.arc(mx, my, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
   ctx.fillStyle = "#08051a"; ctx.beginPath(); ctx.arc(mx + r * 0.45, my - r * 0.2, r * 0.9, 0, 7); ctx.fill(); ctx.globalAlpha = 1;   // เงาบังให้เป็นเสี้ยว
 }
@@ -1038,7 +1040,7 @@ function heroTrail(p) {
   ctx.globalAlpha = 1;
 }
 function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
-const ANGLED = new Set(["swave", "sdag", "sdback", "srun", "sthrust", "schain", "sslash", "sfinal", "slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
+const ANGLED = new Set(["scross", "swave", "sdag", "sdback", "srun", "sthrust", "schain", "sslash", "sfinal", "slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
   const s = cam.s, k = s / 16, px = Math.round(cam.x + p.x * s), bw = 22 * k, by = Math.round(cam.y + p.y * s - top - 4 * k), foe = me >= 0 && p.nation !== me && !allied(sim, me, p.nation);
@@ -1224,7 +1226,12 @@ function drawSwordFx() {
   let pz = null; for (const m of act.monsters) if (m.hp > 0 && m.pzT > act.now) { pz = pz || fxl.loop("para"); put(pz, m.x, m.y); }
   for (const m of act.monsters) if (m.hp > 0 && m.authT > act.now) put(fxl.loop("sbind"), m.x, m.y - 5 / 16);   // อำนาจผู้ปกครอง: โซ่เงาพันตัว
   for (const u of act.allies) if (u.sbT > act.now && !u.dead) put(fxl.loop("sbuff"), u.x, u.y);   // ทหารที่ได้บัฟสลับวิญญาณ: ไฟวิญญาณม่วง
-  for (const m of act.monsters) if (m.scutT > act.now) put(fxl.loop("scut"), m.x, m.y - 0.5);   // ประหารราตรี: รอยตัดค้าง
+  for (const m of act.monsters) if (m.scutT > act.now) {                                              // ประหารราตรี: รอยตัดค้างตามมุมที่ฟัน + เศษเงาหยด
+    const X = cam.x + m.x * s, Y = cam.y + (m.y - 0.5) * s, e = 0.75 + 0.25 * Math.sin(act.now * 12 + m.id), L = s * 0.7;
+    ctx.save(); ctx.translate(X, Y); ctx.rotate(m.scutA || 0.6); ctx.shadowColor = "#7448c0"; ctx.shadowBlur = s * 0.25;
+    ctx.fillStyle = "#0e0a18"; ctx.fillRect(-L, -s * 0.07, 2 * L, s * 0.14); ctx.fillStyle = `rgba(160,124,230,${e})`; ctx.fillRect(-L * 0.9, -s * 0.03, 1.8 * L, s * 0.06); ctx.restore();
+    for (let k = 0; k < 3; k++) { const ph = (act.now * 1.6 + k / 3 + m.id * 0.37) % 1, dx = (k - 1) * s * 0.25; ctx.fillStyle = `rgba(116,72,192,${(1 - ph) * 0.9})`; ctx.fillRect(X + dx, Y + ph * s * 0.7, Math.max(2, s * 0.06), Math.max(2, s * 0.09)); }
+  }
   if (act.sxN && act.now < act.sxN.t2) nightFall(act.sxN, act.hero);
   if (act.buff.unseal > 0) { const h = act.hero, n = (act.usN || 0) % 4; put(fxl.loop("saura"), h.x, h.y);   // ปลดผนึกราชัน: ไฟเงาท่วมตัว + จุดนับ 3 จุดใต้เท้า (ครบ 3 = ครั้งหน้าออกคลื่น)
     for (let k = 0; k < 3; k++) { const on = k < n, X = cam.x + (h.x + (k - 1) * 0.3) * s, Y = cam.y + (h.y + 0.35) * s, r = Math.max(2, s * 0.07) * (n === 3 ? 1.3 + 0.2 * Math.sin(act.now * 18) : 1);
@@ -4424,7 +4431,8 @@ function frameBody(now) {
     if (act.events.some(e => e.type === "sfinal")) { juice.quake(0.5); hitStop(0.08); }
     if (act.events.some(e => e.type === "sdback")) juice.quake(0.15);
     if (act.events.some(e => e.type === "sbreak")) { juice.quake(0.35); hitStop(0.06); }   // ปลดผนึกราชัน: โซ่แตก
-    if (act.events.some(e => e.type === "swave")) juice.quake(0.15);   // พายุกริชเงา: กริชกลับเข้ามือ
+    if (act.events.some(e => e.type === "swave")) juice.quake(0.15);
+    if (act.events.some(e => e.type === "scross")) { juice.quake(0.4); hitStop(0.06); }   // ประหารราตรี: ฟันกากบาททีละเส้น   // พายุกริชเงา: กริชกลับเข้ามือ
     if (act.events.some(e => e.type === "sthrust")) { juice.quake(0.2); hitStop(0.05); }   // ก้าวเงาสังหาร: แทงหลัง   // อำนาจผู้ปกครอง: ฟันปิดท้าย
     if (act.events.some(e => e.type === "lroar")) juice.quake(0.4);
     for (const e of act.events) if (e.type === "realm") { juice.quake(0.8); hitStop(0.08); realmZ = 2.6; skyZoom = true; }   // อาณาจักรราชันมรณะ: กระทืบพื้น + ถอยกล้องให้เห็นทั้งเขต

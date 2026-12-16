@@ -174,12 +174,15 @@ const CAST = {
   sexec(a, K, c) {                                      // ประหารราตรี: ราตรีมาเยือน แล้ววาบฟันศัตรูทีละตัว (สูงสุด 8 ในรัศมี 18) · กลับจุดเดิมฟันกากบาท รอยตัดแตกพร้อมกัน · ระหว่างร่ายไม่โดนดาเมจ
     const S = SHADOW.exec, p = c.p, fs = foesBy(a, p, S.r).slice(0, S.n); if (!fs.length) return c.fail("ไม่มีศัตรูในระยะ");
     const pw = strPow(a, K, c), ox = p.x, oy = p.y, T = S.dark + fs.length * S.gap + 0.25; a.buff.sexec = T + 0.2;
-    a.sxN = { t0: a.now, t1: a.now + T, t2: a.now + T + 0.9 };            // ราตรี: มืดลง → ปิดฉาก → จางหาย (main.js วาด)
+    a.sxN = { t0: a.now, t1: a.now + T, t2: a.now + T + 0.9, x: ox, y: oy };            // ราตรี: มืดลง → ปิดฉาก → จางหาย (main.js วาด)
     fs.forEach((m, k) => a.seq.push({ t: S.dark + k * S.gap, cx: a.ctx, f: () => { const P = a.hero; if (!P || !(m.hp > 0)) return; const d = dist(m, P) || 1, ux = (m.x - P.x) / d, uy = (m.y - P.y) / d, x = m.x + ux * 0.9, y = m.y + uy * 0.9;
-      a.events.push({ type: "srun", x: P.x, y: P.y - 0.3, size: 1, ang: Math.atan2(uy, ux), o: { len: d * 16 } }); if (K.walkable(a, x, y)) { P.x = x; P.y = y; }
-      K.hit(a, m, pw * (K.isBoss(m) ? S.boss : S.k), ux * 2, uy * 2); a.events.push({ type: "sslash", x: m.x, y: m.y - 0.5, ang: Math.atan2(uy, ux) + (k % 2 ? 0.5 : -0.5), size: 0.9 }); m.scutT = a.now + T - (S.dark + k * S.gap); } }));
+      a.events.push({ type: "srun", x: P.x, y: P.y - 0.3, size: 1, ang: Math.atan2(uy, ux), o: { len: d * 16, fast: 1 } });
+      a.stabG = [0.25, 0.5, 0.75].map(q => ({ x: P.x + (x - P.x) * q, y: P.y + (y - P.y) * q })); a.stabGT = a.now + 0.22; a.swing = 0.14;   // ร่างติดตาระหว่างทาง + ค้างท่าฟัน
+      if (K.walkable(a, x, y)) { P.x = x; P.y = y; }
+      K.hit(a, m, pw * (K.isBoss(m) ? S.boss : S.k), ux * 2, uy * 2); a.events.push({ type: "sslash", x: m.x, y: m.y - 0.5, ang: Math.atan2(uy, ux) + (k % 2 ? 0.5 : -0.5), size: 0.9 }); m.scutT = a.now + T - (S.dark + k * S.gap); m.scutA = Math.atan2(uy, ux) + (k % 2 ? 0.5 : -0.5); } }));
     a.seq.push({ t: T, cx: a.ctx, f: () => { const P = a.hero; if (!P) return; P.x = ox; P.y = oy; if (a.onWarp) a.onWarp(); K.sweep(a, ox, oy, S.cross, pw * S.crossK);
-      for (const an of [0.785, -0.785]) a.events.push({ type: "sfinal", x: ox, y: oy - 0.6, ang: an, size: 1, o: { w: 70 } });
+      a.events.push({ type: "scross", x: ox, y: oy - 0.6, ang: 0.785, size: 1.2 });                                   // เส้นแรก บนซ้าย→ล่างขวา
+      a.seq.push({ t: 0.08, cx: null, f: () => a.events.push({ type: "scross", x: ox, y: oy - 0.6, ang: Math.PI - 0.785, size: 1.2 }) });   // เส้นที่สองตามมา
       for (const m of fs) { m.scutT = 0; a.events.push({ type: "sdpop", x: m.x, y: m.y - 0.5, size: 1.5 }); } } });   // รอยตัดทุกตัวแตกพร้อมกัน
   },
   boneboom(a, K, c) {                                   // ระเบิดศพตอนไม่มีศพ: สั่งทหารกระดูกที่ใกล้ที่สุดระเบิดตัวเอง แรง 2 เท่า

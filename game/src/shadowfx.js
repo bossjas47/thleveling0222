@@ -133,8 +133,11 @@ export const srun = {                                        // เส้นเ�
     return {
       update(dt) { t += dt; },
       draw(p) {
-        const head = L * ease.outQuad(clamp(t / 0.08, 0, 1)), tail = L * ease.inQuad(clamp((t - 0.04) / 0.2, 0, 1));
+        const F = o.fast, head = L * ease.outQuad(clamp(t / (F ? 0.05 : 0.08), 0, 1)), tail = L * ease.inQuad(clamp((t - (F ? 0.02 : 0.04)) / (F ? 0.11 : 0.2), 0, 1));
         if (head - tail < 1) return;
+        if (F) { for (let x = tail; x < head; x += 3) { const y = Math.sin(x * 0.18 - t * 50) * 2.2 * (x - tail) / (head - tail + 1), w = 1 + 2.5 * (x - tail) / (head - tail + 1);   // พลิ้วเป็นคลื่น หางเรียว
+            p.beam(x, y, x + 3, Math.sin((x + 3) * 0.18 - t * 50) * 2.2 * (x + 3 - tail) / (head - tail + 1), w, INK, 0.75); p.dot(x, y, S[4], 0.9); }
+          p.beam(Math.max(tail, head - 10), 0, head, 0, 1, S[6], 1); return; }
         p.beam(tail, 0, head, 0, 5, INK, 0.75); p.beam(tail, 0, head, 0, 2.4, S[3], 0.9); p.beam(Math.max(tail, head - 14), 0, head, 0, 1, S[6], 1);
         for (let x = tail; x < head; x += 6) p.dot(x, Math.sin(x * 0.7 + t * 40) * 1.6, S[4], 0.8);
       },
@@ -317,6 +320,25 @@ export const scut = {
       draw(p) {
         const e = 0.75 + 0.25 * Math.sin(t / 0.5 * Math.PI * 2);
         p.glowLine(-11, 9, 11, -9, 4, S[4], 0.35 * e); p.beam(-11, 9, 11, -9, 2.2, INK, 0.8); p.beam(-10, 8, 10, -8, 1, S[6], e); p.dot(0, 0, PALE, e);
+      },
+    };
+  },
+};
+
+export const scross = {                                        // ฟันกากบาทปิดฉาก (ทีละเส้น): ปลายเหวี่ยงกวาดเร็ว หางจาง แล้วแตกเป็นเศษเงาตามแนว · หันตามทิศ
+  meta: { name: "Shadow cross sweep", size: [240, 60], origin: [120, 30], duration: 0.5, loop: false, fps: 30, options: { seed: 343 } },
+  create(o) {
+    const R = new Rng(seedOf(o.seed)), ps = pf(R), L = 100, SW = 0.09; let t = 0, sp = false;
+    return {
+      update(dt) { t += dt; ps.update(dt);
+        if (!sp && t >= SW + 0.05) { sp = true; for (let k = 0; k < 30; k++) { const x = R.range(-L, L); ps.spawn(k % 3 ? P.EMBER : P.SPARK, x, R.range(-1, 1), R.range(-20, 20), R.range(-30, 30) - 10, R.range(0.2, 0.45), k % 4 ? S[4] : S[6]); } } },
+      draw(p) {
+        const u = ease.outCubic(clamp(t / SW, 0, 1)), head = -L + 2 * L * u, f = clamp(1 - (t - SW - 0.02) / 0.06, 0, 1);
+        if (f > 0) { const tail = Math.max(-L, head - 2 * L * (t < SW ? 0.6 : 1));
+          p.glowLine(tail, 0, head, 0, 6, S[4], 0.35 * f); p.beam(tail, 0, head, 0, 3.4 * f + 0.4, INK, 0.85 * f); p.beam(tail + 8, 0, head, 0, 1.6 * f + 0.3, S[5], f); p.beam(Math.max(tail, head - 30), 0, head, 0, 0.8, PALE, f);
+          if (t < SW) { p.tri(head - 6, -2.5, head + 6, 0, head - 6, 2.5, PALE, 1); p.glow(head, 0, 8, S[6], 0.6); } }
+        if (t >= SW && t < SW + 0.05) p.glow(0, 0, 26, PALE, 0.5 * (1 - (t - SW) / 0.05));
+        simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
       },
     };
   },
