@@ -163,9 +163,9 @@ export const dfear = {
 
 /* ---------------- ลำไฟมังกร (หลังความหวาดกลัว): ยิงจากปากเป็นทางยาว ดุ (o.len = ยาวเป็นพิกเซล) ---------------- */
 export const dbeam = {
-  meta: { name: "Dragon king fire beam", size: [560, 170], origin: [24, 85], duration: 1.4, loop: false, fps: 30, options: { seed: 121, len: 480 } },
+  meta: { name: "Dragon king fire beam", size: [560, 230], origin: [24, 115], duration: 1.4, loop: false, fps: 30, options: { seed: 121, len: 480 } },
   create(o) {
-    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 480, 80, 520), ps = pf(R), lights = new Lights(), S = R.int(0, 999), ON = 0.8, GO = 0.22;
+    const R = new Rng(seedOf(o.seed)), L = clamp(o.len ?? 480, 80, 520), ps = pf(R), lights = new Lights(), S = R.int(0, 999), ON = 0.8, GO = 0.22, WK = 1.35;
     lights.add(0, 0, 30, WHITE, 1, 0.15); lights.add(L * 0.5, 0, L * 0.5, GLOW, 0.8, 1.1);
     for (let k = 0; k < 30; k++) { const a = R.range(-1.4, 1.4), v = R.range(150, 340); ps.spawn(P.SPARK, 4, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.12, 0.3)); }
     let t = 0;
@@ -176,30 +176,30 @@ export const dbeam = {
         if (t < ON) {
           const reach = reachAt(t);
           for (let k = 0; k < 10; k++) { const d = R.range(0.05, 1) * reach, side = R.chance(0.5) ? 1 : -1, v = R.range(30, 110);           // ไฟพลุ่งออกข้างตลอดลำ
-            ps.spawn(P.FIRE, d, R.range(-4, 4), R.range(40, 140), side * v * 0.6 - 10, R.range(0.18, 0.36), 0, R.range(3, 7) * (0.6 + 0.6 * d / L), 0, R.chance(0.05) ? PF.SMOKES : 0); }
-          for (let k = 0; k < 4; k++) { const v = R.range(380, 620), a = R.range(-0.12, 0.12); ps.spawn(P.SPARK, R.range(0, reach * 0.8), R.range(-3, 3), Math.cos(a) * v, Math.sin(a) * v, R.range(0.15, 0.35)); }
-          if (t > GO * 0.8) for (let k = 0; k < 4; k++) { const a = R.range(0, TAU), v = R.range(40, 160); ps.spawn(P.FIRE, reach, 0, Math.cos(a) * v + 30, Math.sin(a) * v * 0.7, R.range(0.25, 0.45), 0, R.range(6, 11), 0, R.chance(0.1) ? PF.SMOKES | PF.BIG : 0); }   // ระเบิดที่ปลายลำ
-          if (R.chance(dt * 40)) ps.spawn(P.EMBER, R.range(0, reach), R.range(-6, 6), R.range(-10, 40), -R.range(30, 90), R.range(0.6, 1.2), R.chance(0.5) ? GOLD : BLOOD);
+            ps.spawn(P.FIRE, d, R.range(-4, 4) * WK, R.range(40, 140), side * v * 0.6 - 10, R.range(0.18, 0.36), 0, R.range(3, 7) * WK * (0.6 + 0.6 * d / L), 0, R.chance(0.05) ? PF.SMOKES : 0); }
+          for (let k = 0; k < 4; k++) { const v = R.range(380, 620), a = R.range(-0.12, 0.12); ps.spawn(P.SPARK, R.range(0, reach * 0.8), R.range(-3, 3) * WK, Math.cos(a) * v, Math.sin(a) * v, R.range(0.15, 0.35)); }
+          if (t > GO * 0.8) for (let k = 0; k < 4; k++) { const a = R.range(0, TAU), v = R.range(40, 160); ps.spawn(P.FIRE, reach, 0, Math.cos(a) * v + 30, Math.sin(a) * v * 0.7, R.range(0.25, 0.45), 0, R.range(6, 11) * WK, 0, R.chance(0.1) ? PF.SMOKES | PF.BIG : 0); }   // ระเบิดที่ปลายลำ
+          if (R.chance(dt * 40)) ps.spawn(P.EMBER, R.range(0, reach), R.range(-6, 6) * WK, R.range(-10, 40), -R.range(30, 90), R.range(0.6, 1.2), R.chance(0.5) ? GOLD : BLOOD);
         }
       },
       draw(p) {
         const N = nz(t, S), on = t < ON ? clamp(t / 0.04, 0, 1) : clamp(1 - (t - ON) / 0.25, 0, 1), reach = reachAt(t), burn = clamp(1 - (t - ON) / 0.6, 0, 1);
-        floorLight(p, reach * 0.5, 10, reach * 0.52, 22, GLOW, 0.6 * burn);
+        floorLight(p, reach * 0.5, 10, reach * 0.52, 22 * WK, GLOW, 0.6 * burn);
         simDraw(p, ps, H, "back");
         if (on > 0 && reach > 4) {
-          p.glowLine(0, 0, reach, 0, 34, GLOW, 0.32 * on); p.glowLine(0, 0, reach, 0, 14, GOLD2, 0.3 * on);
+          p.glowLine(0, 0, reach, 0, 34 * WK, GLOW, 0.32 * on); p.glowLine(0, 0, reach, 0, 14 * WK, GOLD2, 0.3 * on);
           const seg = 6, n = Math.ceil(reach / seg);                                                 // ลำไฟ: ชั้นขอบแดงดำ → แดง → ส้ม → ทอง → แกนขาว ขอบกระเพื่อมตามสัญญาณรบกวน
           for (const [wk, c] of [[1.25, D[1]], [1, D[3]], [0.72, D[5]], [0.45, GOLD2], [0.2, WHITE]]) for (let i = 0; i < n; i++) {
-            const x0 = i * seg, x1 = Math.min(reach, x0 + seg), u = x0 / Math.max(1, reach), wob = N(7, i * 3) * 2.2 * u, w = (7 + 12 * Math.min(1, u * 4) * (1 - u * 0.25)) * on * (0.85 + 0.3 * N(11, i * 5 + 1));
+            const x0 = i * seg, x1 = Math.min(reach, x0 + seg), u = x0 / Math.max(1, reach), wob = N(7, i * 3) * 2.2 * u, w = WK * (7 + 12 * Math.min(1, u * 4) * (1 - u * 0.25)) * on * (0.85 + 0.3 * N(11, i * 5 + 1));
             p.beam(x0, wob, x1, N(7, i * 3 + 3) * 2.2 * u, w * 2 * wk, c, 1);
           }
-          for (let i = 1; i < n; i += 2) { const x = i * seg, up = (i >> 1) % 2 ? -1 : 1, h = (6 + 10 * N(5, i)) * on;     // เปลวเลียออกข้างลำ
-            flameBlade(p, x, up * 9, 0.5, up * 0.85, h * 1.3, 3, -4, N, S + i, H, LAYERS, 0.5, 1.2); }
-          solid(p, 3, 0, 5 * on, WHITE); p.glow(3, 0, 18, GOLD2, 0.6 * on);
-          if (t > GO * 0.7) { const q = 10 + 4 * N(13, 9); p.circle(reach, 0, q * on + 2, D[3]); p.circle(reach, 0, q * on, D[5]); p.circle(reach, 0, q * 0.55 * on, GOLD2); }   // ลูกไฟที่ปลายลำ
+          for (let i = 1; i < n; i += 2) { const x = i * seg, up = (i >> 1) % 2 ? -1 : 1, h = (6 + 10 * N(5, i)) * on * WK;     // เปลวเลียออกข้างลำ
+            flameBlade(p, x, up * 9 * WK, 0.5, up * 0.85, h * 1.3, 3, -4, N, S + i, H, LAYERS, 0.5, 1.2); }
+          solid(p, 3, 0, 5 * on * WK, WHITE); p.glow(3, 0, 18 * WK, GOLD2, 0.6 * on);
+          if (t > GO * 0.7) { const q = (10 + 4 * N(13, 9)) * WK; p.circle(reach, 0, q * on + 2, D[3]); p.circle(reach, 0, q * on, D[5]); p.circle(reach, 0, q * 0.55 * on, GOLD2); }   // ลูกไฟที่ปลายลำ
         }
-        for (const [dl, R0] of [[0, 10], [0.06, 18]]) { const u = (t - dl) / 0.3; if (u > 0 && u < 1) band(p, 8 + 34 * ease.outCubic(u), 0, R0 * (0.4 + 0.6 * ease.outCubic(u)), 2.2, Math.max(1, 3 * (1 - u)), 1.15 - u, RAMP); }
-        const f = t / 0.12; if (f < 1) flare(p, 4, 0, 26 * (1 - f), 1 - f, RAMP);
+        for (const [dl, R0] of [[0, 10], [0.06, 18]]) { const u = (t - dl) / 0.3; if (u > 0 && u < 1) band(p, 8 + 34 * ease.outCubic(u), 0, R0 * WK * (0.4 + 0.6 * ease.outCubic(u)), 2.2, Math.max(1, 3 * (1 - u)), 1.15 - u, RAMP); }
+        const f = t / 0.12; if (f < 1) flare(p, 4, 0, 26 * WK * (1 - f), 1 - f, RAMP);
         simDraw(p, ps, H, "front"); lights.draw(p);
       },
     };
