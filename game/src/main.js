@@ -2339,13 +2339,13 @@ act.onSkill = nm => { toast(`ปลดล็อก "${nm}" แล้ว · เ�
 // เผาป่า ถล่มภูเขา ทำลายสิ่งก่อสร้าง: ส่งเป็นคำสั่งโลก (เซิร์ฟเวอร์จำกัดความถี่ ทุกคนเห็นแผนที่เปลี่ยนเหมือนกัน)
 let burnAt = 0, crushAt = 0;
 // เผาป่าและบ้าน: ทุกท่าที่มีไฟ (ดูจากเอฟเฟกต์ไฟที่ท่าปล่อยออกมา) จดวงไหม้ไว้ แล้วส่งรวมทีเดียวทุก 0.6 วิ (วงที่ซ้อนกันรวมเป็นวงเดียว)
-// บ้านของประเทศอื่นติดไฟเฉพาะตอนสั่งบุก (act.order === "attack") · บ้านเราไม่ไหม้ · ไฟลามและคนดับไฟเป็นของ fire.js
+// บ้านไม้ของประเทศอื่นติดไฟได้ตลอด (ไม่ต้องสั่งบุก) · บ้านเราไม่ไหม้ · ไฟลามและคนดับไฟเป็นของ fire.js
 const burnQ = [];
 act.onBurn = (x, y, r) => { if (me < 0 || act.cave || !(r > 0)) return; for (const q of burnQ) if (Math.hypot(q[0] - x, q[1] - y) + r <= q[2] + 0.3) return; burnQ.push([x, y, Math.min(7, r)]); };
 const flushBurn = () => {
   const t = performance.now(); if (!burnQ.length || t - burnAt < 600) return; burnAt = t;
   const pts = burnQ.splice(0, 12).map(q => [+q[0].toFixed(1), +q[1].toFixed(1), +q[2].toFixed(1)]); if (burnQ.length > 24) burnQ.length = 24;
-  order({ type: "burn", nation: me, pts, raze: act.order === "attack" ? 1 : 0 }, () => {});
+  order({ type: "burn", nation: me, pts }, () => {});
 };
 // เอฟเฟกต์ไฟ → วงไหม้บนพื้น: [แบบ, ยกจากพื้น (ช่อง), ความยาว/รัศมี]  ("c" วงกลม · "v" กรวย · "l" แนวยาว)
 const FIRE_EV = {

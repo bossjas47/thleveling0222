@@ -1008,7 +1008,7 @@ export function command(s, cmd) {
       kill(s, p, "ถูกผู้บุกรุกสังหาร");
       return { ok: true };
     }
-    case "burn":                                     // สกิลที่มีไฟเผาป่า (ป่าไหม้เป็นทุ่งโล่ง งอกคืนเองช้า ๆ) · raze = สั่งบุกอยู่: บ้านไม้ของประเทศอื่นในวงติดไฟ (fire.js ลาม ดับ ไหม้วอด) · มังกรถล่มภูเขาเป็นที่ราบ
+    case "burn":                                     // สกิลที่มีไฟเผาป่า (ป่าไหม้เป็นทุ่งโล่ง งอกคืนเองช้า ๆ) · บ้านไม้ของประเทศอื่นในวงติดไฟ (ไม่ต้องสั่งบุก) (fire.js ลาม ดับ ไหม้วอด) · มังกรถล่มภูเขาเป็นที่ราบ
     case "crush": {
       const h = s.people.find(q => q.nation === nat.id && q.controlled && q.alive);
       if (!h) return fail("ต้องอยู่ในร่างจักรพรรดิ");
@@ -1024,7 +1024,7 @@ export function command(s, cmd) {
           tile[i] = T.GRASS; s.forestHp[i] = CFG.FOREST_HP; s.dirty.push(i); k++;
           if (!burn ? k % 5 === 1 : k % 2 === 1) s.events.push({ type: burn ? "fire" : "crush", x, y });
         }
-        if (burn && cmd.raze) for (const b of s.buildings) if (b.nation !== nat.id && isFlammable(b) && !b.fire && hyp(b.x + 0.5 - cx, b.y + 0.5 - cy) < r + 0.6 && startFire(s, b)) {
+        if (burn) for (const b of s.buildings) if (b.nation !== nat.id && isFlammable(b) && !b.fire && hyp(b.x + 0.5 - cx, b.y + 0.5 - cy) < r + 0.6 && startFire(s, b)) {
           lit++; const o = s.nations[b.nation]; if (o) news(s, o, "fire", `${fireName(b)}ถูกเผาโดยจักรพรรดิ${nat.name}!`, b.x, b.y, "ถูกเผา", "bad");
         }
       }
