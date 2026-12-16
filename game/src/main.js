@@ -121,7 +121,23 @@ const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
-const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec ? [act.cave.inst.run || act.cave.inst.arid, +p.x.toFixed(2), +p.y.toFixed(2)] : undefined, al: alPack(p), au: auPack(), ev: evTake(), wp: act.wp && act.wp.until > act.now ? act.wp.id : undefined });
+// บอสในดันปาร์ตี้: ให้คนเดียวคุมการเดินของบอส (เลขประเทศน้อยสุดที่อยู่ในห้อง) แล้วส่งตำแหน่งให้คนอื่น · เดิมต่างคนต่างเดินบอสเอง ตายแล้วเข้าใหม่เห็นบอสคนละที่
+// คนคุมบอส: ถ้ามีคนในห้องส่งตำแหน่งบอสอยู่แล้ว ตามคนนั้น (คนเพิ่งตายแล้วกลับเข้ามาไม่แย่งคุม ไม่งั้นบอสเด้งกลับจุดเกิด) · ไม่มีใครคุม = คนเลขประเทศน้อยสุดในห้องเริ่มคุม · ชนกันให้เลขน้อยกว่าคุม
+function bossCasters(rid) { return sim.people.filter(q => q.controlled && q.alive && q.nation !== me && q.rh && q.rh.cv && q.rh.cv[0] === rid && q.rh.cv.length >= 5); }
+function bossDriver(rid) {
+  const cs = bossCasters(rid);
+  if (party.drv === rid) { const lo = cs.find(q => q.nation < me); if (!lo) return me; party.drv = 0; return lo.nation; }
+  if (cs.length) return cs.reduce((a, q) => (q.nation < a.nation ? q : a)).nation;
+  let lo = me; for (const q of sim.people) if (q.controlled && q.alive && q.nation !== me && q.rh && q.rh.cv && q.rh.cv[0] === rid && q.nation < lo) lo = q.nation;
+  if (lo === me) party.drv = rid; return lo;
+}
+function bossOut() { const C = act.cave, rid = C && C.inst && C.inst.run; if (!rid || party.drv !== rid) return []; const m = act.monsters.find(q => q.inst && q.hp > 0); return m ? [+m.x.toFixed(2), +m.y.toFixed(2)] : []; }
+function bossFollow(rid, m) {
+  const d = bossDriver(rid); if (d === me) return; const q = sim.people.find(o => o.controlled && o.alive && o.nation === d), cv = q && q.rh && q.rh.cv;
+  if (!cv || cv[0] !== rid || cv.length < 5) return; const dx = cv[3] - m.x, dy = cv[4] - m.y, L = Math.hypot(dx, dy);
+  if (L > 6) { m.x = cv[3]; m.y = cv[4]; } else { m.x += dx * 0.2; m.y += dy * 0.2; }      // ไกลมาก (เพิ่งเข้าห้อง) วางทันที · ใกล้ค่อยเลื่อนตาม
+}
+const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec ? [act.cave.inst.run || act.cave.inst.arid, +p.x.toFixed(2), +p.y.toFixed(2), ...bossOut()] : undefined, al: alPack(p), au: auPack(), ev: evTake(), wp: act.wp && act.wp.until > act.now ? act.wp.id : undefined });
 // เอฟเฟกต์สกิลให้ผู้เล่นอื่นเห็น: เก็บเหตุการณ์ที่มีภาพ (ไม่รวมฟัน/โดน/ตาย) ส่งไปกับสถานะผู้กล้ารอบถัดไป · ไม่ส่งตอนอยู่ถ้ำคนเดียว
 const EV_SKIP = new Set(["hit", "slash", "poof", "levelup", "dark", "summon", "rally", "form", "dash", "dsky"]);
 let evOut = [];
@@ -1515,7 +1531,7 @@ function eventJoin() {
   if (!act.hero || act.cave) return toast("ต้องอยู่ในร่างผู้กล้านอกถ้ำ", "bad");
 
   order({ type: "runOpen", nation: me, tag: "event" }, x => { if (!x || !x.ok) return toast((x && x.error) || "เข้าอีเวนต์ไม่สำเร็จ", "bad"); if (!act.hero || act.cave) return;
-    party.pend = party.unack = 0; party.last = null; enterEvent(x.id); });
+    party.pend = party.unack = 0; party.last = null; party.drv = 0; enterEvent(x.id); });
 }
 function raidPick() {
   if (!act.hero || act.cave) return toast("ต้องอยู่ในร่างผู้กล้านอกถ้ำ", "bad");
@@ -1523,13 +1539,13 @@ function raidPick() {
   const open = openRuns().filter(r => r.tag === "raid");
   choose("เรดปาร์ตี้", `ผู้กล้า ${RAID_MIN}–7 คน บอสเลือดรวมก้อนเดียว ชนะแล้วทุกคนได้อุปกรณ์แรงค์ S เข้ากล่องของ · บทบาท: อาชีพโล่ (ตั้งโล่ = ยั่วยุดึงบอส) อาชีพรักษา (ฟื้นพลัง = รักษาทั้งทีม) สายตีทำลายผลึกโล่`, [
     ...open.map(r => ({ html: `<b>ร่วม${runName(r)} ของ${sim.nations[r.leader].name}</b><span>${r.members.length}/7 คน${r.members.length < RAID_MIN ? ` · ขาดอีก ${RAID_MIN - r.members.length}` : ""}</span>`, fn: () => joinRun(r) })),
-    ...RAIDS.map((R, i) => ({ html: `<b>เปิดเรด${R.name}</b><span>${MONSTERS[R.boss].name} · เลเวลด่าน ${R.lvl}${act.hero.lvl < R.lvl - 10 ? " · เลเวลคุณยังต่ำ" : ""}</span>`, fn: () => order({ type: "runOpen", nation: me, tag: "raid", key: i }, x => { if (!x || !x.ok) return toast((x && x.error) || "เปิดเรดไม่สำเร็จ", "bad"); party.pend = party.unack = 0; party.last = null; enterRaid(i, x.id); }) })),
+    ...RAIDS.map((R, i) => ({ html: `<b>เปิดเรด${R.name}</b><span>${MONSTERS[R.boss].name} · เลเวลด่าน ${R.lvl}${act.hero.lvl < R.lvl - 10 ? " · เลเวลคุณยังต่ำ" : ""}</span>`, fn: () => order({ type: "runOpen", nation: me, tag: "raid", key: i }, x => { if (!x || !x.ok) return toast((x && x.error) || "เปิดเรดไม่สำเร็จ", "bad"); party.pend = party.unack = 0; party.last = null; party.drv = 0; enterRaid(i, x.id); }) })),
   ], () => {});
 }
 function joinRun(r) {
   if (!act.hero || act.cave) return;
   order({ type: "runJoin", nation: me, id: r.id }, x => { if (!x.ok) return toast(x.error, "bad"); if (!act.hero || act.cave) return;
-    party.pend = party.unack = 0; party.last = null;
+    party.pend = party.unack = 0; party.last = null; party.drv = 0;
     if (r.tag === "raid") enterRaid(r.key, r.id); else if (r.tag === "event") enterEvent(r.id); else { const g = peril(sim).gates.find(g => g.id === r.key); if (g) enterGate(g, r.id); } });
 }
 /* ---------- หินมานา: ขุดในเกต (ตัวเอง ทหาร ประชาชน) แล้วขายเป็นทอง ---------- */
@@ -1710,7 +1726,7 @@ function partyAsk(tag, key, solo) {                 // ออนไลน์: �
   const had = runs(sim).find(r => !r.done && r.tag === tag && r.key === key);
   order({ type: "runOpen", nation: me, tag, key }, x => {
     if (!x || !x.ok) { toast((x && x.error) || "เข้าปาร์ตี้ไม่สำเร็จ", "bad"); return; }
-    if (!act.hero || act.cave) return; party.pend = party.unack = 0; party.last = null;
+    if (!act.hero || act.cave) return; party.pend = party.unack = 0; party.last = null; party.drv = 0;
     const g = peril(sim).gates.find(g => g.id === key); if (!g) return; enterGate(g, x.id);
     toast(had ? "เข้าห้องเดียวกับเพื่อนในเกตนี้แล้ว" : "เข้าเกตแล้ว · เพื่อนที่เข้าเกตนี้จะมาอยู่ห้องเดียวกันเอง", "good");
   });
@@ -1720,7 +1736,7 @@ function partyTick(now) {                           // ทุกเฟรมใ�
   const el = $("bParty"), box = $("raid"), C = act.cave, rid = C && C.inst && C.inst.run, run = rid ? runs(sim).find(r => r.id === rid) : null;
   const open = !C && act.hero ? openRuns().filter(r => r.leader !== me || !r.members.includes(me)) : [];
   el.style.display = open.length ? "block" : "none"; if (open.length && el._n !== open.length) { el._n = open.length; el.innerHTML = `${ic("people", 26)}<b class="bd">${open.length}</b>`; }
-  let text = "";
+  let text = ""; if (!rid) party.drv = 0;      // ออกจากห้อง/ตาย: เลิกคุมบอส กลับเข้ามาใหม่ต้องตามคนที่คุมอยู่
   if (rid && C.inst.tag === "event") {               // บอสโลก: เลือดจริงอยู่ที่เซิร์ฟเวอร์ ตัวในเครื่องห้ามตายเอง · ห้องหายเกิน 4 วินาที = พาออก
     const bm = act.monsters.find(q => q.inst); if (bm) bm.lock = run && run.done ? 0 : 1;
     if (!run) { party.miss = (party.miss || 0) + 1; if (party.miss > 240) { party.miss = 0; party.last = null; party.pend = party.unack = 0; leaveCave(act); toast("ห้องบอสโลกปิดแล้ว เข้าใหม่ได้จากเมนูผจญภัย", "bad"); return; } } else party.miss = 0;
@@ -1728,6 +1744,7 @@ function partyTick(now) {                           // ทุกเฟรมใ�
   if (run) {
     const m = act.monsters.find(q => q.inst);
     if (m) {
+      if (m.hp > 0) bossFollow(rid, m);
       const ev = run.tag === "event";
       const base = Math.round(m.base || C.inst.boss.hp), max = run.tag === "event" ? EVENT_HP : Math.round(base * partyHp(run.members.length));   // เลือดตั้งต้นตามเลเวลด่าน (เดิมใช้ค่าดิบ บอสปาร์ตี้เลยบางกว่าตอนลงคนเดียว)
       if (party.last !== null && m.hp < party.last) party.pend += party.last - m.hp; if (ev) party.pend = Math.min(EVENT_HIT * 2, party.pend);   // ดาเมจเกินที่ส่งทันถือว่าเสียเปล่า เลือดในจอจึงตรงกับเซิร์ฟเวอร์
@@ -4905,4 +4922,4 @@ function weekClaim(t, prev) {
 }
 $("bWeek").onclick = () => weekOpen();
 initAdmin({ act, sim: () => sim, net: () => net, me: () => me, DAY: CFG.DAY, full: p => { p.hp = maxHp(act, p); act.mp = SK.manaMax(act.bag, p.lvl); }, getSpeed: () => speed, setSpeed: v => { speed = v; }, toast, save: saveBag, gate: g => enterGate(g) });
-window.__game = { EX, HN, sim, cam, juice, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, gate: enterGate, duelPick, duelWatch, duelLive, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; } };
+window.__game = { EX, HN, sim, cam, juice, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, gate: enterGate, duelPick, duelWatch, duelLive, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; }, order, enterRaid, joinRun, openRuns };
