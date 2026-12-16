@@ -30,16 +30,25 @@ const curve = (x0, y0, x1, y1, bend, n = 14) => { const mx = (x0 + x1) / 2 - (y1
 
 /* ---------------- กรงเล็บราชามังกร: 3 รอยฟาดเฉียง ---------------- */
 export const dclawx = {
-  meta: { name: "Dragon king claw", size: [96, 96], origin: [48, 48], duration: 0.5, loop: false, fps: 30, options: { seed: 71, k: 0 } },
+  meta: { name: "Dragon king claw", size: [120, 120], origin: [60, 62], duration: 0.9, loop: false, fps: 30, options: { seed: 71, k: 0 } },
   create(o) {
     const R = new Rng(seedOf(o.seed)), ps = pf(R), s = (o.k ?? 0) % 2 ? -1 : 1, lights = new Lights();
     lights.add(4, 0, 34, GLOW, 0.8, 0.25);
     for (let k = 0; k < 22; k++) { const a = R.range(-0.9, 0.9), v = R.range(80, 220); ps.spawn(P.SPARK, R.range(-4, 10), R.range(-12, 12), Math.cos(a) * v, Math.sin(a) * v, R.range(0.12, 0.35)); }
     for (let k = 0; k < 6; k++) ps.spawn(P.EMBER, R.range(0, 12), R.range(-14, 14), R.range(20, 70), R.range(-60, -10), R.range(0.4, 0.7), H[3]);
     const marks = [-11, 0, 11].map((d, i) => curve(-12 + d * 0.85, (-26 - d * 0.52) * s, 16 + d * 0.85, (24 - d * 0.52) * s, 0.2 * s, 16).map(([x, y]) => [x + (i === 1 ? 4 : 0), y]));
+    // ละอองตามรอยเล็บ: จุดบนรอยที่ถูกฟันผ่านแล้วพ่นเปลวเล็ก ประกาย และฝุ่นทองลอยขึ้น
+    const done = marks.map(() => 0);
+    const spray = (m, i, j) => { const [x, y] = m[j], [x2, y2] = m[Math.min(m.length - 1, j + 1)], l = Math.hypot(x2 - x, y2 - y) || 1, nx = -(y2 - y) / l, ny = (x2 - x) / l, sd = R.chance(0.5) ? 1 : -1;
+      if (R.chance(0.7)) ps.spawn(P.FIRE, x, y, nx * sd * R.range(10, 40) + 20, ny * sd * R.range(10, 40) - 20, R.range(0.18, 0.32), 0, R.range(1.5, 3.2), 0, R.chance(0.08) ? PF.SMOKES : 0);
+      if (R.chance(0.8)) { const v = R.range(60, 160); ps.spawn(P.SPARK, x, y, nx * sd * v + 40, ny * sd * v, R.range(0.1, 0.28)); }
+      ps.spawn(P.MOTE, x + R.range(-1, 1), y, R.range(-8, 14), -R.range(12, 40), R.range(0.45, 0.8), R.chance(0.6) ? GOLD2 : D[4], 1, R.range(0.05, 0.25));
+      if (R.chance(0.35)) ps.spawn(P.EMBER, x, y, R.range(-10, 30), -R.range(20, 60), R.range(0.5, 0.8), R.chance(0.5) ? GOLD : BLOOD); };
     let t = 0;
     return {
-      update(dt) { t += dt; ps.update(dt); lights.update(dt); },
+      update(dt) { t += dt; ps.update(dt); lights.update(dt);
+        const rev = clamp(t / 0.08, 0, 1);
+        marks.forEach((m, i) => { const n = Math.round((m.length - 1) * clamp(rev * 1.3 - i * 0.12, 0, 1)); for (; done[i] < n; done[i]++) spray(m, i, done[i]); }); },
       draw(p) {
         const rev = clamp(t / 0.08, 0, 1), k = 1 - clamp((t - 0.06) / 0.36, 0, 1);
         if (k > 0) { p.glowLine(-8, -20 * s, 16, 20 * s, 20, GLOW, 0.35 * k); marks.forEach((m, i) => gash(p, m, i === 1 ? 7.5 : 6, k, clamp(rev * 1.3 - i * 0.12, 0, 1))); }
