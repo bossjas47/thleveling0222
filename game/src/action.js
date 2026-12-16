@@ -2687,7 +2687,7 @@ export function update(a, dt, input) {
   }
   if (a.now - a.razeAt > 1) { a.razeAt = a.now; for (const id in a.razeAcc) { const b = a.sim.buildings[+id]; if (b && b.type !== "gone" && a.onRaze) a.onRaze(b, a.razeAcc[id]); } a.razeAcc = {}; }
   a.spawnIn -= dt;
-  if (a.spawnIn <= 0) { const cap = p.lvl <= 2 ? 4 : p.lvl <= 5 ? 6 : 10; a.spawnIn = 0.4; if (a.monsters.length < cap) spawn(a); }   // ผู้กล้าเลเวลต้นเจอฝูงเล็กกว่า ไม่โดนรุม
+  if (a.spawnIn <= 0) { const cap = p.lvl <= 2 ? 4 : p.lvl <= 5 ? 6 : 10; a.spawnIn = 0.4; if (a.monsters.filter(m => !m.pvp).length < cap) spawn(a); }   // ผู้กล้าเลเวลต้นเจอฝูงเล็กกว่า ไม่โดนรุม
   const van = a.buff.vanish > 0;
   const smart = a.smart, grK = smart ? Math.pow(0.5, dt / GR_HALF) : 1; a.pkH = 0;     // เขตลึก: ความแค้นจางลงครึ่งทุก GR_HALF วิ · pkH = ลำดับในฝูงที่ไล่เรา
   for (let i = a.monsters.length - 1; i >= 0; i--) {

@@ -218,7 +218,7 @@ const CAST = {
   },
   sstab(a, K, c) {                                      // ก้าวเงาสังหาร: โผล่หลังเป้าแล้วแทง คริแน่นอน · ฆ่าได้ท่านี้พักเสร็จทันที · ไม่มีศัตรูรอบตัว: ก้าวผ่านเงาประชาชนกลับเมือง
     const S = SHADOW.stab, p = c.p, t = c.tgt && dist(c.tgt, p) < S.r ? c.tgt : foesBy(a, p, S.r)[0];
-    if (!t) { if (!(a.homeArm > a.now)) { a.homeArm = a.now + 2; return c.fail("ไม่มีศัตรูในระยะ · กดอีกครั้งเพื่อก้าวเงากลับเมือง"); } a.homeArm = 0; const r = K.shadeHome(a); if (r === true) return; return c.fail(r || "ไม่มีศัตรูในระยะ"); }   // กลับเมืองต้องกดซ้ำใน 2 วิ กันกดพลาด
+    if (!t) { if (foesBy(a, p, 18).length) return c.fail("ไม่มีศัตรูในระยะ"); if (!(a.homeArm > a.now)) { a.homeArm = a.now + 2; return c.fail("ไม่มีศัตรูในระยะ · กดอีกครั้งเพื่อก้าวเงากลับเมือง"); } a.homeArm = 0; const r = K.shadeHome(a); if (r === true) return; return c.fail(r || "ไม่มีศัตรูในระยะ"); }   // กลับเมืองต้องกดซ้ำใน 2 วิ กันกดพลาด
     const d = dist(t, p) || 1, ux = (t.x - p.x) / d, uy = (t.y - p.y) / d, ox = p.x, oy = p.y; c.ev("ssink", ox, oy, 1);
     let x = t.x + ux * 1, y = t.y + uy * 1; if (!K.walkable(a, x, y)) { x = t.x - ux * 0.8; y = t.y - uy * 0.8; } if (K.walkable(a, x, y)) { p.x = x; p.y = y; } if (a.onWarp) a.onWarp();
     a.events.push({ type: "srun", x: ox, y: oy, size: 1, ang: Math.atan2(p.y - oy, p.x - ox), o: { len: Math.hypot(p.x - ox, p.y - oy) * 16, fast: 1 } }); c.ev("semerge", p.x, p.y, 1);

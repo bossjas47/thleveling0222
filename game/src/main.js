@@ -135,7 +135,7 @@ function partyAura() {
 function alPack(p) {
   if (!act.allies.length || (act.cave && !(act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec))) return undefined;
   return act.allies.filter(u => u.hp > 0 && MONSTERS[u.kind]).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 24)
-    .map(u => [+u.x.toFixed(1), +u.y.toFixed(1), u.kind, Math.round(Math.max(0, u.hp) / (u.max || 1) * 100), u.tint === "shadow" || u.sum === "shadow" ? 1 : 0]);
+    .map(u => [+u.x.toFixed(1), +u.y.toFixed(1), u.kind, Math.round(Math.max(0, u.hp) / (u.max || 1) * 100), u.tint === "shadow" || u.sum === "shadow" ? 1 : 0, u.id]);
 }
 // กองทัพของผู้เล่นอื่น (ตัวแทนภาพ ตามตำแหน่งที่เครื่องเขาส่งมา) · rid = ถ้ำปาร์ตี้ที่เราอยู่ (ไม่มี = โลก)
 function remoteArmy(ents, rid, visF) {
@@ -4649,6 +4649,7 @@ function duelMsg(m) {
 act.onDuelLose = () => { if (net && duel) net.duel({ type: "duelEnd", id: duel.id }); };
 const rhCave = p => !!(p.rh && (p.rh.ic || p.rh.cv));       // ผู้เล่นคนนั้นอยู่ในถ้ำ (ic) หรือดันเจี้ยนปาร์ตี้ (cv)
 const pvpFx = m => { for (let i = 0; i < (m.brk || 0); i++) breakBone(act); if (m.kb) shove(act, m.kb[0], m.kb[1]); if (m.ice) iceSlow(act); if (m.tomb) tombHit(act, m.tomb[0], m.tomb[1], m.tomb[2], m.tomb[3]); if (m.cut) tombCut(act, m.cut); if (m.roar) roarStun(act, m.roar[0], m.roar[1], m.roar[2], 1.5); };      // ผลพิเศษจากสกิลของผู้เล่นอื่น
+const alDmg = pid => { const al = []; for (const m of act.monsters) if (m.pva && m.pvp === pid && m.pvpDmg > 0 && al.length < 24) { al.push([m.pva, Math.round(m.pvpDmg)]); m.pvpDmg = 0; } return al.length ? al : undefined; };   // ดาเมจที่ทหารอัญเชิญของผู้เล่นนั้นโดน (ส่งไปพร้อมกัน)
 function syncRivals() {
   const h = act.hero, now = performance.now();
   if (act.cave) {
@@ -4664,16 +4665,26 @@ function syncRivals() {
   if (duel) { net.duel({ type: "duelEnd", id: duel.id }); duel = null; }      // หลุดออกจากสนามกลางคัน: ถือว่ายอมแพ้
   for (const p of sim.people) {
     if (!p.controlled || !p.alive || p.nation === me || !p.cls || !p.rh || rhCave(p) || allied(sim, me, p.nation)) continue;
-    let m = act.monsters.find(q => q.pvp === p.id);
+    let m = act.monsters.find(q => q.pvp === p.id && !q.pva);
     if (!m && Math.hypot(p.x - h.x, p.y - h.y) < 24) { m = { id: 100000 + p.id, kind: "rival", lvl: p.lvl, x: p.x, y: p.y, hp: 1, max: 1, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pvp: p.id }; act.monsters.push(m); }
     if (m) { m.x = p.x; m.y = p.y; m.max = p.rh.max || 100; m.hp = Math.max(1, p.rh.hp || 1); }
+    if (Array.isArray(p.rh.al)) for (const e of p.rh.al) {        // ทหารอัญเชิญของผู้เล่นศัตรู: เป้าที่ตีได้ ดาเมจส่งไปให้เครื่องเจ้าของตัดสิน
+      if (!(e[5] > 0) || !MONSTERS[e[2]] || Math.hypot(e[0] - h.x, e[1] - h.y) > 24) continue;
+      let u = act.monsters.find(q => q.pvp === p.id && q.pva === e[5]);
+      if (!u) { u = { id: 300000 + p.id * 1000 + (e[5] % 1000), kind: e[2], lvl: p.lvl, x: e[0], y: e[1], hp: 1, max: 1, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pvp: p.id, pva: e[5] }; act.monsters.push(u); }
+      u.x = e[0]; u.y = e[1]; u.seen = now; u.max = Math.max(50, Math.round((p.rh.max || 100) * 0.5)); u.hp = Math.max(1, Math.round(u.max * (e[3] || 1) / 100));   // เลือดตัวแทน: ครึ่งหนึ่งของเจ้าของ × % ที่ส่งมา (ใช้คิดเพดานดาเมจ)
+    }
   }
   for (let i = act.monsters.length - 1; i >= 0; i--) {
     const m = act.monsters[i]; if (!m.pvp) continue;
     const p = sim.people.find(q => q.id === m.pvp);
     if (!p || !p.alive || !p.controlled || rhCave(p) || allied(sim, me, p.nation) || Math.hypot(p.x - h.x, p.y - h.y) > 30) { act.monsters.splice(i, 1); continue; }
-    if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut || m.pvpRoar) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined, roar: m.pvpRoar || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = m.pvpRoar = null; }
+    if (m.pva) { if (now - m.seen > 600 || Math.hypot(m.x - h.x, m.y - h.y) > 30) act.monsters.splice(i, 1); continue; }     // ตัวที่หายจากรายการ (ตาย/ไกล) ลบทิ้ง · ส่งดาเมจรวมทีหลัง
+    if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut || m.pvpRoar || act.monsters.some(q => q.pva && q.pvp === p.id && q.pvpDmg > 0)) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { al: alDmg(p.id), brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined, roar: m.pvpRoar || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = m.pvpRoar = null; }
   }
+  if (now - pvpAt > 120) for (const m0 of act.monsters) if (m0.pva && m0.pvpDmg > 0 && !act.monsters.some(q => q.pvp === m0.pvp && !q.pva)) {   // เจ้าของอยู่นอกระยะ (ไม่มีร่างให้ตี): ส่งแต่ดาเมจทหาร
+    pvpAt = now; net.pvp(m0.pvp, 0, { al: alDmg(m0.pvp) }); break; }
+
 }
 function startNet(room, name, pin) {
   const beastAt = new Map();
@@ -4704,7 +4715,9 @@ function startNet(room, name, pin) {
     down(text) { toast(text); },
     pvp(m) {                                       // ถูกผู้เล่นอื่นตี: ไม่รับตอนเราอยู่ในถ้ำ หรือคนตีอยู่ไกลเกินจริง
       if (m.duel) { if (duel && duel.id === m.duel && act.cave && performance.now() >= duel.t0) { strike(act, m.dmg, m.by); pvpFx(m); } return; }
-      const h = act.hero; if (!h || act.cave || (Number.isFinite(m.x) && Number.isFinite(m.y) && Math.hypot(m.x - h.x, m.y - h.y) > 18)) return;
+      const h = act.hero; if (!h || act.cave || (Number.isFinite(m.x) && Number.isFinite(m.y) && Math.hypot(m.x - h.x, m.y - h.y) > (m.al ? 40 : 18))) return;
+      if (Array.isArray(m.al)) for (const [id, d] of m.al) { const u = act.allies.find(q => q.id === id && q.hp > 0); if (u) { u.hp -= d; u.flash = 0.14; act.texts.push({ x: u.x, y: u.y - 0.8, text: String(d), color: "#ffb0a0", t: 0, big: 1 }); } }   // ทหารอัญเชิญของเราโดนผู้เล่นศัตรูตี
+      if (!(m.dmg > 0)) return;
       strike(act, m.dmg, m.by); pvpFx(m); const now = performance.now(); if (act.hero && now - pvpWarnAt > 8000) { pvpWarnAt = now; toast(`โดน${m.by}โจมตี!`, "bad"); }
     },
     chat(m) { chatLog.push(m); if (chatLog.length > 80) chatLog.shift(); if (!(sheetOpen && tab === "news" && sub === "chat")) toast(`${m.name}: ${m.text}`); sfx("click"); },

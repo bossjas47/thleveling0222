@@ -237,7 +237,7 @@ export class World extends DurableObject {
     for (const k of ["fx", "fy"]) if (num(h[k])) o[k] = clamp(h[k], -1, 1);
     o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0; if (h.fm === 1 || h.fm === 2) o.fm = h.fm;   // ร่างแปลง: 1 อสูร 2 มังกร
     if (typeof h.wc === "string" && Object.hasOwn(CLASSES, h.wc)) o.wc = h.wc;      // อาวุธรองที่สลับถืออยู่ (ให้เพื่อนเห็น ไม่เปลี่ยนอาชีพของร่าง)
-    if (Array.isArray(h.al)) o.al = h.al.slice(0, 24).filter(e => Array.isArray(e) && num(e[0]) && num(e[1]) && typeof e[2] === "string").map(e => [clamp(e[0], 0, 4096), clamp(e[1], 0, 4096), e[2].slice(0, 16), clamp(Math.round(Number(e[3]) || 0), 0, 100), e[4] ? 1 : 0]);   // กองทัพติดตามตัว ให้คนอื่นเห็น
+    if (Array.isArray(h.al)) o.al = h.al.slice(0, 24).filter(e => Array.isArray(e) && num(e[0]) && num(e[1]) && typeof e[2] === "string").map(e => [clamp(e[0], 0, 4096), clamp(e[1], 0, 4096), e[2].slice(0, 16), clamp(Math.round(Number(e[3]) || 0), 0, 100), e[4] ? 1 : 0, clamp(Math.floor(Number(e[5]) || 0), 0, 1e9)]);   // กองทัพติดตามตัว ให้คนอื่นเห็น
     if (Array.isArray(h.au) && h.au.length === 2) o.au = [clamp(Math.floor(Number(h.au[0]) || 0), 0, 2), clamp(Math.floor(Number(h.au[1]) || 0), 0, 2)];   // ออร่าปาร์ตี้จากแผนภูมิวิญญาณ
     if (Array.isArray(h.cv) && h.cv.length === 3 && h.cv.every(num)) o.cv = [Math.floor(h.cv[0]), clamp(h.cv[1], 0, 84), clamp(h.cv[2], 0, 84)];      // ตำแหน่งในถ้ำของปาร์ตี้ ให้เพื่อนเห็นกัน
     o.ic = h.ic ? 1 : 0; c.cave = !!h.ic;           // อยู่ในถ้ำ/ดันเจี้ยน: ตีกับคนบนโลกไม่ได้ทั้งสองทาง (เครื่องรุ่นเก่าไม่ส่งมา = ถือว่าอยู่บนโลก)
@@ -441,10 +441,11 @@ export class World extends DurableObject {
         const me = c.nation >= 0 && !c.cave && this.heroOf(c.nation); if (!me) return;     // คนตีอยู่ในถ้ำ: พิกัดในถ้ำไม่ใช่พิกัดโลก ตีคนข้างนอกไม่ได้
         const p = this.sim.people.find(q => q.id === m.to && q.controlled && q.alive), now = Date.now();
         if (!p || p.nation === c.nation || allied(this.sim, c.nation, p.nation)) return;
-        const far = Math.hypot(me.x - p.x, me.y - p.y); if (far > (roar ? 36 : 16) || now - (c.pvpAt || 0) < 60) return;   // คำรามราชามังกรไปได้ไกลถึง 35 ช่อง (ไกลเกิน 16 ได้แค่สตั้น ไม่มีดาเมจ)   // ต้องอยู่ใกล้กันจริง และไม่ส่งรัวเกินไป
+        const al = Array.isArray(m.al) && m.al.length ? m.al.slice(0, 24).filter(e => Array.isArray(e) && Number.isFinite(e[0]) && Number.isFinite(e[1])).map(e => [Math.floor(e[0]), clamp(Math.round(e[1]), 0, 3 * (60 + 30 * (me.lvl || 1)))]) : undefined;   // ดาเมจที่ทหารอัญเชิญของเป้าโดน
+        const far = Math.hypot(me.x - p.x, me.y - p.y); if (far > (roar ? 36 : al ? 40 : 16) || now - (c.pvpAt || 0) < 60) return;   // คำรามราชามังกรไปได้ไกลถึง 35 ช่อง (ไกลเกิน 16 ได้แค่สตั้น ไม่มีดาเมจ)   // ต้องอยู่ใกล้กันจริง และไม่ส่งรัวเกินไป
         for (const oc of this.conns.values()) if (oc.nation === p.nation && oc.cave) return;   // เป้าอยู่ในถ้ำ: ไม่โดน
-        c.pvpAt = now; const dmg = far > 16 ? 1 : clamp(Number(m.dmg) || 0, 1, 60 + 30 * (me.lvl || 1)); if (tomb) tomb[3] = Math.min(tomb[3], 3 * (60 + 30 * (me.lvl || 1)));
-        for (const [o, oc] of this.conns) if (oc.nation === p.nation) this.send(o, { type: "pvp", dmg, brk, kb, ice, tomb, cut, roar, by: c.name, x: +me.x.toFixed(1), y: +me.y.toFixed(1) });
+        c.pvpAt = now; const dmg = al && !(Number(m.dmg) > 0) ? 0 : far > 16 ? 1 : clamp(Number(m.dmg) || 0, 1, 60 + 30 * (me.lvl || 1)); if (tomb) tomb[3] = Math.min(tomb[3], 3 * (60 + 30 * (me.lvl || 1)));
+        for (const [o, oc] of this.conns) if (oc.nation === p.nation) this.send(o, { type: "pvp", dmg, brk, kb, ice, tomb, cut, roar, al, by: c.name, x: +me.x.toFixed(1), y: +me.y.toFixed(1) });
         return;
       }
       case "save": {                                 // กระเป๋าและกองทัพของผู้เล่น เก็บไว้ให้ตอนกลับมา
