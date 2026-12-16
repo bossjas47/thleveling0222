@@ -1205,6 +1205,16 @@ function drawSwordFx() {
   const pl = act.ss && act.ss.pl; if (pl && act.hero) put(fxl.loop("planted"), pl.x, pl.y + 0.15);
   let pz = null; for (const m of act.monsters) if (m.hp > 0 && m.pzT > act.now) { pz = pz || fxl.loop("para"); put(pz, m.x, m.y); }
   for (const u of act.allies) if (u.sbT > act.now && !u.dead) put(fxl.loop("sbuff"), u.x, u.y);   // ทหารที่ได้บัฟสลับวิญญาณ: ไฟวิญญาณม่วง
+  if (act.buff.legion > 0) {                                                                     // บัญชาทัพมรณะ: ตรามรณะเหนือเป้า · รอยควันวิญญาณ + ไฟตาของทหารที่บุก
+    const T = act.legT; if (T && T.hp > 0) put(fxl.loop("lmark"), T.x, T.y - mHeadT(T) - 0.1);
+    const tn = performance.now();
+    for (const u of act.allies) { if (u.dead || !(u.spB && u.spB.t > act.now)) { legTrail.delete(u.id); continue; }
+      let tr = legTrail.get(u.id); if (!tr) legTrail.set(u.id, tr = []);
+      const lp = tr[tr.length - 1]; if (!lp || Math.hypot(u.x - lp.x, u.y - lp.y) > 0.25) { tr.push({ x: u.x, y: u.y, t: tn }); if (tr.length > 8) tr.shift(); }
+      for (const q of tr) { const age = (tn - q.t) / 450; if (age >= 1) continue; const r = (0.18 + 0.22 * age) * s, x = cam.x + q.x * s, y = cam.y + (q.y - 0.35) * s;
+        ctx.fillStyle = `rgba(26,14,40,${0.55 * (1 - age)})`; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); ctx.fillStyle = `rgba(142,70,222,${0.35 * (1 - age)})`; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.45, 0, 6.283); ctx.fill(); }
+      put(fxl.loop("lfury"), u.x, u.y - mHeadT(u) * 0.8); }
+  } else if (legTrail.size) legTrail.clear();
   for (const m of act.monsters) if (m.hp > 0) { if (m.kbT > act.now && m.bleed > 0) put(fxl.loop("kburn"), m.x, m.y); if (m.fearT > act.now) put(fxl.loop("kfear"), m.x, m.y); }   // ไฟมังกร / กลัวมังกร
   if (act.ss && act.ss.kw >= 80) put(fxl.loop("kaura"), act.hero.x, act.hero.y);
   for (const m of act.monsters) if (m.hp > 0) { if (m.abT > act.now && m.bleed > 0) put(fxl.loop("aburn"), m.x, m.y); if (m.amT > act.now && m.am > 0) put(fxl.loop("amark" + Math.min(5, m.am)), m.x, m.y); }   // เพลิงทำลาย / ตราทำลาย (เขี้ยวอันทาเรส)   // โทสะมังกรใกล้เต็ม
@@ -1222,6 +1232,8 @@ function drawTombs() {
   for (const u of act.allies) if (u.tomb > now) { const d = MONSTERS[u.kind] || {}; put(u.x, u.y, Math.min(2.6, Math.max(0.9, (d.scale || 1) * (u.sc || 1))), pr(u), Math.sin(now * 40 + u.id) * (Math.sin(now * 3 + u.id) > 0.6 ? 2 : 0), u.id, u.tombS); }
   const h = act.hero; if (h && act.tomb > now) put(h.x, h.y, 1.05, pr({ tomb: act.tomb, tombMax: act.tombMax }), act.tombSh > now ? (Math.random() - 0.5) * 6 : 0, 7, act.tombS);
 }
+const legTrail = new Map();
+const mHeadT = m => { const def = MONSTERS[m.kind] || {}, A = def.art === "dragon" ? DRAGON_ART : hart.monsters[def.art || m.kind] || hart.monsters.golem; return A.h / 16 * (def.scale || 1) * (m.gen !== undefined ? 0.9 : 1) * (m.sc || 1); };   // ความสูงสไปรต์ (ช่อง)
 function drawMonster(m, ally) {
   if (m.pyl) return drawPylon(m);
   if (m.still) return drawStill(m);
@@ -4380,7 +4392,8 @@ function frameBody(now) {
     for (const e of act.events) fxl.spawn(e.type, e.x, e.y, e.type === "slash" ? (e.size || 1.7) * 0.3 : e.type === "hit" ? 0.4 : e.type === "levelup" ? 0.8 : (e.size || 1) * 0.55, ANGLED.has(e.type) ? e.ang || 0 : 0, e.o || null);
     for (const e of act.events) burnFrom(e);
     if (act.events.some(e => e.type === "rhslam")) { juice.quake(0.45); hitStop(0.07); }
-    if (act.events.some(e => e.type === "sboom")) juice.quake(0.35);   // หัตถ์ราชันทุ่ม: จอสั่น + หยุดภาพแวบ
+    if (act.events.some(e => e.type === "sboom")) juice.quake(0.35);
+    if (act.events.some(e => e.type === "lroar")) juice.quake(0.4);   // หัตถ์ราชันทุ่ม: จอสั่น + หยุดภาพแวบ
     for (const e of act.events) if (e.type === "dsky") { const g = act.hero || e; skyFx = { x: g.x, y: g.y, a0: e.ang || 0, spin: e.o.spin || 0, on: e.o.on || 3, len: Math.min(60, (e.o.len || 320) * 3 / 16), t: 0, nx: 0 }; juice.quake(0.9); skyZoom = true; }
     flushBurn(); flushRaze();
     act.events.length = 0;

@@ -3,7 +3,7 @@
 //   sspear  = หอกไฟวิญญาณพุ่งทะลุแนว (หันตามทิศ, o.len พิกเซล)
 //   rhgrab  = กรงเล็บโครงกระดูกผุดจากรอยแยกใต้เป้า กำแล้วยกขึ้น · rhslam = ทุ่มลงพื้น (กระแทก 0.45 วิหลังคว้า)
 //   sboom/sarrive/slink/sbuff = สลับวิญญาณ: ระเบิดจุดเดิม · เงาโผล่จุดใหม่ · เส้นเชื่อม · ไฟวิญญาณบนทหารที่ได้บัฟ
-//   lroar   = คลื่นคำสั่งบุกสีม่วงแผ่จากตัว (บัญชาทัพ · ตัวเกมขยาย size เท่า)
+//   lroar/lmark/lfury = บัญชาทัพ: คลื่นคำรามควันดำ · ตรามรณะเหนือเป้า · ไฟตาทหารที่บุก (+ slink lite ชี้เป้า)
 //   realm   = อาณาเขตราชันมรณะบนพื้น วงรูนหมุน ไฟวิญญาณลุกขอบวง (o.r พิกเซล, o.t วินาที · size 3)
 //   realmend = อาณาเขตยุบตัวเข้ากลางแล้วระเบิด
 // ไฟและควันใช้สูตร fire ของ pixelfx (ดัดแปลงจากเอฟเฟกต์โอเพนซอร์ส MIT ของ Hugo Duprez / Sprite Fusion)
@@ -234,16 +234,16 @@ const TEAL = [hex("#0c2a2e"), hex("#1f6a6a"), hex("#48c8c0"), hex("#b8fff4")];
 export const slink = {
   meta: { name: "Soul swap link", size: [720, 60], origin: [20, 30], duration: 0.5, loop: false, fps: 30, options: { seed: 211, len: 200 } },
   create(o) {
-    const L = clamp(o.len || 200, 16, 680), R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0;
+    const lite = !!o.lite, L = clamp(o.len || 200, 16, 680), R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0;
     const orb = (p, x, cs, dir) => { for (let k = 6; k > 0; k--) p.disc(x - dir * k * 4, Math.sin(k + t * 30) * 0.8, 3.2 - k * 0.4, cs[1], 0.35 * (1 - k / 7)); p.glow(x, 0, 14, cs[2], 0.55); p.circle(x, 0, 4, cs[1], 1); p.circle(x, 0, 2.8, cs[2], 1); p.circle(x - dir * 0.6, -0.6, 1.4, cs[3], 1); };
     return {
-      update(dt) { t += dt; ps.update(dt); if (t < 0.25) for (let k = 0; k < 3; k++) ps.spawn(P.EMBER, R.range(0, L), R.range(-3, 3), R.range(-6, 6), -R.range(10, 40), R.range(0.25, 0.5), R.chance(0.5) ? LILAC : S[5]); },
+      update(dt) { t += dt; ps.update(dt); if (t < 0.25) for (let k = 0; k < (lite ? 1 : 3); k++) ps.spawn(P.EMBER, R.range(0, L), R.range(-3, 3), R.range(-6, 6), -R.range(10, 40), R.range(0.25, 0.5), R.chance(0.5) ? LILAC : S[5]); },
       draw(p) {
-        const a = clamp(1 - (t - 0.12) / 0.3, 0, 1), w = 1 + 3 * clamp(1 - t / 0.2, 0, 1);
+        const a = clamp(1 - (t - 0.12) / 0.3, 0, 1) * (lite ? clamp(t / 0.08, 0, 1) : 1), w = (lite ? 0.4 : 1) + (lite ? 1.2 : 3) * clamp(1 - t / 0.2, 0, 1);
         if (a > 0) { p.beam(0, 0, L, 0, w + 3, S[2], a * 0.5); p.beam(0, 0, L, 0, w, S[5], a * 0.8); p.beam(0, 0, L, 0, Math.max(0.8, w * 0.35), PALE, a); }
         for (let x = 0; x < L; x += 9) { const j = noise(x * 0.2 + t * 20, 5) * 6 - 3; p.dot(x, j, S[6], a * 0.8); }   // ไฟวิญญาณสั่นตามเส้น
         const u = ease.inOutQuad(clamp(t / 0.3, 0, 1)), ov = clamp(1 - (t - 0.3) / 0.12, 0, 1);
-        if (ov > 0) { orb(p, L * u, [S[0], S[4], S[6], PALE], 1); orb(p, L * (1 - u), TEAL, -1); }
+        if (ov > 0 && !lite) { orb(p, L * u, [S[0], S[4], S[6], PALE], 1); orb(p, L * (1 - u), TEAL, -1); }
         simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
       },
     };
@@ -266,11 +266,63 @@ export const sbuff = {
   },
 };
 
+// บัญชาทัพ: ราชันคำราม คลื่นควันดำไฟวิญญาณหนาแผ่ออก รัศมีแสงพุ่ง หัวกะโหลกควันใหญ่ลอยเหนือตัว (ตัวเกมขยาย size 2, o.r พิกเซล)
 export const lroar = {
-  meta: { name: "Legion command wave", size: [300, 300], origin: [150, 150], duration: 1.1, loop: false, fps: 30, options: { seed: 211, r: 130 } },
-  draw(p, t, o) {
-    const RR = clamp(o.r ?? 130, 40, 145);
-    for (const [dl, th, kk] of [[0, 2, 1.1], [0.1, 1.5, 0.9], [0.22, 1, 0.75]]) { const u = (t - dl) / 0.8; if (u > 0 && u < 1) band(p, 0, 0, 8 + (RR - 8) * ease.outCubic(u), 0.8, th, kk - u * 0.6, [S[3], S[5], S[7]]); }
+  meta: { name: "Legion command roar", size: [300, 300], origin: [150, 170], duration: 1.3, loop: false, fps: 30, options: { seed: 211, r: 130 } },
+  create(o) {
+    const RR = clamp(o.r ?? 130, 40, 140), R = new Rng(seedOf(o.seed)), ps = pf(R); let t = 0;
+    const puffs = Array.from({ length: 64 }, (_, i) => ({ a: i / 64 * TAU + R.range(-0.05, 0.05), k: R.range(0.8, 1.06), s: R.range(6, 11), c: R.chance(0.35), d: R.range(0, 0.12) }));
+    const rays = Array.from({ length: 10 }, (_, i) => ({ a: i / 10 * TAU + R.range(-0.15, 0.15), l: R.range(0.22, 0.4) }));
+    for (let k = 0; k < 30; k++) ps.spawn(P.EMBER, R.range(-14, 14), R.range(-30, 0), R.range(-20, 20), -R.range(40, 100), R.range(0.5, 1), R.chance(0.5) ? LILAC : S[5]);
+    return {
+      update(dt) { t += dt; ps.update(dt); },
+      draw(p) {
+        const u = ease.outCubic(clamp(t / 0.7, 0, 1)), fade = clamp(1 - (t - 0.45) / 0.65, 0, 1), r = 10 + (RR - 10) * u;
+        for (const y of rays) { const ru = clamp(t / 0.25, 0, 1), ra = clamp(1 - t / 0.5, 0, 1); if (ra > 0) { const ex = Math.cos(y.a) * RR * y.l * ru, ey = -14 + Math.sin(y.a) * RR * y.l * ru * 0.8; p.beam(0, -14, ex, ey, 3.5 * ra, S[4], ra * 0.6); p.beam(0, -14, ex, ey, 1.4 * ra, S[7], ra * 0.8); } }   // รัศมีแสงพุ่ง
+        for (const q of puffs) { const uq = ease.outCubic(clamp((t - q.d) / 0.7, 0, 1)), rq = 10 + (RR - 10) * uq, x = Math.cos(q.a) * rq * q.k, y = Math.sin(q.a) * rq * q.k * 0.8, sz = q.s * (0.5 + 0.7 * uq);   // กำแพงควันดำขอบไฟวิญญาณ
+          p.disc(x, y, sz, q.c ? hex("#241634") : SMK, 0.6 * fade); if (q.c) p.disc(x - Math.cos(q.a) * sz * 0.3, y - sz * 0.4, sz * 0.4, S[4], 0.45 * fade); }
+        band(p, 0, 0, r * 0.97, 0.8, Math.max(1, 4 * (1 - u)), fade * 1.1, RAMP);
+        if (t > 0.08) { const u2 = ease.outCubic(clamp((t - 0.08) / 0.7, 0, 1)); band(p, 0, 0, 8 + (RR * 0.7 - 8) * u2, 0.8, Math.max(1, 2.5 * (1 - u2)), (1 - u2) * fade, RAMP); }
+        const f = t / 0.14; if (f < 1) { flare(p, 0, -16, 34 * (1 - f), 1 - f, RAMP); p.glow(0, -16, 50, S[6], 0.5 * (1 - f)); }
+        const sa = clamp(t / 0.15, 0, 1) * clamp(1 - (t - 0.7) / 0.5, 0, 1), sy = -50 - 18 * ease.outCubic(clamp(t / 1.2, 0, 1));   // หัวกะโหลกควันใหญ่
+        if (sa > 0) { p.disc(0, sy + 4, 18, SMK, 0.5 * sa); skull(p, 0, sy, sa, 3.4); }
+        simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
+      },
+    };
+  },
+};
+// ตรามรณะบนเป้าหมายของทัพ (ลูป): วงรูนหมุน หัวกะโหลกกลาง ลูกศรชี้ลง
+export const lmark = {
+  meta: { name: "Legion death mark", size: [48, 48], origin: [24, 40], duration: 1.2, loop: true, fps: 20, options: { seed: 215 } },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = t / 1.2 * TAU, bob = Math.sin(ph) * 1.2, cy = -20 + bob;
+        p.glow(0, cy, 16, S[5], 0.35);
+        p.ring(0, cy, 11, 1.4, S[2], 0.9); p.ring(0, cy, 10, 0.9, S[5], 1);
+        for (let k = 0; k < 6; k++) { const an = k / 6 * TAU + ph; p.rect(Math.cos(an) * 10 - 1, cy + Math.sin(an) * 10 - 1, 2, 2, LILAC, 1); }
+        skull(p, 0, cy - 0.5, 1, 1.15);
+        p.tri(-3, cy + 13, 3, cy + 13, 0, cy + 17, S[6], 0.9 + 0.1 * Math.sin(ph * 2));
+      },
+    };
+  },
+};
+// ทหารที่กำลังบุก (ลูป): ไฟวิญญาณม่วงลุกโชนที่ระดับตา สะบัดไปข้างหลัง (วางที่หัวทหาร)
+export const lfury = {
+  meta: { name: "Legion fury eyes", size: [32, 28], origin: [16, 18], duration: 0.6, loop: true, fps: 20, options: { seed: 217 } },
+  create() {
+    let t = 0;
+    return {
+      update(dt) { t += dt; },
+      draw(p) {
+        const ph = t / 0.6 * TAU;
+        p.glow(0, 0, 10, S[5], 0.45);
+        for (const s of [-1, 1]) { const x = s * 2.5, h = 7 + Math.sin(ph * 2 + s) * 2;
+          p.tri(x - 1.6, 0.8, x + 1.6, 0.8, x + Math.sin(ph + s) * 1.5, -h, S[4], 0.9); p.tri(x - 0.8, 0.8, x + 0.8, 0.8, x + Math.sin(ph + s) * 1, -h * 0.55, S[6], 1); p.dot(x, 0, PALE, 1); }
+      },
+    };
   },
 };
 

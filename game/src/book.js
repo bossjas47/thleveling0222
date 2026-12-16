@@ -95,7 +95,8 @@ const CAST = {
     const S = K.NECRO.legion, p = c.p, t = c.tgt || a.monsters.filter(m => m.hp > 0 && !m.pyl && dist(m, p) < S.r).sort((x, y) => dist(x, p) - dist(y, p))[0]; if (!t) return c.fail("ไม่มีเป้าหมาย");
     const us = a.allies.filter(u => undead(u) && dist(u, p) < S.r); if (!us.length) return c.fail("ไม่มีทหารวิญญาณในระยะ 20 ช่อง");
     a.buff.legion = S.t; for (const u of us) { u.tm = t; u.rt = S.t; u.spB = { k: 1 + S.k, t: a.now + S.t }; }
-    a.events.push({ type: "lroar", x: p.x, y: p.y, size: 2, o: { r: 145 } }); K.say(a, p.x, p.y - 2.6, "บุก!", "#c9a8ff");
+    a.legT = t; for (const u of us.slice(0, 14)) { const dx = t.x - u.x, dy = t.y - u.y; a.events.push({ type: "slink", x: u.x, y: u.y - 0.5, size: 1, ang: Math.atan2(dy, dx), o: { len: Math.hypot(dx, dy) * 16, lite: 1 } }); }   // เส้นวิญญาณชี้เป้าจากทหารแต่ละตัว
+    a.events.push({ type: "lroar", x: p.x, y: p.y, size: 2, o: { r: 140 } }); K.say(a, p.x, p.y - 2.6, "บุก!", "#c9a8ff");
   },
   deathrealm(a, K, c) {                                 // อาณาจักรราชันมรณะ: เขต 15 ช่อง 15 วิ · แม่ทัพวิญญาณ 3 ตน · หมดเวลายุบตัวระเบิด
     const S = K.NECRO.realm, p = c.p, mh = K.maxHp(a, p), pw = K.power(a, p);
