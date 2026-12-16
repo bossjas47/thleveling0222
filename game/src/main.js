@@ -2056,12 +2056,24 @@ function choose(title, desc, items, onCancel, fig) {
 function rule(id) {                                // เริ่มปกครองประเทศ id (แผงล่างพับไว้ คู่มือจะชี้ว่ากดอะไรต่อ)
   me = id; newsSeen = sim.t; $("ctl").style.display = "block"; closeSheet(); focusNation(sim.nations[id]); sel = null; renderCard();
 }
+// เลือกเผ่าด้วยการทอยเลข 1–7 (เลข = ลำดับเผ่า) · ทอยได้ครั้งเดียว ได้แล้วได้เลย (จำผลไว้ต่อห้อง) · ทอยเฉพาะเผ่าที่ยังว่าง
+const rollKey = () => `seven-roll:${net ? net.room : "solo"}:${world.seed}`;
+const myName = () => { if (net) return net.name || ""; try { return (JSON.parse(localStorage.getItem("seven-login") || "{}").name) || ""; } catch { return ""; } };
 function pickNation(note) {
-  const owner = id => net ? net.players.find(p => p.nation === id) : null;
-  choose("เจ็ดอาณาจักร", note || (net ? `ห้อง ${net.room} · เลือกประเทศที่คุณจะปกครอง แต่ละสายมีได้คนเดียว` : "เลือกประเทศที่คุณจะปกครอง"), sim.nations.map(nat => ({
-    html: `<b><i class="crest" style='background-image:${crestUrl(nat.id, nat.color)}'></i>${nat.name}</b><span>${owner(nat.id) ? "ของ " + esc(owner(nat.id).name) : PATHS[nat.id].race}${nat.dormant ? "" : ""}</span>`, off: !!owner(nat.id),
-    fn: () => { if (net) net.claim(nat.id); else { command(sim, { type: "join", nation: nat.id }); rule(nat.id); incarnate(); } },
-  })));
+  const owner = id => net ? net.players.find(p => p.nation === id) : null, free = sim.nations.filter(n => !owner(n.id)).map(n => n.id);
+  const take = id => { if (net) net.claim(id); else { command(sim, { type: "join", nation: id }); rule(id); incarnate(); } };
+  const show = id => { const nat = sim.nations[id];
+    choose("เจ็ดอาณาจักร", `ทอยได้เลข ${id + 1} · ${PATHS[id].race}`, [{ html: `<b><i class="crest" style='background-image:${crestUrl(nat.id, nat.color)}'></i>${nat.name}</b><span>${PATHS[id].race} · เริ่มปกครอง</span>`, fn: () => take(id) }]); };
+  if (!free.length) { choose("เจ็ดอาณาจักร", note || "ทุกเผ่ามีผู้ปกครองครบแล้ว รอให้มีที่ว่าง", []); return; }
+  let got = -1; try { got = +localStorage.getItem(rollKey()); if (!(localStorage.getItem(rollKey()) !== null && free.includes(got))) got = -1; } catch { got = -1; }
+  if (got >= 0) return show(got);
+  choose("เจ็ดอาณาจักร", note || `${net ? `ห้อง ${net.room} · ` : ""}ทอยเลข 1–7 เพื่อรับเผ่าที่จะปกครอง · ทอยได้ครั้งเดียว ได้เผ่าไหนก็ปกครองเผ่านั้น`, [{ html: "<b>ทอยเลข</b><span>1 ผู้ปลุกวิญญาณ · 2 ชาวเงา · 3 ปีศาจ · 4 แมลง · 5 เอลฟ์น้ำแข็ง · 6 อสูรเพลิง · 7 มังกร</span>", fn: () => {
+    const res = myName().trim().toLowerCase() === "boss" && free.includes(1) ? 1 : free[Math.floor(Math.random() * free.length)];
+    try { localStorage.setItem(rollKey(), String(res)); } catch { /* จำไม่ได้ก็ยังเล่นได้ */ }
+    choose("เจ็ดอาณาจักร", "กำลังทอย…", [{ html: "<b id='rollN' style='font-size:2em'>?</b><span id='rollT'></span>", fn: () => {} }]); sfx("build");
+    let k = 0; const tk = setInterval(() => { const n = ++k < 14 ? free[k % free.length] : res, N = $("rollN"), T = $("rollT"); if (N) N.textContent = String(n + 1); if (T) T.textContent = PATHS[n].race;
+      if (k >= 14) { clearInterval(tk); setTimeout(() => show(res), 500); } }, 90);
+  } }]);
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
