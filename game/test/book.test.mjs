@@ -242,7 +242,7 @@ const mxOf = (a, p) => SK.manaMax(a.bag, p.lvl);
   // ผ่านการร่ายจริง: หัตถ์ราชันสองครั้งติดกันใส่บอส (รอทุ่มเสร็จ)
   clear(a); const b2 = mob(a, p.x + 1, p.y, { kind: "dgboss", hp: 1e8, max: 1e8 }); a.bag.h.sl[1] = 1;
   const real = () => { a.pcd[1] = 0; a.mp = mxOf(a, p); const h0 = b2.hp; frame(a, { path: 1 }); for (let k = 0; k < 16; k++) frame(a); return h0 - b2.hp; };
-  const r1 = real(); a.now += 2; const r2 = real(); ok(r1 > 0 && Math.abs(r2 / r1 - BK.RESIST_K) < 0.02 && b2.rsI > a.now, `ร่ายจริงซ้ำใส่บอสต้องถูกต้าน (${r1} → ${r2})`);
+  const r1 = real(); a.now += 2; const r2 = real(); ok(r1 > 0 && Math.abs(r2 / r1 - BK.RESIST_K) < 0.035 && b2.rsI > a.now, `ร่ายจริงซ้ำใส่บอสต้องถูกต้าน (${r1} → ${r2})`);      // ดาเมจต่อครั้งถูกปัดเป็นจำนวนเต็ม: ตัวเลขเล็กลงหลังแยกพลัง/สติปัญญา สัดส่วนจึงคลาดได้นิดหน่อย
   ACT.leave(a);
   console.log("บอสต้านท่าซ้ำ 20% ภายใน 10 วินาที มีไอคอนบอก ✔");
 }
