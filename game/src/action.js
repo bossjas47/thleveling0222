@@ -166,12 +166,13 @@ export const DG_BOSS_DMG = 0.7;   // บอสในดันทุกแบบ 
 export const gateXpK = L => (L <= 20 ? 0.5 : L >= 40 ? 0.2 : 0.5 - 0.3 * (L - 20) / 20);      // XP มอนธรรมดาในเกต: 50% ช่วงต้น ลดเหลือ 20% ตั้งแต่เลเวล 40 (เกตรอบเดียวขึ้นราว 2–3 เลเวล ไม่ใช่ 6–10)
 export const GATE_XP = 0.7;        // มอนธรรมดาในเกตให้ XP และทอง 70% (เกตมีมอนเป็นร้อยตัว ไม่งั้นเคลียร์รอบเดียวขึ้น 2–4 เลเวล) · บอสเกตไม่ลด
 export const MOB_XP = 1.96;      // ประสบการณ์จากมอนทั่วไป ×1.4
-export const WBOSS_XP = 3;       // บอสโลกในแมพ (อสูรบรรพกาล): ทุกคนที่ร่วมตีได้ XP เท่ากับ 3 เลเวลเต็ม
+export const WBOSS_XP = 1.5, WBOSS_SHARE = 0.03;       // บอสโลกในแมพ (อสูรบรรพกาล): คนที่ร่วมตีได้ XP เท่ากับ 1.5 เลเวลเต็ม · ทำดาเมจไม่ถึง 3% ของเลือดบอสได้ครึ่งเดียว
+const wbK = m => ((m.mine || 0) >= (m.max || 1) * WBOSS_SHARE ? 1 : 0.5);
 export const BOSS_XP = 0.6, EVENT_XP = 0.3, EVENT_XP_DMG = 1e7;
 function bossXp(a, p, m, xp, bossy) {
   const need = xpNeed(p.lvl), I = a.cave && a.cave.inst;
   if (m.inst && I && I.tag === "event") { const R = a.sim.realm && a.sim.realm.runs, run = R && R.find(r => r.id === I.run), mine = (run && run.by && run.by[p.nation]) || 0; return Math.max(1, Math.round(need * EVENT_XP * Math.min(1, mine / EVENT_XP_DMG))); }
-  if (m.kind === "wboss" && m.beast && m.beast.world && m.beast.dg === undefined && !m.beast.gate) return need * WBOSS_XP;   // บอสโลกในแมพ: ได้ 3 เลเวลเต็ม
+  if (m.kind === "wboss" && m.beast && m.beast.world && m.beast.dg === undefined && !m.beast.gate) return Math.round(need * WBOSS_XP * wbK(m));   // บอสโลกในแมพ: 1.5 เลเวลเต็ม (ช่วยน้อยได้ครึ่ง)
   if (m.inst && I && I.tag === "gate") return Math.round(need * (p.lvl <= 30 ? 1.5 : 1) * (I.red ? 2 : 1) * (I.mis ? 1.5 : 1) * (I.sp ? 1.5 : 1) * (I.inner ? 1.5 : 1));      // บอสเกต: 1 เลเวลเต็ม (ช่วงต้น 1.5) · แดง ×2 · วัดพลาด ×1.5 · S+ ×1.5 · ดันซ้อน ×1.5            // บอสเกต: ได้ XP เท่ากับ 2 เลเวลเต็มของผู้กล้า (เดิม 1 เลเวล) (ให้เป็นหน่วย XP)
   return bossy ? Math.min(xp, Math.round(need * BOSS_XP)) : xp;
 }
@@ -2743,7 +2744,7 @@ export function update(a, dt, input) {
     const b = m.beast;
     if (b && (b.gone || b.hp <= 0) && m.hp > 0) m.hp = 0;                    // ชาวบ้านปราบไปแล้ว
     if (b && b.world && b.hp < m.hp) { const d0 = m.hp - b.hp; m.hp -= d0; if (m.rep !== undefined) m.rep -= d0; }     // บอสโลก: คนอื่นตีไปแล้วเท่าไร ตามให้ตรง
-    if (b && b.world && m.hp <= 0 && !m.xpd && m.mine > 0 && m.kind === "wboss" && b.dg === undefined && !b.gate) { const x = xpNeed(p.lvl) * WBOSS_XP; m.xpd = 1; p.xp += x; say(a, p.x, p.y - 2.2, `ร่วมปราบบอสโลก +${x} ประสบการณ์`, "#9fe08a", 2); }   // คนอื่นปิดบอส: เราที่ร่วมตีก็ได้ XP เท่ากัน
+    if (b && b.world && m.hp <= 0 && !m.xpd && m.mine > 0 && m.kind === "wboss" && b.dg === undefined && !b.gate) { const x = Math.round(xpNeed(p.lvl) * WBOSS_XP * wbK(m)); m.xpd = 1; p.xp += x; say(a, p.x, p.y - 2.2, `ร่วมปราบบอสโลก +${x} ประสบการณ์`, "#9fe08a", 2); }   // คนอื่นปิดบอส: เราที่ร่วมตีก็ได้ XP เท่ากัน
     const credit = () => { const d0 = b.hp - Math.max(0, m.hp); if (d0 > 0) { b.hit[p.nation] = (b.hit[p.nation] || 0) + d0; b.hp -= d0; } b.hold = a.sim.t + 3; };   // เล่นคนเดียว: นับความเสียหายที่เราทำกับบอสโลก
     if (m.hp <= 0 || heroD > 34 && !a.cave) { if (m.gd && m.hp <= 0) { if (a.onGuard) a.onGuard(m.gd); } if (b) { b.wrapped = false; if (m.hp <= 0) { b.dead = a.now + 5; b.deadRe = a.now + 1.5; if (a.onBeast) a.onBeast(b, m, true); else if (b.world) { credit(); b.hp = 0; b.gone = true; } else { b.hp = 0; b.gone = true; } } } a.monsters.splice(i, 1); continue; }
     if (b) {
