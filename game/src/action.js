@@ -410,7 +410,7 @@ function hunSkill(a, u, tm, p) {
 export const minersOut = a => a.allies.filter(u => u.miner && u.hp > 0);
 // เรียกประชาชนกลับ / ออกจากเกต: หินที่คนเป็นถืออยู่เข้ากอง pend
 export function minersHome(a) { let c = 0; for (let i = a.allies.length - 1; i >= 0; i--) { const u = a.allies[i]; if (!u.miner) continue; c += u.carry || 0; a.allies.splice(i, 1); } if (a.cave && a.cave.ore) a.cave.ore.pend += c; return c; }
-export function leaveCave(a) { a.seq.length = 0;
+export function leaveCave(a) { a.seq.length = 0; a.dim = null;
   const c = a.cave; if (!c) return;
   huntersHome(a);
   if (c.ore) { minersHome(a); if (a.onOre) a.onOre(c.inst, c.ore.pend); c.ore.pend = 0; } a.mineOrd = null; a.mining = 0;
@@ -420,7 +420,7 @@ export function leaveCave(a) { a.seq.length = 0;
   for (const m of a.monsters) if (m.beast) m.beast.wrapped = false;
   a.monsters.length = 0; a.shots.length = 0; a.zones.length = 0; a.hazards.length = 0; a.corpses.length = 0; a.cave = null; a.trial = null;
 }
-export function leave(a) { if (a.bag) a.bag.dw = 0; if (a.hero && a.wcls) a.hero.cls = a.base; a.wcls = a.base = a.ctx = null; a.seq.length = 0; if (a.cave) leaveCave(a); a.hero = null; a.texts.length = 0; a.allies.length = 0; a.zones.length = 0; a.hazards.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
+export function leave(a) { if (a.bag) a.bag.dw = 0; if (a.hero && a.wcls) a.hero.cls = a.base; a.wcls = a.base = a.ctx = null; a.seq.length = 0; if (a.cave) leaveCave(a); a.hero = null; a.texts.length = 0; a.allies.length = 0; a.zones.length = 0; a.dim = null; a.hazards.length = 0; for (const m of a.monsters) if (m.beast) m.beast.wrapped = false; a.monsters.length = 0; a.shots.length = 0; }
 
 function walkable(a, x, y, hero) {
   const w = a.cave || a.sim.world, n = w.n;
@@ -658,6 +658,7 @@ export function hit(a, m, dmg, kx, ky) {
   dmg = Math.max(1, Math.round(dmg * (0.9 + a.rand() * 0.2) * (p && !m.pvp ? raceK(p.nation, p.lvl) : 1)));
   if (a.iceF > a.now && !a.byAlly && p) { dmg = Math.round(dmg * BERG.atk); if (!a.proc && !a.zt) dmg += Math.round(maxHp(a, p) * BERG.hp); }      // ยืนบนพื้นน้ำแข็งของตัวเอง
   if (m.tomb > a.now && !a.byAlly && !a.tombHit) { dmg = Math.round(dmg * TOMB.hitK); if (!(m.tombCutT > a.now)) { m.tombCutT = a.now + TOMB.cutGap; m.tomb = Math.max(a.now + 0.05, m.tomb - TOMB.cut); if (m.pvp) m.pvpCut = (m.pvpCut || 0) + 1; } }      // ตีตัวที่อยู่ในโลงน้ำแข็ง: แรงขึ้นแต่โลงหลุดเร็วขึ้น
+  if (a.dim && !a.byAlly && !a.zt && a.dim.ids.includes(m.id)) dmg = Math.round(dmg * (1 + DIM.hero));      // ตีศัตรูที่ติดในมิติน้ำแข็ง
   if (a.rbPow && a.rbPow.t > a.now && !a.byAlly) dmg = Math.round(dmg * a.rbPow.k); else if (a.byAlly && a.rbAlly > a.now) dmg = Math.round(dmg * 1.2);      // หินรูนบอส: สัตย์โลหิต/บัลลังก์โลหิต · คำรามบรรพกาล
   const hm = M(a, p); let crit = a.rand() < (a.buff.hunt > 0 ? 0.5 : 0.1) + hm.crit; if (crit) dmg = Math.round(dmg * hm.critMul);
   const me0 = !a.byAlly && !a.proc && !m.pvp;
@@ -1018,6 +1019,26 @@ export const RING = { range: 10, front: 4, r: 3.5, cast: 0.3, dmg: 2.2, fz: 1 };
 // mob/sum/pl/boss = เวลาติด (มอน/ลูกน้องที่ถูกเสก/ผู้เล่น/บอส) · ผู้เล่นกดปุ่มรัวดิ้นหลุดได้ครั้งละ mash วิ (ติดอย่างน้อย min) · ลูกน้องตัวเก่งหลุดเร็วกว่า (gen)
 // ผู้ร่ายตีโลง: แรงขึ้น hitK แต่โลงหลุดเร็วขึ้น cut วิ (ไม่เกินครั้งละ cutGap วิ ตีรัวก็ไม่หลุดทันที) · หมดเวลาโลงแตก ดาเมจ end × (สัดส่วนเวลาที่ติดจริง) และ brk โอกาสกระดูกหัก
 export const TOMB = { range: 14, r: 12, cast: 0.6, mob: 8, sum: 15, gen: 7.5, pl: 6, boss: 2.5, min: 2, mash: 0.3, cut: 0.5, cutGap: 0.5, hitK: 1.5, tick: 0.5, dot: 0.01, bossDot: 0.25, end: 3, brk: 0.25 };
+// มิติน้ำแข็ง (อัลติน้ำแข็ง): ดึงศัตรูในวงเข้ามิติ ออกไม่ได้ ช้าลงเรื่อย ๆ จนแข็งตัว เสียเลือดต่อเนื่อง · เราตีในมิติแรงขึ้น · หมดเวลามิติแตกระเบิด
+export const DIM = { range: 14, r: 12, t: 10, cast: 0.7, slow0: 0.3, slow1: 0.85, tick: 0.5, dot: 0.25, hero: 0.3, end: 4, frz: 1.5, bossFrz: 0.5 };
+function dimTick(a, z, dt) {
+  if (z.cast > 0) {
+    z.cast -= dt; if (z.cast > 0) return;
+    for (const m of a.monsters) if (m.hp > 0 && !m.pvp && !m.pyl && Math.hypot(m.x - z.x, m.y - z.y) < z.r) z.ids.push(m.id);
+    z.life = DIM.t; a.dim = z; a.events.push({ type: "dimopen", x: z.x, y: z.y, size: 1.5, o: { r: z.r * 16 / 1.5, t: DIM.t } }); return;
+  }
+  const q = Math.min(1, Math.max(0, 1 - z.life / DIM.t)), sl = DIM.slow0 + (DIM.slow1 - DIM.slow0) * q, tk = (z.tick -= dt) <= 0; if (tk) z.tick = DIM.tick;
+  for (let k = z.ids.length - 1; k >= 0; k--) {
+    const m = a.monsters.find(o => o.id === z.ids[k]); if (!m || !(m.hp > 0)) { z.ids.splice(k, 1); continue; }
+    const dx = m.x - z.x, dy = m.y - z.y, d = Math.hypot(dx, dy), lim = z.r - 0.6; if (d > lim) { m.x = z.x + dx / d * lim; m.y = z.y + dy / d * lim; m.kx = m.ky = 0; }   // ผนังมิติ: ออกไม่ได้
+    m.dimS = bossy(m) ? sl * 0.5 : sl; m.dimT = a.now + 0.2;
+    if (tk) hit(a, m, z.pw * DIM.dot, 0, 0);
+  }
+  if (z.life <= 0) {                                   // มิติแตก: ระเบิดน้ำแข็งใส่ทุกตัวที่ติดอยู่ แล้วแช่แข็ง
+    for (const id of z.ids) { const m = a.monsters.find(o => o.id === id); if (!m || !(m.hp > 0)) continue; hit(a, m, z.pw * DIM.end, 0, 0); if (m.hp > 0) { m.frozen = 0; freeze(m, bossy(m) ? DIM.bossFrz : DIM.frz); } }
+    a.events.push({ type: "dimbreak", x: z.x, y: z.y, size: 1.5, o: { r: z.r * 16 / 1.5 } }); if (a.dim === z) a.dim = null;
+  }
+}
 function tombTick(a, z, dt) {
   if (z.cast > 0) {
     z.cast -= dt; if (z.cast > 0) return;
@@ -1420,6 +1441,11 @@ function pathSkill(a, i, sk0) {
       const t2 = nearest(a, BERG.range) || tgt, zx = t2 ? t2.x : p.x + fx * BERG.front, zy = t2 ? t2.y : p.y + fy * BERG.front;
       a.zones.push({ type: "berg", x: zx, y: zy, r: BERG.r, life: BERG.fall + BERG.life, max: BERG.fall + BERG.life, dps: 0, tick: 0, fall: BERG.fall, pw: base });
       a.events.push({ type: "berg", x: zx, y: zy, size: BERG.r }); break; }
+    case "icedim": {                                  // มิติน้ำแข็ง: ลงที่ศัตรูใกล้สุดในระยะ 14 ช่อง (ไม่มีเป้า = หน้าตัว 6 ช่อง) วงรัศมี 12 ช่อง
+      if (a.dim) { const k = a.zones.indexOf(a.dim); if (k >= 0) a.zones.splice(k, 1); a.dim = null; }
+      const t2 = nearest(a, DIM.range) || tgt, zx = t2 ? t2.x : p.x + fx * 6, zy = t2 ? t2.y : p.y + fy * 6;
+      a.zones.push({ type: "dim", x: zx, y: zy, r: DIM.r * rk, life: DIM.cast + DIM.t, max: DIM.cast + DIM.t, dps: 0, tick: 0, cast: DIM.cast, pw: base, ids: [] });
+      a.events.push({ type: "dimcast", x: zx, y: zy, size: 1.5, o: { r: DIM.r * rk * 16 / 1.5 } }); say(a, p.x, p.y - 2.8, "มิติน้ำแข็ง!", "#bfeaff"); break; }
     case "icetomb": {                                 // โลงน้ำแข็งนิรันดร์: ลงที่เป้าในระยะ 14 ช่อง (ไม่มีเป้า = หน้าตัว 6 ช่อง) วงกว้าง 24 ช่อง
       const t2 = nearest(a, TOMB.range) || tgt, zx = t2 ? t2.x : p.x + fx * 6, zy = t2 ? t2.y : p.y + fy * 6;
       a.zones.push({ type: "tomb", x: zx, y: zy, r: TOMB.r, life: TOMB.cast + 1, max: TOMB.cast + TOMB.sum + 1, dps: 0, tick: 0, cast: TOMB.cast, pw: base, ids: [] });
@@ -2314,7 +2340,7 @@ function elfAI(a, m, p, dt, tu, tx, ty, d) {
   const lord = m.lord !== undefined && a.monsters.find(o => o.id === m.lord && o.hp > 0);
   if (lord && m.kind === "iceelf" && m.healT <= 0 && lord.hp < lord.max * 0.6 && Math.hypot(lord.x - m.x, lord.y - m.y) < 9) { m.healT = 12; const hp = Math.round(lord.max * 0.04); lord.hp = Math.min(lord.max, lord.hp + hp); say(a, lord.x, lord.y - 3, `+${hp} รักษาจักรพรรดิ!`, "#9fe8ff"); a.events.push({ type: "heal", x: lord.x, y: lord.y, size: 1.4 }); }
   if (m.wind > 0) return false;
-  const dx = tx - m.x, dy = ty - m.y, L = d || 0.01, spd = MONSTERS[m.kind].speed * (m.slow > 0 ? 0.5 : 1) * (m.legB ? SHARD.leg : 1) * (m.iceS > a.now ? BERG.slow : 1);
+  const dx = tx - m.x, dy = ty - m.y, L = d || 0.01, spd = MONSTERS[m.kind].speed * (m.slow > 0 ? 0.5 : 1) * (m.legB ? SHARD.leg : 1) * (m.iceS > a.now ? BERG.slow : 1) * (m.dimT > a.now ? 1 - m.dimS : 1);
   if (d < 2.2 && m.dodgeT <= 0) { m.dodgeT = 4; moveBy(a, m, -dx / L * 2.6, -dy / L * 2.6); a.events.push({ type: "frost", x: m.x, y: m.y, size: 0.6 }); say(a, m.x, m.y - 1.8, "หลบ!", "#bfeaff"); return true; }
   if (d > SIGHT + 6) return false;
   const an = Math.atan2(-dy, -dx) + ((m.id % 3) - 1) * 0.9, want = 5, gx = tx + Math.cos(an) * want - m.x, gy = ty + Math.sin(an) * want - m.y, gl = Math.hypot(gx, gy);
@@ -2518,6 +2544,7 @@ export function update(a, dt, input) {
   for (let i = a.zones.length - 1; i >= 0; i--) {
     const z = a.zones[i]; z.life -= dt; z.tick -= dt; a.ctx = z.cx || null; a.zt = true; reveal(a, z.x, z.y, z.r, 2);      // วงพลังทุกชนิดเผยตัวมอนล่องหนที่อยู่ในวง
     if (z.type === "tomb") { tombTick(a, z, dt); if (!a.hero) return; if (z.life <= 0) a.zones.splice(i, 1); continue; }
+    if (z.type === "dim") { dimTick(a, z, dt); a.ctx = null; a.zt = false; if (!a.hero) return; if (z.life <= 0 && !(z.cast > 0)) a.zones.splice(i, 1); continue; }
     if (z.type === "berg") { bergTick(a, z, dt); a.ctx = null; a.zt = false; if (!a.hero) return; if (z.life <= 0) a.zones.splice(i, 1); continue; }
     if (z.bz && BK.zone(a, K, z, dt)) { a.ctx = null; a.zt = false; a.zones.splice(i, 1); continue; }   // วงของตำราเผ่า (book.js)
     if (z.tick <= 0) {
@@ -2726,7 +2753,7 @@ export function update(a, dt, input) {
       if (!(m.evT > a.now)) { m.evT = a.now + 0.25; if (dodgeFrom(a, m, p) && a.rand() < DODGE_P) { m.ev = 0.3; m.evT = a.now + DODGE_CD; if (a.texts.length < 30) say(a, m.x, m.y - 1.6, "หลบ!", "#d8e0ff"); } }
     }
     if (!m.fled && !m.elite && !b && !m.inst && m.kind === "goblin" && m.hp < m.max * 0.25) { m.fled = 1; m.fear = 1.6; say(a, m.x, m.y - 1.2, "หนี!", "#c8d0a0"); }      // ก็อบลินเลือดน้อยถอยไปตั้งหลัก
-    const spd = def.speed * (m.elite ? 1.15 : 1) * (m.slow > 0 ? 0.5 : 1) * (m.legB ? SHARD.leg : 1) * (m.iceS > a.now ? BERG.slow : 1) * ((m.kind === "wolf" || m.kind === "hound") && d > 2 && d < 5 ? 1.45 : 1) * (m.fast ? 1.3 : 1);      // หมาป่าพุ่งเข้าใส่ตอนระยะกลาง
+    const spd = def.speed * (m.elite ? 1.15 : 1) * (m.slow > 0 ? 0.5 : 1) * (m.legB ? SHARD.leg : 1) * (m.iceS > a.now ? BERG.slow : 1) * (m.dimT > a.now ? 1 - m.dimS : 1) * ((m.kind === "wolf" || m.kind === "hound") && d > 2 && d < 5 ? 1.45 : 1) * (m.fast ? 1.3 : 1);      // หมาป่าพุ่งเข้าใส่ตอนระยะกลาง
     if (m.alert > 0) m.alert -= dt; if (m.slow > 0) m.slow -= dt;      // ช้าลงและตื่นตัวหมดเวลาได้จริง (เดิมอยู่หลังคอมเมนต์ เลยช้าถาวร)
     if (m.fear > 0) { m.fear -= dt; moveBy(a, m, -dx / d * spd * dt, -dy / d * spd * dt, !b); m.dirX = dx < 0 ? 1 : -1; continue; }
     if (blind && !(m.wind > 0)) { wanderM(a, m, def, dt); continue; }

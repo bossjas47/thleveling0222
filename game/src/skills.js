@@ -142,7 +142,7 @@ const T_CAT = { soulspear: "blast", rhand: "control", soulswap: "support", legio
   hunt: "buff", frenzy: "buff", thorns: "buff", scales: "buff", domain: "buff", bridge: "buff", guard: "buff",
   howl: "control", roar: "control", parasite: "control", heal: "support",
   bonearmor: "support", debt: "control", soulchain: "control", bonerush: "buff", debtnight: "buff", veil: "control", pin: "control", devour: "support", twin: "buff", recall: "support",   // ตำราเผ่า (รอบ 3)
-  icering: "blast", icewall: "control", snowstep: "control", frostarmor: "buff", iceage: "control", icetomb: "control", ancient: "summon",   // เอลฟ์น้ำแข็ง (ทุบผลึก = วง)
+  icering: "blast", icewall: "control", snowstep: "control", frostarmor: "buff", iceage: "control", icetomb: "control", icedim: "control", ancient: "summon",   // เอลฟ์น้ำแข็ง (ทุบผลึก = วง)
   dsclaw: "control", firewall: "control", bellows: "support", brand: "control", lavaform: "buff", fprison: "control", dfear: "control",   // อสูรเพลิง (รอบ 3) · หอก ห่าหอก ฝนเพลิง มังกรเพลิง = สกิลโจมตี
   prey: "control", leap: "control", herb: "support", packhowl: "buff", wolfking: "summon", bloodmoon: "buff", chitin: "buff", hiveswap: "support", queen: "summon" };
 export const catOf = type => T_CAT[type] || "blast";

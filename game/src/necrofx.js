@@ -338,7 +338,7 @@ function miniHand(p, x, y, u, al) {
 }
 // อาณาเขตราชันมรณะ: เปิดตัวด้วยแสงวาบ คลื่นควันดำ วงรูนหนาเรืองแสง · ข้างในมืดแบบม่านความตาย หมอกดำลอยต่ำ · ขอบเป็นกำแพงไฟวิญญาณ · มือโครงกระดูกโผล่เป็นระยะ
 export const realm = {
-  meta: { name: "Death monarch realm", size: [360, 300], origin: [180, 160], duration: 15.6, loop: false, fps: 20, options: { seed: 221, r: 160, t: 15 } },
+  meta: { name: "Death monarch realm", size: [360, 300], origin: [180, 160], duration: 40, loop: false, fps: 20, options: { seed: 221, r: 160, t: 15 } },
   create(o) {
     const R = new Rng(seedOf(o.seed)), RR = clamp(o.r ?? 160, 20, 172), T = clamp(o.t ?? 15, 1, 30), ps = pf(R); let t = 0, acc = 0, hacc = 0;
     const puffs = Array.from({ length: 70 }, (_, i) => ({ a: i / 70 * TAU + R.range(-0.04, 0.04), k: R.range(0.85, 1.05), s: R.range(7, 13), c: R.chance(0.35), d: R.range(0, 0.1) }));
@@ -348,13 +348,13 @@ export const realm = {
     return {
       update(dt) {
         t += dt; ps.update(dt);
-        if (t < T) { acc += dt * 70; while (acc >= 1) { acc--; const a = R.range(0, TAU), x = Math.cos(a) * RR, y = Math.sin(a) * RR * 0.8;      // ไฟวิญญาณลุกจากขอบ วิญญาณลอยจากข้างใน
+        if (t < T + 3) { acc += dt * 70; while (acc >= 1) { acc--; const a = R.range(0, TAU), x = Math.cos(a) * RR, y = Math.sin(a) * RR * 0.8;      // ไฟวิญญาณลุกจากขอบ วิญญาณลอยจากข้างใน
           ps.spawn(P.FIRE, x, y, R.range(-6, 6), -R.range(35, 70), R.range(0.35, 0.7), 0, R.range(2.5, 5)); if (R.chance(0.3)) { const r2 = R.range(0, RR * 0.85); ps.spawn(P.EMBER, Math.cos(a) * r2, Math.sin(a) * r2 * 0.8, 0, -R.range(10, 25), R.range(0.8, 1.4), R.chance(0.5) ? LILAC : S[5]); } }
           if (t > 0.8) { hacc += dt * 2.5; while (hacc >= 1) { hacc--; const a = R.range(0, TAU), r2 = Math.sqrt(R.next()) * RR * 0.82; hands.push({ x: Math.cos(a) * r2, y: Math.sin(a) * r2 * 0.8, t0: t, d: R.range(0.9, 1.4) }); } } }
         for (let i = hands.length - 1; i >= 0; i--) if (t - hands[i].t0 > hands[i].d) hands.splice(i, 1);
       },
       draw(p) {
-        const on = clamp(t / 0.3, 0, 1) * (t < T ? 1 : clamp(1 - (t - T) / 0.4, 0, 1)), grow = ease.outCubic(clamp(t / 0.55, 0, 1)), r = RR * grow;
+        const on = clamp(t / 0.3, 0, 1) * (t < T + 3 ? 1 : clamp(1 - (t - T - 3) / 0.4, 0, 1)) * (p.fade ?? 1), grow = ease.outCubic(clamp(t / 0.55, 0, 1)), r = RR * grow;
         if (on <= 0) return;
         const ry = r * 0.8, dk = 0.42 * on;                                                                   // ม่านความตาย: มืดทั้งเขต (โปร่งจริง)
         for (let y = Math.ceil(-ry); y <= ry; y++) { const w = Math.sqrt(Math.max(0, r * r - (y / 0.8) * (y / 0.8))); for (let x = Math.ceil(-w); x <= w; x++) p.blend(x, y, SMK, dk); }

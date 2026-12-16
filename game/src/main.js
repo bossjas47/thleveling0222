@@ -819,6 +819,7 @@ function drawZones() {
   juice.drawDecals(ctx, cam);
   for (const z of act.zones) {
     if (z.type === "tomb") { drawTombZone(z); continue; }
+    if (z.type === "dim") continue;                    // มิติน้ำแข็ง: เอฟเฟกต์ dimcast/dimopen วาดเอง
     if (z.type === "berg") {                          // ภูเขาน้ำแข็งถล่ม: ตอนตกเอฟเฟกต์วาดเงากับวงเตือนเอง · ลงแล้วเป็นลานน้ำแข็งมีรอยร้าวกับประกาย
       if (z.fall > 0) continue;
       const X = cam.x + z.x * s, Y = cam.y + z.y * s, rx = z.r * s, ry = rx * 0.8, fa = Math.min(1, z.life / 2) * Math.min(1, (z.max - 1.2 - z.life) / 0.5 + 0.15), tt = performance.now() / 1000;
@@ -1250,6 +1251,7 @@ function drawMonster(m, ally) {
   if (m.dirX < 0) ctx.scale(-1, 1);
   ctx.drawImage(m.flash > 0 ? A.white : m.tint === "shadow" ? A.shadow : A.img, m.frozen > 0 ? 0 : f * A.w, 0, A.w, A.h, -w / 2, -h, w, h);
   if (m.frozen > 0) { ctx.fillStyle = "rgba(160,220,255,.55)"; ctx.fillRect(-w / 2, -h, w, h); }
+  else if (m.dimT > act.now) { ctx.globalAlpha = 0.12 + 0.45 * (m.dimS || 0); ctx.drawImage(A.white, f * A.w, 0, A.w, A.h, -w / 2, -h, w, h); ctx.globalAlpha = 1; }   // ติดในมิติน้ำแข็ง: น้ำแข็งเกาะตัวหนาขึ้นตามความช้า
   ctx.restore();
   if (sa && shadeLod) { const L = sa.wisp, q = s * 0.55 / 80, t = performance.now() / 1000 + m.id * 1.7;                 // ดวงไฟวิญญาณสองดวงลอยวนรอบตัว
     for (let j = 0; j < 2; j++) { const an = t * 1.6 + j * Math.PI, ox = Math.cos(an) * w * 0.55, oy = -h * 0.55 + Math.sin(an * 1.3) * h * 0.18 + Math.sin(t * 3 + j) * 2 * k; if (Math.sin(an) < 0) ctx.globalAlpha = 0.65;
@@ -4395,7 +4397,9 @@ function frameBody(now) {
     if (act.events.some(e => e.type === "sboom")) juice.quake(0.35);
     if (act.events.some(e => e.type === "lroar")) juice.quake(0.4);
     for (const e of act.events) if (e.type === "realm") { juice.quake(0.8); hitStop(0.08); realmZ = 2.6; skyZoom = true; }   // อาณาจักรราชันมรณะ: กระทืบพื้น + ถอยกล้องให้เห็นทั้งเขต
-      else if (e.type === "realmend") { juice.quake(1); hitStop(0.12); juice.burnRing(e.x, e.y, (e.o && e.o.r || 160) * 1.5 / 16, 12); }
+      else if (e.type === "dimopen") { juice.quake(0.7); hitStop(0.08); realmZ = 2; skyZoom = true; }   // มิติน้ำแข็งเปิด
+      else if (e.type === "dimbreak") { juice.quake(1); hitStop(0.12); fxl.stopKind("dimopen"); }
+      else if (e.type === "realmend") { juice.quake(1); hitStop(0.12); fxl.stopKind("realm"); juice.burnRing(e.x, e.y, (e.o && e.o.r || 160) * 1.5 / 16, 12); }
     for (const e of act.events) if (e.type === "dsky") { const g = act.hero || e; skyFx = { x: g.x, y: g.y, a0: e.ang || 0, spin: e.o.spin || 0, on: e.o.on || 3, len: Math.min(60, (e.o.len || 320) * 3 / 16), t: 0, nx: 0 }; juice.quake(0.9); skyZoom = true; }
     flushBurn(); flushRaze();
     act.events.length = 0;

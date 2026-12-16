@@ -44,6 +44,7 @@ import * as smokeBomb from "../vendor/pixelfx/fx/explosions/smoke-bomb.js";
 import * as SWX from "./swordfx.js";
 import { shard as iceShard, shardHalo, shardHit, berg, iceRing } from "./icevolley.js";
 import * as FFX from "./firefx.js";
+import * as IDF from "./icedimfx.js";
 const { spear: fireSpear, fhit, fcast, fhalo, fprison, frain, fdragon, fdrop, faura } = FFX;
 import * as NFX from "./necrofx.js";
 import * as DFX from "./dragonfx.js";
@@ -89,6 +90,7 @@ const ACTION = {
   nova: { mod: frostNova, lift: 0, fps: 24, k: 0.28, speed: 2.2, skip: 0.35, end: 2.6 },
   // โลงน้ำแข็งนิรันดร์: โลงร้าวแล้วแตกตอนหลุด
   tombbreak: { mod: shardHit, lift: 0, fps: 30, k: 1.82 },
+  dimcast: { mod: IDF.dimcast, lift: 0, fps: 30, k: 1.82 }, dimopen: { mod: IDF.dimopen, lift: 0, fps: 20, k: 1.82 }, dimbreak: { mod: IDF.dimbreak, lift: 0, fps: 30, k: 1.82 },
   // ดูดเข้าหาตัวผู้ใช้ทุกทิศ วงนอกรัศมี ≈ size
   drain: { mod: implosion, lift: 0, fps: 30, k: 0.43, speed: 1.4, opts: { palette: ["#14040a", "#3a0a1c", "#6a1238", "#a01c50", "#d43a6a", "#ff8aa8", "#ffffff"] } },
   // ระเบิดมืดแกนดำ แสงเขียวซากศพ (กดลง 30 ให้แกนอยู่ราวตัวศพ)
@@ -264,8 +266,9 @@ export function createFxLayer() {
       const d = ACTION[kind];
       if (!d || actions.length >= this.cap) return;
       const live = new Live(d.mod, o ? { ...d.opts, ...o } : d.opts).pace(d); live.oy -= d.lift || 0; live.ox += d.dx || 0;
-      actions.push({ x, y, scale: scale * (d.k || 1), ang, live, fps: d.fps, fy: !!d.flipY && Math.cos(ang) < 0, spin: (o && o.spin) || 0 });   // spin = หมุนต่อเนื่อง (เรเดียน/วิ) เช่นลำไฟหมุนรอบตัว   // fy = หันซ้ายแล้วพลิกบนลงล่าง ภาพไม่กลับหัว
+      actions.push({ kind, x, y, scale: scale * (d.k || 1), ang, live, fps: d.fps, fy: !!d.flipY && Math.cos(ang) < 0, spin: (o && o.spin) || 0 });   // spin = หมุนต่อเนื่อง (เรเดียน/วิ) เช่นลำไฟหมุนรอบตัว   // fy = หันซ้ายแล้วพลิกบนลงล่าง ภาพไม่กลับหัว
     },
+    stopKind(kind) { for (const A of actions) if (A.kind === kind) A.live.fx.stop(); },     // สั่งเอฟเฟกต์ค้างยาว (โดมมิติ อาณาเขต) ให้จางจบตามเวลาในเกม
     weatherFor(season, night) { return season === 3 ? weather.snow : season === 2 ? weather.leaves : season === 1 && night ? weather.fireflies : null; },
     tick(dt, used, w) {
       for (const l of used) l.tick(dt, 20);
