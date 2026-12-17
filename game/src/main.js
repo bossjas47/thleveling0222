@@ -71,7 +71,7 @@ import { RANKS, rankCounts, allied, leagued, relOf, relName, wellsNeeded, MOOD_B
 import { LOY, loyOf, tribOf, garrOf, loyWhy, loyName, townLoy, townPays, loyFactors } from "./loyalty.js";
 import { DIP, repOf, repName, trading, whyOf, offersTo, offerFrom, denounced } from "./diplo.js";
 import { ic, iconURL } from "./icons.js";
-import { sfx, music, unlock, soundOn, toggleSound } from "./sound.js";
+import { sfx, evSfx, music, unlock, soundOn, toggleSound } from "./sound.js";
 import { buildHeroArt, HERO } from "./heroart.js";
 import * as SK from "./skills.js";
 import * as GR from "./gear.js";
@@ -4564,7 +4564,7 @@ function frameBody(now) {
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
     if (net && act.hero && now - heroAt > 100) { heroAt = now; partyAura(); net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
     const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร
-    for (const e of act.events) sfx(e.type === "slash" ? "swing" : e.type === "hit" ? "hit" : e.type === "levelup" ? "level" : e.type === "poof" ? "kill" : "skill");
+    for (const e of act.events) { const H0 = act.hero, d = !H0 || e.x === undefined ? 0 : Math.hypot(e.x - H0.x, e.y - H0.y); sfx(evSfx(e.type), d < 6 ? 1 : Math.max(0, 1 - (d - 6) / 26)); }      // เสียงตามชนิดเอฟเฟกต์ · ไกลตัวเบาลง
     if (act.hurt > 0.2) { sfx("hurt"); juice.hurt(); }
     for (const e of act.events) {
       if (e.type === "blast") juice.blast(e.x, e.y, e.size || 1, e.el || act.el);
