@@ -2718,8 +2718,7 @@ tapBtn("bCmd", () => { cmdOpen = !cmdOpen; cmdAuto = 0; });                   //
 $("hudface").onclick = () => openHero();
 $("hmx").onclick = () => closeHero();
 // แตะที่ว่าง: ปิดแผงเมนูย่อยก่อน · ถ้าไม่มีหน้าเปิดอยู่ข้างหลังก็ปิดเมนูไปเลย · แตะหน้าเนื้อหาตอนแผงย่อยเปิด = ปิดแผงเฉย ๆ
-$("hmenu").addEventListener("click", e => { if (e.target !== $("hmenu")) return; if (railOnly) return closeHero(); if (flyTab) { flyTab = null; railDraw(); } });
-$("hmbox").addEventListener("click", e => { if (!flyTab) return; e.stopPropagation(); e.preventDefault(); flyTab = null; railDraw(); }, true);
+$("hmenu").addEventListener("click", e => { if (e.target === $("hmenu")) closeHero(); });      // แตะพื้นที่ว่างนอกเมนู = ปิด
 $("hmenu").addEventListener("pointerdown", e => { if (e.target === $("hmenu")) closeHero(); });
 /* ---------- ผังปุ่ม: ขนาด มือซ้าย ลากวางเอง (จำไว้ในเครื่องนี้) ---------- */
 function padLayout() { const st = $("stage"), k = PD.layoutPad(padCfg, st.clientWidth, st.clientHeight, id => $(id)); $("pad").style.setProperty("--k", k.toFixed(3)); st.classList.toggle("lefty", !!padCfg.left); }
@@ -2912,10 +2911,10 @@ const PCOL = [["#1c0e28", "#5a3a7a"], ["#0c0c20", "#3a3e7a"], ["#2a1808", "#7a50
 const DUAL_TXT = "ใช้ตอนถือสองมือ (สายดาบ กระบี่ แอสซาซิน) · ค่าพลังนับเต็ม มือรองฟันซ้ำ";
 const CLS_DESC = { spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
 const SUMS = { undead: ["ทหารอันเดด", "ฟื้นจากศพด้วยสกิลปลุกศพ แรงเต็มเท่าตอนมีชีวิต · ตายแล้วหายไปตลอดกาล"], fire: ["ทหารไฟ", "สกิล \"อัญเชิญทหารไฟ\" เรียกอสูรเพลิงครั้งละ 2 ตน อยู่ถาวร ตีแล้วศัตรูติดไฟ · ตายแล้วหายไป"], shadow: ["ทหารเงา", "ผูกเงาจากศพ (ศัตรูยิ่งแรงยิ่งสำเร็จยาก) · ล้มแล้วฟื้นเองอัตโนมัติหลัง 6 วินาที หักมานาตัวละ 5 + 15% ของเลเวลเงา (ใช้เฉพาะมานาที่เกิน 20% ของหลอด) · ปุ่มเก็บเงาเก็บเข้าร่างได้ (โจมตี +2% ต่อเงา)"], roach: ["แมลงสาบยักษ์", "สกิลแรกเรียกครั้งละ 2 ตัว อยู่ถาวร · ถึกมากแต่ตีเบา"], golem: ["โกเลมน้ำแข็ง", "สกิลแรกเรียก 1 ตัว อยู่ถาวร · สกิลยิ่งสูงโกเลมยิ่งแรงและมีได้มากขึ้น"] };
-const closeHero = () => { $("hmenu").style.display = "none"; flyTab = null; railOnly = false; };
-let heroFrom = null, flyLast = null;                                // หน้าย่อยเปิดมาจากตรงไหนของเมนูผู้กล้า (ปุ่ม "กลับ" พากลับไปที่เดิม แทนหน้าสมาคมนักล่าที่ยาวและซ้ำกับเมนู)
-const toPage = pg => () => { heroFrom = flyLast || flyTab ? { fly: flyLast || flyTab } : { tab: heroTab }; closeHero(); openHunter(pg); };
-function heroBack() { const f = heroFrom || {}; $("pick").style.display = "none"; if (f.fly && RAIL[f.fly]) { openHero(); flyTab = f.fly; railDraw(); } else openHero(f.tab || "home"); }
+const closeHero = () => { $("hmenu").style.display = "none"; };
+let heroFrom = null;                                               // หน้าย่อยเปิดมาจากหมวดไหนของเมนูผู้กล้า (ปุ่ม "กลับ" พากลับไปที่เดิม)
+const toPage = pg => () => { heroFrom = { tab: heroTab }; closeHero(); openHunter(pg); };
+function heroBack() { const f = heroFrom || {}; $("pick").style.display = "none"; openHero(f.tab || "home"); }
 const hmH = (t, small) => el("div", "hm-h", `<span class="t">${t}</span>${small ? ` <small>${small}</small>` : ""}`);
 const goBtn = (label, fn, cls = "", off = false) => btn(label, fn || (() => {}), { cls: "hm-go " + cls, off });
 // จัดการลูกน้องจากศพ: ตั้งว่าจะปลุกชนิดไหน และถอนตัวที่ไม่ต้องการออกให้มีที่ว่าง
@@ -3580,54 +3579,24 @@ HPAGE.home = (body, B, h) => {
   };
   q.oninput = () => { homeQ = q.value; draw(); }; draw();
 };
-// แถบไอคอนกลมซ้าย: แตะไอคอนเปิดแผงเมนูย่อย แตะซ้ำหรือแตะที่ว่างเพื่อปิด · เปิดจากปุ่มบนจอครั้งแรก = โชว์แผงย่อยของแท็บล่าสุด
 const RAIL = { home: ["หน้าหลัก", "home"], char: ["ตัวละคร", "crown"], adv: ["ผจญภัย", "quest"], gear: ["อุปกรณ์", "arms"], skill: ["สกิล", "skill"], army: ["กองทัพ", "troop"], shop: ["ร้าน", "gold"] };
-let flyTab = null, railOnly = false;
-function heroFly(k, B, h) {
-  const H = Object.fromEntries(homeIndex(B, h).map(e => [e[1], e])), go = t => () => openHero(t), bd = badges || {}, p = act.hero;
-  const E = (n, name, desc) => { const e = H[n]; return e ? [e[0], name || e[1], desc || e[2], e[3], e[5]] : null; };
-  const L = {
-    home: [["home", "ภาพรวมและค้นหา", "สิ่งที่ค้าง ทางลัด และช่องค้นหา", go("home"), 0], ["tools", "ตั้งค่าปุ่มและคีย์", "ชุดสกิลบนปุ่ม ขนาดปุ่ม มุมมอง คีย์บอร์ด", go("pad"), 0]],
-    char: [["crown", "หน้าตัวละคร", "ค่าพลัง ความสามารถ ทักษะฝึกฝน", go("char"), bd.char], E("ลงแต้มสถานะ"), E("ร่างกายและเฝือก"),
-      ["glory", "ตื่นพลังและพาหนะ", `ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name : "ยังไม่มีพาหนะ"}`, toPage("form"), 0],
-      ["up", "คลาสขั้นสูง", HN.advOf(B, p.cls) ? HN.advName(B, p.cls) : `เลือกได้เมื่อร่างเลเวล ${HN.ADV_LVL}`, toPage("adv"), 0],
-      ["rank", "ฉายาและความสำเร็จ", `${h.got.length}/${HN.ACH.length}`, toPage("title"), 0]],
-    adv: [["quest", "ภารกิจและสถานที่", "ภารกิจวันนี้ เกต กิจกรรม ลานละเล่น", go("adv"), bd.adv], E("ฮันเตอร์"), E("สนามประลอง"),
-      ["time", "ท้าทายประจำวัน", EX.dailyMod(sim.world.seed, Math.floor(sim.t / CFG.DAY)).name, toPage("daily"), 0],
-      ["rank", "ฤดูกาลและอันดับ", `ระดับนักล่า ${HN.HRANKS[HN.rankOf(h)]}`, toPage("rank"), 0]],
-    gear: [E("กระเป๋าและอุปกรณ์"), E("ตีบวกและฝังอัญมณี"), E("ขายหินมานาและคราฟ")],
-    skill: [E("สกิล", "สกิลและอัลติ"), ["tools", "ชุดสกิลบนปุ่ม", "เลือกสกิลลงปุ่มลัด 2 ชุด", go("pad"), 0],
-      ["tech", "รูนสลักสกิล", `มีรูน ${Object.values(EX.runeBag(B).runes).reduce((a, b) => a + b, 0)} อัน`, toPage("rune"), 0]],
-    army: [E("กองทัพและลูกน้อง", "รวมพลและคำสั่ง"), ["rank", "ทำเนียบทหาร", "ชื่อ นิสัย ขวัญ ตำแหน่ง อาวุธ", soldierMenu, 0]],
-    shop: [E("ร้านอาวุธ"), E("ตลาดผู้เล่น")],
-  };
-  return (L[k] || []).filter(Boolean);
-}
+// ไอคอนแถบซ้ายเปิดหน้าของหมวดนั้นทันที (ทุกเมนูย่อยอยู่ในหน้าแล้ว จึงไม่มีแผงเมนูย่อยซ้ำอีก)
+const RAIL_MORE = {                                                // ปุ่มที่เดิมอยู่แค่ในแผงเมนูย่อย: ต่อท้ายหน้าของหมวด
+  gear: (B, h) => [["arms", "ตีบวกและฝังอัญมณี", `อัญมณี ${h.gems || 0} เม็ด`, toPage("forge")], ["gold", "ขายหินมานาและคราฟ", (n => n ? `หิน ${n} ก้อน` : "ยังไม่มีหิน · ขุดแร่ในเกต")(stonesOf().reduce((x, v) => x + v, 0)), () => { closeHero(); stoneMenu(); }]],
+  skill: () => [["tools", "ตั้งค่าปุ่มและคีย์", "ชุดสกิลบนปุ่ม 2 ชุด ขนาดปุ่ม มุมมอง คีย์บอร์ด", () => openHero("pad")]],
+  shop: () => [["trade", "ตลาดผู้เล่น", "ซื้อขายของกับเพื่อน", () => openHero("market")]],
+};
 function railDraw() {
-  const r = $("hmrail"), on = flyTab || (railOnly ? null : heroTab); r.innerHTML = "";
+  const r = $("hmrail"), on = heroTab; r.innerHTML = "";
   const n = v => (v ? `<b class="bd">${v > 99 ? "99+" : v}</b>` : "");
   for (const [k, [name, icn]] of Object.entries(RAIL)) {
-    const b = btn(`<span class="dot">${ic(icn, 20)}</span>${name}${n(badges[k])}`, () => { flyTab = flyTab === k ? null : k; flyDraw(); railDraw(); }, { cls: k === on ? "on" : "" });
-    b.setAttribute("aria-label", name); b.setAttribute("aria-expanded", flyTab === k); r.appendChild(b);
+    const b = btn(`<span class="dot">${ic(icn, 20)}</span>${name}${n(badges[k])}`, () => openHero(k), { cls: k === on ? "on" : "" });
+    b.setAttribute("aria-label", name); r.appendChild(b);
   }
-  flyDraw();
-}
-function flyDraw() {
-  const f = $("hmfly"), m = $("hmenu"); m.classList.toggle("fly", !!flyTab); m.classList.toggle("rail", railOnly); f.innerHTML = "";
-  if (!flyTab || !RAIL[flyTab]) { flyTab = null; return; }
-  const B = act.bag, h = HN.H(B), L = heroFly(flyTab, B, h), [name, icn] = RAIL[flyTab];
-  f.appendChild(el("span", "ar")); { const hd = el("div", "fh", `${ic(icn, 18)}${name}<small>${L.length} เมนู</small>`), x = btn("✕", () => closeHero(), { cls: "fx" }); x.setAttribute("aria-label", "ปิดเมนูผู้กล้า"); hd.appendChild(x); f.appendChild(hd); }
-  const list = el("div", "fl"); f.appendChild(list);
-  for (const [i2, nm, ds, fn, bdg] of L) list.appendChild(btn(`<span class="fi">${ic(i2, 20)}</span><span><b>${nm}</b><small>${plain(ds)}</small></span><span>${bdg ? `<b class="bd">${bdg}</b>` : ""}</span><span class="go">›</span>`, () => { flyLast = flyTab; flyTab = null; railOnly = false; m.classList.remove("rail"); flyDraw(); fn(); flyLast = null; if (m.style.display === "flex") railDraw(); }, { cls: "fr" }));
-  // วางแผงให้ตรงกับไอคอนที่แตะ และลูกศรชี้กลับไปที่ไอคอน
-  const rb = $("hmrail").children[Object.keys(RAIL).indexOf(flyTab)], mr = m.getBoundingClientRect();
-  if (rb) { const br = rb.getBoundingClientRect(), mid = br.top + br.height / 2 - mr.top, fh = f.offsetHeight, top = Math.max(6, Math.min(mid - 40, mr.height - 6 - fh));
-    f.style.setProperty("--ft", top + "px"); f.style.setProperty("--at", (mid - top - 8) + "px"); }
+  $("hmenu").classList.remove("fly", "rail");
 }
 function openHero(tab) {
   if (!act.hero) return;
-  const wasOpen = $("hmenu").style.display === "flex";
-  if (tab) { railOnly = false; flyTab = null; } else if (!wasOpen) { railOnly = true; flyTab = RAIL[heroTab] ? heroTab : null; }      // หน้าย่อย (รูน ตลาด ร้านตีเหล็ก ...) ไม่ใช่หมวดในแถบข้าง: เปิดแถบเปล่า (เดิมพัง undefined is not iterable)
   if (tab && HPAGE[tab]) heroTab = tab;
   closeSkOv(); guideMark("hunt");
   const B = act.bag, h = HN.H(B), p = act.hero, body = $("hmbody"), same = body._tab === heroTab, top = body.scrollTop;
@@ -3637,6 +3606,7 @@ function openHero(tab) {
   $("hmttl").innerHTML = `<b>${SK.titleOf(p.nation)} ${p.name}</b><span>เลเวลจักรพรรดิ ${SK.empLv(h)} · นักล่าระดับ ${HN.HRANKS[HN.rankOf(h)]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}</span>`;
   railDraw();
   body.innerHTML = ""; body._tab = heroTab; HPAGE[heroTab](body, B, h, p);
+  if (RAIL_MORE[heroTab]) { body.appendChild(hmH("เมนูอื่นในหมวดนี้")); const g = el("div", "hm-grid"); body.appendChild(g); for (const [i2, nm, ds, fn] of RAIL_MORE[heroTab](B, h)) g.appendChild(hmTile(ic(i2, 28), nm, ds, fn)); }
   if (net && heroTab !== "home") { const live = [...duelLive].some(([, d]) => d.a !== me && d.b !== me), db = btn(`${ic("army", 20)}<b>สนามประลอง · ท้าดวล${live ? " / เข้าดู" : ""}</b> <small>ชนะ ${h.duW || 0} แพ้ ${h.duL || 0}</small>`, () => { closeHero(); duelPick(); }); db.className = "hm-duel"; body.prepend(db); }
   body.scrollTop = same ? top : 0;
 }
