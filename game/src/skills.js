@@ -19,7 +19,7 @@ export const bookIx = i => BOOK.indexOf(i);                  // ช่องใ�
 export const hasSk = (nation, i) => { const P = PATHS[nation]; if (!P) return false; if (i === CLS) return true; if (i === ULT) return !!P.ults; const b = BOOK.indexOf(i); return b >= 0 && b < P.skills.length; };
 export const slotsOf = nation => [...BOOK.filter(i => hasSk(nation, i)), ...(hasSk(nation, ULT) ? [ULT] : []), CLS];   // ลำดับในหน้าสกิล
 export const ultOf = h => (h && (h.ul === 0 || h.ul === 1) ? h.ul : -1);
-export const TITLES = ["จักรพรรดิมรณะ", "จักรพรรดิเงา", "จักรพรรดิสัตว์ป่า", "จักรพรรดิโรคระบาด", "จักรพรรดิน้ำแข็ง", "จักรพรรดิเพลิง", "จักรพรรดิมังกร"];
+export const TITLES = ["จักรพรรดิมรณะ", "จักรพรรดิเงา", "จักรพรรดิปีศาจ", "จักรพรรดิโรคระบาด", "จักรพรรดิน้ำแข็ง", "จักรพรรดิเพลิง", "จักรพรรดิมังกร"];
 export const titleOf = nation => TITLES[nation] || "จักรพรรดิ";
 export const DRAGON_MAX = 100;
 

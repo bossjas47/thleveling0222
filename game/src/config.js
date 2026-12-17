@@ -122,7 +122,7 @@ export const SEASONS = [
 export const NATIONS = [
   { name: "เนโครแมนเซอร์", color: "#a35cff" },
   { name: "เงา",          color: "#7a80c4" },
-  { name: "สัตว์ป่า",      color: "#4fc46a" },
+  { name: "ปีศาจ",        color: "#4fc46a" },
   { name: "โรคระบาด",     color: "#c9d23a" },
   { name: "น้ำแข็ง",       color: "#6fd8f2" },
   { name: "ไฟ",           color: "#ff6a2b" },
