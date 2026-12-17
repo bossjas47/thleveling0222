@@ -2,7 +2,7 @@
 // ctx = { bag, h, cls, lvl, clsName, natName, speed, atkCd, skills(), mobs: [[ชื่อ, ความเร็ว]], dash(sp), save(), sfx(k), onClose() }
 //   skills() → [{ n, t, ph, cd, mp, cat }] ค่าฐานก่อนคูณค่าสถานะ (cat: atk ตีปกติ · sum สกิลเรียก · buff · blast)
 //   tab = แท็บที่เปิดก่อน ("tr" = ทักษะฝึกฝน) · trial(id) = เข้าบททดสอบ · wall() = เวลาจริงของเครื่อง (โควตาวันนี้)
-import { STATS, eff, statFx, stEff, STAT_BASE, statLeft, addStats, reset, RESET_G, resetCost, mods } from "./hunter.js";
+import { STATS, eff, statFx, stEff, STAT_BASE, STAT_PER_LV, statLeft, addStats, reset, RESET_G, resetCost, mods } from "./hunter.js";
 import { TRAIN, TR_IDS, TR_Q, TR_OVER, TR_L3, trOf, trLv, trProg, trToday, trCanTrial, trReady, trLockText } from "./train.js";
 
 const sv = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -221,7 +221,7 @@ function train() {
   }).join("");
 }
 function stats() {
-  const s = nowSt(), E = effOf(s), F = statFx(E), base = STAT_BASE + Math.max(0, C.h.lvls || 0);
+  const s = nowSt(), E = effOf(s), F = statFx(E), base = STAT_BASE;
   const tx = {
     str: `ดาเมจตีปกติและทุกสกิล <b>${pct(0.008 * E.str)}</b> · ทหารโจมตี <b>${pct(0.002 * E.str)}</b> · ผลักไกล <b>${pct(F.kb)}</b>`,
     vit: `ชีวิต <b>${pct(F.hp)}</b> · รับดาเมจ <b>${pct(-F.taken)}</b> · ระหว่างร่าย <b>${pct(-F.cguard)}</b> · ฮีล โล่ บัฟ <b>${pct(F.sup)}</b>`,
@@ -229,8 +229,8 @@ function stats() {
     int: `ดาเมจเวท <b>${pct(0.008 * E.int)}</b> · มานา <b>+${fi(F.mp)}</b> · ฟื้นมานาเร็วขึ้น`,
     per: `วงเตือนท่าศัตรูนานขึ้น <b>${pct(F.react)}</b> · มองเห็นไกลขึ้น <b>${pct(F.sight)}</b> · ลูกศรเตือนอันตรายนอกจอ · รู้ทันตีสวน <b>${f1(F.counter * 100)}%</b>`,
   };
-  const cdK = `ค่าทุกค่าเริ่ม ${STAT_BASE} และเพิ่ม 1 ทุกเลเวลอัป (ตอนนี้พื้นฐาน ${base})`;
-  const nt = C.h.stNw === 2 ? `<div class="nt"><b>ปรับค่าสถานะ</b> พลังเพิ่มดาเมจกายภาพ สติปัญญาเพิ่มดาเมจเวท แยกกันแล้ว (ดูสัดส่วนกายภาพ/เวทของเผ่าในแถบดาเมจ) · ว่องไวโตเร็วขึ้น หลบได้สูงสุด 30% · ล้างแต้มฟรี 1 ครั้ง</div>` : C.h.stNw ? `<div class="nt"><b>ค่าสถานะแบบใหม่</b> เลเวลอัปแล้วทุกค่า +1 เอง · แต้มอิสระได้จากภารกิจประจำวันครบ (3 แต้ม) และระดับนักล่า · แต้มเดิมคืนให้แล้ว พร้อมชดเชย 1 ใน 3 ของแต้มที่เคยได้</div>` : "";
+  const cdK = `ค่าทุกค่าเริ่ม ${STAT_BASE} · เลเวลอัปได้ ${STAT_PER_LV} แต้มไปลงเอง`;
+  const nt = C.h.stNw === 3 ? `<div class="nt"><b>กลับมาลงแต้มเอง</b> เลเวลอัปได้ ${STAT_PER_LV} แต้มไปแจกเองแทนการขึ้นทุกค่าอัตโนมัติ · ค่าที่ได้จากเลเวลเดิมถูกนับเป็นแต้มที่ลงไว้แล้ว พลังเท่าเดิม · ล้างแต้มฟรี 1 ครั้งเพื่อจัดใหม่</div>` : C.h.stNw === 2 ? `<div class="nt"><b>ปรับค่าสถานะ</b> พลังเพิ่มดาเมจกายภาพ สติปัญญาเพิ่มดาเมจเวท แยกกันแล้ว (ดูสัดส่วนกายภาพ/เวทของเผ่าในแถบดาเมจ) · ว่องไวโตเร็วขึ้น หลบได้สูงสุด 30% · ล้างแต้มฟรี 1 ครั้ง</div>` : C.h.stNw ? `<div class="nt"><b>ค่าสถานะแบบใหม่</b> เลเวลอัปแล้วทุกค่า +1 เอง · แต้มอิสระได้จากภารกิจประจำวันครบ (3 แต้ม) และระดับนักล่า · แต้มเดิมคืนให้แล้ว พร้อมชดเชย 1 ใน 3 ของแต้มที่เคยได้</div>` : "";
   const sel = S.sel, v = s[sel], a0 = S.add[sel], c0 = C.h.st[sel] || 0, l = left();
   const bar = (k, n, x) => x ? `<div class="b1">${IC[k]}<div class="lb">${n}<i>${fi(x[0])}/${fi(x[1])}</i></div><div class="rail"><span style="width:${Math.max(0, Math.min(100, x[0] / x[1] * 100)).toFixed(1)}%"></span></div></div>` : "";
   const vt = C.hp || C.mp ? `<div class="pnl vt">${bar("hp", "HP", C.hp)}${bar("mp", "MP", C.mp)}</div>` : "";

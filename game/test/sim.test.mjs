@@ -810,9 +810,9 @@ console.log("ผ่าน");
   const p = s.people.find(q => q.nation === 5 && q.alive); p.cls = "sword"; p.lvl = 1; p.xp = 0; a.onSlay = () => {}; ACT.enter(a, p);
   const h = HN.H(a.bag), hp0 = ACT.maxHp(a, p);
   ok(HN.rankOf(h) === 0 && HN.statLeft(h) === 0 && !HN.addStat(a.bag, "str") && !HN.learn(a.bag, "edge"), "เริ่มต้นต้องไม่มีแต้ม");
-  h.lvls = 10; ok(HN.statLeft(h) === HN.rankOf(h) * 5 && HN.skillLeft(h) === 5, "เลเวลต้องไม่ให้แต้มอิสระ"); h.bonus = 5;
+  h.lvls = 10; ok(HN.statLeft(h) === 10 * HN.STAT_PER_LV + HN.rankOf(h) * 5 && HN.skillLeft(h) === 5, "เลเวลอัปต้องได้แต้มสถานะไปลงเอง"); h.bonus = 5;
   ok(!HN.learn(a.bag, "combo") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "edge") && HN.learn(a.bag, "crit") && HN.learn(a.bag, "crit"), "ผังสกิลต้องเรียนตามชั้น");
-  for (let i = 0; i < 5; i++) HN.addStat(a.bag, "vit");
+  for (let i = 0; i < 15; i++) HN.addStat(a.bag, "vit");      // แต้มจากเลเวลต้องลงเองแล้ว
   ok(ACT.maxHp(a, p) > hp0 * 1.06 && HN.mods(a.bag, "sword").atk > 1.03 && HN.mods(a.bag, "sword").crit >= 0.03, "แต้มและสกิลต้องมีผล");
   ok(!HN.advance(a.bag, "sword", 19, 0) && HN.advance(a.bag, "sword", 20, 1) && !HN.advance(a.bag, "sword", 30, 0) && HN.mods(a.bag, "sword").atk > 1.15 && HN.mods(a.bag, "bow").atk < 1.1, "คลาสขั้นสูงผิด");
   { // แผนภูมิวิญญาณ: ชั้น แก่นแท้ ล้างผัง ชุดผัง
@@ -1090,17 +1090,17 @@ console.log("ผ่าน");
     const old = { gold: 0, items: [], eq: {}, h: { lvls: 9, kills: 50, as: { 0: 3, 3: 2 }, books: 2, rs: { 3: ["nova"] }, runes: {} } }; SK.skSync(old);
     ok(old.h.spb === 8 && old.h.books === 0 && old.h.rs[4][0] === "nova" && !old.h.rs[3].length && SK.skPts(old) === 1 + 9 + 8, "แปลงความก้าวหน้าเดิมเป็นแต้มสกิลผิด");
     ok(SK.sumCap(old, "shadow") === Infinity && SK.sumCap(old, "undead") === 12 && SK.crushR(49) === 0 && SK.crushR(100) === 9 && SK.dragonMul(1) === 1.25, "เพดานอัญเชิญหรือร่างมังกรผิด"); }
-  { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; h2.bonus = 180; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk === 1 && Math.abs(m.phys - 0.008 * (10 + 60 + 180)) < 1e-9, `พละกำลัง 250 ต้องได้กายภาพ +200% (${m.phys})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
+  { const b2 = { gold: 0, items: [], eq: {} }, h2 = HN.H(b2); h2.lvls = 60; h2.bonus = 180; for (let k = 0; k < 180; k++) HN.addStat(b2, "str"); const m = HN.mods(b2, "sword"); ok(m.atk === 1 && Math.abs(m.phys - 0.008 * (10 + 180)) < 1e-9, `พละกำลัง 190 ต้องได้กายภาพ +152% (${m.phys})`); ok(HN.mods({ gold: 0, h: { st: { str: 9, vit: 0, agi: 0, luk: 5 }, lvls: 7 } }, "sword").atk === 1, "ระบบเก่าต้องได้แต้มคืน"); }
   let k = 1; for (let i = 0; i <= HN.FATIGUE; i++) k = HN.tire(bag, "slime", 3); ok(k === 0.5 && HN.tire(bag, "wolf", 3) === 1 && HN.tire(bag, "slime", 4) === 1, "ล่าซ้ำผิด");
   { // ค่าสถานะแบบต้นฉบับ: ฐาน 10 + เลเวล + แต้มที่ลง · ไม่มีลดทอนหรือขีดทะลุ · ย้ายข้อมูลเก่าคืนแต้ม 1 ใน 3
     ok(HN.eff(150) === 150 && !HN.msOn(), "ต้องไม่มีลดทอนและขีดทะลุ");
     const b4 = { gold: 0, items: [], eq: {} }, h4 = HN.H(b4); h4.lvls = 100; h4.bonus = 150; const L0 = HN.statLeft(h4);
     ok(HN.addStats(b4, { agi: 100, str: 50 }) && HN.statLeft(h4) === L0 - 150 && !HN.addStats(b4, { int: L0 - 149 }) && !HN.addStats(b4, { int: -1, per: 5 }) && h4.st.int === 0, "ลงแต้มหลายค่าผิด");
-    ok(HN.stEff(h4).agi === 210 && HN.stEff(h4).int === 110, "ค่าจริงต้องเป็นฐาน + เลเวล + แต้ม");
-    const F = HN.statFx(HN.stEff(h4)), F30 = HN.statFx(HN.stEff({ lvls: 0, st: { agi: 30 } })); ok(F.move > F30.move * 2.5 && F.move < 0.4 && F.dodge > 0 && F.aspd > 0, "ความคล่องตัวต้องเร่งและหลบได้ โดยไม่เกินเพดาน");
+    ok(HN.stEff(h4).agi === 110 && HN.stEff(h4).int === 10 && HN.statLeft(h4) === 100 * HN.STAT_PER_LV, "ค่าจริงต้องเป็นฐาน + แต้มที่ลง (เลเวลให้แต้มไปลงเอง)");
+    const F = HN.statFx(HN.stEff(h4)), F30 = HN.statFx(HN.stEff({ lvls: 0, st: { agi: 30 } })); ok(F.move > F30.move * 2 && F.move < 0.4 && F.dodge > 0 && F.aspd > 0, "ความคล่องตัวต้องเร่งและหลบได้ โดยไม่เกินเพดาน");
     ok(HN.mods(b4, "sword").speed > 1.15, "ความเร็วจากค่าสถานะไม่เข้า");
     const b5 = { gold: 0, items: [], eq: {}, h: { lvls: 20, st: { str: 30, vit: 0, agi: 30, int: 0, per: 0 } } }, h5 = HN.H(b5);
-    ok(h5.stv === 5 && h5.stNw === 1 && h5.bonus === 20 && h5.st.str === 0 && h5.st.agi === 0, "ผู้เล่นเดิมต้องรีเซ็ตแต้มและได้คืน 1 ใน 3");
+    ok(h5.stv === 6 && h5.stNw === 3 && h5.frR === 1 && h5.bonus === 20 && h5.st.str === 20 && h5.st.vit === 20 && HN.stEff(h5).str === 30 && HN.statLeft(h5) === 20, "ผู้เล่นเดิม: ค่าจากเลเวลกลายเป็นแต้มที่ลงไว้ (พลังเท่าเดิม) และได้ล้างแต้มฟรี");
     const mg = HN.mods({ gold: 0, items: [], eq: {}, h: { stv: 4, lvls: 40, st: { str: 0, vit: 0, agi: 0, int: 100, per: 0 } } }, "mage"); ok(Math.abs(mg.mag - 0.008 * 150) < 1e-9 && Math.abs(mg.phys - 0.4) < 1e-9 && mg.skill === 1, "สติปัญญาต้องเข้าดาเมจเวท");
   }
   console.log("ความยากของการเติบโต: ผ่าน");

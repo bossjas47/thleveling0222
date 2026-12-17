@@ -61,7 +61,7 @@ console.log("ผลเฉพาะตัว");
 { const { a, p } = hero(); a.bag.br = { own: {}, eq: null }; ok(ACT.brInfo(a) === null, "ไม่ได้ใส่หิน = ปุ่มว่าง"); a.mp = 0; a.bag.br = { own: { boss: { l: 5, n: 0 } }, eq: "boss" }; ACT.update(a, 0.05, I({ rune: true })); ok(!(a.brCd > 0), "มานาไม่พอใช้ไม่ได้");
   ok(Math.abs(BR.brK(5) - 1.6) < 1e-9 && BR.brCd("boss", 5) < BR.brCd("boss", 1), "ระดับ 5: แรง ×1.6 และพักสั้นลง"); ACT.leave(a); p.controlled = false; }
 console.log("มอนล่องหนและหินรูนม่านพรางเงา");
-{ const { a, p } = hero(); const m = mob(a, p.x + 1, p.y, { kind: "stalker", hp: 5000, max: 5000 }); a.aim = null;
+{ const { a, p } = hero(); HN.H(a.bag).st.per = 0; const m = mob(a, p.x + 1, p.y, { kind: "stalker", hp: 5000, max: 5000 }); a.aim = null;      // ยังไม่ได้ลงแต้มประสาทสัมผัส
   ok(ACT.cloaked(a, m) && !ACT.senses(a), "นักล่าพรางเงาล่องหนอยู่ และเรายังสัมผัสไม่ถึง");
   for (let t = 0; t < 3; t += 0.05) ACT.update(a, 0.05, I({ attack: true, aim: { x: 1, y: 0 } })); ok(m.hp === 5000, "ประสาทสัมผัสไม่เกิน 20: ตียังไงก็ไม่โดน");
   HN.H(a.bag).st.per = 21; ok(ACT.senses(a) && ACT.cloaked(a, m), "ประสาทสัมผัส 21: สัมผัสได้ แต่ตายังไม่เห็น"); for (let t = 0; t < 3; t += 0.05) ACT.update(a, 0.05, I({ attack: true, aim: { x: 1, y: 0 } })); ok(m.hp < 5000, `ประสาทสัมผัสเกิน 20: ตีโดน (${5000 - m.hp})`);

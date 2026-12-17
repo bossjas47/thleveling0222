@@ -19,7 +19,8 @@ export const STATS = {
 };
 export const STAT_BASE = 10, eff = n => n;
 // ค่าจริงของแต่ละค่า (พื้นฐาน + เลเวล + แต้มที่ลง)
-export const stEff = h => { const b = STAT_BASE + Math.max(0, (h && h.lvls) || 0), st = (h && h.st) || {}, o = {}; for (const k of ["str", "vit", "agi", "int", "per"]) o[k] = b + (st[k] || 0); return o; };
+export const STAT_PER_LV = 5;                       // เลเวลอัปได้แต้มสถานะไปลงเอง 5 แต้ม (เท่ากับระบบเดิมที่ทุกค่า +1 เอง)
+export const stEff = h => { const b = STAT_BASE, st = (h && h.st) || {}, o = {}; for (const k of ["str", "vit", "agi", "int", "per"]) o[k] = b + (st[k] || 0); return o; };
 export const MS_AT = [50, 100, 150];
 // ขีดทะลุ: ลงแต้มจริงถึง 50/100/150 (ไม่นับลดทอน)
 export const MILES = {
@@ -161,9 +162,10 @@ export function H(bag) {
   if (!bag.h) bag.h = { cb: 1 };                    // กระเป๋าใหม่ไม่มีสิทธิ์รับของชดเชยการรีเซ็ตโลก (เฉพาะผู้เล่นที่มีความก้าวหน้าอยู่ก่อน)
   const h = bag.h, d = { rep: 0, kills: 0, elites: 0, bosses: 0, floors: 0, goldWon: 0, maxUp: 0, lvls: 0, quests: 0, gems: 0, title: "" };
   for (const k in d) if (h[k] === undefined) h[k] = d[k];
-  if (!h.st || h.st.int === undefined) h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; if (h.stv !== 3 && h.stv !== 4 && h.stv !== 5) h.stv = 3;
+  if (!h.st || h.st.int === undefined) h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; if (h.stv !== 3 && h.stv !== 4 && h.stv !== 5 && h.stv !== 6) h.stv = 3;
   if (h.stv === 3) { h.stv = 4; const old = (h.lvls || 0) * 3 + (h.bonus || 0); h.st = { str: 0, vit: 0, agi: 0, int: 0, per: 0 }; h.bonus = Math.floor(old / 3); if (old > 0) h.stNw = 1; delete h.frR; }
   if (h.stv === 4) { h.stv = 5; const st = h.st; if (st.str + st.vit + st.agi + st.int + st.per > 0) { h.frR = 1; h.stNw = 2; } }      // แยกพลัง/สติปัญญา + ว่องไวคุ้มขึ้น: ใครลงแต้มไว้แล้วได้ล้างฟรี 1 ครั้ง     // ระบบค่าสถานะแบบต้นฉบับ: คืนแต้มทั้งหมด ชดเชยแต้มอิสระ 1 ใน 3 ของที่เคยได้ if (h.rep !== undefined && !Number.isFinite(h.rep)) h.rep = 0; if (h.repFix !== 2) { h.repFix = 2; const est = (h.kills || 0) + (h.elites || 0) * 4 + (h.bosses || 0) * 25; if (est > (h.rep || 0) && (h.rep || 0) < 3000) h.rep = Math.max(h.rep || 0, est); }      // แต้มสมาคมหายจากบัคปาร์ตี้อีเวนต์: กู้คืนอย่างน้อยเท่าที่ได้จากการล่า
+  if (h.stv === 5) { h.stv = 6; const L = Math.max(0, Math.floor(h.lvls || 0)); if (L > 0) { for (const k of ["str", "vit", "agi", "int", "per"]) h.st[k] = (h.st[k] || 0) + L; h.frR = 1; h.stNw = 3; } }      // กลับมาลงแต้มเอง: ค่าที่ได้จากเลเวลเดิมกลายเป็นแต้มที่ลงไว้แล้ว (พลังเท่าเดิม) + ล้างแต้มฟรี 1 ครั้ง
   for (const k of ["lvls", "bonus"]) if (h[k] !== undefined && !Number.isFinite(h[k])) h[k] = 0; for (const k in h.st) if (!Number.isFinite(h.st[k])) h.st[k] = 0;
   { const l = statLeft(h); if (l < 0) h.bonus = (h.bonus || 0) - l; }                // แต้มติดลบ (เซฟย้อน/ค่าเพี้ยน): เติมแต้มพิเศษให้พอดี ไม่ริบค่าที่ลงไปแล้ว
   if (!h.sk) h.sk = {}; if (!h.adv) h.adv = {}; if (!h.got) h.got = []; if (!h.q) h.q = { day: -1, list: [] };
@@ -178,7 +180,7 @@ export function takeDual(h, cls) {
   if (h.adv) delete h.adv.dual; if (h.adt) delete h.adt.dual; if (h.wm) delete h.wm.dual; if (h.ws) delete h.ws.dual; if (h.wb) delete h.wb.dual;
 }
 export const rankOf = h => { let r = 0; for (let i = 0; i < HRANK_REP.length; i++) if (h.rep >= HRANK_REP[i]) r = i; return r; };
-export const statLeft = h => rankOf(h) * 5 + (h.bonus || 0) - (h.st.str + h.st.vit + h.st.agi + h.st.int + h.st.per);
+export const statLeft = h => Math.max(0, Math.floor(h.lvls || 0)) * STAT_PER_LV + rankOf(h) * 5 + (h.bonus || 0) - (h.st.str + h.st.vit + h.st.agi + h.st.int + h.st.per);
 // แต้มแผนภูมิวิญญาณ: ทุก 2 เลเวล · ระดับนักล่า · เลื่อนขั้นอาชีพ 2/3 · หอคอยชั้น 50/100/150/200 · ปราบบอสเรดครั้งแรก
 const advPts = h => { const t = Math.max(1, ...Object.values(h.adt || {}).map(Number).filter(x => x > 0)); return t >= 3 ? 6 : t >= 2 ? 3 : 0; };
 const bits = v => { let n = 0; for (let i = 0; i < 8; i++) if (v & (1 << i)) n++; return n; };

@@ -15,7 +15,7 @@ import { cursed, GATE_HP_K, GATE_BOSS_K } from "./peril.js";
 import * as BR from "./bossrune.js";
 import * as SOL from "./soldier.js";
 import { applyEl, REACT_MUL, ELEMENTS, PATH_EL, runeMods, addRune, RUNES, awakeLv, awakePow, AWAKE_TIME, mountOf, mountDef, mountSpeed, mountGrant, SHADE_MOUNT, MOUNTS, weatherOf, WEATHER, crewOf } from "./extra.js";
-import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CAP, statFx, stEff, msOn, CLS_PH, NAT_PH, upHero } from "./hunter.js";
+import { H, mods, itemStat, SETS, GEMS, onKill, achieve, bountyKind, tire, LV_CAP, statFx, stEff, msOn, CLS_PH, NAT_PH, upHero, STAT_PER_LV } from "./hunter.js";
 import { legFx, makeLegend, rollLegend, shardOf } from "./legend.js";
 import { wlAdd, wlK, perkPending } from "./wlevel.js";
 import { RANKS, makeGear, typeFor, rollRank, gearSync, fxLines, spOf, extraScore, gearBonus, isShort, offOK } from "./gear.js";
@@ -830,9 +830,9 @@ export function hit(a, m, dmg, kx, ky) {
   if (a.bm && !m.pvp && !m.pyl && a.rand() < BM.relic) { say(a, p.x, p.y - 2.2, "จันทร์เลือดประทาน!", "#ff5a5a"); give(a, rollItem(a, m.lvl, "relic")); }   // คืนจันทร์เลือด: 3% ได้อุปกรณ์ล้ำค่า (A–S)
   if (p.lvl >= LV_CAP) p.xp = Math.min(p.xp, xpNeed(p.lvl) - 1);
   while (p.lvl < LV_CAP && p.xp >= xpNeed(p.lvl)) {
-    p.xp -= xpNeed(p.lvl); p.lvl++; H(a.bag).lvls++; a.sf = null; p.hp = maxHp(a, p); a.mp = manaMax(a.bag, p.lvl);      // เลเวลอัป: ทุกค่าสถานะ +1 แล้วฟื้นเลือดและมานาเต็ม
+    p.xp -= xpNeed(p.lvl); p.lvl++; H(a.bag).lvls++; a.sf = null; p.hp = maxHp(a, p); a.mp = manaMax(a.bag, p.lvl);      // เลเวลอัป: ได้แต้มสถานะไปลงเอง แล้วฟื้นเลือดและมานาเต็ม
     a.events.push({ type: "levelup", x: p.x, y: p.y });
-    say(a, p.x, p.y - 2, `เลเวลอัป! เลเวล ${p.lvl} · แต้มสกิล +1`, "#ffe27a");
+    say(a, p.x, p.y - 2, `เลเวลอัป! เลเวล ${p.lvl} · แต้มสถานะ +${STAT_PER_LV} แต้มสกิล +1`, "#ffe27a");
     const EL = empLv(H(a.bag)), P = PATHS[p.nation];
     for (const i of BOOK) if (i && hasSk(p.nation, i) && EL === SK_REQ[i]) { const nm = skDef(p.nation, i).name; say(a, p.x, p.y - 3.1, `ปลดล็อกสกิล "${nm}" ไปอัปได้เลย`, "#c79bff"); if (a.onSkill) a.onSkill(nm); }
     if (P.ults && EL === SK_REQ[ULT]) { skSync(a.bag, p.nation); say(a, p.x, p.y - 3.1, "ปลดอัลติแล้ว!", "#ffd24a"); if (a.onSkill) a.onSkill("อัลติ"); }
