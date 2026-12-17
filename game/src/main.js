@@ -2336,10 +2336,11 @@ act.onTrial = (id, ok, x) => {
 };
 function openHunter(page) {
   if (page === "stat") return openStatUI(() => { if ($("hmenu").style.display === "flex") openHero("char"); });
-  if (act.hero && (!page || page === "active")) return openHero(page === "active" ? "skill" : undefined);
+  if (act.hero && !page) return heroBack();          // ปุ่ม "กลับ" ของหน้าย่อย: กลับไปเมนูที่เปิดมา
+  if (act.hero && page === "active") return openHero("skill");
   if (act.hero && (page === "forge" || (page && page.it))) { if (page.it) forgeSel = page.it; return openHero("forge"); }
   guideMark("hunt");
-  const B = act.bag, h = HN.H(B), r = HN.rankOf(h), hero = act.hero, back = { html: "<b>กลับ</b>", fn: () => openHunter() }, re = pg => () => { saveBag(); openHunter(pg); };
+  const B = act.bag, h = HN.H(B), r = HN.rankOf(h), hero = act.hero, back = { html: "<b>‹ กลับ</b>", fn: () => openHunter() }, re = pg => () => { saveBag(); openHunter(pg); };
   for (const t of HN.achieve(B)) toast(`ได้ฉายา "${t.name}"`);
   hunterSync();
   if (page === "active") { const nat = me >= 0 ? sim.nations[me] : null, nm = i => (i === 3 ? (hero ? CLASSES[hero.cls].skill.name : "สกิลอาชีพ") : PATHS[nat ? nat.id : 0].skills[i].name);
@@ -2422,6 +2423,7 @@ function openHunter(page) {
       { html: up >= HN.MAX_UP ? "<b>ตีบวกถึง +10 แล้ว</b>" : `<b>ตีบวกเป็น +${up + 1}</b><span>${HN.upPrice(it)} ทอง · โอกาสสำเร็จ ${Math.round(HN.UP_CHANCE[up] * 100)}%</span>`, off: up >= HN.MAX_UP || B.gold < HN.upPrice(it), fn: () => { const x = HN.upgrade(B, it, act.rand()); toast(!x.ok ? x.error : x.win ? `สำเร็จ! เป็น +${x.up}` : `พลาด เหลือ +${x.up}`); sfx(x.win ? "build" : "error"); again(); } },
       ...Object.entries(HN.GEMS).map(([k, g]) => ({ html: `<b>ฝัง${g[0]}</b><span>${k === "atk" && !HN.GEM_ATK[it.slot] ? `ชิ้นนี้นับเป็นชีวิต +${HN.gemBonus({ ...it, gem: k }, "hp")}` : `${g[1]} +${HN.gemBonus({ ...it, gem: k }, k)}`}${it.gem ? " (แทนเม็ดเดิม)" : ""} · ใช้อัญมณี 1 เม็ด</span>`, off: h.gems < 1 || it.gem === k, fn: () => { HN.socket(B, it, k); sfx("good"); again(); } })),
       { html: "<b>กลับ</b>", fn: () => openHunter("forge") }]); }
+  if (hero) return heroBack();                     // หน้ารวมสมาคมเดิมซ้ำกับเมนูผู้กล้าทั้งหมด: กลับไปเมนูที่เปิดมาแทน
   const qs = HN.quests(B, sim.world.seed, sim.t), next = HN.HRANK_REP[r + 1], bk = HN.bountyKind(sim.world.seed, Math.floor(sim.t / CFG.DAY)), sets = HN.setsWorn(B);
   choose(`สมาคมนักล่า · ระดับ ${HN.HRANKS[r]}${h.title ? ` · "${HN.titleName(h.title)}"` : ""}`, `แต้มสมาคม ${h.rep}${next ? ` (ระดับถัดไป ${next})` : " (สูงสุด)"} · ล่าไปแล้ว ${h.kills} ตัว · ค่าหัววันนี้: ${MONSTERS[bk].name} (ทอง +50% แต้ม +2)${sets.length ? " · ชุด: " + sets.join(", ") : ""} · ระดับยิ่งสูงโจมตียิ่งแรง (+2% ต่อระดับ)`, [
     ...(h.lvls >= 1 && !h.cb ? [{ html: `<b>รับของชดเชยการรีเซ็ตโลก</b><span>${hero ? `กู้เลเวลร่างนี้เป็น ${Math.max(hero.lvl, Math.min(60, h.lvls + 1))} · ของหายาก 3 ชิ้น · ทอง 250 · แต้มสกิล 2 แต้ม · ${PATHS[me].unit.name} 3 หน่วยและเสบียงให้เมือง · รับได้ครั้งเดียว` : "ต้องอยู่ในร่างผู้กล้า"}</span>`, off: !hero, fn: () => comeback() }] : []),
@@ -2907,7 +2909,9 @@ const DUAL_TXT = "ใช้ตอนถือสองมือ (สายดา
 const CLS_DESC = { spin: "หมุนตัวฟันศัตรูรอบตัว", dash: "พุ่งแทงทะลวงไปข้างหน้า", slam: "ผ่าพื้นเกิดแรงกระแทกรอบเป้า", guard: "ตั้งโล่ลดความเสียหายที่ได้รับ", punch: "ชกหนักใส่เป้าตรงหน้า", volley: "ยิงลูกศรสามดอกเป็นรูปพัด", blast: "ระเบิดเวทใส่เป้าที่ใกล้ที่สุด", heal: "ฟื้นพลังชีวิตตัวเอง", blink: "พริบตาไปหาเป้าแล้วแทง" };
 const SUMS = { undead: ["ทหารอันเดด", "ฟื้นจากศพด้วยสกิลปลุกศพ แรงเต็มเท่าตอนมีชีวิต · ตายแล้วหายไปตลอดกาล"], fire: ["ทหารไฟ", "สกิล \"อัญเชิญทหารไฟ\" เรียกอสูรเพลิงครั้งละ 2 ตน อยู่ถาวร ตีแล้วศัตรูติดไฟ · ตายแล้วหายไป"], shadow: ["ทหารเงา", "ผูกเงาจากศพ (ศัตรูยิ่งแรงยิ่งสำเร็จยาก) · ล้มแล้วฟื้นเองอัตโนมัติหลัง 6 วินาที หักมานาตัวละ 5 + 15% ของเลเวลเงา (ใช้เฉพาะมานาที่เกิน 20% ของหลอด) · ปุ่มเก็บเงาเก็บเข้าร่างได้ (โจมตี +2% ต่อเงา)"], roach: ["แมลงสาบยักษ์", "สกิลแรกเรียกครั้งละ 2 ตัว อยู่ถาวร · ถึกมากแต่ตีเบา"], golem: ["โกเลมน้ำแข็ง", "สกิลแรกเรียก 1 ตัว อยู่ถาวร · สกิลยิ่งสูงโกเลมยิ่งแรงและมีได้มากขึ้น"] };
 const closeHero = () => { $("hmenu").style.display = "none"; flyTab = null; railOnly = false; };
-const toPage = pg => () => { closeHero(); openHunter(pg); };
+let heroFrom = null, flyLast = null;                                // หน้าย่อยเปิดมาจากตรงไหนของเมนูผู้กล้า (ปุ่ม "กลับ" พากลับไปที่เดิม แทนหน้าสมาคมนักล่าที่ยาวและซ้ำกับเมนู)
+const toPage = pg => () => { heroFrom = flyLast || flyTab ? { fly: flyLast || flyTab } : { tab: heroTab }; closeHero(); openHunter(pg); };
+function heroBack() { const f = heroFrom || {}; $("pick").style.display = "none"; if (f.fly && RAIL[f.fly]) { openHero(); flyTab = f.fly; railDraw(); } else openHero(f.tab || "home"); }
 const hmH = (t, small) => el("div", "hm-h", `<span class="t">${t}</span>${small ? ` <small>${small}</small>` : ""}`);
 const goBtn = (label, fn, cls = "", off = false) => btn(label, fn || (() => {}), { cls: "hm-go " + cls, off });
 // จัดการลูกน้องจากศพ: ตั้งว่าจะปลุกชนิดไหน และถอนตัวที่ไม่ต้องการออกให้มีที่ว่าง
@@ -3583,7 +3587,7 @@ function heroFly(k, B, h) {
   const H = Object.fromEntries(homeIndex(B, h).map(e => [e[1], e])), go = t => () => openHero(t), bd = badges || {}, p = act.hero;
   const E = (n, name, desc) => { const e = H[n]; return e ? [e[0], name || e[1], desc || e[2], e[3], e[5]] : null; };
   const L = {
-    home: [["home", "ภาพรวมและค้นหา", "สิ่งที่ค้าง ทางลัด และช่องค้นหา", go("home"), 0], E("ลงแต้มสถานะ"), E("ร่างกายและเฝือก"), ["tools", "ตั้งค่าปุ่มและคีย์", "ชุดสกิลบนปุ่ม ขนาดปุ่ม มุมมอง คีย์บอร์ด", go("pad"), 0]],
+    home: [["home", "ภาพรวมและค้นหา", "สิ่งที่ค้าง ทางลัด และช่องค้นหา", go("home"), 0], ["tools", "ตั้งค่าปุ่มและคีย์", "ชุดสกิลบนปุ่ม ขนาดปุ่ม มุมมอง คีย์บอร์ด", go("pad"), 0]],
     char: [["crown", "หน้าตัวละคร", "ค่าพลัง ความสามารถ ทักษะฝึกฝน", go("char"), bd.char], E("ลงแต้มสถานะ"), E("ร่างกายและเฝือก"),
       ["glory", "ตื่นพลังและพาหนะ", `ตื่นพลังขั้น ${EX.awakeLv(B)} · ${EX.mountOf(B) ? EX.mountDef(B).name : "ยังไม่มีพาหนะ"}`, toPage("form"), 0],
       ["up", "คลาสขั้นสูง", HN.advOf(B, p.cls) ? HN.advName(B, p.cls) : `เลือกได้เมื่อร่างเลเวล ${HN.ADV_LVL}`, toPage("adv"), 0],
@@ -3614,7 +3618,7 @@ function flyDraw() {
   const B = act.bag, h = HN.H(B), L = heroFly(flyTab, B, h), [name, icn] = RAIL[flyTab];
   f.appendChild(el("span", "ar")); { const hd = el("div", "fh", `${ic(icn, 18)}${name}<small>${L.length} เมนู</small>`), x = btn("✕", () => closeHero(), { cls: "fx" }); x.setAttribute("aria-label", "ปิดเมนูผู้กล้า"); hd.appendChild(x); f.appendChild(hd); }
   const list = el("div", "fl"); f.appendChild(list);
-  for (const [i2, nm, ds, fn, bdg] of L) list.appendChild(btn(`<span class="fi">${ic(i2, 20)}</span><span><b>${nm}</b><small>${plain(ds)}</small></span><span>${bdg ? `<b class="bd">${bdg}</b>` : ""}</span><span class="go">›</span>`, () => { flyTab = null; railOnly = false; m.classList.remove("rail"); flyDraw(); fn(); if (m.style.display === "flex") railDraw(); }, { cls: "fr" }));
+  for (const [i2, nm, ds, fn, bdg] of L) list.appendChild(btn(`<span class="fi">${ic(i2, 20)}</span><span><b>${nm}</b><small>${plain(ds)}</small></span><span>${bdg ? `<b class="bd">${bdg}</b>` : ""}</span><span class="go">›</span>`, () => { flyLast = flyTab; flyTab = null; railOnly = false; m.classList.remove("rail"); flyDraw(); fn(); flyLast = null; if (m.style.display === "flex") railDraw(); }, { cls: "fr" }));
   // วางแผงให้ตรงกับไอคอนที่แตะ และลูกศรชี้กลับไปที่ไอคอน
   const rb = $("hmrail").children[Object.keys(RAIL).indexOf(flyTab)], mr = m.getBoundingClientRect();
   if (rb) { const br = rb.getBoundingClientRect(), mid = br.top + br.height / 2 - mr.top, fh = f.offsetHeight, top = Math.max(6, Math.min(mid - 40, mr.height - 6 - fh));
@@ -3739,7 +3743,7 @@ const KEY = {
   news: () => sub + sim.news.length + (sub === "log" ? sim.log.length + ":" + sim.t : sub === "chat" ? chatLog.length : ""),
 };
 function openTab(k, s) {
-  if (k === "city" || k === "trade") guideMark(k);
+  if (k === "city" || k === "trade") guideMark(k); if (CITYG[k]) guideMark("city");      // แท็บเมืองเปิดมาที่หน้าภาพรวม (town) ก็นับว่าเปิดดูเมืองแล้ว (เดิมคู่มือข้อ 1 ค้าง)
   if (ALIAS[k]) [k, s] = ALIAS[k].split(":");
   if (k !== tab) sub = ""; if (s !== undefined) sub = s;
   tab = k; sheetOpen = true; $("sheet").style.display = "flex"; document.body.classList.add("sheeton");

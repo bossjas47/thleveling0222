@@ -119,7 +119,10 @@ const CSS = `
 #stw .ar .v{font-size:24px;font-weight:700;color:#fff;text-shadow:none;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} #stw .ar .v i{font-size:14px;color:var(--hl);margin-left:2px}
 #stw .ar button{height:36px;border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hl);font-size:20px;font-weight:700;padding:0}
 #stw .ar button.plus{height:40px;border-color:var(--hc);color:var(--a9);box-shadow:none}
-#stw .ar button{width:40px} #stw .ar button.mn{width:30px} #stw .ar button:disabled{border-color:var(--a3);color:var(--ink2);box-shadow:none} #stw .ar button.mn:disabled{display:none}
+#stw .ar button{width:40px} #stw .ar button.mn{width:30px} #stw .ar button:disabled{border-color:var(--a3);color:var(--ink2);box-shadow:none} #stw .ar button.mn:disabled{visibility:hidden}
+#stw .pm2{display:flex;align-items:center;gap:4px}
+#stw .ai{width:46px;height:34px;box-sizing:border-box;border-radius:4px;border:1px solid var(--hb);background:var(--a1,#111);color:#fff;font:700 15px Kanit,inherit;text-align:center;padding:0 2px;-moz-appearance:textfield;appearance:textfield}
+#stw .ai::-webkit-outer-spin-button,#stw .ai::-webkit-inner-spin-button{-webkit-appearance:none;margin:0} #stw .ai:disabled{opacity:.4}
 #stw .ap{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-height:46px}
 #stw .ap span{font-size:12px;letter-spacing:0;color:var(--hm);text-align:right;line-height:1.25} #stw .ap span small{display:block;letter-spacing:0;font-size:12px}
 #stw .ap b{font-size:30px;font-weight:700;color:#fff;text-shadow:none;font-variant-numeric:tabular-nums}
@@ -151,6 +154,9 @@ const CSS = `
  #stw .ar{min-height:38px} #stw .ar button.plus{height:36px} #stw .ar button{height:34px}
  #stw .act{padding:6px 12px} #stw .act button{min-height:38px} #stw .stx .vt{padding:5px 14px} #stw .pnl{padding:6px 12px} #stw .body{padding:0 12px 6px}
 }
+@media (orientation:landscape) and (max-height:420px){      /* มือถือแนวนอนเตี้ย: ซ่อนแถวเลเวลกับหลอด HP/MP (มีบนจออยู่แล้ว) ให้แถวค่าสถานะเห็นครบไม่โดนปุ่มล่างบัง */
+ #stw .who{display:none} #stw .stx .vt{display:none} #stw .tabs .tab{min-height:30px} #stw .tabs{padding:2px 12px 4px} #stw .act button{min-height:34px} #stw .act{padding:4px 12px}
+}
 }
 `;
 let root = null, C = null, S = null;
@@ -168,6 +174,11 @@ function ensure() {
   const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
   root = document.createElement("div"); root.id = "stw"; document.body.appendChild(root);
   root.addEventListener("click", onClick);
+  root.addEventListener("change", e => {                 // พิมพ์จำนวนแต้มเองได้ (ลงทีละมาก ๆ ไม่ต้องกด + รัว) · เกินแต้มที่เหลือจะตัดให้พอดี
+    const t = e.target.closest && e.target.closest("input[data-i]"); if (!t) return; const k = t.dataset.i;
+    S.add[k] = 0; S.add[k] = Math.max(0, Math.min(Math.floor(Number(t.value) || 0), left())); S.sel = k; C.sfx("click"); render();
+  });
+  root.addEventListener("keydown", e => { if (e.target.matches && e.target.matches("input[data-i]") && e.key === "Enter") e.target.blur(); });
   document.addEventListener("keydown", e => { if (root.classList.contains("on") && e.key === "Escape") { e.stopPropagation(); close(); } }, true);
 }
 export const statOpen = () => !!(root && root.classList.contains("on"));
@@ -223,7 +234,7 @@ function stats() {
   const sel = S.sel, v = s[sel], a0 = S.add[sel], c0 = C.h.st[sel] || 0, l = left();
   const bar = (k, n, x) => x ? `<div class="b1">${IC[k]}<div class="lb">${n}<i>${fi(x[0])}/${fi(x[1])}</i></div><div class="rail"><span style="width:${Math.max(0, Math.min(100, x[0] / x[1] * 100)).toFixed(1)}%"></span></div></div>` : "";
   const vt = C.hp || C.mp ? `<div class="pnl vt">${bar("hp", "HP", C.hp)}${bar("mp", "MP", C.mp)}</div>` : "";
-  const rows = K.map(k => { const a = S.add[k]; return `<div class="ar${k === sel ? " sel" : ""}" data-s="${k}">${IC[k]}<b class="cd">${SH[k]}</b><span class="nm">${STATS[k][0]}</span><b class="v">${base + (C.h.st[k] || 0)}${a ? `<i>+${a}</i>` : ""}</b><button class="mn" data-m="${k}" aria-label="ลด${STATS[k][0]}" ${a ? "" : "disabled"}>−</button><button class="plus" data-p="${k}" aria-label="เพิ่ม${STATS[k][0]}" ${l > 0 ? "" : "disabled"}>+</button></div>`; }).join("");
+  const rows = K.map(k => { const a = S.add[k]; return `<div class="ar${k === sel ? " sel" : ""}" data-s="${k}">${IC[k]}<b class="cd">${SH[k]}</b><span class="nm">${STATS[k][0]}</span><b class="v">${base + (C.h.st[k] || 0)}${a ? `<i>+${a}</i>` : ""}</b><span class="pm2"><button class="mn" data-m="${k}" aria-label="ลด${STATS[k][0]}" ${a ? "" : "disabled"}>−</button><input class="ai" type="number" inputmode="numeric" min="0" step="1" data-i="${k}" value="${a || ""}" placeholder="0" aria-label="จำนวนแต้มที่จะลง${STATS[k][0]}" ${l > 0 || a ? "" : "disabled"}><button class="plus" data-p="${k}" aria-label="เพิ่ม${STATS[k][0]}" ${l > 0 ? "" : "disabled"}>+</button></span></div>`; }).join("");
   const det = `<div class="pnl det"><h4>${SH[sel]} · ${STATS[sel][0]} <small>ค่า ${fi(E[sel])} · พื้นฐาน ${base} ลงเอง ${v}${a0 ? ` (ลงเพิ่ม +${a0})` : ""}</small></h4>
       <div class="eff">${tx[sel]}</div></div>`;
   return nt + `<div class="stx">${vt}<div class="pnl"><div class="atr">${rows}<div class="ap"><span>แต้มคงเหลือ<br>แต้มที่แจกได้</span><b>${l}</b></div></div></div>${det}</div><p class="note">${cdK} · แต้มอิสระ: ภารกิจประจำวันครบ 3 แต้ม · ระดับนักล่าขั้นละ 5 แต้ม · แตะค่าสถานะเพื่อดูผล</p>`;
@@ -265,6 +276,7 @@ function confirmBox(title, text, okText, fn) {
 }
 function onClick(e) {
   if (e.target === root) return close();
+  if (e.target.tagName === "INPUT") return;          // แตะช่องพิมพ์: อย่าวาดใหม่ (คีย์บอร์ดจะหุบ)
   const t = e.target.closest("[data-t],[data-p],[data-m],[data-md],[data-a],[data-tr],[data-s]"); if (!t || t.closest(".cf")) return;
   const d = t.dataset;
   if (d.tr) { const go = C.trial, id = d.tr; if (!go || !trCanTrial(C.bag, id)) return; C.sfx("click"); close(); go(id); return; }

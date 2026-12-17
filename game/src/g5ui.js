@@ -64,7 +64,9 @@ h2, .sec, #sheettitle { color:#e8c25a !important; letter-spacing:0; }
 /* ---------- แถบหมวดของหน้าเมือง (#cgrp) และแถบย่อย (#pills): ปุ่มไอคอนสี่เหลี่ยมแบบ gonna5 · ชื่อเต็มอยู่ใน tooltip ปุ่มที่เลือกอยู่จึงแสดงชื่อ ---------- */
 #ctl #cgrp button:not(.x), #ctl #pills button:not(.q) { flex:none !important; min-width:44px !important; height:44px; min-height:44px !important; padding:0 9px !important; display:flex; align-items:center; justify-content:center; gap:5px; font-size:14px !important; font-weight:700; white-space:nowrap; }
 #ctl #cgrp button img, #ctl #pills button img { display:block !important; width:24px !important; height:24px !important; margin:0 !important; flex:none; }
-#ctl #cgrp button:not([aria-pressed="true"]):not(.x) span, #ctl #pills button:not([aria-pressed="true"]) span { display:none !important; }
+#ctl #cgrp button:not([aria-pressed="true"]):not(.x), #ctl #pills button:not([aria-pressed="true"]):not(.q) { flex-direction:column; gap:0; padding:0 5px !important; }
+#ctl #cgrp button:not([aria-pressed="true"]):not(.x) img, #ctl #pills button:not([aria-pressed="true"]):not(.q) img { width:20px !important; height:20px !important; }
+#ctl #cgrp button:not([aria-pressed="true"]):not(.x) span, #ctl #pills button:not([aria-pressed="true"]) span { font-size:10px; line-height:11px; font-weight:600; color:#aab0ba; }      /* มือถือไม่มี tooltip: แท็บที่ไม่ได้เลือกก็ต้องมีชื่อเล็ก ๆ ใต้ไอคอน */
 #ctl #cgrp button:not([aria-pressed="true"]):not(.x) img, #ctl #pills button:not([aria-pressed="true"]) img { opacity:.72; }
 #ctl #cgrp button.x, #ctl #pills button.q, #ctl #sheetx { flex:none !important; width:44px !important; height:44px !important; min-height:44px !important; padding:0 !important; border-radius:0 !important; }
 #ctl #cgrp button.x { margin-left:auto; }
@@ -104,11 +106,13 @@ h2, .sec, #sheettitle { color:#e8c25a !important; letter-spacing:0; }
 .cvw .cell img { flex:none; margin:0; width:24px; height:24px; }
 .cvw .cell small { flex:none; font-size:12px; color:#a59d8a; white-space:nowrap; } .cvw .cell small:empty { display:none; }
 .cvw .cell b { flex:1; min-width:0; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#efe6cf; }
+.cvw .cell { height:34px; } .cvw .cvt { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-end; justify-content:center; line-height:1.05; } .cvw .cvt b { flex:none; max-width:100%; }
+.cvw .cvt u { text-decoration:none; font-size:10px; line-height:11px; color:#a59d8a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; } .cvw .cvt small { font-size:10px; margin-left:3px; }
 .cvw .cell.bad b { color:#e66a5c; } .cvw .cell.warn b { color:#e8c25a; }
 @media (max-width:520px) { .cvw .cell small { display:none; } .cvw .cell { padding-right:4px; gap:1px; } .cv-meter { width:44px; } }
 @media (min-width:900px) and (min-height:560px) {
   .cvw { grid-template-columns:52px minmax(0, 4fr) minmax(0, 3fr); gap:5px; }
-  .cv-side { grid-column:auto; grid-template-columns:repeat(3, minmax(0, 1fr)); grid-auto-rows:30px; align-content:start; }
+  .cv-side { grid-column:auto; grid-template-columns:repeat(3, minmax(0, 1fr)); grid-auto-rows:34px; align-content:start; }
   #sheet.cg #tabbody:has(> .cvw) { padding:4px 2px 2px !important; }
 }
 #tabbody:has(> .cvw) { padding:4px 2px 4px !important; }

@@ -237,7 +237,6 @@ input::placeholder { color:var(--ink2); opacity:.9; }
   #sheet.cg[style*="flex"] { display:grid !important; grid-template-columns:repeat(4, auto) minmax(0, 1fr) auto; grid-template-rows:auto minmax(0, 1fr); column-gap:4px; align-items:center; padding-top:4px; }
   #sheet.cg #cgrp.on { display:contents; }
   #sheet.cg #cgrp button { flex:none; min-width:var(--hit); padding:0 8px; grid-row:1; } #sheet.cg #cgrp button:first-child { margin-left:4px; }
-  #sheet.cg #cgrp button:not([aria-pressed="true"]):not(.x) span { display:none; }
   #sheet.cg #cgrp button.x { grid-column:6; margin-right:4px; }
   #sheet.cg #sheethd { grid-column:5; grid-row:1; padding:0; min-width:0; } #sheet.cg #sheethd:has(#pills:empty) { display:block; visibility:hidden; }
   #sheet.cg #tabbody { grid-column:1 / -1; grid-row:2; min-height:0; align-self:stretch; }
@@ -291,7 +290,7 @@ body #pickhd { height:auto; }
 .bcard .pic { box-shadow:none; }
 .sec.top { float:right; margin:0 0 4px 8px; } .sec.top + .bgroup { margin-top:6px; }
 @media (orientation:landscape) and (max-height:500px) {
-  #sheet.cg:not(:has(#pills:empty)) #cgrp button[aria-pressed="true"]:not(.x) span { display:none; }
+  #sheet.cg:not(:has(#pills:empty)) #ctl #cgrp button[aria-pressed="true"]:not(.x), #ctl #sheet.cg:not(:has(#pills:empty)) #cgrp button[aria-pressed="true"]:not(.x) { flex-direction:column; gap:0; padding:0 5px !important; font-size:10px !important; line-height:11px; }      /* มีแถบย่อยด้วย: หมวดที่เลือกย่อชื่อลงใต้ไอคอน (เดิมซ่อนชื่อ)*/
   #sheethd:not(:has(#pills:empty)) #sheettitle { display:none; } #sheethd #pills { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } #sheethd #pills button { flex:none; }
   #sheet.cg #pills { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } #sheet.cg #pills::-webkit-scrollbar { display:none; }
   #sheet.cg #ctl #pills button, #sheet.cg #pills button { flex:none; padding:0 7px; }
@@ -343,6 +342,7 @@ body #hmenu.rail #hmbox { display:none; }
 #hmenu.fly #hmbox { filter:brightness(.5); }
 #hmrail { position:absolute; left:calc(6px + env(safe-area-inset-left)); top:6px; bottom:6px; width:70px; display:flex; flex-direction:column; padding:3px 0; background:color-mix(in srgb, var(--a0) 86%, transparent); border:1px solid var(--a4); border-radius:6px; overflow-y:auto; scrollbar-width:none; z-index:2; }
 #hmrail::-webkit-scrollbar { display:none; }
+body:has(#hmenu.rail[style*="flex"]) #hud { visibility:hidden; }      /* แถบเมนูผู้กล้าเปิดอยู่: ซ่อนกล่องชื่อ/หลอดเลือดมุมซ้ายที่โดนแถบทับครึ่ง ๆ */
 #hmrail button { position:relative; flex:1 1 0; min-height:44px; max-height:62px; width:100%; padding:0; margin:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; background:none; border:0; box-shadow:none; color:var(--ink2); font:600 11px/13px system-ui,'Noto Sans Thai',sans-serif; }
 #hmrail .dot { width:34px; height:34px; box-sizing:border-box; border-radius:50%; display:grid; place-items:center; border:2px solid #6b5428; background:#221c2b; }
 #hmrail .dot img { width:20px; height:20px; margin:0; }

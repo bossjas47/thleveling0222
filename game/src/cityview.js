@@ -65,10 +65,13 @@ const JOBS = [
   ["died", "g5:died", (n, S) => [S.diedToday, `ตายวันนี้ ${S.diedToday} คน · ตายสะสม ${n.deaths || 0}`, S.diedToday ? "bad" : ""]],
 ];
 
+// ชื่อสั้นใต้ตัวเลข (มือถือไม่มี tooltip ให้ชี้ดู · แตะช่องยังขึ้นคำอธิบายเต็มเหมือนเดิม)
+const LBL = { pop: "ประชากร", house: "บ้าน", troop: "ทหาร", market: "ตลาด", food: "อาหาร", wood: "ไม้", stone: "หิน", gold: "ทอง", happy: "ความสุข", tax: "ภาษี", land: "เขตแดน", site: "ก่อสร้าง",
+  jwood: "ตัดไม้", jbuild: "ช่างสร้าง", jfarm: "ทำไร่", jforage: "หาอาหาร", jmine: "เหมือง", jpost: "ประจำอาคาร", idle: "ว่างงาน", child: "เด็ก", sick: "ป่วย", died: "ตายวันนี้" };
 /** สร้างหน้าภาพรวมเมือง · o = { adult(p) → เป็นผู้ใหญ่ไหม, go(tab, sub) เปิดแท็บอื่น, tip(text) แสดงข้อความสั้น } */
 export function cityView(sim, nat, o) {
   const root = document.createElement("div"); root.className = "cvw";
-  const cellHtml = ([id, icon]) => `<span class="cell" data-c="${id}">${ic(icon, 24)}<small></small><b></b></span>`;
+  const cellHtml = ([id, icon]) => `<span class="cell" data-c="${id}">${ic(icon, 24)}<span class="cvt"><u>${LBL[id] || ""}<small></small></u><b></b></span></span>`;
   root.innerHTML = `<button class="cv-id" data-go="policy:quest"><span class="cv-ban" style="--c:${nat.color}"><span class="pole"></span><span class="flag"><span class="crest" style='background-image:${crestUrl(nat.id, "#15171b")}'></span></span></span><span class="cv-lvl"></span></button>
     <div class="cv-main"><button class="cv-name" data-go="policy:quest"><span class="nm">${esc(nat.name)}</span><span class="rk"></span><span class="goal">${ic("g5:arrow", 20)}<span class="cv-meter"><span class="fill"></span></span>${ic("crown", 20)}</span></button>
     <div class="cv-grid">${MAIN.map(cellHtml).join("")}</div></div>
