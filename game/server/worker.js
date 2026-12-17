@@ -248,7 +248,7 @@ export class World extends DurableObject {
     { const pl = this.players[c.name], L = o.lvl || p.lvl || 1; if (pl && !pl.lvSet && L > (pl.top || 0)) pl.top = L; }   // เลเวลสูงสุดที่เซิร์ฟเวอร์เคยรับ: ร่างใหม่หลังตายรับต่อได้ทันที (เดิมไต่ทีละ 1 แล้วเด้งกลับ)
     if (num(h.xp)) o.xp = clamp(h.xp, 0, 1e8);
     for (const k of ["fx", "fy"]) if (num(h[k])) o[k] = clamp(h[k], -1, 1);
-    o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0; if (h.fm === 1 || h.fm === 2) o.fm = h.fm;   // ร่างแปลง: 1 อสูร 2 มังกร
+    o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0; if (num(h.sc)) o.sc = clamp(Math.floor(h.sc), 0, 999); if (h.fm === 1 || h.fm === 2) o.fm = h.fm;   // ร่างแปลง: 1 อสูร 2 มังกร
     if (typeof h.wc === "string" && Object.hasOwn(CLASSES, h.wc)) o.wc = h.wc;      // อาวุธรองที่สลับถืออยู่ (ให้เพื่อนเห็น ไม่เปลี่ยนอาชีพของร่าง)
     if (Array.isArray(h.al)) o.al = h.al.slice(0, 24).filter(e => Array.isArray(e) && num(e[0]) && num(e[1]) && typeof e[2] === "string").map(e => [clamp(e[0], 0, 4096), clamp(e[1], 0, 4096), e[2].slice(0, 16), clamp(Math.round(Number(e[3]) || 0), 0, 100), e[4] ? 1 : 0, clamp(Math.floor(Number(e[5]) || 0), 0, 1e9)]);   // กองทัพติดตามตัว ให้คนอื่นเห็น
     if (Array.isArray(h.au) && h.au.length === 2) o.au = [clamp(Math.floor(Number(h.au[0]) || 0), 0, 2), clamp(Math.floor(Number(h.au[1]) || 0), 0, 2)];   // ออร่าปาร์ตี้จากแผนภูมิวิญญาณ

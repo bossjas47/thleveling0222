@@ -749,7 +749,7 @@ export function hit(a, m, dmg, kx, ky) {
     if (a.byAlly) dmg = Math.max(1, Math.round(dmg * PVP_ALLY));
     { const cap = Math.max(1, Math.round((m.max || 100) * PVP_CAP)), id = cx ? cx.r0 || cx.id : 0;      // ดาเมจต่อการร่ายหนึ่งครั้ง (หรือตีปกติหนึ่งที) ไม่เกินสัดส่วนเลือดสูงสุดของเป้า
       if (id) { if (!m.pvC || m.pvC.id !== id) m.pvC = { id, n: 0 }; dmg = Math.max(0, Math.min(dmg, cap - m.pvC.n)); m.pvC.n += dmg; } else dmg = Math.min(dmg, Math.round(cap * 0.5)); if (dmg <= 0) return; }
-    m.pvpDmg = (m.pvpDmg || 0) + dmg; m.flash = 0.14;
+    m.pvpDmg = (m.pvpDmg || 0) + dmg; m.pvPred = (m.pvPred || 0) + dmg; m.flash = 0.14;
     say(a, m.x, m.y - 0.8, crit ? `${dmg}!` : String(dmg), "#ffb0a0");
     a.events.push({ type: "hit", x: m.x, y: m.y - 0.4, ang: Math.atan2(ky, kx) });
     return;

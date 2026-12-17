@@ -156,7 +156,7 @@ function mobDrive(rid) {
   mobOwn.own = own; mobOwn.out = out;
 }
 function mobOut() { const C = act.cave, rid = C && C.inst && C.inst.run; return rid && mobOwn.rid === rid && mobOwn.out.length ? mobOwn.out : undefined; }
-const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec ? [act.cave.inst.run || act.cave.inst.arid, +p.x.toFixed(2), +p.y.toFixed(2), ...bossOut()] : undefined, al: alPack(p), au: auPack(), ev: evTake(), mp: mobOut(), wp: act.wp && act.wp.until > act.now ? act.wp.id : undefined });
+const heroState = p => ({ x: +(act.cave ? act.cave.back.x : p.x).toFixed(2), y: +(act.cave ? act.cave.back.y : p.y).toFixed(2), hp: Math.round(p.hp), max: maxHp(act, p), lvl: p.lvl, xp: Math.round(p.xp), fx: +act.face.x.toFixed(2), fy: +act.face.y.toFixed(2), mv: act.moving ? 1 : 0, sw: act.swing > 0 ? 1 : 0, sc: swN, fm: act.form === "beast" ? 1 : act.form === "dragon" ? 2 : undefined, wc: act.wcls || undefined, ic: act.cave ? 1 : undefined, cv: act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid) && !act.cave.inst.spec ? [act.cave.inst.run || act.cave.inst.arid, +p.x.toFixed(2), +p.y.toFixed(2), ...bossOut()] : undefined, al: alPack(p), au: auPack(), ev: evTake(), mp: mobOut(), wp: act.wp && act.wp.until > act.now ? act.wp.id : undefined });
 // เอฟเฟกต์สกิลให้ผู้เล่นอื่นเห็น: เก็บเหตุการณ์ที่มีภาพ (ไม่รวมฟัน/โดน/ตาย) ส่งไปกับสถานะผู้กล้ารอบถัดไป · ไม่ส่งตอนอยู่ถ้ำคนเดียว
 const EV_SKIP = new Set(["hit", "slash", "poof", "levelup", "dark", "summon", "rally", "form", "dash", "dsky"]);
 let evOut = [];
@@ -1116,7 +1116,7 @@ function heroTrail(p) {
   for (let k = dash ? 3 : 2; k >= 1; k--) { const g = Object.create(p); g.x = p.x - vx * k; g.y = p.y - vy * k; ctx.globalAlpha = (dash ? 0.3 : 0.16) / k; drawHero(g, act); }
   ctx.globalAlpha = 1;
 }
-function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
+function remoteHero(p) { const h = p.rh || {}; return { face: { x: h.fx || 1, y: h.fy || 0 }, buff: NOBUFF, moving: !!h.mv, guard: 0, hurt: 0, swing: p._swT ? Math.max(0, 0.2 - (performance.now() - p._swT) / 1000) : h.sw ? 0.1 : 0, form: h.fm === 1 ? "beast" : h.fm === 2 ? "dragon" : null, wc: CLASSES[h.wc] ? h.wc : null }; }
 const ANGLED = new Set(["dmdash", "dmbolt", "dmbreath", "dmsoul", "pneedle", "pswgo", "scross", "swave", "sdag", "sdback", "srun", "sthrust", "schain", "sslash", "sfinal", "slash", "hit", "flame", "crit", "spikes", "stab", "flurry", "dslash", "bslash", "knife", "brk", "gthrow", "pierce", "slip", "kkill", "kkillx", "icecut", "dxcut", "dfang", "lslash", "lbeam", "lchain", "kfang", "kbreath", "afang", "abeam", "fhit", "fcast", "fdragon", "dclawx", "dheaven", "dbreath", "dblast", "dbeam", "dspin", "dfbeam", "dsky", "sspear", "slink"]);   // เอฟเฟกต์ที่หมุนตามทิศที่ใช้
 function heroTag(p, A, top) {                      // ร่างของผู้เล่นอื่น: ฉายาจักรพรรดิ ชื่อ และพลังชีวิต
   if (A === act || !p.rh || !p.rh.max) return;
@@ -4541,7 +4541,7 @@ function homeInput() {                              // ทิศที่ต้�
 }
 
 /* ---------- วงรอบหลัก ---------- */
-let heroAt = 0, bagAt = 0, soloSaved = 0, lootAt = 0;
+let swN = 0, swPrev = 0, heroAt = 0, bagAt = 0, soloSaved = 0, lootAt = 0;
 // วัตถุดิบที่เก็บจากมอน (เหล็ก แก่นดันเจี้ยน) ส่งเข้าคลังประเทศเป็นรอบ ๆ
 function flushLoot() { const L = act.loot; if (!L || me < 0 || !(L.iron >= 1 || L.ess >= 1)) return; const i = Math.min(BL.LOOT_IRON, L.iron), e = Math.min(BL.LOOT_ESS, L.ess); L.iron -= i; L.ess -= e; order({ type: "loot", nation: me, iron: i, ess: e }, () => {}); }
 // ลำแสงทลายฟ้า (ฝั่งภาพ): จอสั่นตลอดการกวาด และทิ้งรอยไหม้เป็นแนวโค้งตามทางที่ลำแสงผ่าน
@@ -4564,7 +4564,8 @@ function frameBody(now) {
     if (net && act.hero) syncRivals();
     else if (net && duel) { net.duel({ type: "duelEnd", id: duel.id }); duelGone = duel; duel = null; }      // ออกจากร่างกลางการดวล: ยอมแพ้
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
-    if (net && act.hero && now - heroAt > 100) { heroAt = now; partyAura(); net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
+    if (act.swing > swPrev + 0.05) swN = (swN + 1) % 1000; swPrev = act.swing;      // นับท่าฟัน ให้อีกเครื่องเล่นท่าครบทุกครั้ง
+    if (net && act.hero && now - heroAt > (duel || act.monsters.some(m => m.pvp && !m.pva) ? 50 : 100)) { heroAt = now; partyAura(); net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
     const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร
     for (const e of act.events) { const H0 = act.hero, d = !H0 || e.x === undefined ? 0 : Math.hypot(e.x - H0.x, e.y - H0.y); sfx(evSfx(e.type), d < 6 ? 1 : Math.max(0, 1 - (d - 6) / 26)); }      // เสียงตามชนิดเอฟเฟกต์ · ไกลตัวเบาลง
     if (act.hurt > 0.2) { sfx("hurt"); juice.hurt(); }
@@ -4753,6 +4754,19 @@ act.onDuelLose = () => { if (net && duel) net.duel({ type: "duelEnd", id: duel.i
 const rhCave = p => !!(p.rh && (p.rh.ic || p.rh.cv));       // ผู้เล่นคนนั้นอยู่ในถ้ำ (ic) หรือดันเจี้ยนปาร์ตี้ (cv)
 const pvpFx = m => { for (let i = 0; i < (m.brk || 0); i++) breakBone(act); if (m.kb) shove(act, m.kb[0], m.kb[1]); if (m.ice) iceSlow(act); if (m.tomb) tombHit(act, m.tomb[0], m.tomb[1], m.tomb[2], m.tomb[3]); if (m.cut) tombCut(act, m.cut); if (m.roar) roarStun(act, m.roar[0], m.roar[1], m.roar[2], 1.5); };      // ผลพิเศษจากสกิลของผู้เล่นอื่น
 const alDmg = pid => { const al = []; for (const m of act.monsters) if (m.pva && m.pvp === pid && m.pvpDmg > 0 && al.length < 24) { al.push([m.pva, Math.round(m.pvpDmg)]); m.pvpDmg = 0; } return al.length ? al : undefined; };   // ดาเมจที่ทหารอัญเชิญของผู้เล่นนั้นโดน (ส่งไปพร้อมกัน)
+// เลือดคู่ต่อสู้: ตีโดนแล้วหลอดลดทันทีบนเครื่องเรา (ไม่รอเครื่องอีกฝ่ายตอบ) ค้างค่าที่ลดไว้จนข้อมูลจริงตามมาทัน
+function rivalHp(m, rh, now) {                     // ดาเมจที่ตีไปแต่เครื่องอีกฝ่ายยังไม่ตอบ: หักไว้ก่อนตามอัตราที่เคยเห็นจริง (เกราะ/ลดดาเมจของเขา)
+  const r = Math.max(1, rh.hp || 1), Q = m.pq || (m.pq = []);
+  if (m.pvPred > 0) { Q.push([now, m.pvPred]); m.pvPred = 0; }
+  if (m.rhs !== undefined && r < m.rhs) {          // เลือดจริงลดแล้ว: ถือว่าครอบคลุมการตีที่เก่ากว่าครึ่งรอบไป-กลับ
+    if (Q.length) m.prt = Math.max(30, Math.min(600, (m.prt || 150) * 0.7 + (now - Q[0][0]) * 0.3));   // เวลาไป-กลับโดยประมาณ
+    let S = 0; while (Q.length && Q[0][0] < now - (m.prt || 150) * 0.5) S += Q.shift()[1];
+    if (S > 0) m.pk = Math.max(0.05, Math.min(1.2, (m.pk || 0.7) * 0.6 + (m.rhs - r) / S * 0.4));
+  }
+  m.rhs = r; while (Q.length && Q[0][0] < now - 900) Q.shift();
+  let P = 0; for (const e of Q) P += e[1];
+  m.hp = Math.max(1, Math.round(r - P * (m.pk || 0.7)));
+}
 function syncRivals() {
   const h = act.hero, now = performance.now();
   if (act.cave) {
@@ -4760,8 +4774,8 @@ function syncRivals() {
     let m = act.monsters.find(q => q.pvp);
     if (!p) { for (let i = act.monsters.length - 1; i >= 0; i--) if (act.monsters[i].pvp) act.monsters.splice(i, 1); }
     else { if (!m) { m = { id: 100000 + p.id, kind: "rival", lvl: p.lvl, x: 0, y: 0, hp: 1, max: 1, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pvp: p.id }; act.monsters.push(m); }
-      m.x = p.rh.cv[1]; m.y = p.rh.cv[2]; m.max = p.rh.max || 100; m.hp = Math.max(1, p.rh.hp || 1); m.lvl = p.lvl;
-      if (now < duel.t0) { m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = m.pvpRoar = null; } else if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut || m.pvpRoar) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined, roar: m.pvpRoar || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = m.pvpRoar = null; } }
+      m.x = p.rh.cv[1]; m.y = p.rh.cv[2]; m.max = p.rh.max || 100; rivalHp(m, p.rh, now); m.lvl = p.lvl;
+      if (now < duel.t0) { m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = m.pvpRoar = null; } else if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut || m.pvpRoar) && now - pvpAt > 70) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined, roar: m.pvpRoar || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = m.pvpRoar = null; } }
     if (duel && now > duel.t0 && !duel.go) { duel.go = 1; toast("เริ่มดวล!", "good"); sfx("level"); }
     return;
   }
@@ -4770,7 +4784,7 @@ function syncRivals() {
     if (!p.controlled || !p.alive || p.nation === me || !p.cls || !p.rh || rhCave(p) || allied(sim, me, p.nation)) continue;
     let m = act.monsters.find(q => q.pvp === p.id && !q.pva);
     if (!m && Math.hypot(p.x - h.x, p.y - h.y) < 24) { m = { id: 100000 + p.id, kind: "rival", lvl: p.lvl, x: p.x, y: p.y, hp: 1, max: 1, dmg: 0, cd: 0, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, pvp: p.id }; act.monsters.push(m); }
-    if (m) { m.x = p.x; m.y = p.y; m.max = p.rh.max || 100; m.hp = Math.max(1, p.rh.hp || 1); }
+    if (m) { m.x = p.x; m.y = p.y; m.max = p.rh.max || 100; rivalHp(m, p.rh, now); }
     if (Array.isArray(p.rh.al)) for (const e of p.rh.al) {        // ทหารอัญเชิญของผู้เล่นศัตรู: เป้าที่ตีได้ ดาเมจส่งไปให้เครื่องเจ้าของตัดสิน
       if (!(e[5] > 0) || !MONSTERS[e[2]] || Math.hypot(e[0] - h.x, e[1] - h.y) > 24) continue;
       let u = act.monsters.find(q => q.pvp === p.id && q.pva === e[5]);
@@ -4783,9 +4797,9 @@ function syncRivals() {
     const p = sim.people.find(q => q.id === m.pvp);
     if (!p || !p.alive || !p.controlled || rhCave(p) || allied(sim, me, p.nation) || Math.hypot(p.x - h.x, p.y - h.y) > 30) { act.monsters.splice(i, 1); continue; }
     if (m.pva) { if (now - m.seen > 600 || Math.hypot(m.x - h.x, m.y - h.y) > 30) act.monsters.splice(i, 1); continue; }     // ตัวที่หายจากรายการ (ตาย/ไกล) ลบทิ้ง · ส่งดาเมจรวมทีหลัง
-    if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut || m.pvpRoar || act.monsters.some(q => q.pva && q.pvp === p.id && q.pvpDmg > 0)) && now - pvpAt > 120) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { al: alDmg(p.id), brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined, roar: m.pvpRoar || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = m.pvpRoar = null; }
+    if ((m.pvpDmg > 0 || m.pvpBrk > 0 || m.pvpKb || m.pvpIce || m.pvpTomb || m.pvpCut || m.pvpRoar || act.monsters.some(q => q.pva && q.pvp === p.id && q.pvpDmg > 0)) && now - pvpAt > 70) { pvpAt = now; net.pvp(p.id, Math.round(m.pvpDmg || 0), { al: alDmg(p.id), brk: m.pvpBrk || undefined, kb: m.pvpKb || undefined, ice: m.pvpIce || undefined, tomb: m.pvpTomb || undefined, cut: m.pvpCut || undefined, roar: m.pvpRoar || undefined }); m.pvpDmg = m.pvpBrk = m.pvpIce = m.pvpCut = 0; m.pvpKb = m.pvpTomb = m.pvpRoar = null; }
   }
-  if (now - pvpAt > 120) for (const m0 of act.monsters) if (m0.pva && m0.pvpDmg > 0 && !act.monsters.some(q => q.pvp === m0.pvp && !q.pva)) {   // เจ้าของอยู่นอกระยะ (ไม่มีร่างให้ตี): ส่งแต่ดาเมจทหาร
+  if (now - pvpAt > 70) for (const m0 of act.monsters) if (m0.pva && m0.pvpDmg > 0 && !act.monsters.some(q => q.pvp === m0.pvp && !q.pva)) {   // เจ้าของอยู่นอกระยะ (ไม่มีร่างให้ตี): ส่งแต่ดาเมจทหาร
     pvpAt = now; net.pvp(m0.pvp, 0, { al: alDmg(m0.pvp) }); break; }
 
 }
