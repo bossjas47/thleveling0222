@@ -48,6 +48,7 @@ export function setRune(bag, slot, id) {           // ใส่รูน (ช่
   if (cur.length >= 2) { const out = cur.shift(); h.runes[out] = (h.runes[out] || 0) + 1; }
   h.runes[id]--; cur.push(id); return true;
 }
+export function removeRune(bag, slot, id) { const h = runeBag(bag), cur = h.rs[slot] || [], k = cur.indexOf(id); if (k < 0) return false; cur.splice(k, 1); h.runes[id] = (h.runes[id] || 0) + 1; return true; }
 export function clearRunes(bag, slot) { const h = runeBag(bag); for (const id of h.rs[slot] || []) h.runes[id] = (h.runes[id] || 0) + 1; h.rs[slot] = []; }
 export function runeMods(bag, slot) {
   const r = runesOf(bag, slot), o = { pow: 1, cd: 1, echo: 0, vamp: 0, el: null, split: r.includes("split"), pull: r.includes("pull"), nova: r.includes("nova") };
