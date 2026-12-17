@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), out = {};
-const r = await build({ entryPoints: [join(root, "src/main.js")], bundle: true, format: "esm", minify: true, write: false, target: "es2020", legalComments: "none" });
+const r = await build({ entryPoints: [join(root, "src/main.js")], bundle: true, format: "esm", minify: !process.env.NOMIN, write: false, target: "es2020", legalComments: "none" });
 const js = r.outputFiles[0].text.replace(/<\/script/g, "<\\/script");
 const html = readFileSync(join(root, "index.html"), "utf8");
 const tag = '<script type="module" src="src/main.js"></script>';

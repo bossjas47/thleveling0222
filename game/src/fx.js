@@ -271,7 +271,7 @@ export function createFxLayer() {
     // ลูปที่ใช้ร่วมกัน (ดาบปักพื้น · สายฟ้าอัมพาต): คืน Live ที่เดินเองตอน tick ถ้าถูกเรียกในเฟรมนั้น
     loop(key) { const L = loops[key] || (loops[key] = { live: new Live(SWX[key] || FFX[key] || NFX[key] || SHX[key] || PLX[key] || DMX[key]), used: false }); L.used = true; return L.live; },                     // เปลวไฟของอาคารที่กำลังไหม้ (fire.js) ใช้ชุดเดียวกับกองไฟ
     burst(x, y) { if (bursts.length < (this.cap < 40 ? 5 : 12)) bursts.push({ x, y, live: new Live(poof) }); },
-    bursts, actions, cap: 40, slow: 1,             // cap/slow: ตัวคุมความลื่นปรับตอนเครื่องตามไม่ทัน
+    bursts, actions, cap: 40, slow: 1, fpsMax: 30,             // cap/slow: ตัวคุมความลื่นปรับตอนเครื่องตามไม่ทัน
     // เอฟเฟกต์ต่อสู้: scale = พิกเซลจอต่อพิกเซลเอฟเฟกต์ (คูณกับขนาดช่อง), ang = หมุนตามทิศที่ฟัน
     spawn(kind, x, y, scale, ang = 0, o = null) {
       const d = ACTION[kind];
@@ -281,6 +281,7 @@ export function createFxLayer() {
     },
     stopKind(kind) { for (const A of actions) if (A.kind === kind) A.live.fx.stop(); },     // สั่งเอฟเฟกต์ค้างยาว (โดมมิติ อาณาเขต) ให้จางจบตามเวลาในเกม
     weatherFor(season, night) { return season === 3 ? weather.snow : season === 2 ? weather.leaves : season === 1 && night ? weather.fireflies : null; },
+    // เอฟเฟกต์สกิลวาดภาพใหม่ไม่เกิน fpsMax ภาพ/วิ (โหมดประหยัด 20) · ตัวเกมยังเดินลื่นตามเฟรมจอ
     tick(dt, used, w) {
       for (const l of used) l.tick(dt, 20);
       for (const l of auraUsed) if (!used.has(l)) l.tick(dt, 20);
@@ -288,7 +289,7 @@ export function createFxLayer() {
       for (const k in loops) if (loops[k].used) { loops[k].live.tick(dt, 20); loops[k].used = false; }
       if (shade.used) { for (const l of shade.beds) l.tick(dt, 15); shade.wisp.tick(dt, 15); shade.used = false; }
       if (w) w.tick(dt, 12);
-      for (let i = actions.length - 1; i >= 0; i--) { actions[i].ang += actions[i].spin * dt; actions[i].live.tick(dt, actions[i].fps * this.slow); if (actions[i].live.fx.done()) actions.splice(i, 1); }
+      for (let i = actions.length - 1; i >= 0; i--) { actions[i].ang += actions[i].spin * dt; actions[i].live.tick(dt, Math.min(this.fpsMax, actions[i].fps) * this.slow); if (actions[i].live.fx.done()) actions.splice(i, 1); }
       for (let i = bursts.length - 1; i >= 0; i--) { bursts[i].live.tick(dt, 30); if (bursts[i].live.fx.done()) bursts.splice(i, 1); }
     },
   };

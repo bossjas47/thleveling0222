@@ -12,7 +12,7 @@ function ensure() {
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
   master.connect(comp); comp.connect(ctx.destination);
   bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master);
-  verb = ctx.createConvolver(); verb.buffer = impulse(1.4, 2.6); const vg = ctx.createGain(); vg.gain.value = 0.28; verb.connect(vg); vg.connect(master);
+  verb = ctx.createConvolver(); verb.buffer = impulse(0.7, 3);   // ห้องก้องสั้นลง (เดิม 1.4 วิ) · ความยาวคือภาระของเสียงทั้งเกมบนมือถือ const vg = ctx.createGain(); vg.gain.value = 0.28; verb.connect(vg); vg.connect(master);
   musicGain = ctx.createGain(); musicGain.gain.value = 0.16; musicGain.connect(master);
   const n = ctx.sampleRate * 2; WHITE = ctx.createBuffer(1, n, ctx.sampleRate); BROWN = ctx.createBuffer(1, n, ctx.sampleRate);
   { const w = WHITE.getChannelData(0), b = BROWN.getChannelData(0); let last = 0; for (let i = 0; i < n; i++) { const r = Math.random() * 2 - 1; w[i] = r; last = (last + 0.02 * r) / 1.02; b[i] = last * 3.5; } }

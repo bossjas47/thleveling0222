@@ -24,7 +24,7 @@ function bolt(p, x1, y1, x2, y2, R, j, w, a, fork) {      // สายฟ้า�
   const L = Math.hypot(x2 - x1, y2 - y1) || 1, n = Math.max(2, Math.round(L / 7)), nx = -(y2 - y1) / L, ny = (x2 - x1) / L, pts = [[x1, y1]];
   for (let k = 1; k < n; k++) { const u = k / n, o = R.range(-j, j) * Math.sin(u * Math.PI); pts.push([x1 + (x2 - x1) * u + nx * o, y1 + (y2 - y1) * u + ny * o]); }
   pts.push([x2, y2]);
-  for (let k = 1; k < pts.length; k++) { const [ax, ay] = pts[k - 1], [bx, by] = pts[k]; p.glowLine(ax, ay, bx, by, w * 6, B[3], 0.1 * a); p.glowLine(ax, ay, bx, by, w * 3, G[4], 0.35 * a); p.beam(ax, ay, bx, by, w * 1.8, G[5], 0.8 * a); p.beam(ax, ay, bx, by, w * 0.8, WH, a); }
+  for (let k = 1; k < pts.length; k++) { const [ax, ay] = pts[k - 1], [bx, by] = pts[k]; p.glowLine(ax, ay, bx, by, w * 3, G[4], 0.35 * a); p.beam(ax, ay, bx, by, w * 1.8, G[5], 0.8 * a); p.beam(ax, ay, bx, by, w * 0.8, WH, a); }
   if (fork) for (let k = 1; k < pts.length - 1; k++) if (R.chance(fork)) { const [ax, ay] = pts[k], an = Math.atan2(y2 - y1, x2 - x1) + R.range(-1, 1), l = R.range(5, 14); p.beam(ax, ay, ax + Math.cos(an) * l, ay + Math.sin(an) * l, w * 0.7, G[6], 0.8 * a); }
 }
 function sigil(p, r, rot, a) {                              // ตรานรก: วงแดงสองชั้น หนามรอบวง เส้นตัดดาวเจ็ดแฉก (แบนตามพื้น)

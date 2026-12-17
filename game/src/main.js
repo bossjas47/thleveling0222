@@ -312,16 +312,17 @@ function hudTick(now) {
 }
 // โหมดประหยัดแบต: วาด 30 ภาพต่อวินาทีและลดความละเอียดจอ (มือถือเปิดไว้ตั้งแต่แรก ปิดได้ในเมนูปุ่มและมุมมอง)
 let ecoOn = (() => { try { const v = localStorage.getItem("seven-eco"); return v === null ? matchMedia("(pointer: coarse)").matches : v === "1"; } catch { return false; } })(), ecoLast = 0;
+fxl.fpsMax = ecoOn ? 20 : 30;
 function setEco(v) { ecoOn = !!v; try { localStorage.setItem("seven-eco", ecoOn ? "1" : "0"); } catch { /* ไม่มีที่เก็บ */ } perfSet(perfQ); }
 function perfSet(q) {
-  document.getElementById("stage").classList.toggle("lowfx", q > 0); perfQ = q; perfT = 0; const [, fc, pc, sl] = PERF[q]; fxl.cap = fc; fxl.slow = sl; juice.cap = pc;
+  document.getElementById("stage").classList.toggle("lowfx", q > 0); perfQ = q; perfT = 0; const [, fc, pc, sl] = PERF[q]; fxl.cap = fc; fxl.slow = sl; fxl.fpsMax = ecoOn ? 20 : 30; juice.cap = pc;
   const o = dpr; resize(); if (o > 0 && dpr !== o && started) { const k = dpr / o; cam.x *= k; cam.y *= k; cam.s *= k; }
 }
 function perfTick(dt) {
   if (dt > 0.2 || document.hidden) return;                       // สลับแอป/โหลดหนักครั้งเดียว ไม่นับ
   perfMs += (dt * 1000 - (ecoOn ? 16.7 : 0) - perfMs) * 0.06;      // โหมดประหยัดตั้งใจวาดช้าลง ไม่นับว่าเครื่องหน่วง
   if (perfMs > 25 && perfQ < 2) { if ((perfT += dt) > 1.2) perfSet(perfQ + 1); }
-  else if (perfMs < 17.5 && perfQ > 0) { if ((perfT += dt) > 8) perfSet(perfQ - 1); }
+  else if (perfMs < 17.5 && perfQ > 0) { if ((perfT += dt) > 30) perfSet(perfQ - 1); }   // ขึ้นคุณภาพช้า ๆ (30 วิ) ไม่ให้สลับขนาดจอไปมาทุกครั้งที่ใช้สกิล (สลับแต่ละครั้งกระตุก)
   else perfT = 0;
 }
 function resize() {
@@ -4591,7 +4592,7 @@ function frameBody(now) {
     if (act.events.some(e => e.type === "pburst" || e.type === "pcocout")) juice.quake(0.2);
     if (act.events.some(e => e.type === "dmslam")) { juice.quake(0.8); hitStop(0.12); }   // เผ่าปีศาจ: ทุบสายฟ้ายักษ์ · ร่างผุด · ประตูนรก · พุ่ง · ฟ้าผ่า
     if (act.events.some(e => e.type === "dmrise" || e.type === "dmgate")) { juice.quake(0.5); hitStop(0.07); }
-    if (act.events.some(e => e.type === "dmdash" || e.type === "dmbreath")) { juice.quake(0.28); hitStop(0.03); }
+    if (act.events.some(e => e.type === "dmdash" || e.type === "dmbreath")) juice.quake(0.28);
     if (act.events.some(e => e.type === "dmstrike")) juice.quake(0.14);
     if (act.events.some(e => e.type === "scross")) { juice.quake(0.4); hitStop(0.06); }   // ประหารราตรี: ฟันกากบาททีละเส้น   // พายุกริชเงา: กริชกลับเข้ามือ
     if (act.events.some(e => e.type === "sthrust")) { juice.quake(0.2); hitStop(0.05); }   // ก้าวเงาสังหาร: แทงหลัง   // อำนาจผู้ปกครอง: ฟันปิดท้าย
