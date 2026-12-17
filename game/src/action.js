@@ -165,6 +165,7 @@ export const MOB_GANG = 4, PACK_K = 0.08, PACK_MAX = 0.4;   // รุมตี�
 export const DG_BOSS_DMG = 0.7;   // บอสในดันทุกแบบ (เกต หอคอย เรด ซาก ผู้เฝ้าถ้ำ) ตีเบาลง 30% · ไม่รวมจักรพรรดิมด
 export const gateXpK = L => (L <= 20 ? 0.5 : L >= 40 ? 0.2 : 0.5 - 0.3 * (L - 20) / 20);      // XP มอนธรรมดาในเกต: 50% ช่วงต้น ลดเหลือ 20% ตั้งแต่เลเวล 40 (เกตรอบเดียวขึ้นราว 2–3 เลเวล ไม่ใช่ 6–10)
 export const GATE_XP = 0.7;        // มอนธรรมดาในเกตให้ XP และทอง 70% (เกตมีมอนเป็นร้อยตัว ไม่งั้นเคลียร์รอบเดียวขึ้น 2–4 เลเวล) · บอสเกตไม่ลด
+export const ALLY_XP = 0.35;     // มอนธรรมดาที่ทหารเงา/อัญเชิญ/ลูกน้องเป็นคนฆ่า ให้ XP 35% (เงาเลเวล 70 ออกสนาม 70 ตัว ยืนเฉยๆ ขึ้น 5 เลเวลใน 3 นาที)
 export const MOB_XP = 1.96;      // ประสบการณ์จากมอนทั่วไป ×1.4
 export const WBOSS_XP = 1.5, WBOSS_SHARE = 0.03;       // บอสโลกในแมพ (อสูรบรรพกาล): คนที่ร่วมตีได้ XP เท่ากับ 1.5 เลเวลเต็ม · ทำดาเมจไม่ถึง 3% ของเลือดบอสได้ครึ่งเดียว
 const wbK = m => ((m.mine || 0) >= (m.max || 1) * WBOSS_SHARE ? 1 : 0.5);
@@ -801,7 +802,7 @@ export function hit(a, m, dmg, kx, ky) {
   const bossy = !!(m.inst || BOSSY[m.kind]), day = Math.floor(a.sim.t / CFG.DAY), inG = !!(a.cave && a.cave.inst && a.cave.inst.tag === "gate"), xl = inG && !bossy ? Math.max(m.lvl, Math.min(p.lvl, a.cave.inst.xhi || m.lvl)) : m.lvl, rk = bossy ? 1 : inG ? Math.max(1, gapK(p.lvl, m.lvl)) : (a.cave ? Math.max(1, gapK(p.lvl, m.lvl)) : gapK(p.lvl, m.lvl)) * tire(a.bag, m.kind, day);      // ในถ้ำ หอคอย ซาก เรด: ไม่หักมอนอ่อน (มีเลเวลด่านกำกับอยู่แล้ว)      // ในเกตไม่นับล่าซ้ำ
   const def = MONSTERS[m.kind], ek = m.elite ? 3 : 1, bk = m.kind === bountyKind(a.sim.world.seed, day) ? 1.5 : 1, gk = !bossy && a.cave && a.cave.inst && a.cave.inst.tag === "gate" ? GATE_XP : 1, xp0 = Math.max(1, Math.round(def.xp * xl * ek * hm.xp * rk * (gk < 1 ? gateXpK(p.lvl) : 1) * (bossy ? 1 : MOB_XP) * (a.wk && a.wk.xp || 1) * (a.bm && !m.pvp ? BM.xp : 1)));
   const gold = m.pvp || m.pyl ? 0 : Math.max(1, Math.round((def.gold || 2) * (1 + 0.5 * m.lvl) * ek * bk * rk * gk * (hm.gold || 1)));      // มอนดรอปทอง: ทองพื้นฐานของชนิด × (1 + เลเวล/2) · อีลีท ×3 · ค่าหัว ×1.5 · มอนในเกต 40%
-  const xp = bossXp(a, p, m, xp0, bossy);
+  const xp = a.byAlly && !bossy && !m.pvp ? Math.max(1, Math.round(bossXp(a, p, m, xp0, bossy) * ALLY_XP)) : bossXp(a, p, m, xp0, bossy);      // ทหารเงา/อัญเชิญเป็นคนฆ่า: ได้ XP น้อยลง (บอสไม่ลด)
   if (!m.beast || guardian) { const k = onKill(a.bag, a.sim.world.seed, a.sim.t, m, gold, guardian, a.cave ? a.cave.floor : 0); if ((m.elite || guardian) && a.rand() < (guardian ? 1 : 0.25)) { H(a.bag).gems++; say(a, p.x, p.y - 2.3, "ได้อัญมณี 1 เม็ด", "#7fd8ff"); } }
   a.events.push({ type: "poof", x: m.x, y: m.y, kill: m.elite || m.inst || BOSSY[m.kind] || m.beast ? 2 : 1, ang: Math.atan2(ky, kx), el: a.el, own: !a.byAlly });
   if (!m.pyl) a.corpses.push({ x: m.x, y: m.y, kind: m.kind, lvl: m.lvl, max: m.max, dmg: m.dmg, t: 30, boss: !!(m.inst || BOSSY[m.kind] || (m.beast && (m.beast.world || m.beast.dg !== undefined))) });
