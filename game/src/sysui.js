@@ -269,6 +269,7 @@ body #picklist button.go { background:var(--a5); border-color:var(--a7); } body 
 /* ตราเผ่า: แถบบนของเมือง หัวเมนูผู้กล้า และการ์ดเลือกเผ่า */
 #flag > div { background:var(--crest, none) center/18px no-repeat var(--a1); border:0; border-radius:4px; box-shadow:none; }
 #hmhd { background:var(--crest, none) right 60px center/34px no-repeat var(--a2); }
+.hm-tip { color:var(--mut, #9aa); font-size:13px; margin:10px 2px; }
 #picklist b i.crest { width:22px; height:22px; border-radius:0; background-color:transparent; background-position:center; background-size:contain; background-repeat:no-repeat; box-shadow:none; border:0; }
 .ui button.q, button.q { width:var(--hit); border-radius:8px; }
 #ctl #pills { padding-right:52px; }
@@ -404,7 +405,7 @@ let natCol = "";
 const CREST = [
   '<path fill-rule="evenodd" d="M12 2a8 8 0 0 0-8 8c0 3 1.5 5 3 6v4h2.2v-2h1.6v2h2.4v-2h1.6v2H17v-4c1.5-1 3-3 3-6a8 8 0 0 0-8-8zM8.5 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
   '<path d="M15 2a10 10 0 1 0 7 15A8.5 8.5 0 0 1 15 2z"/>',
-  '<ellipse cx="5.5" cy="10.5" rx="2" ry="2.6"/><ellipse cx="9.8" cy="6" rx="2" ry="2.6"/><ellipse cx="14.2" cy="6" rx="2" ry="2.6"/><ellipse cx="18.5" cy="10.5" rx="2" ry="2.6"/><path d="M12 11.5c-3 0-6 3.2-6 6 0 2.2 2 3.2 3.6 2.6 1-.4 1.4-.6 2.4-.6s1.4.2 2.4.6c1.6.6 3.6-.4 3.6-2.6 0-2.8-3-6-6-6z"/>',
+  '<path d="M3 2c0 5 2 8.200 5.600 9.200L7.200 8.600C5.600 7 4 5 3 2zM21 2c0 5-2 8.200-5.600 9.200l1.400-2.600C18.400 7 20 5 21 2z"/><path fill-rule="evenodd" d="M12 6.500c-3.600 0-6 2.600-6 6.200 0 2.700 1.500 4.600 3 5.600V22h6v-3.700c1.500-1 3-2.900 3-5.600 0-3.600-2.400-6.200-6-6.200zM8.600 11.400l2.800 1.400-2.800 1.200zm6.800 0v2.600l-2.800-1.200z"/>',   // ปีศาจ: หัวมีเขา
   '<path fill-rule="evenodd" d="M12 2l9 5v10l-9 5-9-5V7zM12 7.200l-4.5 2.500v4.600l4.5 2.5 4.5-2.500V9.700z"/>',
   '<g><rect x="10.8" y="2" width="2.4" height="20" rx="1"/><rect x="10.8" y="2" width="2.4" height="20" rx="1" transform="rotate(60 12 12)"/><rect x="10.8" y="2" width="2.4" height="20" rx="1" transform="rotate(120 12 12)"/></g>',
   '<path d="M12.5 2c.5 4.5 6 6.5 6 12.500a6.5 6.5 0 0 1-13 0c0-2.5 1.2-4.5 2.5-5.5 0 2 1 3.2 2 3.2 0-4 .5-7.2 2.5-10.200z"/>',

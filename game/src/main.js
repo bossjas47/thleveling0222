@@ -1677,13 +1677,12 @@ function bodyMenu() {
   const B = act.bag, b = BD.bodyOf(B), cost = BD.BODY.splint * PR.feeK(B), broke = BD.PART_IDS.filter(k => b[k] === 1).length, cut = BD.PART_IDS.filter(k => b[k] === 2).length;
   const doc = me >= 0 && sim.people.some(q => q.nation === me && !q.controlled && HU.isHunter(sim, q) && HU.hLine(q) === "healer");
   const limb = k => `<div class="limb s${b[k]}${b.hand === k ? " hand" : ""}"><small>${BD.PARTS[k]}${b.hand === k ? " · ถืออาวุธ" : ""}</small><b>${BD.ST_TH[b[k]]}</b></div>`;
-  const fig = `<div class="limbs">${["la", "ra", "ll", "rl"].map(limb).join("")}</div><p>เฝือก ${B.sp || 0} ชิ้น · ยาคืนร่าง ${B.rg || 0} ขวด${doc ? " · เมืองมีฮีลเลอร์" : ""}</p>`;
+  const fig = `<div class="limbs">${["la", "ra", "ll", "rl"].map(limb).join("")}</div><p>เฝือก ${B.sp || 0} ชิ้น (ซื้อเพิ่มที่ร้าน) · ยาคืนร่าง ${B.rg || 0} ขวด${doc ? " · เมืองมีฮีลเลอร์" : ""}</p>`;
   const L = [];
   if (broke) L.push({ html: `<b>รักษากระดูกหัก${B.sp > 0 ? "" : ` · ${nf(cost)} ทอง`}</b><span>${B.sp > 0 ? "ใช้เฝือก 1 ชิ้น" : "ซื้อเฝือกแล้วใส่ทันที"} · หายทุกส่วนที่หัก</span>`, off: !(B.sp > 0) && B.gold < cost, cls: "go", fn: () => { useSplint(); bodyMenu(); } });
   if (broke && doc && !act.cave) L.push({ html: "<b>ให้ฮีลเลอร์ของเมืองรักษา · ฟรี</b><span>หายทุกส่วนที่หัก</span>", fn: () => { BD.splint(B); saveBag(); toast("ฮีลเลอร์รักษากระดูกให้แล้ว", "good"); bodyMenu(); } });
   if (cut) L.push({ html: `<b>ใช้ยาคืนร่าง</b><span>มี ${B.rg || 0} ขวด · ต่อส่วนที่ขาด 1 ส่วน</span>`, off: !(B.rg > 0), cls: B.rg > 0 ? "go" : "", fn: () => { const k = BD.regrow(B); saveBag(); toast(k ? `${BD.PARTS[k]}งอกคืนแล้ว` : "ใช้ไม่ได้", k ? "good" : "bad"); bodyMenu(); } });
   L.push({ html: `<b>สลับมือถืออาวุธ</b><span>ตอนนี้ ${BD.PARTS[b.hand]}</span>`, fn: () => { BD.swapHand(B); saveBag(); toast(`ถืออาวุธด้วย${BD.PARTS[b.hand]}`, BD.armOK(B) ? "good" : "bad"); bodyMenu(); } });
-  L.push({ html: `<b>ซื้อเฝือกเก็บไว้</b><span>ไปที่ร้านอาวุธ · ของใช้ (${nf(cost)} ทอง/ชิ้น)</span>`, fn: () => openHero("shop") });
   choose("ร่างกาย", `โดนตีครั้งเดียวเกิน ${BD.BODY.breakHit * 100}% ของเลือด = หัก · ส่วนที่หักโดนซ้ำเกิน ${BD.BODY.cutHit * 100}% = ขาด · แขนที่ถืออาวุธเสีย = ตีไม่ได้ · ขาหัก = แดชและวิ่งไม่ได้ · ขาขาด = เดินไม่ได้ · ตายแล้วเกิดใหม่ร่างกายครบ · ยาคืนร่างดรอปจากบอสเกต ${Math.round(BD.BODY.potP * 100)}%`, L, () => {}, fig);
 }
 act.onHunter = u => { hunHurt()[u.pid] = sim.t + HU.HUN_REST * CFG.DAY; saveBag(); toast(`${u.name} บาดเจ็บถอนตัวจากเกต ต้องพัก ${HU.HUN_REST} วัน`, "bad"); };
@@ -3246,7 +3245,7 @@ function mmSection(body, B, h, p) {      // พ่อค้าลึกลับ
 const USE_GOODS = [
   { id: "sp", name: "เฝือก", ico: "heart", base: () => BD.BODY.splint, desc: "รักษากระดูกที่หักทุกส่วน ใช้ได้ทุกที่ (ปุ่มเฝือกบนจอ หรือเมนูร่างกาย)" },
   { id: "potions", name: SHOP.potion.name, ico: "potion", base: () => SHOP.potion.gold, desc: "ฟื้นเลือดทันที (ปุ่มยาบนจอ)" },
-  { id: "mpots", name: SHOP.mana.name, ico: "potion", base: () => SHOP.mana.gold, desc: "ฟื้นมานาทันที (ปุ่มยามานาบนจอ)" },
+  { id: "mpots", name: SHOP.mana.name, ico: "mpotion", base: () => SHOP.mana.gold, desc: "ฟื้นมานาทันที (ปุ่มยามานาบนจอ)" },
 ];
 function useShop(body, B) {
   const rr = () => { $("hmbody")._tab = null; openHero("shop"); };
@@ -3547,8 +3546,6 @@ HPAGE.pad = (body, B, h, p) => {
 };
 // หน้าหลักของเมนูผู้กล้า: สิ่งที่ค้างอยู่ ของที่ใช้บ่อย และช่องค้นหา (พิมพ์ชื่อสิ่งที่หาแล้วกดไปได้เลย)
 let homeQ = "";
-// รายการที่มีแท็บของตัวเองอยู่แล้ว: ไม่แสดงซ้ำในหน้าแรก (ยังค้นหาเจอ และยังขึ้นใน "ต้องทำตอนนี้" เมื่อมีของค้าง)
-const HOME_DUP = new Set(["สกิล", "ร้านอาวุธ", "กองทัพและลูกน้อง", "ผจญภัยและภารกิจ", "ตื่นพลัง พาหนะ และคลาสขั้นสูง", "กระเป๋าและอุปกรณ์"]);
 function homeIndex(B, h) {
   const go = t => () => openHero(t), M = stonesOf(), ns = M.reduce((x, v) => x + v, 0), sv = M.reduce((x, v, r) => x + v * stonePrice(r), 0), hurt = BD.hurtParts(B), bd = badges || {};
   return [
@@ -3578,7 +3575,8 @@ HPAGE.home = (body, B, h) => {
     if (k) { const R = L.filter(e => (e[1] + " " + e[4]).toLowerCase().includes(k)); out.appendChild(hmH(R.length ? `พบ ${R.length} รายการ` : "ไม่พบ ลองคำอื่น เช่น เฝือก หิน ยา")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of R) g.appendChild(tile(e)); return; }
     const todo = L.filter(e => e[5]);
     if (todo.length) { out.appendChild(hmH("ต้องทำตอนนี้")); const g = el("div", "hm-list"); out.appendChild(g); for (const e of todo) { const t = tile(e); t.classList.add("row"); t.insertAdjacentHTML("beforeend", '<i class="go">›</i>'); g.appendChild(t); } }
-    out.appendChild(hmH("ทางลัด")); const g = el("div", "hm-grid"); out.appendChild(g); for (const e of L) if (!e[5] && !HOME_DUP.has(e[1])) g.appendChild(tile(e));
+    if (!todo.length) out.appendChild(hmH("ไม่มีอะไรค้าง"));
+    out.insertAdjacentHTML("beforeend", '<p class="hm-tip">เมนูทั้งหมดอยู่ที่แถบไอคอนด้านซ้าย · หรือพิมพ์ค้นหาด้านบน</p>');
   };
   q.oninput = () => { homeQ = q.value; draw(); }; draw();
 };

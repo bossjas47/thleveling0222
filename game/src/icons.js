@@ -65,6 +65,7 @@ const D = {
   info(p) { p.circle(8, 8, 6.5, C.blue2); p.circle(8, 8, 5.5, C.blue); p.rect(7, 4, 2, 2, C.white); p.rect(7, 7, 2, 5, C.white); },
   heart(p) { p.circle(5, 6, 3.4, C.red); p.circle(11, 6, 3.4, C.red); p.poly([[2, 7], [14, 7], [8, 14]], C.red); p.px(4, 5, C.pink); p.px(5, 4, C.pink); },
   bag(p) { p.poly([[4, 5], [12, 5], [14, 14], [2, 14]], C.wood2); p.poly([[5, 6], [11, 6], [13, 13], [3, 13]], C.wood); p.rect(6, 2, 4, 3, C.wood2); p.rect(7, 3, 2, 2, C.k); p.rect(6, 8, 4, 3, C.gold2); p.px(8, 9, C.goldL); },
+  mpotion(p) { p.rect(6, 1, 4, 2, C.wood); p.rect(7, 3, 2, 3, C.ice); p.circle(8, 10, 4.5, C.ice); p.circle(8, 10.5, 3.6, C.blue); p.px(6, 9, C.ironL); },
   potion(p) { p.rect(6, 1, 4, 2, C.wood); p.rect(7, 3, 2, 3, C.ice); p.circle(8, 10, 4.5, C.ice); p.circle(8, 10.5, 3.6, C.red); p.px(6, 9, C.pink); },
   leave(p) { p.rect(3, 2, 8, 12, C.wood2); p.rect(4, 3, 6, 11, C.wood); p.px(9, 8, C.gold); p.poly([[10, 6], [15, 8], [10, 10]], C.gold); p.rect(8, 7.5, 3, 1, C.gold); },
   atk(p) { p.line(3, 13, 12, 4, C.white); p.line(4, 13, 13, 4, C.ironL); p.line(4, 14, 13, 5, C.iron); p.line(2, 10, 6, 14, C.gold); p.rect(1, 13, 2, 2, C.wood); },
