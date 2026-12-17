@@ -108,7 +108,6 @@ export class World extends DurableObject {
     if (!M.lvNec170) { M.lvNec170 = 1; for (const k in this.players) { const pl = this.players[k]; if (pl && pl.nation === 0) { pl.grant = Math.max(pl.grant || 0, 170); delete pl.lvSet; } } }   // เจ้าของแจ้ง: ผู้เล่นเนโครเลเวลตกจาก 170 เหลือ 107 · คืนเป็น 170
     if (!M.lvDrag200) { M.lvDrag200 = 1; for (const k in this.players) { const pl = this.players[k]; if (pl && pl.nation === 6) { pl.grant = Math.max(pl.grant || 0, 200); delete pl.lvSet; } } }   // เจ้าของสั่งคืนเลเวลผู้เล่นสายมังกรเป็น 200 (เลเวลตกหลังตีบอสมด) · รับตอนสิงร่าง
     if (!M.stone80) { M.stone80 = 1; for (const o of this.sim.nations) if (o.player && !o.dormant) o.stone = (o.stone || 0) + 80; }   // หินหายากเกินไป: แจกหิน 80 ให้ประเทศผู้เล่นครั้งเดียว พร้อมเร่งเหมืองหิน
-    if (!M.delCP67) { M.delCP67 = 1; const pl = this.players.CP67; if (pl && pl.nation === 4 && this.env.WORLD.idFromName("2026").toString() === this.ctx.id.toString()) { this.apply({ type: "leave", nation: 4 }, 4); delete this.players.CP67; } }   // เจ้าของสั่งลบบัญชี CP67 (ลืมรหัส) ให้สมัครใหม่ · ประเทศน้ำแข็งว่างให้เลือกใหม่
     if (!M.lvDick) { M.lvDick = 1; for (const k in this.players) { const pl = this.players[k], nm = pl && pl.save && pl.save.bag && pl.save.bag.h && pl.save.bag.h.nm; if (pl && (k.trim().toLowerCase() === "dick" || (typeof nm === "string" && nm.trim().toLowerCase() === "dick"))) pl.grant = Math.max(pl.grant || 0, 15); } }   // คืนเลเวล 15 ให้ผู้เล่น Dick ที่เลเวลเด้งกลับเป็น 4 หลังตาย (บัคร่างใหม่รับเลเวลต่อ)
   }
   // ก่อนแก้บัค ไฟไหม้ (เหตุสุ่มและคำสาปสายไฟ) ลบอาคารทิ้งถาวร · หาจากบันทึกข่าวที่ยังเหลือ แล้วคืนอาคารนั้นในสภาพพังให้เจ้าของกดซ่อมฟรี
@@ -187,7 +186,8 @@ export class World extends DurableObject {
   }
 
   async fetch(req) {
-    const path = new URL(req.url).pathname;
+    const U = new URL(req.url), path = U.pathname;
+    if (path === "/ws") this.room = (U.searchParams.get("room") || "").trim().toLowerCase();
     if (path === "/__keep") return this.keepBox(req);
     if (path === "/__errs") return Response.json(this.errs || []);
     if (path === "/__status") {
@@ -362,6 +362,7 @@ export class World extends DurableObject {
   async hello(ws, c, m) {
         const name = String(m.name || "").trim().slice(0, 16);
         if (!name) return this.send(ws, { type: "error", text: "ต้องใส่ชื่อ" });
+        if (name === "CP67" && this.room === "2026" && this.mig && !this.mig.delCP67) { this.mig.delCP67 = 1; const pl = this.players.CP67; if (pl && pl.nation === 4) { this.apply({ type: "leave", nation: 4 }, 4); delete this.players.CP67; this.cast({ type: "players", players: this.taken() }); await this.save(); } }   // เจ้าของสั่งลบบัญชี CP67 (ลืมรหัส) ให้สมัครใหม่ · ประเทศน้ำแข็งว่างให้เลือกใหม่
         const pin = String(m.pin || "").slice(0, 24), known = this.players[name], ph = pin ? await pinHash(name, pin) : "";
         if (!this.conns.has(ws)) return;
         // รหัสลับเก็บเป็นค่าแฮช · บันทึกเก่าที่เก็บตัวรหัสตรง ๆ ถูกแปลงตอนเข้าครั้งแรก
