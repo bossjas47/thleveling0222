@@ -40,6 +40,7 @@ async function pinHash(name, pin) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === "/api/ver") return new Response(STATIC["/ver"] || "", { headers: { "cache-control": "no-store" } });
     if (url.pathname === "/api/ping") return new Response("ok", { headers: { "cache-control": "no-store" } });
     if (url.pathname === "/api/rs") {             // สถานะห้องแบบย่อ (ฤดูกาล จำนวนผู้เล่น) ระบุด้วยรหัสภายในของห้อง ไม่มีชื่อผู้เล่น
       let id; try { id = env.WORLD.idFromString(String(url.searchParams.get("id") || "")); } catch { return new Response("bad id", { status: 400 }); }

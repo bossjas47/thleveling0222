@@ -4942,3 +4942,19 @@ function weekClaim(t, prev) {
 $("bWeek").onclick = () => weekOpen();
 initAdmin({ act, sim: () => sim, net: () => net, me: () => me, DAY: CFG.DAY, full: p => { p.hp = maxHp(act, p); act.mp = SK.manaMax(act.bag, p.lvl); }, getSpeed: () => speed, setSpeed: v => { speed = v; }, toast, save: saveBag, gate: g => enterGate(g) });
 window.__game = { EX, HN, sim, cam, get hart() { return hart; }, juice, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, gate: enterGate, duelPick, duelWatch, duelLive, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; }, order, enterRaid, joinRun, openRuns, partyAsk, enterGate, hurt: n => strike(act, n), kill: m => finish(act, m) };
+
+// หน้าเกมที่เปิดค้างไว้ตั้งแต่ก่อนอัปเดต (เช่นยังเห็นร่าง/อัลติแบบเก่า): เช็กรุ่นกับเซิร์ฟเวอร์ทุก 2 นาทีและตอนกลับเข้าแอป
+// กลับเข้าแอปแล้วเจอรุ่นใหม่ = โหลดใหม่ทันที · ระหว่างเล่นอยู่ = ขึ้นปุ่มให้แตะโหลดใหม่เอง (ไม่ตัดจังหวะกลางการต่อสู้)
+if (window.__BV) {
+  let verBar = null;
+  const verCheck = auto => fetch("/api/ver", { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
+    if (!v || v === window.__BV) return;
+    if (auto) return location.reload();
+    if (verBar) return; verBar = document.createElement("button"); verBar.className = "ui";
+    verBar.textContent = "มีเวอร์ชันใหม่ · แตะเพื่อโหลดเกมใหม่";
+    verBar.style.cssText = "position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;padding:10px 18px;font:600 15px 'Chakra Petch',sans-serif;color:#1a1408;background:#ffd24a;border:2px solid #8a6a10;border-radius:10px;box-shadow:0 2px 10px #0008";
+    verBar.onclick = () => location.reload(); document.body.appendChild(verBar);
+  }).catch(() => {});
+  setInterval(() => verCheck(false), 120e3);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") verCheck(true); });
+}
