@@ -99,8 +99,11 @@ export function createFx(mod, o = {}) {
  */
 export function composite(f, out, bg = null, lightK = 1) {
   const n = f.w * f.h, C = f.color, L = f.light, flat = typeof bg === "number";
+  // fast path (little-endian RGBA): empty or opaque unlit pixels are copied as one 32-bit word
+  const O = out.byteOffset % 4 === 0 ? new Uint32Array(out.buffer, out.byteOffset, n) : null;
   for (let i = 0; i < n; i++) {
     const c = C[i], l = L[i] & 0xffffff;
+    if (O && !l && (c >>> 24 === 255 || (c === 0 && bg === null))) { O[i] = c; continue; }
     let r, g, b, a;
     const ca = c >>> 24;
     if (ca === 255) {

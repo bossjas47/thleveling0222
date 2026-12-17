@@ -161,6 +161,17 @@ export const dfear = {
   },
 };
 
+/* ลำไฟเป็นชั้นสี: วาดเป็นแถบแนวตั้งทีละคอลัมน์ (ไม่หมุนภาพ) เร็วกว่า p.beam ที่เรียกฟังก์ชันทุกพิกเซลหลายเท่า · หมุนอยู่ก็ใช้ p.beam ทีละชั้น */
+function bandSeg(p, x0, y0, x1, y1, RA, RB, LY) {
+  if (p.sn !== 0 || p.cs !== 1) { for (let k = 0; k < LY.length; k++) p.beam(x0, y0, x1, y1, RA[k] * 2, LY[k][1], 1); return; }
+  const a = p.toX(x0, 0), b = p.toX(x1, 0), sx0 = Math.floor(Math.min(a, b)), sx1 = Math.ceil(Math.max(a, b)) - 1, span = x1 - x0 || 1;
+  for (let sx = sx0; sx <= sx1; sx++) {
+    const lx = (sx + 0.5 - p.tx) / p.fx, u = Math.max(0, Math.min(1, (lx - x0) / span)), yc = p.ty + y0 + (y1 - y0) * u;
+    const v = u * u * (3 - 2 * u);
+    for (let k = 0; k < LY.length; k++) { const r = RA[k] + (RB[k] - RA[k]) * v, c = LY[k][1]; for (let sy = Math.ceil(yc - r - 0.5); sy <= Math.floor(yc + r - 0.5); sy++) p.put(sx, sy, c, 1); }
+  }
+}
+
 /* ---------------- ลำไฟมังกร (หลังความหวาดกลัว): ยิงจากปากเป็นทางยาว ดุ (o.len = ยาวเป็นพิกเซล) ---------------- */
 export const dbeam = {
   meta: { name: "Dragon king fire beam", size: [560, 230], origin: [24, 115], duration: 1.4, loop: false, fps: 30, options: { seed: 121, len: 480 } },
@@ -175,7 +186,7 @@ export const dbeam = {
         t += dt; ps.update(dt); lights.update(dt);
         if (t < ON) {
           const reach = reachAt(t);
-          for (let k = 0; k < 10; k++) { const d = R.range(0.05, 1) * reach, side = R.chance(0.5) ? 1 : -1, v = R.range(30, 110);           // ไฟพลุ่งออกข้างตลอดลำ
+          for (let k = 0; k < 6; k++) { const d = R.range(0.05, 1) * reach, side = R.chance(0.5) ? 1 : -1, v = R.range(30, 110);           // ไฟพลุ่งออกข้างตลอดลำ
             ps.spawn(P.FIRE, d, R.range(-4, 4) * WK, R.range(40, 140), side * v * 0.6 - 10, R.range(0.18, 0.36), 0, R.range(3, 7) * WK * (0.6 + 0.6 * d / L), 0, R.chance(0.05) ? PF.SMOKES : 0); }
           for (let k = 0; k < 4; k++) { const v = R.range(380, 620), a = R.range(-0.12, 0.12); ps.spawn(P.SPARK, R.range(0, reach * 0.8), R.range(-3, 3) * WK, Math.cos(a) * v, Math.sin(a) * v, R.range(0.15, 0.35)); }
           if (t > GO * 0.8) for (let k = 0; k < 4; k++) { const a = R.range(0, TAU), v = R.range(40, 160); ps.spawn(P.FIRE, reach, 0, Math.cos(a) * v + 30, Math.sin(a) * v * 0.7, R.range(0.25, 0.45), 0, R.range(6, 11) * WK, 0, R.chance(0.1) ? PF.SMOKES | PF.BIG : 0); }   // ระเบิดที่ปลายลำ
@@ -188,10 +199,14 @@ export const dbeam = {
         simDraw(p, ps, H, "back");
         if (on > 0 && reach > 4) {
           p.glowLine(0, 0, reach, 0, 34 * WK, GLOW, 0.32 * on); p.glowLine(0, 0, reach, 0, 14 * WK, GOLD2, 0.3 * on);
-          const seg = 6, n = Math.ceil(reach / seg);                                                 // ลำไฟ: ชั้นขอบแดงดำ → แดง → ส้ม → ทอง → แกนขาว ขอบกระเพื่อมตามสัญญาณรบกวน
-          for (const [wk, c] of TH > 1 ? [[1.45, D[0]], [1.25, D[1]], [1, D[3]], [0.72, D[5]], [0.5, GOLD2], [0.3, WHITE]] : [[1.25, D[1]], [1, D[3]], [0.72, D[5]], [0.45, GOLD2], [0.2, WHITE]]) for (let i = 0; i < n; i++) {
-            const x0 = i * seg, x1 = Math.min(reach, x0 + seg), u = x0 / Math.max(1, reach), wob = N(7, i * 3) * 2.2 * u, w = WK * (7 + 12 * Math.min(1, u * 4) * (1 - u * 0.25)) * on * (0.85 + 0.3 * N(11, i * 5 + 1)) * (wk > 1.4 ? 0.92 + 0.25 * N(17, i * 7 + Math.floor(t * 24)) : 1);
-            p.beam(x0, wob, x1, N(7, i * 3 + 3) * 2.2 * u, w * 2 * wk, c, 1);
+          const seg = 10, n = Math.ceil(reach / seg);   // ช่วงละ 10 พิกเซล (เดิม 6) วาดน้อยลงเกือบครึ่ง ภาพแทบเหมือนเดิม                                                 // ลำไฟ: ชั้นขอบแดงดำ → แดง → ส้ม → ทอง → แกนขาว ขอบกระเพื่อมตามสัญญาณรบกวน
+          const LY = TH > 1 ? [[1.45, D[0]], [1.25, D[1]], [1, D[3]], [0.72, D[5]], [0.5, GOLD2], [0.3, WHITE]] : [[1.25, D[1]], [1, D[3]], [0.72, D[5]], [0.45, GOLD2], [0.2, WHITE]];
+          const rs = i => { const u = i * seg / Math.max(1, reach), w = WK * (7 + 12 * Math.min(1, u * 4) * (1 - u * 0.25)) * on * (0.85 + 0.3 * N(11, i * 5 + 1));
+            return LY.map(([m]) => w * m * (m > 1.4 ? 0.92 + 0.25 * N(17, i * 7 + Math.floor(t * 24)) : 1)); };
+          let RA = rs(0);
+          for (let i = 0; i < n; i++) {                       // ชั้นสีไล่ระยะจากแกน รัศมีไล่ต่อเนื่องระหว่างช่วง (เดิม p.beam ซ้อน 5–6 ชั้น ช้ากว่าราว 3 เท่า)
+            const x0 = i * seg, x1 = Math.min(reach, x0 + seg), u = x0 / Math.max(1, reach), RB = rs(i + 1);
+            bandSeg(p, x0, N(7, i * 3) * 2.2 * u, x1, N(7, i * 3 + 3) * 2.2 * u, RA, RB, LY); RA = RB;
           }
           for (let i = 1; i < n; i += 2) { const x = i * seg, up = (i >> 1) % 2 ? -1 : 1, h = (6 + 10 * N(5, i)) * on * WK;     // เปลวเลียออกข้างลำ
             flameBlade(p, x, up * 9 * WK, 0.5, up * 0.85, h * 1.3, 3, -4, N, S + i, H, LAYERS, 0.5, 1.2); }

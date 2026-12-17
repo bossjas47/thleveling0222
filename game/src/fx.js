@@ -276,8 +276,9 @@ export function createFxLayer() {
     spawn(kind, x, y, scale, ang = 0, o = null) {
       const d = ACTION[kind];
       if (!d || actions.length >= this.cap) return;
+      if (kind === "tfire" && actions.reduce((n, A) => n + (A.kind === "tfire"), 0) >= 10) return;   // ไฟไหม้ต้นไม้/พื้นจากร่างมังกร: วาดพร้อมกันไม่เกิน 10 กอง (เดิมเผาทีละหลายสิบกอง แต่ละกองวาดแยก)
       const live = new Live(d.mod, o ? { ...d.opts, ...o } : d.opts).pace(d); live.oy -= d.lift || 0; live.ox += d.dx || 0;
-      actions.push({ kind, x, y, scale: scale * (d.k || 1), ang, live, fps: d.fps, fy: !!d.flipY && Math.cos(ang) < 0, spin: (o && o.spin) || 0 });   // spin = หมุนต่อเนื่อง (เรเดียน/วิ) เช่นลำไฟหมุนรอบตัว   // fy = หันซ้ายแล้วพลิกบนลงล่าง ภาพไม่กลับหัว
+      const area = live.w * live.h; actions.push({ kind, x, y, scale: scale * (d.k || 1), ang, live, fps: Math.min(d.fps, area > 200000 ? 12 : area > 90000 ? 15 : area > 50000 ? 20 : 60), fy: !!d.flipY && Math.cos(ang) < 0, spin: (o && o.spin) || 0 });   // spin = หมุนต่อเนื่อง (เรเดียน/วิ) เช่นลำไฟหมุนรอบตัว   // fy = หันซ้ายแล้วพลิกบนลงล่าง ภาพไม่กลับหัว
     },
     stopKind(kind) { for (const A of actions) if (A.kind === kind) A.live.fx.stop(); },     // สั่งเอฟเฟกต์ค้างยาว (โดมมิติ อาณาเขต) ให้จางจบตามเวลาในเกม
     weatherFor(season, night) { return season === 3 ? weather.snow : season === 2 ? weather.leaves : season === 1 && night ? weather.fireflies : null; },
