@@ -5,7 +5,7 @@ import * as HU from "./hunters.js";
 import { initAdmin } from "./admin.js";
 import * as PR from "./price.js";
 import { ANT_AT, VERSION, WHATS_NEW, CFG, DUAL_CLS, SEASONS, TRAITS, BUILD, MAKES, POLICIES, JOBS, CLASSES, MONSTERS, DEEP_BOSSES, NEW_BOSSES, NATIONS, PATHS, RULER, TECH, OFFICES, SEASON_YEARS, VASSALS_TO_WIN, PATH_MAX, PATH_TIERS, PATH_UP, PATH_UP_TEXT, WTYPES, WEAPONS, craftItem, counter, beats } from "./config.js";
-import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank, CITY, clv, cityGoals } from "./realm.js";
+import { lv, rulerRank, knows, upCost, UPGRADABLE, UPTEXT, troopCap, office, lordOf, vassalsOf, bound, seasonYear, houseCap, plv, pathCost, maxHp as bldMaxHp, raidRank, raidUnits, ptyOf, WB_PTY, CITY, clv, cityGoals } from "./realm.js";
 import { awayLen } from "./away.js";
 import { generateWorld, tileRGB, hash, T, passable } from "./world.js";
 import { groundRGB } from "./g5ground.js";
@@ -188,7 +188,7 @@ function partyAura() {
   const p = act.hero; if (!p || !net) { act.pAura = null; return; }
   const rid = act.cave && act.cave.inst && (act.cave.inst.run || act.cave.inst.arid); let at = 0, dr = 0;
   for (const q of sim.people) { if (!q.controlled || !q.alive || q.nation === me || !q.rh || !Array.isArray(q.rh.au)) continue;
-    const cv = q.rh.cv, pos = rid ? (cv && cv[0] === rid ? [cv[1], cv[2]] : null) : (!cv && allied(sim, me, q.nation) ? [q.x, q.y] : null);
+    const cv = q.rh.cv, wbp = !rid && ptyOf(wbNow(), me), pos = rid ? (cv && cv[0] === rid ? [cv[1], cv[2]] : null) : (!cv && (allied(sim, me, q.nation) || (wbp && wbp.includes(q.nation))) ? [q.x, q.y] : null);   // ปาร์ตี้เรดบอสโลกได้ออร่าเหมือนพันธมิตร
     if (!pos || Math.hypot(pos[0] - p.x, pos[1] - p.y) > 6) continue; at = Math.max(at, 0.03 * q.rh.au[0]); dr = Math.max(dr, 0.05 * q.rh.au[1]); }
   act.pAura = at || dr ? { atk: at, dr } : null;
 }
@@ -1760,11 +1760,31 @@ function partyAsk(tag, key, solo) {                 // ออนไลน์: �
   });
 }
 function partyPick() { const rs = openRuns().filter(r => !r.members.includes(me) || !act.cave); if (!rs.length) return toast("ตอนนี้ไม่มีปาร์ตี้เปิดอยู่"); choose("ร่วมปาร์ตี้", "เข้าไปช่วยเพื่อนตีบอสได้จากทุกที่ ออกจากถ้ำแล้วกลับมายืนที่เดิม", rs.map(r => ({ html: `<b>${sim.nations[r.leader].name} · ${runName(r)}</b><span>${r.members.length} คน</span>`, fn: () => joinRun(r) })), () => {}); }
+/* ---------- ปาร์ตี้เรดบอสโลก (บนแผนที่): จับกลุ่มผู้เล่นจริงกลุ่มละ 4 คน อันดับนับดาเมจรวม ---------- */
+const wbNow = () => sim.beasts.find(b => b.world && b.dg === undefined && !b.gone && !b.gate) || null;
+const unitName = u => u.ms.length > 1 ? `ปาร์ตี้${sim.nations[u.lead].name}` : sim.nations[u.lead].name;
+function heroHpOf(n) {                               // เลือดของร่างที่ผู้เล่นคนนั้นสิงอยู่ (ของเราอ่านจากเครื่อง ของเพื่อนจากสถานะที่ส่งมา)
+  if (n === me && act.hero) return Math.round(act.hero.hp / Math.max(1, maxHp(act, act.hero)) * 100);
+  const q = sim.people.find(o => o.nation === n && o.controlled && o.alive && o.rh); return q && q.rh.max ? Math.round(q.rh.hp / q.rh.max * 100) : null;
+}
+function wbPartyMenu() {
+  const wb = wbNow(); if (!wb) return toast("ตอนนี้ไม่มีบอสโลก");
+  const mine = ptyOf(wb, me), P = wb.pty || [], done = msg => r => { toast(r.ok ? msg : r.error, r.ok ? "good" : "bad"); if (r.ok) setTimeout(wbPartyMenu, 50); };
+  const who = n => { const h = heroHpOf(n); return `${esc(sim.nations[n].name)}${h === null ? "" : ` ❤${h}%`} · ดาเมจ ${Math.round(wb.hit[n] || 0)}`; };
+  const rows = [];
+  if (mine) {
+    rows.push({ html: `<b>ปาร์ตี้ของเรา ${mine.length}/${WB_PTY} คน · ดาเมจรวม ${Math.round(mine.reduce((t, n) => t + (wb.hit[n] || 0), 0))}</b><span>${mine.map((n, i) => (i ? "" : "👑 ") + who(n)).join("<br>")}</span>`, off: true });
+    if (mine[0] === me) for (const n of mine.slice(1)) rows.push({ html: `<b>เชิญ ${esc(sim.nations[n].name)} ออก</b><span>หัวหน้าปาร์ตี้เท่านั้น</span>`, fn: () => order({ type: "wbParty", nation: me, op: "kick", who: n }, done("เชิญออกแล้ว")) });
+    rows.push({ html: `<b>ออกจากปาร์ตี้</b><span>ดาเมจที่ตีไปแล้วยังเป็นของเรา แต่จะนับอันดับแยก</span>`, fn: () => order({ type: "wbParty", nation: me, op: "leave" }, done("ออกจากปาร์ตี้แล้ว")) });
+  } else rows.push({ html: `<b>ตั้งปาร์ตี้เรด</b><span>ผู้เล่นอื่นกดเข้าร่วมได้ สูงสุด ${WB_PTY} คน</span>`, fn: () => order({ type: "wbParty", nation: me, op: "make" }, done("ตั้งปาร์ตี้แล้ว รอเพื่อนกดเข้าร่วม")) });
+  for (const g of P) if (g !== mine) rows.push({ html: `<b>เข้าร่วมปาร์ตี้${esc(sim.nations[g[0]].name)} (${g.length}/${WB_PTY})</b><span>${g.map(who).join("<br>")}</span>`, off: g.length >= WB_PTY, fn: () => order({ type: "wbParty", nation: me, op: "join", lead: g[0] }, done("เข้าร่วมปาร์ตี้แล้ว")) });
+  choose("ปาร์ตี้เรดบอสโลก", `จับกลุ่มกับผู้เล่นอื่นได้กลุ่มละ ${WB_PTY} คน · อันดับ อัญมณี บารมี นับดาเมจรวมทั้งปาร์ตี้ (สมบัติเอกให้คนที่ตีมากสุดของปาร์ตี้อันดับ 1) · ทองตามดาเมจของตัวเอง · ต้องตีเองอย่างน้อย 1% ถึงได้รางวัล · ได้ออร่าของเพื่อนในปาร์ตี้เมื่ออยู่ใกล้`, rows);
+}
 function partyTick(now) {                           // ทุกเฟรมในโหมดผู้กล้า
   const el = $("bParty"), box = $("raid"), C = act.cave, rid = C && C.inst && C.inst.run, run = rid ? runs(sim).find(r => r.id === rid) : null;
   const open = !C && act.hero ? openRuns().filter(r => r.leader !== me || !r.members.includes(me)) : [];
   el.style.display = open.length ? "block" : "none"; if (open.length && el._n !== open.length) { el._n = open.length; el.innerHTML = `${ic("people", 26)}<b class="bd">${open.length}</b>`; }
-  let text = ""; if (!rid) { party.drv = 0; mobOwn.rid = 0; mobOwn.own.clear(); mobOwn.out = []; }      // ออกจากห้อง/ตาย: เลิกคุมบอส กลับเข้ามาใหม่ต้องตามคนที่คุมอยู่
+  let text = "", wbTap = false; if (!rid) { party.drv = 0; mobOwn.rid = 0; mobOwn.own.clear(); mobOwn.out = []; }      // ออกจากห้อง/ตาย: เลิกคุมบอส กลับเข้ามาใหม่ต้องตามคนที่คุมอยู่
   if (rid && C.inst.tag === "event") {               // บอสโลก: เลือดจริงอยู่ที่เซิร์ฟเวอร์ ตัวในเครื่องห้ามตายเอง · ห้องหายเกิน 4 วินาที = พาออก
     const bm = act.monsters.find(q => q.inst); if (bm) bm.lock = run && run.done ? 0 : 1;
     if (!run) { party.miss = (party.miss || 0) + 1; if (party.miss > 240) { party.miss = 0; party.last = null; party.pend = party.unack = 0; leaveCave(act); toast("ห้องบอสโลกปิดแล้ว เข้าใหม่ได้จากเมนูผจญภัย", "bad"); return; } } else party.miss = 0;
@@ -1794,9 +1814,13 @@ function partyTick(now) {                           // ทุกเฟรมใ�
     }
   } else if (!C && act.hero) {                      // เรดบอสโลก: อันดับสด ๆ เมื่ออยู่ใกล้
     const wb = sim.beasts.find(b => b.world && b.dg === undefined && !b.gone && !b.gate && Math.hypot(b.x - act.hero.x, b.y - act.hero.y) < 30);
-    if (wb) { const rk = raidRank(wb); text = `เรดบอสโลก ${Math.ceil(wb.hp / wb.max * 100)}%` + (rk.length ? " · " + rk.slice(0, 4).map((e, i) => `${i + 1}.${sim.nations[e[0]].name} ${Math.round(e[1])}`).join(" · ") : " · ยังไม่มีใครตี"); }
+    if (wb) { const rk = raidUnits(wb), mine = ptyOf(wb, me); text = `เรดบอสโลก ${Math.ceil(wb.hp / wb.max * 100)}%` + (rk.length ? " · " + rk.slice(0, 4).map((u, i) => `${i + 1}.${unitName(u)} ${Math.round(u.d)}`).join(" · ") : " · ยังไม่มีใครตี");
+      text += mine ? `\nปาร์ตี้: ${mine.map(n => { const h = heroHpOf(n); return `${sim.nations[n].name}${h === null ? "" : ` ❤${h}%`}`; }).join(" · ")} · แตะเพื่อจัดการ` : (wb.pty && wb.pty.length ? `\nมีปาร์ตี้เรด ${wb.pty.length} ทีม · แตะเพื่อเข้าร่วมหรือตั้งปาร์ตี้` : "\nแตะเพื่อตั้งปาร์ตี้เรด");
+      if (!box._wb) { box._wb = 1; box.addEventListener("click", () => { if (!act.cave && wbNow() && act.hero && Math.hypot(wbNow().x - act.hero.x, wbNow().y - act.hero.y) < 30) wbPartyMenu(); }); }
+      wbTap = true; }
   }
   if (!text && !C) text = cwText();
+  if (box._tap !== wbTap) { box._tap = wbTap; box.style.pointerEvents = wbTap ? "auto" : ""; box.style.cursor = wbTap ? "pointer" : ""; box.style.whiteSpace = wbTap ? "pre-line" : ""; }   // แถบเรดบอสโลกแตะเปิดเมนูปาร์ตี้ได้
   if (run && run.members.length < 2 && run.tag !== "event" && run.tag !== "raid") text = "";      // ลงคนเดียว: ไม่ต้องมีแถบปาร์ตี้ (เดิมทับแถวทองของการ์ดสถานะ)
   box.style.display = text ? "block" : "none"; if (text && box.textContent !== text) box.textContent = text;
   if (text && (box._n = (box._n || 0) + 1) % 20 === 1) {      // วางข้างขวาของการ์ดสถานะ ระหว่างการ์ดกับปุ่มออกจากถ้ำ · จอแคบ: ใต้การ์ด
@@ -3944,7 +3968,8 @@ function openTab(k, s) {
         d.insertAdjacentHTML("beforeend", meter(wb.hp, wb.max, "red"));
         d.appendChild(look(Math.floor(wb.x), Math.floor(wb.y)));
         d.appendChild(btn(`${ic("troop")}${wb.aid[me] ? "เรียกหน่วยกลับ" : "ส่งหน่วยไปช่วยตี"}`, () => order({ type: "bossAid", nation: me }, say(r => (r.on ? "หน่วยพิเศษออกไปสู้บอสแล้ว" : "เรียกกลับแล้ว"))), { on: !!wb.aid[me] }));
-        const rk = raidRank(wb); if (rk.length) note("", "อันดับความเสียหาย", rk.slice(0, 7).map((e, i) => `${i + 1}. ${sim.nations[e[0]].name} ${Math.round(e[1])}${i < 3 ? ` (อัญมณี ${3 - i})` : ""}`).join(" · "));
+        d.appendChild(btn(`${ic("people")}${ptyOf(wb, me) ? `ปาร์ตี้เรด ${ptyOf(wb, me).length}/${WB_PTY}` : "ปาร์ตี้เรด"}`, wbPartyMenu));
+        const rk = raidUnits(wb); if (rk.length) note("", "อันดับความเสียหาย (ปาร์ตี้นับรวม)", rk.slice(0, 7).map((u, i) => `${i + 1}. ${unitName(u)} ${Math.round(u.d)}${i < 3 ? ` (อัญมณี ${3 - i})` : ""}`).join(" · "));
       } else if (sim.realm.bossWarn) { const W = sim.realm.bossWarn, d = note("good", `${ic("boss")}เรดบอสโลกใกล้มาถึง`, `ปรากฏในอีกราว ${Math.max(1, Math.ceil((sim.realm.bossAt - sim.t) / 60))} ชั่วโมงในเกม นัดเพื่อนมารอที่จุดเกิดได้`); d.appendChild(look(W.x, W.y));
       } else note("", `${ic("boss")}บอสโลกมาในอีก ${Math.max(1, Math.ceil((sim.realm.bossAt - sim.t) / 60))} ชม.`, "หลายประเทศช่วยกันปราบได้");
       { const d = note("", `${ic("world")}สำรวจแผนที่แล้ว ${(fog.count / (FOGN * FOGN) * 100).toFixed(1)}%`, "ที่ยังไม่ได้สำรวจจะมืด มองไม่เห็นประเทศอื่นและบอสโลก นักสู้มองไกลกว่าชาวบ้าน กองทัพที่ยกออกไปและร่างที่สิงก็เปิดแผนที่ได้");

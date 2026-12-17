@@ -384,6 +384,15 @@ export function raidPylon(s, nat, b, k, d) {
 }
 // อันดับความเสียหายของเรด เรียงจากมากไปน้อย
 export const raidRank = b => Object.keys(b.hit || {}).map(k => [Number(k), b.hit[k]]).filter(e => e[1] > 0).sort((a, c) => c[1] - a[1] || a[0] - c[0]);
+// ปาร์ตี้เรดบอสโลก: ผู้เล่นจับกลุ่มกันได้กลุ่มละ WB_PTY คน · b.pty = [[หัวหน้า, สมาชิก...], ...] · อันดับและรางวัลนับดาเมจรวมทั้งปาร์ตี้
+export const WB_PTY = 4;
+export const ptyOf = (b, n) => (b && b.pty || []).find(g => g.includes(n)) || null;
+export function raidUnits(b) {                        // หน่วยจัดอันดับ: ปาร์ตี้ (ดาเมจรวม) หรือประเทศเดี่ยว · [{ lead, ms, d }] เรียงมากไปน้อย
+  const hit = b.hit || {}, seen = new Set(), U = [];
+  for (const g of b.pty || []) { const d = g.reduce((t, n) => t + (hit[n] || 0), 0); g.forEach(n => seen.add(n)); if (d > 0) U.push({ lead: g[0], ms: g.slice(), d }); }
+  for (const k in hit) { const n = Number(k); if (!seen.has(n) && hit[k] > 0) U.push({ lead: n, ms: [n], d: hit[k] }); }
+  return U.sort((a, c) => c.d - a.d || a.lead - c.lead);
+}
 // เรียกจาก stepBeasts ทุกนาทีเกม แทนการเดินเข้าเมือง
 export function stepWorldBoss(s, api, b, i) {
   if (b.gate) return stepGate(s, api, b, i);
@@ -392,13 +401,16 @@ export function stepWorldBoss(s, api, b, i) {
   if (b.gone || b.hp <= 0) {
     s.beasts.splice(i, 1); R.bossAt = s.t + 3 * DAY;
     let total = 0; for (const k in b.hit) total += b.hit[k];
-    const rank = raidRank(b);
-    for (const k in b.hit) {
-      const nat = s.nations[k], share = b.hit[k] / Math.max(1, total); if (share < 0.05) continue;
-      const pos = rank.findIndex(e => e[0] === nat.id), gems = [3, 2, 1][pos] || 0, ren = [3, 2, 1][pos] || 0;
-      if (pos === 0) grandBoss(s, api, nat);
-      const g = 500 + Math.round(100 * b.lvl * share); nat.gold += g; nat["s" + nat.id] += 3; nat.bossKills = (nat.bossKills || 0) + 1; nat.gems = (nat.gems || 0) + gems; nat.renown = (nat.renown || 0) + ren;
-      api.news(s, nat, "boss", `${def.name}ถูกปราบแล้ว เราได้อันดับ ${pos + 1} จาก ${rank.length} ทำความเสียหาย ${Math.round(share * 100)}% ได้ทอง ${g} ของประจำสาย 3${gems ? ` อัญมณี ${gems} เม็ด และบารมี ${ren}` : ""}`, b.x, b.y, "ปราบบอสโลกสำเร็จ", "good");
+    const units = raidUnits(b);                        // ปาร์ตี้นับเป็นหน่วยเดียว: สมาชิกทุกคนได้อันดับและส่วนแบ่งของปาร์ตี้
+    for (const [pos, u] of units.entries()) {
+      const share = u.d / Math.max(1, total); if (share < 0.05) continue;
+      const gems = [3, 2, 1][pos] || 0, ren = [3, 2, 1][pos] || 0, top = u.ms.reduce((a, n) => ((b.hit[n] || 0) > (b.hit[a] || 0) ? n : a), u.ms[0]);
+      for (const k of u.ms) {
+      const nat = s.nations[k]; if (!nat || !((b.hit[k] || 0) >= total * 0.01)) continue;      // ต้องลงมือเองอย่างน้อย 1% ของดาเมจทั้งหมด (กันเกาะปาร์ตี้)
+      if (pos === 0 && k === top) grandBoss(s, api, nat);
+      const g = 500 + Math.round(100 * b.lvl * (b.hit[k] || 0) / Math.max(1, total)); nat.gold += g; nat["s" + nat.id] += 3; nat.bossKills = (nat.bossKills || 0) + 1; nat.gems = (nat.gems || 0) + gems; nat.renown = (nat.renown || 0) + ren;
+      api.news(s, nat, "boss", `${def.name}ถูกปราบแล้ว ${u.ms.length > 1 ? "ปาร์ตี้ของเรา" : "เรา"}ได้อันดับ ${pos + 1} จาก ${units.length} ทำความเสียหาย ${Math.round(share * 100)}% ได้ทอง ${g} ของประจำสาย 3${gems ? ` อัญมณี ${gems} เม็ด และบารมี ${ren}` : ""}`, b.x, b.y, "ปราบบอสโลกสำเร็จ", "good");
+      }
     }
     for (const o of s.nations) if (o.player && !(b.hit[o.id] > 0)) api.news(s, o, "boss", `${def.name}ถูกประเทศอื่นปราบไปแล้ว`, b.x, b.y, "บอสโลกถูกปราบ", "good");
     return;
@@ -464,6 +476,24 @@ export function realmCommand(s, nat, cmd, api) {
       nat.troops -= 2; nat.gold -= 100; R.lord[nat.id] = -1; relate(s, nat.id, lord, -20, "กู้เอกราช"); moodAll(s, nat, 10);
       api.news(s, s.nations[lord], "war", `${nat.name}ลุกขึ้นกู้เอกราชสำเร็จ ไม่เป็นเมืองขึ้นของเราแล้ว`, nat.cx, nat.cy, "เมืองขึ้นแข็งเมือง", "bad");
       return { ok: true };
+    }
+    case "wbParty": {                                 // ปาร์ตี้เรดบอสโลก: make = ตั้งปาร์ตี้ · join = เข้าปาร์ตี้ของ cmd.lead · leave = ออก · kick = หัวหน้าเชิญออก (cmd.who)
+      const b = s.beasts.find(q => q.world && q.dg === undefined && !q.gone && !q.gate); if (!b) return fail("ตอนนี้ไม่มีบอสโลก");
+      if (!nat.player) return fail("เฉพาะผู้เล่น");
+      const P = b.pty || (b.pty = []), mine = ptyOf(b, nat.id), tell = (g, text) => { for (const n of g) if (n !== nat.id && s.nations[n]) api.news(s, s.nations[n], "boss", text, b.x, b.y, "ปาร์ตี้เรด", "good"); };
+      if (cmd.op === "make") { if (mine) return fail("อยู่ในปาร์ตี้แล้ว"); P.push([nat.id]); return { ok: true }; }
+      if (cmd.op === "join") {
+        const g = P.find(q => q[0] === (cmd.lead | 0)); if (!g) return fail("ไม่พบปาร์ตี้นี้"); if (mine === g) return fail("อยู่ในปาร์ตี้นี้แล้ว");
+        if (g.length >= WB_PTY) return fail(`ปาร์ตี้เต็มแล้ว (${WB_PTY} คน)`);
+        if (mine) { mine.splice(mine.indexOf(nat.id), 1); if (!mine.length) P.splice(P.indexOf(mine), 1); }
+        g.push(nat.id); tell(g, `${nat.name}เข้าร่วมปาร์ตี้เรดบอสโลก (${g.length}/${WB_PTY})`); return { ok: true };
+      }
+      if (cmd.op === "leave") { if (!mine) return fail("ยังไม่ได้อยู่ในปาร์ตี้"); mine.splice(mine.indexOf(nat.id), 1); if (!mine.length) P.splice(P.indexOf(mine), 1); else tell(mine, `${nat.name}ออกจากปาร์ตี้เรด`); return { ok: true }; }
+      if (cmd.op === "kick") {
+        const who = cmd.who | 0; if (!mine || mine[0] !== nat.id) return fail("เฉพาะหัวหน้าปาร์ตี้"); if (who === nat.id || !mine.includes(who)) return fail("ไม่ได้อยู่ในปาร์ตี้");
+        mine.splice(mine.indexOf(who), 1); if (s.nations[who]) api.news(s, s.nations[who], "boss", `ถูกเชิญออกจากปาร์ตี้เรดของ${nat.name}`, b.x, b.y, "ปาร์ตี้เรด", "bad"); return { ok: true };
+      }
+      return fail("คำสั่งไม่ถูกต้อง");
     }
     case "bossAid": {
       const b = s.beasts.find(q => q.world && q.dg === undefined && !q.gone); if (!b) return fail("ตอนนี้ไม่มีบอสโลก");
