@@ -350,7 +350,7 @@ body #hmenu.rail #hmbox { display:none; }
 #hmrail button:active .dot { transform:scale(.94); }
 #hmrail .bd { position:absolute; top:1px; left:calc(50% + 8px); min-width:16px; height:16px; padding:0 4px; box-sizing:border-box; border-radius:8px; background:#c43a2c; border:1px solid var(--a0); color:#fff; font:700 10px/14px system-ui,sans-serif; text-align:center; }
 #hmfly .fh .fx { width:44px; height:44px; min-height:0; margin:-6px -8px -6px 0; padding:0; border:0; background:none; box-shadow:none; color:#cfc3ab; font-size:18px; }
-@media (max-height:430px) { #hmrail button { font-size:0; line-height:0; gap:0; min-height:40px; } #hmrail .dot { width:36px; height:36px; } #hmrail .bd { font-size:10px; line-height:14px; } }
+@media (max-height:430px) { #hmrail button { font-size:10px; line-height:11px; gap:1px; min-height:40px; } #hmrail .dot { width:29px; height:29px; } #hmrail .dot img { width:17px; height:17px; } #hmrail .bd { font-size:10px; line-height:14px; } }      /* จอเตี้ย (มือถือแนวนอน): ย่อวงกลมแต่ยังมีชื่อหมวดใต้ไอคอน ไม่ต้องเดา */
 #hmfly { position:absolute; left:calc(84px + env(safe-area-inset-left)); top:var(--ft, 6px); width:min(300px, calc(100% - 96px - env(safe-area-inset-left))); max-height:calc(100% - 12px); display:none; flex-direction:column; background:#1a1521; border:2px solid #c9a14a; border-radius:6px; box-shadow:0 0 0 2px #0b0910, 0 10px 30px #0000008c; z-index:3; animation:sysin .12s ease-out; }
 #hmenu.fly #hmfly { display:flex; }
 #hmfly .ar { position:absolute; left:-8px; top:var(--at, 20px); width:12px; height:12px; background:#1a1521; border-left:2px solid #c9a14a; border-bottom:2px solid #c9a14a; transform:rotate(45deg); }
