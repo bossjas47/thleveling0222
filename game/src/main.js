@@ -119,6 +119,7 @@ let padCfg = PD.loadPad(), keyCfg = PD.loadKeys(), keyOf = PD.keyMap(keyCfg), sh
 const fxl = createFxLayer();
 const juice = createJuice();
 let net = null;                          // โหมดหลายคน: ตัวเชื่อมต่อกับเซิร์ฟเวอร์ (null = เล่นคนเดียวในเครื่อง)
+window.__errRep = t => { if (net && net.err) net.err(t); };      // error บนจอ (แถบแดง) ส่งไปเซิร์ฟเวอร์ด้วย ผู้ดูแลดูได้ที่ /api/errs?room=
 // ทุกคำสั่งต่อโลกผ่านทางนี้: เล่นคนเดียวใช้ทันที หลายคนส่งให้เซิร์ฟเวอร์แล้วรอผล
 const order = (cmd, cb) => { if (cmd.type === "policy" && cmd.policy) guideMark("policy"); if (net) net.order(cmd, cb); else { const r = command(sim, cmd); if (cb) cb(r); } };
 // บอสในดันปาร์ตี้: ให้คนเดียวคุมการเดินของบอส (เลขประเทศน้อยสุดที่อยู่ในห้อง) แล้วส่งตำแหน่งให้คนอื่น · เดิมต่างคนต่างเดินบอสเอง ตายแล้วเข้าใหม่เห็นบอสคนละที่

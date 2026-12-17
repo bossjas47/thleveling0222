@@ -84,6 +84,7 @@ export function createNet(sim, on) {
   net.hero = h => send({ type: "hero", h });
   net.pvp = (to, dmg, x) => send({ type: "pvp", to, dmg, ...x });      // x = ผลพิเศษ: brk กระดูกหัก · kb [dx, dy] กระเด็น · ice พื้นน้ำแข็ง
   net.save = data => send({ type: "save", data });
+  net.err = t => send({ type: "err", t: String(t).slice(0, 400) });      // ส่ง error บนจอผู้เล่นไปให้ผู้ดูแลดูที่ /api/errs
   net.duel = o => send(o);
   net.grantOk = () => send({ type: "grantOk" });
   net.lvSetOk = () => send({ type: "lvSetOk" });

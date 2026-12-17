@@ -46,6 +46,8 @@ export default {
       try { return await env.WORLD.get(id).fetch("https://room/__status"); }
       catch (e) { return Response.json({ stubError: String(e && e.message || e).slice(0, 600), remote: !!(e && e.remote), retryable: !!(e && e.retryable), overloaded: !!(e && e.overloaded) }); }
     }
+    if (url.pathname === "/api/errs") { const room = (url.searchParams.get("room") || "").trim().toLowerCase(); if (!/^[a-z0-9ก-๙_-]{1,24}$/.test(room)) return new Response("bad room", { status: 400 });
+      return env.WORLD.get(env.WORLD.idFromName(room)).fetch("https://room/__errs"); }
     if (url.pathname === "/ws") {
       const room = (url.searchParams.get("room") || "").trim().toLowerCase();
       if (!/^[a-z0-9ก-๙_-]{1,24}$/.test(room)) return new Response("รหัสห้องไม่ถูกต้อง", { status: 400 });
@@ -186,6 +188,7 @@ export class World extends DurableObject {
   async fetch(req) {
     const path = new URL(req.url).pathname;
     if (path === "/__keep") return this.keepBox(req);
+    if (path === "/__errs") return Response.json(this.errs || []);
     if (path === "/__status") {
       const meta = await this.ctx.storage.get("meta"); if (!meta) return Response.json({ empty: true });
       try { await this.load(); } catch (e) { this.ready = null; return Response.json({ error: String(e && (e.stack || e.message) || e).slice(0, 900), chunks: meta.chunks, n: meta.n, mig: meta.mig || null, lastReal: meta.lastReal }); }
@@ -296,7 +299,7 @@ export class World extends DurableObject {
     const SUM = ["shadow", "undead", "golem", "roach", "fire"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 400).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
       const o = { sum: SUM.includes(u.sum) ? u.sum : "shadow", kind: u.kind.slice(0, 16), name: String(u.name || "").slice(0, 40), max: int(u.max, 1, 2e5), dmg: clamp(Number(u.dmg) || 1, 1, 2e4), speed: clamp(Number(u.speed) || 2.5, 0.5, 8) };
       if (typeof u.tint === "string") o.tint = u.tint.slice(0, 12); if (u.dead) o.dead = true; if (u.in) o.in = true; if (u.lvl0) o.lvl0 = int(u.lvl0, 1, 300); if (u.elite) o.elite = true; if (u.so && typeof u.so === "object") o.so = soul(u.so); return o; });
-    const f = d.fog, fog = f && typeof f.k === "string" && typeof f.d === "string" && f.d.length <= 4000 && /^[A-Za-z0-9+/=]*$/.test(f.d) ? { k: f.k.slice(0, 40), d: f.d } : pl.save && pl.save.fog ? pl.save.fog : undefined;   // แผนที่ที่สำรวจแล้ว
+    const f = d.fog, fog = f && typeof f.k === "string" && typeof f.d === "string" && f.d.length <= 9000 && /^[A-Za-z0-9+/=]*$/.test(f.d) ? { k: f.k.slice(0, 40), d: f.d } : pl.save && pl.save.fog ? pl.save.fog : undefined;   // แผนที่ที่สำรวจแล้ว
     return { bag, army, fog };
   }
   heroOf(nation) { return this.sim.people.find(q => q.nation === nation && q.controlled && q.alive); }
@@ -462,6 +465,10 @@ export class World extends DurableObject {
         c.pvpAt = now; const dmg = al && !(Number(m.dmg) > 0) ? 0 : far > 16 ? 1 : clamp(Number(m.dmg) || 0, 1, 60 + 30 * (me.lvl || 1)); if (tomb) tomb[3] = Math.min(tomb[3], 3 * (60 + 30 * (me.lvl || 1)));
         for (const [o, oc] of this.conns) if (oc.nation === p.nation) this.send(o, { type: "pvp", dmg, brk, kb, ice, tomb, cut, roar, al, by: c.name, x: +me.x.toFixed(1), y: +me.y.toFixed(1) });
         return;
+      }
+      case "err": {                                  // error จากเครื่องผู้เล่น (ดูได้ที่ /api/errs?room=) เก็บในหน่วยความจำ 60 อันล่าสุด
+        if ((c.errN = (c.errN || 0) + 1) > 20) return; const E = this.errs || (this.errs = []);
+        E.push({ at: new Date().toISOString(), nation: c.nation, t: String(m.t || "").slice(0, 400) }); if (E.length > 60) E.shift(); return;
       }
       case "save": {                                 // กระเป๋าและกองทัพของผู้เล่น เก็บไว้ให้ตอนกลับมา
         const pl = this.players[c.name]; if (!pl) return;
