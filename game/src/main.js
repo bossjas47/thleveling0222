@@ -302,7 +302,9 @@ function todoTick() {
 function hudTick(now) {
   if (now - hudAt < 100) return; hudAt = now; const h = act.hero, st = document.getElementById("stage");
   let b = null; if (h) { let bd = 81; for (const m of act.monsters) { if (m.hp <= 0 || m.pvp || !(m.inst || m.beast)) continue; const d = (m.x - h.x) ** 2 + (m.y - h.y) ** 2; if (m.inst) { if (d < 196 || m.hp < m.max) { b = m; break; } } else if (d < bd && m.hp < m.max) { bd = d; b = m; } } }
-  bossBar(bossEl, b, b ? (b.name || MONSTERS[b.kind].name) + (b.lvl ? ` ลว.${b.lvl}` : "") : "", b ? BOSS_TIP[b.kind] : "");
+  let foe = null; if (h && !b) { let bd = 196; for (const m of act.monsters) { if (m.hp <= 0 || !m.pvp || m.pva) continue; const d = (m.x - h.x) ** 2 + (m.y - h.y) ** 2; if ((duel || m.hp < m.max) && d < bd) { bd = d; foe = m; } } }      // คู่ต่อสู้ PvP: แถบเลือดใหญ่ด้านบนแบบบอส (เดิมมีแค่ขีดเล็กใต้ชื่อ มองไม่ออกว่าลด)
+  if (foe) { const q = sim.people.find(o => o.id === foe.pvp); b = foe; bossBar(bossEl, foe, `${q && sim.nations[q.nation] ? sim.nations[q.nation].name + " · " : ""}${q ? q.name : "ผู้เล่น"} ลว.${foe.lvl || 1} · ${Math.round(foe.hp)}/${Math.round(foe.max)}`, ""); }
+  else bossBar(bossEl, b, b ? (b.name || MONSTERS[b.kind].name) + (b.lvl ? ` ลว.${b.lvl}` : "") : "", b ? BOSS_TIP[b.kind] : "");
   sysLow(!!h && h.hp > 0 && h.hp < maxHp(act, h) * 0.3);
   if (h) { if (lvSeen[0] === h.id && h.lvl > lvSeen[1]) sysLevel(h.lvl); lvSeen = [h.id, h.lvl]; } else lvSeen = [0, 0];
   if (++todoN % 10 === 0) todoTick();
@@ -4560,7 +4562,7 @@ function frameBody(now) {
   if (act.hero) {                                  // โหมดสิงร่าง: เดินและสู้แบบเรียลไทม์ กล้องตามตัว
     input.sprint = shiftOn || !!(stick && stick.run); actUpdate(act, stopT > 0 ? (stopT -= dt, dt * 0.08) : dt, autoHome && homeInput() || input); input.potion = input.mana = input.skill = input.alt = input.swap = input.art = input.dash = input.raise = false; input.path = -1; input.wsk = 0; input.trk = -1; input.rune = false; input.aim = null; if (castQ.length) castNow(...castQ.shift()); drawMini(now); partyTick(now);
     if (net && act.hero) syncRivals();
-    else if (net && duel) { net.duel({ type: "duelEnd", id: duel.id }); duel = null; }      // ออกจากร่างกลางการดวล: ยอมแพ้
+    else if (net && duel) { net.duel({ type: "duelEnd", id: duel.id }); duelGone = duel; duel = null; }      // ออกจากร่างกลางการดวล: ยอมแพ้
     if (now - lootAt > 15000) { lootAt = now; flushLoot(); }
     if (net && act.hero && now - heroAt > 100) { heroAt = now; partyAura(); net.hero(heroState(act.hero)); if (now - bagAt > 10000) { bagAt = now; saveBag(); } }
     const k = cam.s / 16 / dpr;                    // ขนาดเอฟเฟกต์เทียบกับตัวละคร
@@ -4698,7 +4700,7 @@ function startSolo() {
 /* ---------- โหมดหลายคน ---------- */
 // ร่างที่ผู้เล่นประเทศอื่นสิงอยู่ กลายเป็นเป้าโจมตีได้ (ยกเว้นประเทศที่มีสนธิสัญญา) ความเสียหายส่งให้เครื่องของเขาตัดสิน
 // ใครอยู่ในถ้ำ/ดันเจี้ยน (เราหรือเขา) ตีกันไม่ได้: พิกัดในถ้ำไม่ใช่พิกัดโลก และคนในถ้ำมองไม่เห็นคนข้างนอก
-let pvpAt = 0, pvpWarnAt = 0, duel = null;       // duel = { id, foe, t0 } การดวลในสนามประลองที่กำลังเล่น
+let pvpAt = 0, pvpWarnAt = 0, duel = null, duelGone = null;       // duel = { id, foe, t0 } การดวลในสนามประลองที่กำลังเล่น
 // สนามประลอง: ใช้เลเวล ของ สกิล และกองทัพจริงของเรา · แพ้ไม่ตาย ของไม่ตก
 const duelLive = new Map();                       // การดวลที่กำลังเล่นอยู่ในห้อง (id → { a, b }) ให้คนอื่นเข้าดู
 function duelWatch(id) {
@@ -4738,10 +4740,12 @@ function duelMsg(m) {
     return toast(`ดวลกับ${sim.nations[m.foe].name} · เริ่มใน 4 วินาที`, "good");
   }
   if (m.type === "duelEnd") {
-    const mine = duel && duel.id === m.id; if (!mine) return; duel = null;
+    const D0 = duel && duel.id === m.id ? duel : duelGone && duelGone.id === m.id ? duelGone : null; if (!D0) return; const duelFoe = D0.foe; duel = null; duelGone = null;
     if (act.cave && act.cave.inst && act.cave.inst.duel === m.id) leaveCave(act);
     const h = act.hero, hh = HN.H(act.bag); if (h) h.hp = maxHp(act, h);
-    if (m.win === me) { hh.duW = (hh.duW || 0) + 1; sfx("level"); toast(`ชนะการดวล! (ชนะ ${hh.duW} แพ้ ${hh.duL || 0})`, "good"); } else { hh.duL = (hh.duL || 0) + 1; toast(`แพ้การดวล ของและเลเวลไม่หาย (ชนะ ${hh.duW || 0} แพ้ ${hh.duL})`, "bad"); }
+    const wn = sim.nations[m.win], fn = sim.nations[m.win === me ? (duelFoe ?? -1) : m.win];      // ผลดวลขึ้นเป็นหน้าต่าง (เดิมเป็นข้อความสั้นที่โดนข้อความแชตทับทันที)
+    if (m.win === me) { hh.duW = (hh.duW || 0) + 1; sfx("level"); choose("🏆 ชนะการดวล!", `คุณชนะ${fn ? fn.name : "คู่ดวล"} · สถิติ ชนะ ${hh.duW} แพ้ ${hh.duL || 0}`, [{ html: "<b>ตกลง</b>", fn: () => {} }], () => {}); }
+    else { hh.duL = (hh.duL || 0) + 1; sfx("bad"); choose("แพ้การดวล", `${wn ? wn.name : "คู่ดวล"} ชนะ · ของและเลเวลไม่หาย · สถิติ ชนะ ${hh.duW || 0} แพ้ ${hh.duL}`, [{ html: "<b>ตกลง</b>", fn: () => {} }], () => {}); }
     saveBag();
   }
 }
@@ -4761,7 +4765,7 @@ function syncRivals() {
     if (duel && now > duel.t0 && !duel.go) { duel.go = 1; toast("เริ่มดวล!", "good"); sfx("level"); }
     return;
   }
-  if (duel) { net.duel({ type: "duelEnd", id: duel.id }); duel = null; }      // หลุดออกจากสนามกลางคัน: ถือว่ายอมแพ้
+  if (duel) { net.duel({ type: "duelEnd", id: duel.id }); duelGone = duel; duel = null; }      // หลุดออกจากสนามกลางคัน: ถือว่ายอมแพ้ (ยังรอผลจากเซิร์ฟเวอร์มาแสดง)
   for (const p of sim.people) {
     if (!p.controlled || !p.alive || p.nation === me || !p.cls || !p.rh || rhCave(p) || allied(sim, me, p.nation)) continue;
     let m = act.monsters.find(q => q.pvp === p.id && !q.pva);
