@@ -54,7 +54,7 @@ const G = {
 // ชนิดสกิล → รูป
 const SHAPE = {
   dmlance: "dash", dmbreath: "waves", dmgate: "gate", dmblood: "drop", dmemp: "burst", pspike: "dart", pswarm: "bug", pevolve: "spore", pcocoon: "shield", pqueen: "bug", rauth: "claw", sstab: "dash", sdagger: "dart", sunseal: "burst", sexec: "swoosh", raise: "skull", soulspear: "fspear", rhand: "claw", soulswap: "swap", legion: "skull", deathrealm: "gate", none: "eye", knight: "gate", drain: "drop", boom: "burst", extract: "soul", shspike: "spikes", firesol: "fireball", swap: "swap", domain: "eye",
-  pack: "paw", trap: "jaws", hunt: "cross", dart: "dart", pounce: "claw", frenzy: "drop", howl: "waves", execute: "fang",
+  pack: "paw", trap: "jaws", hunt: "cross", dart: "dart", pounce: "claw", frenzy: "burst", howl: "gate", execute: "meteor",
   roach: "bug", miasma: "cloud", parasite: "spore", pandemic: "burst", golem: "golem", icering: "spikes", lance: "shard", blizzard: "cloud", bridge: "flake",
   fireball: "fireball", flame: "flame", fspear: "fspear", fbarrage: "fspear", fprison: "fprison", frain: "meteor", fdragon: "fdragon", thorns: "spikes", meteor: "meteor", breath: "flame", tail: "swoosh", roar: "waves", scales: "shield",
   dfire: "fireball", gust: "wing", dive: "dive", crush: "mountain", dfbolt: "fireball", dfswallow: "dhead", dfrain: "meteor", dfsky: "flame",

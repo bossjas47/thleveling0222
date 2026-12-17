@@ -106,8 +106,8 @@ function plgQueen(a, K, p, dt) {                                  // ร่า�
   const t = fs.slice().sort((x, y) => y.hp - x.hp)[0]; K.hit(a, t, Q.pw * S.sting, 0, 0); a.events.push({ type: "pqsting", x: t.x, y: t.y, size: 1 });
   for (const m of fs) if (live(m)) plgUp(a, K, m, Q.pw);
 }
-function dmnFire(a, m, pw) { if (!live(m)) return; const S = DMN.burn, d = m.wfT > a.now ? m.wfD || 0 : 0; m.wfT = a.now + S.t; m.wfD = Math.max(d, pw * S.k); }   // ติดไฟขาว
-function dmnChain(a, K, from, n, pw, seen) {                       // สายฟ้ากระโดดหาตัวใกล้สุดที่ยังไม่โดน · สายเลือดปีศาจ: 30% กระโดดเพิ่มอีก 1
+export function dmnFire(a, m, pw) { if (!live(m)) return; const S = DMN.burn, d = m.wfT > a.now ? m.wfD || 0 : 0; m.wfT = a.now + S.t; m.wfD = Math.max(d, pw * S.k); }   // ติดไฟขาว
+export function dmnChain(a, K, from, n, pw, seen) {                       // สายฟ้ากระโดดหาตัวใกล้สุดที่ยังไม่โดน · สายเลือดปีศาจ: 30% กระโดดเพิ่มอีก 1
   const S = DMN.breath; if (a.rand() < DMN.pas.chain) n++; let o = from;
   for (let j = 0; j < n; j++) {
     const t = a.monsters.filter(m => live(m) && !seen.includes(m) && dist(m, o) < S.cr).sort((x, y) => dist(x, o) - dist(y, o))[0]; if (!t) break;

@@ -322,28 +322,52 @@ export const BEASTS = {
     p.poly([[31, 27 - s], [35, 27 - s], [38, 5 - s], [36.5, 1 - s], [34, 5 - s]], STEEL[3]); p.poly([[33, 27 - s], [35, 27 - s], [38, 5 - s], [36.5, 1 - s]], STEEL[1]); p.line(32, 26 - s, 35, 5 - s, STEEL[4]);
     p.rect(29, 27 - s, 9, 2, RUST[3]); p.rect(32, 29 - s, 3, 5, LEATHER[1]); p.circle(33.5, 35 - s, 1.5, hex("#e8b830")); p.glow(36, 12 - s, 4, hex("#6af0ff"), 0.35);
   }],
-  // ร่างอสูรของสายสัตว์ป่า: อสูรหมาป่ายืนสองขา หลังค่อม กรงเล็บยาว (เฟรม 0 ยืน 1 ถึง 2 วิ่ง)
-  were: [38, 40, 3, (p, f, color) => {
-    const N = hex(color || "#c8281e"), a = f === 1 ? 2 : f === 2 ? -2 : 0, bob = f === 1 ? -1 : 0;
-    limb(p, 16, 17 + bob, 12, 26 + bob - a * 0.5, 4.6, [FUR[0], FUR[0], FUR[1], FUR[2]]); p.tri(10, 27 + bob, 8, 31 + bob, 13, 28 + bob, BONE[2]);   // แขนไกล
-    p.beam(10, 24 + bob, 4, 19 + bob, 3.6, FUR[1]); p.beam(9.5, 23.5 + bob, 4, 18.5 + bob, 2, FUR[3]); p.tri(4, 20 + bob, 1, 15 + bob, 6, 17 + bob, FUR[2]);   // หาง
-    limb(p, 14, 27 + bob, 11 - a, 33, 4.6, FUR); limb(p, 11 - a, 33, 14 - a, 37, 3, FUR); p.rect(13 - a, 37, 5, 2, FUR[0]); p.px(17 - a, 38, WHITE); p.px(15 - a, 38, WHITE);   // ขาหลัง
-    p.ellipse(16, 24 + bob, 6.5, 5.5, sh(FURB));                                                                         // สะโพก ท้อง
-    p.ellipse(21, 17 + bob, 8.6, 7.6, sh(FURB));                                                                          // อกและไหล่หนา
-    p.ellipse(22, 21 + bob, 4.4, 4.2, FUR[3]); p.ellipse(22.5, 21.5 + bob, 2.6, 2.6, FUR[4]);                             // ขนอกสว่าง
-    p.line(19, 19 + bob, 25, 19 + bob, FUR[1]); p.line(22, 22 + bob, 22, 25 + bob, FUR[1]);
-    p.poly([[12, 26 + bob], [21, 26 + bob], [20, 31 + bob], [17, 29 + bob], [14, 32 + bob]], N); p.line(12, 26 + bob, 21, 26 + bob, K);   // ผ้าคาดเอวสีประจำประเทศ
-    limb(p, 21, 27 + bob, 24 + a, 33, 4.6, FUR); limb(p, 24 + a, 33, 22 + a, 37, 3, FUR); p.rect(21 + a, 37, 5, 2, FUR[0]); p.px(25 + a, 38, WHITE); p.px(23 + a, 38, WHITE);
-    for (const [x, y, hgt] of [[10, 14, 6], [13, 11, 7], [16, 9, 8], [20, 8, 7]]) p.tri(x, y + bob + 2, x - 1, y - hgt + 3 + bob, x + 3.5, y + bob, FUR[0]);     // แผงขนหลังตั้งชัน
-    for (const [x, y] of [[11, 14], [14, 11], [17, 9]]) p.line(x, y + bob, x - 0.5, y - 3 + bob, FUR[2]);
-    p.ellipse(28, 11 + bob, 5.4, 5, sh(FUR));                                                                            // หัว
-    p.poly([[30, 8.5 + bob], [37, 11 + bob], [37, 13.5 + bob], [30, 14 + bob]], FUR[3]); p.line(30, 9 + bob, 36, 11 + bob, FUR[4]); p.rect(35, 11 + bob, 2, 1, K);   // ปากยาว
-    p.poly([[29, 14 + bob], [36, 15.5 + bob], [30, 18.5 + bob]], FUR[0]);                                                 // ขากรรไกรอ้า
-    p.px(31, 14 + bob, WHITE); p.px(33, 14 + bob, WHITE); p.px(35, 14 + bob, WHITE); p.px(32, 16 + bob, WHITE); p.px(34, 15 + bob, WHITE); p.px(31, 17 + bob, hex("#d83a3a"));
-    p.tri(24, 8 + bob, 22, 1 + bob, 27.5, 6 + bob, FUR[1]); p.tri(27.5, 7 + bob, 28.5, 1 + bob, 31, 7 + bob, FUR[2]); p.line(23.5, 4 + bob, 25.5, 6 + bob, hex("#b06a6a"));
-    eye(p, 30, 10 + bob, hex("#ffe23a")); p.line(27, 8 + bob, 31, 9.5 + bob, K);
-    limb(p, 24, 16 + bob, 29, 25 + bob + a * 0.5, 5.6, FUR); limb(p, 29, 25 + bob + a * 0.5, 32, 29 + bob + a * 0.5, 4.4, FUR);   // แขนใกล้
-    { const hx = 32, hy = 30 + bob + a * 0.5; p.ellipse(hx, hy, 2.8, 2.6, sh(FURB)); p.tri(hx + 1, hy - 1, hx + 5.5, hy + 2.5, hx + 2, hy + 2, BONE[4]); p.tri(hx, hy + 1, hx + 3.5, hy + 6.5, hx - 1, hy + 3, BONE[3]); p.tri(hx - 2, hy + 1, hx - 1, hy + 6, hx - 3, hy + 3, BONE[2]); }
+  // ร่างปีศาจของเผ่าปีศาจ: ปีศาจอสนีสูงใหญ่ เขาโค้งคู่ ปีกค้างคาวขาดวิ่น หางปลายศร ผิวม่วงดำ เส้นสายฟ้าขาวแล่นตามตัว กรงเล็บเรืองแสง
+  // (เฟรม 0 ยืน 1 ถึง 2 วิ่ง) · ชื่อคีย์ยังเป็น were เพื่อไม่ต้องแก้ตัวโหลดภาพ
+  were: [40, 44, 3, (p, f, color) => {
+    const N = hex(color || "#c8281e"), a = f === 1 ? 2 : f === 2 ? -2 : 0, b = f === 1 ? -1 : 0, wf = f === 2 ? 1 : 0;
+    const DS = ramp(["#0a0714", "#1e1636", "#352a5c", "#54468a", "#7c6cb8"]), DSB = [DS[0], DS[1], DS[2], DS[2], DS[3]];
+    const VEIN = hex("#bcd4ff"), WHT = hex("#ffffff"), MEM = ramp(["#0c0818", "#1c1232", "#2e1f4e", "#46327a", "#6a52a8"]);
+    const horn = (x0, y0, cx, cy, x1, y1, w0) => { const q = t => [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * y1];
+      for (let i = 0; i < 8; i++) { const [ax, ay] = q(i / 8), [bx, by] = q((i + 1) / 8), wd = Math.max(1, w0 * (1 - i / 9)); p.beam(ax, ay, bx, by, wd, BONE[0]); if (wd > 1.6) p.beam(ax - 0.5, ay - 0.5, bx - 0.5, by - 0.5, wd - 1.1, BONE[i < 5 ? 1 : 2]); } p.px(x1, y1, BONE[3]); };
+    const vein = pts => { for (let i = 1; i < pts.length; i++) { p.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], VEIN); } p.light(pts[0][0], pts[0][1], VEIN, 0.25); };
+    p.glow(20, 42, 14, hex("#3a3478"), 0.35);                                                                               // ไอม่วงบนพื้น
+    // ปีกค้างคาวขาดวิ่น (หลังตัว) กระพือตามเฟรมวิ่ง
+    { const wy = 13 + b - wf * 2; p.poly([[17, wy + 1], [6, wy - 9], [1, wy - 5], [0, wy + 3], [3, wy + 1], [3, wy + 8], [7, wy + 4], [9, wy + 10], [12, wy + 5], [16, wy + 8]], MEM[1]);
+      p.poly([[17, wy + 1], [6, wy - 9], [4, wy - 6], [9, wy + 4], [12, wy + 5], [16, wy + 8]], MEM[2]);
+      p.line(17, wy + 1, 6, wy - 9, BONE[1]); p.line(6, wy - 9, 0, wy + 3, BONE[0]); p.line(6, wy - 9, 3, wy + 8, BONE[0]); p.line(6, wy - 9, 9, wy + 10, BONE[0]); p.px(6, wy - 10, BONE[3]); }
+    // หางยาวปลายศร
+    p.beam(14, 28 + b, 8, 32 + b, 2.2, DS[1]); p.beam(8, 32 + b, 4, 29 + b, 1.8, DS[1]); p.beam(4, 29 + b, 3, 24 + b, 1.4, DS[2]);
+    p.tri(1, 24 + b, 3, 19 + b, 5.5, 24 + b, DS[3]); p.px(3, 21 + b, VEIN); p.light(3, 22 + b, VEIN, 0.5);
+    // ขาไกล (ขาแพะปีศาจ ข้อพับหลัง)
+    limb(p, 15, 29 + b, 12 - a, 34, 4.4, DS); limb(p, 12 - a, 34, 15 - a, 38, 3, DS); limb(p, 15 - a, 38, 14 - a, 41, 2.4, DS); p.rect(12 - a, 41, 5, 2, BONE[0]); p.px(17 - a, 42, BONE[2]);
+    // แขนไกล
+    limb(p, 18, 18 + b, 14, 25 + b - a * 0.5, 3.6, DS); p.tri(13, 25 + b, 11, 29 + b, 15.5, 27 + b, VEIN);
+    // ลำตัว: เอวคอด อกกว้าง
+    p.ellipse(17.5, 27 + b, 5, 4.6, sh(DSB));                                                                               // สะโพก
+    p.poly([[13, 22 + b], [23, 22 + b], [21, 27 + b], [15, 27 + b]], DS[1]);                                                 // เอว
+    p.ellipse(21, 17 + b, 7.6, 6.6, sh(DSB));                                                                               // อกและไหล่
+    p.ellipse(23.5, 17.5 + b, 3.4, 3, DS[3]); p.line(20, 20 + b, 26, 20 + b, DS[1]); p.line(23, 21 + b, 23, 24 + b, DS[1]);   // กล้ามอก ร่องท้อง
+    vein([[19, 13 + b], [21, 16 + b], [20, 19 + b], [22, 22 + b]]); vein([[25, 14 + b], [24, 17 + b], [26, 19 + b]]);           // เส้นสายฟ้าบนอก
+    p.px(21, 16 + b, WHT); p.light(21, 17 + b, VEIN, 0.35);
+    // ผ้าเอวสีประจำประเทศ ชายแหลม
+    p.poly([[13, 26 + b], [22, 26 + b], [21, 32 + b], [18.5, 29 + b], [16, 33 + b], [14, 29 + b]], N); p.line(13, 26 + b, 22, 26 + b, K); p.rect(16.5, 26 + b, 2, 2, BONE[2]);
+    // ขาใกล้
+    limb(p, 20, 29 + b, 23 + a, 34, 4.8, DS); limb(p, 23 + a, 34, 20 + a, 38, 3.2, DS); limb(p, 20 + a, 38, 22 + a, 41, 2.6, DS); p.rect(20 + a, 41, 6, 2, BONE[1]); p.px(26 + a, 42, BONE[3]);
+    vein([[22 + a, 33], [21.5 + a, 36], [21 + a, 38]]);
+    // หัว: คางแหลม ปากฉีกเขี้ยว ตาขาวเรือง เขาคู่โค้งไปหลัง
+    p.ellipse(27.5, 9 + b, 4.6, 4.8, sh(DS));
+    p.poly([[29, 10 + b], [34, 11.5 + b], [32.5, 14 + b], [28, 14 + b]], DS[2]); p.line(29.5, 12 + b, 33.5, 12 + b, K);        // ขากรรไกร
+    p.px(30, 12 + b, WHITE); p.px(32, 12 + b, WHITE); p.px(31, 13 + b, WHITE);                                               // เขี้ยว
+    p.line(27, 7 + b, 31, 8 + b, K); eye(p, 30, 8 + b, WHT); p.light(30.5, 8 + b, VEIN, 0.6); p.px(31, 8 + b, VEIN);           // ตาเรืองขาว
+    horn(24.5, 6 + b, 19.5, 3 + b, 16, 2 + b, 3); horn(28.5, 5.5 + b, 28.5, 1.5 + b, 33, 1.2 + b, 2.6);                        // เขาหลังโค้ง เขาหน้าชี้ขึ้น
+    vein([[26, 11 + b], [25, 13 + b]]);
+    // แขนใกล้ยื่นไปหน้า กรงเล็บยาวเรืองสายฟ้า
+    limb(p, 23, 15 + b, 28, 22 + b + a * 0.4, 5, DS); limb(p, 28, 22 + b + a * 0.4, 32, 25 + b + a * 0.4, 3.8, DS);
+    vein([[24, 16 + b], [27, 20 + b], [30, 23 + b + a * 0.4]]);
+    { const hx = 32.5, hy = 26 + b + a * 0.4; p.ellipse(hx, hy, 2.4, 2.2, sh(DSB));
+      for (const [dx, dy, l] of [[1, -1, 5], [1.5, 1, 5.5], [0.5, 2.5, 4.5]]) { p.beam(hx + dx, hy + dy, hx + dx + l, hy + dy + l * 0.35, 1, VEIN); p.px(hx + dx + l, hy + dy + l * 0.35, WHT); }
+      p.light(hx + 4, hy + 2, VEIN, 0.6); p.glow(hx + 3, hy + 1, 4, hex("#8aa2e0"), 0.35); }
   }],
   // ร่างมังกร: 2 เฟรมกระพือปีก
   dragon: [60, 46, 2, (p, f) => dragonArt(p, f, GOLDD, CREAM, WING)],

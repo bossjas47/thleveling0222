@@ -745,6 +745,7 @@ export function hit(a, m, dmg, kx, ky) {
   dmg = BK.onHit(a, K, m, dmg, cx);                    // ตำราเผ่า: บอสต้านท่าซ้ำ ผลของท่าใหม่ ความคลั่ง
   a.dealt += dmg;
   if (cx && cx.ls && p.hp > 0) { const mh = maxHp(a, p), g = Math.min(dmg * cx.ls, mh * 0.12 - (cx.lsAcc || 0)); if (g >= 1) { cx.lsAcc = (cx.lsAcc || 0) + g; p.hp = Math.min(mh, p.hp + g); } }   // แขนงดูดวิญญาณ
+  if (p && a.form === "beast" && a.buff.frenzy > 0 && !a.proc && !a.byAlly && !m.pvp && BK.furyRace(a)) BK.dmnFire(a, m, power(a, p));   // เกราะอสนีขาว: ทุกการตีติดไฟขาว
   if (m.pvp) {                                       // คู่ต่อสู้เป็นผู้เล่นอีกคน: ส่งความเสียหายไปให้เครื่องเขาตัดสิน ไม่ฆ่าที่นี่
     if (a.byAlly) dmg = Math.max(1, Math.round(dmg * PVP_ALLY));
     { const cap = Math.max(1, Math.round((m.max || 100) * PVP_CAP)), id = cx ? cx.r0 || cx.id : 0;      // ดาเมจต่อการร่ายหนึ่งครั้ง (หรือตีปกติหนึ่งที) ไม่เกินสัดส่วนเลือดสูงสุดของเป้า
@@ -1400,25 +1401,33 @@ function pathSkill(a, i, sk0) {
     case "trap": { const x = tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) < 5 ? tgt.x : p.x + fx * 2, y = tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) < 5 ? tgt.y : p.y + fy * 2; zone("trap", x, y, 1.7, 14, base * 0.2, { root: 2.5, dmg: base * 1.6, used: new Set() }); ev("trap", x, y, 1.5); break; }
     case "hunt": a.buff.hunt = 12; ev("form", p.x, p.y, 1.2); break;
     case "dart": a.shots.push({ x: p.x, y: p.y - 0.4, vx: Math.cos(dir) * 20, vy: Math.sin(dir) * 20, life: 0.65, dmg: base * 2, splash: 0, kind: "bow", stun: 3, poison: base * 0.3 }); break;
-    /* ---------- สัตว์ป่า: ร่างอสูร ---------- */
-    case "pounce": {
+    /* ---------- เผ่าปีศาจ: ร่างปีศาจ (ใช้ความคลั่ง) ---------- */
+    case "pounce": {                                 // อสนีกรงเล็บ: แปลงเป็นสายฟ้าพุ่งถึงเป้า ข่วนติดไฟขาว สายฟ้ากระโดดต่อ 2 ตัว
       const t = nearest(a, 7 + L * 0.3); if (!t) return fail("ไม่มีเป้าหมาย");
-      const d = Math.hypot(t.x - p.x, t.y - p.y) || 1, ux = (t.x - p.x) / d, uy = (t.y - p.y) / d; ev("slash", p.x, p.y - 0.4, 2, dir);
-      for (let k = 0; k < d * 4 && Math.hypot(t.x - p.x, t.y - p.y) > 0.9; k++) { const ox = p.x, oy = p.y; moveBy(a, p, ux * 0.25, uy * 0.25); if (ox === p.x && oy === p.y) break; }
-      hit(a, t, base * 2.2, ux, uy); sweep(a, p.x, p.y, 1.8, base * 0.8); ev("slash", t.x, t.y - 0.4, 2.2, Math.atan2(uy, ux)); break;
+      const ox = p.x, oy = p.y, d = Math.hypot(t.x - p.x, t.y - p.y) || 1, ux = (t.x - p.x) / d, uy = (t.y - p.y) / d;
+      for (let k = 0; k < d * 4 && Math.hypot(t.x - p.x, t.y - p.y) > 0.9; k++) { const qx = p.x, qy = p.y; moveBy(a, p, ux * 0.25, uy * 0.25); if (qx === p.x && qy === p.y) break; }
+      a.evadeT = Math.max(a.evadeT || 0, a.now + 0.25);
+      a.events.push({ type: "dmdash", x: ox, y: oy - 0.6, size: 1, ang: Math.atan2(uy, ux), o: { len: Math.max(16, Math.hypot(p.x - ox, p.y - oy) * 16) } });
+      hit(a, t, base * 2.2, ux, uy); BK.dmnFire(a, t, base); sweep(a, p.x, p.y, 1.8, base * 0.8);
+      ev("dmzap", t.x, t.y - 0.5, 1.3); ev("slash", t.x, t.y - 0.4, 2.2, Math.atan2(uy, ux)); BK.dmnChain(a, K, t, 2, base, [t]); break;
     }
-    case "frenzy": a.buff.frenzy = 15; ev("form", p.x, p.y, 1.5); break;
-    case "howl": { reveal(a, p.x, p.y, 8); const fs = foes(5 + L * 0.1); for (const m of fs) { freeze(m, 2); m.alert = 0; } ev("roar", p.x, p.y, 5); if (!fs.length) say(a, p.x, p.y - 1.4, "ไม่มีใครอยู่ใกล้", "#b9b4d8"); break; }
-    case "execute": {
+    case "frenzy": a.buff.frenzy = 15; ev("dmstrike", p.x, p.y, 1); ev("dmzap", p.x, p.y - 0.8, 1.6); break;   // 15 วิ แรง+เร็ว · ตีธรรมดาติดไฟขาว
+    case "howl": {                                   // ประกาศิตนรก: ตราประตูนรกใต้เท้า ศัตรูรอบตัวมึน 2 วิ โดนสายฟ้าติดไฟขาว
+      reveal(a, p.x, p.y, 8); const fs = foes(5 + L * 0.1); ev("dmgate", p.x, p.y, 1);
+      for (const m of fs) { freeze(m, 2); m.alert = 0; hit(a, m, base * 0.8, 0, 0); BK.dmnFire(a, m, base); ev("dmzap", m.x, m.y - 0.5, 1); }
+      if (!fs.length) say(a, p.x, p.y - 1.4, "ไม่มีใครอยู่ใกล้", "#b9b4d8"); break;
+    }
+    case "execute": {                                // พิพากษาอสนี: ฟ้าผ่ายักษ์ลงเป้า ใช้ความคลั่งทั้งหมด ศัตรูทั่วไปตายทันที
       const fu = BK.furyOn(a), mx = fu ? BK.FURY_MAX : manaMax(a.bag, lvl), cur = fu ? a.fury || 0 : a.mp; if (cur < mx * 0.5) return fail(fu ? "ต้องมีความคลั่ง 50 ขึ้นไป" : "ต้องมีมานาครึ่งหลอดขึ้นไป");
-      const t = nearest(a, 3.5); if (!t) return fail("เข้าใกล้เป้าหมายก่อน");
-      const frac = Math.min(1, cur / mx); if (!fu) a.mp = 0; else if (!(a.buff.bmoon > 0)) a.fury = 0;   // ร่างอสูรใช้ความคลั่งทั้งหมด (จันทร์เลือด: ไม่ลด)
+      const t = nearest(a, 6); if (!t) return fail("ไม่มีเป้าหมายในระยะ 6 ช่อง");
+      const frac = Math.min(1, cur / mx); if (!fu) a.mp = 0; else if (!(a.buff.bmoon > 0)) a.fury = 0;   // ใช้ความคลั่งทั้งหมด (จันทร์เลือด: ไม่ลด)
       const big = !!(t.inst || BOSSY[t.kind] || (t.beast && (t.beast.world || t.beast.dg !== undefined)) || t.pyl);
       const d = Math.hypot(t.x - p.x, t.y - p.y) || 1;
       if (t.pvp) hit(a, t, base * 5 * frac, (t.x - p.x) / d, (t.y - p.y) / d);
       else if (big) hit(a, t, base * (6 + L * 0.5) * frac, (t.x - p.x) / d, (t.y - p.y) / d);
       else hit(a, t, t.hp * 1.25 + 10, (t.x - p.x) / d, (t.y - p.y) / d);
-      say(a, t.x, t.y - 2.2, "ปลิดชีพ!", "#ff5a4a"); ev("crit", t.x, t.y - 0.4, 1.4, dir); ev("slash", t.x, t.y - 0.4, 2.6, dir); break;
+      for (const m of foes(99)) if (m !== t && Math.hypot(m.x - t.x, m.y - t.y) < 1.8) { hit(a, m, base * frac, 0, 0); BK.dmnFire(a, m, base); }   // คลื่นรอบจุดผ่า
+      say(a, t.x, t.y - 2.4, "พิพากษา!", "#e6f0ff"); ev("dmstrike", t.x, t.y, 1.3); ev("dmslam", t.x, t.y, 0.7); break;
     }
     /* ---------- โรคระบาด ---------- */
     case "roach": {

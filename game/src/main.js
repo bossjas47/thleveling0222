@@ -1166,12 +1166,15 @@ function drawHero0(p, A) {
     ctx.drawImage(D, (Math.floor(now / 160) % 2) * DW, 0, DW, DH, -w / 2, -hh, w, hh); ctx.restore();
     return heroTag(p, A, hh);
   }
-  if (A.form === "beast") {                      // ร่างอสูร: เปลี่ยนทั้งตัวเป็นอสูรหมาป่า มีไอแดงรอบตัว
+  if (A.form === "beast") {                      // ร่างปีศาจ: ปีศาจอสนีมีเขาและปีก ไอม่วงรอบตัว · เกราะอสนีขาว = สายฟ้าแลบรอบตัว
     const WW = hart.wereW, WH = hart.wereH, q = k * 1.05, w = WW * q, hh = WH * q, fr = A.moving ? 1 + (Math.floor(now / 110) % 2) : 0, px = Math.round(cam.x + p.x * s), py = Math.round(cam.y + p.y * s + 2 * k);
-    const pulse = (A.buff.frenzy > 0 ? 0.32 : 0.2) + 0.1 * Math.sin(now / 120); ctx.fillStyle = `rgba(255,50,30,${pulse})`; ctx.beginPath(); ctx.ellipse(px, py - hh * 0.45, w * 0.48, hh * 0.56, 0, 0, 6.283); ctx.fill();
+    const pulse = (A.buff.frenzy > 0 ? 0.3 : 0.16) + 0.08 * Math.sin(now / 120); ctx.fillStyle = `rgba(120,110,235,${pulse})`; ctx.beginPath(); ctx.ellipse(px, py - hh * 0.45, w * 0.48, hh * 0.56, 0, 0, 6.283); ctx.fill();
     ctx.save(); ctx.translate(px, py); if (flip) ctx.scale(-1, 1);
     if (A.swing > 0) ctx.translate(3 * k, 0);
     ctx.drawImage((A.hurt > 0 ? hart.wereWhite : hart.were)[p.nation] || hart.were[0], fr * WW, 0, WW, WH, -w / 2, -hh, w, hh); ctx.restore();
+    if (A.buff.frenzy > 0 && Math.floor(now / 70) % 3 === 0) {      // สายฟ้าแลบรอบตัว (สุ่มทุกเฟรมที่โชว์ ไม่ต้องตรงกันทุกเครื่อง)
+      ctx.strokeStyle = "rgba(230,240,255,0.9)"; ctx.lineWidth = Math.max(1, k * 0.6); ctx.beginPath(); let x = px + (Math.random() - 0.5) * w * 0.8, y = py - hh * (0.2 + Math.random() * 0.7); ctx.moveTo(x, y);
+      for (let i = 0; i < 4; i++) { x += (Math.random() - 0.5) * k * 7; y += (Math.random() - 0.5) * k * 7; ctx.lineTo(x, y); } ctx.stroke(); }
     return heroTag(p, A, hh);
   }
   const swim = p === act.hero && act.cave ? !!act.swim : !(p === act.hero && act.ride && act.ride.swim) && !(A.buff.bridge > 0) && world.tile[Math.floor(p.y) * n + Math.floor(p.x)] <= T.WATER;   // ในถ้ำว่ายได้เฉพาะลานทดสอบว่ายน้ำ
@@ -4968,4 +4971,4 @@ function weekClaim(t, prev) {
 }
 $("bWeek").onclick = () => weekOpen();
 initAdmin({ act, sim: () => sim, net: () => net, me: () => me, DAY: CFG.DAY, full: p => { p.hp = maxHp(act, p); act.mp = SK.manaMax(act.bag, p.lvl); }, getSpeed: () => speed, setSpeed: v => { speed = v; }, toast, save: saveBag, gate: g => enterGate(g) });
-window.__game = { EX, HN, sim, cam, juice, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, gate: enterGate, duelPick, duelWatch, duelLive, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; }, order, enterRaid, joinRun, openRuns, partyAsk, enterGate, hurt: n => strike(act, n), kill: m => finish(act, m) };
+window.__game = { EX, HN, sim, cam, get hart() { return hart; }, juice, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, gate: enterGate, duelPick, duelWatch, duelLive, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; }, order, enterRaid, joinRun, openRuns, partyAsk, enterGate, hurt: n => strike(act, n), kill: m => finish(act, m) };
