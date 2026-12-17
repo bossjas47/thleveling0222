@@ -1094,9 +1094,10 @@ function nightFall(N, h) {                                 // ประหาร
   ctx.fillStyle = "#d4c4ff"; ctx.beginPath(); ctx.arc(mx, my, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
   ctx.fillStyle = "#08051a"; ctx.beginPath(); ctx.arc(mx + r * 0.45, my - r * 0.2, r * 0.9, 0, 7); ctx.fill(); ctx.globalAlpha = 1;   // เงาบังให้เป็นเสี้ยว
 }
+const ease3 = u => 1 - (1 - u) ** 3;
 function empBack(p) {                                      // ร่างจักรพรรดิอสนี: ร่างวิญญาณยักษ์ลอยเหนือ-หลังฮีโร่ ผุดขึ้นแล้วจางตอนใกล้จบ
   const E = act.demp || act.dempFx, L = fxl.loop("dmemp"), q = cam.s / 16, u = Math.min(1, (act.now - E.t0) / 0.4), f = act.demp ? 1 : Math.min(1, Math.max(0, (E.t1 - act.now) / 0.6));   // ค้างจนทุบเสร็จแล้วค่อยจาง
-  const z = q * 0.7; ctx.globalAlpha = 0.9 * u * f; ctx.drawImage(L.canvas, Math.round(cam.x + p.x * cam.s - L.ox * z), Math.round(cam.y + (p.y - 0.3 + (1 - u) * 1.5) * cam.s - L.oy * z), Math.round(L.w * z), Math.round(L.h * z)); ctx.globalAlpha = 1;
+  const z = q * 0.95 * (0.7 + 0.3 * ease3(u)); ctx.globalAlpha = 0.95 * u * f; ctx.drawImage(L.canvas, Math.round(cam.x + p.x * cam.s - L.ox * z), Math.round(cam.y + (p.y - 0.3 + (1 - u) * 1.5) * cam.s - L.oy * z), Math.round(L.w * z), Math.round(L.h * z)); ctx.globalAlpha = 1;
 }
 function queenBack(p) {                                    // ร่างราชินีวิญญาณ: ยืนด้านหลังฮีโร่ ค่อย ๆ ผุดขึ้น แล้วจางตอนใกล้จบ
   const L = fxl.loop("pqueen"), q = cam.s / 16, Q = act.pq, u = Math.min(1, (act.now - Q.t0) / 0.4), f = Math.min(1, Math.max(0, (Q.t1 - act.now) / 0.4));
@@ -1319,7 +1320,11 @@ function drawSwordFx() {
   for (const u of act.allies) if (u.dmn && u.hp > 0) put(fxl.loop("dmsol"), u.x, u.y);                  // ทหารปีศาจ: ไฟฟ้าแลบ
   if (act.buff.dblood > 0) put(fxl.loop("dmblood"), act.hero.x, act.hero.y);
   if (act.demp) { const h = act.hero, E = act.demp, u = Math.min(1, (act.now - E.t0) / 0.5), f = Math.min(1, Math.max(0, (E.t1 - act.now) / 0.5));   // ฟ้ามืดลงรัศมี 12 ช่อง
-    ctx.fillStyle = `rgba(10,8,30,${0.28 * u * f})`; ctx.beginPath(); ctx.ellipse(cam.x + h.x * s, cam.y + h.y * s, 12 * s, 12 * s * 0.55, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = `rgba(10,6,24,${0.4 * u * f})`; ctx.beginPath(); ctx.ellipse(cam.x + h.x * s, cam.y + h.y * s, 12 * s, 12 * s * 0.55, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(224,52,90,${0.55 * u * f})`; ctx.lineWidth = Math.max(2, s * 0.12); ctx.beginPath(); ctx.ellipse(cam.x + h.x * s, cam.y + h.y * s, 12 * s, 12 * s * 0.55, 0, 0, 7); ctx.stroke();   // ขอบอาณาเขตจักรพรรดิเรืองแดง
+    { const X = cam.x + h.x * s, Y = cam.y + h.y * s, r = 2.6 * s * u, rot = act.now * 0.8; ctx.save(); ctx.globalAlpha = 0.85 * f; ctx.strokeStyle = "#e0345a"; ctx.lineWidth = Math.max(1.5, s * 0.09); ctx.shadowColor = "#ff3050"; ctx.shadowBlur = s * 0.5;   // ตรานรกหมุนใต้เท้า
+      ctx.beginPath(); ctx.ellipse(X, Y, r, r * 0.32, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.ellipse(X, Y, r * 0.8, r * 0.256, 0, 0, 7); ctx.stroke();
+      ctx.beginPath(); for (let k = 0; k <= 7; k++) { const an = rot + (k * 3 % 7) / 7 * 6.283, px = X + Math.cos(an) * r * 0.8, py = Y + Math.sin(an) * r * 0.256; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); ctx.restore(); } }
   if (act.pq) { const h = act.hero, Q = act.pq, u = Math.min(1, (act.now - Q.t0) / 0.5), f = Math.min(1, Math.max(0, (Q.t1 - act.now) / 0.5)), sz = Math.max(2, s * 0.09);   // ฝูงโปรยเต็มรัศมี 12 ช่อง
     ctx.fillStyle = `rgba(16,28,10,${0.22 * u * f})`; ctx.beginPath(); ctx.ellipse(cam.x + h.x * s, cam.y + h.y * s, 12 * s, 12 * s * 0.55, 0, 0, 7); ctx.fill();
     for (let k = 0; k < 70; k++) { const an = k * 2.399 + act.now * (0.6 + (k % 5) * 0.15) * (k % 2 ? 1 : -1), r = (1.5 + ((k * 37) % 105) / 10) * u, X = cam.x + (h.x + Math.cos(an) * r) * s, Y = cam.y + (h.y - 0.6 + Math.sin(an) * r * 0.55 + Math.sin(act.now * 9 + k) * 0.15) * s;
@@ -4559,10 +4564,10 @@ function frameBody(now) {
     if (act.events.some(e => e.type === "swave")) juice.quake(0.15);
     if (act.events.some(e => e.type === "pqsting" || e.type === "pqrise")) { juice.quake(0.45); hitStop(0.06); }   // ร่างราชินี: ผุด · เหล็กไน
     if (act.events.some(e => e.type === "pburst" || e.type === "pcocout")) juice.quake(0.2);
-    if (act.events.some(e => e.type === "dmslam")) { juice.quake(0.6); hitStop(0.09); }   // เผ่าปีศาจ: ทุบสายฟ้ายักษ์ · ร่างผุด · ประตูนรก · พุ่ง · ฟ้าผ่า
-    if (act.events.some(e => e.type === "dmrise" || e.type === "dmgate")) { juice.quake(0.35); hitStop(0.05); }
-    if (act.events.some(e => e.type === "dmdash" || e.type === "dmbreath")) juice.quake(0.15);
-    if (act.events.some(e => e.type === "dmstrike")) juice.quake(0.08);
+    if (act.events.some(e => e.type === "dmslam")) { juice.quake(0.8); hitStop(0.12); }   // เผ่าปีศาจ: ทุบสายฟ้ายักษ์ · ร่างผุด · ประตูนรก · พุ่ง · ฟ้าผ่า
+    if (act.events.some(e => e.type === "dmrise" || e.type === "dmgate")) { juice.quake(0.5); hitStop(0.07); }
+    if (act.events.some(e => e.type === "dmdash" || e.type === "dmbreath")) { juice.quake(0.28); hitStop(0.03); }
+    if (act.events.some(e => e.type === "dmstrike")) juice.quake(0.14);
     if (act.events.some(e => e.type === "scross")) { juice.quake(0.4); hitStop(0.06); }   // ประหารราตรี: ฟันกากบาททีละเส้น   // พายุกริชเงา: กริชกลับเข้ามือ
     if (act.events.some(e => e.type === "sthrust")) { juice.quake(0.2); hitStop(0.05); }   // ก้าวเงาสังหาร: แทงหลัง   // อำนาจผู้ปกครอง: ฟันปิดท้าย
     if (act.events.some(e => e.type === "lroar")) juice.quake(0.4);
@@ -4941,7 +4946,7 @@ function weekClaim(t, prev) {
 }
 $("bWeek").onclick = () => weekOpen();
 initAdmin({ act, sim: () => sim, net: () => net, me: () => me, DAY: CFG.DAY, full: p => { p.hp = maxHp(act, p); act.mp = SK.manaMax(act.bag, p.lvl); }, getSpeed: () => speed, setSpeed: v => { speed = v; }, toast, save: saveBag, gate: g => enterGate(g) });
-window.__game = { EX, HN, sim, cam, get hart() { return hart; }, juice, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, gate: enterGate, duelPick, duelWatch, duelLive, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; }, order, enterRaid, joinRun, openRuns, partyAsk, enterGate, hurt: n => strike(act, n), kill: m => finish(act, m) };
+window.__game = { EX, HN, sim, cam, get hart() { return hart; }, get fxl() { return fxl; }, juice, act, input, pick: (kind, id) => { sel = { kind, id }; cardMore = true; renderCard(true); }, set speed(v) { speed = v; }, possess, focusNation, openHero, openHunter, fog, gate: enterGate, duelPick, duelWatch, duelLive, rally: n => rally(act, n), command: c => order(c), get net() { return net; }, get me() { return me; }, order, enterRaid, joinRun, openRuns, partyAsk, enterGate, hurt: n => strike(act, n), kill: m => finish(act, m) };
 
 // หน้าเกมที่เปิดค้างไว้ตั้งแต่ก่อนอัปเดต (เช่นยังเห็นร่าง/อัลติแบบเก่า): เช็กรุ่นกับเซิร์ฟเวอร์ทุก 2 นาทีและตอนกลับเข้าแอป
 // กลับเข้าแอปแล้วเจอรุ่นใหม่ = โหลดใหม่ทันที · ระหว่างเล่นอยู่ = ขึ้นปุ่มให้แตะโหลดใหม่เอง (ไม่ตัดจังหวะกลางการต่อสู้)

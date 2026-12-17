@@ -24,8 +24,19 @@ function bolt(p, x1, y1, x2, y2, R, j, w, a, fork) {      // สายฟ้า�
   const L = Math.hypot(x2 - x1, y2 - y1) || 1, n = Math.max(2, Math.round(L / 7)), nx = -(y2 - y1) / L, ny = (x2 - x1) / L, pts = [[x1, y1]];
   for (let k = 1; k < n; k++) { const u = k / n, o = R.range(-j, j) * Math.sin(u * Math.PI); pts.push([x1 + (x2 - x1) * u + nx * o, y1 + (y2 - y1) * u + ny * o]); }
   pts.push([x2, y2]);
-  for (let k = 1; k < pts.length; k++) { const [ax, ay] = pts[k - 1], [bx, by] = pts[k]; p.glowLine(ax, ay, bx, by, w * 3, G[4], 0.35 * a); p.beam(ax, ay, bx, by, w * 1.8, G[5], 0.8 * a); p.beam(ax, ay, bx, by, w * 0.8, WH, a); }
+  for (let k = 1; k < pts.length; k++) { const [ax, ay] = pts[k - 1], [bx, by] = pts[k]; p.glowLine(ax, ay, bx, by, w * 6, B[3], 0.1 * a); p.glowLine(ax, ay, bx, by, w * 3, G[4], 0.35 * a); p.beam(ax, ay, bx, by, w * 1.8, G[5], 0.8 * a); p.beam(ax, ay, bx, by, w * 0.8, WH, a); }
   if (fork) for (let k = 1; k < pts.length - 1; k++) if (R.chance(fork)) { const [ax, ay] = pts[k], an = Math.atan2(y2 - y1, x2 - x1) + R.range(-1, 1), l = R.range(5, 14); p.beam(ax, ay, ax + Math.cos(an) * l, ay + Math.sin(an) * l, w * 0.7, G[6], 0.8 * a); }
+}
+function sigil(p, r, rot, a) {                              // ตรานรก: วงแดงสองชั้น หนามรอบวง เส้นตัดดาวเจ็ดแฉก (แบนตามพื้น)
+  p.ellipse(0, 0, r, r * 0.3, B[1], 0.35 * a); eRing(p, 0, 0, r, r * 0.3, 1.6, B[4], 0.9 * a); eRing(p, 0, 0, r * 0.82, r * 0.246, 0.9, B[5], 0.7 * a);
+  const pt = k => { const an = rot + k / 7 * 6.283; return [Math.cos(an) * r * 0.8, Math.sin(an) * r * 0.24]; };
+  for (let k = 0; k < 7; k++) { const [ax, ay] = pt(k), [bx, by] = pt(k + 3); p.beam(ax, ay, bx, by, 0.8, B[4], 0.75 * a); }
+  for (let k = 0; k < 14; k++) { const an = rot * -1.5 + k / 14 * 6.283, c = Math.cos(an), d = Math.sin(an); p.tri(c * r * 1.02 - d * 2, d * r * 0.306, c * r * 1.02 + d * 2, d * r * 0.306, c * r * 1.14, d * r * 0.342, B[4], 0.8 * a); }
+  p.glow(0, 0, r * 0.7, B[3], 0.25 * a);
+}
+function cracks(p, R, n, r, a) {                             // รอยแยกพื้นเรืองแดง
+  for (let k = 0; k < n; k++) { let an = k / n * 6.283 + R.range(-0.3, 0.3), x = 0, y = 0; const l = r * R.range(0.6, 1);
+    for (let q = 0; q < 3; q++) { const nx = x + Math.cos(an) * l / 3, ny = y + Math.sin(an) * l / 3 * 0.3; p.beam(x, y, nx, ny, 1.6 - q * 0.4, INK, 0.85 * a); p.beam(x, y, nx, ny, 0.6, B[4], 0.8 * a); x = nx; y = ny; an += R.range(-0.5, 0.5); } }
 }
 function flame(p, x, y, h, ph, a) {                         // เปลวไฟขาว: ฐานม่วง ตัวฟ้า แกนขาว ปลายแกว่ง
   const s = Math.sin(ph) * 1.4, s2 = Math.sin(ph * 1.7 + 1) * 1;
@@ -33,15 +44,17 @@ function flame(p, x, y, h, ph, a) {                         // เปลวไ�
 }
 
 export const dmdash = {                                      // สายฟ้าพุ่ง: เส้นหยักวาบสองชั้น หัวสว่าง แล้วหดหายจากต้นทาง
-  meta: { name: "Thunder dash", size: [160, 40], origin: [6, 20], duration: 0.35, loop: false, fps: 30, options: { seed: 501, len: 112 } },
+  meta: { name: "Thunder dash", size: [190, 60], origin: [10, 30], duration: 0.6, loop: false, fps: 30, options: { seed: 501, len: 112 } },
   create(o) {
     const L = clamp(o.len || 112, 8, 150), S = seedOf(o.seed), R = new Rng(S), ps = pf(R); let t = 0, sp = false;
     return {
       update(dt) { t += dt; ps.update(dt); if (!sp) { sp = true; for (let k = 0; k < 18; k++) ps.spawn(k % 2 ? P.SPARK : P.EMBER, R.range(0, L), R.range(-3, 3), R.range(-40, 40), R.range(-50, 20), R.range(0.15, 0.35), k % 3 ? G[6] : WH); } },
       draw(p) {
         const head = L * ease.outExpo(clamp(t / 0.08, 0, 1)), tail = L * ease.inQuad(clamp((t - 0.08) / 0.24, 0, 1)), Rf = new Rng(S + Math.floor(t * 30));
-        if (head - tail > 2) { p.glowLine(tail, 0, head, 0, 10, G[4], 0.3); bolt(p, tail, 0, head, 0, Rf, 4, 2, 1, 0.35); bolt(p, tail, 0, head, 0, Rf, 7, 0.8, 0.7, 0.2); }
-        if (t < 0.12) p.glow(head, 0, 14, PALE, 0.7 * (1 - t / 0.12));
+        if (t < 0.6) { const sf = 1 - clamp((t - 0.25) / 0.35, 0, 1); p.beam(0, 3, head, 3, 2.4, INK, 0.7 * sf); p.beam(0, 3, head, 3, 0.8, B[4], 0.8 * sf); p.glowLine(0, 3, head, 3, 8, B[3], 0.25 * sf); }   // รอยไหม้แดงบนพื้นตามทาง
+        if (head - tail > 2) { p.glowLine(tail, 0, head, 0, 16, G[4], 0.35); bolt(p, tail, 0, head, 0, Rf, 5, 3.2, 1, 0.45); bolt(p, tail, 0, head, 0, Rf, 9, 1.2, 0.8, 0.3); bolt(p, tail, 0, head, 0, Rf, 12, 0.7, 0.6, 0); }
+        if (t > 0.06 && t < 0.4) { const v = ease.outCubic((t - 0.06) / 0.34); eRing(p, L, 2, 6 + 22 * v, (6 + 22 * v) * 0.35, 2 * (1 - v) + 0.5, WH, 0.9 * (1 - v)); eRing(p, L, 2, 4 + 16 * v, (4 + 16 * v) * 0.35, 1, B[4], 0.7 * (1 - v)); }
+        if (t < 0.14) p.glow(head, 0, 22, PALE, 0.8 * (1 - t / 0.14));
         if (t < 0.05) p.glow(0, 0, 10, G[6], 0.6);
         simDraw(p, ps, H, "front");
       },
@@ -108,7 +121,7 @@ export const dmbreath = {                                    // ลมหาย�
   },
 };
 export const dmgate = {                                      // ประตูนรก: วงดำแดงเปิดบนพื้น ซุ้มเขาสองข้างผุดขึ้น ปากประตูเรืองขาว คลื่นกระแทก 4 ช่อง
-  meta: { name: "Hell gate", size: [170, 130], origin: [85, 104], duration: 1.1, loop: false, fps: 30, options: { seed: 511 } },
+  meta: { name: "Hell gate", size: [230, 180], origin: [115, 146], duration: 1.3, loop: false, fps: 30, options: { seed: 511 } },
   create(o) {
     const S = seedOf(o.seed), R = new Rng(S), ps = pf(R); let t = 0, sp = false;
     return {
@@ -116,13 +129,16 @@ export const dmgate = {                                      // ประตู�
         if (!sp && t > 0.18) { sp = true; for (let k = 0; k < 36; k++) { const an = R.range(0, 6.28), v = R.range(40, 130); ps.spawn(k % 3 ? P.EMBER : P.SPARK, Math.cos(an) * 10, Math.sin(an) * 3, Math.cos(an) * v, Math.sin(an) * v * 0.35 - R.range(10, 60), R.range(0.3, 0.6), k % 4 ? G[6] : B[4]); } }
         if (t < 0.8 && R.chance(0.5)) ps.spawn(P.EMBER, R.range(-14, 14), -R.range(5, 30), R.range(-5, 5), -R.range(20, 50), R.range(0.3, 0.5), R.chance(0.5) ? WH : G[6]); },
       draw(p) {
-        const op = ease.outBack(clamp(t / 0.2, 0, 1)), cl = clamp((t - 0.75) / 0.3, 0, 1), sz = op * (1 - ease.inQuad(cl)), Rf = new Rng(S + Math.floor(t * 20));
+        const op = ease.outBack(clamp(t / 0.2, 0, 1)), cl = clamp((t - 0.9) / 0.35, 0, 1), sz = 1.35 * op * (1 - ease.inQuad(cl)), Rf = new Rng(S + Math.floor(t * 20));
+        if (sz > 0) { sigil(p, 40 * sz, t * 1.5, Math.min(1, sz)); cracks(p, new Rng(S), 9, 48 * sz, Math.min(1, sz)); }
         if (sz > 0) {
           p.ellipse(0, 0, 30 * sz, 9 * sz, B[1], 0.85); p.ellipse(0, 0, 22 * sz, 6 * sz, INK, 0.95); eRing(p, 0, 0, 30 * sz, 9 * sz, 1.4, B[4], 0.9); eRing(p, 0, 0, 24 * sz, 7 * sz, 0.8, G[6], 0.6);
           const hh = 48 * sz;                                                                         // ซุ้มประตู: เสาเขาโค้งเข้าหากัน แกนขาวกลาง
           for (const s of [-1, 1]) { p.tri(s * 20 * sz, 0, s * 13 * sz, 0, s * 9 * sz, -hh, B[2], 0.95); p.tri(s * 17 * sz, 0, s * 14 * sz, 0, s * 10 * sz, -hh * 0.92, B[3], 0.9); p.tri(s * 9 * sz, -hh, s * 4 * sz, -hh - 10 * sz, s * 6 * sz, -hh + 6, B[2], 0.95); }
           p.ellipse(0, -hh * 0.45, 9 * sz, hh * 0.45, INK, 0.9); p.ellipse(0, -hh * 0.45, 6 * sz, hh * 0.4, G[3], 0.7); p.ellipse(0, -hh * 0.45, 2.5 * sz, hh * 0.32, PALE, 0.9 * (0.7 + 0.3 * Math.sin(t * 40)));
-          p.glow(0, -hh * 0.45, 26 * sz, G[5], 0.4);
+          p.glow(0, -hh * 0.45, 26 * sz, G[5], 0.4); p.glow(0, -hh * 0.3, 34 * sz, B[3], 0.3);
+          for (let k = 0; k < 5; k++) { const x = (k - 2) * 5 * sz, ph = t * 18 + k * 1.7; p.tri(x - 3 * sz, 0, x + Math.sin(ph) * 2, -(14 + 8 * Math.sin(ph * 0.7 + k)) * sz, x + 3 * sz, 0, B[k % 2 ? 3 : 4], 0.85); }   // ไฟนรกเลียออกจากปากประตู
+          if (t > 0.3) for (const s of [-1, 1]) { p.beam(s * 1.2 * sz - s * 2.2 * sz, -hh * 0.62, s * 1.2 * sz + s * 1.2 * sz, -hh * 0.6, 1.4 * sz, B[5], 0.95 * Math.min(1, (t - 0.3) * 6)); p.glow(s * 1.2 * sz, -hh * 0.61, 6 * sz, B[4], 0.6); }   // ตาแดงในความมืดของประตู
           if (t > 0.15 && t < 0.7) for (let k = 0; k < 2; k++) { const x = Rf.range(-6, 6) * sz; bolt(p, x, -hh * 0.9, Rf.range(-26, 26) * sz, Rf.range(-4, 4), Rf, 4, 0.7, 0.8, 0); }
         }
         if (t > 0.16) { const v = ease.outCubic(clamp((t - 0.16) / 0.4, 0, 1)), r = 12 + 60 * v; eRing(p, 0, 0, r, r * 0.3, 2.2 * (1 - v) + 0.6, PALE, 0.9 * (1 - v)); eRing(p, 0, 0, r * 0.85, r * 0.26, 1.2, B[4], 0.6 * (1 - v)); }
@@ -189,7 +205,10 @@ export const dmsol = {                                       // (ลูป) ไ�
 };
 function emperor(p, t, a) {                                 // ร่างวิญญาณจักรพรรดิปีศาจ: ไหล่กว้างเกราะหนาม เขาโค้งใหญ่ ตาขาว ขอบสายฟ้า ล่างเป็นควันวิญญาณ
   const ph = t / 2 * 6.283, Y = Math.sin(ph) * 2 - 74, R = new Rng(523 + Math.floor(t * 12) % 24);
-  p.glow(0, Y + 10, 64, G[4], 0.3 * a);
+  p.glow(0, Y + 10, 70, B[3], 0.22 * a); p.glow(0, Y + 10, 64, G[4], 0.3 * a);
+  for (let k = 0; k < 9; k++) { const x = (k - 4) * 9, ph2 = t * 7 + k * 1.3, hh = 26 + 10 * Math.sin(ph2) + (4 - Math.abs(k - 4)) * 6; p.tri(x - 9, Y + 40, x + Math.sin(ph2 * 1.3) * 5, Y + 40 - hh - 34, x + 9, Y + 40, B[k % 2 ? 2 : 3], 0.75 * a); p.tri(x - 4, Y + 40, x + Math.sin(ph2 * 1.3) * 4, Y + 40 - hh * 0.7 - 20, x + 4, Y + 40, B[4], 0.6 * a); }   // ไฟนรกลุกด้านหลัง
+  p.tri(-29, Y + 2, 29, Y + 2, 0, Y + 50, G[5], 0.9 * a); p.ellipse(0, Y + 18, 23, 23, G[5], 0.9 * a); p.ellipse(0, Y - 14, 12.5, 13.5, G[5], 0.9 * a);   // ขอบแสงรอบร่าง (rim light)
+  for (const s of [-1, 1]) { p.ellipse(s * 26, Y + 2, 16.5, 12.5, G[5], 0.9 * a); p.beam(s * 26, Y + 6, s * 38, Y + 24, 11, G[5], 0.9 * a); p.beam(s * 38, Y + 24, s * 44, Y + 36, 9, G[5], 0.9 * a); }
   for (let k = 0; k < 6; k++) { const u = k / 5, w = 22 - 14 * u, sw = Math.sin(ph * 2 + k) * 3 * u; p.ellipse(sw, Y + 36 + k * 9, w, 7, k < 3 ? G[2] : G[1], (1 - u * 0.75) * a); }   // ควันวิญญาณช่วงล่าง
   p.tri(-26, Y + 4, 26, Y + 4, 0, Y + 46, G[1], a); p.ellipse(0, Y + 18, 20, 20, G[1], a);                                                       // ลำตัว
   for (const s of [-1, 1]) {
@@ -202,25 +221,30 @@ function emperor(p, t, a) {                                 // ร่างว�
   p.ellipse(0, Y + 6, 16, 12, G[2], a); p.beam(-10, Y + 2, 10, Y + 2, 1, G[4], 0.8 * a); p.beam(0, Y - 2, 0, Y + 16, 1, G[4], 0.7 * a);       // อกเกราะ
   p.ellipse(0, Y - 14, 10, 11, G[1], a); p.ellipse(-2, Y - 17, 5, 4, G[2], a);                                                                 // หัว
   for (const s of [-1, 1]) {                                                                                                                   // เขาใหญ่: ออกข้างแล้วโค้งขึ้น ปลายขาว
-    p.beam(s * 7, Y - 20, s * 18, Y - 26, 5, G[0], a); p.beam(s * 18, Y - 26, s * 25, Y - 38, 4, G[0], a); p.beam(s * 25, Y - 38, s * 26, Y - 50, 2.6, G[0], a); p.beam(s * 26, Y - 50, s * 24, Y - 58, 1.4, G[0], a);
+    p.beam(s * 7, Y - 20, s * 18, Y - 26, 9, G[5], a); p.beam(s * 18, Y - 26, s * 25, Y - 38, 8, G[5], a); p.beam(s * 25, Y - 38, s * 26, Y - 50, 6, G[5], a); p.beam(s * 26, Y - 50, s * 24, Y - 59, 4, G[5], a);   // ขอบแสงเขา
+    p.beam(s * 7, Y - 20, s * 18, Y - 26, 7, G[0], a); p.beam(s * 18, Y - 26, s * 25, Y - 38, 6, G[0], a); p.beam(s * 25, Y - 38, s * 26, Y - 50, 4, G[0], a); p.beam(s * 26, Y - 50, s * 24, Y - 58, 2, G[0], a);
     p.beam(s * 8, Y - 22, s * 18, Y - 28, 1, G[4], 0.9 * a); p.beam(s * 18, Y - 28, s * 24, Y - 40, 1, G[4], 0.9 * a); p.dot(s * 24, Y - 58, WH, a);
-    p.beam(s * 2, Y - 15, s * 7, Y - 17, 1.8, WH, a); p.glow(s * 5, Y - 16, 7, PALE, 0.7 * a); }                                              // ตาขาว
-  for (let k = -2; k <= 2; k++) p.tri(k * 3 - 1.2, Y - 7, k * 3 + 1.2, Y - 7, k * 3, Y - 4, G[6], 0.8 * a);                                    // เขี้ยว
+    p.beam(s * 2, Y - 15, s * 7, Y - 17, 2.4, WH, a); p.glow(s * 5, Y - 16, 10, B[4], 0.8 * a); p.glow(s * 5, Y - 16, 5, PALE, 0.8 * a); }                                              // ตาขาว
+  for (let k = -2; k <= 2; k++) p.tri(k * 3 - 1.2, Y - 7, k * 3 + 1.2, Y - 7, k * 3, Y - 4, G[6], 0.8 * a);
+  { const pu = 0.7 + 0.3 * Math.sin(ph * 4); p.disc(0, Y + 8, 4.5, B[3], a); p.disc(0, Y + 8, 2.8, B[5], a); p.dot(0, Y + 8, WH, a); p.glow(0, Y + 8, 18 * pu, B[4], 0.6 * a); }   // แกนหัวใจนรกกลางอก
+  for (let k = 0; k < 3; k++) { const Rc = new Rng(611 + Math.floor(t * 10) + k * 7); bolt(p, -24, Y - 58, 24, Y - 58, Rc, 7, 0.8, 0.9 * a, 0.2); }   // มงกุฎสายฟ้าระหว่างปลายเขา
+  p.glow(0, Y - 62, 20, PALE, 0.35 * a);                                    // เขี้ยว
   for (let k = 0; k < 4; k++) { const x0 = R.range(-40, 40), y0 = Y + R.range(-20, 40), an = R.range(0, 6.28), l = R.range(10, 20); bolt(p, x0, y0, x0 + Math.cos(an) * l, y0 + Math.sin(an) * l, R, 3, 0.7, 0.9 * a, 0.3); }   // ไฟฟ้าแลบตามตัว
 }
 export const dmemp = {
-  meta: { name: "Demon emperor", size: [170, 150], origin: [85, 138], duration: 2, loop: true, fps: 20, options: { seed: 525 } },
+  meta: { name: "Demon emperor", size: [190, 160], origin: [95, 146], duration: 2, loop: true, fps: 20, options: { seed: 525 } },
   create() { let t = 0; return { update(dt) { t += dt; }, draw(p) { emperor(p, t, 1); } }; },
 };
 export const dmrise = {                                      // ร่างผุด: เสาสายฟ้าลงตัวเรา วงไฟฟ้าแผ่บนพื้น
-  meta: { name: "Emperor rise", size: [200, 190], origin: [100, 170], duration: 0.7, loop: false, fps: 30, options: { seed: 527 } },
+  meta: { name: "Emperor rise", size: [200, 190], origin: [100, 170], duration: 0.85, loop: false, fps: 30, options: { seed: 527 } },
   create(o) {
     const S = seedOf(o.seed), R = new Rng(S), ps = pf(R); let t = 0, sp = false;
     return {
       update(dt) { t += dt; ps.update(dt); if (!sp) { sp = true; for (let k = 0; k < 36; k++) { const an = R.range(0, 6.28), v = R.range(40, 140); ps.spawn(k % 2 ? P.SPARK : P.EMBER, 0, 0, Math.cos(an) * v, Math.sin(an) * v * 0.35 - R.range(10, 50), R.range(0.3, 0.6), k % 3 ? G[6] : WH); } } },
       draw(p) {
         const Rf = new Rng(S + Math.floor(t * 24)), f = 1 - clamp((t - 0.15) / 0.25, 0, 1), v = ease.outCubic(clamp(t / 0.5, 0, 1)), r = 14 + 76 * v;
-        if (f > 0) { p.glowLine(0, -165, 0, 0, 16, G[4], 0.3 * f); for (let k = 0; k < 3; k++) bolt(p, Rf.range(-6, 6), -165, 0, 0, Rf, 9, k ? 0.8 : 1.6, f, 0.3); }
+        sigil(p, 26 + 40 * v, t * 2, 1 - clamp((t - 0.5) / 0.3, 0, 1)); cracks(p, new Rng(S), 10, 70 * v, 1 - clamp((t - 0.5) / 0.3, 0, 1));
+        if (f > 0) { p.glowLine(0, -165, 0, 0, 34, B[3], 0.3 * f); p.glowLine(0, -165, 0, 0, 20, G[4], 0.35 * f); for (let k = 0; k < 4; k++) bolt(p, Rf.range(-8, 8), -165, 0, 0, Rf, 10, k ? 1 : 2.6, f, 0.35); }
         eRing(p, 0, 0, r, r * 0.3, 2 * (1 - v) + 0.6, PALE, 0.9 * (1 - v)); eRing(p, 0, 0, r * 0.7, r * 0.21, 1, G[5], 0.6 * (1 - v));
         if (t < 0.1) p.glow(0, -30, 60, WH, 0.6 * (1 - t / 0.1)); simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
       },
@@ -228,14 +252,15 @@ export const dmrise = {                                      // ร่างผ�
   },
 };
 export const dmstrike = {                                    // ฟ้าผ่าลงเป้า: สายหยักจากฟ้า วาบขาว วงไฟฟ้าบนพื้น
-  meta: { name: "Thunder strike", size: [60, 180], origin: [30, 168], duration: 0.4, loop: false, fps: 30, options: { seed: 529 } },
+  meta: { name: "Thunder strike", size: [70, 180], origin: [35, 168], duration: 0.45, loop: false, fps: 30, options: { seed: 529 } },
   create(o) {
     const S = seedOf(o.seed), R = new Rng(S), ps = pf(R), x0 = R.range(-10, 10); let t = 0, sp = false;
     return {
       update(dt) { t += dt; ps.update(dt); if (!sp && t > 0.04) { sp = true; for (let k = 0; k < 12; k++) { const an = R.range(Math.PI, Math.PI * 2), v = R.range(30, 90); ps.spawn(P.SPARK, 0, 0, Math.cos(an) * v, Math.sin(an) * v * 0.6, R.range(0.15, 0.3), k % 2 ? WH : G[6]); } } },
       draw(p) {
         const Rf = new Rng(S + Math.floor(t * 30)), g = ease.outExpo(clamp(t / 0.05, 0, 1)), f = 1 - clamp((t - 0.1) / 0.2, 0, 1), v = clamp((t - 0.04) / 0.3, 0, 1);
-        if (f > 0) bolt(p, x0, -160, x0 * (1 - g), -160 + 160 * g, Rf, 7, 1.2, f * (Math.floor(t * 30) % 3 === 2 ? 0.5 : 1), 0.3);
+        if (f > 0) { p.glowLine(x0 * 0.5, -160, 0, 0, 14, B[3], 0.25 * f); bolt(p, x0, -160, x0 * (1 - g), -160 + 160 * g, Rf, 8, 2, f * (Math.floor(t * 30) % 3 === 2 ? 0.5 : 1), 0.4); }
+        if (t > 0.04) { const q = 1 - v; p.ellipse(0, 0, 14, 4.2, INK, 0.6 * q); eRing(p, 0, 0, 11 + 6 * v, (11 + 6 * v) * 0.3, 1.2, B[4], 0.8 * q); }
         if (t > 0.04) { eRing(p, 0, 0, 6 + 16 * v, (6 + 16 * v) * 0.3, 1.2, PALE, 0.8 * (1 - v)); if (t < 0.1) p.glow(0, -4, 16, WH, 0.8); }
         simDraw(p, ps, H, "front");
       },
@@ -254,7 +279,7 @@ export const dmslam = {                                      // ทุบสา�
           for (let k = 0; k < 4; k++) p.ellipse(-12 + k * 8, fy + 2, 4, 4, G[4], 0.9); for (let k = 0; k < 3; k++) bolt(p, Rf.range(-14, 14), fy - 10, Rf.range(-30, 30), fy - Rf.range(20, 50), Rf, 4, 0.7, 0.9, 0); }
         if (t >= D && f > 0) { for (let k = 0; k < 4; k++) bolt(p, Rf.range(-18, 18), -200, Rf.range(-4, 4), 0, Rf, 12, k ? 1 : 2.2, f, 0.35); p.glowLine(0, -200, 0, 0, 24, G[5], 0.35 * f); }
         if (t >= D) { const v = ease.outCubic(clamp((t - D) / 0.55, 0, 1)), r = 16 + 72 * v; p.ellipse(0, 0, r * 0.8, r * 0.24, G[2], 0.5 * (1 - v)); eRing(p, 0, 0, r, r * 0.3, 3 * (1 - v) + 0.8, WH, 0.9 * (1 - v)); eRing(p, 0, 0, r * 0.75, r * 0.22, 1.4, G[5], 0.7 * (1 - v));
-          for (let k = 0; k < 8; k++) { const an = k / 8 * 6.283 + 0.3, l = 10 + 50 * v; p.beam(Math.cos(an) * l * 0.3, Math.sin(an) * l * 0.09, Math.cos(an) * l, Math.sin(an) * l * 0.3, 1.4, INK, 0.7 * (1 - v)); } }   // รอยร้าว
+          cracks(p, new Rng(S), 12, 30 + 60 * v, 1 - clamp((t - D - 0.4) / 0.3, 0, 1)); sigil(p, 30 + 30 * v, t * 3, 1 - v); }   // รอยร้าว
         if (t >= D && t < D + 0.08) p.glow(0, -30, 90, WH, 0.7 * (1 - (t - D) / 0.08));
         simDraw(p, ps, H, "back"); simDraw(p, ps, H, "front");
       },
