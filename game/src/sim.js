@@ -1145,7 +1145,7 @@ export function restoreInto(s, d, base) {
   // (ย้ายบรรทัดลงไปหลังสร้าง nations: โลกที่บันทึกก่อนมีระบบเศรษฐกิจต้องเติมค่าเริ่มต้น)
   s.bgrid.fill(-1);
   for (const b of s.buildings) if (!b.gone && b.type !== "gone") s.bgrid[b.y * n + b.x] = b.id;
-  s.nations = d.nations.map(x => ({ ...x, capital: s.buildings[x.capital] }));
+  s.nations = d.nations.map((x, i) => ({ ...x, name: NATIONS[i] ? NATIONS[i].name : x.name, capital: s.buildings[x.capital] }));   // ชื่อประเทศตามเกมเวอร์ชันปัจจุบัน (เช่น สัตว์ป่า → ปีศาจ)
   if (d.market) { s.market = d.market; s.offers = d.offers; s.caravans = d.caravans; s.nextDeal = d.nextDeal; }
   else initEconomy(s);
   if (d.pacts) { s.pacts = d.pacts; s.proposals = d.proposals; } else initSociety(s);
