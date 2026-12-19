@@ -6,6 +6,8 @@ import { T } from "./world.js";
 import { LOOT_IRON, LOOT_ESS, salvageAll } from "./blade.js";
 import { relate } from "./society.js";
 import { lvMul, lv, knows, taxMul, rulerRank, rankNeed } from "./realm.js";
+import { TAXES, taxOf, FEAST_CD, feastWait, waitText, payUpkeep, BROKE_WORK } from "./treasury.js";
+import { caravanPlague } from "./plague.js";
 
 const DAY = CFG.DAY;
 export const SPEC = ["ผงกระดูก", "ผลึกเงา", "หนังสัตว์", "สมุนไพรพิษ", "ผลึกน้ำแข็ง", "ถ่านเพลิง", "เกล็ดมังกร"];
@@ -22,7 +24,7 @@ export const GOODS = {
 };
 SPEC.forEach((name, i) => { GOODS["s" + i] = { name, base: 12, target: 20, spec: i }; });
 export const GOOD_IDS = Object.keys(GOODS);
-export const TAXES = { low: { name: "ต่ำ", rate: 0.5, birth: 1.2, work: 1 }, normal: { name: "ปกติ", rate: 1, birth: 1, work: 1 }, high: { name: "สูง", rate: 2, birth: 0.7, work: 0.85 } };
+export { TAXES };                                // ภาษี 5 ขั้นย้ายไป treasury.js
 export const SMITH = { auto: "ตามความจำเป็น", tools: "เครื่องมือ", arms: "อาวุธ" };
 export const SHOP = { potion: { name: "ยาฟื้นพลัง", gold: 15, use: "med", flat: 1 }, mana: { name: "ยารีมานา", gold: 18, use: "med", flat: 1 }, weapon: { name: "อาวุธ", gold: 40, use: "arms" }, armor: { name: "เกราะ", gold: 40, use: "arms" } };
 const FEE = 0.1, MAX_TRADE = 0.2, LOOT_CAP = 0.15;
@@ -89,7 +91,7 @@ function stepCaravans(s, api) {
   for (let i = s.caravans.length - 1; i >= 0; i--) {
     const c = s.caravans[i], to = s.nations[c.to], dx = to.cx + 0.5 - c.x, dy = to.cy + 1.5 - c.y, d = Math.sqrt(dx * dx + dy * dy);
     if (d < 1.5) {
-      to[c.g] += c.qty; s.caravans.splice(i, 1);
+      to[c.g] += c.qty; s.caravans.splice(i, 1); caravanPlague(s, api, s.nations[c.from], to);
       api.news(s, to, "trade", `คาราวานจาก${c.town ? "เมืองรอง" : s.nations[c.from].name}มาถึง ได้${GOODS[c.g] ? GOODS[c.g].name : "ทอง"} ${Math.floor(c.qty)}`, to.cx, to.cy, "คาราวานมาถึง", "good");
       continue;
     }
@@ -133,7 +135,6 @@ export function stepEconomy(s, api) {
     // โรงอบ: ขนมปัง 2 = อาหาร 3 + ไม้ 1
     nat.bake = (nat.bake || 0) + count(s, nat, "bakery") * staff / 2;
     while (nat.bake >= 1) { if (nat.food >= 3 + nat.pop && nat.wood >= 1 && nat.bread < cap) { nat.food -= 3; nat.wood -= 1; nat.bread += 2; nat.bake -= 1; } else { nat.bake = Math.min(nat.bake, 1); break; } }
-    if (nat.plague > s.t && nat.med >= 1 && s.t % 180 === 0) { nat.med -= 1; nat.plague -= 360; }      // ยาช่วยให้โรคระบาดจบเร็วขึ้น
     // คำสั่งค้างไว้: ขายส่วนที่เกิน หรือซื้อให้ถึงจำนวนที่ตั้ง
     if (hasMarket(s, nat)) for (const g in nat.auto) {
       const a = nat.auto[g];
@@ -161,7 +162,7 @@ function aiEconomy(s, nat, cap) {
 
 // งานฉลอง: จ่ายทองให้ทั้งเมืองฉลอง 1 วัน เด็กเกิดเร็วขึ้น (ทางใช้ทองของประเทศที่รวยแล้ว)
 export const feastCost = nat => 40 + nat.pop * 3;
-function feast(s, nat) { const c = feastCost(nat); if (nat.gold < c || s.t < (nat.feastAt || 0)) return false; nat.feastAt = s.t + 4 * DAY;   // ฉลองได้ทุก 4 วัน
+function feast(s, nat) { const c = feastCost(nat); if (nat.gold < c || feastWait(s, nat) > 0) return false; nat.feastAt = s.t + FEAST_CD * DAY;   // ฉลองได้ทุก FEAST_CD วัน
   nat.gold -= c; nat.today.upkeep -= c; nat.festival = s.t + DAY; nat.feasts = (nat.feasts || 0) + 1; return true; }   // feasts = จำนวนครั้งที่ฉลอง (เป้าหมายระดับเมือง)
 // ค่าบริหารเมือง: โตเร็วกว่าภาษีเมื่อเมืองใหญ่ขึ้น เมืองใหญ่จึงต้องค้าขายหรือขึ้นภาษี
 export const adminCost = nat => nat.adults * nat.adults / 100;
@@ -170,14 +171,11 @@ export const adminCost = nat => nat.adults * nat.adults / 100;
 export function dailyEconomy(s, api) {
   for (const nat of s.nations) {
     const P = PATHS[nat.id], T_ = nat.today;
-    const mk = s.buildings.reduce((k, b) => k + (b.nation === nat.id && b.type === "market" && !b.broken ? lv(b) : 0), 0), tax = nat.adults * TAXES[nat.tax].rate * taxMul(nat) * (1 + 0.15 * rulerRank(nat) + 0.1 * mk);      // 6B: ภาษีต่อหัวขึ้นตามระดับเมืองและขั้นตลาด nat.gold += tax; T_.tax = tax;
+    const mk = s.buildings.reduce((k, b) => k + (b.nation === nat.id && b.type === "market" && !b.broken ? lv(b) : 0), 0), tax = nat.adults * taxOf(nat).rate * taxMul(nat) * (1 + 0.15 * rulerRank(nat) + 0.1 * mk);      // 6B: ภาษีต่อหัวขึ้นตามระดับเมืองและขั้นตลาด
+    nat.gold += tax; T_.tax += tax;                 // เดิมบรรทัดนี้หลุดไปอยู่ในคอมเมนต์ ภาษีไม่เคยเข้าคลัง
     const up = adminCost(nat) + (P.id === "beast" ? 0 : nat.troops * 2 * P.unit.power) + 3 * (count(s, nat, "smith") + count(s, nat, "market") + count(s, nat, "camp"));
     T_.upkeep = -up;
-    if (nat.gold >= up) nat.gold -= up;
-    else {
-      nat.gold = 0;
-      if (nat.troops > 0) { nat.troops--; api.news(s, nat, "trade", `คลังไม่พอจ่ายค่าเลี้ยงดู ${P.unit.name} 1 หน่วยทิ้งกองทัพไป`, nat.cx, nat.cy, "ทองไม่พอเลี้ยงกองทัพ", "bad"); }
-    }
+    payUpkeep(s, nat, up, api, P.unit.name);       // ไม่ครบ = คลังถังแตก (treasury.js)
     // คลังไม่รั่วแล้ว (เดิมรั่ววันละ 3% ของส่วนที่เกิน 2,000)      // คลังใหญ่เกินไปรั่วไหลวันละ 3% ของส่วนที่เกิน 2,000
     if (nat.tools > 0) nat.tools = Math.max(0, nat.tools - Math.ceil(nat.adults / 16));           // เครื่องมือสึกหรอ
     const cap = capacity(s, nat);
@@ -190,8 +188,8 @@ export function dailyEconomy(s, api) {
 }
 
 // ตัวคูณจากเศรษฐกิจที่ตัวจำลองหลักเรียกใช้
-export const econWork = nat => TAXES[nat.tax].work * (nat.tools > 0 ? 1.25 : 1);
-export const econBirth = nat => TAXES[nat.tax].birth;
+export const econWork = nat => taxOf(nat).work * (nat.tools > 0 ? 1.25 : 1) * (nat.broke ? BROKE_WORK : 1);
+export const econBirth = nat => taxOf(nat).birth;
 export const armsBonus = nat => 1 + 0.3 * Math.min(1, nat.arms / Math.max(1, nat.troops));
 
 /* ---------- คำสั่งของผู้เล่น ---------- */
@@ -215,7 +213,7 @@ export function econCommand(s, nat, cmd, api) {
       else nat.auto[cmd.good] = cmd.sell !== undefined ? { sell: Math.max(0, qtyOf(cmd.sell)) } : { buy: Math.max(0, Math.min(500, qtyOf(cmd.buy))) };
       return { ok: true };
     }
-    case "feast": if (s.t < (nat.feastAt || 0)) return fail(`ฉลองได้อีกครั้งใน ${Math.ceil((nat.feastAt - s.t) / 60)} ชั่วโมงในเกม`); return feast(s, nat) ? { ok: true } : fail(`ทองไม่พอ ต้องใช้ ${feastCost(nat)}`);
+    case "feast": if (feastWait(s, nat) > 0) return fail(`เพิ่งฉลองไป จัดได้อีกครั้งใน ${waitText(feastWait(s, nat))}`); return feast(s, nat) ? { ok: true } : fail(`ทองไม่พอ ต้องใช้ ${feastCost(nat)}`);
     case "withdraw": { const a = qtyOf(cmd.amt); if (a < 1) return fail("จำนวนทองไม่ถูกต้อง"); if (nat.gold < a) return fail("ทองในคลังไม่พอ"); nat.gold -= a; return { ok: true, amt: a }; }
     case "deposit": { const a = qtyOf(cmd.amt); if (a < 1 || a > 1e9) return fail("ฝากไม่ได้ จำนวนไม่ถูกต้อง"); nat.gold += a; return { ok: true, amt: a }; }
     case "loot": {                                    // วัตถุดิบที่ผู้กล้าเก็บจากมอน เข้าคลังประเทศ (เซิร์ฟเวอร์จำกัดต่อวัน)
@@ -261,7 +259,7 @@ export function econCommand(s, nat, cmd, api) {
       const k = s.offers.findIndex(o => o.id === cmd.id), o = s.offers[k];
       if (!o || o.from === nat.id || (o.to !== -1 && o.to !== nat.id)) return fail("ไม่พบข้อเสนอนี้");
       if (nat[o.want.g] < o.want.qty) return fail("ของที่ต้องจ่ายมีไม่พอ");
-      nat[o.want.g] -= o.want.qty; s.offers.splice(k, 1); relate(s, nat.id, o.from, 3);
+      nat[o.want.g] -= o.want.qty; s.offers.splice(k, 1); relate(s, nat.id, o.from, 3, "แลกเปลี่ยนสินค้า");
       const from = s.nations[o.from];
       caravan(s, from, nat, o.give.g, o.give.qty); caravan(s, nat, from, o.want.g, o.want.qty);
       api.news(s, from, "trade", `${nat.name}รับข้อเสนอแล้ว คาราวานกำลังเดินทาง`, nat.cx, nat.cy, "ตกลงแลกเปลี่ยน", "good");
@@ -275,7 +273,7 @@ export function econCommand(s, nat, cmd, api) {
       const to = s.nations[cmd.target], q = qtyOf(cmd.qty);
       if (!to || to.id === nat.id || !okGood(cmd.good, true) || q < 1) return fail("คำสั่งส่งของไม่ถูกต้อง");
       if (nat[cmd.good] < q) return fail("ของมีไม่พอ");
-      nat[cmd.good] -= q; caravan(s, nat, to, cmd.good, q); relate(s, nat.id, to.id, Math.min(30, q * (cmd.good === "gold" ? 1 : GOODS[cmd.good].base) / 8));
+      nat[cmd.good] -= q; caravan(s, nat, to, cmd.good, q); relate(s, nat.id, to.id, Math.min(30, q * (cmd.good === "gold" ? 1 : GOODS[cmd.good].base) / 8), "ส่งบรรณาการ");
       api.news(s, to, "trade", `${nat.name}ส่ง${nameOf({ g: cmd.good, qty: q })}มาให้ คาราวานกำลังเดินทาง`, nat.cx, nat.cy, "มีบรรณาการกำลังมา", "good");
       return { ok: true };
     }
@@ -286,7 +284,7 @@ export const nameOf = x => `${x.g === "gold" ? "ทอง" : GOODS[x.g].name} ${
 
 // เงื่อนไขการวางสิ่งก่อสร้างเศรษฐกิจ คืนข้อความถ้าวางไม่ได้
 export function placeRule(s, kind, x, y) {
-  if (kind === "port") { const n = s.world.n; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (s.world.tile[(y + dy) * n + x + dx] <= T.WATER) return null; return "ท่าเรือต้องอยู่ติดน้ำ ห่างไม่เกิน 2 ช่อง"; }
+  if (kind === "port" || kind === "shipyard") { const n = s.world.n; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (s.world.tile[(y + dy) * n + x + dx] <= T.WATER) return null; return `${kind === "port" ? "ท่าเรือ" : "อู่ต่อเรือ"}ต้องอยู่ติดน้ำ ห่างไม่เกิน 2 ช่อง`; }
   if (kind !== "mine") return null;
   const n = s.world.n;
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const t = s.world.tile[(y + dy) * n + x + dx]; if (t === T.MOUNT || t === T.PEAK) return null; }

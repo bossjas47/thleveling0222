@@ -1,8 +1,11 @@
 // กองทัพขั้นสูง: ท่าที ลาดตระเวน จุดรวมพล ม้า · กองทัพเงา · ตลาดประมูลและทหารรับจ้าง · คอกสัตว์
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
+import { terr } from "./terr.js";
+import { dsin, dcos } from "./dmath.js";
 import { CFG, MONSTERS, PATHS, CLASSES, NPC_CLASSES, WEAPONS, craftItem } from "./config.js";
 import { gearUp, cleanFx, RANK_MAX } from "./gear.js";
 import { passable } from "./world.js";
+import { horsesOf } from "./fauna.js";
 import { raidLvl } from "./frontier.js";
 
 const DAY = CFG.DAY, YEAR = DAY * CFG.DAYS_PER_SEASON * 4, hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -18,7 +21,7 @@ const own = (s, nat, id) => { const p = s.people.find(q => q.id === id); return 
 // หาช่องว่างเดินได้รอบจุด (เรียงเป็นก้นหอย) สำหรับวางคนหลายคน
 function spots(s, x, y, k) {
   const n = s.world.n, out = [];
-  for (let i = 0; i < 400 && out.length < k; i++) { const r = Math.ceil((Math.sqrt(i + 1) - 1) / 2), a = i * 2.4, X = x + Math.round(Math.cos(a) * r), Y = y + Math.round(Math.sin(a) * r); if (X > 0 && Y > 0 && X < n - 1 && Y < n - 1 && passable(s.world.tile[Y * n + X]) && s.bgrid[Y * n + X] < 0 && !out.some(o => o[0] === X && o[1] === Y)) out.push([X, Y]); }
+  for (let i = 0; i < 400 && out.length < k; i++) { const r = Math.ceil((Math.sqrt(i + 1) - 1) / 2), a = i * 2.4, X = x + Math.round(dcos(a) * r), Y = y + Math.round(dsin(a) * r); if (X > 0 && Y > 0 && X < n - 1 && Y < n - 1 && passable(s.world.tile[Y * n + X]) && s.bgrid[Y * n + X] < 0 && !out.some(o => o[0] === X && o[1] === Y)) out.push([X, Y]); }
   while (out.length < k) out.push([x, y]);
   return out;
 }
@@ -65,10 +68,7 @@ export function stepCorps(s, api) {
 /* ---------- ทุกวัน ---------- */
 export function dailyCorps(s, api) {
   const C = corps(s), day = Math.floor(s.t / DAY);
-  for (const nat of s.nations) {
-    let ranch = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "ranch" && !b.broken) ranch += 1 + 0.5 * ((b.lv || 1) - 1);      // ขั้นละ +50%
-    if (ranch) nat.food += Math.round(18 * ranch);
-  }
+  // คอกสัตว์: ผลผลิตมาจากสัตว์ที่อยู่ในคอกจริง (fauna.js dailyFauna) แทนอาหารคงที่วันละ 18 เดิม
   for (const p of s.people) if (p.alive && p.merc && p.merc <= s.t && !p.controlled) {      // ทหารรับจ้างหมดสัญญา
     api.release(s, p); p.alive = false; p.cause = "หมดสัญญาจ้าง";
   }
@@ -119,8 +119,9 @@ export function corpsCommand(s, nat, cmd, api) {
       if (p.mount) return fail("ขี่ม้าอยู่แล้ว");
       const sts = s.buildings.filter(b => b.nation === nat.id && b.type === "stable"), st = sts.length; if (!st) return fail("ต้องมีคอกม้าก่อน");
       const cap = sts.reduce((a, b) => a + 3 + 3 * (b.lv || 1), 0);      // คอกละ 6 ตัว ขั้นละ +3
-      if (s.people.filter(q => q.alive && q.nation === nat.id && q.mount).length >= cap) return fail(`คอกม้า ${st} แห่งมีม้าได้ ${cap} ตัว`);
-      if (!nat.horseLand) { if (nat.gold < MOUNT_COST || nat.food < 20) return fail(`ต้องใช้ทอง ${MOUNT_COST} และอาหาร 20`); nat.gold -= MOUNT_COST; nat.food -= 20; }
+      const riders = s.people.filter(q => q.alive && q.nation === nat.id && q.mount).length;
+      if (riders >= cap) return fail(`คอกม้า ${st} แห่งมีม้าได้ ${cap} ตัว`);
+      if (!nat.horseLand && riders >= horsesOf(s, nat)) return fail(riders ? `ม้าโตแล้วในคอกมี ${riders} ตัว มีคนขี่ครบแล้ว · ต้อนม้าป่ามาเพิ่มหรือรอลูกม้าโต` : "ยังไม่มีม้าโตแล้วในคอกสัตว์ · ให้ชาวเมืองต้อนม้าป่าเข้าคอกก่อน");
       p.mount = 1; return { ok: true };
     }
     case "rename": {
@@ -138,7 +139,7 @@ export function corpsCommand(s, nat, cmd, api) {
       if (!PATHS[nat.id].noBirth) return fail("เฉพาะสายเงา");
       if (!tileOk(cmd.x, cmd.y)) return fail("เรียกไปตรงนั้นไม่ได้");
       if ((nat.callAt || 0) > s.t) return fail(`เงายังเหนื่อย เรียกได้อีกครั้งใน ${Math.ceil((nat.callAt - s.t) / 60)} ชั่วโมง`);
-      if (hyp(cmd.x - nat.cx, cmd.y - nat.cy) > CFG.TERRITORY && !s.people.some(p => p.alive && p.nation === nat.id && p.controlled && hyp(p.x - cmd.x, p.y - cmd.y) <= 10)) return fail("เรียกได้ในเขตแดน หรือใกล้ร่างที่คุณสิงอยู่");
+      if (hyp(cmd.x - nat.cx, cmd.y - nat.cy) > terr(nat) && !s.people.some(p => p.alive && p.nation === nat.id && p.controlled && hyp(p.x - cmd.x, p.y - cmd.y) <= 10)) return fail("เรียกได้ในเขตแดน หรือใกล้ร่างที่คุณสิงอยู่");
       const ps = s.people.filter(p => p.alive && p.nation === nat.id && p.shade && !p.controlled); if (!ps.length) return fail("ยังไม่มีเงาในเมือง");
       const sp = spots(s, cmd.x, cmd.y, ps.length);
       ps.forEach((p, i) => { api.release(s, p); place(p, sp[i][0], sp[i][1]); p.atk = null; let best = null, bd = 12; for (const b of s.beasts) { if (b.gone || b.hp <= 0 || b.from === nat.id || (b.target !== nat.id && !b.world)) continue; const d = hyp(b.x - p.x, b.y - p.y); if (d < bd) { bd = d; best = b; } } if (best) p.atk = { k: "m", id: best.id, n: -1 }; });

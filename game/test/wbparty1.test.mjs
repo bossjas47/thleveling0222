@@ -1,0 +1,40 @@
+// ปาร์ตี้เรดบอสโลก: ตั้ง/เข้า/ออก/เชิญออก · อันดับนับดาเมจรวมปาร์ตี้ · ทองตามดาเมจตัวเอง · บันทึกแล้วโหลดคืนได้
+import { createSim, step, command, serializeSim, restoreSim } from "../src/sim.js";
+import { generateWorld } from "../src/world.js";
+import { CFG } from "../src/config.js";
+import { raidUnits, ptyOf, WB_PTY } from "../src/realm.js";
+let fails = 0; const ok = (c, t) => { if (!c) { fails++; console.log("FAIL", t); } else console.log("  ✔", t); };
+const world = generateWorld(), orig = world.tile.slice(), s = createSim(world);
+for (let i = 0; i < CFG.DAY; i++) step(s);
+const cmd = (c, nation) => command(s, { type: "wbParty", ...c, nation });
+for (const n of [0, 1, 2, 3, 4, 5]) Object.assign(s.nations[n], { player: "p" + n, online: true, ai: 0 });
+s.nations[6].player = null;
+ok(!cmd({ op: "make" }, 0).ok, "ไม่มีบอสโลก: ตั้งปาร์ตี้ไม่ได้");
+const c = s.nations[0].capital || s.buildings.find(b => b.nation === 0);
+const b = { id: s.nextId++, kind: "wboss", lvl: 50, x: c.x + 20.5, y: c.y + 0.5, hp: 1e6, max: 1e6, dmg: 1, target: -1, world: true, hold: 0, gone: false, until: s.t + 2 * CFG.DAY, hit: {}, aid: {} };
+s.beasts.push(b);
+ok(cmd({ op: "make" }, 0).ok, "ตั้งปาร์ตี้ได้");
+ok(!cmd({ op: "make" }, 0).ok, "ตั้งซ้ำไม่ได้");
+ok(!cmd({ op: "make" }, 6).ok, "ประเทศ AI ตั้งปาร์ตี้ไม่ได้");
+ok(cmd({ op: "join", lead: 0 }, 1).ok && cmd({ op: "join", lead: 0 }, 2).ok && cmd({ op: "join", lead: 0 }, 3).ok, "เข้าร่วมได้ 3 คน");
+ok(!cmd({ op: "join", lead: 0 }, 4).ok && ptyOf(b, 0).length === WB_PTY, "ปาร์ตี้เต็ม 4 คน");
+ok(!cmd({ op: "kick", who: 2 }, 1).ok, "ลูกทีมเชิญคนอื่นออกไม่ได้");
+ok(cmd({ op: "kick", who: 3 }, 0).ok && !ptyOf(b, 0).includes(3), "หัวหน้าเชิญออกได้");
+ok(cmd({ op: "leave" }, 2).ok && ptyOf(b, 0).length === 2, "ออกจากปาร์ตี้ได้");
+ok(s.news.some(n => n.nation === 0 && /เข้าร่วมปาร์ตี้เรด/.test(n.text)), "หัวหน้าได้ข่าวเมื่อมีคนเข้า");
+// บันทึก/โหลด
+const s2 = restoreSim(world, JSON.parse(JSON.stringify(serializeSim(s, orig))));
+ok(JSON.stringify(s2.beasts.find(q => q.kind === "wboss").pty) === JSON.stringify(b.pty), "ปาร์ตี้อยู่ในเซฟ");
+// ดาเมจ: ปาร์ตี้ (0,1) = 30+15 = 45% · ประเทศ 4 เดี่ยว 40% · ประเทศ 5 = 15%
+Object.assign(b.hit, { 0: 300000, 1: 150000, 4: 400000, 5: 150000 });
+const U = raidUnits(b);
+ok(U[0].lead === 0 && U[0].ms.length === 2 && U[0].d === 450000 && U[1].lead === 4, "อันดับ: ปาร์ตี้นำประเทศเดี่ยวที่ตีมากกว่าทีละคน");
+const g0 = { ...Object.fromEntries([0, 1, 4, 5].map(n => [n, { gold: s.nations[n].gold, gems: s.nations[n].gems || 0 }])) };
+b.hp = 0; for (let i = 0; i < 120 && s.beasts.includes(b); i++) step(s);
+ok(!s.beasts.includes(b), "บอสตายแล้วถูกเอาออก");
+const gem = n => (s.nations[n].gems || 0) - g0[n].gems, gold = n => s.nations[n].gold - g0[n].gold;
+ok(gem(0) === 3 && gem(1) === 3, "สมาชิกปาร์ตี้อันดับ 1 ได้อัญมณี 3 ทั้งคู่");
+ok(gem(4) === 2 && gem(5) === 1, "ประเทศเดี่ยวได้อันดับ 2 และ 3");
+ok(gold(0) > gold(1), "ทองตามดาเมจของตัวเอง (คนตีมากได้มากกว่า)");
+ok(s.news.some(n => n.nation === 1 && /ปาร์ตี้ของเราได้อันดับ 1/.test(n.text)), "ข่าวรางวัลบอกว่าเป็นอันดับของปาร์ตี้");
+console.log(fails ? `ปาร์ตี้เรดบอสโลก: ล้ม ${fails}` : "ปาร์ตี้เรดบอสโลก: ผ่านทั้งหมด ✔"); process.exit(fails ? 1 : 0);

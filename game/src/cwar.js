@@ -2,6 +2,7 @@
 // ฝ่ายบุกยืนในวงธงศึกเพื่อดันแต้มยึด (กองทัพที่พามาช่วยดันเร็วขึ้น) · หอรบ 2 หอของฝ่ายรับยิงผู้บุก และทำให้ดันช้าลงจนกว่าจะพัง
 // ฝ่ายรับยืนในวงเพื่อดันแต้มกลับ ทหารประจำเมืองในวงก็ช่วยลดแต้ม · ยึดถึง 100 ฝ่ายบุกชนะ หมดเวลาฝ่ายรับชนะ
 // ตำแหน่งผู้กล้าไม่อยู่ในการจำลองแบบตรงกันทุกเครื่อง จึงให้เซิร์ฟเวอร์ตรวจระยะก่อนรับคำสั่ง cwPush/cwHit แทน
+import { hyp } from "./dmath.js";
 import { allied } from "./society.js";
 
 export const CW_COST = 300, CW_PREP = [600, 1800, 3600], CW_BATTLE = 900, CW_R = 7, CW_KEEP = 900;
@@ -80,7 +81,7 @@ export function stepCwar(s, api) {
     }
     if (w.state !== "on") continue;
     if (s.t % 30 === 0) {                          // ทหารฝ่ายรับที่ยืนในวง (ตำแหน่ง NPC ตรงกันทุกเครื่อง)
-      let k = 0; for (const p of s.people) if (p.alive && p.cls && !p.controlled && !p.child && p.nation === w.d && Math.hypot(p.x - w.x, p.y - w.y) <= CW_R) k++;
+      let k = 0; for (const p of s.people) if (p.alive && p.cls && !p.controlled && !p.child && p.nation === w.d && hyp(p.x - w.x, p.y - w.y) <= CW_R) k++;
       if (k) w.v = Math.max(0, w.v - Math.min(1.5, k * 0.15));
     }
     if (s.t >= w.end) cwEnd(s, api, w, w.d);

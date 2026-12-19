@@ -1,8 +1,10 @@
 // การศึกขั้นสูง: เครื่องล้อมเมือง · น้ำมันเดือด · ปิดล้อมให้อด · เชลยและค่าไถ่ · ขวัญกำลังใจและเสบียงกองทัพ
+import { terr } from "./terr.js";
+import { hyp } from "./dmath.js";
 import { CFG, PATHS, CLASSES } from "./config.js";
 import { relate } from "./society.js";
 
-const DAY = CFG.DAY, hyp = Math.hypot, clamp = v => Math.max(0, Math.min(100, v));
+const DAY = CFG.DAY, clamp = v => Math.max(0, Math.min(100, v));
 export const ENGINES = {
   ram:    { name: "เครื่องกระทุ้ง", gold: 60, wood: 40, uses: 40, need: "siege", desc: "ตีกำแพงและประตูแรงขึ้น 2.5 เท่า ใช้ได้ 40 ครั้ง" },
   tower:  { name: "หอรบ", gold: 90, wood: 70, uses: 60, need: "siege", desc: "ทหารข้ามกำแพงเมืองได้ กำแพงไม่ช่วยลดความเสียหายของอาคารอื่น ใช้ได้ 60 ครั้ง" },
@@ -51,7 +53,7 @@ export function dailySiege(s, api) {
     if (morale(nat) < 15) { let k = 0; for (const p of far) { p.atk = null; p.patrol = null; k++; } if (k) api.news(s, nat, "war", `ขวัญทหารแตกพ่าย ${k} คนถอนตัวจากแนวหน้า`, nat.cx, nat.cy, "ทหารถอนตัว", "bad"); }
     // ปิดล้อม: ทหารศัตรู 5 คนขึ้นไปตั้งอยู่ในเขตเมืองหลวง = เมืองถูกปิดล้อม เสบียงร่อยหรอ
     const c = [0, 0, 0, 0, 0, 0, 0];
-    for (const p of s.people) if (p.alive && p.nation !== nat.id && p.cls && p.atk && p.atk.n === nat.id && hyp(p.x - nat.cx, p.y - nat.cy) <= CFG.TERRITORY) c[p.nation]++;
+    for (const p of s.people) if (p.alive && p.nation !== nat.id && p.cls && p.atk && p.atk.n === nat.id && hyp(p.x - nat.cx, p.y - nat.cy) <= terr(nat)) c[p.nation]++;
     let by = -1, top = 4; for (let i = 0; i < 7; i++) if (c[i] > top) { top = c[i]; by = i; }
     if (by >= 0) {
       const lost = Math.round(nat.food * 0.12); nat.food -= lost; nat.happy = Math.max(0, nat.happy - 3); nat.hold = Math.max(0, (nat.hold === undefined ? 100 : nat.hold) - 4); addMorale(nat, -3);
@@ -89,9 +91,9 @@ export function siegeCommand(s, nat, cmd, api) {
     case "prisoner": {                               // ผู้คุม: ปล่อย ประหาร หรือเกลี้ยกล่อมเข้ากองทัพ
       const i = W.prisoners.findIndex(q => q.id === cmd.id && q.by === nat.id); if (i < 0) return fail("ไม่พบเชลยคนนี้");
       const q = W.prisoners[i], home = s.nations[q.from];
-      if (cmd.act === "free") { bringHome(s, api, q, home); relate(s, nat.id, home.id, 10); api.news(s, home, "war", `${nat.name}ปล่อยตัว ${q.name} กลับบ้านโดยไม่เรียกค่าไถ่`, home.cx, home.cy, "เชลยได้กลับบ้าน", "good"); }
-      else if (cmd.act === "kill") { relate(s, nat.id, home.id, -15); addMorale(nat, 3); addMorale(home, -5); api.news(s, home, "war", `${nat.name}ประหาร ${q.name} เชลยของเรา`, home.cx, home.cy, "เชลยถูกประหาร", "bad"); }
-      else if (cmd.act === "press") { if (s.t - q.at < 3 * DAY) return fail("ต้องคุมตัวไว้ครบ 3 วันก่อนจึงเกลี้ยกล่อมได้"); if (nat.gold < 20) return fail("ต้องใช้ทอง 20"); nat.gold -= 20; bringHome(s, api, q, nat); relate(s, nat.id, home.id, -5); }
+      if (cmd.act === "free") { bringHome(s, api, q, home); relate(s, nat.id, home.id, 10, "ปล่อยเชลย"); api.news(s, home, "war", `${nat.name}ปล่อยตัว ${q.name} กลับบ้านโดยไม่เรียกค่าไถ่`, home.cx, home.cy, "เชลยได้กลับบ้าน", "good"); }
+      else if (cmd.act === "kill") { relate(s, nat.id, home.id, -15, "ประหารเชลย"); addMorale(nat, 3); addMorale(home, -5); api.news(s, home, "war", `${nat.name}ประหาร ${q.name} เชลยของเรา`, home.cx, home.cy, "เชลยถูกประหาร", "bad"); }
+      else if (cmd.act === "press") { if (s.t - q.at < 3 * DAY) return fail("ต้องคุมตัวไว้ครบ 3 วันก่อนจึงเกลี้ยกล่อมได้"); if (nat.gold < 20) return fail("ต้องใช้ทอง 20"); nat.gold -= 20; bringHome(s, api, q, nat); relate(s, nat.id, home.id, -5, "เกลี้ยกล่อมเชลย"); }
       else return fail("เลือกวิธีจัดการเชลย");
       W.prisoners.splice(i, 1); return { ok: true, name: q.name, act: cmd.act };
     }

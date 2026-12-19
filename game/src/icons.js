@@ -1,4 +1,5 @@
 // ไอคอนพิกเซล 16×16 ของทั้งเกม วาดด้วย Painter แล้วแปลงเป็นรูปใช้ในปุ่มและแผง
+import { makeIcons, ICON } from "./g5icons.js";
 import { hex } from "../vendor/pixelfx/core/index.js";
 import { paint } from "./art.js";
 
@@ -64,6 +65,7 @@ const D = {
   info(p) { p.circle(8, 8, 6.5, C.blue2); p.circle(8, 8, 5.5, C.blue); p.rect(7, 4, 2, 2, C.white); p.rect(7, 7, 2, 5, C.white); },
   heart(p) { p.circle(5, 6, 3.4, C.red); p.circle(11, 6, 3.4, C.red); p.poly([[2, 7], [14, 7], [8, 14]], C.red); p.px(4, 5, C.pink); p.px(5, 4, C.pink); },
   bag(p) { p.poly([[4, 5], [12, 5], [14, 14], [2, 14]], C.wood2); p.poly([[5, 6], [11, 6], [13, 13], [3, 13]], C.wood); p.rect(6, 2, 4, 3, C.wood2); p.rect(7, 3, 2, 2, C.k); p.rect(6, 8, 4, 3, C.gold2); p.px(8, 9, C.goldL); },
+  mpotion(p) { p.rect(6, 1, 4, 2, C.wood); p.rect(7, 3, 2, 3, C.ice); p.circle(8, 10, 4.5, C.ice); p.circle(8, 10.5, 3.6, C.blue); p.px(6, 9, C.ironL); },
   potion(p) { p.rect(6, 1, 4, 2, C.wood); p.rect(7, 3, 2, 3, C.ice); p.circle(8, 10, 4.5, C.ice); p.circle(8, 10.5, 3.6, C.red); p.px(6, 9, C.pink); },
   leave(p) { p.rect(3, 2, 8, 12, C.wood2); p.rect(4, 3, 6, 11, C.wood); p.px(9, 8, C.gold); p.poly([[10, 6], [15, 8], [10, 10]], C.gold); p.rect(8, 7.5, 3, 1, C.gold); },
   atk(p) { p.line(3, 13, 12, 4, C.white); p.line(4, 13, 13, 4, C.ironL); p.line(4, 14, 13, 5, C.iron); p.line(2, 10, 6, 14, C.gold); p.rect(1, 13, 2, 2, C.wood); },
@@ -99,9 +101,33 @@ Object.assign(D, {
 const SP = [C.bone, C.purple, C.wood, C.green, C.ice, C.orange, C.gold];
 SP.forEach((c, i) => { D["s" + i] = p => { p.poly([[8, 1], [13, 6], [11, 14], [5, 14], [3, 6]], C.k); p.poly([[8, 2.5], [12, 6.5], [10.5, 13], [5.5, 13], [4, 6.5]], c); p.poly([[8, 2.5], [8, 13], [5.5, 13], [4, 6.5]], C.white, 0.25); p.px(7, 5, C.white); }; });
 
+// ไอคอนแบบ gonna5 (พิกเซล 12×12 ขอบดำ) สำหรับชื่อที่มีคู่ · ชื่อที่ไม่มีคู่ใช้ภาพเดิมของเกม
+const G5 = {
+  gold: "gold", pop: "pop", food: "food", wood: "wood", stone: "stone", iron: "iron", tools: "tools", arms: "arms",
+  happy: "happy", sad: "angry", troop: "soldier", room: "house", city: "castle", build: "build", people: "pop",
+  army: "squad", diplo: "peace", policy: "crown", trade: "merchantship", path: "road", news: "scroll", world: "map",
+  farm: "farm", forage: "basket", axe: "axe", post: "job", train: "recruit", curse: "curse", pact: "peace", ally: "flag",
+  gift: "gift", tax: "tax", feast: "festival", plague: "plague", drought: "drought", home: "house", heart: "heart",
+  sound: "sound", mute: "mute", time: "sun", rank: "star", crown: "crown", season: "leaf", hold: "castle", glory: "star",
+  road: "road", raid: "bandit", smith: "smithy", quest: "scroll", rel: "heart", caravan: "crate", bread: "food",
+  demolish: "pick", auto: "system", info: "points", ok: "flag", vassal: "crown", up: "points", bag: "crate", move: "step",
+  boss: "war", atk: "war", tech: "plan", office: "hall", water: "rain",
+  ship: "merchantship", warship: "warship", boat: "boat", fish: "fishing", shipyard: "shipyard",
+};
+let g5set = null;
+const g5icon = name => {
+  const key = G5[name] || (name.startsWith("g5:") ? name.slice(3) : "");      // "g5:ชื่อ" = เรียกไอคอน gonna5 ตรง ๆ ด้วยชื่อในชุด
+  if (!key || typeof document === "undefined") return null;
+  if (!g5set) g5set = makeIcons();
+  const rgba = g5set[key]; if (!rgba) return null;
+  const n = ICON, cv = document.createElement("canvas"); cv.width = cv.height = n * 2;
+  const src = document.createElement("canvas"); src.width = src.height = n; src.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), n, n), 0, 0);
+  const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, n * 2, n * 2);
+  return cv.toDataURL();
+};
 const cache = {};
 export function iconURL(name) {
-  if (!cache[name]) cache[name] = paint(16, 16, D[name] || D.info).toDataURL();
+  if (!cache[name]) cache[name] = g5icon(name) || paint(16, 16, D[name] || D.info).toDataURL();
   return cache[name];
 }
 // แท็ก <img> พร้อมใช้ในข้อความ HTML

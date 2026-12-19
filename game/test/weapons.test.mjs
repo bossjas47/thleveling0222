@@ -12,7 +12,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
 {
   ok(GR.V_N === 5, "อาวุธต้องมี 5 แบบต่อแรงค์");
   const all = new Set();
-  for (const ty of [0, 1, 2, 3, 4, GR.SHORT]) for (let q = 0; q < 6; q++) for (let v = 0; v < 5; v++) { const n = GR.gearName(ty, q, v); ok(n && !all.has(n), `ชื่อซ้ำหรือว่าง ${ty}/${q}/${v}: ${n}`); all.add(n); }
+  for (const ty of [1, 2, 3, 4]) for (let q = 0; q < 6; q++) for (let v = 0; v < 5; v++) { const n = GR.gearName(ty, q, v); ok(n && !all.has(n), `ชื่อซ้ำหรือว่าง ${ty}/${q}/${v}: ${n}`); all.add(n); }
+  for (const ty of [0, GR.SHORT]) for (let v = 0; v < 5; v++) { const n = GR.gearName(ty, 2, v); ok(n && !all.has(n) && [0, 1, 3, 5].every(q => GR.gearName(ty, q, v) === n), `ดาบ/มีดสั้นแบบละเล่ม ชื่อเดียวทุกแรงค์ ${ty}/${v}: ${n}`); all.add(n); }
+  { const o = { slot: "weapon", ty: 0, v: 4, q: 3, name: GR.VNAMES[0][3][3] }; GR.swRename(o); ok(o.name === "เขี้ยวอันทาเรส", "ของเก่าต้องเปลี่ยนเป็นชื่อดาบตามแบบ"); const c = { slot: "weapon", ty: 0, v: 1, name: "ดาบที่ตั้งชื่อเอง" }; GR.swRename(c); ok(c.name === "ดาบที่ตั้งชื่อเอง", "ชื่ออื่นไม่แตะ"); }
   const r = GR.rng(11);
   for (let q = 0; q < 6; q++) {
     const c = GR.makeGear(r, 1, 0, q, 10, 4, 3), l = GR.makeGear(r, 2, 1, q, 10, 4, 4);
@@ -28,8 +30,9 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
 
 // ตาราง 18 ชิ้น · สร้าง · ดรอป
 {
-  ok(LG.LEG_IDS.length === 18, "ต้องมีอาวุธตำนาน 18 ชิ้น");
-  for (const ty of [0, 1, 2, 3, 4, GR.SHORT]) { const L = LG.LEG_IDS.map(k => LG.LEGENDS[k]).filter(x => x.ty === ty); ok(L.length === 3 && L.filter(x => x.q === 5).length === 1, `ประเภท ${ty}: ต้องมี 3 ชิ้น (S 1 A 2)`); }
+  ok(LG.LEG_IDS.filter(k => !LG.LEGENDS[k].ev).length === 18, "ต้องมีอาวุธตำนานจากเกต 18 ชิ้น");
+  ok(LG.LEG_IDS.filter(k => LG.LEGENDS[k].ev).join() === "L19", "ของอีเวนต์: เคียวจักรพรรดิมด L19 เท่านั้น");
+  for (const ty of [0, 1, 2, 3, 4, GR.SHORT]) { const L = LG.LEG_IDS.map(k => LG.LEGENDS[k]).filter(x => x.ty === ty && !x.ev); ok(L.length === 3 && L.filter(x => x.q === 5).length === 1, `ประเภท ${ty}: ต้องมี 3 ชิ้น (S 1 A 2)`); }
   for (const id of LG.LEG_IDS) {
     const L = LG.LEGENDS[id], its = LG.makeLegend(id, 500, 30);
     ok(its.length === (L.pair ? 2 : 1) && its.every(it => it.lg === id && it.name === L.name && it.q === L.q && it.ty === L.ty && it.atk > 0 && it.set === undefined), `สร้าง ${id} ผิด`);

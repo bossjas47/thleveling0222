@@ -1,5 +1,6 @@
 // อาณาจักร: ฤดูกาลและเงื่อนไขชนะ ระดับเมืองกับยศผู้ปกครอง วิทยาการ การอัปเกรดสิ่งก่อสร้าง ขุนนาง การล้อมเมืองและเมืองขึ้น บอสโลก
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง (ให้ผลซ้ำเดิมได้)
+import { dsin, dcos, dpow } from "./dmath.js";
 import { steward } from "./brain.js";
 import { dungeonCleared, hasSiege } from "./frontier.js";
 import { stepGate } from "./saga.js";
@@ -8,6 +9,9 @@ import { relate, allied, relOf, unitBonus, vetBonus, moodAll } from "./society.j
 import { passable } from "./world.js";
 import { grandBoss } from "./grand.js";
 import { armCommand, gearIt } from "./war.js";
+import { payBlock, buyShort, aiCanBuy } from "./treasury.js";
+import { dailyLoyalty, loyCommand, stayLoyal, tribRate } from "./loyalty.js";
+import { dailyDiplo, diploCommand } from "./diplo.js";
 
 const DAY = CFG.DAY, YEAR = DAY * CFG.DAYS_PER_SEASON * 4;
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -50,8 +54,8 @@ export const UPGRADABLE = { house: 1, farm: 1, store: 1, camp: 1, quarry: 1, min
 // รวม lvMul ของอาคารชนิดหนึ่งของประเทศ (อาคารที่พังไม่นับ)
 export const lvSum = (s, nat, type, f = lvMul) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type && !b.broken) k += f(b); return k; };
 export const lvTop = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type && !b.broken && lv(b) > k) k = lv(b); return k; };
-export const UPTEXT = { house: "อยู่ได้เพิ่ม 2 คน", farm: "ผลผลิต +25%", store: "เก็บของเพิ่มชนิดละ 100", camp: "เก็บหน่วยพิเศษได้เพิ่ม 1", quarry: "ผลิต +50%", mine: "ผลิต +50%", smith: "ผลิต +50%", healer: "ผลิต +50%", well: "รองรับเพิ่ม 10 คน", wall: "ทนขึ้นและกันการล้อมได้มากขึ้น", bakery: "ผลิต +50%", academy: "แต้มวิจัย +50%",
-  market: "เปิดเส้นทางการค้าได้เพิ่ม 1 เส้น · ขั้น 3 ได้ดอกเบี้ยทองในคลัง", tower: "ยิงแรงขึ้น 30 และทนขึ้น", siege: "เครื่องยิงหินทนและแรงขึ้น 50%", temple: "ความสุขเพิ่มอีกวันละ 1", port: "ประมงได้เพิ่ม 50%", tavern: "ความสุขเพิ่มอีกวันละ 1", sawmill: "ไม้เพิ่ม 50%", dojo: "นักสู้โจมตีแรงขึ้น 15% และฝึกได้เพิ่มวันละ 1 คน", monument: "ความสุขเพิ่มอีกวันละ 1", ranch: "อาหารเพิ่ม 50%", stable: "มีม้าได้เพิ่ม 3 ตัว", workshop: "ผลิตเพิ่ม 50%" };
+export const UPTEXT = { house: "อยู่ได้เพิ่ม 2 คน", farm: "ผลผลิต +25%", store: "เก็บของเพิ่มชนิดละ 100", camp: "เก็บหน่วยพิเศษได้เพิ่ม 1 · เกณฑ์ทหารได้เพิ่ม 4 คน · ค่ายโตเป็นป้อมหินที่ขั้น 3", quarry: "ผลิต +50%", mine: "ผลิต +50%", smith: "ผลิต +50%", healer: "ผลิต +50%", well: "รองรับเพิ่ม 10 คน", wall: "ทนขึ้นและกันการล้อมได้มากขึ้น", bakery: "ผลิต +50%", academy: "แต้มวิจัย +50%",
+  market: "เปิดเส้นทางการค้าได้เพิ่ม 1 เส้น · ขั้น 3 ได้ดอกเบี้ยทองในคลัง", tower: "ยิงแรงขึ้น 30 และทนขึ้น", siege: "เครื่องยิงหินทนและแรงขึ้น 50%", temple: "ความสุขเพิ่มอีก 3", port: "ประมงได้เพิ่ม 50%", tavern: "ความสุขเพิ่มอีก 3", sawmill: "ไม้เพิ่ม 50%", dojo: "นักสู้โจมตีแรงขึ้น 15% และฝึกได้เพิ่มวันละ 1 คน", monument: "ความสุขเพิ่มอีก 3", ranch: "เลี้ยงสัตว์ได้เพิ่ม 6 ตัว", stable: "มีม้าได้เพิ่ม 3 ตัว", workshop: "ผลิตเพิ่ม 50%" };
 
 /* ---------- ระดับเมือง 5 ขั้น (แทนยศบารมีกับภารกิจอัตโนมัติ 22 ข้อเดิม) ----------
    nat.clv = 1..5 · ทำเป้าหมายของขั้นปัจจุบันครบแล้วผู้เล่นกดเลื่อนขั้น (คำสั่ง cityUp) ประเทศที่ไม่มีผู้เล่นเลื่อนเอง
@@ -59,34 +63,36 @@ export const UPTEXT = { house: "อยู่ได้เพิ่ม 2 คน", 
    goal.test คืน [ตอนนี้, เป้า] · eat: true = เฉพาะเผ่าที่กินอาหาร (ต้องการน้ำและไร่) · eat: false = เป้าแทนของเผ่าที่ไม่กิน */
 export const CITY = [
   { name: "หมู่บ้าน", goals: [
-    { desc: "ประชากร 15 คน", test: (s, n) => [n.pop, 15] },
-    { desc: "บ่อน้ำ 1 บ่อ", eat: true, test: (s, n, c) => [c.well, 1] },
-    { desc: "ไร่ 4 แปลง", eat: true, test: (s, n, c) => [c.farm, 4] },
-    { desc: "เหมืองหิน 1 แห่ง", eat: false, test: (s, n, c) => [c.quarry, 1] },
-    { desc: "ค่ายประจำสาย 1 แห่ง", eat: false, test: (s, n, c) => [c.camp, 1] },
-    { desc: "บ้าน 4 หลัง", test: (s, n, c) => [c.house, 4] },
+    { desc: "ประชากร 15 คน", hint: "มีบ้านว่าง อาหารและน้ำพอ คนจะมีลูกและย้ายเข้ามาเอง", go: "city:new", test: (s, n) => [n.pop, 15] },
+    { desc: "บ่อน้ำ 1 บ่อ", hint: "สร้างบ่อน้ำใกล้บ้าน", go: "city:new", eat: true, test: (s, n, c) => [c.well, 1] },
+    { desc: "ไร่ 4 แปลง", hint: "สร้างไร่ หรือเปิด \"สร้างบ้านและไร่เอง\"", go: "city:new", eat: true, test: (s, n, c) => [c.farm, 4] },
+    { desc: "เหมืองหิน 1 แห่ง", hint: "สร้างเหมืองหินบนพื้นที่มีหิน", go: "city:new", eat: false, test: (s, n, c) => [c.quarry, 1] },
+    { desc: "ค่ายประจำสาย 1 แห่ง", hint: "สร้างค่ายประจำสาย", go: "city:new", eat: false, test: (s, n, c) => [c.camp, 1] },
+    { desc: "บ้าน 4 หลัง", hint: "สร้างบ้าน", go: "city:new", test: (s, n, c) => [c.house, 4] },
   ] },
   { name: "ตำบล", renown: 30, gift: { wood: 60, stone: 40, gold: 80 }, goals: [
-    { desc: "ประชากร 30 คน", test: (s, n) => [n.pop, 30] },
-    { desc: "ความสุขเฉลี่ย 60", test: (s, n) => [n.happy, 60] },
-    { desc: "มีตลาด", test: (s, n, c) => [c.market, 1] },
-    { desc: "ทำคำขอชาวเมืองสำเร็จ 3 ข้อ", test: (s, n) => [n.reqDone || 0, 3] },
+    { desc: "ประชากร 30 คน", hint: "สร้างบ้านเพิ่ม ให้อาหารพอ และอย่าให้ใครป่วยหรืออดตาย", go: "city:new", test: (s, n) => [n.pop, 30] },
+    { desc: "ความสุขเฉลี่ย 60", hint: "จัดงานฉลอง สร้างวิหารหรือโรงเตี๊ยม ให้อาหารพอ และทำคำขอชาวเมือง", go: "policy:rule", test: (s, n) => [n.happy, 60] },
+    { desc: "มีตลาด", hint: "สร้างตลาด", go: "city:new", test: (s, n, c) => [c.market, 1] },
+    { desc: "ทำคำขอชาวเมืองสำเร็จ 3 ข้อ", hint: "ดูคำขอที่แท็บชาวเมือง ทุกเช้ามีคำขอใหม่", go: "people:all", test: (s, n) => [n.reqDone || 0, 3] },
   ] },
   { name: "เมือง", renown: 50, gift: { gold: 150, stone: 60, iron: 20 }, goals: [
-    { desc: "ประชากร 50 คน", test: (s, n) => [n.pop, 50] },
-    { desc: "ทำคำขอชาวเมืองสำเร็จ 10 ข้อ", test: (s, n) => [n.reqDone || 0, 10] },
-    { desc: "ค้นคว้าวิทยาการ 3 อย่าง", test: (s, n, c) => [c.techs, 3] },
-    { desc: "จัดงานฉลอง 1 ครั้ง", test: (s, n) => [n.feasts || 0, 1] },
+    { desc: "ประชากร 50 คน", hint: "สร้างบ้านเพิ่ม ให้อาหารพอ และดูแลคนป่วย", go: "city:new", test: (s, n) => [n.pop, 50] },
+    { desc: "ทำคำขอชาวเมืองสำเร็จ 10 ข้อ", hint: "ดูคำขอที่แท็บชาวเมือง ทุกเช้ามีคำขอใหม่", go: "people:all", test: (s, n) => [n.reqDone || 0, 10] },
+    { desc: "ค้นคว้าวิทยาการ 3 อย่าง", hint: "สร้างสำนักปราชญ์ แล้วเลือกวิทยาการที่หน้าวิจัย", go: "policy:tech", test: (s, n, c) => [c.techs, 3] },
+    { desc: "จัดงานฉลอง 1 ครั้ง", hint: "กดจัดงานฉลองที่หน้าบริหาร (ใช้ทอง)", go: "policy:rule", test: (s, n) => [n.feasts || 0, 1] },
   ] },
   { name: "นคร", renown: 80, gift: { gold: 250, stone: 100, tools: 10 }, goals: [
-    { desc: "ประชากร 80 คน", test: (s, n) => [n.pop, 80] },
-    { desc: "ความสุขเฉลี่ย 70", test: (s, n) => [n.happy, 70] },
-    { desc: "อาคารขั้น 3 จำนวน 4 หลัง", test: (s, n, c) => [c.lv3, 4] },
-    { desc: "เส้นทางการค้า 2 เส้น", test: (s, n, c) => [c.routes, 2] },
+    { desc: "ประชากร 80 คน", hint: "สร้างบ้านเพิ่ม อัปเกรดบ้านให้จุคนมากขึ้น", go: "city:new", test: (s, n) => [n.pop, 80] },
+    { desc: "ความสุขเฉลี่ย 70", hint: "ตั้งกฎหมาย แจกของฟุ่มเฟือย จัดงานฉลอง และสร้างอนุสาวรีย์", go: "policy:civic", test: (s, n) => [n.happy, 70] },
+    { desc: "อาคารขั้น 3 จำนวน 4 หลัง", hint: "อัปเกรดอาคาร (ขั้น 3 ต้องค้นคว้าสถาปัตยกรรมก่อน) อาคารที่พังไม่นับ", go: "city:up", test: (s, n, c) => [c.lv3, 4] },
+    { desc: "เส้นทางการค้า 2 เส้น", hint: "เปิดเส้นทางการค้ากับประเทศอื่นที่แท็บคลัง", go: "trade", test: (s, n, c) => [c.routes, 2] },
   ] },
   { name: "มหานคร", renown: 120, gift: { gold: 400, med: 10, arms: 5 }, goals: [] },
 ];
 export const clv = nat => Math.max(1, Math.min(CITY.length, nat.clv || 1));
+import { terr, terrOf } from "./terr.js";
+export { TERR_STEP, terrOf, terr } from "./terr.js";
 export const cityName = nat => CITY[clv(nat) - 1].name;
 // ข้อความเมื่อติดด่านระดับเมือง (r = ยศที่ต้องมี = ระดับเมือง − 1)
 export const rankNeed = r => `ต้องเป็น${CITY[r] ? CITY[r].name : "เมืองขั้นสูงกว่านี้"}ก่อน (ยศ${RULER[r] ? RULER[r].name : ""}) ทำเป้าหมายระดับเมืองให้ครบแล้วเลื่อนขั้น`;
@@ -111,7 +117,7 @@ function contexts(s) {
 // เป้าหมายของขั้นปัจจุบัน [{ desc, cur, goal, done }] (ขั้นสูงสุดคืนรายการว่าง)
 export function cityGoals(s, nat, c = contexts(s)[nat.id]) {
   const T = CITY[clv(nat) - 1], eats = PATHS[nat.id].eat > 0;
-  return T.goals.filter(g => g.eat === undefined || g.eat === eats).map(g => { const [cur, goal] = g.test(s, nat, c); return { desc: g.desc, cur: Math.max(0, Math.min(Math.floor(cur), goal)), goal, done: cur >= goal }; });
+  return T.goals.filter(g => g.eat === undefined || g.eat === eats).map(g => { const [cur, goal] = g.test(s, nat, c); return { desc: g.desc, hint: g.hint || "", go: g.go || "", cur: Math.max(0, Math.min(Math.floor(cur), goal)), goal, done: cur >= goal }; });
 }
 export const cityReady = (s, nat, c) => clv(nat) < CITY.length && cityGoals(s, nat, c).every(g => g.done);
 function cityUp(s, api, nat) {
@@ -189,7 +195,7 @@ function aiRealm(s, api, nat) {
   if (s.t % DAY === 0 && plv(nat) < PATH_MAX && nat.gold >= pathCost(plv(nat) + 1) + 400) { nat.gold -= pathCost(plv(nat) + 1); nat.plv = plv(nat) + 1; }
   if (s.t % DAY === 0 && nat.gold > 150) {
     const b = s.buildings.find(q => q.nation === nat.id && UPGRADABLE[q.type] && q.type !== "wall" && lv(q) < (knows(nat, "architecture") ? 3 : 2) && rulerRank(nat) >= lv(q));
-    if (b) { const c = upCost(b); if (nat.wood >= c.wood + 40 && nat.stone >= c.stone && nat.gold >= c.gold + 100) upgrade(s, nat, b, c); }
+    if (b) { const c = upCost(b); if (nat.wood >= c.wood + 40 && nat.stone >= c.stone && nat.gold >= c.gold + 100) upgrade(s, nat, b, c); else if ((nat.wood < c.wood || nat.stone < c.stone) && aiCanBuy(nat, c)) { buyShort(nat, c); upgrade(s, nat, b, c); } }      // ไม้/หินขาดแต่ทองเหลือเฟือ: ซื้อส่วนที่ขาด
   }
   if (s.t % DAY === 720 && nat.gold > 400) aiArm(s, nat);
 }
@@ -221,8 +227,8 @@ export function dailyRealm(s, api) {
     // เมืองขึ้นส่งส่วยหนึ่งในสี่ของภาษี ครบกำหนดแล้วเป็นอิสระ
     const lord = R.lord[nat.id];
     if (lord >= 0) {
-      if (s.t >= R.lordUntil[nat.id]) { R.lord[nat.id] = -1; api.news(s, nat, "war", `ครบกำหนดแล้ว ประเทศเราเป็นอิสระจาก${s.nations[lord].name}`, nat.cx, nat.cy, "ได้เอกราชคืน", "good"); api.news(s, s.nations[lord], "war", `${nat.name}พ้นจากการเป็นเมืองขึ้นแล้ว`, nat.cx, nat.cy, "เมืองขึ้นเป็นอิสระ", "bad"); }
-      else { const g = Math.min(nat.gold, Math.round((nat.ledger.tax || 0) * 0.25)); nat.gold -= g; s.nations[lord].gold += g; nat.ledger.upkeep -= g; s.nations[lord].ledger.tax += g; }
+      if (s.t >= R.lordUntil[nat.id] && !stayLoyal(s, api, nat)) { R.lord[nat.id] = -1; api.news(s, nat, "war", `ครบกำหนดแล้ว ประเทศเราเป็นอิสระจาก${s.nations[lord].name}`, nat.cx, nat.cy, "ได้เอกราชคืน", "good"); api.news(s, s.nations[lord], "war", `${nat.name}พ้นจากการเป็นเมืองขึ้นแล้ว`, nat.cx, nat.cy, "เมืองขึ้นเป็นอิสระ", "bad"); }
+      else { const g = Math.min(nat.gold, Math.round((nat.ledger.tax || 0) * tribRate(s, nat.id))); nat.gold -= g; s.nations[lord].gold += g; nat.ledger.upkeep -= g; s.nations[lord].ledger.tax += g; }
     }
     // ขุนนาง: เงินเดือน 3 ทองต่อคน ความสุขต่ำอาจทรยศ
     for (const post in nat.office) {
@@ -241,7 +247,7 @@ export function dailyRealm(s, api) {
     if (P.id === "beast" && nat.troops > 0) {
       const need = nat.troops * 3;
       if (nat.food >= need) nat.food -= need;
-      else { nat.troops--; api.news(s, nat, "deserter", "อาหารไม่พอเลี้ยงสัตว์ศึก 1 ตัวหนีเข้าป่า", nat.cx, nat.cy, "สัตว์ศึกหนีเข้าป่า", "bad"); }
+      else { nat.troops--; api.news(s, nat, "deserter", "อาหารไม่พอเลี้ยงอสูรศึก 1 ตนหนีกลับนรก", nat.cx, nat.cy, "อสูรศึกหนีกลับนรก", "bad"); }
     }
     nat.glory = glory(s, nat, ctx[nat.id]);
     // ประเทศที่ไม่มีผู้เล่น: แก้แค้นประเทศที่เป็นศัตรู (เคยยกทัพมาตี) เมื่อมีกำลังพอ
@@ -250,6 +256,7 @@ export function dailyRealm(s, api) {
       if (foe) api.attack(s, nat.id, foe.id);
     }
   }
+  dailyLoyalty(s, api); dailyDiplo(s, api);         // ความภักดีเมืองขึ้น/เมืองรอง และการทูตเชิงลึก (loyalty.js diplo.js)
 }
 // ฤดูกาลโลกไม่จบและไม่รีเซ็ตโลกอีกแล้ว (ผู้เล่นไม่ต้องการให้ทุกเมืองเริ่มใหม่): ผลงานใหญ่ถูกจารึกลงทำเนียบครั้งเดียว แล้วเล่นต่อ
 export function win(s, api, nat, how) {
@@ -269,7 +276,7 @@ export function siegeHit(s, api, nat, from, b) {
   nat.hold = Math.max(0, nat.hold - dmg); nat.siegeAt = s.t;
   if (api.rand(s) < 0.35) {                           // ทุบอาคาร: กำแพงรับแทนก่อน
     let t = wall;
-    if (!t) { const c = s.buildings.filter(q => q.nation === nat.id && q.type !== "gone" && q.type !== "capital" && q.type !== "site" && !q.broken && hyp(q.x - nat.cx, q.y - nat.cy) < CFG.TERRITORY); t = c.length ? c[Math.floor(api.rand(s) * c.length)] : null; }
+    if (!t) { const c = s.buildings.filter(q => q.nation === nat.id && q.type !== "gone" && q.type !== "capital" && q.type !== "site" && !q.broken && hyp(q.x - nat.cx, q.y - nat.cy) < terr(nat)); t = c.length ? c[Math.floor(api.rand(s) * c.length)] : null; }
     if (t) {
       t.hp = (t.hp === undefined ? maxHp(nat, t) : t.hp) - 34 * (PATHS[from.id].id === "fire" ? 2 : 1);
       s.events.push({ type: "siege", x: t.x, y: t.y });
@@ -285,9 +292,10 @@ export function wreck(s, api, nat, b) {
   recountCap(s, nat); nat.troops = Math.min(nat.troops, troopCap(s, nat));
   s.events.push({ type: "fire", x: b.x, y: b.y });
 }
-export function mendB(s, nat, b) {              // ซ่อมฟรี เต็มหลอดทันที
+export function mendB(s, nat, b) {              // ซ่อมเต็มหลอดทันที: ฟรี ยกเว้นซากจากลำแสงมังกร (ไม้ 50)
   if (!b || b.nation !== nat.id || b.type === "gone" || (!b.broken && b.hp === undefined)) return false;
-  delete b.broken; delete b.hp; recountCap(s, nat); s.events.push({ type: "build", x: b.x, y: b.y }); return true;
+  if (b.ruin === "dragon") { if ((nat.wood || 0) < 50) return false; nat.wood -= 50; }   // ซากจากลำแสงมังกร: ซ่อมใช้ไม้ 50
+  delete b.broken; delete b.hp; delete b.ruin; delete b.fire; recountCap(s, nat); s.events.push({ type: "build", x: b.x, y: b.y }); return true;
 }
 export function raze(s, api, nat, b) {
   for (const p of s.people) if (p.bld === b.id) { api.release(s, p); p.state = "idle"; }
@@ -302,7 +310,7 @@ function conquer(s, api, from, nat) {
   if (R.lord[from.id] === nat.id) R.lord[from.id] = -1;
   const g = Math.floor(nat.gold * 0.25); nat.gold -= g; from.gold += g;
   for (const b of s.beasts) if (b.from === from.id && b.target === nat.id) b.leave = s.t;
-  relate(s, from.id, nat.id, -20); moodAll(s, nat, -10);
+  relate(s, from.id, nat.id, -20, "ยึดเมืองหลวง"); moodAll(s, nat, -10);
   api.news(s, nat, "war", `เมืองหลวงแตก ประเทศเราตกเป็นเมืองขึ้นของ${from.name} 8 วัน เสียทอง ${g} และต้องส่งส่วยหนึ่งในสี่ของภาษี กู้เอกราชได้ที่แท็บ "การทูต"`, nat.cx, nat.cy, "เมืองหลวงแตก", "bad");
   api.news(s, from, "war", `ยึดเมืองหลวงของ${nat.name}ได้ ได้ทอง ${g} และ${nat.name}เป็นเมืองขึ้นของเรา 8 วัน (ครบ ${VASSALS_TO_WIN} ประเทศพร้อมกันได้จารึกชื่อในทำเนียบ)`, nat.cx, nat.cy, "ยึดเมืองหลวงสำเร็จ", "good");
   for (const o of s.nations) if (o.player && o.id !== nat.id && o.id !== from.id) api.news(s, o, "war", `${from.name}ยึดเมืองหลวงของ${nat.name}ได้`, nat.cx, nat.cy, "ข่าวสงคราม", "bad");
@@ -314,22 +322,22 @@ function bossSpot(s, api) {
   const n = s.world.n;
   for (let k = 0; k < 60; k++) {
     const x = 40 + Math.floor(api.rand(s) * (n - 80)), y = 40 + Math.floor(api.rand(s) * (n - 80));
-    if (passable(s.world.tile[y * n + x]) && !s.nations.some(q => !q.dormant && hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 14)) return { x, y };
+    if (passable(s.world.tile[y * n + x]) && !s.nations.some(q => !q.dormant && hyp(q.cx - x, q.cy - y) < terr(q) + 14)) return { x, y };
   }
   return null;
 }
 // พลังบอสโลกตามเลเวลเฉลี่ยของผู้กล้าผู้เล่น: [เลเวล, เลือดเมื่อมีผู้เล่น 1 คน, ตีปกติ] · ทุบพื้น = ตีปกติ x 2.33
-const WBOSS = [[10, 84000, 150], [22, 200000, 310], [39, 480000, 600], [64, 1100000, 1400], [94, 2400000, 2500], [130, 4300000, 4300]];
+const WBOSS = [[10, 118000, 500], [22, 340000, 1050], [39, 864000, 2050], [64, 2200000, 4800], [94, 5040000, 8600], [130, 11800000, 14800]];      // [เลเวล, เลือด, ดาเมจ] · คนเดียวตีราว 5–6 นาที · ยืนนิ่งเสียเลือดราว 15%/วิ
 export function wbossAt(lvl, k) {
   const T = WBOSS; if (lvl <= T[0][0]) return T[0][k] * Math.max(0.5, lvl / T[0][0]);
   for (let i = 1; i < T.length; i++) if (lvl <= T[i][0]) return T[i - 1][k] + (T[i][k] - T[i - 1][k]) * (lvl - T[i - 1][0]) / (T[i][0] - T[i - 1][0]);
-  const L = T[T.length - 1]; return L[k] * lvl / L[0];
+  const L = T[T.length - 1]; return L[k] * dpow(lvl / L[0], k === 1 ? 1.8 : 2);      // เลยเลเวล 130: ดาเมจผู้กล้าโตเร็วกว่าเส้นตรง บอสจึงโตตาม
 }
 export function wbossLvl(s) {
   const top = {}; let sum = 0, n = 0;
   for (const q of s.people) if (q.alive && q.lvl > (top[q.nation] || 0)) top[q.nation] = q.lvl;
   for (const o of s.nations) if (o.player && !o.dormant) { sum += top[o.id] || 1; n++; }
-  return Math.max(5, Math.min(200, Math.round(n ? sum / n : 5)));
+  return Math.max(5, Math.min(300, Math.round(n ? sum / n : 5)));
 }
 function warnWorldBoss(s, api) {
   const R = s.realm; if (R.bossWarn || (R.saga && R.saga.cata && !R.saga.cata.done)) return;
@@ -361,7 +369,7 @@ function raidPhase(s, api, b) {
   b.ph = ph + 1; const w = s.world, hp = Math.max(60, Math.round(b.max * 0.025)), py = [];
   for (let k = 0; k < 3; k++) {
     let x = b.x, y = b.y;
-    for (let r = 6; r >= 2; r--) { const X = b.x + Math.cos(k * 2.094 + ph * 1.05 + b.id) * r, Y = b.y + Math.sin(k * 2.094 + ph * 1.05 + b.id) * r; if (X > 1 && Y > 1 && X < w.n - 1 && Y < w.n - 1 && passable(w.tile[(Y | 0) * w.n + (X | 0)])) { x = X; y = Y; break; } }
+    for (let r = 6; r >= 2; r--) { const X = b.x + dcos(k * 2.094 + ph * 1.05 + b.id) * r, Y = b.y + dsin(k * 2.094 + ph * 1.05 + b.id) * r; if (X > 1 && Y > 1 && X < w.n - 1 && Y < w.n - 1 && passable(w.tile[(Y | 0) * w.n + (X | 0)])) { x = X; y = Y; break; } }
     py.push({ x, y, hp, max: hp, el: PYLON_EL[(b.id + k + ph * 2) % 5] });
   }
   b.sh = { until: s.t + RAID_TIME, py };
@@ -376,6 +384,15 @@ export function raidPylon(s, nat, b, k, d) {
 }
 // อันดับความเสียหายของเรด เรียงจากมากไปน้อย
 export const raidRank = b => Object.keys(b.hit || {}).map(k => [Number(k), b.hit[k]]).filter(e => e[1] > 0).sort((a, c) => c[1] - a[1] || a[0] - c[0]);
+// ปาร์ตี้เรดบอสโลก: ผู้เล่นจับกลุ่มกันได้กลุ่มละ WB_PTY คน · b.pty = [[หัวหน้า, สมาชิก...], ...] · อันดับและรางวัลนับดาเมจรวมทั้งปาร์ตี้
+export const WB_PTY = 4;
+export const ptyOf = (b, n) => (b && b.pty || []).find(g => g.includes(n)) || null;
+export function raidUnits(b) {                        // หน่วยจัดอันดับ: ปาร์ตี้ (ดาเมจรวม) หรือประเทศเดี่ยว · [{ lead, ms, d }] เรียงมากไปน้อย
+  const hit = b.hit || {}, seen = new Set(), U = [];
+  for (const g of b.pty || []) { const d = g.reduce((t, n) => t + (hit[n] || 0), 0); g.forEach(n => seen.add(n)); if (d > 0) U.push({ lead: g[0], ms: g.slice(), d }); }
+  for (const k in hit) { const n = Number(k); if (!seen.has(n) && hit[k] > 0) U.push({ lead: n, ms: [n], d: hit[k] }); }
+  return U.sort((a, c) => c.d - a.d || a.lead - c.lead);
+}
 // เรียกจาก stepBeasts ทุกนาทีเกม แทนการเดินเข้าเมือง
 export function stepWorldBoss(s, api, b, i) {
   if (b.gate) return stepGate(s, api, b, i);
@@ -384,13 +401,16 @@ export function stepWorldBoss(s, api, b, i) {
   if (b.gone || b.hp <= 0) {
     s.beasts.splice(i, 1); R.bossAt = s.t + 3 * DAY;
     let total = 0; for (const k in b.hit) total += b.hit[k];
-    const rank = raidRank(b);
-    for (const k in b.hit) {
-      const nat = s.nations[k], share = b.hit[k] / Math.max(1, total); if (share < 0.05) continue;
-      const pos = rank.findIndex(e => e[0] === nat.id), gems = [3, 2, 1][pos] || 0, ren = [3, 2, 1][pos] || 0;
-      if (pos === 0) grandBoss(s, api, nat);
-      const g = 500 + Math.round(100 * b.lvl * share); nat.gold += g; nat["s" + nat.id] += 3; nat.bossKills = (nat.bossKills || 0) + 1; nat.gems = (nat.gems || 0) + gems; nat.renown = (nat.renown || 0) + ren;
-      api.news(s, nat, "boss", `${def.name}ถูกปราบแล้ว เราได้อันดับ ${pos + 1} จาก ${rank.length} ทำความเสียหาย ${Math.round(share * 100)}% ได้ทอง ${g} ของประจำสาย 3${gems ? ` อัญมณี ${gems} เม็ด และบารมี ${ren}` : ""}`, b.x, b.y, "ปราบบอสโลกสำเร็จ", "good");
+    const units = raidUnits(b);                        // ปาร์ตี้นับเป็นหน่วยเดียว: สมาชิกทุกคนได้อันดับและส่วนแบ่งของปาร์ตี้
+    for (const [pos, u] of units.entries()) {
+      const share = u.d / Math.max(1, total); if (share < 0.05) continue;
+      const gems = [3, 2, 1][pos] || 0, ren = [3, 2, 1][pos] || 0, top = u.ms.reduce((a, n) => ((b.hit[n] || 0) > (b.hit[a] || 0) ? n : a), u.ms[0]);
+      for (const k of u.ms) {
+      const nat = s.nations[k]; if (!nat || !((b.hit[k] || 0) >= total * 0.01)) continue;      // ต้องลงมือเองอย่างน้อย 1% ของดาเมจทั้งหมด (กันเกาะปาร์ตี้)
+      if (pos === 0 && k === top) grandBoss(s, api, nat);
+      const g = 500 + Math.round(100 * b.lvl * (b.hit[k] || 0) / Math.max(1, total)); nat.gold += g; nat["s" + nat.id] += 3; nat.bossKills = (nat.bossKills || 0) + 1; nat.gems = (nat.gems || 0) + gems; nat.renown = (nat.renown || 0) + ren;
+      api.news(s, nat, "boss", `${def.name}ถูกปราบแล้ว ${u.ms.length > 1 ? "ปาร์ตี้ของเรา" : "เรา"}ได้อันดับ ${pos + 1} จาก ${units.length} ทำความเสียหาย ${Math.round(share * 100)}% ได้ทอง ${g} ของประจำสาย 3${gems ? ` อัญมณี ${gems} เม็ด และบารมี ${ren}` : ""}`, b.x, b.y, "ปราบบอสโลกสำเร็จ", "good");
+      }
     }
     for (const o of s.nations) if (o.player && !(b.hit[o.id] > 0)) api.news(s, o, "boss", `${def.name}ถูกประเทศอื่นปราบไปแล้ว`, b.x, b.y, "บอสโลกถูกปราบ", "good");
     return;
@@ -419,9 +439,8 @@ export function realmCommand(s, nat, cmd, api) {
       const k = lv(b); if (k >= 3) return fail("ระดับสูงสุดแล้ว");
       if (k === 2 && !knows(nat, "architecture")) return fail(`ระดับ 3 ต้องค้นคว้า "${TECH.architecture.name}" ก่อน`);
       const c = upCost(b);
-      if (nat.wood < c.wood) return fail(`ไม้ไม่พอ ต้องใช้ ${c.wood}`);
-      if (nat.stone < c.stone) return fail(`หินไม่พอ ต้องใช้ ${c.stone}`);
-      if (nat.gold < c.gold) return fail(`ทองไม่พอ ต้องใช้ ${c.gold}`);
+      { const e = payBlock(nat, c, cmd.buy); if (e) return fail(e); }      // cmd.buy: ซื้อไม้/หินที่ขาดด้วยทอง (treasury.js)
+      if (cmd.buy) buyShort(nat, c);
       upgrade(s, nat, b, c);
       return { ok: true, lv: b.lv };
     }
@@ -454,9 +473,27 @@ export function realmCommand(s, nat, cmd, api) {
     case "rebel": {                                   // เมืองขึ้นกู้เอกราช
       const lord = R.lord[nat.id]; if (lord < 0) return fail("ไม่ได้เป็นเมืองขึ้นของใคร");
       if (nat.troops < 3 || nat.gold < 100) return fail("ต้องมีหน่วยพิเศษ 3 หน่วยและทอง 100");
-      nat.troops -= 2; nat.gold -= 100; R.lord[nat.id] = -1; relate(s, nat.id, lord, -20); moodAll(s, nat, 10);
+      nat.troops -= 2; nat.gold -= 100; R.lord[nat.id] = -1; relate(s, nat.id, lord, -20, "กู้เอกราช"); moodAll(s, nat, 10);
       api.news(s, s.nations[lord], "war", `${nat.name}ลุกขึ้นกู้เอกราชสำเร็จ ไม่เป็นเมืองขึ้นของเราแล้ว`, nat.cx, nat.cy, "เมืองขึ้นแข็งเมือง", "bad");
       return { ok: true };
+    }
+    case "wbParty": {                                 // ปาร์ตี้เรดบอสโลก: make = ตั้งปาร์ตี้ · join = เข้าปาร์ตี้ของ cmd.lead · leave = ออก · kick = หัวหน้าเชิญออก (cmd.who)
+      const b = s.beasts.find(q => q.world && q.dg === undefined && !q.gone && !q.gate); if (!b) return fail("ตอนนี้ไม่มีบอสโลก");
+      if (!nat.player) return fail("เฉพาะผู้เล่น");
+      const P = b.pty || (b.pty = []), mine = ptyOf(b, nat.id), tell = (g, text) => { for (const n of g) if (n !== nat.id && s.nations[n]) api.news(s, s.nations[n], "boss", text, b.x, b.y, "ปาร์ตี้เรด", "good"); };
+      if (cmd.op === "make") { if (mine) return fail("อยู่ในปาร์ตี้แล้ว"); P.push([nat.id]); return { ok: true }; }
+      if (cmd.op === "join") {
+        const g = P.find(q => q[0] === (cmd.lead | 0)); if (!g) return fail("ไม่พบปาร์ตี้นี้"); if (mine === g) return fail("อยู่ในปาร์ตี้นี้แล้ว");
+        if (g.length >= WB_PTY) return fail(`ปาร์ตี้เต็มแล้ว (${WB_PTY} คน)`);
+        if (mine) { mine.splice(mine.indexOf(nat.id), 1); if (!mine.length) P.splice(P.indexOf(mine), 1); }
+        g.push(nat.id); tell(g, `${nat.name}เข้าร่วมปาร์ตี้เรดบอสโลก (${g.length}/${WB_PTY})`); return { ok: true };
+      }
+      if (cmd.op === "leave") { if (!mine) return fail("ยังไม่ได้อยู่ในปาร์ตี้"); mine.splice(mine.indexOf(nat.id), 1); if (!mine.length) P.splice(P.indexOf(mine), 1); else tell(mine, `${nat.name}ออกจากปาร์ตี้เรด`); return { ok: true }; }
+      if (cmd.op === "kick") {
+        const who = cmd.who | 0; if (!mine || mine[0] !== nat.id) return fail("เฉพาะหัวหน้าปาร์ตี้"); if (who === nat.id || !mine.includes(who)) return fail("ไม่ได้อยู่ในปาร์ตี้");
+        mine.splice(mine.indexOf(who), 1); if (s.nations[who]) api.news(s, s.nations[who], "boss", `ถูกเชิญออกจากปาร์ตี้เรดของ${nat.name}`, b.x, b.y, "ปาร์ตี้เรด", "bad"); return { ok: true };
+      }
+      return fail("คำสั่งไม่ถูกต้อง");
     }
     case "bossAid": {
       const b = s.beasts.find(q => q.world && q.dg === undefined && !q.gone); if (!b) return fail("ตอนนี้ไม่มีบอสโลก");
@@ -465,5 +502,5 @@ export function realmCommand(s, nat, cmd, api) {
       b.aid[nat.id] = 1; return { ok: true, on: true };
     }
   }
-  return null;
+  return loyCommand(s, nat, cmd, api) || diploCommand(s, nat, cmd, api);
 }

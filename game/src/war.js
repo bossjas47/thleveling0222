@@ -1,11 +1,11 @@
 // สงครามตรง: สั่งคนของเราเข้าตีคน อาคาร หรือสัตว์ประหลาดของฝ่ายอื่น · พลังชีวิตของคนในตัวจำลอง · เมืองรองผลิตเฉพาะทางและส่งคาราวาน
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
+import { terr } from "./terr.js";
 import { CFG, BUILD, WEAPONS } from "./config.js";
 import { passable } from "./world.js";
 import { armsBonus } from "./economy.js";
 import { allied, relate } from "./society.js";
 import { warMul, maxHp, bound, raze, wreck, lv, lvSum, lvTop, rulerRank, rankNeed } from "./realm.js";
-import { moodAll } from "./society.js";
 import { band } from "./saga.js";
 import { useEng, moraleMul, addMorale, capture } from "./siege.js";
 import { civicDmg, civicGuard } from "./civic.js";
@@ -24,7 +24,7 @@ export const lifeOf = p => (p.life === undefined ? lifeMax(p) : p.life);
 // แม่ทัพตีแรง 2 เท่า และนักสู้ที่อยู่ใกล้แม่ทัพของตัวเอง (6 ช่อง) ตีแรงขึ้น 25%
 const dmgOf = (s, p) => ((p.cls ? 6 + (p.lvl || 1) * 2 : 2) + gearSum(p, "atk") * 0.5) * (p.stance === 2 ? 1.2 : 1) * (p.mount ? 1.25 : 1) * (p.elite ? 1.5 : 1) * (1 + 0.15 * (s.nations[p.nation].armory || 0)) * moraleMul(s.nations[p.nation]) * civicDmg(s.nations[p.nation]) * armsBonus(s.nations[p.nation]) * warMul(s.nations[p.nation]) * (p.champ ? 2 * (p.champ === 2 && lifeOf(p) < lifeMax(p) / 2 ? 1.6 : 1) : aura(s, p));
 function aura(s, p) { let k = 1; for (const q of s.people) if (q.champ && q.alive && q.nation === p.nation && hyp(q.x - p.x, q.y - p.y) <= 6) k = Math.max(k, q.champ === 3 ? 1.45 : 1.25); return k; }
-const inLand = (s, nat, x, y) => hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY || s.buildings.some(b => b.nation === nat.id && b.town && b.type !== "gone" && hyp(x - b.x, y - b.y) <= 18);
+const inLand = (s, nat, x, y) => hyp(x - nat.cx, y - nat.cy) <= terr(nat) || s.buildings.some(b => b.nation === nat.id && b.town && b.type !== "gone" && hyp(x - b.x, y - b.y) <= 18);
 
 function targetOf(s, a) {
   if (a.k === "p") { const t = s.people.find(q => q.id === a.id); return t && t.alive && !t.controlled ? t : null; }
@@ -65,7 +65,7 @@ export function stepAssault(s, p, api) {
     }
     for (const q of s.people) if (q.alive && q.nation === t.nation && q.cls && !q.atk && !q.controlled && q.state !== "sleep" && adult(s, q) && hyp(q.x - t.x, q.y - t.y) < 10) { q.atk = { k: "p", id: p.id, n: p.nation }; break; }   // เพื่อนนักสู้ใกล้ ๆ มาช่วยทีละคน
     if (wound(s, api, t, dmg, `ถูกทหารของ${nat.name}สังหาร`)) {
-      nat.kills = (nat.kills || 0) + 1; relate(s, nat.id, foe.id, -3); addMorale(nat, 1); addMorale(foe, -1);
+      nat.kills = (nat.kills || 0) + 1; relate(s, nat.id, foe.id, -3, "สังหารทหาร"); addMorale(nat, 1); addMorale(foe, -1);
       if (p.cls) { p.xp = (p.xp || 0) + 10; if (p.xp >= 30 * (p.lvl || 1) && (p.lvl || 1) < 99) { p.xp = 0; p.lvl = (p.lvl || 1) + 1; } }
       alarm(s, api, foe, nat, `${t.name}ถูกทหารของ${nat.name}สังหาร`, t.x, t.y);
     }
@@ -76,7 +76,7 @@ export function stepAssault(s, p, api) {
     if ((isWall || wall) && useEng(foe, "oil")) { s.events.push({ type: "fire", x: Math.floor(p.x), y: Math.floor(p.y) }); if (wound(s, api, p, 25, `ถูกน้ำมันเดือดของ${foe.name}ราด`)) { addMorale(nat, -1); return true; } }
     s.events.push({ type: "siege", x: t.x, y: t.y });
     if (t.hp <= 0) {
-      const name = t.town ? "เมืองรอง" : BUILD[t.kind].name; wreck(s, api, foe, t); relate(s, nat.id, foe.id, -6); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
+      const name = t.town ? "เมืองรอง" : BUILD[t.kind].name; wreck(s, api, foe, t); relate(s, nat.id, foe.id, -6, "ทำลายอาคาร"); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
       api.news(s, foe, "war", `${name}ถูกทหารของ${nat.name}ตีพัง (ซ่อมฟรีได้)`, t.x, t.y, "อาคารพัง", "bad");
       api.news(s, nat, "war", `ทหารของเราตี${name}ของ${foe.name}พังสำเร็จ`, t.x, t.y, "ตีอาคารพังสำเร็จ", "good");
     } else alarm(s, api, foe, nat, `ทหารของ${nat.name}กำลังทุบ${t.town ? "เมืองรอง" : BUILD[t.kind].name}ของเรา`, t.x, t.y);
@@ -113,7 +113,7 @@ export function ambush(s, api) {
     const p = s.people.find(q => q.alive && q.cls && q.nation !== c.from && q.nation !== c.to && !allied(s, q.nation, c.from) && !bound(s, q.nation, c.from) && adult(s, q) && hyp(q.x - c.x, q.y - c.y) <= 6 && !inLand(s, s.nations[c.from], q.x, q.y) );
     if (!p) continue;
     const take = Math.floor(c.qty / 2), rob = s.nations[p.nation]; if (take < 1) continue;
-    c.qty -= take; c.raided = true; rob[c.g] += take; relate(s, rob.id, c.from, -8);
+    c.qty -= take; c.raided = true; rob[c.g] += take; relate(s, rob.id, c.from, -8, "ปล้นคาราวาน");
     api.news(s, rob, "trade", `คนของเราดักปล้นคาราวานของ${s.nations[c.from].name} ได้ของมา ${take}`, c.x, c.y, "ปล้นคาราวานสำเร็จ", "good");
     api.news(s, s.nations[c.from], "trade", `คาราวานของเราถูกคนของ${rob.name}ดักปล้นไปครึ่งหนึ่ง`, c.x, c.y, "คาราวานถูกปล้น", "bad");
   }
@@ -138,12 +138,12 @@ export function warCommand(s, nat, cmd, api) {
     if (allied(s, nat.id, foe.id)) return fail("มีสนธิสัญญาไม่รุกรานกันอยู่ ต้องฉีกก่อน");
     if (bound(s, nat.id, foe.id)) return fail("เจ้าประเทศราชกับเมืองขึ้นโจมตีกันไม่ได้");
     if (foe.player && !foe.online && inLand(s, foe, t.x, t.y)) return fail("เจ้าของประเทศไม่อยู่ โจมตีในเขตแดนเขาไม่ได้");
-    if (s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe.id, -10); }
+    if (s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe.id, -10, "ผู้กล้าบุกรุกเขตแดน"); }
     const dmg = Math.max(1, Math.min(3000, Math.round(Number(cmd.dmg) || 0))), wall = t.kind !== "wall" && s.buildings.some(b => b.nation === foe.id && b.type === "wall");
     t.hp = (t.hp === undefined ? maxHp(foe, t) : t.hp) - dmg * civicGuard(s, foe) * (wall ? 0.2 : 0.4);
     s.events.push({ type: "siege", x: t.x, y: t.y });
     if (t.hp <= 0) {
-      const name = t.town ? "เมืองรอง" : BUILD[t.kind || t.type] ? BUILD[t.kind || t.type].name : "สิ่งก่อสร้าง"; wreck(s, api, foe, t); relate(s, nat.id, foe.id, -6); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
+      const name = t.town ? "เมืองรอง" : BUILD[t.kind || t.type] ? BUILD[t.kind || t.type].name : "สิ่งก่อสร้าง"; wreck(s, api, foe, t); relate(s, nat.id, foe.id, -6, "ทำลายอาคาร"); nat.razed = (nat.razed || 0) + 1; addMorale(nat, 2); addMorale(foe, -2);
       api.news(s, foe, "war", `${name}ถูกผู้กล้าของ${nat.name}ตีพัง (ซ่อมฟรีได้)`, t.x, t.y, "อาคารพัง", "bad");
       return { ok: true, razed: name };
     }
@@ -179,7 +179,7 @@ export function warCommand(s, nat, cmd, api) {
     if (allied(s, nat.id, foe)) return fail("มีสนธิสัญญาไม่รุกรานกันอยู่ ต้องฉีกก่อน");
     if (bound(s, nat.id, foe)) return fail("เจ้าประเทศราชกับเมืองขึ้นโจมตีกันไม่ได้");
     if (cmd.kind !== "m" && o.player && !o.online && inLand(s, o, x, y)) return fail("เจ้าของประเทศไม่อยู่ โจมตีในเขตแดนเขาไม่ได้ (นอกเขตแดนโจมตีได้)");
-    if (cmd.kind !== "m" && s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe, -10); }
+    if (cmd.kind !== "m" && s.t >= (nat.hostAt || 0)) { nat.hostAt = s.t + 60; relate(s, nat.id, foe, -10, "ทหารบุกรุกเขตแดน"); }
   }
   api.release(s, p);
   p.atk = { k: cmd.kind, id: cmd.id, n: foe }; p.order = -1; p.wait = 0; p.path = null;
@@ -197,11 +197,11 @@ export function dailyWorks(s, api) {
     let arm = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "dojo") arm += (b.lv || 1) - 1;
     nat.armory = Math.min(2, arm);
     // โรงเตี๊ยม: นับ 2 โรงที่ขั้นสูงสุด ขั้น 1 ให้ความสุข 2 ต่อโรง ขั้นละ +1
-    if (c.tavern) { const tv = s.buildings.filter(b => b.nation === nat.id && b.type === "tavern" && !b.broken).map(b => 1 + lv(b)).sort((a, b) => b - a); moodAll(s, nat, (tv[0] || 0) + (tv[1] || 0)); nat.gold = Math.max(0, nat.gold - 2 * c.tavern); }
+    if (c.tavern) { nat.gold = Math.max(0, nat.gold - 2 * c.tavern); }
     if (c.sawmill) nat.wood += Math.round(12 * lvSum(s, nat, "sawmill"));
     const bank = s.buildings.filter(b => b.nation === nat.id && b.type === "market" && (b.lv || 1) >= 3).length;      // ตลาดขั้น 3 (รวมธนาคารเดิม): ดอกเบี้ย
     if (bank) { const g = Math.min(40 * bank, Math.floor(nat.gold * 0.02)); nat.gold += g; if (nat.today) nat.today.tax += g; }
-    if (c.monument) { moodAll(s, nat, lvTop(s, nat, "monument")); if (day % 3 === 0) nat.renown = (nat.renown || 0) + 1; }
+    if (c.monument) { if (day % 3 === 0) nat.renown = (nat.renown || 0) + 1; }
     if (c.dojo) { const f = s.people.filter(p => p.alive && p.nation === nat.id && p.cls && !p.controlled && !p.undead && (p.lvl || 1) < 10 && adult(s, p)).sort((a, b) => (a.lvl || 1) - (b.lvl || 1) || a.id - b.id).slice(0, lvSum(s, nat, "dojo", b => 1 + lv(b))); for (const p of f) p.lvl = (p.lvl || 1) + 1; }
   }
 }

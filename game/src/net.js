@@ -56,24 +56,32 @@ export function createNet(sim, on) {
     }
   }
 
-  // ร่างของผู้เล่นอื่น: ข้อมูลตำแหน่งมาเป็นช่วง ๆ (ราว 10 ครั้ง/วินาที) ถ้าวางตามทันทีตัวจะกระตุก
-  // จึงเก็บจุดเดิมกับจุดใหม่ไว้ แล้วให้ net.smooth เลื่อนตัวไปทุกเฟรม (เดินเลยจุดใหม่ได้นิดหน่อยตามความเร็วเดิมถ้าข้อมูลมาช้า)
+  // ร่างของผู้เล่นอื่น: ข้อมูลมาเป็นช่วง ๆ (10-20 ครั้ง/วินาที) เก็บเป็นชุดจุดพร้อมเวลา แล้ววาดย้อนหลังเล็กน้อย (ราว 1.6 เท่าของช่วงห่าง)
+  // เลื่อนระหว่างจุดจริงที่ได้รับ ไม่เดาเลยไปข้างหน้า → ตัวไม่วิ่งเลยแล้วดีดกลับ ทุกเครื่องเห็นเส้นทางเดียวกัน
   const remotes = new Map();
   function glide(p, h) {
-    const now = performance.now(), old = p.rh, R = p._rs || (p._rs = {}), ox = p.x, oy = p.y;
+    const now = performance.now(), old = p.rh, R = p._rs || (p._rs = { buf: [] }), ox = p.x, oy = p.y;
     applyHero(sim, p, h);
-    const gap = Math.max(60, Math.min(350, now - (R.at || now - 200))); R.at = now; R.t0 = now; R.dur = gap * 1.15;
-    if (old && Math.hypot(p.x - ox, p.y - oy) < 10) { R.x0 = ox; R.y0 = oy; R.x1 = p.x; R.y1 = p.y; p.x = ox; p.y = oy; } else R.x1 = undefined;       // ไกลเกิน = วาร์ป วางเลย
-    const c = h.cv, oc = old && old.cv;
-    if (Array.isArray(c) && Array.isArray(oc) && oc[0] === c[0] && Math.hypot(c[1] - oc[1], c[2] - oc[2]) < 10) { R.c0 = [oc[1], oc[2]]; R.c1 = [c[1], c[2]]; c[1] = oc[1]; c[2] = oc[2]; } else R.c1 = undefined;
+    if (R.at) { const g = Math.min(400, now - R.at); R.iv = R.iv ? R.iv * 0.8 + g * 0.2 : g; } R.at = now;
+    const c = h.cv, oc = old && old.cv, cav = Array.isArray(c);
+    const L = R.buf[R.buf.length - 1], jump = !old || !L || Math.hypot(p.x - L.x, p.y - L.y) >= 10 || cav !== Array.isArray(oc) || (cav && (oc[0] !== c[0] || Math.hypot(c[1] - L.cx, c[2] - L.cy) >= 10));
+    if (jump) R.buf.length = 0;                      // วาร์ป/เข้าออกถ้ำ: วางเลย
+    R.buf.push({ t: now, x: p.x, y: p.y, cx: cav ? c[1] : 0, cy: cav ? c[2] : 0 }); if (R.buf.length > 24) R.buf.shift();
+    if (!jump) { p.x = ox; p.y = oy; if (cav) { c[1] = R.cx; c[2] = R.cy; } }
+    R.cx = cav ? c[1] : 0; R.cy = cav ? c[2] : 0;
+    if (old && h.sc !== undefined && old.sc !== undefined && h.sc !== old.sc) p._swT = now;     // ท่าฟันใหม่
     p.rh = h; remotes.set(p.id, p);
   }
   net.smooth = now => {
     for (const [id, p] of remotes) {
-      const R = p._rs, h = p.rh; if (!R || !h || !p.alive || now - R.at > 3000) { remotes.delete(id); continue; }
-      const k = Math.min(1.35, (now - R.t0) / R.dur);
-      if (R.x1 !== undefined) { p.x = R.x0 + (R.x1 - R.x0) * k; p.y = R.y0 + (R.y1 - R.y0) * k; }
-      if (R.c1 && h.cv) { h.cv[1] = R.c0[0] + (R.c1[0] - R.c0[0]) * k; h.cv[2] = R.c0[1] + (R.c1[1] - R.c0[1]) * k; }
+      const R = p._rs, h = p.rh, B = R && R.buf; if (!R || !h || !p.alive || now - R.at > 3000) { remotes.delete(id); continue; }
+      if (!B.length) continue;
+      const rt = now - Math.max(60, Math.min(260, (R.iv || 100) * 1.6));
+      while (B.length > 2 && B[1].t <= rt) B.shift();
+      const a = B[0], b = B[1] || B[0], span = Math.max(1, b.t - a.t);
+      const k = b === a ? 0 : Math.max(0, Math.min(1 + 100 / span, (rt - a.t) / span));   // เลยจุดล่าสุดได้ไม่เกิน 0.1 วิ ตอนข้อมูลขาดช่วง
+      const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k, cx = a.cx + (b.cx - a.cx) * k, cy = a.cy + (b.cy - a.cy) * k;
+      p.x = x; p.y = y; if (Array.isArray(h.cv)) { h.cv[1] = cx; h.cv[2] = cy; } R.cx = cx; R.cy = cy;
     }
   };
   net.connect = (room, name, pin) => { net.room = room; net.name = name; net.pin = pin || ""; open(); };
@@ -82,8 +90,9 @@ export function createNet(sim, on) {
   net.claim = nation => send({ type: "claim", nation });
   net.unclaim = () => send({ type: "unclaim" });
   net.hero = h => send({ type: "hero", h });
-  net.pvp = (to, dmg) => send({ type: "pvp", to, dmg });
+  net.pvp = (to, dmg, x) => send({ type: "pvp", to, dmg, ...x });      // x = ผลพิเศษ: brk กระดูกหัก · kb [dx, dy] กระเด็น · ice พื้นน้ำแข็ง
   net.save = data => send({ type: "save", data });
+  net.err = t => send({ type: "err", t: String(t).slice(0, 400) });      // ส่ง error บนจอผู้เล่นไปให้ผู้ดูแลดูที่ /api/errs
   net.duel = o => send(o);
   net.grantOk = () => send({ type: "grantOk" });
   net.lvSetOk = () => send({ type: "lvSetOk" });

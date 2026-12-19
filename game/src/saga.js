@@ -1,6 +1,8 @@
 // มหากาพย์: แม่ทัพ · ประมงที่ท่าเรือ · ภัยพิบัติปลายฤดูกาล
 // (ตัดกองเรือ โจรสลัด เกาะสมบัติ ไปรวมเป็นเส้นทางการค้าทางเรือใน civic.js แล้ว · ตัดราชวงศ์ ทายาท อภิเษกแล้ว ผู้เล่นคือผู้ปกครองอยู่แล้ว)
 // ไม่แตะหน้าจอ ผลซ้ำได้เสมอ เรียกจาก sim.js ผ่าน api
+import { terr } from "./terr.js";
+import { dsin, dcos } from "./dmath.js";
 import { CFG, MONSTERS } from "./config.js";
 import { passable } from "./world.js";
 import { rulerRank, seasonYear } from "./realm.js";
@@ -50,7 +52,7 @@ export function stepSaga(s, api) {
   const R = s.realm;
   if (!S.cata && !R.winner && seasonYear(s) >= CATA_YEAR) {
     const n = s.world.n, players = s.nations.filter(o => o.player).length; let gx = n >> 1, gy = n >> 1;
-    for (let r = 0; r < 60; r++) { let ok = false; for (let a = 0; a < 16 && !ok; a++) { const x = Math.round(n / 2 + Math.cos(a * 0.39) * r * 2), y = Math.round(n / 2 + Math.sin(a * 0.39) * r * 2); if (passable(s.world.tile[y * n + x]) && !s.nations.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 10)) { gx = x; gy = y; ok = true; } } if (ok) break; }
+    for (let r = 0; r < 60; r++) { let ok = false; for (let a = 0; a < 16 && !ok; a++) { const x = Math.round(n / 2 + dcos(a * 0.39) * r * 2), y = Math.round(n / 2 + dsin(a * 0.39) * r * 2); if (passable(s.world.tile[y * n + x]) && !s.nations.some(q => hyp(q.cx - x, q.cy - y) < terr(q) + 10)) { gx = x; gy = y; ok = true; } } if (ok) break; }
     const hp = Math.round(MONSTERS.gate.hp * (1 + 0.5 * Math.max(0, players - 1)));
     s.beasts.push({ id: s.nextId++, kind: "gate", lvl: raidLvl(s), x: gx + 0.5, y: gy + 0.5, hp, max: hp, dmg: MONSTERS.gate.dmg, target: -1, world: true, gate: true, hold: 0, gone: false, until: 1e12, hit: {}, aid: {} });
     S.cata = { wave: 0, nextAt: s.t + DAY, done: false, x: gx, y: gy };

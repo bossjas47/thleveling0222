@@ -1,6 +1,7 @@
 // เมืองรอบ 4: ผังเขต · ผู้เล่นทาสีเขตบ้าน เขตไร่ และเขตโรงงานไว้บนแผนที่ แล้วช่างก่อสร้างเติมบ้าน ไร่ บ่อน้ำเองในเขต
 // เก็บใน nat.zone = { [ช่อง]: ชนิดเขต } (ช่อง = y * n + x) · ส่วนหนึ่งของตัวจำลอง ไม่ใช้ตัวสุ่ม ผลตรงกันทุกเครื่อง
 // ประเทศที่ยังไม่มีเขตชนิดนั้นสร้างแบบเดิม (ตารางทุก 3 ช่องรอบเมืองหลวง) · มีเขตแล้วสร้างเฉพาะในเขต ไม่วางมั่ว
+import { terr } from "./terr.js";
 import { BUILD, CFG, PATHS } from "./config.js";
 import { buildable } from "./world.js";
 
@@ -92,7 +93,7 @@ function zoneRoom(s, nat, z, inTerritory) {
 }
 // สี่เหลี่ยม side×side ที่ดีที่สุดสำหรับเขต z ในรัศมีเขตแดนรอบเมืองหลวง · null = ไม่มีที่เหมาะ
 function bestRect(s, nat, z, side, inTerritory) {
-  const n = s.world.n, R = CFG.TERRITORY, W = 2 * R + 1, ox = nat.cx - R, oy = nat.cy - R;
+  const n = s.world.n, R = terr(nat), W = 2 * R + 1, ox = nat.cx - R, oy = nat.cy - R;
   // ผังรอบเมืองหลวง: -2 ห้ามทับ (มีเขตแล้ว ลานหน้าเมือง) · -1 ทาไม่ได้ (ข้ามไป) · 0 ว่าง · 1 อาคารชนิดเดียวกัน · 2 อาคารชนิดอื่น
   const m = new Int8Array(W * W), other = s.nations.filter(o => o.id !== nat.id && o.zone);
   for (let gy = 0; gy < W; gy++) for (let gx = 0; gx < W; gx++) {

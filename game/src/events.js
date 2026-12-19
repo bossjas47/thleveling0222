@@ -1,13 +1,19 @@
 import { fenceAt, batter } from "./fence.js";
 // เหตุการณ์สุ่ม: ภัยพิบัติ โรคระบาด สัตว์ประหลาดบุก การเมืองภายใน และเรื่องดี ความรุนแรงระดับกลาง
 // ไม่แตะ DOM เรียกจาก sim.js ผ่าน api = { rand, kill, addPerson, logEvent, ageYears }
+import { terr } from "./terr.js";
 import { weekAdd, counts } from "./weekly.js";
 import { CFG, MONSTERS, CLASSES, NPC_CLASSES, PATHS, counter } from "./config.js";
 import { loot, armsBonus } from "./economy.js";
 import { vetBonus, gainVet, returnUnit, unitBonus, guardPower, guardXp, aidPower, moodAll, leagued } from "./society.js";
 import { passable } from "./world.js";
 import { threat, raidLvl, hasSiege } from "./frontier.js";
-import { siegeHit, stepWorldBoss, recountCap, warMul, troopCap, wreck } from "./realm.js";
+import { siegeHit, stepWorldBoss, recountCap, warMul, troopCap } from "./realm.js";
+import { startFire, isFlammable } from "./fire.js";
+import { awayNews } from "./away.js";
+import { embark, shipHold } from "./naval.js";
+import { feastWait, taxStep, FEAST_CD } from "./treasury.js";
+import { seedPlague } from "./plague.js";
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
 const DAY = CFG.DAY;
@@ -35,14 +41,14 @@ const KEYS = Object.keys(EVENTS);
 
 export function news(s, nat, key, text, x = nat.cx, y = nat.cy, title = EVENTS[key].title, tone = EVENTS[key].tone) {
   const item = { t: s.t, nation: nat.id, key, title, text, tone, x, y };
-  s.news.push(item); if (s.news.length > 80) s.news.shift();
+  s.news.push(item); if (s.news.length > 80) s.news.shift(); awayNews(nat, item);
   s.events.push({ type: "news", item });
 }
 
 export function spawnBeasts(s, api, nat, kind, count, lvl) {
   const n = s.world.n;
   for (let tries = 0; tries < 120; tries++) {
-    const ux = api.rand(s) * 2 - 1, uy = api.rand(s) * 2 - 1, ul = hyp(ux, uy) || 1, d = CFG.TERRITORY + 8 - (tries > 40 ? (tries - 40) * 0.25 : 0), x = nat.cx + ux / ul * d, y = nat.cy + uy / ul * d;
+    const ux = api.rand(s) * 2 - 1, uy = api.rand(s) * 2 - 1, ul = hyp(ux, uy) || 1, d = terr(nat) + 8 - (tries > 40 ? (tries - 40) * 0.25 : 0), x = nat.cx + ux / ul * d, y = nat.cy + uy / ul * d;
     if (!(x > 1 && y > 1 && x < n - 1 && y < n - 1) || !passable(s.world.tile[(y | 0) * n + (x | 0)])) continue;
     if (tries < 90) { let clear = true; for (let k = 1; k < 16 && clear; k++) { const lx = x + (nat.cx + 0.5 - x) * k / 16, ly = y + (nat.cy + 0.5 - y) * k / 16; clear = passable(s.world.tile[(ly | 0) * n + (lx | 0)]); } if (!clear) continue; }     // เลือกจุดที่เดินตรงเข้าเมืองได้ก่อน ฝูงจะได้ไม่ติดน้ำหรือภูเขา
     const def = MONSTERS[kind];
@@ -64,7 +70,8 @@ const HANDLERS = {
     for (let i = 0; i < room; i++) api.addPerson(s, nat.id, nat.cx + 0.5, nat.cy + 0.5, api.rand(s) < 0.5 ? "M" : "F", s.t - (17 + api.rand(s) * 12) * yearMin, 0, 0);
     news(s, nat, "migrants", `คนเร่ร่อน ${room} คนขอเข้ามาอยู่ในประเทศ`);
   },
-  festival(s, api, nat) { for (const p of s.people) if (p.nation === nat.id) p.hunger = 0; nat.festival = s.t + DAY; news(s, nat, "festival", "ผู้คนเฉลิมฉลองกันทั้งเมือง ทุกคนอิ่มหนำและมีกำลังใจ"); },
+  festival(s, api, nat) { if (feastWait(s, nat) > 0 || nat.festival > s.t) return false; nat.feastAt = s.t + FEAST_CD * DAY;      // ติดคูลดาวน์งานฉลองเหมือนกัน
+    for (const p of s.people) if (p.nation === nat.id) p.hunger = 0; nat.festival = s.t + DAY; news(s, nat, "festival", "ผู้คนเฉลิมฉลองกันทั้งเมือง ทุกคนอิ่มหนำและมีกำลังใจ"); },
   hero(s, api, nat) {
     const c = s.people.filter(p => p.alive && p.nation === nat.id && !p.cls && api.ageYears(s, p) >= CFG.ADULT_AGE);
     if (!c.length) return false;
@@ -89,13 +96,13 @@ const HANDLERS = {
   },
   fire(s, api, nat) {
     if (nat.id === 5) return false;                 // สายไฟ: สิ่งก่อสร้างไม่ไหม้
-    const c = s.buildings.filter(b => b.nation === nat.id && !b.broken && (b.type === "house" || b.type === "farm" || b.type === "store"));
+    const c = s.buildings.filter(b => b.nation === nat.id && isFlammable(b) && !b.fire && (b.type === "house" || b.type === "farm" || b.type === "store"));
     if (c.length < 3) return false;
     const b = c[Math.floor(api.rand(s) * c.length)], name = { house: "บ้าน", farm: "ไร่", store: "โกดัง" }[b.type];
-    wreck(s, api, nat, b);                          // ไฟไหม้แค่ทำให้พัง ไม่หายจากแผนที่ เจ้าของกดซ่อมฟรี
-    news(s, nat, "fire", `${name}หลังหนึ่งถูกไฟไหม้จนพัง (กดซ่อมฟรีได้)`, b.x, b.y);
+    startFire(s, b);                                // ไฟลุก (fire.js): ชาวบ้านมาช่วยดับ ดับไม่ทันจะลามและไหม้วอดเป็นซาก
+    news(s, nat, "fire", `ไฟลุกที่${name}หลังหนึ่ง! ชาวบ้านกำลังช่วยกันดับ ถ้าไม่ทันไฟจะลามไปหลังข้าง ๆ`, b.x, b.y);
   },
-  plague(s, api, nat) { if (nat.id === 3 || nat.pop < 10 || nat.plague > s.t) return false; nat.plague = s.t + 3 * DAY; news(s, nat, "plague", "โรคร้ายแพร่ในเมือง 3 วัน ผู้คนล้มป่วยและอาจเสียชีวิต"); },
+  plague(s, api, nat) { if (nat.id === 3 || nat.pop < 10 || nat.plague > s.t || !seedPlague(s, api, nat, 1)) return false; news(s, nat, "plague", "มีคนติดโรคระบาดในเมือง โรคจะลามไปคนใกล้ตัว (บ้าน ที่ทำงาน) คนป่วยพักอยู่บ้านและอาจเสียชีวิต กักโรค หมอ วิหาร และยาช่วยชะลอ"); },
   raid(s, api, nat, year) {
     const kind = ["wolf", "goblin", "skeleton"][Math.floor(api.rand(s) * 3)], count = 3 + Math.min(5, Math.floor(nat.pop / 10)) + Math.min(4, Math.floor(threat(s) / 10)), lvl = raidLvl(s);
     const at = spawnBeasts(s, api, nat, kind, count, lvl); if (!at) return false;
@@ -109,9 +116,9 @@ const HANDLERS = {
     news(s, nat, "revolt", `ราษฎรทนไม่ไหวลุกฮือ คลังถูกปล้น ${g} ทอง ${t ? `หน่วยพิเศษ ${t} หน่วยเข้ากับกบฏ ` : ""}ทั้งเมืองหยุดงาน 8 ชั่วโมง แก้ที่ต้นเหตุในแท็บ "ปกครอง"`);
   },
   nobles(s, api, nat) {
-    if (nat.tax !== "high") return false;
-    nat.tax = "normal"; moodAll(s, nat, -5);
-    news(s, nat, "nobles", "ขุนนางรวมตัวบีบให้ลดภาษีลงเป็นอัตราปกติ จะขึ้นภาษีอีกก็ได้แต่ราษฎรจะไม่พอใจ");
+    if (nat.tax !== "high" && nat.tax !== "harsh") return false;
+    nat.tax = taxStep(nat, -1); moodAll(s, nat, -5);      // ขูดรีด → สูง · สูง → ปกติ
+    news(s, nat, "nobles", `ขุนนางรวมตัวบีบให้ลดภาษีลงเป็นอัตรา${nat.tax === "high" ? "สูง" : "ปกติ"} จะขึ้นภาษีอีกก็ได้แต่ราษฎรจะไม่พอใจ`);
   },
   jubilee(s, api, nat) {
     if (nat.happy < 75) return false;
@@ -132,9 +139,7 @@ const HANDLERS = {
 // เรียกวันละครั้ง
 export function rollEvents(s, api, year) {
   for (const nat of s.nations) {
-    if (nat.plague > s.t) {                           // โรคระบาดกำลังเดิน
-      for (const p of s.people) if (p.alive && p.nation === nat.id && !p.controlled && api.rand(s) < 0.045 * (nat.plagueK === undefined ? 1 : nat.plagueK)) api.kill(s, p, "โรคระบาด");
-    } else if (nat.plague) { nat.plague = 0; news(s, nat, "plague", "โรคระบาดสงบลงแล้ว", nat.cx, nat.cy, "โรคระบาดสงบ", "good"); }
+    // โรคระบาด: ติดต่อรายคน คนป่วย ตาย หาย และประกาศสงบ อยู่ที่ plague.js
     if (nat.drought && nat.drought <= s.t) nat.drought = 0;
     if (nat.frost && nat.frost <= s.t) nat.frost = 0;
     if (nat.fear && nat.fear <= s.t) nat.fear = 0;
@@ -158,8 +163,9 @@ export function stepBeasts(s, api) {
     const nat = s.nations[b.target], def = MONSTERS[b.kind];
     const from = b.from !== undefined ? s.nations[b.from] : null;
     if (from && s.t > b.leave && !b.gone && b.hp > 0) {       // ครบเวลาแล้วถอยทัพกลับบ้าน
-      s.beasts.splice(i, 1); if (!b.cat) returnUnit(from, b.vx || 0);
-      if (!s.beasts.some(q => q.from === from.id)) { news(s, from, "war", `กองทัพที่ไปตี${nat.name}กลับถึงบ้านแล้ว`, from.cx, from.cy, "กองทัพกลับบ้าน", "good"); news(s, nat, "war", `กองทัพของ${from.name}ถอยกลับไปแล้ว`, nat.cx, nat.cy, "ศัตรูถอยทัพ", "good"); }
+      const emb = !b.cat && b.ship !== undefined && embark(s, b);      // ทัพที่ยกพลขึ้นบก: กลับขึ้นเรือ (naval.js) เรือพากลับเอง
+      s.beasts.splice(i, 1); if (!b.cat && !emb) returnUnit(from, b.vx || 0);
+      if (!s.beasts.some(q => q.from === from.id)) { if (!emb) news(s, from, "war", `กองทัพที่ไปตี${nat.name}กลับถึงบ้านแล้ว`, from.cx, from.cy, "กองทัพกลับบ้าน", "good"); news(s, nat, "war", `กองทัพของ${from.name}ถอยกลับไปแล้ว`, nat.cx, nat.cy, "ศัตรูถอยทัพ", "good"); }
       continue;
     }
     if (!from && b.until && s.t > b.until && s.t >= b.hold) {   // อาละวาดครบ 2 วันแล้วจากไปเอง เมืองเล็กจะได้ไม่ถูกล้างบาง
@@ -193,8 +199,8 @@ export function stepBeasts(s, api) {
       if (!b.until) b.until = s.t + 2 * DAY;
       const boss = b.kind === "boss";
       if (from) {                                    // กองทัพผู้เล่น: ปล้นอาหาร ไม้ ทอง ส่งกลับบ้าน (มีเพดานต่อวัน)
-        const k = b.cat ? 0 : 1, f = loot(s, nat, "food", 8 * k), w = loot(s, nat, "wood", 5 * k), g = loot(s, nat, "gold", 4 * k);      // เครื่องยิงหินไม่ปล้น ทุบอย่างเดียว
-        from.food += f; from.wood += w; from.gold += g; from.today.loot += g; nat.today.loot -= g; b.vx = (b.vx || 0) + 0.5;     // ออกศึกได้ประสบการณ์
+        const H = b.ship !== undefined ? shipHold(s, b.ship) : null, k = b.cat || (H && H.full) ? 0 : 1, f = loot(s, nat, "food", 8 * k), w = loot(s, nat, "wood", 5 * k), g = loot(s, nat, "gold", 4 * k);      // เครื่องยิงหินไม่ปล้น ทุบอย่างเดียว · ทัพเรือ: ของขึ้นเรือ (เต็มลำแล้วหยุดปล้น)
+        const dst = H ? H.cargo : from; dst.food += f; dst.wood += w; dst.gold += g; from.today.loot += g; nat.today.loot -= g; b.vx = (b.vx || 0) + 0.5;     // ออกศึกได้ประสบการณ์
         siegeHit(s, api, nat, from, b);
       } else nat.food = Math.max(0, nat.food - (boss ? 8 : 2));
       const g = guardPower(s, nat);                 // ชาวบ้านสู้ตามอาชีพและเลเวล หน่วยพิเศษ และกำลังเสริมจากพันธมิตร
@@ -222,30 +228,39 @@ export function castCurse(s, api, from, to) {
       for (const b of s.buildings) if (b.nation === to.id && b.type === "farm") b.growth = 0;
       return tell(`ฝูงหมาป่า ${cnt} ตัวบุกเข้ามาและเหยียบไร่เสียหายทั้งหมด`, at[0], at[1]);
     }
-    case "plague": if (to.id === 3) return "ชาวแมลงไม่ติดโรค"; if (to.plague > s.t) return "เมืองนั้นมีโรคระบาดอยู่แล้ว"; { const d = Math.max(1, Math.round(3 * k)); to.plague = s.t + d * DAY; return tell(`โรคร้ายถูกปล่อยเข้าเมือง จะระบาด ${d} วัน`); }
+    case "plague": if (to.id === 3) return "ชาวแมลงไม่ติดโรค"; if (to.plague > s.t) return "เมืองนั้นมีโรคระบาดอยู่แล้ว"; { const d = seedPlague(s, api, to, Math.max(1, Math.round(2 * k))); return d ? tell(`โรคร้ายถูกปล่อยเข้าเมือง มีผู้ติดเชื้อ ${d} คน และจะลามไปคนใกล้ตัว`) : "ไม่มีใครในเมืองนั้นติดโรคได้"; }
     case "ice": { const d = Math.max(1, Math.round(2 * k)); to.frost = s.t + d * DAY; return tell(`อากาศหนาวจัดผิดฤดู ไร่หยุดโต ${d} วัน`); }
     case "fire": {
       if (to.id === 5) return "สิ่งก่อสร้างของสายไฟไม่ไหม้";
-      const c2 = s.buildings.filter(b => b.nation === to.id && !b.broken && (b.type === "house" || b.type === "farm" || b.type === "store")); if (!c2.length) return "ไม่มีอะไรให้เผา";
+      const c2 = s.buildings.filter(b => b.nation === to.id && isFlammable(b) && !b.fire && (b.type === "house" || b.type === "farm" || b.type === "store")); if (!c2.length) return "ไม่มีอะไรให้เผา";
       let at = null;
       const burn = Math.max(1, Math.round(2 * k)); let burned = 0;
       for (let q = 0; q < burn && c2.length; q++) {
         const b = c2.splice(Math.floor(api.rand(s) * c2.length), 1)[0];
-        wreck(s, api, to, b); at = b; burned++;       // พังแต่ไม่หาย เจ้าของซ่อมฟรี
+        startFire(s, b); at = b; burned++;            // จุดไฟ (fire.js): ดับไม่ทันจะลามและไหม้วอดเป็นซาก
       }
-      return tell(`ไฟลุกไหม้สิ่งก่อสร้างพังไป ${burned} หลัง (เจ้าของกดซ่อมฟรีได้)`, at.x, at.y);
+      return tell(`ไฟลุกขึ้นพร้อมกัน ${burned} จุด ถ้าดับไม่ทันจะลามและไหม้วอดเป็นซาก`, at.x, at.y);
     }
     case "dragon": { const d = Math.max(1, Math.round(2 * k)); to.fear = s.t + d * DAY; for (const p of s.people) if (p.nation === to.id && !p.controlled) p.wait = Math.max(p.wait, Math.round(720 * k)); return tell(`เงามังกรบินวนเหนือเมือง ผู้คนหวาดกลัว หยุดงาน ${Math.round(12 * k)} ชั่วโมง และไม่มีเด็กเกิด ${d} วัน`); }
   }
   return "สายนี้ยังก่อเหตุไม่ได้";
 }
 
+// หน่วยพิเศษที่ออกศึก: เลือดและพลังโจมตีตามสาย ยศ และอาวุธ อยู่ได้ 1 วันแล้วถอยกลับ
+function arm(s, b, from, def, k, xp) { b.from = from.id; b.leave = s.t + DAY; b.vx = xp; const q = k * unitBonus(xp); b.hp = b.max = Math.round(def.hp * q); b.dmg = def.dmg * q; }
+/** ยกพลขึ้นบกจากเรือรบ ship ที่ช่องชายฝั่ง (x, y): หน่วยชุดเดียวกับ sendTroops ต่างกันแค่จุดเริ่ม จากนั้นเดินทัพ สู้ ปล้น ด้วยกติกาเดิมทุกอย่าง */
+export function landTroops(s, api, from, to, xs, x, y, ship) {
+  const k = counter(from.id, to.id) * armsBonus(from) * warMul(from), kind = "troop" + from.id, def = MONSTERS[kind];
+  for (const xp of xs) { const b = { id: s.nextId++, kind, lvl: 1, x: x + 0.5 + (api.rand(s) - 0.5) * 0.8, y: y + 0.5 + (api.rand(s) - 0.5) * 0.8, hp: 1, max: 1, dmg: 1, target: to.id, hold: 0, gone: false, ship }; arm(s, b, from, def, k, xp); s.beasts.push(b); }
+  for (const o of s.nations) if (o.id !== to.id && o.id !== from.id && o.troops > 0 && leagued(s, o.id, to.id)) news(s, o, "war", `พันธมิตร${to.name}ถูก${from.name}ยกพลขึ้นบก หน่วยพิเศษของเราครึ่งหนึ่งไปช่วยป้องกัน`, to.cx, to.cy, "ส่งกำลังช่วยพันธมิตร", "good");
+  return def.name;
+}
 // ยกทัพหน่วยพิเศษของ from ไปตี to: ความแกร่งคูณด้วยวงจรแพ้ชนะของสาย ปล้นได้ส่งกลับบ้าน ครบ 1 วันถอยกลับ
 export function sendTroops(s, api, from, to, count, xs = []) {
   const k = counter(from.id, to.id) * armsBonus(from) * warMul(from), kind = "troop" + from.id, def = MONSTERS[kind];
   const before = s.beasts.length, at = spawnBeasts(s, api, to, kind, count, 1);
   if (!at) return "หาทางเข้าเมืองเป้าหมายไม่ได้";
-  for (let i = before; i < s.beasts.length; i++) { const b = s.beasts[i]; b.from = from.id; b.leave = s.t + DAY; b.vx = xs[i - before] || 0; const q = k * unitBonus(b.vx); b.hp = b.max = Math.round(def.hp * q); b.dmg = def.dmg * q; }
+  for (let i = before; i < s.beasts.length; i++) arm(s, s.beasts[i], from, def, k, xs[i - before] || 0);
   if (hasSiege(s, from)) {                           // มีโรงเครื่องยิงหิน: เครื่องยิงหินหนึ่งคันเดินไปกับกองทัพ ยังอยู่ตราบใดกองทัพล้อมเมืองแรงขึ้น 60%
     const c = MONSTERS.catapult, l = s.beasts[before], m = s.buildings.reduce((a, b) => b.nation === from.id && b.type === "siege" ? Math.max(a, 1 + 0.5 * ((b.lv || 1) - 1)) : a, 1);      // โรงเครื่องยิงหินขั้นละ +50%
     s.beasts.push({ id: s.nextId++, kind: "catapult", lvl: 1, x: l.x - 1.5, y: l.y + 1, hp: Math.round(c.hp * m), max: Math.round(c.hp * m), dmg: c.dmg * m, target: to.id, hold: 0, gone: false, from: from.id, leave: s.t + DAY, vx: 0, cat: true });

@@ -48,6 +48,7 @@ export function setRune(bag, slot, id) {           // ใส่รูน (ช่
   if (cur.length >= 2) { const out = cur.shift(); h.runes[out] = (h.runes[out] || 0) + 1; }
   h.runes[id]--; cur.push(id); return true;
 }
+export function removeRune(bag, slot, id) { const h = runeBag(bag), cur = h.rs[slot] || [], k = cur.indexOf(id); if (k < 0) return false; cur.splice(k, 1); h.runes[id] = (h.runes[id] || 0) + 1; return true; }
 export function clearRunes(bag, slot) { const h = runeBag(bag); for (const id of h.rs[slot] || []) h.runes[id] = (h.runes[id] || 0) + 1; h.rs[slot] = []; }
 export function runeMods(bag, slot) {
   const r = runesOf(bag, slot), o = { pow: 1, cd: 1, echo: 0, vamp: 0, el: null, split: r.includes("split"), pull: r.includes("pull"), nova: r.includes("nova") };
@@ -60,7 +61,7 @@ export const AWAKE_MAX = 5, AWAKE_TIME = 20;
 export const awakeLv = bag => (bag.h && bag.h.awk) || 0;
 export const awakePow = L => 1.25 + 0.03 * L;
 export const awakeCost = L => 3 * (L + 1);          // ผลึกใต้พิภพ
-export function awakeUp(bag) { const h = HX(bag), L = h.awk || 0; if (L >= AWAKE_MAX || (h.shard || 0) < awakeCost(L)) return false; h.shard -= awakeCost(L); h.awk = L + 1; return true; }
+export function awakeUp(bag) { const h = HX(bag), L = h.awk || 0; if (L >= AWAKE_MAX || (h.crys || 0) < awakeCost(L)) return false; h.crys -= awakeCost(L); h.awk = L + 1; return true; }
 
 /* ---------- พาหนะ ---------- */
 export const MOUNT_MAX = 5;

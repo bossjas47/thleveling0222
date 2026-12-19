@@ -1,12 +1,18 @@
 // สังคมและการทูต: บ้าน ความสุขและน้ำรายคน การป่วย อาชีพของชาวบ้าน ยศรายหน่วย สนธิสัญญา พันธมิตร ทูต และการปลุกเงาเป็นประชากร
 // ไม่แตะหน้าจอ เป็นส่วนหนึ่งของตัวจำลอง
+import { dpow } from "./dmath.js";
 import { CFG, PATHS, CLASSES, NPC_CLASSES, MONSTERS, counter } from "./config.js";
 import { houseCap, wellCap, knows } from "./realm.js";
 import { REQ_GLAD } from "./requests.js";
+import { skyMood } from "./climate.js";
+import { taxOf, BROKE_MOOD } from "./treasury.js";
+import { traitMood } from "./traits.js";
+import { noteWhy, breakRep, repMod } from "./diplo.js";
 // สายเงา: ปลุกเงาเป็นประชากรได้ไม่จำกัดต่อวัน (ยังต้องมีบ้านพอ) · raiseCap เก็บไว้ให้โค้ดเก่าเรียกได้
 export const raiseCap = sk => 8 + 2 * Math.max(0, Math.min(10, Math.floor(Number(sk) || 0)));
 
 const DAY = CFG.DAY;
+export const MOOD_BASE = 60;           // ความสุขตั้งต้นก่อนบวกลบองค์ประกอบ
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
 export const RANKS = ["พลทหาร", "ชำนาญศึก", "ยอดฝีมือ", "ตำนาน"];
 const rankX = x => (x >= 80 ? 3 : x >= 30 ? 2 : x >= 10 ? 1 : 0);
@@ -30,7 +36,7 @@ export const rankOf = nat => { const u = units(nat); return u.length ? rankX(u[0
 export const allied = (s, a, b) => s.pacts.some(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
 export const leagued = (s, a, b) => s.pacts.some(p => p[2] === 2 && ((p[0] === a && p[1] === b) || (p[0] === b && p[1] === a)));
 export const relOf = (s, a, b) => s.rel[a * 7 + b] || 0;
-export function relate(s, a, b, d) { const v = Math.max(-100, Math.min(100, relOf(s, a, b) + d)); s.rel[a * 7 + b] = s.rel[b * 7 + a] = v; }
+export function relate(s, a, b, d, why) { const v = Math.max(-100, Math.min(100, relOf(s, a, b) + d)); s.rel[a * 7 + b] = s.rel[b * 7 + a] = v; if (why) noteWhy(s, a, b, d, why); }   // why = ที่มา (diplo.js เก็บให้หน้าจอแสดง)
 export const relName = v => (v >= 50 ? "สนิทสนม" : v >= 20 ? "เป็นมิตร" : v > -20 ? "เฉย ๆ" : v > -50 ? "บาดหมาง" : "เป็นศัตรู");
 // กำลังที่พันธมิตรส่งมาช่วยป้องกันเมือง (ครึ่งหนึ่งของหน่วยพิเศษที่อยู่บ้าน)
 export function aidPower(s, nat) {
@@ -39,7 +45,7 @@ export function aidPower(s, nat) {
   return a;
 }
 
-export const personWork = p => 0.85 + 0.25 * (p.mood === undefined ? 60 : p.mood) / 100;   // 0.85–1.10
+export const personWork = p => (0.85 + 0.25 * (p.mood === undefined ? 60 : p.mood) / 100) * (p.sick ? 0.6 : 1);   // 0.85–1.10 · ป่วยทำงานได้ 60%
 export const happyBirth = nat => 0.6 + 0.8 * nat.happy / 100;          // 0.6–1.4
 export const wellsNeeded = nat => Math.max(0, Math.ceil((nat.pop - 15) / 20));
 const count = (s, nat, type) => { let k = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === type) k++; return k; };
@@ -89,7 +95,7 @@ export function guardXp(s, api, nat, xp) {
   for (let k = 0; k < 3 && c.length; k++) {
     const p = c[Math.floor(api.rand(s) * c.length)];
     p.xp = (p.xp || 0) + xp;
-    while ((p.lvl || 1) < 20 && p.xp >= Math.round(20 * Math.pow(p.lvl || 1, 1.5))) { p.xp -= Math.round(20 * Math.pow(p.lvl || 1, 1.5)); p.lvl = (p.lvl || 1) + 1; }
+    while ((p.lvl || 1) < 20 && p.xp >= Math.round(20 * dpow(p.lvl || 1, 1.5))) { p.xp -= Math.round(20 * dpow(p.lvl || 1, 1.5)); p.lvl = (p.lvl || 1) + 1; }
   }
 }
 
@@ -103,7 +109,8 @@ export function dailySociety(s, api) {
     // เหตุระดับประเทศ
     const m = [];
     const add = (v, why) => { if (v) m.push([v, why]); };
-    add(nat.tax === "low" ? 10 : nat.tax === "high" ? -15 : 0, nat.tax === "low" ? "ภาษีต่ำ" : "ภาษีสูง");
+    add(taxOf(nat).mood, `ภาษี${taxOf(nat).name}`);
+    add(nat.broke ? -BROKE_MOOD : 0, "คลังถังแตก ค้างค่าบำรุง");
     add(living && nat.foodDays < 2 ? -20 : 0, "อาหารขาดแคลน");
     add(nat.plague > s.t ? -15 : 0, "โรคระบาด");
     add(s.beasts.some(b => b.target === nat.id) ? -15 : 0, "ถูกบุก");
@@ -115,9 +122,16 @@ export function dailySociety(s, api) {
     add(nat.bread >= 1 ? 5 : 0, "มีขนมปังกิน");
     add(knows(nat, "philosophy") ? 5 : 0, "ปรัชญา");
     add(s.realm.lord[nat.id] >= 0 ? -10 : 0, "เป็นเมืองขึ้น");
-    const base = 60 + m.reduce((a, x) => a + x[0], 0);
+    { const v = skyMood(s, nat); add(v, v < 0 ? "หนาว ฟืนไม่พอ" : "ฤดูใบไม้ผลิ"); }
+    // อาคารให้ความสุข (เดิมบวกความสุขตรง ๆ ทุกวัน d แต้ม = เป้าหมายสูงขึ้นราว 3d เพราะความสุขขยับเข้าหาเป้าวันละหนึ่งในสาม จึงคิดเป็นองค์ประกอบ 3d ให้ผลเท่าเดิมแต่อธิบายได้)
+    { let tl = 0; const tv = []; let ml = 0;
+      for (const b of s.buildings) { if (b.nation !== nat.id || b.broken) continue; const L = b.lv || 1;
+        if (b.type === "temple") tl = Math.max(tl, L); else if (b.type === "tavern") tv.push(1 + L); else if (b.type === "monument") ml = Math.max(ml, L); }
+      tv.sort((a, b) => b - a);
+      add(3 * tl, "วิหาร"); add(3 * ((tv[0] || 0) + (tv[1] || 0)), "โรงเตี๊ยม"); add(3 * ml, "อนุสาวรีย์"); }
+    const base = MOOD_BASE + m.reduce((a, x) => a + x[0], 0);
     // รายคน: น้ำ บ้าน ความหิว การป่วย แล้วขยับความสุขเข้าหาค่าเป้าหมายวันละหนึ่งในสาม
-    let sick = 0, sum = 0, cnt = 0, dry = 0, roof = 0, hungry = 0;
+    let sick = 0, sum = 0, cnt = 0, dry = 0, roof = 0, hungry = 0, glad = 0, goal = 0, tm = 0;
     const healer = count(s, nat, "healer") > 0;
     for (const p of s.people) {
       if (!p.alive || p.nation !== nat.id || p.undead) continue;
@@ -130,20 +144,23 @@ export function dailySociety(s, api) {
         if (p.hunger > 40) { hungry++; want -= 20; }
       }
       if (p.home < 0) { roof++; want -= 15; }
-      if (p.glad > s.t) want += REQ_GLAD;                               // คำขอที่ได้รับการตอบสนอง: อารมณ์ดีไปอีกหลายวัน
+      if (p.glad > s.t) { want += REQ_GLAD; glad++; }                               // คำขอที่ได้รับการตอบสนอง: อารมณ์ดีไปอีกหลายวัน
+      { const v = traitMood(nat, p); want += v; tm += v; }                          // นิสัย: ร่าเริง เครียดง่าย คนโลภกับภาษี (traits.js)
       if (living && !p.controlled) {
-        if (p.sick) {
+        if (p.plg) { if (p.sick > s.t) { sick++; want -= 10; } }     // โรคระบาด: ตาย หาย และยา คิดที่ plague.js
+        else if (p.sick) {
           if (nat.med >= 1) { nat.med -= 1; p.sick = 0; }                // มียาก็หาย
           else if (p.sick <= s.t) p.sick = 0;                            // หายเอง
           else if (api.rand(s) < (healer ? 0.03 : 0.07)) { api.kill(s, p, "ป่วยตาย"); continue; }
           else { sick++; want -= 10; }
-        } else if (api.rand(s) < 0.008 * (knows(nat, "medicine") ? 0.5 : 1) * (p.thirst ? 3 : 1) * (healer ? 0.5 : 1) * (nat.plague > s.t ? 4 : 1)) { p.sick = s.t + 3 * DAY; sick++; }
+        } else if (api.rand(s) < 0.008 * (knows(nat, "medicine") ? 0.5 : 1) * (p.thirst ? 3 : 1) * (healer ? 0.5 : 1)) { p.sick = s.t + 3 * DAY; sick++; }
       }
-      p.mood = Math.round(p.mood + (Math.max(0, Math.min(100, want)) - p.mood) / 3);
+      const tw = Math.max(0, Math.min(100, want)); goal += tw;
+      p.mood = Math.round(p.mood + (tw - p.mood) / 3);
       sum += p.mood; cnt++;
     }
-    if (cnt) { add(-Math.round(15 * dry / cnt), `ขาดน้ำ ${dry} คน`); add(-Math.round(15 * roof / cnt), `ไม่มีบ้าน ${roof} คน`); add(-Math.round(20 * hungry / cnt), `หิว ${hungry} คน`); add(-Math.round(10 * sick / cnt), `ป่วย ${sick} คน`); }
-    nat.mood = m; nat.happy = cnt ? Math.round(sum / cnt) : 60;
+    if (cnt) { add(-Math.round(15 * dry / cnt), `ขาดน้ำ ${dry} คน`); add(-Math.round(15 * roof / cnt), `ไม่มีบ้าน ${roof} คน`); add(-Math.round(20 * hungry / cnt), `หิว ${hungry} คน`); add(-Math.round(10 * sick / cnt), `ป่วย ${sick} คน`); add(Math.round(REQ_GLAD * glad / cnt), `ทำตามคำขอ ${glad} คน`); add(Math.round(tm / cnt), "นิสัยชาวเมือง"); }
+    nat.mood = m; nat.happy = cnt ? Math.round(sum / cnt) : 60; nat.moodGoal = cnt ? Math.round(goal / cnt) : 60;
     nat.thirsty = dry > 0; nat.dry = dry; nat.sickCount = sick; nat.raisedDay = 0;
     // สายที่ไม่มีลูก (เงา): ประเทศที่ไม่มีผู้เล่นคุมมีเงาเร่ร่อนมาเข้าร่วมเอง ไม่อย่างนั้นจะสูญพันธุ์
     if (P.noBirth && !nat.player && !nat.dormant && nat.pop < nat.popCap && api.rand(s) < 0.5) addShadow(s, api, nat);
@@ -167,7 +184,7 @@ const KIND = { 1: "สนธิสัญญาไม่รุกราน", 2: "
 function seal(s, a, b, level) {
   const k = s.pacts.findIndex(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
   if (k >= 0) s.pacts[k][2] = Math.max(s.pacts[k][2] || 1, level); else s.pacts.push([a, b, level]);
-  relate(s, a, b, level === 2 ? 15 : 10);
+  relate(s, a, b, level === 2 ? 15 : 10, level === 2 ? "เป็นพันธมิตร" : "ทำสนธิสัญญา");
 }
 function deliver(s, api, e) {
   const A = s.nations[e.from], B = s.nations[e.to], lv = e.level;
@@ -176,7 +193,7 @@ function deliver(s, api, e) {
     return api.news(s, B, "pact", `ทูตจาก${A.name}มาถึง เสนอ${KIND[lv]} ตอบรับได้ที่การ์ดของประเทศนั้น`, A.cx, A.cy, "ทูตมาเยือน", "good");
   }
   // ประเทศที่ไม่มีผู้เล่น: ตัดสินจากความสัมพันธ์และวงจรแพ้ชนะของสาย
-  const r = relOf(s, A.id, B.id), ok = lv === 2 ? r >= 25 : r >= -10 && (counter(B.id, A.id) <= 1 || r >= 20) && api.rand(s) < 0.85;
+  const r = relOf(s, A.id, B.id) + repMod(s, A.id), ok = lv === 2 ? r >= 25 : r >= -10 && (counter(B.id, A.id) <= 1 || r >= 20) && api.rand(s) < 0.85;
   if (ok) { seal(s, A.id, B.id, lv); api.news(s, A, "pact", `${B.name}ตอบรับ${KIND[lv]}`, B.cx, B.cy, lv === 2 ? "เป็นพันธมิตรกันแล้ว" : "สนธิสัญญามีผล", "good"); }
   else api.news(s, A, "pact", `${B.name}ปฏิเสธ${KIND[lv]} ความสัมพันธ์ยังไม่ดีพอ ลองส่งบรรณาการก่อน`, B.cx, B.cy, "ถูกปฏิเสธ", "bad");
 }
@@ -185,7 +202,7 @@ export function stepSociety(s, api) {
   for (let i = s.envoys.length - 1; i >= 0; i--) {
     const e = s.envoys[i], to = s.nations[e.to], dx = to.cx + 0.5 - e.x, dy = to.cy + 2.5 - e.y, d = hyp(dx, dy);
     if (d < 2) { s.envoys.splice(i, 1); deliver(s, api, e); continue; }
-    const sp = Math.min(d, knows(s.nations[e.from], "logistics") ? 24 : 16); e.x += dx / d * sp; e.y += dy / d * sp;
+    const sp = Math.min(d, knows(s.nations[e.from], "logistics") ? 32 : 22); e.x += dx / d * sp; e.y += dy / d * sp;
   }
 }
 
@@ -228,7 +245,7 @@ export function socCommand(s, nat, cmd, api) {
     case "pactBreak": {
       const k = s.pacts.findIndex(p => (p[0] === nat.id && p[1] === cmd.target) || (p[1] === nat.id && p[0] === cmd.target));
       if (k < 0) return fail("ไม่มีสนธิสัญญากับประเทศนี้");
-      s.pacts.splice(k, 1); nat.pactAt = s.t + 2 * DAY; relate(s, nat.id, cmd.target, -30);
+      const plv = s.pacts[k][2] || 1; s.pacts.splice(k, 1); nat.pactAt = s.t + 2 * DAY; relate(s, nat.id, cmd.target, -30, "ฉีกสนธิสัญญา"); breakRep(s, api, nat, cmd.target, plv);
       for (const p of s.people) if (p.alive && p.nation === nat.id) p.mood = Math.max(0, p.mood - 15);
       nat.happy = Math.max(0, nat.happy - 15);
       for (const o of s.nations) if (o.id !== nat.id) api.news(s, o, "pact", `${nat.name}ฉีกสนธิสัญญากับ${s.nations[cmd.target].name}`, nat.cx, nat.cy, "สนธิสัญญาถูกฉีก", "bad");

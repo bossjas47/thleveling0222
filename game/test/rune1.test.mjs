@@ -16,8 +16,8 @@ function hero(lvl = 40) { const a = ACT.createAction(s); for (const k of ["onSla
 const mob = (a, x, y, o = {}) => { const m = { id: a.nextId++, kind: "orc", lvl: 1, x, y, hp: 1e9, max: 1e9, dmg: 0, cd: 1e9, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, speed: 0, ...o }; a.monsters.push(m); return m; };
 
 console.log("ข้อมูล");
-ok(BR.BR_IDS.length === 20 && BR.BR_IDS.every(id => MONSTERS[id]), "มี 20 ก้อน (บอส 19 + มอนล่องหน 1) ตรงกับมอนที่มีในเกมทุกตัว");
-ok(new Set(BR.BR_IDS.map(id => BR.BRUNES[id].name)).size === 20 && new Set(BR.BR_IDS.map(id => BR.BRUNES[id].col)).size === 20, "ชื่อและสีไม่ซ้ำกัน");
+ok(BR.BR_IDS.length === 21 && BR.BR_IDS.every(id => MONSTERS[id]), "มี 21 ก้อน (บอส 20 รวมจักรพรรดิมด + มอนล่องหน 1) ตรงกับมอนที่มีในเกมทุกตัว");
+ok(new Set(BR.BR_IDS.map(id => BR.BRUNES[id].name)).size === BR.BR_IDS.length && new Set(BR.BR_IDS.map(id => BR.BRUNES[id].col)).size === BR.BR_IDS.length, "ชื่อและสีไม่ซ้ำกัน");
 ok(LD.REFS.includes("r") && LD.refOf("r", SK.CLS).kind === "r", "วางปุ่มหินรูนในชุดปุ่มได้");
 
 console.log("ดรอป อัประดับ ส่งต่อ");
@@ -61,7 +61,7 @@ console.log("ผลเฉพาะตัว");
 { const { a, p } = hero(); a.bag.br = { own: {}, eq: null }; ok(ACT.brInfo(a) === null, "ไม่ได้ใส่หิน = ปุ่มว่าง"); a.mp = 0; a.bag.br = { own: { boss: { l: 5, n: 0 } }, eq: "boss" }; ACT.update(a, 0.05, I({ rune: true })); ok(!(a.brCd > 0), "มานาไม่พอใช้ไม่ได้");
   ok(Math.abs(BR.brK(5) - 1.6) < 1e-9 && BR.brCd("boss", 5) < BR.brCd("boss", 1), "ระดับ 5: แรง ×1.6 และพักสั้นลง"); ACT.leave(a); p.controlled = false; }
 console.log("มอนล่องหนและหินรูนม่านพรางเงา");
-{ const { a, p } = hero(); const m = mob(a, p.x + 1, p.y, { kind: "stalker", hp: 5000, max: 5000 }); a.aim = null;
+{ const { a, p } = hero(); HN.H(a.bag).st.per = 0; const m = mob(a, p.x + 1, p.y, { kind: "stalker", hp: 5000, max: 5000 }); a.aim = null;      // ยังไม่ได้ลงแต้มประสาทสัมผัส
   ok(ACT.cloaked(a, m) && !ACT.senses(a), "นักล่าพรางเงาล่องหนอยู่ และเรายังสัมผัสไม่ถึง");
   for (let t = 0; t < 3; t += 0.05) ACT.update(a, 0.05, I({ attack: true, aim: { x: 1, y: 0 } })); ok(m.hp === 5000, "ประสาทสัมผัสไม่เกิน 20: ตียังไงก็ไม่โดน");
   HN.H(a.bag).st.per = 21; ok(ACT.senses(a) && ACT.cloaked(a, m), "ประสาทสัมผัส 21: สัมผัสได้ แต่ตายังไม่เห็น"); for (let t = 0; t < 3; t += 0.05) ACT.update(a, 0.05, I({ attack: true, aim: { x: 1, y: 0 } })); ok(m.hp < 5000, `ประสาทสัมผัสเกิน 20: ตีโดน (${5000 - m.hp})`);

@@ -32,6 +32,12 @@ const G = {
   fireball(p, c) { p.poly([[2, 4], [11, 7], [13, 13], [7, 15]], c[0]); p.poly([[4, 2], [12, 6], [8, 9]], c[1]); p.circle(12.5, 11.5, 5.5, c[1]); p.circle(13, 11, 3.2, c[2]); p.glow(12.5, 11.5, 7, c[2], 0.6); },
   flame(p, c) { p.poly([[10, 1], [15, 8], [16, 13], [13, 18], [7, 18], [4, 13], [5, 9], [8, 11]], c[1]); p.poly([[10, 7], [13, 12], [12, 16], [8, 16], [7, 13]], c[2]); p.glow(10, 13, 6, c[2], 0.5); },
   spikes(p, c) { for (const [x, h] of [[4, 9], [10, 15], [16, 10]]) { p.tri(x - 3, 18, x + 3, 18, x, 18 - h, c[1]); p.tri(x - 1, 17, x + 1, 17, x, 19 - h, c[2]); } p.rect(1, 17, 18, 2, c[0]); },
+  fspear(p, c) { p.beam(2.5, 17.5, 13, 7, 1.6, c[1]); p.poly([[18, 2], [11.5, 6], [14, 8.5]], c[2]); for (const [x, y] of [[3, 13], [6, 16], [5, 11.5]]) p.rect(x, y, 1.5, 1.5, c[1]); p.glow(15, 5, 5, c[2], 0.55); },
+  fprison(p, c) { p.ellipse(10, 15, 8.5, 3.5, c[0]); for (const [x, h] of [[3, 9], [6.5, 12], [10, 13], [13.5, 12], [17, 9]]) { p.tri(x - 2, 16, x + 2, 16, x, 16 - h, c[1]); p.tri(x - 0.8, 16, x + 0.8, 16, x, 18 - h, c[2]); } p.circle(10, 12, 1.6, c[0]); },
+  dfear(p, c) { for (const r of [8.5, 6]) p.ring(10, 10, r, 1, c[0]); p.ellipse(10, 10, 6.5, 3.6, c[1]); p.ellipse(10, 10, 1.2, 3.4, c[0]); p.px(10, 7, c[2]); p.glow(10, 10, 6, c[2], 0.45); },
+  sclaw(p, c) { for (const d of [-5, 0, 5]) { p.beam(10 + d * 0.6, 1, 10 + d, 13, 3, (u) => (u < 0.3 ? c[2] : c[1])); p.tri(10 + d - 1.5, 13, 10 + d + 1.5, 13, 10 + d * 1.1, 17, c[2]); } p.ellipse(10, 18, 8, 1.5, c[0]); p.glow(10, 15, 6, c[2], 0.5); },
+  dhead(p, c) { p.poly([[3, 9], [9, 5], [15, 6], [19, 10], [14, 12], [17, 15], [10, 16], [4, 14]], c[1]); p.tri(8, 6, 4, 0.5, 10, 5, c[2]); p.tri(12, 5.5, 12, 0, 15, 6, c[2]); p.poly([[14, 12], [19, 10], [19.5, 13], [17, 15]], c[0]); p.px(11, 8, c[2]); p.px(12, 8, c[2]); p.glow(17.5, 12.5, 4, c[2], 0.6); },
+  fdragon(p, c) { p.arc(9, 11, 6.5, (u) => 1 + u * 2.4, Math.PI * 0.9, Math.PI * 2.3, c[1]); p.poly([[12, 2], [18.5, 4], [16, 7.5], [12.5, 7]], c[1]); p.tri(13, 2.5, 12, 0, 15, 2.5, c[2]); p.px(15, 4, c[2]); p.poly([[18.5, 4.5], [19.5, 7], [17, 6.5]], c[2]); p.glow(16, 5, 5, c[2], 0.5); },
   meteor(p, c) { p.beam(17, 2, 9, 10, 5, c[0]); p.beam(18, 4, 10, 11, 2, c[1]); p.circle(7.5, 12.5, 5, c[1]); p.circle(7, 13, 3, c[2]); p.glow(7.5, 12.5, 8, c[2], 0.6); p.rect(2, 18, 12, 1, c[0]); },
   swoosh(p, c) { p.arc(10, 10, 8.5, (u) => 0.5 + Math.sin(u * Math.PI) * 3.5, Math.PI * 0.6, Math.PI * 2.1, (u) => (u > 0.7 ? c[2] : c[1])); p.circle(10, 10, 1.5, c[2]); },
   waves(p, c) { p.circle(4, 10, 3, c[2]); for (const [r, k] of [[8, 1], [12, 2], [16, 1]]) p.arc(2, 10, r, 2, -0.9, 0.9, c[k]); },
@@ -47,17 +53,17 @@ const G = {
 };
 // ชนิดสกิล → รูป
 const SHAPE = {
-  raise: "skull", knight: "gate", drain: "drop", boom: "burst", extract: "soul", shspike: "spikes", firesol: "fireball", swap: "swap", domain: "eye",
-  pack: "paw", trap: "jaws", hunt: "cross", dart: "dart", pounce: "claw", frenzy: "drop", howl: "waves", execute: "fang",
-  roach: "bug", miasma: "cloud", parasite: "spore", pandemic: "burst", golem: "golem", lance: "shard", blizzard: "cloud", bridge: "flake",
-  fireball: "fireball", flame: "flame", thorns: "spikes", meteor: "meteor", breath: "flame", tail: "swoosh", roar: "waves", scales: "shield",
-  dfire: "fireball", gust: "wing", dive: "dive", crush: "mountain",
-  dclaw: "claw", dwing: "wing", dboil: "drop", dgold: "shield", dsky: "meteor", dheart: "heart", dtail: "swoosh", droar: "waves",   // ตำราเผ่ามังกร (รอบ 3)
+  dmlance: "dash", dmbreath: "waves", dmgate: "gate", dmblood: "drop", dmemp: "burst", pspike: "dart", pswarm: "bug", pevolve: "spore", pcocoon: "shield", pqueen: "bug", rauth: "claw", sstab: "dash", sdagger: "dart", sunseal: "burst", sexec: "swoosh", raise: "skull", soulspear: "fspear", rhand: "claw", soulswap: "swap", legion: "skull", deathrealm: "gate", none: "eye", knight: "gate", drain: "drop", boom: "burst", extract: "soul", shspike: "spikes", firesol: "fireball", swap: "swap", domain: "eye",
+  pack: "paw", trap: "jaws", hunt: "cross", dart: "dart", pounce: "claw", frenzy: "burst", howl: "gate", execute: "meteor",
+  roach: "bug", miasma: "cloud", parasite: "spore", pandemic: "burst", golem: "golem", icering: "spikes", lance: "shard", blizzard: "cloud", bridge: "flake",
+  fireball: "fireball", flame: "flame", fspear: "fspear", fbarrage: "fspear", fprison: "fprison", frain: "meteor", fdragon: "fdragon", thorns: "spikes", meteor: "meteor", breath: "flame", tail: "swoosh", roar: "waves", scales: "shield",
+  dfire: "fireball", gust: "wing", dive: "dive", crush: "mountain", dfbolt: "fireball", dfswallow: "dhead", dfrain: "meteor", dfsky: "flame",
+  dking: "claw", dbreath: "flame", dfear: "dfear", dsclaw: "dhead", dheaven: "dhead", dclaw: "claw", dwing: "wing", dboil: "drop", dgold: "shield", dsky: "meteor", dheart: "heart", dtail: "swoosh", droar: "waves",   // ตำราเผ่ามังกร (รอบ 3)
   spin: "swoosh", dash: "dash", slam: "burst", guard: "shield", punch: "fist", volley: "dart", blast: "burst", heal: "heart", blink: "swap",
   // ตำราเผ่า (รอบ 3)
   bonearmor: "shield", debt: "soul", soulchain: "swoosh", bonerush: "skull", gravefog: "cloud", debtnight: "gate", veil: "eye", pin: "spikes", devour: "soul", twin: "swap", recall: "waves", nightstorm: "burst",
   prey: "cross", leap: "dash", herb: "heart", packhowl: "waves", wolfking: "paw", bloodmoon: "drop", rend: "claw", clawstorm: "swoosh", acid: "drop", egg: "spore", chitin: "shield", locust: "bug", hiveswap: "swap", queen: "bug",
-  shatter: "burst", icewall: "spikes", snowstep: "dash", frostarmor: "shield", iceage: "mountain", ancient: "fist",
+  shatter: "burst", icewall: "spikes", snowstep: "dash", frostarmor: "shield", iceage: "mountain", icetomb: "mountain", icedim: "gate", ancient: "fist",
   hammer: "fist", firewall: "spikes", vent: "burst", bellows: "swoosh", brand: "cross", lavaform: "golem",   // อสูรเพลิง (รอบ 3)
 };
 

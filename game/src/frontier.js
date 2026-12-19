@@ -1,7 +1,9 @@
 // แนวหน้า: จุดยุทธศาสตร์กลางแผนที่ ดันเจี้ยนหลายชั้น หอคอยป้องกัน และเมืองรอง (ไม่แตะหน้าจอ ผลซ้ำได้เสมอ)
+import { terr } from "./terr.js";
 import { CFG, MONSTERS, PATHS } from "./config.js";
 import { passable } from "./world.js";
 import { wound } from "./war.js";
+import { townPays } from "./loyalty.js";
 
 const DAY = CFG.DAY, YEAR = DAY * CFG.DAYS_PER_SEASON * 4, hyp = (x, y) => Math.sqrt(x * x + y * y);
 // จุดยุทธศาสตร์: ตำแหน่งเป็นสัดส่วนของแผนที่ ชนิดของที่ให้ต่อวัน
@@ -21,7 +23,7 @@ function spot(s, fx, fy) {
   for (let r = 0; r < 60; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
     const x = cx + dx, y = cy + dy; if (x < 4 || y < 4 || x >= n - 4 || y >= n - 4) continue;
-    if (passable(s.world.tile[y * n + x]) && s.bgrid[y * n + x] < 0 && !s.nations.some(q => hyp(q.cx - x, q.cy - y) < CFG.TERRITORY + 8)) return [x, y];
+    if (passable(s.world.tile[y * n + x]) && s.bgrid[y * n + x] < 0 && !s.nations.some(q => hyp(q.cx - x, q.cy - y) < terr(q) + 8)) return [x, y];
   }
   return [cx, cy];
 }
@@ -72,7 +74,7 @@ export function dailyFrontier(s, api) {
   if (T > 1 && T % 5 === 0 && F.said !== T) { F.said = T; for (const o of s.nations) if (o.player) api.news(s, o, "raid", `เวลาผ่านไป สัตว์ประหลาดทั่วโลกแกร่งขึ้น ระดับภัยตอนนี้ ${T} ของที่ตกและประสบการณ์ก็มากขึ้นตาม`, o.cx, o.cy, `ระดับภัย ${T}`, "bad"); }
   for (const nat of s.nations) nat.pts = 0;
   for (const pt of F.points) if (pt.owner >= 0) { const nat = s.nations[pt.owner], K = POINT_KINDS[pt.kind]; nat[pt.kind] += K.amt; nat.pts++; if (pt.kind === "gold" && nat.today) nat.today.loot += K.amt; }
-  for (const b of s.buildings) if (b.town) { const nat = s.nations[b.nation]; nat.gold += 15; if (nat.today) nat.today.tax += 15; }
+  for (const b of s.buildings) if (b.town && townPays(b)) { const nat = s.nations[b.nation]; nat.gold += 15; if (nat.today) nat.today.tax += 15; }
   for (const nat of s.nations) {
     if (nat.player || nat.troops < 3 || api.rand(s) > 0.2) continue;
     let best = null, bd = 1e9; for (const pt of F.points) { if (pt.owner === nat.id) continue; const d = hyp(pt.x - nat.cx, pt.y - nat.cy); if (d < bd) { bd = d; best = pt; } }

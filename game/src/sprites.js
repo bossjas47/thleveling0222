@@ -1,6 +1,7 @@
 // ภาพ pixel ทั้งหมดวาดด้วยโค้ด ไม่มีไฟล์รูป: ชุดพื้น 16×16 ตามฤดู สิ่งก่อสร้าง และตัวคน
 import { SEASONS, NATIONS } from "./config.js";
 import { gradeRGB } from "./grade.js";
+import { paintFrame, rampOf, FW, FH, FOOT, COLS } from "./villagerart.js";
 
 export const TS = 16;
 export const K = { DEEP: 0, WATER: 1, BEACH: 2, GRASS: 3, FOREST: 4, DESERT: 5, SWAMP: 6, TUNDRA: 7, SNOW: 8, MOUNT: 9, PEAK: 10, ICE: 11, SNOWFOREST: 12, MOUNTSNOW: 13 };
@@ -270,7 +271,7 @@ const SKIN = [236, 188, 148], HAIRS = [[52, 38, 30], [150, 96, 48], [214, 180, 9
 const RACES = [
   { skin: [196, 204, 190], hairs: [[40, 30, 52], [70, 52, 90], [200, 200, 210]], eye: [150, 70, 220] },                  // เนโครแมนเซอร์: ซีดเซียว ตาม่วง
   { shadow: true },                                                                                                       // เงา: เป็นเงาทั้งตัว
-  { skin: [222, 176, 128], hairs: [[150, 96, 48], [96, 72, 56], [220, 200, 170]], ears: true, tail: true },               // สัตว์ป่า: หูและหาง
+  { skin: [206, 170, 150], hairs: [[40, 30, 44], [90, 40, 60], [220, 220, 235]], horns: [44, 34, 52], tail: true, eye: [190, 120, 255] },   // ปีศาจ: เขาดำ หาง ตาม่วง
   { skin: [176, 200, 120], hairs: [[60, 80, 40], [90, 70, 110], [40, 50, 40]], antenna: true, eye: [20, 20, 20] },        // โรคระบาด: ชาวแมลง
   { skin: [206, 232, 246], hairs: [[236, 244, 252], [170, 210, 236], [200, 200, 230]], pointy: true, eye: [40, 110, 200] }, // น้ำแข็ง: เอลฟ์
   { skin: [214, 96, 64], hairs: [[30, 20, 20], [70, 24, 16], [250, 180, 60]], horns: [50, 30, 30], eye: [255, 226, 90] },  // ไฟ: อสูรเขาสั้น
@@ -311,6 +312,37 @@ function person(color, sex, frame, hair, child, race, undead) {
     P(g, 2, top + 3, [170, 190, 255]); P(g, 5, top + 3, [170, 190, 255]);
     g.clearRect(frame ? 2 : 3, 11, 1, 1); g.clearRect(frame ? 5 : 4, 10, 1, 1); g.clearRect(1, 11, 1, 1);
   }
+  return c;
+}
+
+
+/* ---------- ชาวบ้านชุดใหม่ (ท่าทางจาก gonna5): ทาสีทีละเฟรมเมื่อถูกขอครั้งแรก แล้วเก็บไว้ ----------
+   เสื้อเป็นสีชาติ ผิว ผม และลักษณะเผ่าตาม RACES อาชีพดูจากหมวก ผ้ากันเปื้อน ฮู้ด และเครื่องมือ */
+export const VIL = { FW, FH, FOOT, COLS };
+const vLooks = new Map(), vFrames = new Map();
+function vLook(nation, hair, fem, load) {
+  const key = `${nation}|${hair}|${fem}|${load}`;
+  let L = vLooks.get(key);
+  if (!L) {
+    const R = RACES[nation] || {}, col = hex(NATIONS[nation].color);
+    L = { tunic: rampOf(col), skin: rampOf(R.skin || SKIN), hair: rampOf((R.hairs || HAIRS)[hair]), fem: !!fem, load: load || null,
+      eye: R.eye ? rampOf(R.eye) : null, ears: R.ears, tail: R.tail, long: R.long, pointy: R.pointy,
+      horns: R.horns ? rampOf(R.horns) : null, antenna: R.antenna, antennaP: rampOf([30, 40, 20]), shadow: R.shadow };
+    vLooks.set(key, L);
+  }
+  return L;
+}
+/** เฟรมชาวบ้าน FW×FH หันขวา (view 0 = เดินลงจอ, 1 = เดินขึ้นจอ) เท้าอยู่ที่ FOOT */
+export function villagerFrame(nation, job, hair, fem, age, view, col, load) {
+  const key = `${nation}|${job}|${hair}|${fem}|${age}|${view}|${col}|${load || ""}`;
+  let c = vFrames.get(key);
+  if (c) return c;
+  const L = vLook(nation, hair, fem, load), rgba = paintFrame(age === 1 ? "child" : job, hair, view, col, age === 2, null, L);
+  if (L.shadow) for (let i = 0; i < rgba.length; i += 4) if (rgba[i + 3] > 200) {   // เผ่าเงา: ย้อมเป็นเงาม่วงดำ ตาเรืองแสง
+    const l = (rgba[i] + rgba[i + 1] + rgba[i + 2]) / 765; rgba[i] = 14 + l * 40; rgba[i + 1] = 12 + l * 34; rgba[i + 2] = 34 + l * 80;
+  }
+  c = canvas(FW, FH); c.getContext("2d").putImageData(new ImageData(rgba, FW, FH), 0, 0);
+  vFrames.set(key, c);
   return c;
 }
 

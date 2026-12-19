@@ -1,16 +1,25 @@
 // ระบบจำลองโลก: ประชากร อาหาร ไม้ บ้าน ไร่ การเกิดและตาย
 // ไม่แตะ DOM และสุ่มจากรหัสโลกเท่านั้น เพื่อย้ายไปรันบนเซิร์ฟเวอร์ได้ภายหลัง
+import { terr } from "./terr.js";
 import { runeCommand } from "./bossrune.js";
 import { hunterCommand, stepHunters, inheritRank, hRank } from "./hunters.js";
 import { frontier, stepFrontier, dailyFrontier, townLimit, TOWN_RADIUS } from "./frontier.js";
+export const RAZE = { reach: 64, r: 9.5, back: 0.5, days: 15, maxBack: 20000, wood: 50 };   // ลำแสงเพลิงร่างราชันย์มังกร: ระยะจากตัว · รัศมีต่อจุด · ภูเขางอกคืน 50% ใน 15–30 วัน · ซ่อมซากใช้ไม้ 50
 import { CFG, NATIONS, SEASONS, TRAITS, BUILD, POLICIES, JOBS, CLASSES, PATHS, CURSE_COOLDOWN, TECH, counter } from "./config.js";
 import { T, passable, buildable } from "./world.js";
 import { steward, nextBuild, dailyBrain } from "./brain.js";
+import { dailyClimate, skyWalk } from "./climate.js";
+import { tread, dailyPaths } from "./paths.js";
+import { stepFires, stepFirefighter, dailyFire, hourlyFire, startFire, isFlammable, fireName } from "./fire.js";
+import { goAway, comeBack, awayCount } from "./away.js";
+import { dailyForest, plantSpot, plant, FOREST } from "./forest.js";
+import { dailyWall } from "./wall.js";
 import { stepParty, partyCommand, antStart } from "./party.js";
 import { fenceAt, batter } from "./fence.js";
 import { dailyRegion, regionCommand } from "./region.js";
 import { grand, stepGrand, dailyGrand, grandCommand } from "./grand.js";
 import { peril, stepPeril, dailyPeril, perilCommand, emOpen } from "./peril.js";
+import { stepMeteor, meteorCommand } from "./meteor.js";
 import { dailySiege, siegeCommand } from "./siege.js";
 import { stepCivic, dailyCivic, civicCommand, civicWalk } from "./civic.js";
 import { wound as woundP } from "./war.js";
@@ -20,16 +29,24 @@ import { stepSaga, dailySaga, sagaCommand, band, unfaith } from "./saga.js";
 import { retire } from "./retire.js";
 import { mergeBuildings } from "./merge.js";
 import { hasZone, zoneSpot, spaced, paintZone } from "./zone.js";
-import { rollEvents, stepBeasts, castCurse, sendTroops, news, spawnBeasts } from "./events.js";
+import { stepPlague, PLAGUE } from "./plague.js";
+import { reserve, unreserve, taken } from "./reserve.js";
+import { traitWork, prefJob, brave } from "./traits.js";
+import { rollEvents, stepBeasts, castCurse, sendTroops, landTroops, news, spawnBeasts } from "./events.js";
 import { maxHp as bldMax, raidPylon } from "./realm.js";
 import { initSociety, dailySociety, stepSociety, socCommand, personWork, happyBirth, allied, takeUnits, relate, assignHomes } from "./society.js";
 import { weekStart, weekCommand, wkFarm } from "./weekly.js";
 import { seasonStart, seasonCommand } from "./season.js";
 import { marketCommand } from "./market.js";
 import { cwarCommand, stepCwar, cwOpen } from "./cwar.js";
-import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, campsOn, HIRE_K, farmMul, knows, rulerRank, rankNeed, bound, win, mendB } from "./realm.js";
+import { initRealm, migrateRealm, stepRealm, dailyRealm, realmCommand, recountCap, troopCap, campsOn, HIRE_K, farmMul, knows, rulerRank, rankNeed, bound, win, mendB, wreck } from "./realm.js";
 import { stepRequests, dailyRequests, requestCommand } from "./requests.js";
 import { initEconomy, stepEconomy, dailyEconomy, econCommand, econWork, econBirth, placeRule, hasMarket } from "./economy.js";
+import { payBlock, buyShort, aiCanBuy, refundOf, blockSite, siteBlocked, clearBlocks, BLOCK_DAYS } from "./treasury.js";
+import { NAVAL, stepNavy, dailyNavy, navalCommand, shipJob, shipWork, hasPort, seaAttack } from "./naval.js";
+import { dailyRoads } from "./airoads.js";
+import { stepArmy, dailyArmy, soldierJob, armyCommand } from "./army.js";
+import { FAUNA, stepFauna, dailyFauna, wantHerd, wantHunt, herdJob, huntJob, faunaDone, penArrive, leadStep } from "./fauna.js";
 
 const DAY = CFG.DAY;
 const NAME_A = ["กา", "ธี", "มา", "ศิ", "อร", "นา", "วี", "ภู", "ชา", "ริน", "เท", "สุ", "พิ", "ลา", "เม", "ไอ", "โซ", "เค"];
@@ -60,6 +77,10 @@ const hyp = (x, y) => Math.sqrt(x * x + y * y);   // ไม่ใช้ Math.hyp
 export function createSim(world, opt = {}) {
   const n = world.n;
   if (!world.base) world.base = world.tile.slice();     // ชนิดพื้นตอนสร้างโลก ใช้ตอนเริ่มฤดูกาลใหม่
+  if (!world.land) {                                   // สรุปค่าพื้นที่ระบบเมืองใช้เป็นไบต์เดียว (bit1 = ตั้งเมืองได้ · bit2 = ชื้นปลูกป่าได้ · bit4 = ชื้นมาก) เซิร์ฟเวอร์จะได้ทิ้งตาราง elev/temp/moist ไปประหยัดหน่วยความจำ
+    const L = world.land = new Uint8Array(n * n), E = world.elev, H = world.temp, M = world.moist;
+    for (let i = 0; i < n * n; i++) L[i] = (E[i] > CFG.SEA + 0.02 && E[i] < 0.62 && H[i] > 0.24 ? 1 : 0) | (M[i] > 0.3 ? 2 : 0) | (M[i] > 0.5 ? 4 : 0);
+  }
   const s = {
     world, t: opt.t || 6 * 60, rng: opt.rng || world.seed ^ 0x51f15e, nextId: opt.nextId || 1,
     people: [], buildings: [], nations: [], log: [], dirty: [], events: [], news: [], beasts: [],
@@ -74,7 +95,7 @@ export function createSim(world, opt = {}) {
     const nat = {
       id, name: def.name, color: def.color, cx, cy,
       food: CFG.START_FOOD, wood: CFG.START_WOOD, popCap: CFG.CAPITAL_CAP,
-      jc: { farm: 0, forage: 0, wood: 0, build: 0, post: 0 }, pop: 0, adults: 0, foodDays: 9,
+      jc: { farm: 0, forage: 0, wood: 0, build: 0, post: 0, plant: 0 }, pop: 0, adults: 0, foodDays: 9,
       births: 0, deaths: 0, capital: null, policy: "balanced", autoBuild: true,
       plague: 0, drought: 0, festival: 0, frost: 0, fear: 0, curseAt: 0, troops: 0, player: false, online: false,
     };
@@ -100,7 +121,7 @@ export function awaken(s, nat) {
   const woods = (cx, cy) => { let c = 0; for (let y = cy - 15; y <= cy + 15; y += 3) for (let x = cx - 15; x <= cx + 15; x += 3) if (w.tile[y * n + x] === T.FOREST) c++; return c; };
   for (const gap of [330, 280, 230, 180, 130, 90, 60, 0]) {          // เมืองผู้เล่นเกิดห่างกันให้มากที่สุดเท่าที่แผ่นดินเอื้อ และต้องมีป่าใกล้พอให้ตัดไม้
     for (let y = 40; y < n - 40; y += 5) for (let x = 40; x < n - 40; x += 5) {
-      const i = y * n + x; if (!(w.elev[i] > SEA + 0.02 && w.elev[i] < 0.62 && w.temp[i] > 0.24) || !ok(x, y) || (gap > 0 && woods(x, y) < 8)) continue;
+      const i = y * n + x; if (!(w.land[i] & 1) || !ok(x, y) || (gap > 0 && woods(x, y) < 8)) continue;
       if (awake.some(o => hyp(o.cx - x, o.cy - y) < gap) || marks.some(m => hyp(m.x - x, m.y - y) < 14)) continue;
       cand.push(i);
     }
@@ -138,6 +159,8 @@ function addPerson(s, nation, x, y, sex, born, mother, father) {
     state: "idle", job: null, path: null, pi: 0, target: -1, bld: -1, workLeft: 0, wait: 0,
     carry: null, rate: 1, fixed: null, order: -1, hunger: 0, home: -1, mood: 60, trait: Math.floor(rand(s) * TRAITS.length),
     mother, father, spouse: 0, pregnantUntil: 0, alive: true, cause: "",
+    // ช่องเสริมประกาศไว้ครบทุกคนตามลำดับเดียวกัน: ทุกคนมีรูปแบบข้อมูลเดียวกัน ตัวจำลองจึงอ่านค่าได้เร็ว (undefined ไม่ถูกบันทึกลงเซฟ)
+    thirst: undefined, hr: undefined, rsv: undefined, wl: undefined, acc: undefined, glad: undefined, eve: undefined, plaza: undefined, fireB: undefined, sick: undefined, inc: undefined, plg: undefined, imm: undefined, sea: undefined, ani: undefined, sol: undefined, solP: undefined,
   };
   s.people.push(p);
   return p;
@@ -150,9 +173,10 @@ function logEvent(s, nation, text) {
 
 function setJob(s, p, job) {
   const jc = s.nations[p.nation].jc;
-  if (p.job) jc[p.job]--;
+  if (p.rsv >= 0) unreserve(s, p);               // เปลี่ยนหรือเลิกงาน: คืนช่องที่จองไว้ (reserve.js)
+  if (p.job) jc[p.job] = (jc[p.job] || 0) - 1;
   p.job = job;
-  if (job) jc[job]++;
+  if (job) jc[job] = (jc[job] || 0) + 1;      // เซฟเก่าไม่มีช่องงานใหม่ (เช่น plant) ก็นับต่อได้
 }
 function releaseWork(s, p) {
   if (p.bld >= 0) { const b = s.buildings[p.bld]; if (b.worker === p.id) b.worker = 0; p.bld = -1; }
@@ -245,19 +269,26 @@ function goTo(s, p, ti, state, cap) {
 function follow(s, p, mul = 1) {
   if (!p.path) return true;
   const n = s.world.n;
-  let sp = CFG.WALK * PATHS[p.nation].walk * mul * (p.mount ? 1.5 : 1) * civicWalk(s, p);
+  let sp = CFG.WALK * PATHS[p.nation].walk * mul * (p.mount ? 1.5 : 1) * civicWalk(s, p) * skyWalk(s, p.nation);
   while (sp > 0 && p.pi < p.path.length) {
     const i = p.path[p.pi], tx = i % n + 0.5, ty = ((i / n) | 0) + 0.5;
     if (s.bgrid[i] >= 0) { const f = fenceAt(s, i, p.nation); if (f) { if (s.t % 10 === 0) batter(s, f, p.cls ? 14 : 2); return false; } }
     const dx = tx - p.x, dy = ty - p.y, d = hyp(dx, dy);
-    if (d <= sp) { p.x = tx; p.y = ty; sp -= d; p.pi++; }
+    if (d <= sp) { p.x = tx; p.y = ty; sp -= d; p.pi++; tread(s, p, i); }
     else { p.x += dx / d * sp; p.y += dy / d * sp; sp = 0; }
   }
   return p.pi >= p.path.length;
 }
 
 /* ---------- การเลือกงาน ---------- */
-const liveSites = (s, nat) => s.buildings.filter(b => b.nation === nat.id && b.type === "site" && !b.broken);
+// ไซต์ก่อสร้างที่ยังทำต่อได้ · ไซต์ใหม่เกิดจาก addBuilding เท่านั้นและไม่มีการลบอาคารออกจากรายการ
+// จึงจำรายการ "เคยเป็นไซต์" ไว้ตามความยาวของรายการอาคาร แล้วกรองสถานะจริงทุกครั้ง (ลำดับเหมือนเดิม ผลเหมือนเดิม แต่ไม่ต้องไล่อาคารทั้งเมือง)
+const SITES = new WeakMap();
+function liveSites(s, nat) {
+  let c = SITES.get(s.buildings);
+  if (!c || c.n !== s.buildings.length) { const from = c ? c.n : 0, list = c ? c.list.filter(b => b.type === "site") : []; for (let i = from; i < s.buildings.length; i++) if (s.buildings[i].type === "site") list.push(s.buildings[i]); c = { n: s.buildings.length, list }; SITES.set(s.buildings, c); }
+  return c.list.filter(b => b.nation === nat.id && b.type === "site" && !b.broken);
+}
 
 // จุดส่งของที่ใกล้ที่สุด: เมืองหลวงหรือโกดัง
 function dropTile(s, p) {
@@ -271,7 +302,7 @@ function dropTile(s, p) {
   return by * n + bx;
 }
 export function inTerritory(s, nat, x, y) {
-  if (hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY) return true;
+  if (hyp(x - nat.cx, y - nat.cy) <= terr(nat)) return true;
   return s.buildings.some(b => b.nation === nat.id && b.type === "store" && hyp(x - b.x, y - b.y) <= (b.town ? TOWN_RADIUS : CFG.STORE_RADIUS));
 }
 
@@ -337,30 +368,47 @@ function defendJob(s, p, nat) {
   return true;
 }
 
+// ความสำคัญของกลุ่มงาน (แนวคิดจาก gonna5 GOVERN): ผู้เล่นตั้งแต่ละกลุ่มเป็น ต่ำ/ปกติ/สูง · คูณสัดส่วนคนและเกณฑ์ของที่อยากมี
+export const PRIO_GROUPS = { food: "อาหาร", wood: "ไม้", build: "ก่อสร้าง", post: "ประจำอาคาร" };
+export const PRIO_NAMES = ["ต่ำ", "ปกติ", "สูง"];
+export const PRIO_STOP = -1, PRIO_STOP_NAME = "หยุด";      // หยุด: ไม่มีใครถูกส่งไปทำกลุ่มนี้ (ยกเว้นอาหารตอนอดอยาก เหลือไม่ถึง 2 วัน) · คนที่ผู้เล่นกำหนดงานรายคนยังทำต่อ
+const PRIO_MUL = [0.5, 1, 2];
+export const prioOf = (nat, k) => (nat.prio && nat.prio[k] !== undefined ? nat.prio[k] : 1);
+const pm = (nat, k) => (prioOf(nat, k) < 0 ? 0 : PRIO_MUL[prioOf(nat, k)]);
 function chooseJob(s, p, season) {
   const nat = s.nations[p.nation];
   if (p.carry) { if (!goTo(s, p, dropTile(s, p), "return")) p.wait = 30; return; }
 
   if (p.sick > s.t) { if (hyp(p.x - (homeTile(s, p) % s.world.n) - 0.5, p.y - ((homeTile(s, p) / s.world.n) | 0) - 0.5) > 2 && goTo(s, p, homeTile(s, p), "stroll", 1500)) return; p.wait = 120; return; }      // ป่วย พักอยู่บ้าน
+  if (p.sol) { soldierJob(s, API, p, nat); return; }      // ทหารเกณฑ์ไม่ทำงานของชาวบ้าน (army.js)
   // ผู้บุกรุกค้างอยู่ใกล้เมือง: คนที่ผู้เล่นกำหนดงานไว้ทำงานต่อ ที่เหลือผลัดกันออกไปรับมือทีละหนึ่งในสาม (พลังป้องกันเมืองนับทุกคนอยู่แล้ว ไม่ขึ้นกับการเดินไปยืน)
   // เดิมทุกคนที่มีอาชีพวนไปหาผู้บุกรุกไม่หยุดจนกว่ามันจะตายหรือครบ 2 วัน เลยไม่มีใครตัดไม้ ทำไร่ หรือก่อสร้าง
-  if (!p.fixed && (p.id + Math.floor(s.t / 240)) % 3 === 0 && defendJob(s, p, nat)) return;
+  if (!p.fixed && (brave(p) || (p.id + Math.floor(s.t / 240)) % 3 === 0) && defendJob(s, p, nat)) return;      // นิสัยกล้าหาญ: ออกรับมือทุกรอบ
   if (p.fixed) {                                  // งานที่ผู้เล่นกำหนดให้รายคน
     if (p.fixed === "farm") { if (!farmJob(s, p, nat, season)) forageJob(s, p); }
     else if (p.fixed === "forage") forageJob(s, p);
     else if (p.fixed === "wood") woodJob(s, p);
+    else if (p.fixed === "plant") { if (!plantJob(s, p, nat)) p.wait = 60; }
     else if (p.fixed === "post") { if (!postJob(s, p, nat)) stroll(s, p, nat); }
     else if (!buildJob(s, p, nat, true)) p.wait = 30;
     return;
   }
+  { const pj = prefJob(s, p, nat, PATHS[nat.id].eat > 0);      // งานที่ชอบตามนิสัย (traits.js) ไม่ได้ก็ไปสูตรปกติ
+    if (pj && (pj === "wood" ? woodJob(s, p) : pj === "food" ? foodJob(s, p, nat, season) : pj === "build" ? buildJob(s, p, nat, false) : postJob(s, p, nat))) return; }
 
   if (PATHS[nat.id].eat === 0) {                  // เผ่าที่ไม่กินอาหาร ไม่ต้องทำไร่หรือหาอาหาร
+    if (prioOf(nat, "post") === 2 && postJob(s, p, nat)) return;
+    if (shipJob(s, p, nat, API)) return;            // ช่างต่อเรือที่อู่ (naval.js)
     if (buildJob(s, p, nat, false)) return;
-    if (postJob(s, p, nat)) return;
-    if (nat.policy === "food") return forageJob(s, p);      // สั่งหาอาหารได้ แม้ไม่ต้องกินเอง (เก็บไว้ขาย)
-    if (nat.wood < Math.max(220, (60 + nat.pop * 4) * (nat.policy === "wood" ? 4 : 1))) return woodJob(s, p);
-    if (nat.food < 200) return forageJob(s, p);            // ว่างแล้วเก็บของป่าไว้ขายหรือเลี้ยงเมืองขึ้น
-    if (nat.wood < 500) return woodJob(s, p);
+    if (wantHerd(s, nat) && herdJob(s, API, p, nat)) return;      // ต้อนสัตว์ป่าเข้าคอก (fauna.js)
+    if (prioOf(nat, "post") === 1 && postJob(s, p, nat)) return;
+    if (wantPlant(nat, Math.max(1, nat.adults)) && plantJob(s, p, nat)) return;
+    if (nat.policy === "food" && pm(nat, "food")) return forageJob(s, p);      // สั่งหาอาหารได้ แม้ไม่ต้องกินเอง (เก็บไว้ขาย)
+    if (nat.wood < Math.max(220, (60 + nat.pop * 4) * (nat.policy === "wood" ? 4 : 1)) * pm(nat, "wood")) return woodJob(s, p);
+    if (prioOf(nat, "post") === 0 && postJob(s, p, nat)) return;
+    if (nat.food < 200 && pm(nat, "food")) return forageJob(s, p);            // ว่างแล้วเก็บของป่าไว้ขายหรือเลี้ยงเมืองขึ้น
+    if (nat.wood < 500 && pm(nat, "wood")) return woodJob(s, p);
+    if (wantRock(nat) && rockJob(s, p)) return;
     return stroll(s, p, nat, true);
   }
   const adults = Math.max(1, nat.adults);
@@ -368,48 +416,80 @@ function chooseJob(s, p, season) {
   if (nat.policy === "food") want += 0.35;
   const autumn = season === 2 && nat.foodDays < 20;           // ใบไม้ร่วง: เร่งตุนเสบียงก่อนไร่หยุดหน้าหนาว
   if (autumn) want = Math.max(want, 0.6);
+  const fp = pm(nat, "food"), wp = pm(nat, "wood"), post = prioOf(nat, "post");
+  if (nat.foodDays >= 2) want = Math.min(0.85, want * fp);     // หยุด (fp = 0): ไม่มีใครหาอาหาร จนกว่าจะเหลือไม่ถึง 2 วัน     // อดอยากจริง (เหลือไม่ถึง 2 วัน) ไม่ลดคนหาอาหารแม้ตั้งต่ำ
+  if (prioOf(nat, "build") === 2 && nat.foodDays >= 3 && buildJob(s, p, nat, false)) return;      // ก่อสร้างสำคัญสูง: สร้างก่อนหาอาหาร (ถ้าอาหารยังพอ)
+  if (fp > 0 && wantHunt(s, nat) && huntJob(s, API, p, nat)) return;      // นายพรานล่าสัตว์ป่าเอาเนื้อ (fauna.js)
   if ((nat.jc.farm + nat.jc.forage) / adults < want) return foodJob(s, p, nat, season);
+  if (post === 2 && postJob(s, p, nat)) return;
+  if (shipJob(s, p, nat, API)) return;              // ช่างต่อเรือที่อู่ (naval.js)
   if (buildJob(s, p, nat, false)) return;
-  if (postJob(s, p, nat)) return;
-  if (nat.wood < (30 + nat.pop * 2) * (nat.policy === "wood" ? 4 : 1)) return woodJob(s, p);
-  if (nat.policy !== "food" && nat.foodDays >= 4 && nat.wood < 400 && nat.jc.wood / adults < 0.3) return woodJob(s, p);   // อาหารพอประทังแล้ว ต้องมีคนตัดไม้ประจำราว 3 ใน 10 ไม่อย่างนั้นไม้ค้างอยู่ที่ขั้นต่ำตลอด
-  if (nat.foodDays < (nat.policy === "food" || autumn ? 25 : 12)) return foodJob(s, p, nat, season);
-  if (nat.wood < 400) return woodJob(s, p);      // ของจำเป็นพอแล้วก็ยังสะสมไม้ต่อ ไม่ยืนว่าง
+  if (fp > 0 && wantHerd(s, nat) && herdJob(s, API, p, nat)) return;      // ต้อนสัตว์ป่าเข้าคอก (fauna.js)
+  if (post === 1 && postJob(s, p, nat)) return;
+  if (wantPlant(nat, adults) && nat.foodDays >= 3 && plantJob(s, p, nat)) return;     // ป่ารอบเมืองเหลือน้อย: ส่งคนไปปลูกต้นกล้า
+  if (nat.wood < (30 + nat.pop * 2) * (nat.policy === "wood" ? 4 : 1) * wp) return woodJob(s, p);
+  if (nat.policy !== "food" && nat.foodDays >= 4 && nat.wood < 400 * wp && nat.jc.wood / adults < Math.min(0.6, 0.3 * wp)) return woodJob(s, p);
+  if (post === 0 && postJob(s, p, nat)) return;   // อาหารพอประทังแล้ว ต้องมีคนตัดไม้ประจำราว 3 ใน 10 ไม่อย่างนั้นไม้ค้างอยู่ที่ขั้นต่ำตลอด
+  if (nat.foodDays < (nat.policy === "food" || autumn ? 25 : 12) * fp) return foodJob(s, p, nat, season);
+  if (nat.wood < 400 * wp) return woodJob(s, p);      // ของจำเป็นพอแล้วก็ยังสะสมไม้ต่อ ไม่ยืนว่าง
+  if (wantRock(nat) && rockJob(s, p)) return;      // ยามว่าง: เก็บหินตามทุ่งถ้าหินยังน้อย
   stroll(s, p, nat, true);                       // ของเหลือเฟือแล้ว เดินเล่นพักผ่อน
 }
 
+// ธงของผู้เล่นต่อชนิดอาคาร (แนวคิดจาก gonna5 wish/skip): 1 = สั่งสร้าง 1 หลังก่อนอย่างอื่น · -1 = ห้ามระบบสร้างเอง
+export const bflag = (nat, k) => (nat.bflag && nat.bflag[k]) || 0;
+export const wishable = k => !!BUILD[k] && !BUILD[k].fence && k !== "farm" && k !== "town" && k !== "wonder";
+const lacks = (nat, d) => nat.wood < d.wood || nat.stone < (d.stone || 0) || nat.gold < (d.gold || 0);
+const pay = (nat, d) => { nat.wood -= d.wood; nat.stone -= d.stone || 0; nat.gold -= d.gold || 0; };
+// หาที่วางไซต์ให้ระบบสร้างเอง: ในเขตที่ทาไว้ก่อน ไม่มีเขตหรือเขตเต็มค่อยวางรอบเมือง · -1 = ไม่มีที่
+function autoSpot(s, nat, want) {
+  const terrain = want === "mine" || want === "port" || want === "shipyard", zone = want === "well" || want === "house" ? 1 : 3;      // เหมืองกับท่าเรือต้องตามภูมิประเทศ วางนอกเขตได้
+  const i = hasZone(nat, zone) && !terrain ? zoneSpot(s, nat, zone, (i, x, y) => spaced(s, x, y) && !siteBlocked(s, nat, i) && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y)) : -1;
+  if (i >= 0) return i;
+  return ringSearch(s, nat.cx, nat.cy, want === "house" ? 4 : 5, terrain ? 26 : 16, (i, x, y) => x % 3 === 0 && y % 3 === 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]) && !siteBlocked(s, nat, i) && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
+}
 function buildJob(s, p, nat, forced) {
   const n = s.world.n;
-  let sites = liveSites(s, nat);
-  if (!sites.length && nat.autoBuild && nat.pop >= nat.popCap - (PATHS[nat.id].noBirth ? 6 : 2) && nat.wood >= BUILD.house.wood && nat.gold >= BUILD.house.gold) {      // เงาต้องมีบ้านว่างไว้รับเงาที่สกัดมา
-    const i = hasZone(nat, 1) ? zoneSpot(s, nat, 1, (i, x, y) => spaced(s, x, y) && inTerritory(s, nat, x, y))      // มีเขตบ้าน: สร้างในเขตเท่านั้น
-      : ringSearch(s, nat.cx, nat.cy, 4, 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0);
+  if (!forced && prioOf(nat, "build") < 0) return false;          // ก่อสร้าง: หยุด (คนที่สั่งงานก่อสร้างรายคนยังทำต่อ)
+  let sites = liveSites(s, nat), wishWait = !!nat.broke;          // คลังถังแตก: ระบบไม่วางไซต์ใหม่เอง ยกเว้นบ้านกับบ่อน้ำ (treasury.js)
+  // ผู้เล่นสั่งสร้าง: ทำก่อนทุกอย่าง (แม้ผู้เล่นออนไลน์อยู่ ขอแค่เปิดสร้างเอง) · ของยังไม่พอ = เก็บของไว้ให้ ไม่ใช้สร้างของไม่จำเป็นก่อน
+  if (!sites.length && !wishWait && nat.autoBuild && nat.bflag && !(nat.wishNo > s.t)) for (const k in nat.bflag) {
+    const d = BUILD[k]; if (nat.bflag[k] !== 1 || !wishable(k) || (k === "shipyard" && !hasPort(s, nat))) continue;
+    if ((d.rank && rulerRank(nat) < d.rank) || (d.tech && !knows(nat, d.tech))) continue;
+    if (lacks(nat, d)) { wishWait = true; break; }
+    const i = autoSpot(s, nat, k);
+    if (i < 0) { nat.wishNo = s.t + 20; if (k === "port") { delete nat.bflag[k]; news(s, nat, "quest", "ไม่มีชายฝั่งในเขตแดน สร้างท่าเรือไม่ได้", nat.cx, nat.cy, "สั่งสร้างไม่สำเร็จ", "bad"); } continue; }
+    pay(nat, d); delete nat.bflag[k]; sites = [startSite(s, nat, k, i % n, (i / n) | 0)];
+    break;
+  }
+  if (!sites.length && nat.autoBuild && bflag(nat, "house") >= 0 && !(nat.hsNo > s.t) && nat.pop >= nat.popCap - (PATHS[nat.id].noBirth ? 6 : 2) && nat.wood >= BUILD.house.wood && nat.gold >= BUILD.house.gold) {      // เงาต้องมีบ้านว่างไว้รับเงาที่สกัดมา
+    const i = hasZone(nat, 1) ? zoneSpot(s, nat, 1, (i, x, y) => spaced(s, x, y) && !siteBlocked(s, nat, i) && inTerritory(s, nat, x, y))      // มีเขตบ้าน: สร้างในเขตเท่านั้น
+      : ringSearch(s, nat.cx, nat.cy, 4, 16, (i, x, y) => x % 3 === 0 && y % 3 === 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]) && !siteBlocked(s, nat, i));
     if (i >= 0) { nat.wood -= BUILD.house.wood; nat.gold -= BUILD.house.gold; sites = [startSite(s, nat, "house", i % n, (i / n) | 0)]; }
-    else if (hasZone(nat, 1)) nat.zoneFull = s.t;                                  // เขตบ้านเต็ม: บอกผู้เล่นในหน้าเมือง
+    else { nat.hsNo = s.t + 20; if (hasZone(nat, 1)) nat.zoneFull = s.t; }        // เขตบ้านเต็ม: บอกผู้เล่นในหน้าเมือง · หาที่ไม่เจอ พัก 20 นาทีเกมก่อนหาใหม่ (เดิมทุกคนที่ว่างไล่หาซ้ำทุกนาที)
   }
   // ขาดน้ำและมีเขตบ้าน: ช่างขุดบ่อน้ำในเขตบ้านเอง (ระบบดูแลเมืองก็สร้างตาม nextBuild อยู่แล้ว)
-  if (!sites.length && nat.autoBuild && hasZone(nat, 1) && PATHS[nat.id].eat > 0 && nat.thirsty && nat.wood >= BUILD.well.wood && nat.stone >= BUILD.well.stone && nat.gold >= BUILD.well.gold
+  if (!sites.length && nat.autoBuild && bflag(nat, "well") >= 0 && hasZone(nat, 1) && PATHS[nat.id].eat > 0 && nat.thirsty && nat.wood >= BUILD.well.wood && nat.stone >= BUILD.well.stone && nat.gold >= BUILD.well.gold
     && s.buildings.filter(b => b.nation === nat.id && b.kind === "well" && !b.gone && b.type !== "gone").length < Math.ceil(nat.pop / 20)) {
-    const i = zoneSpot(s, nat, 1, (i, x, y) => spaced(s, x, y) && inTerritory(s, nat, x, y));
+    const i = zoneSpot(s, nat, 1, (i, x, y) => spaced(s, x, y) && !siteBlocked(s, nat, i) && inTerritory(s, nat, x, y));
     if (i >= 0) { nat.wood -= BUILD.well.wood; nat.stone -= BUILD.well.stone; nat.gold -= BUILD.well.gold; sites = [startSite(s, nat, "well", i % n, (i / n) | 0)]; }
   }
   // ประเทศที่ไม่มีผู้เล่นคุม สร้างค่ายประจำสายเองเมื่อพร้อม
-  if (!sites.length && nat.autoBuild && steward(nat) && nat.pop >= 10 && nat.wood >= BUILD.camp.wood + 20 && nat.gold >= BUILD.camp.gold && !s.buildings.some(b => b.nation === nat.id && (b.type === "camp" || b.kind === "camp") && !b.gone)) {
-    const i = ringSearch(s, nat.cx, nat.cy, 5, 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0);
+  if (!sites.length && !wishWait && nat.autoBuild && bflag(nat, "camp") >= 0 && steward(nat) && nat.pop >= 10 && nat.wood >= BUILD.camp.wood + 20 && nat.gold >= BUILD.camp.gold && !s.buildings.some(b => b.nation === nat.id && (b.type === "camp" || b.kind === "camp") && !b.gone)) {
+    const i = ringSearch(s, nat.cx, nat.cy, 5, 16, (i, x, y) => x % 3 === 0 && y % 3 === 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]) && !siteBlocked(s, nat, i));
     if (i >= 0) { nat.wood -= BUILD.camp.wood; nat.gold -= BUILD.camp.gold; sites = [startSite(s, nat, "camp", i % n, (i / n) | 0)]; }
   }
-  if (!sites.length && nat.autoBuild && steward(nat) && nat.pop >= 9) {            // AI ดูแลเมือง: สร้างสิ่งที่จำเป็นถัดไปเอง
-    const want = nextBuild(s, nat), def = want && BUILD[want], keep = nat.player ? 30 : 20;
-    if (def && nat.wood >= def.wood + keep && nat.stone >= (def.stone || 0) && nat.gold >= (def.gold || 0) + (nat.player && def.gold ? 40 : 0)) {
-      const terrain = want === "mine" || want === "port", zone = want === "well" ? 1 : 3;      // เหมืองกับท่าเรือต้องตามภูมิประเทศ วางนอกเขตได้
-      let i = hasZone(nat, zone) && !terrain ? zoneSpot(s, nat, zone, (i, x, y) => spaced(s, x, y) && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y)) : -1;
-      if (i < 0) i = ringSearch(                     // ไม่มีเขตหรือเขตเต็ม: วางแบบเดิม ระบบดูแลเมืองจะได้ไม่ค้าง
-        s, nat.cx, nat.cy, 5, terrain ? 26 : 16, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 === 0 && y % 3 === 0 && !placeRule(s, want, x, y) && inTerritory(s, nat, x, y));
-      if (i >= 0) { nat.wood -= def.wood; nat.stone -= def.stone || 0; nat.gold -= def.gold || 0; sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; }
+  if (!sites.length && !wishWait && nat.autoBuild && !(nat.bjNo > s.t) && steward(nat) && nat.pop >= 9) {            // AI ดูแลเมือง: สร้างสิ่งที่จำเป็นถัดไปเอง (ข้ามชนิดที่ผู้เล่นห้าม)
+    const want = nextBuild(s, nat, k => bflag(nat, k) < 0 || (nat.noSpot && nat.noSpot[k] > s.t)), def = want && BUILD[want], keep = nat.player ? 30 : 20;
+    if (def && ((nat.wood >= def.wood + keep && nat.stone >= (def.stone || 0) && nat.gold >= (def.gold || 0) + (nat.player && def.gold ? 40 : 0)) || aiCanBuy(nat, def))) {     // ไม้/หินไม่พอแต่ทองเหลือเฟือ: ซื้อส่วนที่ขาด
+      const i = autoSpot(s, nat, want);
+      if (i >= 0) { if (lacks(nat, def)) buyShort(nat, def); pay(nat, def); sites = [startSite(s, nat, want, i % n, (i / n) | 0)]; }
       else if (want === "port") nat.noPort = true;   // ไม่มีชายฝั่งในเขตแดน เลิกหา
+      else if (want === "shipyard") nat.noYard = true;
+      else { nat.bjNo = s.t + 20; (nat.noSpot = nat.noSpot || {})[want] = s.t + 2 * CFG.DAY; }   // หาที่วางไม่เจอ: ข้ามชนิดนี้ 2 วัน ไม่ให้ขวางชนิดถัดไป: พัก 20 นาทีเกมก่อนหาใหม่
     }
   }
-  if (!sites.length || (!forced && nat.jc.build >= sites.length * 2)) return false;
+  if (!sites.length || (!forced && nat.jc.build >= sites.length * [1, 2, 4][prioOf(nat, "build")])) return false;      // คนต่อไซต์ตามความสำคัญงานก่อสร้าง
   const site = sites[nat.jc.build % sites.length];
   if (!goTo(s, p, site.y * n + site.x, "go", site.kind === "town" ? 60000 : undefined)) return false;
   setJob(s, p, "build"); p.bld = site.id;
@@ -417,17 +497,37 @@ function buildJob(s, p, nat, forced) {
 }
 function startSite(s, nat, kind, x, y) {
   const b = addBuilding(s, "site", nat.id, x, y);
-  b.kind = kind;
+  b.kind = kind; b.pAt = s.t;
   return b;
+}
+// ไซต์ก่อสร้างที่ไม่คืบเลย STALL_DAYS วัน (เดินไปไม่ถึง ติดน้ำ ติดภูเขา): ยกเลิกแล้วคืนของครึ่งหนึ่ง และห้ามวางช่องนั้นซ้ำ BLOCK_DAYS วัน (แนวคิดจาก gonna5 · treasury.js)
+export const STALL_DAYS = 3;
+function dailySites(s) {
+  const n = s.world.n;
+  for (const nat of s.nations) clearBlocks(s, nat);
+  for (const b of s.buildings) {
+    if (b.type !== "site" || b.kind === "town" || b.kind === "wonder") continue;
+    if (b.pAt === undefined) { b.pAt = s.t; continue; }          // เซฟเก่า: เริ่มนับจากวันนี้
+    if (s.t - b.pAt < STALL_DAYS * CFG.DAY) continue;
+    const nat = s.nations[b.nation], d = BUILD[b.kind]; if (!nat || !d) continue;
+    const r = refundOf(d); nat.wood += r.wood; nat.stone = (nat.stone || 0) + r.stone; nat.gold += r.gold;
+    b.type = "gone"; b.gone = true; s.bgrid[b.y * n + b.x] = -1; blockSite(s, nat, b.y * n + b.x);
+    if (nat.player) news(s, nat, "quest", `ไซต์${d.name}ไม่มีใครสร้างได้ ${STALL_DAYS} วัน (อาจเดินไปไม่ถึง) ยกเลิกแล้วคืนของครึ่งหนึ่ง: ไม้ ${r.wood}${r.stone ? ` หิน ${r.stone}` : ""}${r.gold ? ` ทอง ${r.gold}` : ""} · ห้ามวางช่องนี้ซ้ำ ${BLOCK_DAYS} วัน`, b.x, b.y, "ยกเลิกไซต์ค้าง", "bad");
+  }
 }
 
 function farmJob(s, p, nat, season) {
   const n = s.world.n;
   if (SEASONS[season].farm <= 0) return false;
   let farm = s.buildings.find(b => b.nation === nat.id && b.type === "farm" && !b.worker && !b.broken);
-  if (!farm && nat.autoBuild && nat.wood >= BUILD.farm.wood && nat.gold >= BUILD.farm.gold) {
-    const i = hasZone(nat, 2) ? zoneSpot(s, nat, 2, (i, x, y) => inTerritory(s, nat, x, y))                    // มีเขตไร่: ปลูกในเขตเท่านั้น
-      : ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) => buildable(s.world.tile[i]) && s.bgrid[i] < 0 && x % 3 !== 0 && y % 3 !== 0);
+  if (!farm && nat.autoBuild && bflag(nat, "farm") >= 0 && nat.wood >= BUILD.farm.wood && nat.gold >= BUILD.farm.gold) {
+    const free = (i, x, y) => x % 3 !== 0 && y % 3 !== 0 && s.bgrid[i] < 0 && buildable(s.world.tile[i]);
+    const nextTo = i => { for (const d of [1, -1, n, -n, 2, -2, 2 * n, -2 * n]) { const q = s.bgrid[i + d]; if (q >= 0 && s.buildings[q].type === "farm" && s.buildings[q].nation === nat.id) return true; } return false; };
+    let i = hasZone(nat, 2) ? zoneSpot(s, nat, 2, (i, x, y) => inTerritory(s, nat, x, y)) : -1;                // มีเขตไร่: ปลูกในเขตเท่านั้น
+    if (!hasZone(nat, 2)) {                          // ไม่มีเขตไร่: ต่อแปลงเดิมให้เป็นแถว (ข้ามถนนได้ 1 ช่อง) ไม่มีแปลงติดกันค่อยเปิดแปลงใหม่ใกล้เมือง
+      i = ringSearch(s, nat.cx, nat.cy, 5, 18, (i, x, y) => free(i, x, y) && nextTo(i));
+      if (i < 0) i = ringSearch(s, nat.cx, nat.cy, 5, 18, free);
+    }
     if (i >= 0) { nat.wood -= BUILD.farm.wood; nat.gold -= BUILD.farm.gold; farm = addBuilding(s, "farm", nat.id, i % n, (i / n) | 0); }
     else if (hasZone(nat, 2)) nat.farmFull = s.t;                                  // เขตไร่เต็ม: บอกผู้เล่นในหน้าเมือง
   }
@@ -435,26 +535,44 @@ function farmJob(s, p, nat, season) {
   setJob(s, p, "farm"); p.bld = farm.id; farm.worker = p.id;
   return true;
 }
-function foodJob(s, p, nat, season) { if (!farmJob(s, p, nat, season)) forageJob(s, p); }
+function foodJob(s, p, nat, season) { return farmJob(s, p, nat, season) || forageJob(s, p); }
 
 function forageJob(s, p) {
   // เก็บของป่า ถ้าไม่มีป่าให้จับปลาริมหาด ถ้าไม่มีอีกให้หาของกินตามทุ่ง
   if (gather(s, p, "forage", 40, T.FOREST, 1) || gather(s, p, "forage", 40, T.BEACH, 0.8)
-    || gather(s, p, "forage", 8, T.GRASS, 0.4)) return;
-  p.wait = 60;
+    || gather(s, p, "forage", 8, T.GRASS, 0.4)) return true;
+  p.wait = 60; return false;
 }
 
+// ป่าเหลือน้อย: ให้คนปลูกป่าได้ถึง plantShare ของผู้ใหญ่ (อย่างน้อย 1 คน)
+const wantPlant = (nat, adults) => nat.woodsLow && (nat.jc.plant || 0) < Math.max(1, Math.floor(adults * FOREST.plantShare));
+// คนปลูกป่า: ไปปลูกต้นกล้าแถวนอกเขตแดน (forest.js) · หาที่ไม่เจอพัก 2 ชั่วโมงเกม
+function plantJob(s, p, nat) {
+  if (nat.plantNo > s.t) return false;
+  const i = plantSpot(s, nat, (s, x, y, a, b, f) => ringSearch(s, x, y, a, b, (i, tx, ty) => f(i, tx, ty) && !taken(s, i, p)));      // ข้ามช่องที่คนอื่นจองปลูกแล้ว
+  if (i < 0) { nat.plantNo = s.t + 120; return false; }
+  if (!goTo(s, p, i, "go")) return false;
+  setJob(s, p, "plant"); p.target = i; reserve(s, p, i);
+  return true;
+}
+// เก็บหินตามทุ่ง: งานยามว่างเมื่ออาหารกับไม้พอแล้วแต่หินยังน้อย (เดิมทุกคนเดินเล่น ทั้งที่เมืองขาดหินสร้างอาคาร)
+// ได้น้อยกว่าเหมืองหินมาก (2 ก้อนต่อรอบ 2 ชั่วโมง) ทำได้ไม่เกิน 1 ใน 4 ของผู้ใหญ่ และหยุดเมื่อหินถึงเป้า
+export const ROCK = { work: 120, amt: 2, share: 0.25, base: 80, perPop: 2, max: 400 };
+const wantRock = nat => (nat.stone || 0) < Math.min(ROCK.max, ROCK.base + nat.pop * ROCK.perPop) && (nat.jc.rock || 0) < Math.max(1, Math.floor(Math.max(1, nat.adults) * ROCK.share)) && prioOf(nat, "build") > PRIO_STOP;
+function rockJob(s, p) {
+  return gather(s, p, "rock", 14, T.GRASS, 1, 4) || gather(s, p, "rock", 14, T.DESERT, 1, 4) || gather(s, p, "rock", 14, T.TUNDRA, 1, 4) || gather(s, p, "rock", 14, T.BEACH, 1, 4);
+}
 function woodJob(s, p) {
   // ตัดไม้ในป่า ถ้าไม่มีป่าให้เก็บกิ่งไม้และไม้พุ่มตามทุ่งหรือทะเลทราย ได้น้อยกว่า
   if (gather(s, p, "wood", 40, T.FOREST, 1) || gather(s, p, "wood", 90, T.FOREST, 1, 40, 30000) || gather(s, p, "wood", 8, T.GRASS, 0.4)
-    || gather(s, p, "wood", 8, T.DESERT, 0.4)) return;
-  p.wait = 60;
+    || gather(s, p, "wood", 8, T.DESERT, 0.4)) return true;
+  p.wait = 60; return false;
 }
 
 function gather(s, p, job, radius, kind, rate, minR = 1, cap) {
-  const i = ringSearch(s, Math.floor(p.x), Math.floor(p.y), minR, radius, i => s.world.tile[i] === kind && s.bgrid[i] < 0);
+  const i = ringSearch(s, Math.floor(p.x), Math.floor(p.y), minR, radius, i => s.world.tile[i] === kind && s.bgrid[i] < 0 && !taken(s, i, p));      // ข้ามช่องที่คนอื่นจองแล้ว (reserve.js)
   if (i < 0 || !goTo(s, p, i, "go", cap)) return false;
-  setJob(s, p, job); p.rate = rate;
+  setJob(s, p, job); p.rate = rate; reserve(s, p, i);
   return true;
 }
 
@@ -462,6 +580,7 @@ function gather(s, p, job, radius, kind, rate, minR = 1, cap) {
 // สายน้ำแข็งปลูกพืชหน้าหนาวได้ครึ่งหนึ่ง
 const farmFactor = (nat, season) => (nat.id === 4 ? Math.max(0.5, SEASONS[season].farm) : SEASONS[season].farm);
 function finishWork(s, p, season) {
+  if ((p.job === "herd" || p.job === "hunt") && faunaDone(s, API, p)) return;      // คล้องสัตว์ได้แล้ว กำลังจูงกลับคอก (ยังนับเป็นคนต้อน)
   if (p.job === "farm") {
     const b = s.buildings[p.bld];
     const nat = s.nations[p.nation], ice = nat.id === 4;
@@ -476,6 +595,10 @@ function finishWork(s, p, season) {
     p.carry = { kind: "food", amt: Math.max(1, Math.round(CFG.FORAGE_YIELD * p.rate * sf * PATHS[p.nation].forage)) };
   } else if (p.job === "post") {
     const b = s.buildings[p.bld]; if (b && b.worker === p.id) b.worker = 0; p.bld = -1;
+  } else if (p.job === "plant") {
+    plant(s, p.target);
+  } else if (p.job === "rock") {
+    p.carry = { kind: "stone", amt: ROCK.amt };
   } else if (p.job === "wood") {
     const i = p.target, n = s.world.n, dt = dropTile(s, p), far = hyp(p.x - dt % n - 0.5, p.y - ((dt / n) | 0) - 0.5);
     const total = (p.acc | 0) + Math.max(1, Math.round(CFG.WOOD_YIELD * p.rate));
@@ -494,7 +617,7 @@ export function slay(s, id, cause) { const p = s.people.find(q => q.id === id); 
 function kill(s, p, cause) {
   if (!p.alive) return;
   releaseWork(s, p);
-  p.alive = false; p.cause = cause;
+  p.alive = false; p.cause = cause; if (!p.undead) awayCount(s.nations[p.nation], "died");
   const nat = s.nations[p.nation];
   if (p.spouse) { const sp = s.people.find(q => q.id === p.spouse); if (sp) sp.spouse = 0; }
   if (p.undead) return;
@@ -515,6 +638,7 @@ function workRate(s, p, season) {
 }
 function stepPerson(s, p, c, night) {
   const nat = s.nations[p.nation], n = s.world.n;
+  if (p.sea) return;                               // ลูกเรือกลางทะเล: กินเสบียงบนเรือ ไม่ทำงานบนบก (naval.js)
   const years = ageYears(s, p), child = years < CFG.ADULT_AGE;
 
   if (p.undead) { if (p.expire <= s.t) return kill(s, p, "สลายเป็นฝุ่น"); }
@@ -539,8 +663,9 @@ function stepPerson(s, p, c, night) {
     releaseWork(s, p); if (!goTo(s, p, p.post, "ordered", 60000)) { p.post = -1; p.state = "idle"; }
   }
   if (p.state === "ordered") { if (follow(s, p, 1.8)) { p.state = "idle"; p.wait = 180; } return; }      // รีบเดินตามคำสั่ง ถึงแล้วยืนเฝ้า 3 ชั่วโมง
+  if (p.state === "fire") return stepFirefighter(s, API, p);      // ช่วยดับไฟ (fire.js) มาก่อนหนีและเข้านอน
   if (p.state === "flee") { if (follow(s, p, 1.5)) { p.state = "idle"; p.wait = 40; } return; }
-  if (!p.cls && !p.undead && s.beasts.length && (s.t + p.id) % 6 === 0 && p.state !== "sleep" && flee(s, p, nat)) return;      // ชาวบ้านธรรมดาเจอสัตว์ประหลาดเข้าใกล้ วิ่งกลับเข้าเมือง
+  if (!p.cls && !p.undead && !brave(p) && s.beasts.length && (s.t + p.id) % 6 === 0 && p.state !== "sleep" && flee(s, p, nat)) return;      // ชาวบ้านธรรมดาเจอสัตว์ประหลาดเข้าใกล้ วิ่งกลับเข้าเมือง
   const routine = !p.undead && !PATHS[p.nation].sleepless, hr = c.hour;
   if (p.state === "sleep") { if (!night && (hr > 5 || c.minute >= (p.id % 4) * 15)) p.state = "idle"; return; }   // ตื่นไม่พร้อมกัน
   if (night && p.state !== "gohome" && routine) {
@@ -593,9 +718,9 @@ function stepPerson(s, p, c, night) {
       if (p.job === "build") {
         const b = s.buildings[p.bld];
         if (!b || b.type !== "site") { releaseWork(s, p); p.state = "idle"; break; }
-        b.progress += TRAITS[p.trait].work * workRate(s, p, c.season) * (PATHS[p.nation].build || 1);
+        b.progress += traitWork(p, "build") * workRate(s, p, c.season) * (PATHS[p.nation].build || 1); b.pAt = s.t;
         if (b.progress >= BUILD[b.kind].work) {
-          b.type = b.kind; b.progress = 0;
+          b.type = b.kind; b.progress = 0; awayCount(nat, "built");
           if (b.kind === "town") { b.type = "store"; b.town = true; }      // เมืองรองทำหน้าที่โกดังด้วย และขยายเขตแดนกว้างกว่า
           if (b.kind === "house") recountCap(s, nat);
           if (b.kind === "wonder") win(s, API, nat, "สร้างมหาวิหารสำเร็จ");
@@ -604,13 +729,16 @@ function stepPerson(s, p, c, night) {
           releaseWork(s, p); p.state = "idle";
         }
       } else {
+        if (p.job === "ship") { if (!shipWork(s, p, traitWork(p, "build") * workRate(s, p, c.season), API)) { releaseWork(s, p); p.state = "idle"; } break; }
         if (p.job === "post") { const b = s.buildings[p.bld]; if (!b || !POSTS[b.type] || b.worker !== p.id || b.broken) { releaseWork(s, p); p.state = "idle"; break; } b.on = s.t; }
-        p.workLeft -= TRAITS[p.trait].work * workRate(s, p, c.season);
+        p.workLeft -= traitWork(p, p.job) * workRate(s, p, c.season);
         if (p.workLeft <= 0) finishWork(s, p, c.season);
       }
       break;
     case "return":
+      if (p.ani) leadStep(s, p);
       if (follow(s, p)) {
+        if (p.ani) { penArrive(s, API, p); setJob(s, p, null); }
         if (p.carry) { nat[p.carry.kind] += p.carry.amt; p.carry = null; }
         p.state = "idle";
       }
@@ -618,7 +746,7 @@ function stepPerson(s, p, c, night) {
   }
 }
 function workTime(job) {
-  return job === "farm" ? CFG.FARM_SESSION : job === "forage" ? CFG.FORAGE_WORK : job === "wood" ? CFG.WOOD_WORK : job === "post" ? 240 : 0;
+  return job === "farm" ? CFG.FARM_SESSION : job === "forage" ? CFG.FORAGE_WORK : job === "wood" ? CFG.WOOD_WORK : job === "post" ? 240 : job === "plant" ? FOREST.plantWork : job === "rock" ? ROCK.work : job === "herd" ? FAUNA.catchWork : job === "hunt" ? FAUNA.huntWork : 0;
 }
 
 /* ---------- งานรายวัน ---------- */
@@ -640,7 +768,7 @@ function daily(s) {
       if (w.sex !== "F" || !adult(w)) continue;
       if (w.pregnantUntil && w.pregnantUntil <= s.t) {
         w.pregnantUntil = 0;
-        const baby = addPerson(s, nat.id, w.x, w.y, rand(s) < 0.5 ? "M" : "F", s.t, w.id, w.spouse);
+        const baby = addPerson(s, nat.id, w.x, w.y, rand(s) < 0.5 ? "M" : "F", s.t, w.id, w.spouse); awayCount(nat, "born");
         { const fa = w.spouse ? s.people.find(q => q.id === w.spouse) : null; baby.hr = inheritRank(baby.id, hRank(w), fa ? hRank(fa) : undefined, rand(s)); }      // สืบทอดแรงค์ฮันเตอร์จากพ่อแม่
         nat.births++; pop++;
         logEvent(s, nat.id, `${w.name} ให้กำเนิด ${baby.name}`);
@@ -655,14 +783,16 @@ function daily(s) {
       }
     }
   }
-  dailyEconomy(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); assignHomes(s);
+  dailySites(s); dailyWall(s, API, startSite, mendB); dailyFauna(s, API); dailyArmy(s, API); dailyEconomy(s, API); dailyClimate(s, API); dailyPaths(s); dailyForest(s, API); dailyFire(s, API); dailySociety(s, API); dailyRealm(s, API); dailyFrontier(s, API); dailyTowns(s); dailyWorks(s, API); dailyCorps(s, API); dailyRegion(s, API); dailyPeril(s, API); dailyGrand(s, API); dailySiege(s, API); dailyCivic(s, API); dailySaga(s, API); dailyBrain(s, API); dailyRoads(s, API); dailyNavy(s); assignHomes(s);
   dailyRequests(s, API);                         // คำขอชาวเมือง: ต้องหลังจัดบ้าน คนที่เพิ่งได้บ้านจึงไม่ถูกนับว่าไม่มีบ้าน
   rollEvents(s, API, clock(s.t).year);
   s.people = s.people.filter(p => p.alive);
+  // ภูเขาที่ถูกลำแสงมังกรทลาย: ครึ่งหนึ่งงอกคืนเมื่อถึงเวลา (ถ้าไม่มีอาคารทับ)
+  if (s.realm && s.realm.mtBack && s.realm.mtBack.length) s.realm.mtBack = s.realm.mtBack.filter(([i, t0, due]) => { if (due > s.t) return true; if (s.bgrid[i] < 0 && (tile[i] === T.GRASS || tile[i] === T.FOREST)) { tile[i] = t0; s.dirty.push(i); } return false; });
   // ป่างอกคืนช้า ๆ ข้างป่าเดิม
-  for (let k = 0; k < 300; k++) {
+  for (let k = 0, K = Math.round(300 * n * n / (1176 * 1176)); k < K; k++) {      // สุ่มตามพื้นที่แผนที่ (เดิม 300 ที่ 1176) ป่าโตเท่าเดิมต่อพื้นที่
     const x = 1 + Math.floor(rand(s) * (n - 2)), y = 1 + Math.floor(rand(s) * (n - 2)), i = y * n + x;
-    if (tile[i] !== T.GRASS || s.bgrid[i] >= 0 || s.world.moist[i] <= 0.5) continue;
+    if (tile[i] !== T.GRASS || s.bgrid[i] >= 0 || !(s.world.land[i] & 4)) continue;
     if (tile[i - 1] === T.FOREST || tile[i + 1] === T.FOREST || tile[i - n] === T.FOREST || tile[i + n] === T.FOREST) {
       tile[i] = T.FOREST; s.forestHp[i] = CFG.FOREST_HP; s.dirty.push(i);
     }
@@ -684,7 +814,7 @@ function stepCamps(s) {
     if (b.progress >= u.every) { b.progress = 0; nat.troops++; nat.gold -= hire; logEvent(s, nat.id, `${u.building}ผลิต${u.name}เพิ่ม 1 (รวม ${nat.troops})`); }
   }
 }
-const API = { command: (s, cmd) => command(s, cmd), inTerritory, wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, attack: (s, a, b) => command(s, { type: "attack", nation: a, target: b }) };
+const API = { command: (s, cmd) => command(s, cmd), setJob, inTerritory, wound: woundP, spawnBeasts, maxHp: bldMax, news, addPerson, rand, kill, logEvent, ageYears, ringSearch, goTo, follow, release: releaseWork, reset: resetSeason, wreck: (s, nat, b) => wreck(s, API, nat, b), landTroops, attack: (s, a, b) => seaAttack(s, a, b, API) || command(s, { type: "attack", nation: a, target: b }) };
 // เริ่มฤดูกาลใหม่: ทุกประเทศกลับไปเริ่มต้นพร้อมกัน เวลาเดินต่อ ผู้เล่นยังครองประเทศเดิม ทำเนียบผู้ชนะยังอยู่
 function resetSeason(s) {
   const w = s.world, R0 = s.realm, flags = s.nations.map(q => [q.player, q.online, q.plv || 0]), gens = s.nations.map(q => q.gen), dirty = s.dirty, events = s.events;
@@ -707,7 +837,12 @@ export function step(s) {
   if (s.t % 30 === 0) for (const nat of s.nations) refreshStats(s, nat);
   if (s.beasts.length) stepBeasts(s, API);
   stepCwar(s, API);
-  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepHunters(s, API); stepGrand(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
+  stepFires(s, API); if (s.t % 60 === 30) hourlyFire(s, API);
+  if (s.t % PLAGUE.every === 15) stepPlague(s, API);
+  if (s.t % NAVAL.every === 0) stepNavy(s, API);     // เรือ (naval.js)      // โรคระบาดรายคน (plague.js)
+  if (s.t % 20 === 0) stepFauna(s);
+  if (s.t % 30 === 0) stepArmy(s);
+  if (s.t % 60 === 0) { stepCamps(s); stepEconomy(s, API); stepSociety(s, API); stepRealm(s, API); stepFrontier(s, API); ambush(s, API); stepSaga(s, API); stepCorps(s, API); stepPeril(s, API); stepMeteor(s, API); stepHunters(s, API); stepGrand(s, API); stepCivic(s, API); stepParty(s); stepRequests(s, API); if (s.realm.fresh) migrants(s); }
   if (s.t % DAY === 0) daily(s);
 }
 
@@ -736,16 +871,17 @@ export function command(s, cmd) {
         if (d < 30 || d > 90) return fail("เมืองรองต้องห่างเมืองหลวง 30 ถึง 90 ช่อง");
         if (s.nations.some(o => o.id !== nat.id && inTerritory(s, o, x, y))) return fail("อยู่ในเขตแดนของประเทศอื่น");
       } else if (!inTerritory(s, nat, x, y)) return fail("อยู่นอกเขตแดน");
-      if (nat.wood < def.wood) return fail(`ไม้ไม่พอ ต้องใช้ ${def.wood} (มี ${Math.floor(nat.wood)}) · ตั้งคนไปตัดไม้เพิ่มในหน้าเมือง`);
-      if (def.stone && nat.stone < def.stone) return fail(`หินไม่พอ ต้องใช้ ${def.stone} (มี ${Math.floor(nat.stone || 0)}) · สร้างเหมืองหินแล้วตั้งคนประจำ`);
-      if (def.gold && nat.gold < def.gold) return fail(`ทองไม่พอ ต้องใช้ ${def.gold} (มี ${Math.floor(nat.gold || 0)})`);
+      { const e = payBlock(nat, def, cmd.buy); if (e) return fail(e); }      // cmd.buy: ยอมจ่ายทองซื้อไม้/หินที่ขาด (treasury.js)
+      if (siteBlocked(s, nat, i)) return fail(`ช่องนี้เพิ่งยกเลิกไซต์ค้าง (ช่างเดินไปไม่ถึง) วางซ้ำได้อีกใน ${Math.ceil((nat.siteBlock[i] - s.t) / DAY)} วัน`);
       if (def.rank && rulerRank(nat) < def.rank) return fail(rankNeed(def.rank));
       if (def.tech && !knows(nat, def.tech)) return fail(`ต้องค้นคว้า "${TECH[def.tech].name}" ก่อน`);
       if (cmd.kind !== "farm" && !def.fence) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {      // อาคารใหญ่ต้องเว้นระยะ ไม่อย่างนั้นภาพซ้อนกัน
         const q = s.bgrid[(y + dy) * n + x + dx]; if (q >= 0 && s.buildings[q].type !== "farm" && !(BUILD[s.buildings[q].kind] || {}).fence) return fail("ชิดสิ่งก่อสร้างอื่นเกินไป เว้นอย่างน้อย 1 ช่อง");
       }
+      if (cmd.kind === "shipyard" && !hasPort(s, nat)) return fail("ต้องมีท่าเรือที่สร้างเสร็จแล้วก่อน");
       if ((cmd.kind === "market" || cmd.kind === "wall" || cmd.kind === "wonder") && s.buildings.some(b => b.nation === nat.id && b.kind === cmd.kind && b.type !== "gone")) return fail(`มี${def.name}อยู่แล้ว`);
       const rule = placeRule(s, cmd.kind, x, y); if (rule) return fail(rule);
+      if (cmd.buy) buyShort(nat, def);
       nat.wood -= def.wood; nat.stone -= def.stone || 0; nat.gold -= def.gold || 0;
       startSite(s, nat, cmd.kind, x, y);
       return { ok: true };
@@ -770,6 +906,17 @@ export function command(s, cmd) {
     case "policy":
       if (cmd.policy !== undefined) { if (!POLICIES[cmd.policy]) return fail("ไม่รู้จักนโยบายนี้"); nat.policy = cmd.policy; }
       if (cmd.autoBuild !== undefined) nat.autoBuild = !!cmd.autoBuild;
+      if (cmd.wallAuto !== undefined) nat.wallAuto = !!cmd.wallAuto;       // กำแพงเมืองอัตโนมัติ (wall.js)
+      if (cmd.roadAuto !== undefined) nat.roadAuto = !!cmd.roadAuto;       // ถนนอัตโนมัติ (airoads.js)
+      if (cmd.pk !== undefined) {                      // ความสำคัญกลุ่มงาน
+        const v = Number(cmd.pv); if (!Object.hasOwn(PRIO_GROUPS, cmd.pk) || ![PRIO_STOP, 0, 1, 2].includes(v)) return fail("เลือกกลุ่มงานหรือระดับไม่ถูกต้อง");
+        nat.prio ||= {}; if (v === 1) delete nat.prio[cmd.pk]; else nat.prio[cmd.pk] = v;
+      }
+      if (cmd.bkind !== undefined) {                   // ธงสั่งสร้าง/ห้ามสร้างต่อชนิดอาคาร
+        const f = Number(cmd.bflag); if (!BUILD[cmd.bkind] || ![-1, 0, 1].includes(f)) return fail("เลือกอาคารหรือธงไม่ถูกต้อง");
+        if (f === 1 && !wishable(cmd.bkind)) return fail("อาคารนี้สั่งให้ระบบสร้างเองไม่ได้ ต้องวางเอง");
+        nat.bflag ||= {}; if (f) nat.bflag[cmd.bkind] = f; else delete nat.bflag[cmd.bkind];
+      }
       if (cmd.ai !== undefined) nat.ai = Math.max(0, Math.min(2, Math.floor(Number(cmd.ai) || 0)));
       return { ok: true };
     case "job": {
@@ -792,10 +939,11 @@ export function command(s, cmd) {
     }
     case "join":                                     // ผู้เล่นเข้าปกครองประเทศ / ออนไลน์-ออฟไลน์
       nat.player = true; nat.online = cmd.online !== false;
+      if (nat.online) comeBack(s, nat); else goAway(s, nat);      // รายงานตอนกลับมา (away.js)
       if (nat.dormant) awaken(s, nat);
       return { ok: true };
     case "leave":                                    // ผู้เล่นสละประเทศ (ไปเลือกสายอื่น): ประเทศกลับไปปกครองตัวเอง
-      nat.player = false; nat.online = false;
+      nat.player = false; nat.online = false; delete nat.away; delete nat.awayRep;
       for (const q of s.people) if (q.nation === nat.id && q.controlled) q.controlled = false;
       return { ok: true };
     case "comeback": {                               // ของชดเชยผู้เล่นเก่าหลังโลกถูกรีเซ็ต: หน่วยพิเศษ 3 และเสบียงตั้งตัว
@@ -813,7 +961,7 @@ export function command(s, cmd) {
       if (s.beasts.some(b => b.from === nat.id)) return fail("กองทัพชุดก่อนยังไม่กลับมา");
       const xs = takeUnits(nat, count), r = sendTroops(s, API, nat, tgt, count, xs);
       if (r !== true) { nat.units.push(...xs); nat.units.sort((a, b) => b - a); return fail(r); }
-      nat.troops -= count; relate(s, nat.id, tgt.id, -40);
+      nat.troops -= count; relate(s, nat.id, tgt.id, -40, "ยกทัพมาตี");
       return { ok: true };
     }
     case "curse": {                                  // ก่อเหตุประจำสายใส่ประเทศอื่น
@@ -824,7 +972,7 @@ export function command(s, cmd) {
       if (nat.curseAt > s.t) return fail(`ยังก่อเหตุไม่ได้ ต้องรออีก ${Math.ceil((nat.curseAt - s.t) / 60)} ชั่วโมงในเกม`);
       const r = castCurse(s, API, nat, tgt);
       if (r !== true) return fail(r);
-      nat.curseAt = s.t + CURSE_COOLDOWN; relate(s, nat.id, tgt.id, -25);
+      nat.curseAt = s.t + CURSE_COOLDOWN; relate(s, nat.id, tgt.id, -25, "ก่อเหตุร้ายใส่");
       return { ok: true };
     }
     case "newHero": {                               // ไม่เหลือผู้ใหญ่ให้เข้าร่าง (ร่างตายหมด): ผู้กล้าคนใหม่เดินทางมาถึงเมือง
@@ -838,6 +986,7 @@ export function command(s, cmd) {
       const p = s.people.find(q => q.id === cmd.person);
       if (!p || !p.alive || p.nation !== nat.id) return fail("ไม่ใช่ประชากรของคุณ");
       if (p.undead) return fail("สิงร่างโครงกระดูกไม่ได้");
+      if (p.sea) return fail("คนนี้เป็นลูกเรืออยู่กลางทะเล");
       if (ageYears(s, p) < CFG.ADULT_AGE) return fail("เด็กยังสิงร่างไม่ได้");
       if (!p.cls) { if (!Object.hasOwn(CLASSES, cmd.cls)) return fail("ต้องเลือกอาชีพก่อน"); p.cls = cmd.cls; p.lvl = 1; p.xp = 0; p.hp = -1; }
       else if (p.recls && typeof cmd.cls === "string" && Object.hasOwn(CLASSES, cmd.cls)) { p.cls = cmd.cls; delete p.recls; }   // อดีตดาบคู่: เลือกสายใหม่ฟรี เลเวลคงเดิม
@@ -867,20 +1016,54 @@ export function command(s, cmd) {
       kill(s, p, "ถูกผู้บุกรุกสังหาร");
       return { ok: true };
     }
-    case "burn":                                     // จักรพรรดิเพลิง/มังกรเผาป่า (ป่าไหม้เป็นทุ่งโล่ง งอกคืนเองช้า ๆ) · มังกรถล่มภูเขาเป็นที่ราบ
+    case "raze": {                                   // ร่างราชันย์มังกร: ลำแสงเพลิงทำลายล้าง · ป่าไหม้ ภูเขาหาย (ครึ่งหนึ่งงอกคืนช้า ๆ) · อาคารประเทศอื่นพังเป็นซากทันที (ซ่อมเสียไม้ RAZE.wood)
+      const h = s.people.find(q => q.nation === nat.id && q.controlled && q.alive);
+      if (!h) return fail("ต้องอยู่ในร่างจักรพรรดิ");
+      if (PATHS[nat.id].id !== "dragon") return fail("เฉพาะเผ่ามังกร");
+      const n = s.world.n, tile = s.world.tile, R = s.realm || (s.realm = {}), back = R.mtBack || (R.mtBack = []);
+      const pts = (Array.isArray(cmd.pts) ? cmd.pts.slice(0, 12) : []).filter(q => Array.isArray(q) && num(q[0]) && num(q[1]) && hyp(q[0] - h.x, q[1] - h.y) <= RAZE.reach);
+      if (!pts.length) return fail("อยู่ไกลเกินไป");
+      let k = 0, ru = 0;
+      for (const [cx, cy, cr] of pts) {
+        const r = Math.max(0.5, Math.min(RAZE.r, num(cr) ? cr : 0));
+        for (let y = Math.max(1, Math.floor(cy - r)); y <= Math.min(n - 2, Math.ceil(cy + r)); y++) for (let x = Math.max(1, Math.floor(cx - r)); x <= Math.min(n - 2, Math.ceil(cx + r)); x++) {
+          const i = y * n + x; if (hyp(x + 0.5 - cx, y + 0.5 - cy) > r || s.bgrid[i] >= 0) continue;
+          const t0 = tile[i]; if (t0 !== T.FOREST && t0 < T.MOUNT) continue;
+          if (t0 >= T.MOUNT && rand(s) < RAZE.back && back.length < RAZE.maxBack) back.push([i, t0, s.t + Math.floor(CFG.DAY * (RAZE.days + rand(s) * RAZE.days))]);   // ภูเขาครึ่งหนึ่งงอกคืน
+          tile[i] = T.GRASS; s.forestHp[i] = CFG.FOREST_HP; s.dirty.push(i); k++;
+          if (k % 3 === 1) s.events.push({ type: t0 === T.FOREST ? "fire" : "crush", x, y });
+        }
+        for (const b of s.buildings) {
+          if (b.nation === nat.id || b.broken || b.gone || b.type === "gone" || b.type === "capital" || hyp(b.x + 0.5 - cx, b.y + 0.5 - cy) >= r + 0.6) continue;
+          const o = s.nations[b.nation]; if (!o) continue;
+          if (b.fire) { const F = s.realm.fires; if (Array.isArray(F)) { const j = F.indexOf(b.id); if (j >= 0) F.splice(j, 1); } delete b.fire; }
+          wreck(s, API, o, b); b.ruin = "dragon"; ru++;
+          news(s, o, "fire", `${fireName(b)}ถูกลำแสงเพลิงของจักรพรรดิ${nat.name}ทลายเป็นซาก! (ซ่อมใช้ไม้ ${RAZE.wood})`, b.x, b.y, "ถูกทลาย", "bad");
+        }
+      }
+      return { ok: true, n: k, ruin: ru };
+    }
+    case "burn":                                     // สกิลที่มีไฟเผาป่า (ป่าไหม้เป็นทุ่งโล่ง งอกคืนเองช้า ๆ) · บ้านไม้ของประเทศอื่นในวงติดไฟ (ไม่ต้องสั่งบุก) (fire.js ลาม ดับ ไหม้วอด) · มังกรถล่มภูเขาเป็นที่ราบ
     case "crush": {
       const h = s.people.find(q => q.nation === nat.id && q.controlled && q.alive);
-      if (!h || !num(cmd.x) || !num(cmd.y)) return fail("ต้องอยู่ในร่างจักรพรรดิ");
-      if (Math.hypot(cmd.x - h.x, cmd.y - h.y) > 16) return fail("อยู่ไกลเกินไป");
-      const burn = cmd.type === "burn", r = Math.max(0.5, Math.min(burn ? 7 : 9.5, num(cmd.r) ? cmd.r : 0)), n = s.world.n, tile = s.world.tile;
-      let k = 0;
-      for (let y = Math.max(1, Math.floor(cmd.y - r)); y <= Math.min(n - 2, Math.ceil(cmd.y + r)); y++) for (let x = Math.max(1, Math.floor(cmd.x - r)); x <= Math.min(n - 2, Math.ceil(cmd.x + r)); x++) {
-        const i = y * n + x; if (Math.hypot(x + 0.5 - cmd.x, y + 0.5 - cmd.y) > r || s.bgrid[i] >= 0) continue;
-        if (burn ? tile[i] !== T.FOREST : tile[i] < T.MOUNT) continue;
-        tile[i] = T.GRASS; s.forestHp[i] = CFG.FOREST_HP; s.dirty.push(i); k++;
-        if (k % 5 === 1) s.events.push({ type: burn ? "fire" : "crush", x, y });
+      if (!h) return fail("ต้องอยู่ในร่างจักรพรรดิ");
+      const burn = cmd.type === "burn", n = s.world.n, tile = s.world.tile;
+      const pts = (burn && Array.isArray(cmd.pts) ? cmd.pts.slice(0, 12) : [[cmd.x, cmd.y, cmd.r]]).filter(q => Array.isArray(q) && num(q[0]) && num(q[1]) && hyp(q[0] - h.x, q[1] - h.y) <= 16);
+      if (!pts.length) return fail("อยู่ไกลเกินไป");
+      let k = 0, lit = 0;
+      for (const [cx, cy, cr] of pts) {
+        const r = Math.max(0.5, Math.min(burn ? 7 : 9.5, num(cr) ? cr : 0));
+        for (let y = Math.max(1, Math.floor(cy - r)); y <= Math.min(n - 2, Math.ceil(cy + r)); y++) for (let x = Math.max(1, Math.floor(cx - r)); x <= Math.min(n - 2, Math.ceil(cx + r)); x++) {
+          const i = y * n + x; if (hyp(x + 0.5 - cx, y + 0.5 - cy) > r || s.bgrid[i] >= 0) continue;
+          if (burn ? tile[i] !== T.FOREST : tile[i] < T.MOUNT) continue;
+          tile[i] = T.GRASS; s.forestHp[i] = CFG.FOREST_HP; s.dirty.push(i); k++;
+          if (!burn ? k % 5 === 1 : k % 2 === 1) s.events.push({ type: burn ? "fire" : "crush", x, y });
+        }
+        if (burn) for (const b of s.buildings) if (b.nation !== nat.id && isFlammable(b) && !b.fire && hyp(b.x + 0.5 - cx, b.y + 0.5 - cy) < r + 0.6 && startFire(s, b)) {
+          lit++; const o = s.nations[b.nation]; if (o) news(s, o, "fire", `${fireName(b)}ถูกเผาโดยจักรพรรดิ${nat.name}!`, b.x, b.y, "ถูกเผา", "bad");
+        }
       }
-      return { ok: true, n: k };
+      return { ok: true, n: k, lit };
     }
     case "heroRally": {                              // รวมพล: ทหารประจำสายออกไปสู้ข้างจักรพรรดิ (จำนวนไม่เกินที่มีในค่าย)
       if (!s.people.some(q => q.nation === nat.id && q.controlled && q.alive)) return fail("ต้องอยู่ในร่างจักรพรรดิ");
@@ -919,7 +1102,7 @@ export function command(s, cmd) {
       return { ok: true };
     }
   }
-  return hunterCommand(s, nat, cmd, API) || runeCommand(s, nat, cmd) || seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || requestCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
+  return armyCommand(s, nat, cmd, API) || meteorCommand(s, nat, cmd, API) || navalCommand(s, nat, cmd, API) || hunterCommand(s, nat, cmd, API) || runeCommand(s, nat, cmd) || seasonCommand(s, nat, cmd) || marketCommand(s, nat, cmd) || cwarCommand(s, nat, cmd, API) || grandCommand(s, nat, cmd, API) || siegeCommand(s, nat, cmd, API) || civicCommand(s, nat, cmd, API) || econCommand(s, nat, cmd, API) || socCommand(s, nat, cmd, API) || realmCommand(s, nat, cmd, API) || warCommand(s, nat, cmd, API) || armCommand(s, nat, cmd) || corpsCommand(s, nat, cmd, API) || regionCommand(s, nat, cmd) || perilCommand(s, nat, cmd, API) || weekCommand(s, nat, cmd, API) || partyCommand(s, nat, cmd, API) || sagaCommand(s, nat, cmd, API) || requestCommand(s, nat, cmd, API) || fail("ไม่รู้จักคำสั่ง");
 }
 const fail = error => ({ ok: false, error });
 const BEAST_EL = { fire: 1, frost: 1, venom: 1, shock: 1, dark: 1 };
@@ -945,7 +1128,7 @@ export function serializeSim(s, orig) {
   const tiles = [], tile = s.world.tile, fh = s.forestHp;
   for (let i = 0; i < tile.length; i++) if (tile[i] !== orig[i] || fh[i] !== CFG.FOREST_HP) tiles.push(i, tile[i], fh[i]);
   return {
-    t: s.t, rng: s.rng, nextId: s.nextId, people: s.people, buildings: s.buildings,
+    n: s.world.n, t: s.t, rng: s.rng, nextId: s.nextId, people: s.people, buildings: s.buildings,
     nations: s.nations.map(n => ({ ...n, capital: n.capital.id })), log: s.log.slice(-60), news: s.news,
     beasts: s.beasts.map(b => ({ ...b, wrapped: false })), tiles,
     market: s.market, offers: s.offers, caravans: s.caravans, nextDeal: s.nextDeal, pacts: s.pacts, proposals: s.proposals, envoys: s.envoys, rel: s.rel, realm: s.realm,
@@ -962,7 +1145,7 @@ export function restoreInto(s, d, base) {
   // (ย้ายบรรทัดลงไปหลังสร้าง nations: โลกที่บันทึกก่อนมีระบบเศรษฐกิจต้องเติมค่าเริ่มต้น)
   s.bgrid.fill(-1);
   for (const b of s.buildings) if (!b.gone && b.type !== "gone") s.bgrid[b.y * n + b.x] = b.id;
-  s.nations = d.nations.map(x => ({ ...x, capital: s.buildings[x.capital] }));
+  s.nations = d.nations.map((x, i) => ({ ...x, name: NATIONS[i] ? NATIONS[i].name : x.name, capital: s.buildings[x.capital] }));   // ชื่อประเทศตามเกมเวอร์ชันปัจจุบัน (เช่น สัตว์ป่า → ปีศาจ)
   if (d.market) { s.market = d.market; s.offers = d.offers; s.caravans = d.caravans; s.nextDeal = d.nextDeal; }
   else initEconomy(s);
   if (d.pacts) { s.pacts = d.pacts; s.proposals = d.proposals; } else initSociety(s);

@@ -1,10 +1,14 @@
 // บ้านเมืองขั้นสูง: ถนน สะพาน เส้นทางการค้า (ทางบกและทางเรือ) · ห่วงโซ่การผลิตและของฟุ่มเฟือย · กฎหมาย · ซากโบราณและของวิเศษ
+import { terr } from "./terr.js";
+import { hyp } from "./dmath.js";
 import { CFG, MAKES } from "./config.js";
 import { T, hash, passable } from "./world.js";
-import { relOf, relate, moodAll } from "./society.js";
+import { relOf, relate } from "./society.js";
 import { regionAt } from "./region.js";
+import { onPath, PATHS_CFG } from "./paths.js";
+import { hasMerchant } from "./naval.js";
 
-const DAY = CFG.DAY, hyp = Math.hypot;
+const DAY = CFG.DAY;
 export function civic(s) {
   const R = s.realm;
   if (!R.civic) {
@@ -61,13 +65,15 @@ export const hasRelic = (nat, k) => !!(nat.relics && nat.relics.includes(k));
 const tech = (nat, k) => !!(nat.tech && nat.tech[k]);           // วิทยาการ (เวทเมืองเดิมย้ายมาเป็นวิทยาการแล้ว)
 export const civicDmg = nat => (law(nat, "conscript") ? 1.1 : 1) * (hasRelic(nat, "blade") ? 1.1 : 1);
 export const civicGuard = (s, nat) => (tech(nat, "warding") ? 0.8 : 1) * (hasRelic(nat, "aegis") ? 0.8 : 1);
-export const civicWalk = (s, p) => (onRoad(s, Math.floor(p.y) * s.world.n + Math.floor(p.x)) ? 1.5 : 1) * (tech(s.nations[p.nation], "swift") ? 1.1 : 1);
+export const civicWalk = (s, p) => { const i = Math.floor(p.y) * s.world.n + Math.floor(p.x); return (onRoad(s, i) ? 1.5 : onPath(s, i) ? PATHS_CFG.speed : 1) * (tech(s.nations[p.nation], "swift") ? 1.1 : 1); };
 // เส้นทางการค้า: ตลาดเปิดได้ 1–3 เส้น ท่าเรือเพิ่มอีก 1 เส้น · สองเมืองที่มีท่าเรือค้าทางเรือได้ ไม่ต้องมีตลาดหรือถนน และได้รายได้เต็มเหมือนมีถนนเชื่อม
 // ตลาดขั้นละ 1 เส้น (มีได้แห่งเดียว รวมได้ไม่เกิน 3) · ท่าเรือ +1
 export const routeMax = (s, nat) => 1 + Math.min(3, s.buildings.reduce((a, b) => a + (b.nation === nat.id && b.type === "market" ? b.lv || 1 : 0), 0)) + (count(s, nat, "port") ? 1 : 0);
 export const seaRoute = (s, a, b) => count(s, a, "port") > 0 && count(s, b, "port") > 0;
 const roadShare = (s, a, b) => { const C = civic(s), n = s.world.n; let k = 0; for (let i = 1; i < 16; i++) { const x = Math.round(a.cx + (b.cx - a.cx) * i / 16), y = Math.round(a.cy + (b.cy - a.cy) * i / 16); let near = false; for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) if (C.roads[(y + dy) * n + x + dx]) { near = true; break; } if (near) k++; } return k / 15; };
-export const routeIncome = (s, a, b) => Math.round((8 + hyp(a.cx - b.cx, a.cy - b.cy) * 38.4 / s.world.n) * (1 + (seaRoute(s, a, b) ? 1 : roadShare(s, a, b))) * (hasRelic(a, "compass") ? 1.5 : 1));
+// ทางเรือ: ได้เต็ม (2 เท่า) เมื่อมีเรือสินค้าวิ่งจริงอย่างน้อย 1 ลำ ไม่มีเรือได้ 1.5 เท่า (naval.js)
+export const SEA_NOSHIP = 0.5;
+export const routeIncome = (s, a, b) => Math.round((8 + hyp(a.cx - b.cx, a.cy - b.cy) * 38.4 / s.world.n) * (1 + (seaRoute(s, a, b) ? (hasMerchant(s, a.id) ? 1 : SEA_NOSHIP) : roadShare(s, a, b))) * (hasRelic(a, "compass") ? 1.5 : 1));
 function giveRelic(s, api, nat, why) {
   const C = civic(s), left = Object.keys(RELICS).filter(k => !C.taken.includes(k)); if (!left.length) return null;
   const k = left[Math.floor(api.rand(s) * left.length)]; C.taken.push(k); (nat.relics || (nat.relics = [])).push(k);
@@ -118,7 +124,7 @@ export function dailyCivic(s, api) {
     if (L("privilege")) { if (nat.ledger) nat.gold = Math.max(0, nat.gold - Math.round((nat.ledger.tax || 0) * 0.1)); if (Math.floor(s.t / DAY) % 3 === 0) nat.renown = (nat.renown || 0) + 1; nat.morale = Math.min(100, (nat.morale === undefined ? 60 : nat.morale) + 1); }
     if (L("granary")) { if (nat.gold >= 6) { nat.gold -= 6; nat.food += 8; } else delete nat.laws.granary; }
     // วิหาร: ราษฎรมีความสุขขึ้น (เดิมให้มานาเมือง)
-    { let tl = 0; for (const b of s.buildings) if (b.nation === nat.id && b.type === "temple" && !b.broken) tl = Math.max(tl, b.lv || 1); if (tl) moodAll(s, nat, tl); }      // วิหาร: ขั้นละ +1 (นับแห่งที่ขั้นสูงสุด)
+    // (ความสุขจากวิหารคิดในสูตรความสุขที่ society.js แล้ว)      // วิหาร: ขั้นละ +1 (นับแห่งที่ขั้นสูงสุด)
     // สมุนไพรหลวง (เดิมคือเวทเยียวยามหาชน): คนป่วยหายเร็ว โรคระบาดสั้นลง
     if (tech(nat, "herbal")) {
       if (nat.plague > s.t) nat.plague = Math.max(s.t, nat.plague - DAY / 2);
@@ -133,7 +139,7 @@ export function dailyCivic(s, api) {
     if (a.dormant || b.dormant || relOf(s, a.id, b.id) < -20) { C.routes.splice(i, 1); api.news(s, a, "merchant", `เส้นทางการค้ากับ${b.name}ถูกตัดขาด`, a.cx, a.cy, "เส้นทางการค้าปิด", "bad"); continue; }
     const g = routeIncome(s, a, b); a.gold += g; b.gold += Math.round(g / 2); if (a.today) a.today.tax += g; if (b.today) b.today.tax += Math.round(g / 2);
     let sold = 0; for (const k of ["jewel", "wine", "cloth"]) while (sold < 3 && a[k] > Math.max(1, Math.ceil(a.pop / 20)) * 2) { a[k]--; a.gold += Math.round(LUX[k].price * 1.5); sold++; }
-    r.last = g; relate(s, a.id, b.id, 0.5);
+    r.last = g; relate(s, a.id, b.id, 0.5, "การค้าทางเรือ");
   }
 }
 
@@ -149,7 +155,7 @@ export function civicCommand(s, nat, cmd, api) {
     case "road": {
       const v = [cmd.x, cmd.y, cmd.x2, cmd.y2]; if (!v.every(Number.isInteger)) return fail("เลือกจุดเริ่มและจุดปลาย");
       const P = roadPlan(s, ...v); if (P.err) return fail(P.err); if (!P.land && !P.water) return fail("ตรงนั้นมีถนนอยู่แล้ว");
-      if (!P.pts.some(([x, y]) => hyp(x - nat.cx, y - nat.cy) <= CFG.TERRITORY + 60 || C.roads[y * n + x])) return fail("ถนนต้องเริ่มใกล้เมืองของเราหรือต่อจากถนนเดิม");
+      if (!P.pts.some(([x, y]) => hyp(x - nat.cx, y - nat.cy) <= terr(nat) + 60 || C.roads[y * n + x])) return fail("ถนนต้องเริ่มใกล้เมืองของเราหรือต่อจากถนนเดิม");
       if (nat.wood < P.wood || nat.stone < P.stone) return fail(`ต้องใช้ไม้ ${P.wood} หิน ${P.stone}`);
       nat.wood -= P.wood; nat.stone -= P.stone;
       for (const [x, y] of P.pts) { const i = y * n + x; C.roads[i] = 1; if (s.world.tile[i] <= T.WATER) { C.bridges.push(i); s.world.tile[i] = T.BEACH; } s.dirty.push(i); }
@@ -160,7 +166,7 @@ export function civicCommand(s, nat, cmd, api) {
       if (!count(s, nat, "market") && !seaRoute(s, nat, tgt)) return fail(count(s, nat, "port") ? "ไม่มีตลาด เปิดได้เฉพาะทางเรือ: ปลายทางต้องมีท่าเรือด้วย" : "ต้องมีตลาด หรือท่าเรือ (ค้าทางเรือ) ก่อน"); if (C.routes.some(r => r.a === nat.id && r.b === tgt.id)) return fail("มีเส้นทางนี้อยู่แล้ว");
       if (C.routes.filter(r => r.a === nat.id).length >= routeMax(s, nat)) return fail(`เปิดได้ ${routeMax(s, nat)} เส้นทาง (เพิ่มตามจำนวนตลาด และท่าเรือเพิ่ม 1)`);
       if (relOf(s, nat.id, tgt.id) < -20) return fail("ความสัมพันธ์แย่เกินกว่าจะค้าขาย");
-      if (nat.gold < 40) return fail("ต้องใช้ทอง 40"); nat.gold -= 40; C.routes.push({ a: nat.id, b: tgt.id, last: 0 }); relate(s, nat.id, tgt.id, 5);
+      if (nat.gold < 40) return fail("ต้องใช้ทอง 40"); nat.gold -= 40; C.routes.push({ a: nat.id, b: tgt.id, last: 0 }); relate(s, nat.id, tgt.id, 5, "เปิดเส้นทางค้า");
       return { ok: true, income: routeIncome(s, nat, tgt), sea: seaRoute(s, nat, tgt) };
     }
     case "routeEnd": { const i = C.routes.findIndex(r => r.a === nat.id && r.b === cmd.target); if (i < 0) return fail("ไม่มีเส้นทางนี้"); C.routes.splice(i, 1); return { ok: true }; }

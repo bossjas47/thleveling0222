@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/dual.test.mjs && node test/weapons.test.mjs && node test/city4.test.mjs && node test/sim.test.mjs && node test/train.test.mjs && node test/ai.test.mjs && node test/book.test.mjs"
+    "test": "node test/ai.test.mjs && node test/body1.test.mjs && node test/book.test.mjs && node test/build2.test.mjs && node test/city4.test.mjs && node test/city5.test.mjs && node test/climate1.test.mjs && node test/paths1.test.mjs && node test/det.test.mjs && node test/dual.test.mjs && node test/event1.test.mjs && node test/fire1.test.mjs && node test/burn1.test.mjs && node test/raze1.test.mjs && node test/away1.test.mjs && node test/forest1.test.mjs && node test/wall1.test.mjs && node test/gate1.test.mjs && node test/gate2.test.mjs && node test/gate3.test.mjs && node test/gate4.test.mjs && node test/hunt1.test.mjs && node test/hunt2.test.mjs && node test/hunt3.test.mjs && node test/post1.test.mjs && node test/prio1.test.mjs && node test/rune1.test.mjs && node test/sig.test.mjs && node test/soldier1.test.mjs && node test/sword7.test.mjs && node test/train.test.mjs && node test/weapons.test.mjs && node test/econ2.test.mjs && node test/plague2.test.mjs && node test/work2.test.mjs && node test/realm2.test.mjs && node test/naval1.test.mjs && node test/naval2.test.mjs && node test/road2.test.mjs && node test/rock1.test.mjs && node test/fauna1.test.mjs && node test/army1.test.mjs && node test/ice2.test.mjs && node test/shadow4.test.mjs && node test/plague3.test.mjs && node test/demon.test.mjs && node test/ways1.test.mjs && node test/meteor1.test.mjs && node test/wbparty1.test.mjs && node test/sim.test.mjs"
   },
   "devDependencies": {
+    "three": "^0.187.0",
     "wrangler": "^4.171.1"
   }
 }

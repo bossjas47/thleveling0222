@@ -5,6 +5,8 @@ import { DurableObject } from "cloudflare:workers";
 import STATIC from "./static.gen.js";
 import { CFG, NATIONS, CLASSES, ANT_AT } from "../src/config.js";
 import { generateWorld } from "../src/world.js";
+import { wsNear, wsById, WS_USE, WS_CD } from "../src/waystone.js";
+import { meteors, MET } from "../src/meteor.js";
 import { RANKS, RANK_MAX, gearUp, cleanFx, offOK } from "../src/gear.js";
 import { legOf } from "../src/legend.js";
 import { MAT_DAY, LOOT_IRON, LOOT_ESS, salvageAll } from "../src/blade.js";
@@ -22,12 +24,13 @@ import { recountCap } from "../src/realm.js";
 
 const TICK_MS = 1000;            // 1 วินาทีจริง = 1 นาทีเกม
 const OFFLINE_SPEED = 2;         // ไม่มีใครออนไลน์ โลกเดินเร็ว 2 เท่า
+const CATCH_CHUNK = CFG.DAY * 2;   // เดินย้อนหลังได้ครั้งละไม่เกิน 2 วันเกม (ที่เหลือ alarm ทำต่อทันที)
 const MAX_CATCHUP = CFG.DAY * 60;   // ตามเวลาย้อนหลังได้มากสุด 60 วันเกมต่อครั้ง
 const ALARM_MS = 5 * 60 * 1000;  // ตอนไม่มีใครอยู่ ตื่นมาเดินโลกทุก 5 นาที
 const IDLE_STOP_MS = 14 * 86400 * 1000;   // ไม่มีใครเข้าเกิน 14 วัน หยุดตื่นเอง (เข้ามาใหม่ก็เดินตามให้)
 const CHUNK = 900000;
-const ALLOWED = new Set(["wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "cwDeclare", "cwPush", "cwHit", "runTaunt", "runHeal", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss", "gateMine", "gateKill", "minerLoss", "hunterXp", "expedition", "huntAuto", "stoneTake", "runeGift", "runeTake",
-  "tax", "smith", "trade", "auto", "feast", "deposit", "loot", "salvage", "make", "zone", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "pathUp", "craft", "cityUp", "reqGive", "assault", "townSpec", "champion", "muster", "arm", "stance", "patrol", "unpatrol", "rally", "post", "mount", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "road", "route", "routeEnd", "sellLux", "law", "expedition", "ruinLoot", "guardSlay", "runMob"]);
+const ALLOWED = new Set(["draft", "raze", "metClaim", "discharge", "volunteer", "shipBuild", "shipAuto", "shipSend", "shipRecall", "shipLand", "shipBombard", "shipGuard", "wkAdd", "wkGive", "wkClaim", "ssClaim", "mkSell", "mkBuy", "mkCancel", "mkTake", "cwDeclare", "cwPush", "cwHit", "runTaunt", "runHeal", "build", "demolish", "repair", "policy", "job", "move", "possess", "newHero", "comeback", "relicSell", "relicBid", "wonder", "mercHire", "release", "curse", "attack", "slay", "beast", "pylon", "burn", "crush", "heroRally", "heroLoss", "gateMine", "gateKill", "minerLoss", "hunterXp", "expedition", "huntAuto", "stoneTake", "runeGift", "runeTake",
+  "tax", "smith", "trade", "auto", "feast", "deposit", "loot", "salvage", "make", "zone", "shop", "offer", "accept", "cancel", "gift", "raise", "train", "pact", "pactBreak", "ally", "withdraw", "upgrade", "study", "appoint", "rebel", "bossAid", "wbParty", "pathUp", "craft", "cityUp", "reqGive", "assault", "townSpec", "champion", "muster", "arm", "stance", "patrol", "unpatrol", "rally", "post", "mount", "rename", "shadeUp", "shadeCall", "auction", "bid", "buyout", "heroRaze", "runOpen", "runJoin", "runHit", "runClear", "runLeave", "claim", "hire", "survey", "sellGems", "gemOut", "hunter", "gateClear", "towerTop", "quarantine", "engine", "ransom", "prisoner", "road", "route", "routeEnd", "sellLux", "law", "expedition", "ruinLoot", "guardSlay", "runMob", "vGift", "vTribute", "vGarrison", "tradePact", "tradeEnd", "demand", "dipAnswer", "denounce"]);
 const num = v => typeof v === "number" && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function pinHash(name, pin) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`seven-realms\n${name}\n${pin}`));
@@ -37,12 +40,15 @@ async function pinHash(name, pin) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === "/api/ver") return new Response(STATIC["/ver"] || "", { headers: { "cache-control": "no-store" } });
     if (url.pathname === "/api/ping") return new Response("ok", { headers: { "cache-control": "no-store" } });
     if (url.pathname === "/api/rs") {             // สถานะห้องแบบย่อ (ฤดูกาล จำนวนผู้เล่น) ระบุด้วยรหัสภายในของห้อง ไม่มีชื่อผู้เล่น
       let id; try { id = env.WORLD.idFromString(String(url.searchParams.get("id") || "")); } catch { return new Response("bad id", { status: 400 }); }
       try { return await env.WORLD.get(id).fetch("https://room/__status"); }
       catch (e) { return Response.json({ stubError: String(e && e.message || e).slice(0, 600), remote: !!(e && e.remote), retryable: !!(e && e.retryable), overloaded: !!(e && e.overloaded) }); }
     }
+    if (url.pathname === "/api/errs") { const room = (url.searchParams.get("room") || "").trim().toLowerCase(); if (!/^[a-z0-9ก-๙_-]{1,24}$/.test(room)) return new Response("bad room", { status: 400 });
+      return env.WORLD.get(env.WORLD.idFromName(room)).fetch("https://room/__errs"); }
     if (url.pathname === "/ws") {
       const room = (url.searchParams.get("room") || "").trim().toLowerCase();
       if (!/^[a-z0-9ก-๙_-]{1,24}$/.test(room)) return new Response("รหัสห้องไม่ถูกต้อง", { status: 400 });
@@ -87,6 +93,7 @@ export class World extends DurableObject {
         this.lastReal = this.lastSeen = Date.now();
         await this.save();
       }
+      world.elev = world.temp = world.moist = null;   // เซิร์ฟเวอร์ไม่ได้วาดพื้น ใช้แค่ world.land (สร้างใน createSim แล้ว) · คืนหน่วยความจำ ~30 MB
     })();
   }
   // แก้ข้อมูลผู้เล่นครั้งเดียวหลังอัปเดต (จดไว้ใน meta.mig ไม่ทำซ้ำ)
@@ -169,15 +176,21 @@ export class World extends DurableObject {
   }
   // เดินโลกตามเวลาจริงที่ผ่านไปตอนไม่มีใครออนไลน์
   catchUp() {
-    const now = Date.now(), ticks = Math.min(MAX_CATCHUP, Math.floor((now - this.lastReal) / TICK_MS * OFFLINE_SPEED));
+    // ทำทีละก้อนไม่เกิน CATCH_CHUNK: โลกใหญ่แล้ว (คนหลายพัน) การเดินย้อนหลังหลายสิบวันในครั้งเดียวกิน CPU เกินเพดานของ Durable Object
+    // ส่วนที่เหลือเก็บไว้ (lastReal ขยับเท่าที่เดินไปจริง) ให้ alarm รอบถัดไปทำต่อ · ค้างเกิน MAX_CATCHUP ทิ้งส่วนเกินเหมือนเดิม
+    // เกตฉุกเฉินเปิดอยู่: เดินความเร็วจริง 1 เท่า (เกตอยู่ 30 นาทีจริง ไม่ใช่ 15 นาทีตอนทุกคนออกจากเกม)
+    const R = this.sim.realm, sp = R && R.peril && R.peril.gates.some(g => g.em) ? 1 : OFFLINE_SPEED;
+    const now = Date.now(), want = Math.min(MAX_CATCHUP, Math.floor((now - this.lastReal) / TICK_MS * sp)), ticks = Math.min(CATCH_CHUNK, want);
     for (let i = 0; i < ticks; i++) this.step1();
-    this.lastReal = now;
-    return ticks;
+    this.lastReal = want > ticks ? now - (want - ticks) * TICK_MS / sp : now;
+    return want - ticks;
   }
 
   async fetch(req) {
-    const path = new URL(req.url).pathname;
+    const U = new URL(req.url), path = U.pathname;
+    if (path === "/ws") this.room = (U.searchParams.get("room") || "").trim().toLowerCase();
     if (path === "/__keep") return this.keepBox(req);
+    if (path === "/__errs") return Response.json(this.errs || []);
     if (path === "/__status") {
       const meta = await this.ctx.storage.get("meta"); if (!meta) return Response.json({ empty: true });
       try { await this.load(); } catch (e) { this.ready = null; return Response.json({ error: String(e && (e.stack || e.message) || e).slice(0, 900), chunks: meta.chunks, n: meta.n, mig: meta.mig || null, lastReal: meta.lastReal }); }
@@ -216,10 +229,17 @@ export class World extends DurableObject {
   }
 
   // ค่าที่เครื่องผู้เล่นรายงานเกี่ยวกับร่างที่สิง: รับเฉพาะตัวเลข อยู่ในช่วงที่เป็นไปได้ เลเวลขึ้นได้ทีละขั้น ตำแหน่งกระโดดไกลไม่ได้
+  // วาร์ปศิลาเดินทาง: ยอมให้ร่างย้ายไกลทันทีเมื่อเดิมยืนที่ศิลา และปลายทางคือศิลาที่บอก (wp) หรือเมืองหลวงตัวเอง (wp 0) · พักตามศิลา
+  wsJump(h, p, c, now) {
+    if (!Number.isInteger(h.wp) || now - (c.wsAt || 0) < (WS_CD - 3) * 1000 || !wsNear(this.sim.world, p.x, p.y, WS_USE + 2)) return false;
+    const N = this.sim.nations[p.nation], st = h.wp ? wsById(this.sim.world, h.wp) : N && { x: N.cx, y: N.cy + 2 };
+    if (!st || Math.hypot(h.x - st.x - 0.5, h.y - st.y - 0.5) > 4) return false;
+    c.wsAt = now; return true;
+  }
   cleanHero(h, p, c) {
     const o = {}, now = Date.now();
     if (num(h.x) && num(h.y)) {                      // กระโดดไกลเกินจริงถูกทิ้ง (ยอมตามเมื่อค้างเกิน 2 วินาที กันร่างค้างหลังเน็ตสะดุด)
-      if (Math.abs(h.x - p.x) + Math.abs(h.y - p.y) < 14 || (c.miss = (c.miss || 0) + 1) > 20) { o.x = h.x; o.y = h.y; c.miss = 0; }
+      if (Math.abs(h.x - p.x) + Math.abs(h.y - p.y) < 14 || this.wsJump(h, p, c, now) || (c.miss = (c.miss || 0) + 1) > 20) { o.x = h.x; o.y = h.y; c.miss = 0; }
     }
     if (num(h.max)) o.max = clamp(Math.round(h.max), 1, 200000);
     if (num(h.hp)) o.hp = clamp(Math.round(h.hp), 0, o.max || 200000);
@@ -230,11 +250,15 @@ export class World extends DurableObject {
     { const pl = this.players[c.name], L = o.lvl || p.lvl || 1; if (pl && !pl.lvSet && L > (pl.top || 0)) pl.top = L; }   // เลเวลสูงสุดที่เซิร์ฟเวอร์เคยรับ: ร่างใหม่หลังตายรับต่อได้ทันที (เดิมไต่ทีละ 1 แล้วเด้งกลับ)
     if (num(h.xp)) o.xp = clamp(h.xp, 0, 1e8);
     for (const k of ["fx", "fy"]) if (num(h[k])) o[k] = clamp(h[k], -1, 1);
-    o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0; if (h.fm === 1 || h.fm === 2) o.fm = h.fm;   // ร่างแปลง: 1 อสูร 2 มังกร
+    o.mv = h.mv ? 1 : 0; o.sw = h.sw ? 1 : 0; if (num(h.sc)) o.sc = clamp(Math.floor(h.sc), 0, 999); if (h.fm === 1 || h.fm === 2) o.fm = h.fm;   // ร่างแปลง: 1 อสูร 2 มังกร
     if (typeof h.wc === "string" && Object.hasOwn(CLASSES, h.wc)) o.wc = h.wc;      // อาวุธรองที่สลับถืออยู่ (ให้เพื่อนเห็น ไม่เปลี่ยนอาชีพของร่าง)
-    if (Array.isArray(h.al)) o.al = h.al.slice(0, 24).filter(e => Array.isArray(e) && num(e[0]) && num(e[1]) && typeof e[2] === "string").map(e => [clamp(e[0], 0, 4096), clamp(e[1], 0, 4096), e[2].slice(0, 16), clamp(Math.round(Number(e[3]) || 0), 0, 100), e[4] ? 1 : 0]);   // กองทัพติดตามตัว ให้คนอื่นเห็น
+    if (Array.isArray(h.al)) o.al = h.al.slice(0, 24).filter(e => Array.isArray(e) && num(e[0]) && num(e[1]) && typeof e[2] === "string").map(e => [clamp(e[0], 0, 4096), clamp(e[1], 0, 4096), e[2].slice(0, 16), clamp(Math.round(Number(e[3]) || 0), 0, 100), e[4] ? 1 : 0, clamp(Math.floor(Number(e[5]) || 0), 0, 1e9)]);   // กองทัพติดตามตัว ให้คนอื่นเห็น
     if (Array.isArray(h.au) && h.au.length === 2) o.au = [clamp(Math.floor(Number(h.au[0]) || 0), 0, 2), clamp(Math.floor(Number(h.au[1]) || 0), 0, 2)];   // ออร่าปาร์ตี้จากแผนภูมิวิญญาณ
-    if (Array.isArray(h.cv) && h.cv.length === 3 && h.cv.every(num)) o.cv = [Math.floor(h.cv[0]), clamp(h.cv[1], 0, 84), clamp(h.cv[2], 0, 84)];      // ตำแหน่งในถ้ำของปาร์ตี้ ให้เพื่อนเห็นกัน
+    if (Array.isArray(h.cv) && (h.cv.length === 3 || h.cv.length === 5) && h.cv.every(num)) o.cv = [Math.floor(h.cv[0]), ...h.cv.slice(1).map(v => clamp(v, 0, 84))];      // ตำแหน่งในถ้ำของปาร์ตี้ ให้เพื่อนเห็นกัน (+ ตำแหน่งบอสจากคนคุมบอส)
+    if (o.cv && Array.isArray(h.mp) && h.mp.length <= 90 && h.mp.length % 3 === 0 && h.mp.every(num)) o.mp = h.mp.map((v, i) => (i % 3 ? clamp(v, 0, 84) : clamp(Math.floor(v), 0, 400)));      // ตำแหน่งมอนในโซนที่เครื่องนี้คุม [ck, x, y, ...]      // ตำแหน่งในถ้ำของปาร์ตี้ ให้เพื่อนเห็นกัน
+    if (Array.isArray(h.ev)) o.ev = h.ev.slice(0, 12).filter(e => Array.isArray(e) && typeof e[0] === "string" && num(e[1]) && num(e[2])).map(e => {   // เอฟเฟกต์สกิลให้คนอื่นเห็น (ภาพอย่างเดียว)
+      let x; if (e[5] && typeof e[5] === "object" && !Array.isArray(e[5])) { x = {}; let n = 0; for (const k of Object.keys(e[5]).slice(0, 8)) { const v = e[5][k]; if (k.length <= 8 && (num(v) || typeof v === "boolean")) { x[k] = num(v) ? clamp(v, -1e4, 1e4) : v; n++; } } if (!n) x = undefined; }
+      return [e[0].slice(0, 12), clamp(e[1], 0, 4096), clamp(e[2], 0, 4096), clamp(Number(e[3]) || 1, 0, 40), clamp(Number(e[4]) || 0, -20, 20), x]; });
     o.ic = h.ic ? 1 : 0; c.cave = !!h.ic;           // อยู่ในถ้ำ/ดันเจี้ยน: ตีกับคนบนโลกไม่ได้ทั้งสองทาง (เครื่องรุ่นเก่าไม่ส่งมา = ถือว่าอยู่บนโลก)
     return o;
   }
@@ -277,7 +301,7 @@ export class World extends DurableObject {
     const SUM = ["shadow", "undead", "golem", "roach", "fire"], army = (Array.isArray(d.army) ? d.army : []).slice(0, 400).filter(u => u && typeof u === "object" && typeof u.kind === "string").map(u => {
       const o = { sum: SUM.includes(u.sum) ? u.sum : "shadow", kind: u.kind.slice(0, 16), name: String(u.name || "").slice(0, 40), max: int(u.max, 1, 2e5), dmg: clamp(Number(u.dmg) || 1, 1, 2e4), speed: clamp(Number(u.speed) || 2.5, 0.5, 8) };
       if (typeof u.tint === "string") o.tint = u.tint.slice(0, 12); if (u.dead) o.dead = true; if (u.in) o.in = true; if (u.lvl0) o.lvl0 = int(u.lvl0, 1, 300); if (u.elite) o.elite = true; if (u.so && typeof u.so === "object") o.so = soul(u.so); return o; });
-    const f = d.fog, fog = f && typeof f.k === "string" && typeof f.d === "string" && f.d.length <= 4000 && /^[A-Za-z0-9+/=]*$/.test(f.d) ? { k: f.k.slice(0, 40), d: f.d } : pl.save && pl.save.fog ? pl.save.fog : undefined;   // แผนที่ที่สำรวจแล้ว
+    const f = d.fog, fog = f && typeof f.k === "string" && typeof f.d === "string" && f.d.length <= 9000 && /^[A-Za-z0-9+/=]*$/.test(f.d) ? { k: f.k.slice(0, 40), d: f.d } : pl.save && pl.save.fog ? pl.save.fog : undefined;   // แผนที่ที่สำรวจแล้ว
     return { bag, army, fog };
   }
   heroOf(nation) { return this.sim.people.find(q => q.nation === nation && q.controlled && q.alive); }
@@ -309,6 +333,7 @@ export class World extends DurableObject {
     if (cmd.type === "huntAuto") cmd.on = !!cmd.on;
     if (cmd.type === "runeGift") { cmd.id = String(cmd.id || "").slice(0, 20); cmd.target = cmd.target | 0; }
     if (cmd.type === "gateKill") { if (!hero) return false; cmd.id = Math.floor(Number(cmd.id) || 0); if (!Array.isArray(cmd.ck) || !cmd.ck.length) return false; cmd.ck = cmd.ck.slice(0, 400).map(x => clamp(Math.floor(Number(x) || 0), 0, 4000)); }
+    if (cmd.type === "metClaim") { cmd.id = Math.floor(Number(cmd.id) || 0); const m = meteors(this.sim).list.find(q => q.id === cmd.id); if (!hero || !m || Math.hypot(hero.x - m.x - 0.5, hero.y - m.y - 0.5) > MET.reach + 2) return false; cmd.lvl = lvl; }   // ต้องยืนที่หลุมดาวตกจริง
     if (cmd.type === "minerLoss") { if (!hero) return false; cmd.pid = Math.floor(Number(cmd.pid) || 0); }
     if (cmd.type === "heroLoss") { if (!hero) return false; cmd.n = clamp(Math.floor(Number(cmd.n) || 0), 0, 5); if (cmd.n < 1) return false; }
     if (cmd.type === "pylon") { if (!hero) return false; cmd.k = clamp(Math.round(Number(cmd.k) || 0), 0, 2); cmd.dmg = clamp(Math.round(Number(cmd.dmg) || 0), 0, 150 + 80 * lvl); if (cmd.dmg < 1) return false; }
@@ -338,6 +363,7 @@ export class World extends DurableObject {
   async hello(ws, c, m) {
         const name = String(m.name || "").trim().slice(0, 16);
         if (!name) return this.send(ws, { type: "error", text: "ต้องใส่ชื่อ" });
+        if (name === "CP67" && this.room === "2026" && this.mig && !this.mig.delCP67) { this.mig.delCP67 = 1; const pl = this.players.CP67; if (pl && pl.nation === 4) { this.apply({ type: "leave", nation: 4 }, 4); delete this.players.CP67; this.cast({ type: "players", players: this.taken() }); await this.save(); } }   // เจ้าของสั่งลบบัญชี CP67 (ลืมรหัส) ให้สมัครใหม่ · ประเทศน้ำแข็งว่างให้เลือกใหม่
         const pin = String(m.pin || "").slice(0, 24), known = this.players[name], ph = pin ? await pinHash(name, pin) : "";
         if (!this.conns.has(ws)) return;
         // รหัสลับเก็บเป็นค่าแฮช · บันทึกเก่าที่เก็บตัวรหัสตรง ๆ ถูกแปลงตอนเข้าครั้งแรก
@@ -428,18 +454,24 @@ export class World extends DurableObject {
       }
       case "duelList": { if (this.duels) for (const [id, d] of this.duels) if (d.state === "on") this.send(ws, { type: "duelLive", id, a: d.a, b: d.b }); return; }
       case "duelEnd": { this.duelOver(Math.floor(Number(m.id)), c.nation); return; }      // ฝ่ายที่ส่งมาคือผู้แพ้ (ล้มหรือยอมแพ้)
-      case "pvp": {                                  // ผู้เล่นโจมตีร่างของผู้เล่นอีกคน: ส่งต่อให้เครื่องของผู้ถูกตีตัดสิน
+      case "pvp": {
+        const brk = clamp(Math.floor(Number(m.brk) || 0), 0, 5), ice = m.ice ? 1 : 0, cut = clamp(Math.floor(Number(m.cut) || 0), 0, 20) || undefined, tomb = Array.isArray(m.tomb) && m.tomb.length === 4 && m.tomb.every(Number.isFinite) ? [m.tomb[0], m.tomb[1], clamp(m.tomb[2], 0, 12), clamp(m.tomb[3], 0, 1e8)] : undefined, kb = Array.isArray(m.kb) && Number.isFinite(m.kb[0]) && Number.isFinite(m.kb[1]) ? [clamp(m.kb[0], -20, 20), clamp(m.kb[1], -20, 20)] : undefined, roar = Array.isArray(m.roar) && m.roar.length === 3 && m.roar.every(Number.isFinite) ? [m.roar[0], m.roar[1], clamp(m.roar[2], 0, 40)] : undefined;                                  // ผู้เล่นโจมตีร่างของผู้เล่นอีกคน: ส่งต่อให้เครื่องของผู้ถูกตีตัดสิน
         const du = this.duels && [...this.duels.entries()].find(([, d]) => d.state === "on" && (d.a === c.nation || d.b === c.nation));
         if (du) { const foe = du[1].a === c.nation ? du[1].b : du[1].a, now = Date.now(); if (now - (c.pvpAt || 0) < 60) return; c.pvpAt = now;
-          const dmg = clamp(Number(m.dmg) || 0, 1, 1e8); for (const [o, oc] of this.conns) if (oc.nation === foe) this.send(o, { type: "pvp", dmg, by: c.name, duel: du[0] }); return; }
+          const dmg = clamp(Number(m.dmg) || 0, 1, 1e8); for (const [o, oc] of this.conns) if (oc.nation === foe) this.send(o, { type: "pvp", dmg, brk, kb, ice, tomb, cut, roar, by: c.name, duel: du[0] }); return; }
         const me = c.nation >= 0 && !c.cave && this.heroOf(c.nation); if (!me) return;     // คนตีอยู่ในถ้ำ: พิกัดในถ้ำไม่ใช่พิกัดโลก ตีคนข้างนอกไม่ได้
         const p = this.sim.people.find(q => q.id === m.to && q.controlled && q.alive), now = Date.now();
         if (!p || p.nation === c.nation || allied(this.sim, c.nation, p.nation)) return;
-        if (Math.hypot(me.x - p.x, me.y - p.y) > 16 || now - (c.pvpAt || 0) < 60) return;   // ต้องอยู่ใกล้กันจริง และไม่ส่งรัวเกินไป
+        const al = Array.isArray(m.al) && m.al.length ? m.al.slice(0, 24).filter(e => Array.isArray(e) && Number.isFinite(e[0]) && Number.isFinite(e[1])).map(e => [Math.floor(e[0]), clamp(Math.round(e[1]), 0, 3 * (60 + 30 * (me.lvl || 1)))]) : undefined;   // ดาเมจที่ทหารอัญเชิญของเป้าโดน
+        const far = Math.hypot(me.x - p.x, me.y - p.y); if (far > (roar ? 36 : al ? 40 : 16) || now - (c.pvpAt || 0) < 60) return;   // คำรามราชามังกรไปได้ไกลถึง 35 ช่อง (ไกลเกิน 16 ได้แค่สตั้น ไม่มีดาเมจ)   // ต้องอยู่ใกล้กันจริง และไม่ส่งรัวเกินไป
         for (const oc of this.conns.values()) if (oc.nation === p.nation && oc.cave) return;   // เป้าอยู่ในถ้ำ: ไม่โดน
-        c.pvpAt = now; const dmg = clamp(Number(m.dmg) || 0, 1, 60 + 30 * (me.lvl || 1));
-        for (const [o, oc] of this.conns) if (oc.nation === p.nation) this.send(o, { type: "pvp", dmg, by: c.name, x: +me.x.toFixed(1), y: +me.y.toFixed(1) });
+        c.pvpAt = now; const dmg = al && !(Number(m.dmg) > 0) ? 0 : far > 16 ? 1 : clamp(Number(m.dmg) || 0, 1, 60 + 30 * (me.lvl || 1)); if (tomb) tomb[3] = Math.min(tomb[3], 3 * (60 + 30 * (me.lvl || 1)));
+        for (const [o, oc] of this.conns) if (oc.nation === p.nation) this.send(o, { type: "pvp", dmg, brk, kb, ice, tomb, cut, roar, al, by: c.name, x: +me.x.toFixed(1), y: +me.y.toFixed(1) });
         return;
+      }
+      case "err": {                                  // error จากเครื่องผู้เล่น (ดูได้ที่ /api/errs?room=) เก็บในหน่วยความจำ 60 อันล่าสุด
+        if ((c.errN = (c.errN || 0) + 1) > 20) return; const E = this.errs || (this.errs = []);
+        E.push({ at: new Date().toISOString(), nation: c.nation, t: String(m.t || "").slice(0, 400) }); if (E.length > 60) E.shift(); return;
       }
       case "save": {                                 // กระเป๋าและกองทัพของผู้เล่น เก็บไว้ให้ตอนกลับมา
         const pl = this.players[c.name]; if (!pl) return;
@@ -498,9 +530,10 @@ export class World extends DurableObject {
   async alarm() {
     await this.load();
     if (this.conns.size > 0) return;
-    this.catchUp();
+    const left = this.catchUp();
     await this.save();
-    if (Object.keys(this.players).length && Date.now() - this.lastSeen < IDLE_STOP_MS) await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
+    if (left > 0) await this.ctx.storage.setAlarm(Date.now() + 1000);      // ยังค้าง: ทำก้อนถัดไปเลย
+    else if (Object.keys(this.players).length && Date.now() - this.lastSeen < IDLE_STOP_MS) await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
   }
 }
 

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตัวอย่างมังกร 3D (โมเดลจาก Blender)</title>
+<style>
+  html, body { margin: 0; background: #0b0710; color: #f3e6d8; font-family: system-ui, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 12px; }
+  h1 { font-size: 18px; margin: 4px 0 8px; }
+  .view { position: relative; }
+  canvas { width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; display: block; background: #0c0816; border-radius: 6px; touch-action: none; }
+  #load { position: absolute; inset: 0; display: grid; place-items: center; color: #c8b09a; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; align-items: center; }
+  button { font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 8px; border: 1px solid #7a3a1c; background: #2a120c; color: #ffd9a8; cursor: pointer; }
+  button.on { background: #8a2a10; color: #fff4dc; }
+  #info { margin-left: auto; font-size: 13px; color: #c8b09a; font-variant-numeric: tabular-nums; }
+  p { font-size: 14px; line-height: 1.6; color: #c8b8a8; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ตัวอย่างร่างมังกร 3D: โมเดลจาก Blender แสดงผลเป็นพิกเซลอาร์ต</h1>
+  <div class="view"><canvas id="c" width="400" height="225"></canvas><div id="load">กำลังโหลดโมเดล…</div></div>
+  <div class="bar">
+    <button data-a="Idle">ยืน</button>
+    <button data-a="Breath">พ่นไฟ</button>
+    <button data-a="Fly">บิน</button>
+    <button id="rot" class="on">หมุนกล้อง</button>
+    <span id="info"></span>
+  </div>
+  <p>ลากบนภาพเพื่อหมุนดูรอบตัว ซูมด้วยล้อเมาส์หรือสองนิ้ว
+     โมเดลสร้างใน Blender (ลำตัว ปีก เขา โครงกระดูก 38 ท่อน และท่าเคลื่อนไหว 3 ท่า) ส่งออกเป็น glTF แล้วการ์ดจอวาดที่ความละเอียด 400×225
+     ใส่เส้นขอบดำและไล่สีเป็นขั้นให้เป็นพิกเซลอาร์ต</p>
+</main>
+<script type="module" src="dragon3d.js"></script>
+</body>
+</html>

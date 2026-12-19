@@ -237,7 +237,6 @@ input::placeholder { color:var(--ink2); opacity:.9; }
   #sheet.cg[style*="flex"] { display:grid !important; grid-template-columns:repeat(4, auto) minmax(0, 1fr) auto; grid-template-rows:auto minmax(0, 1fr); column-gap:4px; align-items:center; padding-top:4px; }
   #sheet.cg #cgrp.on { display:contents; }
   #sheet.cg #cgrp button { flex:none; min-width:var(--hit); padding:0 8px; grid-row:1; } #sheet.cg #cgrp button:first-child { margin-left:4px; }
-  #sheet.cg #cgrp button:not([aria-pressed="true"]):not(.x) span { display:none; }
   #sheet.cg #cgrp button.x { grid-column:6; margin-right:4px; }
   #sheet.cg #sheethd { grid-column:5; grid-row:1; padding:0; min-width:0; } #sheet.cg #sheethd:has(#pills:empty) { display:block; visibility:hidden; }
   #sheet.cg #tabbody { grid-column:1 / -1; grid-row:2; min-height:0; align-self:stretch; }
@@ -270,6 +269,7 @@ body #picklist button.go { background:var(--a5); border-color:var(--a7); } body 
 /* ตราเผ่า: แถบบนของเมือง หัวเมนูผู้กล้า และการ์ดเลือกเผ่า */
 #flag > div { background:var(--crest, none) center/18px no-repeat var(--a1); border:0; border-radius:4px; box-shadow:none; }
 #hmhd { background:var(--crest, none) right 60px center/34px no-repeat var(--a2); }
+.hm-tip { color:var(--mut, #9aa); font-size:13px; margin:10px 2px; }
 #picklist b i.crest { width:22px; height:22px; border-radius:0; background-color:transparent; background-position:center; background-size:contain; background-repeat:no-repeat; box-shadow:none; border:0; }
 .ui button.q, button.q { width:var(--hit); border-radius:8px; }
 #ctl #pills { padding-right:52px; }
@@ -291,7 +291,7 @@ body #pickhd { height:auto; }
 .bcard .pic { box-shadow:none; }
 .sec.top { float:right; margin:0 0 4px 8px; } .sec.top + .bgroup { margin-top:6px; }
 @media (orientation:landscape) and (max-height:500px) {
-  #sheet.cg:not(:has(#pills:empty)) #cgrp button[aria-pressed="true"]:not(.x) span { display:none; }
+  #sheet.cg:not(:has(#pills:empty)) #ctl #cgrp button[aria-pressed="true"]:not(.x), #ctl #sheet.cg:not(:has(#pills:empty)) #cgrp button[aria-pressed="true"]:not(.x) { flex-direction:column; gap:0; padding:0 5px !important; font-size:10px !important; line-height:11px; }      /* มีแถบย่อยด้วย: หมวดที่เลือกย่อชื่อลงใต้ไอคอน (เดิมซ่อนชื่อ)*/
   #sheethd:not(:has(#pills:empty)) #sheettitle { display:none; } #sheethd #pills { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } #sheethd #pills button { flex:none; }
   #sheet.cg #pills { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } #sheet.cg #pills::-webkit-scrollbar { display:none; }
   #sheet.cg #ctl #pills button, #sheet.cg #pills button { flex:none; padding:0 7px; }
@@ -335,6 +335,36 @@ body #pickhd { height:auto; }
 .skr .bn { display:inline-flex; align-items:center; gap:5px; min-height:var(--hit); padding:0 12px; border-radius:4px; font-size:14px; font-weight:700; background:var(--a1); border:1px solid var(--a4); color:var(--ink); } .skr .bn img { width:18px; height:18px; image-rendering:pixelated; }
 .skr .bn.pick { background:#ffcf4a; border-color:#ffcf4a; color:#1a1408; } .skr .bn.lock { border-style:dashed; color:var(--ink2); font-weight:600; }
 @media (max-width:520px) { #hmhd { background-position:right 56px center; } #hmttl { padding-right:40px; min-width:0; } #hmttl b, #hmttl span, #hmttl small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .skhd2 { flex-wrap:wrap; } .skhd2 button { flex:1 1 100%; } }
+/* ---------- เมนูผู้กล้า: แถบไอคอนกลมซ้าย + แผงเมนูย่อยเด้งออก ---------- */
+body #hmenu { padding-left:calc(84px + env(safe-area-inset-left)); }
+body #hmenu { background:rgba(6,4,10,.42) !important; border:0 !important; box-shadow:none !important; }
+body #hmbox { display:flex; flex-direction:column; height:100%; }
+body #hmenu.rail #hmbox { display:none; }
+#hmenu.fly #hmbox { filter:brightness(.5); }
+#hmrail { position:absolute; left:calc(6px + env(safe-area-inset-left)); top:6px; bottom:6px; width:70px; display:flex; flex-direction:column; padding:3px 0; background:color-mix(in srgb, var(--a0) 86%, transparent); border:1px solid var(--a4); border-radius:6px; overflow-y:auto; scrollbar-width:none; z-index:2; }
+#hmrail::-webkit-scrollbar { display:none; }
+body:has(#hmenu.rail[style*="flex"]) #hud { visibility:hidden; }      /* แถบเมนูผู้กล้าเปิดอยู่: ซ่อนกล่องชื่อ/หลอดเลือดมุมซ้ายที่โดนแถบทับครึ่ง ๆ */
+#hmrail button { position:relative; flex:1 1 0; min-height:44px; max-height:62px; width:100%; padding:0; margin:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; background:none; border:0; box-shadow:none; color:var(--ink2); font:600 11px/13px system-ui,'Noto Sans Thai',sans-serif; }
+#hmrail .dot { width:34px; height:34px; box-sizing:border-box; border-radius:50%; display:grid; place-items:center; border:2px solid #6b5428; background:#221c2b; }
+#hmrail .dot img { width:20px; height:20px; margin:0; }
+#hmrail button.on { color:#f3d98a; } #hmrail button.on .dot { background:#e8c060; border-color:#f3d98a; box-shadow:0 0 10px #e8c0608c; }
+#hmrail button:active .dot { transform:scale(.94); }
+#hmrail .bd { position:absolute; top:1px; left:calc(50% + 8px); min-width:16px; height:16px; padding:0 4px; box-sizing:border-box; border-radius:8px; background:#c43a2c; border:1px solid var(--a0); color:#fff; font:700 10px/14px system-ui,sans-serif; text-align:center; }
+#hmfly .fh .fx { width:44px; height:44px; min-height:0; margin:-6px -8px -6px 0; padding:0; border:0; background:none; box-shadow:none; color:#cfc3ab; font-size:18px; }
+@media (max-height:430px) { #hmrail button { font-size:10px; line-height:11px; gap:1px; min-height:40px; } #hmrail .dot { width:29px; height:29px; } #hmrail .dot img { width:17px; height:17px; } #hmrail .bd { font-size:10px; line-height:14px; } }      /* จอเตี้ย (มือถือแนวนอน): ย่อวงกลมแต่ยังมีชื่อหมวดใต้ไอคอน ไม่ต้องเดา */
+#hmfly { position:absolute; left:calc(84px + env(safe-area-inset-left)); top:var(--ft, 6px); width:min(300px, calc(100% - 96px - env(safe-area-inset-left))); max-height:calc(100% - 12px); display:none; flex-direction:column; background:#1a1521; border:2px solid #c9a14a; border-radius:6px; box-shadow:0 0 0 2px #0b0910, 0 10px 30px #0000008c; z-index:3; animation:sysin .12s ease-out; }
+#hmenu.fly #hmfly { display:flex; }
+#hmfly .ar { position:absolute; left:-8px; top:var(--at, 20px); width:12px; height:12px; background:#1a1521; border-left:2px solid #c9a14a; border-bottom:2px solid #c9a14a; transform:rotate(45deg); }
+#hmfly .fh { display:flex; align-items:center; gap:8px; padding:6px 12px; border-bottom:1px solid #3b2f1c; color:#f3d98a; font-weight:700; font-size:15px; }
+#hmfly .fh img { width:18px; height:18px; } #hmfly .fh small { margin-left:auto; font-size:11px; font-weight:500; color:#a89c86; }
+#hmfly .fl { display:flex; flex-direction:column; padding:4px; overflow-y:auto; min-height:0; scrollbar-width:none; }
+#hmfly .fr { display:grid; grid-template-columns:34px minmax(0,1fr) auto 10px; align-items:center; gap:10px; min-height:48px; padding:6px 8px; margin:0; border:0; border-radius:4px; background:none; box-shadow:none; text-align:left; color:var(--st, #efe6d2); }
+#hmfly .fr:hover, #hmfly .fr:active { background:#2a2233; }
+#hmfly .fr .fi { width:34px; height:34px; box-sizing:border-box; border-radius:4px; background:#241d2d; border:1px solid #4a3a20; display:grid; place-items:center; } #hmfly .fr .fi img { width:20px; height:20px; margin:0; }
+#hmfly .fr b { display:block; font-size:14px; line-height:18px; font-weight:600; color:#efe6d2; } #hmfly .fr small { display:block; font-size:11px; line-height:15px; color:#a89c86; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#hmfly .fr .bd { min-width:18px; height:18px; padding:0 5px; box-sizing:border-box; border-radius:9px; background:#c43a2c; color:#fff; font:700 11px/18px system-ui,sans-serif; text-align:center; }
+#hmfly .fr .go { color:#8a7a58; font-weight:800; font-size:16px; }
+@media (orientation:portrait) and (max-width:480px) { body #hmenu { padding-left:calc(66px + env(safe-area-inset-left)); } #hmrail { width:58px; left:calc(4px + env(safe-area-inset-left)); } #hmfly { left:calc(68px + env(safe-area-inset-left)); width:calc(100% - 76px - env(safe-area-inset-left)); } }
 `;
 export function sysInit(stage) {
   document.addEventListener("click", e => { const t = e.target.closest && e.target.closest(".hm-h small, .gnote, .hm-card > p, .skhd > div > small"); if (t) t.classList.toggle("open"); });
@@ -375,7 +405,7 @@ let natCol = "";
 const CREST = [
   '<path fill-rule="evenodd" d="M12 2a8 8 0 0 0-8 8c0 3 1.5 5 3 6v4h2.2v-2h1.6v2h2.4v-2h1.6v2H17v-4c1.5-1 3-3 3-6a8 8 0 0 0-8-8zM8.5 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
   '<path d="M15 2a10 10 0 1 0 7 15A8.5 8.5 0 0 1 15 2z"/>',
-  '<ellipse cx="5.5" cy="10.5" rx="2" ry="2.6"/><ellipse cx="9.8" cy="6" rx="2" ry="2.6"/><ellipse cx="14.2" cy="6" rx="2" ry="2.6"/><ellipse cx="18.5" cy="10.5" rx="2" ry="2.6"/><path d="M12 11.5c-3 0-6 3.2-6 6 0 2.2 2 3.2 3.6 2.6 1-.4 1.4-.6 2.4-.6s1.4.2 2.4.6c1.6.6 3.6-.4 3.6-2.6 0-2.8-3-6-6-6z"/>',
+  '<path d="M3 2c0 5 2 8.200 5.600 9.200L7.200 8.600C5.600 7 4 5 3 2zM21 2c0 5-2 8.200-5.600 9.200l1.400-2.600C18.400 7 20 5 21 2z"/><path fill-rule="evenodd" d="M12 6.500c-3.600 0-6 2.600-6 6.200 0 2.700 1.500 4.600 3 5.600V22h6v-3.700c1.500-1 3-2.900 3-5.600 0-3.600-2.400-6.200-6-6.200zM8.600 11.400l2.800 1.400-2.800 1.200zm6.800 0v2.600l-2.800-1.200z"/>',   // ปีศาจ: หัวมีเขา
   '<path fill-rule="evenodd" d="M12 2l9 5v10l-9 5-9-5V7zM12 7.200l-4.5 2.500v4.600l4.5 2.5 4.5-2.500V9.700z"/>',
   '<g><rect x="10.8" y="2" width="2.4" height="20" rx="1"/><rect x="10.8" y="2" width="2.4" height="20" rx="1" transform="rotate(60 12 12)"/><rect x="10.8" y="2" width="2.4" height="20" rx="1" transform="rotate(120 12 12)"/></g>',
   '<path d="M12.5 2c.5 4.5 6 6.5 6 12.500a6.5 6.5 0 0 1-13 0c0-2.5 1.2-4.5 2.5-5.5 0 2 1 3.2 2 3.2 0-4 .5-7.2 2.5-10.200z"/>',

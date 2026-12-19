@@ -1,4 +1,5 @@
 // เมืองรอบ 4: รวมอาคารเดิม · แปลงเซฟเก่า · ผลของอาคารที่ถูกรวมยังอยู่ครบ
+import { penCap } from "../src/fauna.js";
 import assert from "node:assert";
 import { generateWorld } from "../src/world.js";
 import { createSim, step, command, serializeSim, restoreSim } from "../src/sim.js";
@@ -83,10 +84,10 @@ for (let i = 0; i < 1440 * 4; i++) step(s);
     ok(!command(s, { type: "upgrade", nation: 0, building: b.id }).ok, `${k} ต้องอัปเกินขั้น 3 ไม่ได้`);
     b.type = "gone"; b.gone = true;
   }
-  // ผลตามขั้น: คอกสัตว์ อาหาร 18 → 27 → 36 · ตลาดขั้นละ 1 เส้นทาง · คอกม้า 6 → 9 → 12
+  // ผลตามขั้น: คอกสัตว์จุ 8 → 14 → 20 ตัว · ตลาดขั้นละ 1 เส้นทาง · คอกม้า 6 → 9 → 12
   const ranch = mk("ranch"); s.buildings.filter(b => b.nation === 0 && b.type === "ranch" && b !== ranch).forEach(b => { b.type = "gone"; b.gone = true; });
   const food = () => { const f = A.food; dailyCorps(s, { release() {} }); return Math.round(A.food - f); };
-  ok(food() === 18, "คอกสัตว์ขั้น 1 ต้องได้อาหาร 18"); ranch.lv = 3; ok(food() === 36, "คอกสัตว์ขั้น 3 ต้องได้อาหาร 36");
+  ok(food() === 0, "คอกสัตว์ไม่ให้อาหารคงที่แล้ว (ผลผลิตมาจากสัตว์ในคอก ดู fauna1)"); ok(penCap(ranch) === 8, "คอกขั้น 1 จุ 8 ตัว"); ranch.lv = 3; ok(penCap(ranch) === 20, "คอกขั้น 3 จุ 20 ตัว");
   const mkts = s.buildings.filter(b => b.nation === 0 && b.type === "market"); mkts.forEach(b => { b.type = "gone"; b.gone = true; });
   const m = mk("market"), ports = s.buildings.some(b => b.nation === 0 && b.type === "port") ? 1 : 0;
   ok(routeMax(s, A) === 2 + ports, "ตลาดขั้น 1 เปิดได้ 2 เส้น"); m.lv = 3; ok(routeMax(s, A) === 4 + ports, "ตลาดขั้น 3 เปิดได้ 4 เส้น");

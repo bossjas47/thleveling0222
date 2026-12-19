@@ -6,7 +6,7 @@ import { feeK } from "./price.js";
 import { CLASSES, PATHS } from "./config.js";
 import { ldOf, defLd } from "./loadout.js";
 import { gearBonus } from "./gear.js";
-import { H, rankOf, eff, clsSkill } from "./hunter.js";
+import { H, rankOf, eff, stEff, clsSkill } from "./hunter.js";
 import { soulFx } from "./soul.js";
 
 export const SK_MAX = 10, CLS = 4, ULT = 9, SL_N = 10, SLOTS5 = [0, 1, 2, 3, CLS];
@@ -19,7 +19,7 @@ export const bookIx = i => BOOK.indexOf(i);                  // ช่องใ�
 export const hasSk = (nation, i) => { const P = PATHS[nation]; if (!P) return false; if (i === CLS) return true; if (i === ULT) return !!P.ults; const b = BOOK.indexOf(i); return b >= 0 && b < P.skills.length; };
 export const slotsOf = nation => [...BOOK.filter(i => hasSk(nation, i)), ...(hasSk(nation, ULT) ? [ULT] : []), CLS];   // ลำดับในหน้าสกิล
 export const ultOf = h => (h && (h.ul === 0 || h.ul === 1) ? h.ul : -1);
-export const TITLES = ["จักรพรรดิมรณะ", "จักรพรรดิเงา", "จักรพรรดิสัตว์ป่า", "จักรพรรดิโรคระบาด", "จักรพรรดิน้ำแข็ง", "จักรพรรดิเพลิง", "จักรพรรดิมังกร"];
+export const TITLES = ["จักรพรรดิมรณะ", "จักรพรรดิเงา", "จักรพรรดิปีศาจ", "จักรพรรดิโรคระบาด", "จักรพรรดิน้ำแข็ง", "จักรพรรดิเพลิง", "จักรพรรดิมังกร"];
 export const titleOf = nation => TITLES[nation] || "จักรพรรดิ";
 export const DRAGON_MAX = 100;
 
@@ -66,6 +66,12 @@ export function skSync(bag, nation) {
     if (skSpent(h) > 0 || (h.br && Object.keys(h.br).length)) h.bkN = 1;      // มีแต้มที่ลงไว้: บอกผู้เล่นครั้งเดียว
     h.sl = freshSl(); h.br = {}; h.bk = v;
     if (h.mx && h.mx[3] && P.ults && P.ults.some(u => u.from === 3)) { h.mx[ULT] = (h.mx[ULT] || 0) + h.mx[3]; delete h.mx[3]; }   // ท่าเดิมที่ย้ายไปเป็นอัลติ: ดาวชำนาญตามไปด้วย
+  }
+  if (P) {
+    for (const i of BOOK) if (!hasSk(nation, i) && h.sl[i]) h.sl[i] = 0;          // ท่าตำราที่ถูกลบ: คืนแต้ม (skPts คิดจาก sl)
+    if (h.ld && Array.isArray(h.ld.s)) for (const s of h.ld.s) if (Array.isArray(s)) for (let j = 0; j < s.length; j++) if (/^p[4-7]$/.test(s[j] || "") && !hasSk(nation, BOOK[+s[j][1]])) s[j] = null;
+    if (P.ults && h.ul >= 0 && !P.ults[h.ul]) h.ul = 0;                              // อัลติที่ถูกลบ: ย้ายไปอัลติที่เหลือ ฟรี
+    if (P.ults && P.ults.length === 1 && ultOf(h) < 0 && empLv(h) >= SK_REQ[ULT]) { h.ul = 0; const L = ldOf(h); if (L.u === defLd().u) L.u = "u"; }
   }
   return h;
 }
@@ -131,13 +137,13 @@ export const BR_CAT = {
   support: [["mp", "cd"], ["wave", "ward"], ["heal", "mul"]],
 };
 export const CAT_NAME = { blast: "สกิลโจมตี", summon: "สกิลอัญเชิญ", buff: "สกิลเสริมพลัง", control: "สกิลควบคุม", support: "สกิลฟื้นฟู" };
-const T_CAT = { raise: "summon", extract: "summon", knight: "summon", pack: "summon", roach: "summon", golem: "summon", firesol: "summon", shspike: "control",
+const T_CAT = { dmlance: "blast", dmbreath: "blast", dmgate: "summon", dmblood: "buff", dmemp: "blast", pspike: "blast", pswarm: "blast", pevolve: "control", pcocoon: "buff", pqueen: "summon", rauth: "control", sstab: "blast", sdagger: "blast", sunseal: "buff", sexec: "blast", soulspear: "blast", rhand: "control", soulswap: "support", legion: "buff", deathrealm: "summon", none: "buff", raise: "summon", extract: "summon", knight: "summon", pack: "summon", roach: "summon", golem: "summon", firesol: "summon", shspike: "control",
   dwing: "control", dboil: "buff", dgold: "support", dheart: "buff", droar: "control",   // ตำราเผ่ามังกร (รอบ 3) · dclaw dsky dtail = สกิลโจมตี
   hunt: "buff", frenzy: "buff", thorns: "buff", scales: "buff", domain: "buff", bridge: "buff", guard: "buff",
   howl: "control", roar: "control", parasite: "control", heal: "support",
   bonearmor: "support", debt: "control", soulchain: "control", bonerush: "buff", debtnight: "buff", veil: "control", pin: "control", devour: "support", twin: "buff", recall: "support",   // ตำราเผ่า (รอบ 3)
-  icewall: "control", snowstep: "control", frostarmor: "buff", iceage: "control", ancient: "summon",   // เอลฟ์น้ำแข็ง (ทุบผลึก = วง)
-  firewall: "control", bellows: "support", brand: "control", lavaform: "buff",   // อสูรเพลิง (รอบ 3)
+  icering: "blast", icewall: "control", snowstep: "control", frostarmor: "buff", iceage: "control", icetomb: "control", icedim: "control", ancient: "summon",   // เอลฟ์น้ำแข็ง (ทุบผลึก = วง)
+  dsclaw: "control", firewall: "control", bellows: "support", brand: "control", lavaform: "buff", fprison: "control", dfear: "control",   // อสูรเพลิง (รอบ 3) · หอก ห่าหอก ฝนเพลิง มังกรเพลิง = สกิลโจมตี
   prey: "control", leap: "control", herb: "support", packhowl: "buff", wolfking: "summon", bloodmoon: "buff", chitin: "buff", hiveswap: "support", queen: "summon" };
 export const catOf = type => T_CAT[type] || "blast";
 export const brOf = (bag, i) => { const h = skSync(bag); return (h.br && h.br[i]) || [-1, -1, -1]; };
@@ -205,9 +211,9 @@ export const formOpen = (bag, nation) => !!(PATHS[nation] && PATHS[nation].form)
 
 // มานา: หลอด = หลอดพื้นฐาน + ปัญญา 6 ต่อแต้ม · ระหว่างสู้ฟื้นช้า (0.8% ของหลอดพื้นฐาน + 0.01% ต่อแต้มปัญญา)
 // ไม่ตีและไม่โดนตี 4 วินาที = นอกการต่อสู้ ฟื้น 8% ของหลอดต่อวินาที · ตีปกติโดนคืนมานา (ดู atkMp)
-export const MP_INT = 6, MP_CALM = 4, MP_CALM_K = 0.08, MPOT_K = 0.4, MPOT_CD = 20;
-export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round((mpBase(lvl) + MP_INT * eff(h.st.int || 0) + gearBonus(bag).mp) * Math.max(0.5, 1 + (soulFx(h).mp || 0) / 100)); };
-export const manaRegen = (bag, lvl) => { const h = H(bag); return (0.008 + 0.0001 * eff(h.st.int || 0)) * mpBase(lvl) * (1 + gearBonus(bag).mpr / 100) * Math.max(0.3, 1 + (soulFx(h).mreg || 0) / 100); };
+export const MP_INT = 3, MP_CALM = 4, MP_CALM_K = 0.08, MPOT_K = 0.4, MPOT_CD = 20;
+export const manaMax = (bag, lvl) => { const h = H(bag); return Math.round((mpBase(lvl) + MP_INT * stEff(h).int + gearBonus(bag).mp) * Math.max(0.5, 1 + (soulFx(h).mp || 0) / 100)); };
+export const manaRegen = (bag, lvl) => { const h = H(bag); return (0.008 + 0.00003 * stEff(h).int) * mpBase(lvl) * (1 + gearBonus(bag).mpr / 100) * Math.max(0.3, 1 + (soulFx(h).mreg || 0) / 100); };
 export const calmRegen = (bag, lvl) => MP_CALM_K * manaMax(bag, lvl);
 // ตีปกติโดนศัตรู: คืน 0.5% ของหลอดพื้นฐานต่อการตี 0.5 วินาที (อาวุธตีเร็วได้ต่อครั้งน้อยลงตามสัดส่วน ต่อวินาทีเท่ากัน)
 export const atkMp = (lvl, atkCd) => 0.005 * mpBase(lvl) * Math.max(0.4, Math.min(1.8, (atkCd || 0.5) / 0.5));
@@ -220,7 +226,7 @@ export const intSum = (bag, per, max) => Math.min(max, Math.floor(eff(H(bag).st.
 export function sumCap(bag, sum) {
   const L = skLv(bag, sumSlot(sum));
   const more = (brSum(bag, SUMS[sum]).s_cap ? 2 : 0) + intSum(bag, 25, 4);      // สติปัญญา: ทุก 25 แต้ม +1 ตน (สูงสุด +4)
-  return sum === "shadow" ? Infinity : sum === "undead" ? 2 + L + more : sum === "golem" ? 1 + Math.floor(L / 2) + more : sum === "roach" ? 2 + L + more : sum === "fire" ? 2 + Math.floor(L / 2) + more : 0;
+  return sum === "shadow" ? Infinity : sum === "undead" ? 10 + Math.floor(empLv(H(bag)) / 5) + more : sum === "golem" ? 1 + Math.floor(L / 2) + more : sum === "roach" ? 2 + L + more : sum === "fire" ? 2 + Math.floor(L / 2) + more : 0;
 }
 
 // ร่างมังกร: อัปด้วยทองทีละขั้น ถึงขั้น 100

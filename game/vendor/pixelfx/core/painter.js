@@ -158,6 +158,16 @@ export class Painter {
   /** Thick segment with round ends. c and a may be functions of (u along, v across: 0 center, 1 edge). */
   beam(x0, y0, x1, y1, width, c, a = 1) {
     const r = width / 2, dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1e-9;
+    if (typeof c !== "function" && typeof a !== "function") {        // สีและความทึบคงที่ (ใช้บ่อยสุด): ไม่ต้องถอดรากและเรียกฟังก์ชันทุกพิกเซล
+      const r2 = r * r;
+      this.shade(Math.min(x0, x1) - r, Math.min(y0, y1) - r, Math.max(x0, x1) + r, Math.max(y0, y1) + r, (x, y, o) => {
+        let u = ((x - x0) * dx + (y - y0) * dy) / L2; u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const px = x0 + dx * u - x, py = y0 + dy * u - y;
+        if (px * px + py * py > r2) return;
+        o.c = c; o.a = a;
+      });
+      return;
+    }
     this.shade(Math.min(x0, x1) - r, Math.min(y0, y1) - r, Math.max(x0, x1) + r, Math.max(y0, y1) + r, (x, y, o) => {
       const u = clamp(((x - x0) * dx + (y - y0) * dy) / L2), px = x0 + dx * u - x, py = y0 + dy * u - y;
       const d2 = px * px + py * py;
@@ -254,33 +264,51 @@ export class Painter {
   /** Radial glow into the light buffer: k at the center, falling to 0 at radius r. */
   glow(x, y, r, c, k = 0.5) {
     if (r < 1 || k <= 0.004) return;
-    const cx = this.toX(x, y), cy = this.toY(x, y);
-    const x0 = Math.floor(cx - r), x1 = Math.ceil(cx + r), y0 = Math.floor(cy - r), y1 = Math.ceil(cy + r);
+    k *= this.fade * this.lightK;
+    if (k <= 0.004) return;
+    const cx = this.toX(x, y), cy = this.toY(x, y), W = this.w, H = this.h, L = this.L, ox = this.ox, oy = this.oy;
+    const cr = c & 255, cg = (c >>> 8) & 255, cb = (c >>> 16) & 255, ir = 1 / r;
+    // fast path: clip rows and each row's span to the circle and the frame, then blend inline
+    const y0 = Math.max(Math.floor(cy - r), oy), y1 = Math.min(Math.ceil(cy + r), oy + H - 1);
     for (let sy = y0; sy <= y1; sy++) {
-      const dy = (sy + 0.5 - cy) / r;
+      const dy = (sy + 0.5 - cy) * ir, dy2 = dy * dy;
+      if (dy2 >= 1) continue;
+      const hw = Math.sqrt(1 - dy2) * r;
+      const x0 = Math.max(Math.floor(cx - hw), ox), x1 = Math.min(Math.ceil(cx + hw), ox + W - 1), row = (sy - oy) * W - ox;
       for (let sx = x0; sx <= x1; sx++) {
-        const dx = (sx + 0.5 - cx) / r, d = dx * dx + dy * dy;
+        const dx = (sx + 0.5 - cx) * ir, d = dx * dx + dy2;
         if (d >= 1) continue;
-        const f = 1 - Math.sqrt(d);
-        this.add(sx, sy, c, f * f * k);
+        let f = 1 - Math.sqrt(d); f = f * f * k;
+        if (f <= 0.004) continue;
+        const i = row + sx, o = L[i];
+        const R = Math.min(255, (o & 255) + cr * f) | 0, G = Math.min(255, ((o >>> 8) & 255) + cg * f) | 0, B = Math.min(255, ((o >>> 16) & 255) + cb * f) | 0;
+        L[i] = (255 << 24) | (B << 16) | (G << 8) | R;
       }
     }
   }
   /** Glow around a segment (a soft beam of light). */
   glowLine(x0, y0, x1, y1, r, c, k = 0.5) {
     if (r < 1 || k <= 0.004) return;
+    k *= this.fade * this.lightK;
+    if (k <= 0.004) return;
     const ax = this.toX(x0, y0), ay = this.toY(x0, y0), bx = this.toX(x1, y1), by = this.toY(x1, y1);
-    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9;
-    const X0 = Math.floor(Math.min(ax, bx) - r), X1 = Math.ceil(Math.max(ax, bx) + r);
-    const Y0 = Math.floor(Math.min(ay, by) - r), Y1 = Math.ceil(Math.max(ay, by) + r);
-    for (let sy = Y0; sy <= Y1; sy++)
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9, W = this.w, LB = this.L, ox = this.ox, oy = this.oy, ir = 1 / r;
+    const cr = c & 255, cg = (c >>> 8) & 255, cb = (c >>> 16) & 255;
+    const X0 = Math.max(Math.floor(Math.min(ax, bx) - r), ox), X1 = Math.min(Math.ceil(Math.max(ax, bx) + r), ox + W - 1);
+    const Y0 = Math.max(Math.floor(Math.min(ay, by) - r), oy), Y1 = Math.min(Math.ceil(Math.max(ay, by) + r), oy + this.h - 1);
+    for (let sy = Y0; sy <= Y1; sy++) {
+      const py = sy + 0.5, row = (sy - oy) * W - ox;
       for (let sx = X0; sx <= X1; sx++) {
-        const px = sx + 0.5, py = sy + 0.5, u = clamp(((px - ax) * dx + (py - ay) * dy) / L2);
-        const ex = ax + dx * u - px, ey = ay + dy * u - py, d = Math.sqrt(ex * ex + ey * ey) / r;
-        if (d >= 1) continue;
-        const f = 1 - d;
-        this.add(sx, sy, c, f * f * k);
+        const px = sx + 0.5; let u = ((px - ax) * dx + (py - ay) * dy) / L2; u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const ex = ax + dx * u - px, ey = ay + dy * u - py, d2 = (ex * ex + ey * ey) * ir * ir;
+        if (d2 >= 1) continue;
+        let f = 1 - Math.sqrt(d2); f = f * f * k;
+        if (f <= 0.004) continue;
+        const i = row + sx, o = LB[i];
+        const R = Math.min(255, (o & 255) + cr * f) | 0, G = Math.min(255, ((o >>> 8) & 255) + cg * f) | 0, B = Math.min(255, ((o >>> 16) & 255) + cb * f) | 0;
+        LB[i] = (255 << 24) | (B << 16) | (G << 8) | R;
       }
+    }
   }
   /** Glow hugging a circle of radius R (a shockwave's light), falling off over width r. */
   glowRing(x, y, R, r, c, k = 0.5) {

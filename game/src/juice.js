@@ -7,7 +7,7 @@ const COL = {
 };
 const DECAL = { fire: "28,16,10", frost: "190,232,255", venom: "70,150,30", shock: "60,52,20", dark: "30,14,60", none: "40,30,24" };
 const ZEL = { fire: "fire", meteor: "fire", frost: "frost", toxic: "venom", shock: "shock", dark: "dark" };
-const MAXD = 60; let MAXP = 900;
+const MAXD = 220; let MAXP = 900;
 
 export function createJuice() {
   const P = [], D = [], R = [], B = [];              // อนุภาค รอยบนพื้น วงคลื่น สายฟ้า
@@ -49,6 +49,39 @@ export function createJuice() {
     levelup(x, y) { for (let i = 0; i < 40; i++) { const an = i / 40 * 6.283; part(x + Math.cos(an) * 0.8, y + Math.sin(an) * 0.5, Math.cos(an) * 1.5, -3 - rnd() * 3, 0.7 + rnd() * 0.6, i & 1 ? "#fff2b0" : "#ffd24a", 2, -2, 1); } R.push({ x, y, r: 0.3, to: 3.2, life: 0.5, max: 0.5, col: "#ffe9a0" }); shake = Math.max(shake, 0.3); },
     bolt(x0, y0, x1, y1) { const pts = [[x0, y0]]; for (let i = 1; i < 7; i++) pts.push([x0 + (x1 - x0) * i / 7 + (rnd() - 0.5) * 1.1, y0 + (y1 - y0) * i / 7]); pts.push([x1, y1]); B.push({ pts, life: 0.16 }); },
     hurt() { shake = Math.max(shake, 0.28); },
+    quake(v) { shake = Math.min(1, Math.max(shake, v)); },
+    // รอยไหม้บนพื้นจากลำแสง: ดำแดง มีถ่านคุช่วงแรก เปลวเล็กๆ ลอยขึ้น
+    // รอยไหม้แนวลำแสง: เส้นบางขอบคม วาดครั้งเดียวลงผืนเล็ก (8 พิกเซลต่อช่อง) แล้วขยายแบบพิกเซลตามกล้อง · ขอบถ่านแดงคุ 6 วิแรก
+    scorch(x, y, a, len, life) {
+      const Q = 8, c = Math.cos(a), sn = Math.sin(a), ex = x + c * len, ey = y + sn * len, bx = Math.min(x, ex) - 1, by = Math.min(y, ey) - 1, W = Math.ceil((Math.abs(ex - x) + 2) * Q), H = Math.ceil((Math.abs(ey - y) + 2) * Q);
+      const mk = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d"); return [cv, g, g.createImageData(W, H)]; };
+      const [sc, sg, si] = mk(), [hc, hg, hi] = mk(), ph = rnd() * 6.283;
+      for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+        const dx = bx + (px + 0.5) / Q - x, dy = by + (py + 0.5) / Q - y, u = dx * c + dy * sn, v = Math.abs(-dx * sn + dy * c);
+        if (u < 0 || u > len) continue; const f = u / len, hw = (0.1 + 0.06 * Math.sin(u * 1.7 + ph) + 0.03 * Math.sin(u * 5.3 + ph * 2)) * (f < 0.06 ? f / 0.06 : f > 0.85 ? (1 - f) / 0.15 : 1);
+        if (v > hw + 1.5 / Q) continue; const k = (py * W + px) * 4;
+        if (v <= hw) { si.data[k] = 14; si.data[k + 1] = 8; si.data[k + 2] = 6; si.data[k + 3] = v < hw * 0.45 ? 200 : 150; if (v < hw * 0.35) { hi.data[k] = 255; hi.data[k + 1] = 110 + (Math.sin(u * 3 + ph) * 60 | 0); hi.data[k + 2] = 30; hi.data[k + 3] = 220; } }
+        else { si.data[k] = 52; si.data[k + 1] = 20; si.data[k + 2] = 10; si.data[k + 3] = 140; }                                   // ขอบคม 1 ชั้นสีน้ำตาลแดงไหม้
+      }
+      sg.putImageData(si, 0, 0); hg.putImageData(hi, 0, 0);
+      D.push({ x, y, r: 0, life, max: life, el: "scar", img: sc, hot: hc, bx, by, iw: W / Q, ih: H / Q }); if (D.length > MAXD) D.shift();
+      for (let i = 0; i < 6; i++) { const d = rnd() * len; part(x + c * d, y + sn * d, (rnd() - 0.5) * 0.6, -1.2 - rnd() * 1.6, 0.5 + rnd() * 0.6, i & 1 ? "#ff7a2a" : "#ffd24a", 2, -1, 1); }
+    },
+    // รอยไหม้วงกลม (อาณาจักรยุบตัว): พื้นดำจางตรงกลาง ขอบวงไหม้เข้ม รอยร้าวแผ่ออก · ขอบไฟวิญญาณม่วงคุ 6 วิแรก
+    burnRing(x, y, r, life) {
+      const Q = 6, W = Math.ceil((r * 2 + 2) * Q), H = Math.ceil((r * 1.6 + 2) * Q), bx = x - r - 1, by = y - r * 0.8 - 1;
+      const mk = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d"); return [cv, g, g.createImageData(W, H)]; };
+      const [sc, sg, si] = mk(), [hc, hg, hi] = mk(), ph = rnd() * 6.283, cr = Array.from({ length: 9 }, (_, i) => i / 9 * 6.283 + rnd() * 0.4);
+      for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+        const dx = bx + (px + 0.5) / Q - x, dy = (by + (py + 0.5) / Q - y) / 0.8, d = Math.hypot(dx, dy) / r, an = Math.atan2(dy, dx); if (d > 1.04) continue;
+        const k = (py * W + px) * 4, edge = Math.abs(d - 0.97 - 0.02 * Math.sin(an * 7 + ph)) < 0.035;
+        let crack = false; if (d > 0.15 && d < 0.95) for (const c of cr) { let da = an - c - 0.08 * Math.sin(d * 9 + c); da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) * d * r < 0.07) { crack = true; break; } }
+        if (edge || crack) { si.data[k] = 18; si.data[k + 1] = 8; si.data[k + 2] = 24; si.data[k + 3] = 190; if (edge || d < 0.5) { hi.data[k] = 190; hi.data[k + 1] = 110; hi.data[k + 2] = 255; hi.data[k + 3] = 200; } }
+        else if (d < 0.97) { si.data[k] = 14; si.data[k + 1] = 8; si.data[k + 2] = 18; si.data[k + 3] = (d < 0.3 ? 120 : 70) | 0; }
+      }
+      sg.putImageData(si, 0, 0); hg.putImageData(hi, 0, 0);
+      D.push({ x, y, r: 0, life, max: life, el: "scar", img: sc, hot: hc, bx, by, iw: W / Q, ih: H / Q }); if (D.length > MAXD) D.shift();
+    },
     // เดินเวลา: สนามธาตุพ่นอนุภาคต่อเนื่อง
     tick(dt, zones) {
       shake = Math.max(0, shake - dt * 2.2); flash = Math.max(0, flash - dt);
@@ -73,6 +106,7 @@ export function createJuice() {
     drawDecals(ctx, cam) {
       const s = cam.s;
       for (const d of D) {
+        if (d.img) { const X = Math.round(cam.x + d.bx * s), Y = Math.round(cam.y + d.by * s), w = Math.round(d.iw * s), h = Math.round(d.ih * s); ctx.globalAlpha = Math.min(1, d.life / 4) * 0.85; ctx.drawImage(d.img, X, Y, w, h); const hot = (d.life - d.max + 6) / 6; if (hot > 0) { ctx.globalAlpha = hot * (0.75 + 0.25 * Math.sin(d.life * 9 + d.x)); ctx.drawImage(d.hot, X, Y, w, h); } ctx.globalAlpha = 1; continue; }
         const a = Math.min(1, d.life / 4) * (d.el === "frost" ? 0.4 : 0.5), X = cam.x + d.x * s, Y = cam.y + d.y * s, px = Math.max(2, Math.round(s / 8));
         ctx.fillStyle = `rgba(${d.col},${a})`;
         for (let ry = -d.r; ry <= d.r; ry += px / s) {       // วงรีขอบหยักแบบพิกเซล

@@ -24,7 +24,7 @@ function hero(n, lvl, fat = true) {
 }
 const dummy = (a, x, y) => { const m = { id: a.nextId++, kind: "orc", lvl: 1, x, y, hp: 1e12, max: 1e12, dmg: 0, cd: 1e9, wind: 0, flash: 0, dirX: 1, wx: 0, wy: 0, wt: 0, kx: 0, ky: 0, speed: 0 }; a.monsters.push(m); return m; };
 function dps(n, lvl, count, fat = true) {
-  const { a, p } = hero(n, lvl, fat), ms = [], x0 = p.x, y0 = p.y; for (let k = 0; k < count; k++) ms.push(dummy(a, 0, 0)); let f = 0;
+  const { a, p } = hero(n, lvl, fat), ms = [], x0 = p.x, y0 = p.y; for (let k = 0; k < count; k++) { const m = dummy(a, 0, 0); m.max = ACT.gateRef(lvl).hp; ms.push(m); } let f = 0;   // เลือดสูงสุดเท่ามอนจริง (ท่าที่คิดเป็น % ของเลือดสูงสุด เช่นพื้นน้ำแข็ง จะไม่เพี้ยน)
   const place = () => ms.forEach((m, k) => { const an = count > 1 ? k * 6.283 / count : 0; m.x = p.x + Math.cos(an) * 1.1; m.y = p.y + Math.sin(an) * 1.1; m.hp = Math.max(m.hp, 1e11); m.cc = 0; });
   let dmg = 0, prev = ms.map(m => m.hp);
   for (let t = 0; t < T && a.hero; t += DT, f++) { p.hp = ACT.maxHp(a, p); p.x = x0; p.y = y0; place(); prev = ms.map(m => m.hp);

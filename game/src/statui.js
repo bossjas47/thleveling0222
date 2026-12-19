@@ -2,7 +2,7 @@
 // ctx = { bag, h, cls, lvl, clsName, natName, speed, atkCd, skills(), mobs: [[ชื่อ, ความเร็ว]], dash(sp), save(), sfx(k), onClose() }
 //   skills() → [{ n, t, ph, cd, mp, cat }] ค่าฐานก่อนคูณค่าสถานะ (cat: atk ตีปกติ · sum สกิลเรียก · buff · blast)
 //   tab = แท็บที่เปิดก่อน ("tr" = ทักษะฝึกฝน) · trial(id) = เข้าบททดสอบ · wall() = เวลาจริงของเครื่อง (โควตาวันนี้)
-import { STATS, MILES, MS_AT, eff, statFx, statLeft, addStats, reset, RESET_G, resetCost, mods } from "./hunter.js";
+import { STATS, eff, statFx, stEff, STAT_BASE, STAT_PER_LV, statLeft, addStats, reset, RESET_G, resetCost, mods } from "./hunter.js";
 import { TRAIN, TR_IDS, TR_Q, TR_OVER, TR_L3, trOf, trLv, trProg, trToday, trCanTrial, trReady, trLockText } from "./train.js";
 
 const sv = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -119,7 +119,10 @@ const CSS = `
 #stw .ar .v{font-size:24px;font-weight:700;color:#fff;text-shadow:none;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} #stw .ar .v i{font-size:14px;color:var(--hl);margin-left:2px}
 #stw .ar button{height:36px;border-radius:4px;border:1px solid var(--hb);background:transparent;color:var(--hl);font-size:20px;font-weight:700;padding:0}
 #stw .ar button.plus{height:40px;border-color:var(--hc);color:var(--a9);box-shadow:none}
-#stw .ar button{width:40px} #stw .ar button.mn{width:30px} #stw .ar button:disabled{border-color:var(--a3);color:var(--ink2);box-shadow:none} #stw .ar button.mn:disabled{display:none}
+#stw .ar button{width:40px} #stw .ar button.mn{width:30px} #stw .ar button:disabled{border-color:var(--a3);color:var(--ink2);box-shadow:none} #stw .ar button.mn:disabled{visibility:hidden}
+#stw .pm2{display:flex;align-items:center;gap:4px}
+#stw .ai{width:46px;height:34px;box-sizing:border-box;border-radius:4px;border:1px solid var(--hb);background:var(--a1,#111);color:#fff;font:700 15px Kanit,inherit;text-align:center;padding:0 2px;-moz-appearance:textfield;appearance:textfield}
+#stw .ai::-webkit-outer-spin-button,#stw .ai::-webkit-inner-spin-button{-webkit-appearance:none;margin:0} #stw .ai:disabled{opacity:.4}
 #stw .ap{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-height:46px}
 #stw .ap span{font-size:12px;letter-spacing:0;color:var(--hm);text-align:right;line-height:1.25} #stw .ap span small{display:block;letter-spacing:0;font-size:12px}
 #stw .ap b{font-size:30px;font-weight:700;color:#fff;text-shadow:none;font-variant-numeric:tabular-nums}
@@ -151,6 +154,9 @@ const CSS = `
  #stw .ar{min-height:38px} #stw .ar button.plus{height:36px} #stw .ar button{height:34px}
  #stw .act{padding:6px 12px} #stw .act button{min-height:38px} #stw .stx .vt{padding:5px 14px} #stw .pnl{padding:6px 12px} #stw .body{padding:0 12px 6px}
 }
+@media (orientation:landscape) and (max-height:420px){      /* มือถือแนวนอนเตี้ย: ซ่อนแถวเลเวลกับหลอด HP/MP (มีบนจออยู่แล้ว) ให้แถวค่าสถานะเห็นครบไม่โดนปุ่มล่างบัง */
+ #stw .who{display:none} #stw .stx .vt{display:none} #stw .tabs .tab{min-height:30px} #stw .tabs{padding:2px 12px 4px} #stw .act button{min-height:34px} #stw .act{padding:4px 12px}
+}
 }
 `;
 let root = null, C = null, S = null;
@@ -158,6 +164,7 @@ const $ = (s, p = root) => p.querySelector(s);
 const f1 = v => (Math.round(v * 10) / 10).toLocaleString("th-TH"), fi = v => Math.round(v).toLocaleString("th-TH");
 const pct = v => `${v >= 0 ? "+" : "−"}${f1(Math.abs(v * 100))}%`;
 const arrow = (a, b, lowGood) => { const d = b - a; if (Math.abs(d) < 1e-6) return ""; const good = lowGood ? d < 0 : d > 0; return `<i class="${good ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}</i>`; };
+const effOf = st => stEff({ ...C.h, st });
 const nowSt = () => { const o = {}; for (const k of K) o[k] = (C.h.st[k] || 0) + S.add[k]; return o; };
 const used = () => K.reduce((a, k) => a + S.add[k], 0), left = () => statLeft(C.h) - used();
 const modsOf = st => mods({ ...C.bag, h: { ...C.h, st } }, C.cls);
@@ -167,6 +174,11 @@ function ensure() {
   const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
   root = document.createElement("div"); root.id = "stw"; document.body.appendChild(root);
   root.addEventListener("click", onClick);
+  root.addEventListener("change", e => {                 // พิมพ์จำนวนแต้มเองได้ (ลงทีละมาก ๆ ไม่ต้องกด + รัว) · เกินแต้มที่เหลือจะตัดให้พอดี
+    const t = e.target.closest && e.target.closest("input[data-i]"); if (!t) return; const k = t.dataset.i;
+    S.add[k] = 0; S.add[k] = Math.max(0, Math.min(Math.floor(Number(t.value) || 0), left())); S.sel = k; C.sfx("click"); render();
+  });
+  root.addEventListener("keydown", e => { if (e.target.matches && e.target.matches("input[data-i]") && e.key === "Enter") e.target.blur(); });
   document.addEventListener("keydown", e => { if (root.classList.contains("on") && e.key === "Escape") { e.stopPropagation(); close(); } }, true);
 }
 export const statOpen = () => !!(root && root.classList.contains("on"));
@@ -209,26 +221,23 @@ function train() {
   }).join("");
 }
 function stats() {
-  const s = nowSt(), F = statFx(s);
+  const s = nowSt(), E = effOf(s), F = statFx(E), base = STAT_BASE;
   const tx = {
-    str: `ดาเมจกายภาพ <b>${pct(F.phys)}</b> · ทหารโจมตี <b>${pct(0.004 * eff(s.str))}</b> · ผลักไกล <b>${pct(F.kb)}</b>`,
+    str: `ดาเมจตีปกติและทุกสกิล <b>${pct(0.008 * E.str)}</b> · ทหารโจมตี <b>${pct(0.002 * E.str)}</b> · ผลักไกล <b>${pct(F.kb)}</b>`,
     vit: `ชีวิต <b>${pct(F.hp)}</b> · รับดาเมจ <b>${pct(-F.taken)}</b> · ระหว่างร่าย <b>${pct(-F.cguard)}</b> · ฮีล โล่ บัฟ <b>${pct(F.sup)}</b>`,
-    agi: `เดิน <b>${pct(F.move)}</b> · ตีถี่ <b>${pct(F.aspd)}</b> · ร่ายไว <b>${pct(F.cast)}</b> · พักแดช <b>${pct(-F.dashCd)}</b> · ศัตรูง้างนาน <b>${pct(F.react)}</b>`,
-    int: `ดาเมจเวท <b>${pct(F.mag)}</b> · มานา <b>+${fi(F.mp)}</b> · สถานะ โซน บัฟนาน <b>${pct(F.dur)}</b> · มานาที่ใช้ <b>${pct(-F.cost)}</b>`,
-    per: `คริ <b>${pct(F.crit)}</b> · แรงคริ <b>${pct(F.cdmg)}</b> · รัศมีสกิล <b>${pct(F.rad)}</b> · ตีปกติติดสถานะ <b>${f1(F.stc * 100)}%</b>`,
+    agi: `เดิน <b>${pct(F.move)}</b> · ตีถี่ <b>${pct(F.aspd)}</b> · ร่ายไว <b>${pct(F.cast)}</b> · พักแดช <b>${pct(-F.dashCd)}</b> · หลบอัตโนมัติ <b>${f1(F.dodge * 100)}%</b>`,
+    int: `ดาเมจเวท <b>${pct(0.008 * E.int)}</b> · มานา <b>+${fi(F.mp)}</b> · ฟื้นมานาเร็วขึ้น`,
+    per: `วงเตือนท่าศัตรูนานขึ้น <b>${pct(F.react)}</b> · มองเห็นไกลขึ้น <b>${pct(F.sight)}</b> · ลูกศรเตือนอันตรายนอกจอ · รู้ทันตีสวน <b>${f1(F.counter * 100)}%</b>`,
   };
-  const cdK = `พักสกิลรวมจากความว่องไวและสติปัญญา <b>${pct(-F.cd)}</b> (สูงสุด −40%)`;
-  const nt = C.h.stNw ? `<div class="nt"><b>ค่าสถานะแบบใหม่</b> ทุกค่ามีผลกับทุกสกิลแล้ว ความว่องไวเร่งทั้งเดิน ตี ร่าย แดช · แต้ม 1–60 ได้ผลเต็ม 61–150 ได้ 70% 151 ขึ้นไปได้ 45% · ถึง 50/100/150 ปลดขีดทะลุ · ได้ล้างแต้มฟรี 1 ครั้ง (ปุ่มล่างซ้าย)</div>` : "";
-  const sel = S.sel, v = s[sel], a0 = S.add[sel], c0 = C.h.st[sel] || 0, md = S.md && S.md[0] === sel ? MILES[sel][S.md[1]] : null, l = left();
+  const cdK = `ค่าทุกค่าเริ่ม ${STAT_BASE} · เลเวลอัปได้ ${STAT_PER_LV} แต้มไปลงเอง`;
+  const nt = C.h.stNw === 3 ? `<div class="nt"><b>กลับมาลงแต้มเอง</b> เลเวลอัปได้ ${STAT_PER_LV} แต้มไปแจกเองแทนการขึ้นทุกค่าอัตโนมัติ · ค่าที่ได้จากเลเวลเดิมถูกนับเป็นแต้มที่ลงไว้แล้ว พลังเท่าเดิม · ล้างแต้มฟรี 1 ครั้งเพื่อจัดใหม่</div>` : C.h.stNw === 2 ? `<div class="nt"><b>ปรับค่าสถานะ</b> พลังเพิ่มดาเมจกายภาพ สติปัญญาเพิ่มดาเมจเวท แยกกันแล้ว (ดูสัดส่วนกายภาพ/เวทของเผ่าในแถบดาเมจ) · ว่องไวโตเร็วขึ้น หลบได้สูงสุด 30% · ล้างแต้มฟรี 1 ครั้ง</div>` : C.h.stNw ? `<div class="nt"><b>ค่าสถานะแบบใหม่</b> เลเวลอัปแล้วทุกค่า +1 เอง · แต้มอิสระได้จากภารกิจประจำวันครบ (3 แต้ม) และระดับนักล่า · แต้มเดิมคืนให้แล้ว พร้อมชดเชย 1 ใน 3 ของแต้มที่เคยได้</div>` : "";
+  const sel = S.sel, v = s[sel], a0 = S.add[sel], c0 = C.h.st[sel] || 0, l = left();
   const bar = (k, n, x) => x ? `<div class="b1">${IC[k]}<div class="lb">${n}<i>${fi(x[0])}/${fi(x[1])}</i></div><div class="rail"><span style="width:${Math.max(0, Math.min(100, x[0] / x[1] * 100)).toFixed(1)}%"></span></div></div>` : "";
   const vt = C.hp || C.mp ? `<div class="pnl vt">${bar("hp", "HP", C.hp)}${bar("mp", "MP", C.mp)}</div>` : "";
-  const rows = K.map(k => { const a = S.add[k]; return `<div class="ar${k === sel ? " sel" : ""}" data-s="${k}">${IC[k]}<b class="cd">${SH[k]}</b><span class="nm">${STATS[k][0]}</span><b class="v">${(C.h.st[k] || 0)}${a ? `<i>+${a}</i>` : ""}</b><button class="mn" data-m="${k}" aria-label="ลด${STATS[k][0]}" ${a ? "" : "disabled"}>−</button><button class="plus" data-p="${k}" aria-label="เพิ่ม${STATS[k][0]}" ${l > 0 ? "" : "disabled"}>+</button></div>`; }).join("");
-  const det = `<div class="pnl det"><h4>${SH[sel]} · ${STATS[sel][0]} <small>มีผล ${f1(eff(v))}${a0 ? ` (ลงเพิ่ม +${a0})` : ""}</small></h4>
-      <div class="bar"><em style="width:${Math.min(100, v / 2)}%"></em><span style="width:${Math.min(100, c0 / 2)}%"></span><u style="left:30%"></u><u style="left:75%"></u></div>
-      <div class="mk">${MS_AT.map((t, i) => `<button class="${v >= t ? "on" : ""}" data-md="${sel}:${i}">${t} ${MILES[sel][i][0]}</button>`).join("")}</div>
-      ${md ? `<div class="md"><b>${md[0]}</b> · ${md[1]}${v >= MS_AT[S.md[1]] ? "" : ` · ต้องลง ${MS_AT[S.md[1]]} แต้ม`}</div>` : ""}
+  const rows = K.map(k => { const a = S.add[k]; return `<div class="ar${k === sel ? " sel" : ""}" data-s="${k}">${IC[k]}<b class="cd">${SH[k]}</b><span class="nm">${STATS[k][0]}</span><b class="v">${base + (C.h.st[k] || 0)}${a ? `<i>+${a}</i>` : ""}</b><span class="pm2"><button class="mn" data-m="${k}" aria-label="ลด${STATS[k][0]}" ${a ? "" : "disabled"}>−</button><input class="ai" type="number" inputmode="numeric" min="0" step="1" data-i="${k}" value="${a || ""}" placeholder="0" aria-label="จำนวนแต้มที่จะลง${STATS[k][0]}" ${l > 0 || a ? "" : "disabled"}><button class="plus" data-p="${k}" aria-label="เพิ่ม${STATS[k][0]}" ${l > 0 ? "" : "disabled"}>+</button></span></div>`; }).join("");
+  const det = `<div class="pnl det"><h4>${SH[sel]} · ${STATS[sel][0]} <small>ค่า ${fi(E[sel])} · พื้นฐาน ${base} ลงเอง ${v}${a0 ? ` (ลงเพิ่ม +${a0})` : ""}</small></h4>
       <div class="eff">${tx[sel]}</div></div>`;
-  return nt + `<div class="stx">${vt}<div class="pnl"><div class="atr">${rows}<div class="ap"><span>แต้มคงเหลือ<br>แต้มที่แจกได้</span><b>${l}</b></div></div></div>${det}</div><p class="note">${cdK} · ได้ 3 แต้มทุกเลเวลอัป 5 แต้มต่อระดับนักล่า · แตะค่าสถานะเพื่อดูผลและขีดทะลุ · เส้นในแถบคือ 60 และ 150 แต้ม (เริ่มลดทอน)</p>`;
+  return nt + `<div class="stx">${vt}<div class="pnl"><div class="atr">${rows}<div class="ap"><span>แต้มคงเหลือ<br>แต้มที่แจกได้</span><b>${l}</b></div></div></div>${det}</div><p class="note">${cdK} · แต้มอิสระ: ภารกิจประจำวันครบ 3 แต้ม · ระดับนักล่าขั้นละ 5 แต้ม · แตะค่าสถานะเพื่อดูผล</p>`;
 }
 function skills() {
   const s0 = { ...C.h.st }, s1 = nowSt(), m0 = modsOf(s0), m1 = modsOf(s1);
@@ -255,9 +264,9 @@ function speed() {
       <div>ตีปกติต่อวินาที<b>${f1(m1.atkSpd / C.atkCd)}${arrow(m0.atkSpd, m1.atkSpd)}</b>ตีถี่ ${pct(F1.aspd)}</div>
       <div>ระยะแดช<b>${f1(C.dash(m1.speed))} ช่อง${arrow(m0.speed, m1.speed)}</b>ตามความเร็ว</div>
       <div>พักแดช<b>${f1(1.1 * (1 - F1.dashCd))} วิ${arrow(F0.dashCd, F1.dashCd)}</b>ปกติ 1.1 วิ</div>
-      <div>ศัตรูง้างนานขึ้น<b>${pct(F1.react)}${arrow(F0.react, F1.react)}</b>วงเตือนก็นานขึ้น</div>
+      <div>หลบอัตโนมัติ<b>${f1(F1.dodge * 100)}%${arrow(F0.dodge, F1.dodge)}</b>จากความว่องไว</div>
       <div>ร่ายและท่าต่อเนื่อง<b>${pct(F1.cast)}${arrow(F0.cast, F1.cast)}</b>ยืนนิ่งสั้นลง</div>
-    </div><p class="note">สู้กับผู้เล่นด้วยกันได้ความเร็วจากความว่องไวครึ่งเดียว · สายตาไว (ศัตรูง้างนาน) มีผลเฉพาะมอนสเตอร์</p>`;
+    </div><p class="note">สู้กับผู้เล่นด้วยกันได้ความเร็วจากความว่องไวครึ่งเดียว · หลบและรู้ทันได้ครึ่งเดียวตอนสู้กับผู้เล่น</p>`;
 }
 function confirmBox(title, text, okText, fn) {
   const d = document.createElement("div"); d.className = "cf";
@@ -267,12 +276,13 @@ function confirmBox(title, text, okText, fn) {
 }
 function onClick(e) {
   if (e.target === root) return close();
+  if (e.target.tagName === "INPUT") return;          // แตะช่องพิมพ์: อย่าวาดใหม่ (คีย์บอร์ดจะหุบ)
   const t = e.target.closest("[data-t],[data-p],[data-m],[data-md],[data-a],[data-tr],[data-s]"); if (!t || t.closest(".cf")) return;
   const d = t.dataset;
   if (d.tr) { const go = C.trial, id = d.tr; if (!go || !trCanTrial(C.bag, id)) return; C.sfx("click"); close(); go(id); return; }
   if (d.s) { S.sel = d.s; S.md = null; render(); return; }
   if (d.t) { S.tab = d.t; $("#stwBody").scrollTop = 0; render(); return; }
-  if (d.p) { if (left() < 1) return; const k = d.p; S.sel = k; const was = (C.h.st[k] || 0) + S.add[k]; S.add[k]++; C.sfx("click"); const i = MS_AT.findIndex(x => was < x && was + 1 >= x); render(); if (i >= 0) toast(`ถึงขีดทะลุ: ${MILES[k][i][0]} (ยืนยันเพื่อปลด)`); return; }
+  if (d.p) { if (left() < 1) return; const k = d.p; S.sel = k; const was = (C.h.st[k] || 0) + S.add[k]; S.add[k]++; C.sfx("click"); render(); return; }
   if (d.m) { if (S.add[d.m] > 0) S.add[d.m]--; render(); return; }
   if (d.md) { const [k, i] = d.md.split(":"); S.md = S.md && S.md[0] === k && S.md[1] === +i ? null : [k, +i]; render(); return; }
   if (d.a === "x") return close();
@@ -280,7 +290,7 @@ function onClick(e) {
   if (d.a === "auto") { const w = AUTO[C.cls] || AUTO_MELEE, l = left(); let g = 0; for (const k of K) { const n = Math.floor(l * (w[k] || 0)); S.add[k] += n; g += n; } S.add[Object.keys(w).sort((x, y) => w[y] - w[x])[0]] += l - g; render(); toast(`แนะนำสำหรับ${C.clsName} · กดยืนยันถ้าโอเค`); return; }
   if (d.a === "ok") {
     const before = { ...C.h.st }; if (!addStats(C.bag, { ...S.add })) { toast("แต้มไม่พอ"); return; }
-    const got = []; for (const k of K) MS_AT.forEach((x, i) => { if ((before[k] || 0) < x && C.h.st[k] >= x) got.push(MILES[k][i][0]); });
+    const got = [];
     for (const k of K) S.add[k] = 0; C.save(); C.sfx(got.length ? "level" : "click"); render(); toast(got.length ? `ปลดขีดทะลุ: ${got.join(" · ")}` : "ยืนยันแล้ว"); return;
   }
   if (d.a === "reset") {

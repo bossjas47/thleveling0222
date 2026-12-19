@@ -1,3 +1,4 @@
 node_modules
 .wrangler
 server/static.gen.js
+test/.shard*.mjs

@@ -296,7 +296,7 @@ function campCore(color, kind) {
       p.tri(17, 2, 11, 26, 23, 26, hex("#0c0a12")); p.tri(17, 5, 14, 26, 17, 26, hex("#2c2440"));
       p.circle(17, 14, 2.4, hex("#8a5cff")); p.circle(17, 14, 1.2, hex("#e0d0ff"));
       for (const x of [9, 24]) { p.rect(x, 22, 1, 4, hex("#5a3cb0")); p.rect(x, 20, 1, 2, hex("#b48cff")); }
-    } else if (kind === 2) {                         // คอกสัตว์ศึก: รั้วไม้กับเพิง
+    } else if (kind === 2) {                         // ค่ายอสูรศึก: รั้วไม้กับเพิง
       p.rect(4, 18, 26, 15, hex("#5a4a30")); p.rect(4, 18, 26, 2, PL[2]);
       gableRoof(p, 2, 32, 8, 19, roofRamp("#7a5a34"), false);
       p.rect(12, 23, 10, 10, hex("#1c140c")); p.rect(12, 22, 10, 1, PL[1]);
