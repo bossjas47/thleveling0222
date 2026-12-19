@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตัวอย่างเอฟเฟกต์มังกร (WebGPU)</title>
+<style>
+  html, body { margin: 0; background: #0b0710; color: #f3e6d8; font-family: system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 12px; }
+  h1 { font-size: 18px; margin: 4px 0 8px; }
+  canvas { width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; display: block; background: #000; border-radius: 6px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; align-items: center; }
+  button { font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 8px; border: 1px solid #7a3a1c; background: #2a120c; color: #ffd9a8; cursor: pointer; }
+  button.on { background: #8a2a10; color: #fff4dc; }
+  #info { margin-left: auto; font-size: 13px; color: #c8b09a; font-variant-numeric: tabular-nums; }
+  p { font-size: 14px; line-height: 1.6; color: #c8b8a8; }
+  #err { display: none; padding: 14px; border-radius: 8px; background: #3a1010; color: #ffd0c0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ตัวอย่างเอฟเฟกต์เผ่ามังกร: วาดด้วยการ์ดจอ (WebGPU)</h1>
+  <div id="err"></div>
+  <canvas id="c" width="320" height="180"></canvas>
+  <div class="bar">
+    <button id="bBeam">ลำไฟมังกร</button>
+    <button id="bSweep">ลำไฟกวาดพื้น</button>
+    <button id="bAuto" class="on">เล่นวนอัตโนมัติ</button>
+    <span id="info"></span>
+  </div>
+  <p>ลำไฟ แสงสะท้อนบนพื้นและตัวมังกร ไอร้อนบิดภาพ และพื้นหลอมละลาย คำนวณใน shader ทุกพิกเซลพร้อมกัน
+     ส่วนประกายไฟ ลูกไฟ เถ้าถ่าน และควันกว่าหนึ่งหมื่นอนุภาค เดินด้วย compute shader บนการ์ดจอทั้งหมด
+     ภาพสุดท้ายย่อเป็นพิกเซล 320×180 แล้วไล่สีเป็นขั้นแบบพิกเซลอาร์ตให้เข้ากับเกม</p>
+</main>
+<script type="module">
+const W = 320, H = 180, GY = 150, N = 12288, MOUTH = [66, 78];
+const err = msg => { const e = document.getElementById("err"); e.style.display = "block"; e.textContent = msg; };
+
+const COMMON = /* wgsl */`
+struct U { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f };
+struct P { pos: vec2f, vel: vec2f, life: f32, maxl: f32, size: f32, kind: f32 };
+const GY = ${GY}.0;
+fn h21(p: vec2f) -> f32 { var q = fract(p * vec2f(123.34, 456.21)); q += dot(q, q + 45.32); return fract(q.x * q.y); }
+fn vnoise(p: vec2f) -> f32 {
+  let i = floor(p); let f = fract(p); let w = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2f(1.0, 0.0)), w.x), mix(h21(i + vec2f(0.0, 1.0)), h21(i + vec2f(1.0, 1.0)), w.x), w.y);
+}
+fn fbm(p0: vec2f) -> f32 { var p = p0; var s = 0.0; var a = 0.5; for (var i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + vec2f(17.1, 9.2); a *= 0.5; } return s; }
+fn bayer(p: vec2f) -> f32 {
+  var m = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+  let x = u32(p.x) & 3u; let y = u32(p.y) & 3u; return (m[y * 4u + x] + 0.5) / 16.0;
+}
+fn ramp(i: i32) -> vec3f {
+  var r = array<vec3f, 8>(vec3f(0.16, 0.02, 0.03), vec3f(0.36, 0.04, 0.05), vec3f(0.62, 0.10, 0.06), vec3f(0.85, 0.25, 0.11),
+                          vec3f(1.0, 0.48, 0.11), vec3f(1.0, 0.71, 0.23), vec3f(1.0, 0.90, 0.54), vec3f(1.0, 1.0, 1.0));
+  return r[clamp(i, 0, 7)];
+}
+`;
+
+const SCENE = COMMON + /* wgsl */`
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(2) var<storage, read> gh: array<f32>;
+fn segDist(p: vec2f, a: vec2f, b: vec2f) -> f32 { let pa = p - a; let ba = b - a; let h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.001), 0.0, 1.0); return length(pa - ba * h); }
+fn sdBox(p: vec2f, b: vec2f) -> f32 { let d = abs(p) - b; return length(max(d, vec2f(0.0))) + min(max(d.x, d.y), 0.0); }
+fn sdCap(p: vec2f, a: vec2f, b: vec2f, r: f32) -> f32 { return segDist(p, a, b) - r; }
+fn rot(p: vec2f, a: f32) -> vec2f { let c = cos(a); let s = sin(a); return vec2f(c * p.x - s * p.y, s * p.x + c * p.y); }
+// มังกร: หัวหันตามทิศลำไฟ คอยาวลงไปนอกจอทางซ้ายล่าง
+fn dragon(p: vec2f) -> f32 {
+  let o = u.b.xy; let dir = u.b.zw; let nrm = vec2f(-dir.y, dir.x); let v = p - o;
+  let l = vec2f(dot(v, dir), dot(v, nrm)); let jaw = u.d.z;
+  var d = (length((l - vec2f(-27.0, -6.0)) / vec2f(19.0, 12.0)) - 1.0) * 11.0;
+  d = min(d, sdBox(rot(l - vec2f(-10.0, -5.0), 0.1), vec2f(12.0, 4.5)) - 1.5);
+  d = min(d, sdBox(rot(l - vec2f(-20.0, 1.0), -jaw) - vec2f(11.0, 2.5), vec2f(10.0, 2.5)) - 1.0);
+  d = min(d, sdCap(l, vec2f(-36.0, -12.0), vec2f(-60.0, -27.0), 3.2));
+  d = min(d, sdCap(l, vec2f(-30.0, -15.0), vec2f(-47.0, -36.0), 2.2));
+  for (var k = 0; k < 4; k++) { let fk = f32(k); d = min(d, sdCap(l, vec2f(-40.0 - fk * 3.0, -2.0 + fk * 4.0), vec2f(-50.0 - fk * 4.0, -6.0 + fk * 5.0), 1.6)); }
+  // คอโค้งเป็นเส้นโค้งเบซิเยร์ ต่อกันหลายท่อน ค่อยๆ หนาขึ้นไปทางโคน · หนามสันหลังตามแนวคอ
+  let back = o + dir * -36.0 + nrm * 2.0; let ctl = o + vec2f(-78.0, 46.0); let base = o + vec2f(-40.0, 132.0);
+  var prev = back;
+  for (var k = 1; k <= 8; k++) {
+    let f = f32(k) / 8.0; let cur = mix(mix(back, ctl, f), mix(ctl, base, f), f);
+    d = min(d, sdCap(p, prev, cur, 11.5 + 3.5 * f));
+    if (k < 6) { let tn = normalize(cur - prev); let sd = vec2f(tn.y, -tn.x); let sp = cur + sd * (10.5 + 3.0 * f); d = min(d, sdCap(p, sp, sp + sd * 6.0 - tn * 3.0, 1.4)); }
+    prev = cur;
+  }
+  return d;
+}
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  var q = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0)); return vec4f(q[i], 0.0, 1.0);
+}
+@fragment fn fs(@builtin(position) fp: vec4f) -> @location(0) vec4f {
+  let p = fp.xy; let t = u.a.x; let Hh = u.a.w;
+  let o = u.b.xy; let dir = u.b.zw; let nrm = vec2f(-dir.y, dir.x);
+  let reach = u.c.x; let on = u.c.y; let charge = u.c.z; let iAge = u.c.w; let imp = u.e.xy; let hit = imp.x > -500.0;
+  let v0 = p - o; let s0 = dot(v0, dir); let d0 = dot(v0, nrm);
+  // ไอร้อนเหนือลำไฟบิดภาพพื้นหลัง
+  let hz = on * smoothstep(38.0, 0.0, abs(d0)) * step(0.0, s0) * step(s0, reach + 10.0);
+  let q = p + vec2f((vnoise(vec2f(p.x * 0.2, p.y * 0.2 + t * 7.0)) - 0.5) * 2.5 * hz, (vnoise(vec2f(p.x * 0.15 + 9.0, p.y * 0.15 - t * 9.0)) - 0.5) * 3.0 * hz);
+  // แสงจากลำไฟ ลูกไฟที่ปลาย และแสงชาร์จที่ปาก
+  let fireC = vec3f(1.0, 0.45, 0.16);
+  let db = segDist(q, o, o + dir * reach);
+  var L = on * 1.6 / (1.0 + pow(db / 16.0, 2.0));
+  if (hit) { L += on * 2.4 / (1.0 + pow(length(q - imp) / 20.0, 2.0)); }
+  L += max(charge, on * 0.5) * 1.3 / (1.0 + pow(length(q - o) / 14.0, 2.0));
+  L += 0.7 * exp(-iAge * 4.0) / (1.0 + pow(length(q - imp) / 40.0, 2.0)) * select(0.0, 1.0, hit || iAge < 1.0);
+  // ฟ้า ดาว ภูเขาไกล
+  var col = mix(vec3f(0.035, 0.02, 0.075), vec3f(0.11, 0.035, 0.06), q.y / Hh);
+  let st = h21(floor(q)); if (st > 0.996 && q.y < 110.0) { col += vec3f(0.55, 0.55, 0.75) * (0.55 + 0.45 * sin(t * 2.0 + st * 300.0)); }
+  let mh = 92.0 + fbm(vec2f(q.x * 0.017, 1.3)) * 42.0 - 12.0;
+  if (q.y > mh) { let m = clamp((q.y - mh) / 40.0, 0.0, 1.0); col = mix(vec3f(0.06, 0.04, 0.08), vec3f(0.035, 0.022, 0.045), m) + fireC * L * 0.12; }
+  let mh2 = 118.0 + fbm(vec2f(q.x * 0.03 + 7.0, 4.1)) * 30.0 - 8.0;
+  if (q.y > mh2) { col = vec3f(0.045, 0.03, 0.04) + fireC * L * 0.22; }
+  // พื้นหิน + รอยหลอมละลายที่ลำไฟกวาดผ่าน
+  if (q.y > GY) {
+    let n = fbm(q * vec2f(0.13, 0.35));
+    let alb = mix(vec3f(0.10, 0.065, 0.05), vec3f(0.19, 0.13, 0.09), n);
+    let top = smoothstep(GY + 3.0, GY, q.y);
+    col = alb * (0.45 + L * fireC * 1.4) + top * fireC * L * 0.3;
+    let x = u32(clamp(q.x, 0.0, 319.0)); let g = gh[x];
+    if (g > 0.02) {
+      let depth = (q.y - GY) / (6.0 + 14.0 * g);
+      let cr = abs(vnoise(q * vec2f(0.35, 0.6)) - 0.5);
+      let lava = g * (1.0 - depth) * smoothstep(0.16, 0.02, cr) + g * smoothstep(1.2, 0.0, depth) * 0.35;
+      if (lava > 0.08) { let li = i32(floor(lava * 6.5 + bayer(p) * 0.8)); col = max(col, ramp(li) * (0.6 + lava)); }
+    }
+  }
+  // มังกร: ผิวดำแดง ขอบรับแสงไฟ ตาเรือง
+  let dd = dragon(q);
+  if (dd < 0.0) {
+    let e = 0.75;
+    let gn = normalize(vec2f(dragon(q + vec2f(e, 0.0)) - dragon(q - vec2f(e, 0.0)), dragon(q + vec2f(0.0, e)) - dragon(q - vec2f(0.0, e))) + vec2f(0.0001));
+    let toL = normalize(o + dir * 30.0 - q);
+    let rim = smoothstep(-3.5, 0.0, dd) * max(0.0, dot(gn, toL));
+    let sc = smoothstep(0.55, 0.7, vnoise(q * 0.45 + vec2f(0.0, t * 0.0)));
+    col = vec3f(0.07, 0.025, 0.03) + vec3f(0.05, 0.015, 0.02) * sc + fireC * (rim * (0.5 + L * 1.4) + L * 0.12);
+    let l = vec2f(dot(q - o, dir), dot(q - o, nrm));
+    let ey = length((l - vec2f(-25.0, -11.0)) / vec2f(3.2, 1.7));
+    if (ey < 1.0) { col = mix(vec3f(1.6, 0.35, 0.08), vec3f(3.0, 2.4, 1.2), step(ey, 0.45)); }
+  }
+  // ลูกไฟชาร์จที่ปาก
+  let mr = length(p - o); let orb = (3.0 + 7.0 * max(charge, on)) * (1.0 + 0.12 * sin(t * 40.0));
+  if (mr < orb) { let hi = 1.0 - mr / orb + (fbm(p * 0.4 + t * 6.0) - 0.5) * 0.5; if (hi > 0.0) { col = ramp(i32(floor(3.0 + hi * 5.0 + bayer(p) * 0.7))) * (1.0 + hi * 2.0); } }
+  // ลำไฟ: ขอบกระเพื่อมด้วย noise ไล่สีเป็นขั้น แกนขาว HDR ให้ bloom จับ
+  if (on > 0.001 && reach > 1.0) {
+    let s = s0; let d = d0;
+    if (s > -6.0 && s < reach + 14.0) {
+      let grow = smoothstep(0.0, 34.0, s);
+      var w = u.d.y * (0.45 + 0.55 * grow) * on * (1.0 + 0.12 * sin(s * 0.21 - t * 38.0));
+      let n = fbm(vec2f(s * 0.07 - t * 11.0, d * 0.15));
+      let tg = fbm(vec2f(s * 0.11 - t * 7.0, sign(d) * 3.0 + t * 1.5));
+      let edge = abs(d) - (n - 0.5) * w * 0.9 - tg * tg * w * 1.1;
+      var heat = 1.0 - edge / max(w, 0.5);
+      heat *= smoothstep(reach + 12.0, reach - 4.0, s) * smoothstep(-6.0, 2.0, s);
+      heat += 0.22 * pow(0.5 + 0.5 * sin(s * 0.09 - t * 46.0), 6.0) * step(abs(d), w * 0.7) * on;
+      if (heat > 0.0) { let i = i32(floor(heat * 7.4 + (bayer(p) - 0.5) * 0.9)); col = ramp(i) * (1.0 + f32(max(i - 5, 0)) * 0.35); }
+    }
+  }
+  // ลูกไฟระเบิดที่จุดกระทบ + คลื่นกระแทกแบนบนพื้น
+  if (hit && on > 0.01) {
+    let fr = (13.0 + 3.0 * sin(t * 31.0)) * on;
+    let fh = 1.0 - length((p - imp) * vec2f(1.0, 1.25)) / fr + (fbm(p * 0.25 - vec2f(0.0, t * 9.0)) - 0.5) * 0.7;
+    if (fh > 0.0) { let i = i32(floor(2.0 + fh * 6.0 + (bayer(p) - 0.5) * 0.9)); col = ramp(i) * (1.0 + f32(max(i - 5, 0)) * 0.3); }
+  }
+  if (iAge < 0.6) {
+    let rr = 6.0 + iAge * 170.0; let th = 3.0 * (1.0 - iAge / 0.6) + 0.5;
+    let rd = abs(length((p - u.e.zw) * vec2f(1.0, 3.0)) - rr);
+    if (rd < th && p.y > GY - 12.0) { col += ramp(6) * 1.6 * (1.0 - iAge / 0.6); }
+  }
+  return vec4f(col, 1.0);
+}
+`;
+
+const SIM = COMMON + /* wgsl */`
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read_write> ps: array<P>;
+@group(0) @binding(2) var<storage, read_write> gh: array<f32>;
+var<private> seed: u32;
+fn rnd() -> f32 { seed = seed * 747796405u + 2891336453u; var w = ((seed >> ((seed >> 28u) + 4u)) ^ seed) * 277803737u; w = (w >> 22u) ^ w; return f32(w) / 4294967295.0; }
+fn spawn(i: u32) -> P {
+  var p: P; p.life = 0.0;
+  let o = u.b.xy; let dir = u.b.zw; let nrm = vec2f(-dir.y, dir.x); let dt = u.a.y;
+  let reach = u.c.x; let on = u.c.y; let charge = u.c.z; let imp = u.e.xy; let hit = select(0.0, 1.0, imp.x > -500.0);
+  let side = select(-1.0, 1.0, rnd() < 0.5); let w = u.d.y;
+  if (i < 6000u) {                     // ลูกไฟ
+    let ra = on * 1500.0; let rb = on * hit * 900.0;
+    if (rnd() > (ra + rb) * dt / 6000.0 * 1.3) { return p; }
+    p.kind = 0.0;
+    if (rnd() * (ra + rb) < ra) {
+      let s = rnd() * reach;
+      p.pos = o + dir * s + nrm * (rnd() - 0.5) * w * 0.7;
+      p.vel = nrm * side * (25.0 + rnd() * 110.0) + dir * (20.0 + rnd() * 90.0) + vec2f(0.0, -25.0);
+      p.maxl = 0.18 + rnd() * 0.3; p.size = (2.5 + rnd() * 4.0) * (0.6 + 0.7 * s / max(reach, 1.0));
+    } else {
+      let a = -3.14159 * rnd(); let v = 40.0 + rnd() * 170.0;
+      p.pos = imp + vec2f((rnd() - 0.5) * 10.0, -rnd() * 4.0);
+      p.vel = vec2f(cos(a) * v * 1.2, sin(a) * v);
+      p.maxl = 0.3 + rnd() * 0.35; p.size = 5.0 + rnd() * 8.0;
+    }
+  } else if (i < 9000u) {              // ประกายไฟ
+    let ra = on * 260.0; let rb = on * hit * 380.0; let rc = charge * (1.0 - on) * 260.0;
+    if (rnd() > (ra + rb + rc) * dt / 3000.0 * 1.3) { return p; }
+    p.kind = 1.0; let k = rnd() * (ra + rb + rc);
+    if (k < ra) {
+      let a = atan2(dir.y, dir.x) + (rnd() - 0.5) * 0.35; let v = 280.0 + rnd() * 360.0;
+      p.pos = o + dir * rnd() * reach * 0.8 + nrm * (rnd() - 0.5) * w; p.vel = vec2f(cos(a), sin(a)) * v; p.maxl = 0.12 + rnd() * 0.25;
+    } else if (k < ra + rb) {
+      let a = -3.14159 * (0.08 + 0.84 * rnd()); let v = 110.0 + rnd() * 260.0;
+      p.pos = imp + vec2f(0.0, -2.0); p.vel = vec2f(cos(a), sin(a)) * v; p.maxl = 0.35 + rnd() * 0.6;
+    } else {
+      let a = rnd() * 6.2832; let r = 26.0 + rnd() * 34.0;
+      p.pos = o + vec2f(cos(a), sin(a)) * r; p.vel = (o - p.pos) * (3.2 + rnd() * 1.2); p.maxl = 0.26;
+    }
+    p.size = 1.0;
+  } else if (i < 10500u) {             // เถ้าถ่านลอยขึ้น
+    let ra = on * 150.0; let rb = (on * hit * 220.0) + charge * 60.0;
+    if (rnd() > (ra + rb) * dt / 1500.0 * 1.3) { return p; }
+    p.kind = 2.0;
+    if (rnd() * (ra + rb) < ra) { p.pos = o + dir * rnd() * reach + nrm * (rnd() - 0.5) * w * 1.5; }
+    else if (hit > 0.5) { p.pos = imp + vec2f((rnd() - 0.5) * 30.0, -rnd() * 8.0); }
+    else { p.pos = o + vec2f((rnd() - 0.5) * 20.0, (rnd() - 0.5) * 20.0); }
+    p.vel = vec2f((rnd() - 0.5) * 40.0, -(20.0 + rnd() * 60.0)); p.maxl = 1.0 + rnd() * 1.8; p.size = select(1.0, 2.0, rnd() < 0.2);
+  } else {                             // ควัน
+    let ra = on * hit * 160.0 + on * 25.0;
+    if (rnd() > ra * dt / 1788.0 * 1.3) { return p; }
+    p.kind = 3.0;
+    if (hit > 0.5 && rnd() < 0.85) { p.pos = imp + vec2f((rnd() - 0.5) * 24.0, -4.0 - rnd() * 10.0); }
+    else { p.pos = o + dir * rnd() * reach + vec2f(0.0, -6.0); }
+    p.vel = vec2f((rnd() - 0.5) * 24.0 + 8.0, -(14.0 + rnd() * 30.0)); p.maxl = 1.6 + rnd() * 1.6; p.size = 5.0 + rnd() * 5.0;
+  }
+  p.life = p.maxl;
+  return p;
+}
+@compute @workgroup_size(64) fn simStep(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= arrayLength(&ps)) { return; }
+  seed = i * 1973u + u32(u.d.x) * 9277u + 26699u; _ = rnd(); _ = rnd();
+  let dt = u.a.y; let t = u.a.x;
+  var p = ps[i];
+  if (p.life <= 0.0) { ps[i] = spawn(i); return; }
+  if (p.kind < 0.5) { p.vel *= exp(-dt * 3.0); p.vel.y -= 70.0 * dt; }
+  else if (p.kind < 1.5) { p.vel.y += 300.0 * dt; if (p.pos.y > GY && p.vel.y > 0.0) { p.vel.y *= -0.35; p.vel.x *= 0.6; p.pos.y = GY; } }
+  else if (p.kind < 2.5) { p.vel.x += sin(t * 3.0 + f32(i)) * 30.0 * dt; p.vel *= exp(-dt * 0.6); }
+  else { p.vel *= exp(-dt * 0.7); p.size += dt * 6.0; }
+  p.pos += p.vel * dt; p.life -= dt;
+  ps[i] = p;
+}
+// พื้นที่ลำไฟแตะร้อนขึ้นแล้วค่อยๆ เย็นลง
+@compute @workgroup_size(64) fn ground(@builtin(global_invocation_id) id: vec3u) {
+  let x = id.x; if (x >= 320u) { return; }
+  let dt = u.a.y; var g = gh[x] * exp(-dt * 0.3);
+  let imp = u.e.xy;
+  if (imp.x > -500.0 && u.c.y > 0.2) { let d = abs(f32(x) + 0.5 - imp.x); g = max(g, (1.0 - d / 9.0) * u.c.y); }
+  gh[x] = clamp(g, 0.0, 1.0);
+}
+`;
+
+const PART = COMMON + /* wgsl */`
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> ps: array<P>;
+struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) col: vec4f };
+fn quad(vi: u32, ii: u32, smoke: bool) -> VO {
+  var o: VO; let p = ps[ii];
+  if (p.life <= 0.0 || smoke != (p.kind > 2.5)) { o.pos = vec4f(2.0, 2.0, 2.0, 1.0); return o; }
+  var cs = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
+  let c = cs[vi]; let age = 1.0 - p.life / p.maxl;
+  var ax = vec2f(1.0, 0.0); var len = p.size; var wid = p.size;
+  if (p.kind > 0.5 && p.kind < 1.5) { let sp = length(p.vel); ax = p.vel / max(sp, 0.001); len = max(0.8, sp * 0.012); wid = 0.5; }
+  else if (p.kind > 1.5 && p.kind < 2.5) { len = p.size * 0.5; wid = p.size * 0.5; }
+  else if (p.kind < 0.5) { len = p.size * (1.0 - age * 0.5); wid = len; }
+  let pr = vec2f(-ax.y, ax.x);
+  let w = p.pos + ax * c.x * len + pr * c.y * wid;
+  o.pos = vec4f(w.x / u.a.z * 2.0 - 1.0, 1.0 - w.y / u.a.w * 2.0, 0.0, 1.0); o.uv = c;
+  if (p.kind < 0.5) { let h = 1.0 - age; o.col = vec4f(ramp(i32(floor(1.0 + h * 5.5))) * (0.07 + h * 0.16), 1.0); }
+  else if (p.kind < 1.5) { o.col = vec4f(mix(ramp(4), ramp(6), 1.0 - age) * (0.9 * (1.0 - age) + 0.15), 2.0); }
+  else if (p.kind < 2.5) { let f = 0.6 + 0.4 * sin(u.a.x * 18.0 + f32(ii)); o.col = vec4f(ramp(select(4, 5, f > 0.8)) * f * (1.0 - age) * 0.9, 3.0); }
+  else { o.col = vec4f(mix(vec3f(0.14, 0.07, 0.05), vec3f(0.07, 0.06, 0.07), age), 0.42 * sin(3.14159 * age)); }
+  return o;
+}
+@vertex fn vsAdd(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO { return quad(vi, ii, false); }
+@vertex fn vsSmoke(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO { return quad(vi, ii, true); }
+@fragment fn fsAdd(i: VO) -> @location(0) vec4f {
+  let d = length(i.uv); if (d > 1.0) { discard; }
+  if (i.col.a > 1.5) { return vec4f(i.col.rgb, 1.0); }          // ประกายไฟ/เถ้า: เต็มพิกเซล
+  return vec4f(i.col.rgb * (1.0 - d * d), 1.0);
+}
+@fragment fn fsSmoke(i: VO) -> @location(0) vec4f {
+  let d = length(i.uv); if (d > 1.0) { discard; }
+  let n = vnoise(i.uv * 2.0 + i.col.rg * 40.0);
+  return vec4f(i.col.rgb, i.col.a * (1.0 - d * d) * (0.6 + 0.4 * n));
+}
+`;
+
+const POST = /* wgsl */`
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var smp: sampler;
+@group(0) @binding(2) var<uniform> pp: vec4f;    // ทิศเบลอ xy (texel), shake zw
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  var q = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0)); return vec4f(q[i], 0.0, 1.0);
+}
+fn uvOf(fp: vec4f, size: vec2f) -> vec2f { return fp.xy / size; }
+@fragment fn bright(@builtin(position) fp: vec4f) -> @location(0) vec4f {
+  let uv = uvOf(fp, vec2f(80.0, 45.0)); let c = textureSampleLevel(src, smp, uv, 0.0).rgb;
+  return vec4f(max(c - vec3f(0.95), vec3f(0.0)), 1.0);
+}
+@fragment fn blur(@builtin(position) fp: vec4f) -> @location(0) vec4f {
+  let uv = uvOf(fp, vec2f(80.0, 45.0)); var s = vec3f(0.0);
+  var w = array<f32, 5>(0.227, 0.194, 0.121, 0.054, 0.016);
+  s += textureSampleLevel(src, smp, uv, 0.0).rgb * w[0];
+  for (var k = 1; k < 5; k++) { let o = pp.xy * f32(k) * 1.6; s += (textureSampleLevel(src, smp, uv + o, 0.0).rgb + textureSampleLevel(src, smp, uv - o, 0.0).rgb) * w[k]; }
+  return vec4f(s, 1.0);
+}
+@group(0) @binding(3) var bloom: texture_2d<f32>;
+fn bayer(p: vec2f) -> f32 {
+  var m = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+  let x = u32(p.x) & 3u; let y = u32(p.y) & 3u; return (m[y * 4u + x] + 0.5) / 16.0;
+}
+@fragment fn composeOut(@builtin(position) fp: vec4f) -> @location(0) vec4f {
+  let sp = clamp(fp.xy + pp.zw, vec2f(0.5), vec2f(319.5, 179.5));
+  let c0 = textureLoad(src, vec2i(sp), 0).rgb;
+  let b = textureSampleLevel(bloom, smp, sp / vec2f(320.0, 180.0), 0.0).rgb;
+  var c = c0 + b * 0.55;
+  let m = max(max(c.r, c.g), max(c.b, 0.0001)); c *= (1.0 - exp(-m * 1.25)) / m / 0.713;               // tone map รักษาเฉดสี (ไฟยังส้ม ไม่ซีดเป็นขาว)
+  c = clamp(c, vec3f(0.0), vec3f(1.0));
+  let v = length(fp.xy / vec2f(320.0, 180.0) - 0.5); c *= 1.0 - v * v * 0.7;
+  c = floor(c * 14.0 + bayer(fp.xy)) / 14.0;                                                           // ไล่สีเป็นขั้นแบบพิกเซลอาร์ต
+  return vec4f(c, 1.0);
+}
+`;
+
+async function main() {
+  if (!navigator.gpu) return err("เบราว์เซอร์/เครื่องนี้ยังไม่รองรับ WebGPU ลองเปิดด้วย Chrome หรือ Edge รุ่นใหม่ (บน Android ใช้ Chrome รุ่น 121 ขึ้นไป)");
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  if (!adapter) return err("หาการ์ดจอที่ใช้ WebGPU ไม่ได้บนเครื่องนี้");
+  const dev = await adapter.requestDevice();
+  dev.lost.then(i => err("การ์ดจอหลุดการเชื่อมต่อ: " + i.message));
+  // ?readback = โหมดทดสอบ: วาดลงเท็กซ์เจอร์แล้วอ่านกลับมาวาดบนแคนวาส 2D (เบราว์เซอร์ทดสอบแบบไม่มีจอแสดงผล WebGPU บนแคนวาสไม่ได้)
+  const RB = new URLSearchParams(location.search).has("readback"), canvas = document.getElementById("c");
+  const ctx = RB ? null : canvas.getContext("webgpu"), c2 = RB ? canvas.getContext("2d") : null, fmt = RB ? "rgba8unorm" : navigator.gpu.getPreferredCanvasFormat();
+  if (ctx) ctx.configure({ device: dev, format: fmt, alphaMode: "opaque" });
+  const outTex = RB && dev.createTexture({ size: [W, H], format: fmt, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const rbBuf = RB && dev.createBuffer({ size: W * H * 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+
+  const mod = (code, label) => { const m = dev.createShaderModule({ code, label }); m.getCompilationInfo().then(r => { for (const x of r.messages) if (x.type === "error") { err(label + ": " + x.message + " (บรรทัด " + x.lineNum + ")"); console.error(label, x); } }); return m; };
+  const mScene = mod(SCENE, "scene"), mSim = mod(SIM, "sim"), mPart = mod(PART, "particles"), mPost = mod(POST, "post");
+
+  const HDR = "rgba16float", TEX = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
+  const hdr = dev.createTexture({ size: [W, H], format: HDR, usage: TEX });
+  const qa = dev.createTexture({ size: [80, 45], format: HDR, usage: TEX }), qb = dev.createTexture({ size: [80, 45], format: HDR, usage: TEX });
+  const ubuf = dev.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const pbuf = dev.createBuffer({ size: N * 32, usage: GPUBufferUsage.STORAGE });
+  const gbuf = dev.createBuffer({ size: 320 * 4, usage: GPUBufferUsage.STORAGE });
+  const ppH = dev.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), ppV = dev.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), ppF = dev.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  dev.queue.writeBuffer(ppH, 0, new Float32Array([1 / 80, 0, 0, 0])); dev.queue.writeBuffer(ppV, 0, new Float32Array([0, 1 / 45, 0, 0]));
+  const lin = dev.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
+
+  const V = GPUShaderStage.VERTEX, F = GPUShaderStage.FRAGMENT, C = GPUShaderStage.COMPUTE;
+  const lSim = dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, buffer: {} }, { binding: 1, visibility: C, buffer: { type: "storage" } }, { binding: 2, visibility: C, buffer: { type: "storage" } }] });
+  const lScene = dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: V | F, buffer: {} }, { binding: 2, visibility: F, buffer: { type: "read-only-storage" } }] });
+  const lPart = dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: V | F, buffer: {} }, { binding: 1, visibility: V, buffer: { type: "read-only-storage" } }] });
+  const PL = l => dev.createPipelineLayout({ bindGroupLayouts: [l] });
+  const simStep = dev.createComputePipeline({ layout: PL(lSim), compute: { module: mSim, entryPoint: "simStep" } });
+  const simGround = dev.createComputePipeline({ layout: PL(lSim), compute: { module: mSim, entryPoint: "ground" } });
+  const scene = dev.createRenderPipeline({ layout: PL(lScene), vertex: { module: mScene, entryPoint: "vs" }, fragment: { module: mScene, entryPoint: "fs", targets: [{ format: HDR }] } });
+  const add = { color: { srcFactor: "one", dstFactor: "one", operation: "add" }, alpha: { srcFactor: "one", dstFactor: "one", operation: "add" } };
+  const over = { color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" } };
+  const partAdd = dev.createRenderPipeline({ layout: PL(lPart), vertex: { module: mPart, entryPoint: "vsAdd" }, fragment: { module: mPart, entryPoint: "fsAdd", targets: [{ format: HDR, blend: add }] } });
+  const partSmoke = dev.createRenderPipeline({ layout: PL(lPart), vertex: { module: mPart, entryPoint: "vsSmoke" }, fragment: { module: mPart, entryPoint: "fsSmoke", targets: [{ format: HDR, blend: over }] } });
+  const lPost = dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: F, texture: {} }, { binding: 1, visibility: F, sampler: {} }, { binding: 2, visibility: F, buffer: {} }] });
+  const lFinal = dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: F, texture: {} }, { binding: 1, visibility: F, sampler: {} }, { binding: 2, visibility: F, buffer: {} }, { binding: 3, visibility: F, texture: {} }] });
+  const post = (ep, layout, format) => dev.createRenderPipeline({ layout: PL(layout), vertex: { module: mPost, entryPoint: "vs" }, fragment: { module: mPost, entryPoint: ep, targets: [{ format }] } });
+  const pBright = post("bright", lPost, HDR), pBlur = post("blur", lPost, HDR), pFinal = post("composeOut", lFinal, fmt);
+
+  const bg = (layout, entries) => dev.createBindGroup({ layout, entries: entries.map(([binding, r]) => ({ binding, resource: r.createView ? r.createView() : r.type === undefined && r.size ? { buffer: r } : r })) });
+  const B = b => ({ buffer: b });
+  const gSim = bg(lSim, [[0, B(ubuf)], [1, B(pbuf)], [2, B(gbuf)]]), gScene = bg(lScene, [[0, B(ubuf)], [2, B(gbuf)]]), gPart = bg(lPart, [[0, B(ubuf)], [1, B(pbuf)]]);
+  const gBright = bg(lPost, [[0, hdr], [1, lin], [2, B(ppH)]]), gBlurH = bg(lPost, [[0, qa], [1, lin], [2, B(ppH)]]), gBlurV = bg(lPost, [[0, qb], [1, lin], [2, B(ppV)]]);
+  const gFinal = bg(lFinal, [[0, hdr], [1, lin], [2, B(ppF)], [3, qa]]);
+
+  // ---- จังหวะสกิล (ฝั่ง JS แค่คุมเวลา มุม ระยะ ส่งเป็น uniform)
+  const SK = { beam: { c: 0.55, f: 1.7, e: 0.3 }, sweep: { c: 0.55, f: 3.0, e: 0.35 } };
+  let skill = null, st = 0, auto = true, wait = 0.4, nextAuto = "beam", impAge = 9, hadHit = false, shake = 0, frame = 0, impSave = [-1000, -1000];
+  const start = k => { skill = k; st = 0; hadHit = false; };
+  const btn = { beam: document.getElementById("bBeam"), sweep: document.getElementById("bSweep") }, bAuto = document.getElementById("bAuto");
+  btn.beam.onclick = () => start("beam"); btn.sweep.onclick = () => start("sweep");
+  bAuto.onclick = () => { auto = !auto; bAuto.classList.toggle("on", auto); };
+  const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 4), sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const U = new Float32Array(20), info = document.getElementById("info");
+  let last = performance.now(), t = 0, fpsAcc = 0, fpsN = 0, fps = 0;
+
+  function frameFn(now) {
+    const dt = RB ? 1 / 30 : Math.min(0.05, (now - last) / 1000); last = now; t += dt; frame++;
+    fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; info.textContent = `${fps.toFixed(0)} fps · อนุภาค ${N.toLocaleString()} · ${adapter.info && adapter.info.vendor || "GPU"}`; }
+    let charge = 0, on = 0, ang = 0.36, grow = 0;
+    if (skill) {
+      const s = SK[skill]; st += dt;
+      if (st < s.c) charge = st / s.c; else if (st < s.c + s.f) on = Math.min(1, (st - s.c) / 0.05); else on = Math.max(0, 1 - (st - s.c - s.f) / s.e);
+      grow = ease((st - s.c) / 0.2);
+      ang = skill === "beam" ? 0.36 + 0.025 * Math.sin(t * 7) : -0.42 + 1.1 * sm((st - s.c) / s.f);
+      if (st > s.c + s.f + s.e) { skill = null; wait = 0.9; }
+    } else if (auto && (wait -= dt) <= 0) { start(nextAuto); nextAuto = nextAuto === "beam" ? "sweep" : "beam"; }
+    for (const k in btn) btn[k].classList.toggle("on", skill === k);
+    const dx = Math.cos(ang), dy = Math.sin(ang), [ox, oy] = MOUTH, maxL = 420, sG = dy > 0.01 ? (GY - oy) / dy : Infinity, len = Math.min(maxL, sG), reach = len * grow;
+    const hit = on > 0 && grow > 0.98 && sG <= maxL;
+    let imp = [-1000, -1000];
+    if (hit) { imp = [ox + dx * len, GY]; if (!hadHit) { hadHit = true; impAge = 0; impSave = imp.slice(); shake = 5; } }
+    impAge += dt; shake *= Math.exp(-dt * 7);
+    const sh = shake + on * 0.8, shx = Math.round((Math.random() - 0.5) * 2 * sh), shy = Math.round((Math.random() - 0.5) * 2 * sh);
+    U.set([t, dt, W, H, ox, oy, dx, dy, reach, on, charge, impAge, frame, 9, Math.max(charge * 0.5, on) * 0.5, 0, imp[0], imp[1], impSave[0], impSave[1]]);
+    dev.queue.writeBuffer(ubuf, 0, U); dev.queue.writeBuffer(ppF, 0, new Float32Array([0, 0, shx, shy]));
+
+    const enc = dev.createCommandEncoder();
+    const cp = enc.beginComputePass(); cp.setBindGroup(0, gSim);
+    cp.setPipeline(simStep); cp.dispatchWorkgroups(Math.ceil(N / 64)); cp.setPipeline(simGround); cp.dispatchWorkgroups(5); cp.end();
+    const rp = enc.beginRenderPass({ colorAttachments: [{ view: hdr.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }] });
+    rp.setPipeline(scene); rp.setBindGroup(0, gScene); rp.draw(3);
+    rp.setBindGroup(0, gPart); rp.setPipeline(partSmoke); rp.draw(6, N); rp.setPipeline(partAdd); rp.draw(6, N); rp.end();
+    const pass = (view, pipe, g) => { const p = enc.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }] }); p.setPipeline(pipe); p.setBindGroup(0, g); p.draw(3); p.end(); };
+    pass(qa.createView(), pBright, gBright); pass(qb.createView(), pBlur, gBlurH); pass(qa.createView(), pBlur, gBlurV);
+    pass((RB ? outTex : ctx.getCurrentTexture()).createView(), pFinal, gFinal);
+    if (RB) enc.copyTextureToBuffer({ texture: outTex }, { buffer: rbBuf, bytesPerRow: W * 4 }, [W, H]);
+    dev.queue.submit([enc.finish()]);
+    if (RB) {        // โหมดทดสอบ: รออ่านภาพกลับทุกเฟรม แล้วค่อยเดินเฟรมถัดไป
+      rbBuf.mapAsync(GPUMapMode.READ).then(() => { c2.putImageData(new ImageData(new Uint8ClampedArray(rbBuf.getMappedRange().slice(0)), W, H), 0, 0); rbBuf.unmap(); window.__rbN = (window.__rbN || 0) + 1; setTimeout(() => frameFn(performance.now()), 0); });
+      return;
+    }
+    requestAnimationFrame(frameFn);
+  }
+  window.__demo = { start: k => start(k), setAuto: v => { auto = v; } };
+  requestAnimationFrame(frameFn);
+}
+main().catch(e => { console.error(e); err("เริ่ม WebGPU ไม่สำเร็จ: " + e.message); });
+</script>
+</body>
+</html>

@@ -16,5 +16,6 @@ const fdir = join(root, "vendor/fonts"), fontTags = ["chakra-petch", "sarabun"].
 const bv = createHash("sha1").update(js).digest("hex").slice(0, 12); out["/ver"] = bv;   // รหัสรุ่นของโค้ด: หน้าเกมที่เปิดค้างไว้เทียบกับเซิร์ฟเวอร์ ถ้าเก่าให้โหลดใหม่
 out["/index.html"] = html.replace(tag, () => `<script>window.__BV="${bv}"</script><script type="module">${js}</script>`); for (const [t, css] of fontTags) out["/index.html"] = out["/index.html"].replace(t, () => `<style>${css}</style>`);
 for (const f of ["manifest.json", "icon.svg"]) out["/" + f] = readFileSync(join(root, f), "utf8");
+out["/webgpu.html"] = readFileSync(join(root, "demo/dragon-webgpu.html"), "utf8");   // หน้าตัวอย่างเอฟเฟกต์มังกรแบบ WebGPU (แยกจากตัวเกม)
 writeFileSync(join(root, "server/static.gen.js"), "export default " + JSON.stringify(out) + ";\n");
 console.log("static: หน้าเดียว", Math.round(out["/index.html"].length / 1024), "KB");
